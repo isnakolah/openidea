@@ -5,8 +5,10 @@
 //! These functions read and write a file and block.
 
 use super::resources::Places;
-use super::{design, git};
+use super::{design, git, versions};
 use ide_core::{IdeError, IdeResult};
+use ide_factory::RepositoryId;
+use ide_factory::repositories::elsewhere;
 use ide_workspace::workflow;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -101,6 +103,9 @@ pub struct MadeBranch {
     pub path: PathBuf,
     /// The worktree is complete, also with the change it starts from.
     pub ready: bool,
+    /// The repository it is in; `None` is the factory's own project.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repository: Option<RepositoryId>,
 }
 
 /// A copy of one commit, on no branch.
@@ -110,6 +115,17 @@ pub struct MadeCopy {
     pub path: PathBuf,
     /// The person works in it. What changes in any other one was made by a check.
     pub persons: bool,
+    /// The repository it is a copy of; `None` is the factory's own project.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repository: Option<RepositoryId>,
+}
+
+impl Made {
+    /// Whether the factory made the worktree or the copy at `path`.
+    pub fn has(&self, path: &Path) -> bool {
+        let mut all = self.branches.iter().map(|b| &b.path).chain(self.copies.iter().map(|c| &c.path));
+        all.any(|p| versions::same(p, path))
+    }
 }
 
 /// What is noted; nothing for a factory that is older than the notes.
@@ -162,20 +178,29 @@ pub fn workflow_file(root: &Path) -> IdeResult<Option<String>> {
     }
 }
 
-/// Notes the copy that is about to be made at `path`. A folder that is there already is not ours to note.
+/// [`copy_in`], of a commit of home.
+#[cfg(test)]
 pub fn copy(data: &Path, path: &Path, persons: bool) -> IdeResult<()> {
+    copy_in(data, path, persons, None)
+}
+
+/// Notes the copy of a commit of `repository` that is about to be made at `path`. A folder that is there
+/// already is not ours to note.
+pub fn copy_in(data: &Path, path: &Path, persons: bool, repository: Option<&str>) -> IdeResult<()> {
     if !is_free(path) {
         return Ok(());
     }
     change(data, |made| {
         made.copies.retain(|c| c.path != path);
-        made.copies.push(MadeCopy { path: path.to_path_buf(), persons });
+        let repository = elsewhere(repository).map(str::to_owned);
+        made.copies.push(MadeCopy { path: path.to_path_buf(), persons, repository });
     })
 }
 
 pub fn branch(data: &Path, branch: MadeBranch) -> IdeResult<()> {
     change(data, |made| {
-        made.branches.retain(|b| b.name != branch.name);
+        // Two repositories may each have a branch of that name.
+        made.branches.retain(|b| (&b.name, &b.repository) != (&branch.name, &branch.repository));
         made.branches.push(branch);
     })
 }
@@ -196,7 +221,12 @@ pub(super) mod tests {
     /// A project whose workflow file is `before`, and what a start noted that it will be.
     fn noted(before: Option<&str>) -> (Project, Places, String) {
         let p = project();
-        let places = Places { root: p.root.clone(), data: p.dir.path().join("data"), worktrees: p.worktrees.clone() };
+        let places = Places {
+            root: p.root.clone(),
+            data: p.dir.path().join("data"),
+            worktrees: p.worktrees.clone(),
+            tag: String::new(),
+        };
         std::fs::create_dir_all(&places.data).unwrap();
         if let Some(before) = before {
             std::fs::write(p.root.join(workflow::FILE), before).unwrap();
@@ -269,7 +299,7 @@ pub(super) mod tests {
             assert_eq!(text(&p).as_deref(), before);
 
             // After the list was begun: it is new, and still has the note.
-            let stale = MadeCopy { path: places.worktrees.join("check-9"), persons: false };
+            let stale = MadeCopy { path: places.worktrees.join("check-9"), persons: false, repository: None };
             change(&places.data, |made| made.copies.push(stale)).unwrap();
             let earlier = site();
             begin(&places).unwrap();
@@ -292,6 +322,7 @@ pub(super) mod tests {
             root: dir.path().join("orders"),
             data: dir.path().join("data"),
             worktrees: dir.path().join("orders.worktrees"),
+            tag: String::new(),
         };
         std::fs::create_dir_all(places.root.join(design::FOLDER)).unwrap();
         std::fs::create_dir_all(&places.data).unwrap();
@@ -304,10 +335,40 @@ pub(super) mod tests {
         copy(&places.data, &places.worktrees.join("check-2"), false).unwrap();
         let made = read(&places.data).unwrap();
         assert_eq!((made.design, made.folder), (false, true));
-        assert_eq!(made.copies, [MadeCopy { path: places.worktrees.join("check-2"), persons: false }]);
+        assert_eq!(
+            made.copies,
+            [MadeCopy { path: places.worktrees.join("check-2"), persons: false, repository: None }]
+        );
 
         std::fs::write(places.data.join(FILE), "{").unwrap();
         assert!(read(&places.data).is_err(), "what can't be read is not nothing");
         assert!(copy(&places.data, &places.worktrees.join("check-3"), false).is_err());
+    }
+
+    #[test]
+    fn a_branch_name_is_noted_once_in_each_repository() {
+        let dir = tempfile::tempdir().unwrap();
+        // As it was written before there was more than one repository.
+        let old = r#"{"branches":[{"task":1,"name":"feature/CRT-840","start":"a","path":"/w/1","ready":true}],
+            "copies":[{"path":"/w/check-1","persons":false}]}"#;
+        std::fs::write(dir.path().join(FILE), old).unwrap();
+        let there = MadeBranch {
+            task: 2,
+            name: "feature/CRT-840".into(),
+            start: "b".into(),
+            path: "/p/2".into(),
+            ready: false,
+            repository: Some("payments".into()),
+        };
+        branch(dir.path(), there.clone()).unwrap();
+        branch(dir.path(), MadeBranch { ready: true, ..there }).unwrap();
+        copy_in(dir.path(), &dir.path().join("check-orders-2"), false, Some("payments")).unwrap();
+        copy_in(dir.path(), &dir.path().join("check-3"), false, Some("home")).unwrap();
+        let made = read(dir.path()).unwrap();
+        let noted: Vec<_> = made.branches.iter().map(|b| (b.task, b.repository.as_deref(), b.ready)).collect();
+        assert_eq!(noted, [(1, None, true), (2, Some("payments"), true)]);
+        let copies: Vec<_> = made.copies.iter().map(|c| c.repository.as_deref()).collect();
+        assert_eq!(copies, [None, Some("payments"), None]);
+        assert!(made.has(Path::new("/p/2")) && !made.has(Path::new("/p/3")));
     }
 }

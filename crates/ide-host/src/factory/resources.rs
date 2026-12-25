@@ -11,16 +11,23 @@
 //! cleanup that was cut off is finished by the next one. A worktree is deleted only after a check of
 //! the folder that was moved aside said that nothing in it would be lost. A check that fails says
 //! nothing, so the worktree stays.
+//!
+//! All of it goes over every repository the factory works in. What it keeps for itself is in one
+//! place; a worktree is measured, checked and removed in the repository it belongs to.
 
+use super::moved;
+use super::reading::copies;
 use super::versions::{self, same};
-use super::{gate, git, saved};
+use super::{gate, git, made, names, saved, steps};
 use crate::Host;
+use crate::project::agent_worktrees_dir;
 use ide_core::{IdeError, IdeResult, IpcPath};
 use ide_factory::limits::{self, Sample};
+use ide_factory::repositories::elsewhere;
 use ide_factory::state::TaskRecord;
 use ide_factory::{
-    CleanupLine, CleanupReceipt, Factory, HostSize, Limits, Member, MemberState, Role, State, TaskState, UsagePart,
-    UsagePlace, WorkspaceState,
+    CleanupLine, CleanupReceipt, Factory, HostSize, Limits, Member, MemberState, RepositoryId, RepositoryRecord, Role,
+    State, TaskState, UsagePart, UsagePlace, Version, WorkspaceState,
 };
 use ide_vcs::Repo;
 use ide_workspace::memory::{self, CpuSampler, ProcEntry, ProcessTable};
@@ -78,15 +85,54 @@ pub(super) const OUTPUT: &[&str] = &[
     "playwright-report",
 ];
 
-/// Where one project's factory keeps things.
+/// Where one project's factory keeps things for its work in one repository.
 #[derive(Clone, Debug)]
 pub struct Places {
-    /// The project's main checkout.
+    /// The repository's main checkout.
     pub root: PathBuf,
-    /// The factory's private folder ([`ide_factory::FactoryPaths::data`]).
+    /// The factory's one private folder ([`ide_factory::FactoryPaths::data`]), whichever repository
+    /// this is.
     pub data: PathBuf,
-    /// The folder the project's agent worktrees are made in.
+    /// The folder the repository's agent worktrees are made in.
     pub worktrees: PathBuf,
+    /// Names the factory in another repository ([`names::tag_of`]); empty in its own project.
+    pub tag: String,
+}
+
+impl Places {
+    /// The places of the same factory in `repository`; `self` are those of its own project. One that
+    /// nobody knows, or that has no folder now, is an error and never the project itself.
+    pub fn of(&self, state: &State, repository: Option<&str>) -> IdeResult<Self> {
+        let Some(id) = elsewhere(repository) else { return Ok(self.clone()) };
+        let known = state
+            .repository(Some(id))
+            .ok_or_else(|| IdeError::not_found(format!("This factory does not know the repository {id}")))?;
+        let name = &known.name;
+        let Some(root) = known.root.as_ref().map(|r| r.0.clone()) else {
+            return Err(IdeError::unavailable(format!("{name} has no folder on this computer yet")));
+        };
+        if !root.is_dir() {
+            return Err(IdeError::unavailable(format!("The folder of {name} is not there: {}", root.display())));
+        }
+        // As its agents have it: a session is only taken into a folder in there.
+        let worktrees = agent_worktrees_dir(&root, PathBuf::new);
+        if worktrees.as_os_str().is_empty() {
+            return Err(IdeError::unavailable(format!("There is no room beside the folder of {name} for worktrees")));
+        }
+        let home = self.root.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        Ok(Self { root, data: self.data.clone(), worktrees, tag: names::tag_of(&home) })
+    }
+
+    pub fn of_task(&self, state: &State, task: &TaskRecord) -> IdeResult<Self> {
+        self.of(state, task.card.repository.as_deref())
+    }
+
+    /// The project's first, then those of every repository that has a folder now.
+    pub fn all(&self, state: &State) -> Vec<(Option<RepositoryId>, Self)> {
+        let there = |r: &RepositoryRecord| Some((Some(r.id.clone()), self.of(state, Some(&r.id)).ok()?));
+        let others = state.repositories.iter().filter_map(there);
+        std::iter::once((None, self.clone())).chain(others).collect()
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -146,10 +192,13 @@ impl Around {
     pub fn of(host: &Host, root: &Path) -> Self {
         let mut out = Self::default();
         for project in host.projects() {
-            if same(&super::home(&project), root) {
+            if same(&host.factory.home(&project), root) {
                 out.servers.extend(project.lsp.servers().iter().filter_map(|s| s.pid));
             } else {
                 out.others.push(ide_core::canonicalize(&project.root).unwrap_or_else(|_| project.root.clone()));
+                let own = super::paths_of(host, &host.factory.home(&project));
+                let trees = super::places_of(host, &own).worktrees;
+                out.others.push(ide_core::canonicalize(&trees).unwrap_or(trees));
             }
         }
         out
@@ -347,7 +396,7 @@ impl Sampler {
     pub fn look(&mut self, places: &Places, state: &State, roots: &[(Option<String>, u32)], around: &Around) -> Sample {
         let me = std::process::id();
         let table = ProcessTable::snapshot();
-        let mut folders = folders(places, state, &self.worktrees(places));
+        let mut folders = folders(places, state, &self.worktrees(places, state));
         // Who has no worktree works in the main checkout, beside the person.
         let working =
             |m: &&Member| m.role == Role::Lead && roots.iter().any(|(name, _)| name.as_ref() == Some(&m.name));
@@ -441,13 +490,13 @@ impl Sampler {
     }
 
     /// The worktrees Git knows, asked again after a minute.
-    fn worktrees(&mut self, places: &Places) -> Vec<PathBuf> {
+    fn worktrees(&mut self, places: &Places, state: &State) -> Vec<PathBuf> {
         if let Some((at, known)) = &self.listed
             && at.elapsed() < LIST_EVERY
         {
             return known.clone();
         }
-        let known = worktrees_of(places);
+        let known = every_worktree(places, state);
         self.listed = Some((Instant::now(), known.clone()));
         known
     }
@@ -465,6 +514,26 @@ impl Sampler {
 fn worktrees_of(places: &Places) -> Vec<PathBuf> {
     let listed = main_repository(places).and_then(|main| main.worktrees()).unwrap_or_default();
     listed.into_iter().filter(|w| !w.main && !w.prunable).map(|w| w.path.0).collect()
+}
+
+/// The worktrees of the project, and what is the factory's in the other repositories: the person's own
+/// worktrees and checkout there are not its use. Another factory counts its folders itself.
+fn every_worktree(places: &Places, state: &State) -> Vec<PathBuf> {
+    let made = made::read(&places.data).unwrap_or_default();
+    let mut out = Vec::new();
+    for (repository, at) in places.all(state) {
+        let name = |path: &Path| path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let listed = worktrees_of(&at).into_iter();
+        let Some(id) = repository else {
+            out.extend(listed.filter(|p| !names::is_anothers(&at, &name(p)) || made.has(p)));
+            continue;
+        };
+        if state.repository(Some(&id)).is_some_and(|r| r.cloned) {
+            out.push(at.root.clone());
+        }
+        out.extend(listed.filter(|p| names::is_ours(&at, &name(p)) || made.has(p)));
+    }
+    out
 }
 
 /// The factory's private folder, the project and every worktree of it.
@@ -485,6 +554,13 @@ fn sizes(places: &Places, folders: &[Folder]) -> Sizes {
         {
             out.tasks.push((task, size));
         }
+    }
+    // The copies it reads other repositories in are the factory's, as its private folder is.
+    let copies = copies::folder_of(&places.data);
+    if copies.is_dir() {
+        let size = size_of(&copies).map(|b| b as f64);
+        out.total = out.total.zip(size).map(|(a, b)| a + b);
+        *out.folders.entry(places.data.clone()).or_default() += size.unwrap_or_default();
     }
     out
 }
@@ -590,7 +666,7 @@ pub async fn measure_folders(factory: &Factory, sampler: &Arc<Mutex<Sampler>>, p
     }
     let at = places.clone();
     let measured = super::blocking(move || {
-        let folders = folders(&at, &state, &worktrees_of(&at));
+        let folders = folders(&at, &state, &every_worktree(&at, &state));
         Ok(sizes(&at, &folders))
     });
     let measured = measured.await;
@@ -694,8 +770,12 @@ struct Item {
 #[derive(Clone, Debug, PartialEq)]
 enum Kind {
     Folder,
-    Worktree { task: u32 },
+    Worktree {
+        task: u32,
+    },
     Transcript,
+    /// Of a repository to read. It is looked at again when it goes ([`copies::remove`]).
+    Copy,
 }
 
 #[derive(Default)]
@@ -714,11 +794,13 @@ pub struct Wanted {
     /// Also the uncommitted files that were saved more than 30 days ago and may be a person's work.
     /// Only the person chooses this, each time anew.
     pub old_saved: bool,
+    /// Also the folders that moved tasks left behind. Only when the person asks for the cleanup.
+    pub left: bool,
 }
 
 impl From<Option<u32>> for Wanted {
     fn from(task: Option<u32>) -> Self {
-        Self { task, old_saved: false }
+        Self { task, old_saved: false, left: false }
     }
 }
 
@@ -734,12 +816,17 @@ pub fn cleanup_preview(
     task: Option<u32>,
     open: &[PathBuf],
 ) -> IdeResult<CleanupReceipt> {
-    let mut plan = plan(places, state, task.into(), open)?;
+    // It is what the person is offered.
+    let mut plan = plan(places, state, Wanted { left: true, ..task.into() }, open)?;
     plan.left.extend(stopped(&read_journal(places)));
+    // What is kept is said of a task whose own folder goes.
+    let is_own = |id: &u32, path: &Path| moved::left_at(&state.tasks[id], path).is_none();
     let gone: Vec<u32> = plan
         .items
         .iter()
-        .filter_map(|i| if let Kind::Worktree { task } = i.kind { Some(task) } else { None })
+        .filter_map(|i| if let Kind::Worktree { task } = i.kind { Some((task, i)) } else { None })
+        .filter(|(task, i)| is_own(task, &i.path))
+        .map(|(task, _)| task)
         .collect();
     let old_saved_bytes = plan.old_saved.iter().flatten().copied().reduce(|a, b| a + b).map(|b| b as f64);
     let reclaimed: Vec<CleanupLine> = plan.items.into_iter().map(|i| i.line).collect();
@@ -764,14 +851,17 @@ pub fn clean(
     {
         return Ok(done.clone());
     }
-    finish_moves(places, &mut journal)?;
+    // What a finished run reclaimed is in its own receipt.
+    if journal.finished.is_some() {
+        journal.reclaimed.clear();
+    }
+    finish_moves(places, state, &mut journal)?;
     if journal.request != request {
         // What another run had moved already is part of this receipt, as nobody was told yet.
-        let carried = if journal.finished.is_some() { Vec::new() } else { std::mem::take(&mut journal.reclaimed) };
         journal = Journal {
             request: request.to_owned(),
             moving: std::mem::take(&mut journal.moving),
-            reclaimed: carried,
+            reclaimed: std::mem::take(&mut journal.reclaimed),
             finished: None,
         };
     }
@@ -781,9 +871,19 @@ pub fn clean(
     plan.left.extend(stopped(&journal));
     for item in std::mem::take(&mut plan.items) {
         // Time has passed since the plan: look again.
-        let why = match &item.kind {
-            Kind::Worktree { task } => why_kept(places, state, &state.tasks[task], &item.path, open),
+        let at = match &item.kind {
+            Kind::Worktree { task } => {
+                moved::places_at(places, state, &state.tasks[task], &item.path).map_err(not_checked)
+            }
+            _ => Ok(places.clone()),
+        };
+        let why = match (&item.kind, &at) {
+            (Kind::Worktree { task }, Ok(at)) => why_kept(at, state, &state.tasks[task], &item.path, open),
             _ => None,
+        };
+        let (at, why) = match at {
+            Ok(at) => (at, why),
+            Err(why) => (places.clone(), Some(why)),
         };
         if let Some(why) = why {
             plan.left.push(line(item.line.what, why, None));
@@ -795,8 +895,9 @@ pub fn clean(
                 line.bytes = Some(freed as f64);
                 journal.reclaimed.push(line);
             }),
-            Kind::Folder => put_aside(places, &mut journal, &item, false),
-            Kind::Worktree { .. } => put_aside(places, &mut journal, &item, true),
+            Kind::Copy => copies::remove(&item.path, &places.data).map(|()| journal.reclaimed.push(item.line.clone())),
+            Kind::Folder => put_aside(&at, &mut journal, &item, false),
+            Kind::Worktree { .. } => put_aside(&at, &mut journal, &item, true),
         };
         if let Err(e) = result {
             // A file in it is open (Windows), or it can't be written: it stays, and the rest goes on.
@@ -822,17 +923,21 @@ pub async fn clean_up(
     let state = factory.read(State::clone).await?;
     let open: Vec<PathBuf> =
         host.projects().iter().map(|p| p.root.clone()).filter(|r| !same(r, &places.root)).collect();
+    let data = places.data.clone();
     let (places, request) = (places.clone(), request.to_owned());
-    let (receipt, builds, workspaces) = host
+    let (receipt, builds, workspaces, left) = host
         .blocking(move || {
             let receipt = clean(&places, &state, wanted, &open, &request)?;
             let (builds, workspaces) = gone(&places, &state, &receipt);
-            Ok((receipt, builds, workspaces))
+            let left = moved::gone(&places, &state);
+            Ok((receipt, builds, workspaces, left))
         })
         .await?;
-    if !builds.is_empty() || !workspaces.is_empty() {
-        factory
+    if !builds.is_empty() || !workspaces.is_empty() || !left.is_empty() {
+        let reclaimed = factory
             .record(move |change| {
+                let mut reclaimed = Vec::new();
+                moved::note_gone(change, &left);
                 for v in change.state.versions.iter_mut().filter(|v| builds.contains(&v.number)) {
                     v.playable = false;
                 }
@@ -841,11 +946,23 @@ pub async fn clean_up(
                         t.workspace.state = WorkspaceState::Reclaimed;
                         t.workspace.running = None;
                         change.touch(id);
+                        reclaimed.push(id);
                     }
                 }
-                Ok(())
+                Ok(reclaimed)
             })
             .await?;
+        // The steps of a task are kept as long as its worktree, and go only for one that was just
+        // recorded as gone.
+        host.blocking(move || {
+            for id in reclaimed {
+                if let Err(e) = steps::forget(&data, id) {
+                    tracing::warn!("factory: the steps of #{id} stay: {}", e.message);
+                }
+            }
+            Ok(())
+        })
+        .await?;
     }
     Ok(receipt)
 }
@@ -863,11 +980,9 @@ fn gone(places: &Places, state: &State, receipt: &CleanupReceipt) -> (Vec<u32>, 
 
 /// Finished tasks whose folder is gone although the record still has it.
 fn without_workspace(places: &Places, state: &State) -> Vec<u32> {
-    if !in_reach(places) {
-        return Vec::new();
-    }
     let missing = |t: &&TaskRecord| {
-        t.card.state == TaskState::Done
+        places.of_task(state, t).is_ok_and(|at| in_reach(&at))
+            && t.card.state == TaskState::Done
             && t.workspace.state == WorkspaceState::Ready
             && t.workspace.path.as_ref().is_some_and(|p| is_gone(&p.0))
     };
@@ -893,12 +1008,33 @@ fn build_name(version: u32) -> String {
 fn plan(places: &Places, state: &State, wanted: Wanted, open: &[PathBuf]) -> IdeResult<Plan> {
     let only = wanted.task;
     let mut plan = Plan::default();
-    let folder = git::project_folder(&places.root)?;
+    let mut folders = BTreeMap::from([(None, git::project_folder(&places.root)?)]);
     let mut worktrees = Vec::new();
     let mut outputs = Vec::new();
     let mut seen: Vec<PathBuf> = Vec::new();
     for (id, task) in state.tasks.iter().filter(|(id, _)| only.is_none_or(|o| o == **id)) {
-        let Some(path) = task.workspace.path.as_ref().map(|p| versions::checkout_root(&p.0, &folder)) else { continue };
+        let Some(path) = task.workspace.path.as_ref() else { continue };
+        let repository = elsewhere(task.card.repository.as_deref());
+        let found = places.of_task(state, task).and_then(|at| {
+            let folder = match folders.get(&repository) {
+                Some(folder) => folder.clone(),
+                None => git::project_folder(&at.root)?,
+            };
+            Ok((at, folder))
+        });
+        let (at, folder) = match found {
+            Ok(found) => found,
+            Err(e) => {
+                if task.workspace.state == WorkspaceState::Ready
+                    && (only.is_some() || task.card.state == TaskState::Done)
+                {
+                    plan.left.push(line(format!("Worktree {}", path.0.display()), not_checked(e), None));
+                }
+                continue;
+            }
+        };
+        let path = versions::checkout_root(&path.0, &folder);
+        folders.insert(repository, folder);
         let path = path.as_path();
         if task.workspace.state != WorkspaceState::Ready || !path.is_dir() || seen.iter().any(|s| same(s, path)) {
             continue;
@@ -913,7 +1049,7 @@ fn plan(places: &Places, state: &State, wanted: Wanted, open: &[PathBuf]) -> Ide
             }
             continue;
         }
-        match why_kept(places, state, task, path, open) {
+        match why_kept(&at, state, task, path, open) {
             None => {
                 let version = task.landing.as_ref().map_or(0, |l| l.version);
                 worktrees.push(Item {
@@ -927,7 +1063,7 @@ fn plan(places: &Places, state: &State, wanted: Wanted, open: &[PathBuf]) -> Ide
                 });
             }
             Some(why) => {
-                if ours(places, path) && !busy(state, path, open) {
+                if ours(&at, path) && !busy(state, path, open) {
                     outputs.extend(outputs_of(path, &name));
                 }
                 plan.left.push(line(what, why, None));
@@ -936,6 +1072,7 @@ fn plan(places: &Places, state: &State, wanted: Wanted, open: &[PathBuf]) -> Ide
     }
 
     if only.is_none() {
+        left_behind(places, state, wanted.left, open, &mut seen, &mut worktrees, &mut plan);
         plan.items.extend(old_builds(places, state));
     }
     plan.items.extend(outputs);
@@ -946,20 +1083,68 @@ fn plan(places: &Places, state: &State, wanted: Wanted, open: &[PathBuf]) -> Ide
     if only.is_none() {
         plan.items.extend(old_transcripts(places));
         saved_copies(places, state, wanted.old_saved, open, &mut plan);
+        copies_to_read(places, state, open, &mut plan);
     }
     Ok(plan)
+}
+
+/// The folders moved tasks left in the repositories they came from, once the new work has landed. They
+/// pass every check a finished worktree does, and go only when the person cleans up (`asked`).
+fn left_behind(
+    places: &Places,
+    state: &State,
+    asked: bool,
+    open: &[PathBuf],
+    seen: &mut Vec<PathBuf>,
+    worktrees: &mut Vec<Item>,
+    plan: &mut Plan,
+) {
+    for (id, left) in moved::offered(state) {
+        let (task, Some(path)) = (&state.tasks[&id], left.workspace.as_ref()) else { continue };
+        let found =
+            moved::places_at(places, state, task, &path.0).and_then(|at| Ok((git::project_folder(&at.root)?, at)));
+        let (folder, at) = match found {
+            Ok(found) => found,
+            Err(e) => {
+                plan.left.push(line(format!("Worktree {}", path.0.display()), not_checked(e), None));
+                continue;
+            }
+        };
+        let path = versions::checkout_root(&path.0, &folder);
+        if !path.is_dir() || seen.iter().any(|s| same(s, &path)) {
+            continue;
+        }
+        seen.push(path.clone());
+        let name = path.file_name().map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned());
+        let what = format!("Worktree {name}");
+        let why = why_kept(&at, state, task, &path, open);
+        match why.or_else(|| (!asked).then(|| "It goes only when you clean up".to_owned())) {
+            Some(why) => plan.left.push(line(what, why, None)),
+            None => {
+                let why = format!("#{id} was moved to another repository and landed there. The branch stays");
+                let line = line(what, why, size_of(&path));
+                worktrees.push(Item { path, kind: Kind::Worktree { task: id }, line });
+            }
+        }
+    }
 }
 
 fn is_clean(path: &Path) -> bool {
     git::changed(path, "", git::says_nothing).is_ok_and(|files| files.is_empty())
 }
 
-/// Whether `path` is a folder of its own inside the folder of agent worktrees.
+/// Whether `path` is a folder of its own inside the folder of agent worktrees, and this factory's:
+/// others work in the same repositories.
 fn ours(places: &Places, path: &Path) -> bool {
     let (Ok(path), Ok(worktrees)) = (ide_core::canonicalize(path), ide_core::canonicalize(&places.worktrees)) else {
         return false;
     };
-    path != worktrees && path.starts_with(&worktrees) && !same(&path, &places.root) && !places.root.starts_with(&path)
+    let Some(name) = path.strip_prefix(&worktrees).ok().and_then(|rel| rel.iter().next()) else { return false };
+    let name = name.to_string_lossy();
+    let is_noted = || made::read(&places.data).is_ok_and(|made| made.has(&path));
+    let is_named =
+        if places.tag.is_empty() { !names::is_anothers(places, &name) } else { names::is_ours(places, &name) };
+    !same(&path, &places.root) && !places.root.starts_with(&path) && (is_named || is_noted())
 }
 
 /// Somebody works there: a member, the person, or a program.
@@ -987,7 +1172,11 @@ fn occupied(state: &State, path: &Path, open: &[PathBuf]) -> Option<String> {
 /// Why the worktree of a finished task has to stay; `None` when nothing in it would be lost.
 /// What can't be found out is a reason too.
 fn why_kept(places: &Places, state: &State, task: &TaskRecord, path: &Path, open: &[PathBuf]) -> Option<String> {
-    in_use(places, state, task, path, open).unwrap_or_else(|e| Some(format!("It could not be checked: {}", e.message)))
+    in_use(places, state, task, path, open).unwrap_or_else(|e| Some(not_checked(e)))
+}
+
+fn not_checked(e: IdeError) -> String {
+    format!("It could not be checked: {}", e.message)
 }
 
 fn in_use(
@@ -998,6 +1187,8 @@ fn in_use(
     open: &[PathBuf],
 ) -> IdeResult<Option<String>> {
     let id = task.card.id;
+    // The version is in the repository the task was moved to: here the branch is the way back.
+    let was_left = moved::left_at(task, path).is_some();
     if task.card.state != TaskState::Done {
         return Ok(Some(format!("#{id} is not done")));
     }
@@ -1047,14 +1238,19 @@ fn in_use(
     {
         return Ok(Some("It has submodules checked out".into()));
     }
-    // The way back: the version's own reference, still naming the landed commit.
-    let kept = versions::commit_of(root, &versions::version_ref(landing.version));
-    if kept.is_none() || kept != versions::commit_of(root, &landing.commit) {
-        return Ok(Some(format!("Version {} is not kept in the repository yet", landing.version)));
+    if !was_left {
+        // The way back: the version's own reference, still naming the landed commit.
+        let kept = versions::commit_of(root, &names::version_ref(places, landing.version));
+        if kept.is_none() || kept != versions::commit_of(root, &landing.commit) {
+            return Ok(Some(format!("Version {} is not kept in the repository yet", landing.version)));
+        }
     }
     let head = listed.head.unwrap_or_default();
-    let on_branch = listed.branch.is_some() || git::contains(root, &landing.commit, &head)?;
-    if head.is_empty() || !on_branch {
+    let is_kept = || match was_left {
+        true => saved::is_on_a_ref(root, &head, &[]),
+        false => git::contains(root, &landing.commit, &head),
+    };
+    if head.is_empty() || !(listed.branch.is_some() || is_kept()?) {
         return Ok(Some("It holds commits that are on no branch".into()));
     }
     if let Some(file) = own_ignored_file(root, path)? {
@@ -1151,13 +1347,18 @@ fn outputs_of(path: &Path, name: &str) -> Vec<Item> {
 }
 
 fn old_builds(places: &Places, state: &State) -> Vec<Item> {
-    let mut numbers: Vec<u32> = state.versions.iter().filter(|v| !v.current).map(|v| v.number).collect();
-    numbers.sort_unstable_by(|a, b| b.cmp(a));
-    numbers
-        .into_iter()
+    let mut old: Vec<&Version> = state.versions.iter().filter(|v| !v.current).collect();
+    old.sort_unstable_by_key(|v| std::cmp::Reverse(v.number));
+    let is_kept = |v: &&Version| {
+        places
+            .of(state, v.repository.as_deref())
+            .is_ok_and(|at| versions::commit_of(&at.root, &names::version_ref(&at, v.number)).is_some())
+    };
+    old.into_iter()
         .skip(RECENT_BUILDS)
         // Without the way back in Git the copy may be all there is.
-        .filter(|n| versions::commit_of(&places.root, &versions::version_ref(*n)).is_some())
+        .filter(is_kept)
+        .map(|v| v.number)
         .map(|n| (n, places.data.join(BUILDS).join(format!("v{n}"))))
         .filter(|(_, path)| path.is_dir())
         .map(|(n, path)| {
@@ -1266,6 +1467,25 @@ fn saved_copies(places: &Places, state: &State, old_saved: bool, open: &[PathBuf
     }
 }
 
+/// The copies of repositories the factory no longer reads. The others stay: evidence is shown from them.
+fn copies_to_read(places: &Places, state: &State, open: &[PathBuf], plan: &mut Plan) {
+    let unneeded = copies::unneeded(&places.data, state).unwrap_or_else(|e| {
+        plan.left.push(line("Copies of repositories to read", not_checked(e), None));
+        Vec::new()
+    });
+    for path in unneeded {
+        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let what = format!("Copy of {name} to read");
+        match occupied(state, &path, open).or_else(|| copies::why_it_stays(&path, &places.data)) {
+            Some(why) => plan.left.push(line(what, why, None)),
+            None => {
+                let line = line(what, "The factory no longer reads this repository", size_of(&path));
+                plan.items.push(Item { path, kind: Kind::Copy, line });
+            }
+        }
+    }
+}
+
 /// Without a readable mark that says so, it is not one.
 fn is_temporary(folder: &Path) -> bool {
     std::fs::read_to_string(folder.join(CAME_FROM)).is_ok_and(|kind| TEMPORARY.contains(&kind.trim()))
@@ -1347,7 +1567,7 @@ fn stopped(journal: &Journal) -> Vec<CleanupLine> {
 }
 
 /// Carries on where a cleanup stopped. A folder that was not moved yet is left as it is.
-fn finish_moves(places: &Places, journal: &mut Journal) -> IdeResult<()> {
+fn finish_moves(places: &Places, state: &State, journal: &mut Journal) -> IdeResult<()> {
     let mut at = 0;
     while let Some(moving) = journal.moving.get(at) {
         let named = moving.aside.file_name().is_some_and(|n| n.to_string_lossy().starts_with(ASIDE));
@@ -1357,7 +1577,7 @@ fn finish_moves(places: &Places, journal: &mut Journal) -> IdeResult<()> {
             continue;
         }
         let aside = moving.aside.clone();
-        let result = finish_move(places, journal, at);
+        let result = home_of(places, state, moving).and_then(|of| finish_move(&of, journal, at));
         if let Err(e) = &result {
             tracing::warn!("cleaning up {}: {}", aside.display(), e.message);
         }
@@ -1366,6 +1586,17 @@ fn finish_moves(places: &Places, journal: &mut Journal) -> IdeResult<()> {
         }
     }
     write_journal(places, journal)
+}
+
+/// The places of the repository a folder on its way out belongs to. It goes by where the folder was: the
+/// record may have changed since.
+fn home_of(places: &Places, state: &State, moving: &Moving) -> IdeResult<Places> {
+    if !moving.worktree || state.repositories.is_empty() {
+        return Ok(places.clone());
+    }
+    let is_in = |at: &Places| moving.from.ancestors().skip(1).any(|above| same(above, &at.worktrees));
+    let found = places.all(state).into_iter().map(|(_, at)| at).find(is_in);
+    found.ok_or_else(|| IdeError::unavailable("The repository it belongs to can't be reached"))
 }
 
 /// Deletes what was moved aside. A worktree goes only once a look at it there said that nothing would
@@ -1381,7 +1612,7 @@ fn finish_move(places: &Places, journal: &mut Journal, at: usize) -> IdeResult<(
     }
     if !moving.checked && !is_gone(&moving.aside) {
         let looked = lost_with(places, &moving.aside);
-        let why = looked.unwrap_or_else(|e| Some(format!("It could not be checked: {}", e.message)));
+        let why = looked.unwrap_or_else(|e| Some(not_checked(e)));
         if let Some(why) = why {
             return Err(bring_back(places, &moving, why));
         }
@@ -1546,15 +1777,337 @@ fn receipt(state: &State, tasks: &[u32], reclaimed: Vec<CleanupLine>, left_alone
         }
     }
     let reclaimed = together(reclaimed);
-    let freed_bytes = reclaimed.iter().filter_map(|l| l.bytes).sum();
+    let freed_bytes = reclaimed.iter().filter_map(|l| l.bytes).sum::<f64>() + 0.0;
     let at_ms = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().as_millis() as f64;
     CleanupReceipt { at_ms, freed_bytes, reclaimed, kept, left_alone, old_saved_bytes: None }
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::super::versions::tests::{Project, commit, git_in, landed, project};
     use super::*;
+    use ide_factory::{Landing, RepositoryWork};
+
+    /// A repository beside home where the team works, with its folder at `root`.
+    pub fn works_in(state: &mut State, id: &str, root: &Path) {
+        let terms = state.first_terms("main");
+        state.repositories.push(RepositoryRecord {
+            id: id.into(),
+            name: id.into(),
+            remote: None,
+            root: Some(IpcPath(root.to_path_buf())),
+            cloned: false,
+            work: RepositoryWork::Works,
+            terms,
+            reviewers: vec![],
+            tried: vec![],
+            trouble: None,
+            added_ms: 1.0,
+            approved_ms: Some(1.0),
+            revision: 1,
+        });
+    }
+
+    /// A project whose folder is called `name`.
+    pub fn called(name: &str) -> Project {
+        let mut p = project();
+        let root = p.root.with_file_name(name);
+        std::fs::rename(&p.root, &root).unwrap();
+        (p.worktrees, p.root) = (root.with_file_name(format!("{name}.worktrees")), root);
+        p
+    }
+
+    /// Everything Git and the disk have of a project, to compare it with later. The files the factory
+    /// writes about itself are left out.
+    pub fn whole(p: &Project) -> String {
+        let git = [
+            ["for-each-ref", "--format=%(refname) %(objectname)"].as_slice(),
+            &["worktree", "list", "--porcelain"],
+            &["status", "--porcelain"],
+            &["rev-parse", "HEAD"],
+        ];
+        let mut out: Vec<String> = git.iter().map(|args| git_in(&p.root, args)).collect();
+        for folder in [&p.root, &p.worktrees] {
+            let entries = std::fs::read_dir(folder).into_iter().flatten().flatten();
+            let mut names: Vec<_> = entries.map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+            names.sort();
+            out.push(names.join(" "));
+        }
+        out.join("\n").lines().filter(|line| !line.contains(".openidea/factory/")).collect::<Vec<_>>().join("\n")
+    }
+
+    fn home_of_factory(p: &Project) -> Places {
+        let data = p.dir.path().join("data");
+        std::fs::create_dir_all(&data).unwrap();
+        Places { root: p.root.clone(), data, worktrees: p.worktrees.clone(), tag: String::new() }
+    }
+
+    /// Task `id` of the factory of `home` landed in `there` as version `id`, from its clean worktree.
+    fn finished_in(home: &mut Project, there: &Project, id: u32) -> (Places, PathBuf) {
+        if home.state.repository(Some("payments")).is_none() {
+            works_in(&mut home.state, "payments", &there.root);
+        }
+        let at = home_of_factory(home).of(&home.state, Some("payments")).unwrap();
+        let (path, branch) = (at.worktrees.join(names::task_folder(&at, id)), names::task_branch(&at, id));
+        git_in(&there.root, &["worktree", "add", "-q", "-b", &branch, path.to_str().unwrap()]);
+        std::fs::write(path.join(format!("{id}-{}.txt", at.tag)), "two\n").unwrap();
+        let tip = commit(&path, "work");
+        git_in(&there.root, &["merge", "-q", "--no-ff", "-m", "Land", &tip]);
+        let landed = git_in(&there.root, &["rev-parse", "HEAD"]);
+        git_in(&there.root, &["update-ref", &names::version_ref(&at, id), &landed]);
+        let mut task = TaskRecord::new(id, "Refund twice", 0.0);
+        task.card.repository = Some("payments".into());
+        task.card.state = TaskState::Done;
+        task.workspace.path = Some(IpcPath(path.clone()));
+        task.workspace.branch = Some(branch);
+        task.workspace.state = WorkspaceState::Ready;
+        task.landing = Some(Landing {
+            version: id,
+            commit: landed,
+            branch: "main".into(),
+            at_ms: 1.0,
+            candidate: "A".into(),
+            rechecked: 1,
+            suite_passed: None,
+            suite_total: None,
+            unsteady: vec![],
+            unchecked: vec![],
+            recovery_kept: true,
+        });
+        home.state.tasks.insert(id, task);
+        (at, path)
+    }
+
+    #[test]
+    fn a_repository_nobody_knows_or_without_a_folder_is_never_the_project_itself() {
+        let (mut p, there) = (project(), called("payments"));
+        let home = home_of_factory(&p);
+        assert_eq!(home.of(&p.state, Some("payments")).unwrap_err().kind, ide_core::error::ErrorKind::NotFound);
+        for own in [None, Some("home")] {
+            assert_eq!(home.of(&p.state, own).unwrap().root, p.root);
+        }
+        works_in(&mut p.state, "payments", &there.root);
+        let at = home.of(&p.state, Some("payments")).unwrap();
+        assert_eq!((&at.root, &at.worktrees, &at.data), (&there.root, &there.worktrees, &home.data));
+        assert_eq!(at.tag, "shop-");
+        let ids = |state: &State| home.all(state).into_iter().map(|(id, _)| id).collect::<Vec<_>>();
+        assert_eq!(ids(&p.state), [None, Some("payments".to_owned())]);
+
+        p.state.repositories[0].root = Some(IpcPath(there.dir.path().join("moved")));
+        assert!(home.of(&p.state, Some("payments")).unwrap_err().message.contains("is not there"));
+        p.state.repositories[0].root = None;
+        assert!(home.of(&p.state, Some("payments")).unwrap_err().message.contains("no folder"));
+        assert_eq!(ids(&p.state), [None]);
+    }
+
+    #[test]
+    fn a_finished_task_is_cleaned_up_in_its_own_repository() {
+        let (mut p, there) = (project(), called("payments"));
+        let (at, path) = finished_in(&mut p, &there, 4);
+        // The person works there too.
+        let mine = there.worktrees.join("mine");
+        git_in(&there.root, &["worktree", "add", "-q", "-b", "mine", mine.to_str().unwrap()]);
+        let (home, before) = (home_of_factory(&p), whole(&p));
+
+        let offered = cleanup_preview(&home, &p.state, None, &[]).unwrap();
+        let what: Vec<&str> = offered.reclaimed.iter().map(|l| l.what.as_str()).collect();
+        assert_eq!(what, ["Worktree factory-shop-4"], "{offered:?}");
+        let done = clean(&home, &p.state, None, &[], "e1").unwrap();
+        assert!(!path.exists() && done.reclaimed.len() == 1, "{done:?}");
+        let left = git_in(&there.root, &["worktree", "list", "--porcelain"]);
+        assert!(!left.contains("factory-shop-4") && left.contains("mine"), "{left}");
+        git_in(&there.root, &["rev-parse", "--verify", &names::version_ref(&at, 4)]);
+        assert!(mine.join("a.txt").exists() && there.root.join("a.txt").exists());
+        assert_eq!(whole(&p), before, "the project itself has nothing to do with it");
+        assert_eq!(gone(&home, &p.state, &done).1, [4]);
+    }
+
+    #[test]
+    fn what_is_uncommitted_or_can_not_be_checked_stays_elsewhere_too() {
+        let (mut p, there) = (project(), called("payments"));
+        let (_, path) = finished_in(&mut p, &there, 4);
+        let home = home_of_factory(&p);
+        std::fs::write(path.join("late.txt"), "mine\n").unwrap();
+        assert!(why(&clean(&home, &p.state, None, &[], "e1").unwrap()).contains("uncommitted"));
+        std::fs::remove_file(path.join("late.txt")).unwrap();
+
+        // The folder of the repository can't be reached now.
+        let away = there.root.with_file_name("away");
+        std::fs::rename(&there.root, &away).unwrap();
+        let done = clean(&home, &p.state, None, &[], "e2").unwrap();
+        assert!(done.reclaimed.is_empty() && why(&done).contains("could not be checked"), "{done:?}");
+        assert!(path.exists());
+        assert!(without_workspace(&home, &p.state).is_empty());
+        std::fs::rename(&away, &there.root).unwrap();
+        clean(&home, &p.state, None, &[], "e3").unwrap();
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn a_cleanup_elsewhere_that_was_cut_off_waits_for_its_repository() {
+        let (mut p, there) = (project(), called("payments"));
+        let (_, path) = finished_in(&mut p, &there, 4);
+        let home = home_of_factory(&p);
+        let aside = path.with_file_name(format!("{ASIDE}x"));
+        write_journal(&home, &Journal { moving: vec![moving(&path, &aside)], ..Journal::default() }).unwrap();
+        std::fs::rename(&path, &aside).unwrap();
+        let away = there.root.with_file_name("away");
+        std::fs::rename(&there.root, &away).unwrap();
+        clean(&home, &p.state, None, &[], "e1").unwrap();
+        assert!(aside.exists() && read_journal(&home).moving[0].stopped.is_some());
+
+        std::fs::rename(&away, &there.root).unwrap();
+        let done = clean(&home, &p.state, None, &[], "e2").unwrap();
+        assert!(!aside.exists() && !done.reclaimed.is_empty(), "{done:?}");
+        assert!(!git_in(&there.root, &["worktree", "list"]).contains("factory/shop-4"));
+    }
+
+    #[test]
+    fn two_factories_in_one_repository_leave_each_other_alone() {
+        let there = called("payments");
+        let (mut orders, mut menu) = (called("orders"), called("menu"));
+        let (at, one) = finished_in(&mut orders, &there, 4);
+        let (other, two) = finished_in(&mut menu, &there, 4);
+        assert_ne!((&one, names::task_branch(&at, 4)), (&two, names::task_branch(&other, 4)));
+        // Even when the record names the other's folder.
+        let home = home_of_factory(&orders);
+        assert!(ours(&at, &one) && ours(&other, &two) && !ours(&at, &two) && !ours(&other, &one));
+        let mut wrong = orders.state.clone();
+        wrong.tasks.get_mut(&4).unwrap().workspace.path = Some(IpcPath(two.clone()));
+        let done = clean(&home, &wrong, None, &[], "e1").unwrap();
+        assert!(done.reclaimed.is_empty() && why(&done).contains("factory's own"), "{done:?}");
+        // The factory of the repository itself knows it is another's.
+        assert!(!ours(&home_of_factory(&there), &two));
+
+        let used = |home: &Places, state: &State| -> Vec<PathBuf> { every_worktree(home, state) };
+        let has = |all: &[PathBuf], path: &Path| all.iter().any(|p| same(p, path));
+        let seen = used(&home, &orders.state);
+        assert!(has(&seen, &one) && !has(&seen, &two), "{seen:?}");
+        clean(&home, &orders.state, None, &[], "e2").unwrap();
+        assert!(!one.exists() && two.join("a.txt").exists());
+        git_in(&there.root, &["rev-parse", "--verify", &names::version_ref(&other, 4)]);
+    }
+
+    #[test]
+    fn the_persons_checkout_of_another_repository_is_not_measured_and_never_goes() {
+        let (mut p, there) = (project(), called("payments"));
+        let (_, path) = finished_in(&mut p, &there, 4);
+        let mine = there.worktrees.join("mine");
+        git_in(&there.root, &["worktree", "add", "-q", "-b", "mine", mine.to_str().unwrap()]);
+        let home = home_of_factory(&p);
+        let has = |all: &[PathBuf], path: &Path| all.iter().any(|p| same(p, path));
+        let seen = every_worktree(&home, &p.state);
+        assert!(has(&seen, &path) && !has(&seen, &there.root) && !has(&seen, &mine), "{seen:?}");
+        assert_eq!(folders(&home, &p.state, &seen)[0].path, p.root);
+        // One the factory cloned is its use.
+        p.state.repositories[0].cloned = true;
+        assert!(has(&every_worktree(&home, &p.state), &there.root));
+
+        for main in [&there.root, &mine] {
+            p.state.tasks.get_mut(&4).unwrap().workspace.path = Some(IpcPath(main.clone()));
+            let offered = cleanup_preview(&home, &p.state, None, &[]).unwrap();
+            assert!(offered.reclaimed.is_empty() && why(&offered).contains("factory's own"), "{offered:?}");
+        }
+    }
+
+    /// Task 4 began at home, was moved to payments and landed there. Its first folder has one commit that
+    /// was never merged.
+    fn moved_away(home: &mut Project, there: &Project) -> (Places, PathBuf) {
+        let own = home_of_factory(home);
+        let path = own.worktrees.join(names::task_folder(&own, 4));
+        let branch = names::task_branch(&own, 4);
+        git_in(&home.root, &["worktree", "add", "-q", "-b", &branch, path.to_str().unwrap()]);
+        std::fs::write(path.join("a.txt"), "begun\n").unwrap();
+        commit(&path, "begun here");
+        finished_in(home, there, 4);
+        home.state.tasks.get_mut(&4).unwrap().left = vec![ide_factory::Left {
+            repository: ide_factory::HOME.into(),
+            workspace: Some(IpcPath(path.clone())),
+            branch: Some(branch),
+            files: 1,
+            added: 1,
+            removed: 1,
+            base: None,
+        }];
+        (own, path)
+    }
+
+    fn by_person(places: &Places, state: &State, request: &str) -> CleanupReceipt {
+        super::clean(places, state, Wanted { left: true, ..Wanted::default() }, &[], request).unwrap()
+    }
+
+    #[test]
+    fn a_folder_a_moved_task_left_goes_only_when_the_person_cleans_up() {
+        let (mut p, there) = (project(), called("payments"));
+        let (own, path) = moved_away(&mut p, &there);
+        let offered = cleanup_preview(&own, &p.state, None, &[]).unwrap();
+        assert!(offered.reclaimed.iter().any(|l| l.why.contains("moved to another repository")), "{offered:?}");
+
+        // By itself, for everything or for the task alone, a cleanup leaves it.
+        let done = clean(&own, &p.state, None, &[], "e1").unwrap();
+        assert!(done.left_alone.iter().any(|l| l.why == "It goes only when you clean up"), "{done:?}");
+        clean(&own, &p.state, Some(4), &[], "e2").unwrap();
+        assert!(path.exists());
+        assert!(moved::gone(&own, &p.state).is_empty());
+
+        let done = by_person(&own, &p.state, "e3");
+        assert!(!path.exists(), "{done:?}");
+        // What was begun there is still on its branch.
+        assert_eq!(git_in(&p.root, &["show", &format!("{}:a.txt", names::task_branch(&own, 4))]), "begun");
+        assert_eq!(moved::gone(&own, &p.state), [(4, IpcPath(path))]);
+    }
+
+    #[test]
+    fn a_folder_that_was_left_stays_when_something_would_be_lost_or_nobody_can_tell() {
+        let (mut p, there) = (project(), called("payments"));
+        let (own, path) = moved_away(&mut p, &there);
+        let stays = |state: &State, request: &str, because: &str| {
+            let done = by_person(&own, state, request);
+            assert!(path.join("a.txt").exists() && !done.left_alone.is_empty(), "{request}: {done:?}");
+            assert!(done.left_alone.iter().any(|l| l.why.contains(because)), "{request}: {done:?}");
+        };
+        std::fs::write(path.join("late.txt"), "mine\n").unwrap();
+        stays(&p.state, "written since", "uncommitted");
+        std::fs::remove_file(path.join("late.txt")).unwrap();
+
+        // On no branch: there is no version here that would hold it.
+        git_in(&path, &["checkout", "-q", "--detach"]);
+        std::fs::write(path.join("a.txt"), "further\n").unwrap();
+        commit(&path, "on no branch");
+        stays(&p.state, "detached", "on no branch");
+        git_in(&path, &["checkout", "-q", &names::task_branch(&own, 4)]);
+
+        let (file, was) = spoil(entry_of(&path).join("index"), Some("no index"));
+        stays(&p.state, "a broken index", "could not be checked");
+        std::fs::write(file, was).unwrap();
+
+        // Clean and on its branch, yet in use.
+        git_in(&p.root, &["worktree", "lock", &path.to_string_lossy()]);
+        let offered = cleanup_preview(&own, &p.state, None, &[]).unwrap();
+        assert!(!offered.reclaimed.iter().any(|l| l.what.starts_with("Worktree")), "{offered:?}");
+        stays(&p.state, "locked", "locked in Git");
+        git_in(&p.root, &["worktree", "unlock", &path.to_string_lossy()]);
+        let mut shared = p.state.clone();
+        let mut other = shared.tasks[&4].clone();
+        other.card.id = 5;
+        other.card.state = TaskState::Building;
+        other.workspace.path = Some(IpcPath(path.clone()));
+        shared.tasks.insert(5, other);
+        // The folder of open work is no part of a cleanup, so it is not named either.
+        by_person(&own, &shared, "shared");
+        assert!(path.join("a.txt").exists());
+        let opened = super::clean(&own, &p.state, Wanted { left: true, ..Wanted::default() }, &[path.clone()], "open");
+        assert!(opened.unwrap().left_alone.iter().any(|l| l.why == "You have it open") && path.exists());
+
+        // The new work is not done yet: nothing is offered.
+        let mut open = p.state.clone();
+        open.tasks.get_mut(&4).unwrap().card.state = TaskState::Review;
+        by_person(&own, &open, "not done");
+        assert!(path.exists());
+
+        by_person(&own, &p.state, "clean again");
+        assert!(!path.exists());
+    }
 
     fn clean(
         places: &Places,
@@ -1573,7 +2126,12 @@ mod tests {
         std::fs::write(path.join("a.txt"), "two\n").unwrap();
         commit(&path, "work");
         landed(&mut p, 1, &path);
-        let places = Places { root: p.root.clone(), data: p.dir.path().join("data"), worktrees: p.worktrees.clone() };
+        let places = Places {
+            root: p.root.clone(),
+            data: p.dir.path().join("data"),
+            worktrees: p.worktrees.clone(),
+            tag: String::new(),
+        };
         (p, places, path)
     }
 
@@ -1945,6 +2503,43 @@ mod tests {
         assert_eq!(read_transcript(&new).unwrap(), text.as_bytes());
     }
 
+    #[test]
+    fn copies_to_read_count_and_go_only_when_they_are_ours_and_not_needed() {
+        let (mut p, mut places, _) = finished();
+        places.data = p.dir.path().join("app/factory/k1");
+        std::fs::create_dir_all(&places.data).unwrap();
+        let before = sizes(&places, &[]).total.unwrap();
+        let ours = copies::tests::made(&places.data, "payments");
+        let theirs = copies::folder_of(&places.data).join("notify");
+        std::fs::create_dir_all(&theirs).unwrap();
+        std::fs::write(theirs.join("notes.txt"), "mine").unwrap();
+        let measured = sizes(&places, &[]);
+        assert!(measured.total.unwrap() > before);
+        assert_eq!(measured.total, measured.folders.get(&places.data).copied(), "it is told as the factory's");
+
+        works_in(&mut p.state, "payments", &p.root.with_file_name("payments"));
+        let kept = clean(&places, &p.state, None, &[], "e1").unwrap();
+        assert!(ours.is_dir() && !kept.reclaimed.iter().any(|l| l.what.contains("payments")), "{kept:?}");
+
+        p.state.repositories.clear();
+        let offered = cleanup_preview(&places, &p.state, None, &[]).unwrap();
+        assert!(offered.reclaimed.iter().any(|l| l.what == "Copy of payments to read"), "{offered:?}");
+        assert!(ours.is_dir(), "a preview removes nothing");
+        // One finished task has nothing to do with them.
+        clean(&places, &p.state, Some(1), &[], "e2").unwrap();
+        assert!(ours.is_dir());
+        // Written since the plan or not: what somebody put there keeps it.
+        std::fs::write(ours.join("files/notes.txt"), "mine").unwrap();
+        let stays = clean(&places, &p.state, None, &[], "e3").unwrap();
+        assert!(ours.is_dir() && stays.left_alone.iter().any(|l| l.why.contains("notes.txt")), "{stays:?}");
+        std::fs::remove_file(ours.join("files/notes.txt")).unwrap();
+
+        let done = clean(&places, &p.state, None, &[], "e4").unwrap();
+        assert!(done.reclaimed.iter().any(|l| l.what == "Copy of payments to read"), "{done:?}");
+        assert!(!ours.exists() && theirs.join("notes.txt").is_file(), "without our marker it stays");
+        assert!(done.left_alone.iter().any(|l| l.what.contains("notify")), "{done:?}");
+    }
+
     /// A saved copy of `days` ago, named like everything a cleanup takes elsewhere.
     fn saved_copy(places: &Places, name: &str, from: Option<&str>, days: u64) -> PathBuf {
         let folder = places.data.join(saved::FOLDER).join(name);
@@ -2020,7 +2615,7 @@ mod tests {
         assert_eq!(offered(&[old.clone(), open.clone()]), None);
         assert!(is_whole(&old), "an offer removes nothing");
 
-        let wanted = Wanted { task: None, old_saved: true };
+        let wanted = Wanted { old_saved: true, ..Wanted::default() };
         let done = super::clean(&places, &p.state, wanted, std::slice::from_ref(&open), "e1").unwrap();
         let gone: Vec<_> = done.reclaimed.iter().filter(|l| l.what.starts_with("Saved")).collect();
         assert_eq!(gone.len(), 1, "{done:?}");
@@ -2055,7 +2650,12 @@ mod tests {
         p.state.members = vec![member("Builder-1", Role::Builder, 1, &one), member("Tester-1", Role::Tester, 2, &two)];
         std::fs::write(inner.join("big.bin"), vec![1u8; 200_000]).unwrap();
 
-        let places = Places { root: p.root.clone(), data: p.dir.path().join("data"), worktrees: p.worktrees.clone() };
+        let places = Places {
+            root: p.root.clone(),
+            data: p.dir.path().join("data"),
+            worktrees: p.worktrees.clone(),
+            tag: String::new(),
+        };
         let all = folders(&places, &p.state, &worktrees_of(&places));
         let at = |path: &Path| all.iter().find(|f| same(&f.path, path)).unwrap();
         assert_eq!((all.len(), all[0].place), (4, UsagePlace::Main));
