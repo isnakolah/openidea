@@ -1,6 +1,7 @@
 //! What the runs of a candidate's checks covered: kept with each run when it left a report, and
 //! set beside the lines the candidate changes.
 
+use super::resources::Places;
 use super::{checks, git, versions};
 use crate::ops::factory::{FactoryChangedLines, FactoryCoverage};
 use ide_core::{IdeError, IdeResult, IpcPath};
@@ -31,8 +32,7 @@ pub fn left(dir: &Path, begun: SystemTime) -> Option<Vec<u8>> {
 /// The coverage of candidate `letter` of `task` with the lines it changes; `None` when no run of
 /// it left a report. `kept` finds the file of a digest.
 pub fn of_candidate(
-    root: &Path,
-    data: &Path,
+    places: &Places,
     state: &State,
     task: u32,
     letter: &str,
@@ -40,7 +40,7 @@ pub fn of_candidate(
 ) -> IdeResult<Option<FactoryCoverage>> {
     let record = state.tasks.get(&task).ok_or_else(|| IdeError::not_found(format!("#{task} does not exist")))?;
     let tree = record.trees.get(letter).filter(|t| !t.is_empty());
-    let runs: Vec<checks::Run> = checks::runs(data, task)?
+    let runs: Vec<checks::Run> = checks::runs(&places.data, task)?
         .into_iter()
         // What ran on the same files under another letter covered the same.
         .filter(|r| r.coverage.is_some() && (r.candidate == letter || tree == Some(&r.tree)))
@@ -52,12 +52,12 @@ pub fn of_candidate(
     let (Some(suite), Some(last)) = (ide_coverage::merge(runs.iter().filter_map(read)), runs.last()) else {
         return Ok(None);
     };
-    let diff = versions::candidate_diff(root, state, task, letter, None)?;
+    let diff = versions::candidate_diff(places, state, task, letter, None)?;
     let changed = added_lines(&diff).into_iter().map(|(path, lines)| FactoryChangedLines { path, lines }).collect();
     Ok(Some(FactoryCoverage {
         suite,
         changed,
-        folder: git::project_folder(root)?,
+        folder: git::project_folder(&places.root)?,
         by: last.by.clone(),
         at_ms: last.at_ms,
     }))
@@ -162,8 +162,10 @@ mod tests {
             state: CandidateState::Testing,
             note: None,
         });
+        let places =
+            Places { root: p.root.clone(), data: data.clone(), worktrees: p.worktrees.clone(), tag: String::new() };
         let kept = |digest: &str| Some(data.join(digest));
-        assert!(of_candidate(&p.root, &data, &p.state, 1, "A", kept).unwrap().is_none());
+        assert!(of_candidate(&places, &p.state, 1, "A", kept).unwrap().is_none());
         let run = checks::Run {
             digest: "log".into(),
             task: 1,
@@ -182,13 +184,13 @@ mod tests {
             coverage: Some("digest".into()),
         };
         checks::record(&data, &run).unwrap();
-        let found = of_candidate(&p.root, &data, &p.state, 1, "A", kept).unwrap().unwrap();
+        let found = of_candidate(&places, &p.state, 1, "A", kept).unwrap().unwrap();
         assert_eq!((found.by.as_str(), found.at_ms, found.folder.as_str()), ("Tester-1", 7.0, ""));
         assert_eq!(found.changed.len(), 1);
         assert_eq!((found.changed[0].path.as_str(), &found.changed[0].lines), ("a.txt", &vec![1, 2]));
         let file = &found.suite.files[0];
         assert_eq!(file.path.as_ref() as &Path, Path::new("a.txt"));
         assert_eq!((file.lines_total, file.lines_covered), (3, 2));
-        assert!(of_candidate(&p.root, &data, &p.state, 1, "B", kept).unwrap().is_none());
+        assert!(of_candidate(&places, &p.state, 1, "B", kept).unwrap().is_none());
     }
 }

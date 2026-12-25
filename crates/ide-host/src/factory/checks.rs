@@ -3,6 +3,7 @@
 
 use ide_core::sandbox::Sandbox;
 use ide_core::{CancellationToken, IdeError, IdeResult};
+use ide_factory::secrets::{self, Hidden};
 use ide_factory::{FailingTest, ProofKind};
 use serde::{Deserialize, Serialize};
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -69,22 +70,29 @@ impl Ran {
         }
     }
 
-    /// The last lines, for a message.
+    /// The last lines, for a message, with the secrets in them hidden. What tells a secret may stand
+    /// above them, so the whole output is masked.
     pub fn tail(&self, lines: usize) -> String {
-        let all: Vec<&str> = self.output.trim_end().lines().collect();
+        let output = clean(&self.output);
+        let all: Vec<&str> = output.trim_end().lines().collect();
         all[all.len().saturating_sub(lines)..].join("\n")
     }
 
-    /// The proof as a file anyone can read.
+    /// The proof as a file anyone can read: its secrets are hidden. `output` stays as it was.
     pub fn log(&self, command: &str, commit: &str) -> Vec<u8> {
         format!(
-            "Command: {command}\nCommit: {commit}\nResult: {}\nTime: {:.1} s\n\n{}",
+            "Command: {}\nCommit: {commit}\nResult: {}\nTime: {:.1} s\n\n{}",
+            clean(command),
             self.how(),
             self.duration.as_secs_f64(),
-            self.output
+            clean(&self.output)
         )
         .into_bytes()
     }
+}
+
+fn clean(text: &str) -> String {
+    secrets::mask_output(text, &Hidden::default()).text
 }
 
 /// Runs `line` in `dir` and waits for it. Its whole process tree ends with it, and can't write
@@ -815,6 +823,19 @@ mod tests {
         assert_eq!(counts(&format!("{one}\n{one}")), Some((22, 24)));
         assert_eq!(counts("Failed!  - Failed:     1, Passed:    11, Skipped:     0, Total:    12"), Some((11, 12)));
         assert_eq!(counts("Passed: 3"), None);
+    }
+
+    #[test]
+    fn what_is_kept_of_a_run_holds_no_secret() {
+        // In two pieces, so that nothing takes this file for one that holds a secret.
+        let token = ["ghp_", "4Kd9Xz2Lq7Rm5Tn8Vb3W"].concat();
+        let output = format!("fetching with {token}\n12 passed; 0 failed\nagain {token}\n");
+        let ran = Ran { code: Some(0), output: output.clone(), duration: Duration::from_secs(1), timed_out: false };
+        let log = String::from_utf8(ran.log(&format!("fetch --token {token}"), "abc123")).unwrap();
+        assert!(!log.contains(&token[..8]) && !ran.tail(1).contains(&token[..8]), "{log}");
+        assert!(log.contains("Commit: abc123") && log.contains("12 passed; 0 failed"));
+        assert_eq!(log.lines().count(), 5 + output.lines().count());
+        assert_eq!(ran.output, output, "the counts are read from the output as it was");
     }
 
     #[cfg(unix)]
