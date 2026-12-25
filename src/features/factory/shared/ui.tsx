@@ -1,6 +1,6 @@
 /** The small parts every factory view draws the same way. */
 import clsx from "clsx";
-import { Fragment, type ReactNode } from "react";
+import { createContext, Fragment, useContext, type ReactNode } from "react";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import type {
@@ -15,8 +15,10 @@ import type {
 } from "@/platform/ipc";
 import { Icon, tooltipAttrs } from "@/ui";
 import { AgentsBar } from "@/workbench/AgentsBar";
+import { isFollowable } from "../follow/rows";
 import { useFactory } from "../store";
 import { useKnownTicket } from "../task/jira";
+import { FollowButton } from "./FollowButton";
 import { worded, wordedRow } from "./hostWords";
 import { memberWord } from "./mentions";
 
@@ -220,25 +222,42 @@ export function MeterBar({ value, label }: { value: number; label: string }) {
 const cardIn = (factory: FactorySnapshot | null | undefined, id: number): TaskCard | undefined =>
   factory?.cards.find((c) => c.id === id) ?? factory?.setAside.find((c) => c.id === id);
 
+/** Whether a task named here can also be followed from its name: in what the Lead says. */
+export const FollowNamed = createContext(false);
+
+/** Behind the name of a task somebody is on. */
+function FollowIt({ task }: { task: number | undefined }) {
+  const wanted = useContext(FollowNamed);
+  const title = useFactory(({ factory }) => {
+    const card = wanted ? factory?.cards.find((c) => c.id === task) : undefined;
+    return factory && card && isFollowable(factory, card) ? card.title : null;
+  });
+  if (task === undefined || title === null) return null;
+  return <FollowButton to={{ task }} called={title} iconSize={12} className={styles.follow} />;
+}
+
 /** `CRT-733`, `#42`, or `#42 Finish mobile checkout`; opens the task. */
 export function TaskRef({ id, title }: { id: number; title?: string }) {
   const name = useTaskName(id);
   const known = useFactory((s) => cardIn(s.factory, id)?.title);
   return (
-    <button
-      type="button"
-      className={clsx(styles.link, !title && styles.whole)}
-      onClick={(e) => {
-        e.stopPropagation();
-        void executeAction("factory.task.open", { task: id });
-      }}
-      {...tooltipAttrs(title ? undefined : known, undefined, true)}
-      data-tooltip-focus=""
-      aria-description={title ? undefined : known}
-    >
-      {name}
-      {title ? ` ${title}` : ""}
-    </button>
+    <>
+      <button
+        type="button"
+        className={clsx(styles.link, !title && styles.whole)}
+        onClick={(e) => {
+          e.stopPropagation();
+          void executeAction("factory.task.open", { task: id });
+        }}
+        {...tooltipAttrs(title ? undefined : known, undefined, true)}
+        data-tooltip-focus=""
+        aria-description={title ? undefined : known}
+      >
+        {name}
+        {title ? ` ${title}` : ""}
+      </button>
+      <FollowIt task={id} />
+    </>
   );
 }
 
@@ -271,25 +290,29 @@ function useTicketTitle(key: string): string | undefined {
 export function TicketRef({ name, children }: { name: string; children?: ReactNode }) {
   const known = useKnowsTicket(name);
   const title = useTicketTitle(name);
+  const own = useFactory((s) => s.factory && taskOfTicket(s.factory, name)?.id);
   const tip = children === title ? undefined : title;
   if (!known) return children ?? name;
   return (
-    <button
-      type="button"
-      className={clsx(styles.link, !children && styles.whole)}
-      onClick={(e) => {
-        e.stopPropagation();
-        const { factory } = useFactory.getState();
-        const task = factory && taskOfTicket(factory, name);
-        if (task) void executeAction("factory.task.open", { task: task.id });
-        else void executeAction("factory.ticket.open", { key: name });
-      }}
-      {...tooltipAttrs(tip, undefined, true)}
-      data-tooltip-focus=""
-      aria-description={tip}
-    >
-      {children ?? name}
-    </button>
+    <>
+      <button
+        type="button"
+        className={clsx(styles.link, !children && styles.whole)}
+        onClick={(e) => {
+          e.stopPropagation();
+          const { factory } = useFactory.getState();
+          const task = factory && taskOfTicket(factory, name);
+          if (task) void executeAction("factory.task.open", { task: task.id });
+          else void executeAction("factory.ticket.open", { key: name });
+        }}
+        {...tooltipAttrs(tip, undefined, true)}
+        data-tooltip-focus=""
+        aria-description={tip}
+      >
+        {children ?? name}
+      </button>
+      <FollowIt task={own ?? undefined} />
+    </>
   );
 }
 
