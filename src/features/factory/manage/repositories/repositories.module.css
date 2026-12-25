@@ -1,0 +1,549 @@
+.table {
+  font-size: var(--fs-ui);
+}
+
+.table .row {
+  position: relative;
+  min-height: 30px;
+}
+
+/* The whole row opens the repository; its buttons lie above that. */
+.open {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg-strong);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+.open > svg {
+  flex: none;
+  color: var(--fg-secondary);
+}
+
+.open > .home {
+  color: var(--info);
+}
+
+.open > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.open::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  content: "";
+}
+
+.open:focus-visible {
+  outline: none;
+}
+
+.open:focus-visible::after {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.what {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+
+.what > svg {
+  flex: none;
+}
+
+.what > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.what[data-trouble] {
+  color: var(--warning);
+}
+
+.row button:not(.open),
+.step button:not(.open) {
+  position: relative;
+  z-index: 1;
+}
+
+.quiet {
+  display: inline-flex;
+  opacity: 0;
+}
+
+:is(.row, .step):is(:hover, :focus-within) .quiet,
+.quiet:has([aria-expanded="true"]) {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .quiet {
+    opacity: 1;
+  }
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.search {
+  width: 190px;
+  min-width: 0;
+}
+
+@container factory-page (max-width: 760px) {
+  .table {
+    --columns: 140px minmax(0, 1fr) 72px 72px 52px;
+  }
+
+  /* Owner, Team and Read are on the page of the repository. */
+  .table [role="row"] > :nth-child(n + 5):nth-child(-n + 7) {
+    display: none;
+  }
+
+  .table .what > span,
+  .news .why,
+  .lost .why {
+    padding: 4px 0;
+    white-space: normal;
+  }
+}
+
+@container factory-page (max-width: 560px) {
+  .table {
+    --columns: 132px minmax(0, 1fr) 52px;
+  }
+
+  .table [role="row"] > :nth-child(n + 3):nth-child(-n + 7) {
+    display: none;
+  }
+}
+
+/* Parts around the list */
+
+.plain,
+.news ul,
+.box ul,
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.part > header,
+.news > header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+}
+
+.part h2,
+.news h2 {
+  margin: 0;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+
+.part > header {
+  padding: 0 6px;
+}
+
+.part > header > span {
+  min-width: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+
+.why {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lost {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 30px;
+  padding: 0 6px;
+  border-top: 1px solid var(--border-content);
+}
+
+.lost:hover {
+  background: var(--bg-hover);
+}
+
+.lost > code {
+  flex: 0 1 auto;
+  min-width: 60px;
+  overflow: hidden;
+  color: var(--fg-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lost > .why {
+  color: var(--fg-secondary);
+}
+
+.lost > button {
+  flex: none;
+}
+
+.at {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lost > .at {
+  flex: 0 1 auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--link);
+  cursor: pointer;
+}
+
+.at:hover:is(button) {
+  text-decoration: underline;
+}
+
+.at:focus-visible,
+.beyond button:focus-visible,
+.hit:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.beyond {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-height: 28px;
+  padding: 0 6px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+
+.beyond button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  padding: 2px 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.beyond button:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.hit {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 28px;
+  padding: 0 6px;
+  border: 0;
+  border-bottom: 1px solid var(--border-content);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.hit:hover {
+  background: var(--bg-hover);
+}
+
+.hit > code {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hit > span:last-child {
+  flex: none;
+  color: var(--fg-secondary);
+}
+
+.foot {
+  margin: 0;
+  padding: 0 6px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  line-height: 17px;
+}
+
+/* What changed */
+
+.news {
+  padding: 2px 4px 6px 12px;
+  border: 1px solid var(--border-content);
+  border-radius: 8px;
+}
+
+.news h2 {
+  flex: 1;
+}
+
+.news li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 26px;
+}
+
+.news li > svg {
+  flex: none;
+  color: var(--fg-secondary);
+}
+
+.news li > button {
+  flex: none;
+}
+
+.news time {
+  flex: none;
+  min-width: 34px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.undo {
+  display: flex;
+  flex: none;
+  width: 24px;
+}
+
+/* The first time */
+
+.box {
+  overflow: hidden;
+  border: 1px solid var(--border-content);
+  border-radius: 8px;
+}
+
+.found {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 34px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--border-content);
+}
+
+.found:hover {
+  background: var(--bg-hover);
+}
+
+.found[data-off] > :not(.tick),
+.found[data-off] .foundName {
+  color: var(--fg-muted);
+}
+
+.tick {
+  flex: 0 0 170px;
+  min-width: 0;
+}
+
+.foundName {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--fg-strong);
+}
+
+.foundName > svg {
+  flex: none;
+  color: var(--fg-secondary);
+}
+
+.foundName > b {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.found > .at {
+  flex: 0 1 auto;
+}
+
+.where {
+  flex: none;
+  width: 104px;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.go {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-height: 44px;
+  padding: 0 10px;
+}
+
+.estimate {
+  flex: 1;
+  min-width: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+
+@container factory-page (max-width: 760px) {
+  .found > .at {
+    display: none;
+  }
+}
+
+/* While it is read */
+
+.step {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: 7px 6px;
+  border-bottom: 1px solid var(--border-content);
+  line-height: 18px;
+}
+
+.step:hover {
+  background: var(--bg-hover);
+}
+
+.stage {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 18px;
+  color: var(--fg-muted);
+}
+
+.step[data-stage="done"] .stage {
+  color: var(--success);
+}
+
+.step:is([data-stage="noAccess"], [data-stage="failed"]) .stage {
+  color: var(--warning);
+}
+
+.step > .open,
+.name {
+  flex: none;
+  width: 128px;
+  overflow: hidden;
+  color: var(--fg-strong);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* `overflow` cuts what is inside the button only: its ::after is placed by the row. */
+.said {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.step[data-stage="wait"] .said {
+  color: var(--fg-muted);
+}
+
+.said > small {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+
+.act {
+  display: flex;
+  flex: none;
+  min-width: 22px;
+  margin: -2px 0;
+}
+
+/* Nothing to list */
+
+.alone {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 30px;
+  margin: 0;
+  padding: 0 6px;
+  color: var(--fg-secondary);
+}
+
+.alone > svg {
+  flex: none;
+  color: var(--info);
+}
+
+.alone b {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+
+.failed {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.coming {
+  display: flex;
+  padding: 6px;
+}

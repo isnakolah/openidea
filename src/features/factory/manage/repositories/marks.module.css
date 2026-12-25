@@ -1,0 +1,22 @@
+.mark {
+  display: inline-flex;
+  flex: none;
+  color: var(--fg-secondary);
+}
+
+.mark[data-mark="both"] {
+  color: var(--success);
+}
+
+.mark[data-mark="you"] {
+  color: var(--link);
+}
+
+.mark[data-mark="none"] {
+  color: var(--warning);
+}
+
+.mark > svg {
+  flex: none;
+  color: inherit;
+}
