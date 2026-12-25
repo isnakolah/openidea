@@ -116,6 +116,7 @@ fn taken_over(id: u32, found: &FoundTask, now: f64) -> Option<TaskRecord> {
                     pull_requests: Vec::new(),
                     comments: None,
                     gone: false,
+                    parent: None,
                 });
             }
             // Its checks are drafts until the person hands it over.
@@ -329,6 +330,7 @@ pub(crate) fn adopt(c: &mut Change<'_>, card: &Card) -> bool {
     let same_places = now.may_touch == card.may_touch
         && now.must_not_touch == card.must_not_touch
         && now.after == card.after
+        && now.repository == card.repository
         && now.person_judges == card.person_judges;
     if !same_places || card.title.trim().is_empty() || task.checks_locked && now.checks != card.checks {
         return false;
