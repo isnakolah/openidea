@@ -1,3 +1,4 @@
+import { conversationOf } from "@/test/conversation";
 import { gzipSync } from "node:zlib";
 import * as phoneRoute from "@/phone/route";
 import { useActiveWorkspace, type Workspace } from "@/platform/phoneWorkspace";
@@ -59,6 +60,9 @@ vi.mock("@/platform/ipc", async (original) => ({
     agentPrompt: backend.prompt,
     agentSubscribe: backend.subscribe,
     agentSubscribeMobile: backend.mobileSubscribe,
+    get agentConversation() {
+      return conversationOf(this.agentEntries);
+    },
     agentEntries: backend.entries,
     agentRespond: backend.respond,
     agentProviders: backend.providers,

@@ -44,7 +44,7 @@ export * from "./SourcePreview";
 export { SqlText } from "./SqlText";
 export * from "./Feedback";
 export * from "./HighlightedText";
-export { fuzzyMatch, wordMatch } from "./match";
+export { createFuzzyMatcher, fuzzyMatch, wordMatch } from "./match";
 export { badgeKind } from "./symbolKind";
 export { acquirePopup, floatsOverPanes, isPopupOpen } from "./popupState";
 export * from "./BarButton";

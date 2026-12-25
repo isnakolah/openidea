@@ -54,6 +54,8 @@ mod titlebar;
 mod tray;
 mod updates;
 mod web_server;
+#[cfg(target_os = "macos")]
+mod wheel_speed;
 #[cfg(any(windows, test))]
 mod window_display;
 mod window_groups;
@@ -172,7 +174,16 @@ pub fn run() {
     #[cfg(debug_assertions)]
     export_bindings(&builder);
 
-    let app = tauri::Builder::default().manage(WindowsState::default());
+    let app = tauri::Builder::default().manage(WindowsState::default()).channel_interceptor(
+        |_webview, _callback, _index, body| {
+            ipc_trace::note_channel(match body {
+                tauri::ipc::InvokeResponseBody::Json(json) => json.len(),
+                tauri::ipc::InvokeResponseBody::Raw(bytes) => bytes.len(),
+            });
+            // Not handled here: the channel sends it as usual.
+            false
+        },
+    );
     // Single instance first: a second launch focuses this one and opens its path argument.
     // Debug builds have a separate identifier per worktree.
     let app = app.plugin(tauri_plugin_single_instance::init(windows::on_second_instance));
@@ -285,8 +296,13 @@ pub fn run() {
         let state = AppState::new(app.handle().clone(), local_data_dir)?;
         let windows = app.state::<WindowsState>();
         if let Ok(cwd) = std::env::current_dir() {
-            match windows::cli_launch(&std::env::args().collect::<Vec<_>>(), &cwd) {
-                Ok(Some(launch)) => windows.set_launch("main", launch),
+            let args: Vec<_> = std::env::args().collect();
+            match windows::external_launch(&args, &cwd, &state.ssh) {
+                Ok(Some(windows::ExternalLaunch::Launch(launch))) => windows.set_launch("main", *launch),
+                // Once the projects of the last session are open again.
+                Ok(Some(windows::ExternalLaunch::LinkedFile(_))) => {
+                    windows::on_second_instance(app.handle(), args, String::new());
+                }
                 Ok(None) => {}
                 Err(error) => windows::report_cli_error(app.handle(), error),
             }
@@ -313,6 +329,8 @@ pub fn run() {
         macos::intercept_system_quit(app.handle());
         #[cfg(target_os = "macos")]
         dock_menu::install(app.handle());
+        #[cfg(target_os = "macos")]
+        wheel_speed::install(app.handle());
         #[cfg(target_os = "macos")]
         if let Some(mtm) = objc2::MainThreadMarker::new() {
             macos::prepare_window_tabbing(mtm);
@@ -470,7 +488,13 @@ pub fn run() {
         }
         #[cfg(target_os = "macos")]
         if let tauri::RunEvent::Opened { urls } = &event {
-            windows::open_links(app, urls);
+            // `openidea://open?…` names a file or a remote project; the agents' links
+            // (`openidea://task/…`, `work/…`, `file?…`) go to the window in front.
+            let is_open = |url: &tauri::Url| url.scheme() == ide_cli::link::SCHEME && url.authority() == "open";
+            for link in urls.iter().filter(|url| is_open(url)) {
+                windows::on_second_instance(app, vec![String::new(), link.to_string()], String::new());
+            }
+            windows::open_links(app, &urls.iter().filter(|url| !is_open(url)).cloned().collect::<Vec<_>>());
             let paths = windows::opened_paths(urls);
             if app.try_state::<AppState>().is_some() {
                 windows::open_paths(app, paths);

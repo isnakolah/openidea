@@ -1,6 +1,6 @@
 # Upstream merge: design decisions
 
-Branch `sync/upstream-2026-12-24` merges `l0ng-ai/openidea` main (8442405ec, through #13403) into
+Branch `sync/upstream-2026-12-24` merges `l0ng-ai/openidea` main (911937857, through #13725) into
 `dogfood`. Cases from earlier syncs that are still open stay listed.
 Wherever both sides changed the same behaviour, ours was kept. The cases below are the ones
 that needed a decision. Each case has an interim resolution that compiles and passes the
@@ -12,6 +12,12 @@ settle the case.
 No cases are open.
 
 ---
+
+## Settled (2026-12-25)
+
+- **M9-R1:** an agent's context usage never shows an error: nothing when nothing is kept, otherwise the last kept details when a request fails.
+- **M9-R2:** Optimize Prompt in plan mode also works for a Claude agent started without tools (plan is read-only there), not only next to Accept Edits.
+- **M9-A1:** upstream's Sort By (Created / Updated) stays on the phone's task list only; the desktop Sessions list keeps its recency order. Upstream's desktop e2e spec `agentTaskListSort.spec.ts` is removed.
 
 ## Settled (2026-12-24)
 
@@ -51,6 +57,21 @@ No cases are open.
 - **Kept as merged:** A3 (no hover Archive button), C1 (comparison rows), P1 (phone status groups), O1 (`storeOrganize.ts` stays deleted; resolve upstream edits to it by keeping it deleted), R1 (MCP tool groups).
 
 ## Done during the merge (no decision needed)
+
+### Ninth sync (240 upstream commits, through #13725; and dogfood's 148 commits since c9fdbe349)
+
+- **New Project:** upstream's one-generator preset (.NET's Add New Project to a solution) lives in our `TemplatePane`; the dialog shows that form alone. Clone and Connect stay forms of New Project, not windows.
+- **`.http` completion:** stays with `api/source/complete.ts`; upstream's live-template request context is kept, its separate method/script completion is not wired in.
+- **HTTP execution:** our `trust_local` runs through upstream's streaming/history path (`execute_with_sink`); upstream's gRPC module is in. `e2e/httpEnvSource.spec.ts` keeps our `http_run` stubs.
+- **Agents:** upstream's hidden agents show in our Sessions popup (`useVisibleProviders`); `NewTaskTitleItem.tsx` and `storeOrganize.ts` are gone, `taskListOptions.ts` keeps only the sort setting. Commit messages take upstream's agent-or-provider split, with our "Closes #n" line.
+- **Agent session:** Claude Code's own worktrees show in our header (plain branch with Copy Branch Name, Worktree chip; "Not merged" only for ours). ChangesTab keeps our lead-row Ctrl+C and folder grouping, with upstream's worktree repository rows, read-only rows out of rollback, and inline review comments.
+- **Agent context:** upstream's cached context with request tickets replaces our `{id}.context.json` side file (an old one is still deleted with its task).
+- **Claude tools:** upstream's per-session working folder (`call_fields_in`, EnterWorktree/ExitWorktree); our IDE tools resolve paths against the project root.
+- **Trust:** a worktree is trusted with its main project; otherwise upstream's nearest restricted folder or trusted location wins.
+- **Git log repository:** upstream's canonical-path match and deeper-external-repository rule, with our worktree and factory-repository fallbacks.
+- **What's New:** upstream's "block background requests" doesn't hide a dogfood build's built-in notes.
+- **Links:** `openidea://open?…` goes through upstream's handler; our task, work and file links keep ours.
+- **Smaller:** Menu hover uses `reachable` with upstream's keyboard rest; the toolbar label width is measured after the first paint, with our fit steps; the Windows frameless title bar gets upstream's hairline next to our `onFrame`; C#/Razor get upstream's source-generator args with our GC heap setting.
 
 ### Eighth sync (760 upstream commits, through #13403)
 

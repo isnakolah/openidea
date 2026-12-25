@@ -8,6 +8,7 @@
 //! later replaces plugins and dependencies with the effective build.
 
 use crate::xml::{self, Element};
+pub(crate) use ide_core::maven_config::interpolate;
 use ide_core::{Pos, Range};
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -640,63 +641,6 @@ fn parse_pom(text: &str) -> Option<RawPom> {
     (root.name == "project").then(|| read_raw(&root))
 }
 
-// ---------------------------------------------------------------- properties
-
-/// Replaces `${key}` with `props[key]` (also `pom.x` → `project.x`, `env.X`), repeatedly
-/// for nested references; unknown keys are kept as written. Stops early if expansion would
-/// exceed `MAX_LEN` so cyclic or exponential property graphs cannot exhaust memory.
-pub(crate) fn interpolate(s: &str, props: &HashMap<String, String>) -> String {
-    const MAX_LEN: usize = 64 * 1024;
-    let mut out = s.to_owned();
-    for _ in 0..10 {
-        if !out.contains("${") {
-            break;
-        }
-        let mut next = String::with_capacity(out.len());
-        let mut rest = out.as_str();
-        while let Some(i) = rest.find("${") {
-            if next.len().saturating_add(i) > MAX_LEN {
-                return out;
-            }
-            next.push_str(&rest[..i]);
-            let tail = &rest[i + 2..];
-            let Some(end) = tail.find('}') else {
-                if next.len().saturating_add(rest.len() - i) > MAX_LEN {
-                    return out;
-                }
-                next.push_str(&rest[i..]);
-                rest = "";
-                break;
-            };
-            let key = &tail[..end];
-            let alias = key.strip_prefix("pom.").map(|k| format!("project.{k}"));
-            let value = props
-                .get(key)
-                .or_else(|| alias.as_ref().and_then(|a| props.get(a)))
-                .cloned()
-                .or_else(|| key.strip_prefix("env.").and_then(|v| std::env::var(v).ok()));
-            let piece = match value.as_deref() {
-                Some(v) => v,
-                None => &rest[i..i + 3 + end],
-            };
-            if next.len().saturating_add(piece.len()) > MAX_LEN {
-                return out;
-            }
-            next.push_str(piece);
-            rest = &tail[end + 1..];
-        }
-        if next.len().saturating_add(rest.len()) > MAX_LEN {
-            return out;
-        }
-        next.push_str(rest);
-        if next == out {
-            break;
-        }
-        out = next;
-    }
-    out
-}
-
 // ---------------------------------------------------------------- inheritance
 
 /// Everything a POM inherits, with raw (uninterpolated) values: Maven interpolates
@@ -775,6 +719,13 @@ struct Resolver {
     untracked_import: bool,
     /// A project is [`Inherited::per_project`], or its parents go too deep to follow.
     incomplete: bool,
+    /// The coordinates of every BOM imported.
+    imported: HashSet<(String, String, String)>,
+    /// The projects of the reactor, by coordinates: Maven imports a BOM from them before it looks
+    /// in the repositories. Empty until they are known ([`read_reactor`]).
+    own: HashMap<(String, String, String), PathBuf>,
+    /// The BOMs of `own` being read.
+    importing: Vec<PathBuf>,
 }
 
 /// `~/.m2/repository`, or `<localRepository>` from `~/.m2/settings.xml`.
@@ -845,12 +796,9 @@ pub(crate) fn settings_check_files(settings: &Path) -> bool {
 pub fn local_repository_of(settings: &Path) -> Option<PathBuf> {
     let text = xml::read_text(settings)?;
     let root = xml::parse(&text)?;
-    let repo = root.text_of("localRepository")?.trim().to_owned();
-    if repo.is_empty() {
-        return None;
-    }
-    let home = dirs::home_dir().map(|h| h.to_string_lossy().into_owned()).unwrap_or_default();
-    Some(PathBuf::from(repo.replace("${user.home}", &home)))
+    let repo = root.text_of("localRepository")?;
+    let repo = ide_core::maven_config::expand_local_repository(&repo, &dirs::home_dir().unwrap_or_default());
+    (!repo.is_empty()).then(|| PathBuf::from(repo))
 }
 
 /// The local repository a Maven run with these options resolves into: `-Dmaven.repo.local=`
@@ -1019,6 +967,9 @@ impl Resolver {
             contexts: HashMap::new(),
             maven_parents: HashMap::new(),
             untracked_import: false,
+            imported: HashSet::new(),
+            own: HashMap::new(),
+            importing: Vec::new(),
             incomplete: false,
         }
     }
@@ -1061,6 +1012,11 @@ impl Resolver {
     }
 
     fn repo_pom(&self, group: &str, artifact: &str, version: &str) -> Option<PathBuf> {
+        self.repo_pom_path(group, artifact, version).filter(|p| p.is_file())
+    }
+
+    /// Where the local repository has the POM once it is there.
+    fn repo_pom_path(&self, group: &str, artifact: &str, version: &str) -> Option<PathBuf> {
         if version.is_empty() || version.contains("${") {
             return None;
         }
@@ -1069,7 +1025,7 @@ impl Resolver {
         p.push(artifact);
         p.push(version);
         p.push(format!("{artifact}-{version}.pom"));
-        p.is_file().then_some(p)
+        Some(p)
     }
 
     /// The parent POM file of the POM in `dir`: in the project via `relativePath`
@@ -1215,11 +1171,22 @@ impl Resolver {
             if m.scope.as_deref() == Some("import") && depth < MAX_PARENT_DEPTH {
                 let (g, a) = (interpolate(&m.group_id, &props), interpolate(&m.artifact_id, &props));
                 let v = interpolate(m.version.as_deref().unwrap_or_default(), &props);
-                if let Some(bom) = self.repo_pom(&g, &a, &v) {
+                let id = (g, a, v);
+                if let Some(bom) = self.own.get(&id).cloned() {
+                    if self.importing.contains(&bom) {
+                        // Maven rejects a BOM that imports itself.
+                        self.incomplete = true;
+                    } else {
+                        self.importing.push(bom.clone());
+                        imported.extend(self.resolved_managed(&bom, depth + 1));
+                        self.importing.pop();
+                    }
+                } else if let Some(bom) = self.repo_pom(&id.0, &id.1, &id.2) {
                     imported.extend(self.resolved_managed(&bom, depth + 1));
                 } else {
                     self.untracked_import = true;
                 }
+                self.imported.insert(id);
             } else if m.scope.as_deref().is_some_and(|scope| scope.contains("${")) {
                 // Maven can interpolate this to "import" using properties outside the hashed POMs.
                 self.untracked_import = true;
@@ -1912,8 +1879,10 @@ pub fn pom_name_ok(path: &str) -> bool {
 /// user linked in the opened folder.
 pub fn internal_pom_dirs(root: &Path, linked: &[String]) -> Vec<PathBuf> {
     let base = ide_core::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    let linked: Vec<String> =
+        linked.iter().filter(|pom| crate::may_be_inside(&base, &base.join(pom.trim()))).cloned().collect();
     let mut out = Vec::new();
-    for pom in linked_poms(root, linked) {
+    for pom in linked_poms(root, &linked) {
         let Some(dir) = pom.parent() else { continue };
         if dir.starts_with(&base) && !out.iter().any(|have| have == dir) {
             out.push(dir.to_path_buf());
@@ -2426,8 +2395,25 @@ pub(crate) fn read_reactor(
     pom: PathBuf,
 ) -> Option<Reactor> {
     let base = pom.parent()?.to_path_buf();
-    let mut resolver = Resolver::new(local_repo, activation.clone());
-    let model = load_resolving(&mut resolver, root, &[], vec![pom]);
+    let mut resolver = Resolver::new(local_repo.clone(), activation.clone());
+    let mut model = load_resolving(&mut resolver, root, &[], vec![pom.clone()]);
+    let mut own = HashMap::new();
+    for p in &model.projects {
+        let id = (p.group_id.clone(), p.artifact_id.clone(), p.version.clone());
+        if resolver.imported.contains(&id) && own.insert(id, root.join(&p.pom)).is_some() {
+            return None;
+        }
+    }
+    // The copies in the repository, should Maven read one after all.
+    let installed: Vec<PathBuf> = own.keys().filter_map(|(g, a, v)| resolver.repo_pom_path(g, a, v)).collect();
+    if !own.is_empty() {
+        resolver = Resolver { own, ..Resolver::new(local_repo, activation.clone()) };
+        model = load_resolving(&mut resolver, root, &[], vec![pom]);
+        let known = |id| model.projects.iter().any(|p| (&p.group_id, &p.artifact_id, &p.version) == id);
+        if !resolver.own.keys().all(|(g, a, v)| known((g, a, v))) {
+            return None;
+        }
+    }
     // An extension can take versions from the Git branch.
     let extensions = model.option_files.iter().any(|f| f.ends_with("extensions.xml"));
     if resolver.untracked_import || resolver.incomplete || extensions {
@@ -2475,6 +2461,7 @@ pub(crate) fn read_reactor(
         }
     }
     let mut files: Vec<PathBuf> = resolver.poms.into_keys().collect();
+    files.extend(installed);
     files.sort();
     files.extend(model.option_files);
     conditions.sort();
@@ -4393,6 +4380,18 @@ mod tests {
         std::fs::write(&plain, "<settings><offline>true</offline></settings>").unwrap();
         assert!(local_repository_of(&plain).is_none());
         assert!(local_repository_of(&tmp.path().join("missing.xml")).is_none());
+    }
+
+    #[test]
+    fn settings_local_repository_expands_environment_variables() {
+        let tmp = tempfile::tempdir().unwrap();
+        let settings = tmp.path().join("settings.xml");
+        std::fs::write(
+            &settings,
+            "<settings><localRepository>${env.CARGO_MANIFEST_DIR}/cache</localRepository></settings>",
+        )
+        .unwrap();
+        assert_eq!(local_repository_of(&settings), Some(Path::new(env!("CARGO_MANIFEST_DIR")).join("cache")));
     }
 
     #[test]

@@ -244,7 +244,6 @@ async fn builds_ask_first() {
         "main",
         w.task.clone(),
         false,
-        false,
         ide_run::BuildPolicy::Automatic,
         id(),
         false,

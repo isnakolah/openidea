@@ -11,7 +11,9 @@ tree-sitter = "csharp"
 name = "roslyn-language-server"
 command = "roslyn-language-server"
 # --autoLoadProjects: the server finds and opens the solution or projects itself.
-args = ["--stdio", "--autoLoadProjects", "--telemetryLevel", "off"]
+# --sourceGeneratorExecutionPreference Balanced (needs 5.8 or later): source generators other than
+# Razor's run on load and save, not after every edit, which can take minutes in a large solution.
+args = ["--stdio", "--autoLoadProjects", "--telemetryLevel", "off", "--sourceGeneratorExecutionPreference", "Balanced"]
 # Server GC with 4 heaps instead of one per core: about a third less memory (2.1 → 1.4 GB on a
 # 5-project solution) at the same diagnostics, completion and solution-wide analysis times.
 # Two heaps halve it but slowed solution-wide analysis; Workstation GC slowed editing.

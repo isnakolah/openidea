@@ -1185,5 +1185,6 @@
   "factory.follow.stopWatching": "Stop Watching",
   "factory.host.parts.unclear": "It may be there already, as {keys}. Delete what is too much there, then try again",
   "factory.host.parts.notSaid": "Jira does not say whether it is there already: {why}",
-  "factory.host.parts.notMadeHere": "{key} was not made here, so it was not deleted."
+  "factory.host.parts.notMadeHere": "{key} was not made here, so it was not deleted.",
+  "menu.find.usagesSettings": "Find Usages Settings…"
 }

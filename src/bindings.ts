@@ -136,7 +136,7 @@ export const commands = {
 /**  The uncommitted files against `HEAD`; commits made since the start stay. */
 "group" | 
 /**  What the last turn changed, against the checkout as that turn started. */
-"lastTurn" | null) => typedError<AgentChange[], IdeError>(__TAURI_INVOKE("agent_changes", { task, view })),
+"lastTurn" | null) => typedError<AgentChange_Serialize[], IdeError>(__TAURI_INVOKE("agent_changes", { task, view })),
 	/**  Checks out (or creates and checks out) a Git branch in an idle task's working directory. */
 	agentCheckoutBranch: (task: string, branch: string, create: boolean) => typedError<CheckoutOutcome, IdeError>(__TAURI_INVOKE("agent_checkout_branch", { task, branch, create })),
 	/**  The account Claude Code agent `id` is signed in to; `None` when unknown. */
@@ -159,6 +159,8 @@ export const commands = {
 	 *  before a task exists (skills and custom commands on disk included).
 	 */
 	agentCommands: (provider: string, task: string | null) => typedError<AgentCommand[], IdeError>(__TAURI_INVOKE("agent_commands", { provider, task })),
+	/**  Sends one prompt to a model of a saved provider and returns its reply: no agent, tools or session. */
+	agentCompletePrompt: (service: string, model: string, protocol: AiProtocol, prompt: string) => typedError<string, IdeError>(__TAURI_INVOKE("agent_complete_prompt", { service, model, protocol, prompt })),
 	/**  The session's context categories without sending a prompt: live while it runs, else the last kept. */
 	agentContextUsage: (task: string) => typedError<{
 	categories: AgentContextCategory[],
@@ -170,6 +172,11 @@ export const commands = {
 	/**  Tokens reserved for model response / output buffer, when the agent reports it. */
 	reservedTokens?: number | null,
 } | null, IdeError>(__TAURI_INVOKE("agent_context_usage", { task })),
+	/**
+	 *  [`agent_entries`] for showing the conversation: its images come as references when there are
+	 *  too many of them for one response.
+	 */
+	agentConversation: (task: string, subagent: string | null) => typedError<Conversation, IdeError>(__TAURI_INVOKE("agent_conversation", { task, subagent })),
 	/**  Default Copilot CLI sign-in status alongside authenticated `github.com` accounts in `gh`. */
 	agentCopilotAuthStatus: () => typedError<CopilotAuthStatus, IdeError>(__TAURI_INVOKE("agent_copilot_auth_status")),
 	agentCreate: (request: NewAgentTask_Deserialize) => typedError<AgentTask_Serialize, IdeError>(__TAURI_INVOKE("agent_create", { request })),
@@ -226,7 +233,7 @@ export const commands = {
 	 */
 	agentGhLoginSpawn: (cols: number, rows: number, onEvent: Channel<AgentLoginEvent>) => typedError<TerminalInfo, IdeError>(__TAURI_INVOKE("agent_gh_login_spawn", { cols, rows, onEvent })),
 	/**  The task's uncommitted changes and the commits made since it started. */
-	agentGroupedChanges: (task: string) => typedError<AgentChanges, IdeError>(__TAURI_INVOKE("agent_grouped_changes", { task })),
+	agentGroupedChanges: (task: string) => typedError<AgentChanges_Serialize, IdeError>(__TAURI_INVOKE("agent_grouped_changes", { task })),
 	/**  Hermes Agent profiles on this machine (`default` first); empty without Hermes. */
 	agentHermesProfiles: () => typedError<HermesProfile[], IdeError>(__TAURI_INVOKE("agent_hermes_profiles")),
 	/**  Imports an external session as a task: its first turn loads and replays it. */
@@ -926,7 +933,7 @@ export const commands = {
 	 *  background, reporting progress on `on_progress`; cancellable with `cancel_request(request)`.
 	 *  Returns the refreshed model, none with `skip_model` (a reload of several members wants only
 	 *  the last one's); a failed build is reported in its `syncError`. With `changed_only` (an
-	 *  automatic reload) Maven runs only on the top-level projects whose inputs changed.
+	 *  automatic reload) a top-level Maven project with the inputs of a recent sync keeps its results.
 	 */
 	buildSync: (tool: BuildTool, request: RequestId, offline: boolean, profiles: string[], buildDir: string | null, onProgress: Channel<SyncProgress>, skipModel: boolean, changedOnly: boolean) => typedError<{
 	maven: MavenModel | null,
@@ -1078,6 +1085,8 @@ export const commands = {
 	/**  What made the dump at `path` and whether it creates its own database (from its first bytes). */
 	dbDumpInfo: (path: string) => typedError<DbDumpInfo, IdeError>(__TAURI_INVOKE("db_dump_info", { path })),
 	dbExecute: (request: RequestId, id: string, statements: SqlStatement[], skip: number, maxRows: number, schema: string | null, cellLimit: number | null, console: string | null, consoleManual: boolean | null) => typedError<DbStatementOutcome[], IdeError>(__TAURI_INVOKE("db_execute", { request, id, statements, skip, maxRows, schema, cellLimit, console, consoleManual })),
+	/**  Executes one All-rows chunk, holding its read-only result in a cursor across chunks. */
+	dbExecuteCursor: (input: DbExecuteCursorRequest) => typedError<DbStatementOutcome[], IdeError>(__TAURI_INVOKE("db_execute_cursor", { input })),
 	dbExecuteFileStream: (request: RequestId, id: string, path: string, maxRows: number, schema: string | null, cellLimit: number | null, onProgress: Channel<ExecutionEvent>) => typedError<null, IdeError>(__TAURI_INVOKE("db_execute_file_stream", { request, id, path, maxRows, schema, cellLimit, onProgress })),
 	dbExecuteStream: (request: RequestId, id: string, statements: SqlStatement[], maxRows: number, schema: string | null, cellLimit: number | null, onProgress: Channel<ExecutionEvent>, console: string | null, consoleManual: boolean | null) => typedError<null, IdeError>(__TAURI_INVOKE("db_execute_stream", { request, id, statements, maxRows, schema, cellLimit, onProgress, console, consoleManual })),
 	dbExplain: (request: RequestId, id: string, statement: string, schema: string | null, console: string | null, consoleManual: boolean | null) => typedError<DbPlanNode[], IdeError>(__TAURI_INVOKE("db_explain", { request, id, statement, schema, console, consoleManual })),
@@ -1095,8 +1104,10 @@ export const commands = {
 	dbJdbcDrivers: () => typedError<DbJdbcDriver_Serialize[], IdeError>(__TAURI_INVOKE("db_jdbc_drivers")),
 	dbObjectDdl: (id: string, schema: string, kind: DbObjectKind, name: string) => typedError<string, IdeError>(__TAURI_INVOKE("db_object_ddl", { id, schema, kind, name })),
 	dbReleaseConsole: (console: string, id: string | null) => typedError<null, IdeError>(__TAURI_INVOKE("db_release_console", { console, id })),
+	/**  Closes the cursor of one All-rows load (a cancelled/closed result or table view). */
+	dbReleaseCursor: (load: string) => typedError<null, IdeError>(__TAURI_INVOKE("db_release_cursor", { load })),
 	/**  Closes what the pages of a result keep open on the server (its result tab was closed). */
-	dbReleaseResult: (id: string, statement: string, schema: string | null, console: string | null) => typedError<null, IdeError>(__TAURI_INVOKE("db_release_result", { id, statement, schema, console })),
+	dbReleaseResult: (id: string, statement: string, schema: string | null, console: string | null, cursorLoad: string | null) => typedError<null, IdeError>(__TAURI_INVOKE("db_release_result", { id, statement, schema, console, cursorLoad })),
 	dbRemoveHistory: (id: string, texts: string[] | null) => typedError<null, IdeError>(__TAURI_INVOKE("db_remove_history", { id, texts })),
 	dbRemoveJdbcDriver: (id: string) => typedError<null, IdeError>(__TAURI_INVOKE("db_remove_jdbc_driver", { id })),
 	/**
@@ -1131,7 +1142,7 @@ export const commands = {
 	dbStatements: (id: string, text: string, from: number, to: number, request: number | null) => typedError<SqlStatement[], IdeError>(__TAURI_INVOKE("db_statements", { id, text, from, to, request })),
 	dbTableDetails: (id: string, schema: string, table: string) => typedError<DbTableDetails, IdeError>(__TAURI_INVOKE("db_table_details", { id, schema, table })),
 	dbTableGrants: (id: string, schema: string, table: string) => typedError<DbTableGrant[], IdeError>(__TAURI_INVOKE("db_table_grants", { id, schema, table })),
-	dbTablePage: (request: RequestId, id: string, schema: string, table: string, filter: string | null, sort: DbSortKey[], offset: number, limit: number) => typedError<DbTablePage, IdeError>(__TAURI_INVOKE("db_table_page", { request, id, schema, table, filter, sort, offset, limit })),
+	dbTablePage: (request: RequestId, id: string, schema: string, table: string, filter: string | null, sort: DbSortKey[], offset: number, limit: number, cursor: string | null) => typedError<DbTablePage, IdeError>(__TAURI_INVOKE("db_table_page", { request, id, schema, table, filter, sort, offset, limit, cursor })),
 	dbTableSizes: (id: string, schema: string) => typedError<DbTableSize[], IdeError>(__TAURI_INVOKE("db_table_sizes", { id, schema })),
 	dbTables: (id: string, schema: string) => typedError<DbTableInfo[], IdeError>(__TAURI_INVOKE("db_tables", { id, schema })),
 	dbTest: (source: DataSource_Deserialize, password: string | null, sshSecret: string | null) => typedError<string, IdeError>(__TAURI_INVOKE("db_test", { source, password, sshSecret })),
@@ -1771,7 +1782,7 @@ export const commands = {
 	findFiles: (query: string, limit: number) => typedError<FileMatch[], IdeError>(__TAURI_INVOKE("find_files", { query, limit })),
 	findFilesNamed: (name: string) => typedError<IpcPath[], IdeError>(__TAURI_INVOKE("find_files_named", { name })),
 	/**
-	 *  Entries of the library archives among `roots` (`<archive>!`, or a folder inside one such as the
+	 *  Files of the libraries `roots` (a folder, `<archive>!`, or a folder inside an archive such as the
 	 *  JDK's `src.zip!/java.base`) matching a Files query, scored like project files: up to `limit` other
 	 *  files, then up to `limit` `.class` entries.
 	 */
@@ -2057,6 +2068,12 @@ export const commands = {
 	 *  the exchange in the response history. Cancel with `cancel_request(request)`.
 	 */
 	httpExecute: (request: RequestId, path: string | null, text: string, index: number, env: string | null, envPath: string | null, overrides: ([string, string])[], envDir: string | null) => typedError<HttpExchange_Serialize, IdeError>(__TAURI_INVOKE("http_execute", { request, path, text, index, env, envPath, overrides, envDir })),
+	/**
+	 *  Sends request `index` of `text`, streaming response headers and body chunks over `on_event`
+	 *  as they arrive, and records the exchange in the response history. Cancelling after headers
+	 *  arrive keeps the partial response in history.
+	 */
+	httpExecuteStream: (request: RequestId, path: string | null, text: string, index: number, env: string | null, envPath: string | null, overrides: ([string, string])[], envDir: string | null, onEvent: Channel<HttpStreamEvent>) => typedError<HttpExchange_Serialize, IdeError>(__TAURI_INVOKE("http_execute_stream", { request, path, text, index, env, envPath, overrides, envDir, onEvent })),
 	/**  A pasted `curl …` command as `.http` request text; `None` when it isn't one. */
 	httpFromCurl: (command: string) => __TAURI_INVOKE<string | null>("http_from_curl", { command }),
 	httpHistory: () => typedError<HttpHistoryEntry[], IdeError>(__TAURI_INVOKE("http_history")),
@@ -2087,6 +2104,11 @@ export const commands = {
 	 *  File reads happen on the blocking pool.
 	 */
 	httpRunSteps: (request: RequestId, path: string | null, text: string, index: number) => typedError<RunStep[], IdeError>(__TAURI_INVOKE("http_run_steps", { request, path, text, index })),
+	/**
+	 *  Saves the raw response body of history entry `id` to `target` (chosen via the save dialog).
+	 *  Returns the number of bytes written.
+	 */
+	httpSaveResponse: (id: string, target: IpcPath) => typedError<number | null, IdeError>(__TAURI_INVOKE("http_save_response", { id, target })),
 	/**
 	 *  Signs `profile` in now, whatever it has; `sign_out` only forgets what it has. `address` is where
 	 *  the API answers when its setup file doesn't say.
@@ -2997,6 +3019,16 @@ export const commands = {
 	pluginDevices: (pluginId: string, providerId: string) => typedError<Device[], IdeError>(__TAURI_INVOKE("plugin_devices", { pluginId, providerId })),
 	/**  Sends one action to the owner of a review and returns its replacement snapshot. */
 	pluginDiffReviewAction: (session: string, action: DiffReviewAction) => typedError<DiffReview, IdeError>(__TAURI_INVOKE("plugin_diff_review_action", { session, action })),
+	/**
+	 *  Downloads the marketplace's newer version of the installed plugin `id` without installing it:
+	 *  it is installed the next time the IDE starts. `None` when no update of `id` is offered.
+	 */
+	pluginDownloadUpdate: (id: string) => typedError<{
+	id: string,
+	name: string,
+	version: string,
+	dir: string,
+} | null, IdeError>(__TAURI_INVOKE("plugin_download_update", { id })),
 	/**  Optional plugin label and tooltip. The editor shows the normal title while this runs. */
 	pluginEditorTabTitle: (path: string) => typedError<{
 	title: string | null,
@@ -3220,6 +3252,11 @@ export const commands = {
 	 *  window does not have, or an invalid snapshot answers with no marks.
 	 */
 	pluginSyntaxDecorations: (request: RequestId, doc: DocId, ranges: Range[], nodes: SyntaxNodeSnapshot[], epoch: number) => typedError<SyntaxDecorationBatch, IdeError>(__TAURI_INVOKE("plugin_syntax_decorations", { request, doc, ranges, nodes, epoch })),
+	/**
+	 *  The plugin updates downloaded ahead, for the first window of this process to install;
+	 *  later calls get none, so updates downloaded while the IDE runs wait for the next start.
+	 */
+	pluginTakeDownloadedUpdates: () => typedError<DownloadedPluginUpdate[], IdeError>(__TAURI_INVOKE("plugin_take_downloaded_updates")),
 	/**  Marks a keyed tab closed before ending its process. */
 	pluginTerminalSessionClose: (operation: string) => typedError<null, IdeError>(__TAURI_INVOKE("plugin_terminal_session_close", { operation })),
 	/**  Starts only the pinned command recorded for this window's terminal operation. */
@@ -3413,6 +3450,13 @@ export const commands = {
 	recentProjectGroups: () => __TAURI_INVOKE<RecentProjectGroup[]>("recent_project_groups"),
 	recentProjects: () => __TAURI_INVOKE<RecentProject[]>("recent_projects"),
 	redoWorkspaceEdit: (id: number) => typedError<null, IdeError>(__TAURI_INVOKE("redo_workspace_edit", { id })),
+	/**
+	 *  Copies files and folders. Java files among them get the package of their new folder and the
+	 *  imports it takes, as a move would; the originals and every other file stay as they are.
+	 *  Returns why each one could not be copied, in order. Cancelling `request` removes the one being
+	 *  copied and leaves out the rest.
+	 */
+	refactorCopyFiles: (copies: FileMove[], request: RequestId, onProgress: Channel<CopyProgress>) => typedError<(IdeError | null)[], IdeError>(__TAURI_INVOKE("refactor_copy_files", { copies, request, onProgress })),
 	/**
 	 *  `workspace/willRenameFiles` on every interested server (before the move), plus the
 	 *  Python import updates the IDE makes itself. Cancellable.
@@ -4234,13 +4278,13 @@ export const commands = {
 	ancestors: SyntaxNode[],
 } | null, IdeError>(__TAURI_INVOKE("syntax_node_at", { doc, range, request })),
 	/**
-	 *  The statement at `pos` written with the opposite keyword where that reads better (Ruby's
-	 *  `if !a` as `unless a`), or nothing.
+	 *  The code at `pos` written the other way (Ruby's `if !a` as `unless a`, `{ }` as `do end`), or
+	 *  nothing.
 	 */
 	syntaxRewriteAt: (doc: DocId, pos: Pos, request: number | null) => typedError<{
-	/**  The keyword now, e.g. `if`. */
+	/**  The keyword now, e.g. `if`, or the pair of delimiters, e.g. `{ }`. */
 	from: string,
-	/**  The keyword after `edits`, e.g. `unless`. */
+	/**  The keyword after `edits`, e.g. `unless` or `do end`. */
 	to: string,
 	/**  Edits of the document that do not overlap, the keyword's first. */
 	edits: TextEdit[],
@@ -5771,7 +5815,13 @@ export type AgentCapabilities_Serialize = {
  *  A file the task changed: against [`AgentTask::base_commit`], or against `HEAD` in the
  *  grouped view.
  */
-export type AgentChange = {
+export type AgentChange = AgentChange_Serialize | AgentChange_Deserialize;
+
+/**
+ *  A file the task changed: against [`AgentTask::base_commit`], or against `HEAD` in the
+ *  grouped view.
+ */
+export type AgentChange_Deserialize = {
 	path: IpcPath,
 	relPath: string,
 	kind: ChangeKind,
@@ -5781,18 +5831,36 @@ export type AgentChange = {
 	oldPath: string | null,
 	/**  The repository the file is in, when the task's project holds nested repositories. */
 	repo: IpcPath | null,
+	/**
+	 *  True when this change is shown for inspection only (for example, pre-existing or branch
+	 *  changes in an external linked worktree) and cannot be rolled back by this task.
+	 */
+	readOnly?: boolean,
+};
+
+/**
+ *  A file the task changed: against [`AgentTask::base_commit`], or against `HEAD` in the
+ *  grouped view.
+ */
+export type AgentChange_Serialize = {
+	path: IpcPath,
+	relPath: string,
+	kind: ChangeKind,
+	added: number,
+	removed: number,
+	/**  Path before a rename; the left side of its diff reads this path. */
+	oldPath: string | null,
+	/**  The repository the file is in, when the task's project holds nested repositories. */
+	repo: IpcPath | null,
+	/**
+	 *  True when this change is shown for inspection only (for example, pre-existing or branch
+	 *  changes in an external linked worktree) and cannot be rolled back by this task.
+	 */
+	readOnly?: boolean,
 };
 
 /**  A task's uncommitted files and the commits made since it started. */
-export type AgentChanges = {
-	/**  Files changed against `HEAD`, less those changed before the task started and untouched since. */
-	uncommitted: AgentChange[],
-	/**
-	 *  Commits from the task's start (exclusive) to `HEAD` (inclusive), newest first. Empty
-	 *  for tasks working in the project's own checkout.
-	 */
-	commits: AgentCommit[],
-};
+export type AgentChanges = AgentChanges_Serialize | AgentChanges_Deserialize;
 
 /**  Which comparison a rollback of the task's changes uses. */
 export type AgentChangesView = 
@@ -5802,6 +5870,28 @@ export type AgentChangesView =
 "group" | 
 /**  What the last turn changed, against the checkout as that turn started. */
 "lastTurn";
+
+/**  A task's uncommitted files and the commits made since it started. */
+export type AgentChanges_Deserialize = {
+	/**  Files changed against `HEAD`, less those changed before the task started and untouched since. */
+	uncommitted: AgentChange_Deserialize[],
+	/**
+	 *  Commits from the task's start (exclusive) to `HEAD` (inclusive), newest first. Empty
+	 *  for tasks working in the project's own checkout.
+	 */
+	commits: AgentCommit_Deserialize[],
+};
+
+/**  A task's uncommitted files and the commits made since it started. */
+export type AgentChanges_Serialize = {
+	/**  Files changed against `HEAD`, less those changed before the task started and untouched since. */
+	uncommitted: AgentChange_Serialize[],
+	/**
+	 *  Commits from the task's start (exclusive) to `HEAD` (inclusive), newest first. Empty
+	 *  for tasks working in the project's own checkout.
+	 */
+	commits: AgentCommit_Serialize[],
+};
 
 export type AgentCliInstallResult = { status: "installed" } | { status: "nodeRequired" } | { status: "error"; code: string };
 
@@ -5840,7 +5930,10 @@ export type AgentCommandReadOnlyReason = "packageRunner" | "registry" | "customA
 export type AgentCommandSource = "command" | "skill";
 
 /**  A commit made while the task ran, with the files it changed against its first parent. */
-export type AgentCommit = {
+export type AgentCommit = AgentCommit_Serialize | AgentCommit_Deserialize;
+
+/**  A commit made while the task ran, with the files it changed against its first parent. */
+export type AgentCommit_Deserialize = {
 	id: string,
 	shortId: string,
 	summary: string,
@@ -5848,7 +5941,19 @@ export type AgentCommit = {
 	timeMs: number | null,
 	/**  First parent, or `None` for a root commit. */
 	parent: string | null,
-	files: AgentChange[],
+	files: AgentChange_Deserialize[],
+};
+
+/**  A commit made while the task ran, with the files it changed against its first parent. */
+export type AgentCommit_Serialize = {
+	id: string,
+	shortId: string,
+	summary: string,
+	message: string,
+	timeMs: number | null,
+	/**  First parent, or `None` for a root commit. */
+	parent: string | null,
+	files: AgentChange_Serialize[],
 };
 
 /**  What an [`AgentEntry::Tool`] call that compacted the conversation reported. */
@@ -8845,6 +8950,8 @@ export type AppearanceSettings_Deserialize = {
 	treeStickyScrollMaxRows?: number,
 	/**  Linux: WebKit animates each mouse wheel step */
 	smoothScrolling?: boolean,
+	/**  macOS: how far a step of a notched mouse wheel scrolls, in percent (10–400) of the system's distance. */
+	mouseWheelSpeed?: number,
 	fullPathInTitle?: boolean,
 	/**  Project tabs of a window group take the width of their names instead of sharing the row. */
 	projectTabsFitNames?: boolean,
@@ -8952,6 +9059,8 @@ export type AppearanceSettings_Serialize = {
 	treeStickyScrollMaxRows: number,
 	/**  Linux: WebKit animates each mouse wheel step */
 	smoothScrolling: boolean,
+	/**  macOS: how far a step of a notched mouse wheel scrolls, in percent (10–400) of the system's distance. */
+	mouseWheelSpeed: number,
 	fullPathInTitle: boolean,
 	/**  Project tabs of a window group take the width of their names instead of sharing the row. */
 	projectTabsFitNames: boolean,
@@ -9145,6 +9254,10 @@ export type AutoImportSettings = {
 	addUnambiguous?: boolean,
 	optimizeOnTheFly?: boolean,
 	importsOnPaste?: ImportsOnPaste,
+	/**  Python: show the import popup while the caret is on an unresolved name. */
+	showImportPopup?: boolean,
+	/**  Python: rank the preferred import statement first when a server offers both styles. */
+	preferredImportStyle?: PreferredImportStyle,
 };
 
 /**  How an agent's automatic cross-session memory runs (`[agents.memory.providers.<id>]`). */
@@ -11059,9 +11172,15 @@ export type CommitSettings = {
 	doubleClickOpensDiff?: boolean | null,
 	/**  Team conventions for Generate Commit Message with Agent, added to its prompt. */
 	agentInstructions?: string,
-	/**  The coding agent Generate Commit Message with Agent uses; empty follows the latest task's agent. */
+	/**
+	 *  The coding agent Generate Commit Message with Agent uses; empty follows the latest task's agent.
+	 *  `service:<id>` asks a model of that provider directly, without an agent.
+	 */
 	agent?: string,
-	/**  That agent's model for commit messages; empty keeps the model the agent would use. */
+	/**
+	 *  That agent's model for commit messages; empty keeps the model the agent would use.
+	 *  `<protocol>:<model>` for a provider.
+	 */
 	agentModel?: string,
 	/**  That model's thinking level for commit messages; empty keeps the agent's. */
 	agentEffort?: string,
@@ -11645,6 +11764,12 @@ export type ContributionInfo = {
 	label: string,
 };
 
+export type Conversation = {
+	entries: AgentEntry[],
+	/**  The images left out of `entries` (their `data` is empty), to read with `agent_entry_image`. */
+	images: MobileImageRef[],
+};
+
 /**  GitHub Copilot's default sign-in status alongside the accounts available through `gh`. */
 export type CopilotAuthStatus = {
 	authenticated: boolean,
@@ -11653,6 +11778,13 @@ export type CopilotAuthStatus = {
 	statusMessage: string | null,
 	ghInstalled: boolean,
 	ghAccounts: GhAuthAccount[],
+};
+
+/**  How far a copy is: `path` is the item being copied, below the folder it is copied from. */
+export type CopyProgress = {
+	done: number,
+	total: number,
+	path: string,
 };
 
 export type Correction = {
@@ -12183,6 +12315,23 @@ export type DbDumpKind =
 
 export type DbDumpStatements = "copy" | "inserts" | "columnInserts";
 
+/**
+ *  An All-rows page read in one cursor snapshot. The first chunk starts the cursor for `cursor`
+ *  (the load's first request id, unique within the window); later chunks continue it.
+ */
+export type DbExecuteCursorRequest = {
+	request: RequestId,
+	id: string,
+	statements: SqlStatement[],
+	skip?: number,
+	maxRows: number,
+	schema: string | null,
+	cellLimit?: number | null,
+	console?: string | null,
+	consoleManual?: boolean | null,
+	cursor: string,
+};
+
 /**  A foreground program that forwards an IDE-assigned loopback port to the database. */
 export type DbExternalTunnel = {
 	executable: string,
@@ -12590,9 +12739,12 @@ export type DbTableDetails = {
 	owner?: string | null,
 	/**
 	 *  The table's tablespace. When it names none: the database's default one (PostgreSQL), or
-	 *  empty (MySQL).
+	 *  empty (MySQL). On SQL Server the filegroup. `None` for a partitioned table on
+	 *  SQL Server and Oracle.
 	 */
 	tablespace?: string | null,
+	/**  The tablespaces to choose from (Oracle). */
+	tablespaces?: string[] | null,
 	/**
 	 *  The table access method (PostgreSQL's `heap`, …) or storage engine (MySQL's `InnoDB`, …);
 	 *  `None` for PostgreSQL's partitioned tables, and on the engines without one.
@@ -12602,11 +12754,15 @@ export type DbTableDetails = {
 	engines?: string[] | null,
 	/**
 	 *  The storage parameters set on the table, as `(name, value)`: PostgreSQL's reloptions,
-	 *  its TOAST table's prefixed `toast.`; MySQL's row format and create options. `None` on the
-	 *  engines without any.
+	 *  its TOAST table's prefixed `toast.`; MySQL's row format and create options; SQL Server's
+	 *  `data_compression`, `mixed` or `mixed columnstore` when the partitions differ; Oracle's
+	 *  `pctfree`, `initrans` and `data_compression`. `None` on the engines without any.
 	 */
 	storageOptions?: ([string, string])[] | null,
-	/**  The partition key (`RANGE (created)`); `None` when the table isn't partitioned. */
+	/**
+	 *  The partition key (`RANGE (created)`), or SQL Server's partition scheme and column
+	 *  (`by_year (created)`); `None` when the table isn't partitioned.
+	 */
 	partitioning?: string | null,
 	/**  Whether the table is logged, unlogged or temporary (PostgreSQL). */
 	persistence?: DbPersistence | null,
@@ -14146,6 +14302,14 @@ export type DownloadProgress = {
 	total: number,
 };
 
+/**  A plugin update downloaded ahead, installed from `dir` (its checked package). */
+export type DownloadedPluginUpdate = {
+	id: string,
+	name: string,
+	version: string,
+	dir: string,
+};
+
 export type DuplicateGroup = {
 	tokens: number,
 	/**  Lines of the first fragment. */
@@ -14710,6 +14874,8 @@ export type EventKind = "document-changed" | "websocket-ready" | "file-closed" |
  *  `problems` refresh when the change cannot be described by paths.
  */
 "problems-changed-paths" | 
+/**  A window of the IDE took the focus (API 1.26). */
+"window-focused" | 
 /**  A project was closed (or its window closed): the project root path. */
 "project-closed" | 
 /**  Paths outside the project watched with `events.watch-paths` changed (API 1.18). */
@@ -15937,6 +16103,8 @@ export type FileMatches_Deserialize = {
 	path: IpcPath,
 	relPath: string,
 	matches: LineMatch_Deserialize[],
+	/**  The open document they were found in; `None` for the file on disk. */
+	doc?: SearchedDoc | null,
 };
 
 /**  All matches in one file; streamed to the UI as they are found. */
@@ -15944,6 +16112,8 @@ export type FileMatches_Serialize = {
 	path: IpcPath,
 	relPath: string,
 	matches: LineMatch_Serialize[],
+	/**  The open document they were found in; `None` for the file on disk. */
+	doc?: SearchedDoc | null,
 };
 
 /**  One file or folder move. */
@@ -16574,6 +16744,18 @@ export type GeneralSettings = {
 	/**  `stable` | `nightly`; defaults to the running build's channel. */
 	updateChannel?: string,
 	autoCheckUpdates?: boolean,
+	/**
+	 *  System Settings › Updates › Plugins: announce the marketplace's newer versions of installed
+	 *  plugins. The daily marketplace read (revocations) happens either way.
+	 */
+	autoCheckPluginUpdates?: boolean,
+	/**  Download those updates without asking; they are installed the next time OpenIDEA starts. */
+	autoDownloadPluginUpdates?: boolean,
+	/**
+	 *  System Settings › Block background network requests: OpenIDEA itself connects only for what
+	 *  the user opened or started. The settings of the individual checks keep their values.
+	 */
+	blockBackgroundRequests?: boolean,
 	/**  System Settings › Updates: open the What's New page after the app starts a new version. */
 	showWhatsNewAfterUpdate?: boolean,
 	/**  The version the app last started with, so the first start after an update is recognisable. */
@@ -17109,6 +17291,14 @@ export type Grant = {
 export type GrantAnswer = "approveOnce" | "approveUntilHandoff" | "approveForTask" | "narrow" | "deny" | "escalate";
 
 export type GrantState = "waiting" | "active" | "used" | "ended" | "denied" | "revoked" | "escalated";
+
+/**  How a call ended: `grpc-status` and `grpc-message`. */
+export type GrpcStatus = {
+	code: number,
+	/**  The code's name, `NOT_FOUND`. */
+	name: string,
+	message: string,
+};
 
 export type GtkFilter = {
 	name: string,
@@ -17774,7 +17964,7 @@ export type HttpExchange = HttpExchange_Serialize | HttpExchange_Deserialize;
 export type HttpExchange_Deserialize = {
 	entry: HttpHistoryEntry,
 	request: PreparedRequest,
-	response: HttpResponse | null,
+	response: HttpResponse_Deserialize | null,
 	/**
 	 *  Response-handler script outcome; absent when the request had no handlers
 	 *  or when reading history written before scripts existed.
@@ -17791,7 +17981,7 @@ export type HttpExchange_Deserialize = {
 export type HttpExchange_Serialize = {
 	entry: HttpHistoryEntry,
 	request: PreparedRequest,
-	response: HttpResponse | null,
+	response: HttpResponse_Serialize | null,
 	/**
 	 *  Response-handler script outcome; absent when the request had no handlers
 	 *  or when reading history written before scripts existed.
@@ -17814,6 +18004,8 @@ export type HttpHistoryEntry = {
 	/**  `None` when the request failed. */
 	status: number | null,
 	totalMs: number | null,
+	/**  The status name a gRPC call ended with (`OK`, `NOT_FOUND`); `None` for HTTP requests. */
+	grpcStatus?: string | null,
 	/**  The `.http` file the request came from. */
 	file: IpcPath | null,
 	error: string | null,
@@ -17859,7 +18051,9 @@ export type HttpRequestBlock = {
 	contentType?: string | null,
 };
 
-export type HttpResponse = {
+export type HttpResponse = HttpResponse_Serialize | HttpResponse_Deserialize;
+
+export type HttpResponse_Deserialize = {
 	status: number,
 	statusText: string,
 	version: string,
@@ -17875,10 +18069,60 @@ export type HttpResponse = {
 	/**  Size in bytes as received (after decompression). */
 	size: number | null,
 	truncated: boolean,
+	/**  File written by a `>>` / `>>!` response redirect directive, if any. */
+	savedTo?: IpcPath | null,
+	/**
+	 *  True when full raw response bytes are stored alongside this history entry (`<id>.bin`) so
+	 *  the viewer can save binary or truncated responses without re-sending the request.
+	 */
+	rawBodySaved?: boolean,
+	/**
+	 *  True when the user stopped a streaming response after headers arrived; `body` holds what
+	 *  had been received before stopping.
+	 */
+	stopped?: boolean,
 	/**  Request start → response headers. */
 	ttfbMs: number | null,
 	/**  Request start → body fully read. */
 	totalMs: number | null,
+	/**  How a gRPC call ended; `None` for HTTP requests. */
+	grpc?: GrpcStatus | null,
+};
+
+export type HttpResponse_Serialize = {
+	status: number,
+	statusText: string,
+	version: string,
+	headers: ([string, string])[],
+	contentType: string | null,
+	/**  Followed redirects, first hop first; empty when not redirected. */
+	redirects: RedirectHop[],
+	/**
+	 *  Body as text, in the encoding the response declares (UTF-8 when it declares none); `None`
+	 *  for binary bodies.
+	 */
+	body: string | null,
+	/**  Size in bytes as received (after decompression). */
+	size: number | null,
+	truncated: boolean,
+	/**  File written by a `>>` / `>>!` response redirect directive, if any. */
+	savedTo?: IpcPath | null,
+	/**
+	 *  True when full raw response bytes are stored alongside this history entry (`<id>.bin`) so
+	 *  the viewer can save binary or truncated responses without re-sending the request.
+	 */
+	rawBodySaved?: boolean,
+	/**
+	 *  True when the user stopped a streaming response after headers arrived; `body` holds what
+	 *  had been received before stopping.
+	 */
+	stopped?: boolean,
+	/**  Request start → response headers. */
+	ttfbMs: number | null,
+	/**  Request start → body fully read. */
+	totalMs: number | null,
+	/**  How a gRPC call ended; `None` for HTTP requests. */
+	grpc: GrpcStatus | null,
 };
 
 /**  One `client.test` of a step. */
@@ -18035,6 +18279,26 @@ export type HttpStepState = "passed" | "failed" |
 /**  Not sent: an earlier request failed or the run was stopped. */
 "skipped";
 
+/**  Live progress of a single HTTP request, emitted as response headers and body chunks arrive. */
+export type HttpStreamEvent = 
+/**  Response headers arrived (after any followed redirects). */
+{ type: "head"; request: PreparedRequest; status: number; statusText: string; version: string; headers: ([string, string])[]; contentType: string | null; redirects: RedirectHop[]; ttfbMs: number | null; 
+/**  True when the response `Content-Type` identifies a binary payload. */
+binary: boolean } | 
+/**  One or more body bytes arrived. */
+{ type: "chunk"; 
+/**
+ *  Incrementally decoded text received since the last chunk event; `None` when the
+ *  response is binary or once `MAX_BODY` has been reached.
+ */
+text: string | null; 
+/**  Total decompressed bytes received so far. */
+size: number | null; 
+/**  True once received bytes exceed `MAX_BODY`. */
+truncated: boolean; 
+/**  Milliseconds elapsed since the request started. */
+elapsedMs: number | null };
+
 export type HttpTrace = {
 	/**  An API of this project was started with the hook: no entries means nothing happened. */
 	watching: boolean,
@@ -18124,9 +18388,9 @@ provider: string; changes: AgentGitChange[] }) & { actions?: never; activity?: n
 /**  A project was loaded or unloaded for the MCP server without a window of its own. */
 ({ type: "mcpBackgroundProjectsChanged" }) & { actions?: never; activity?: never; animation?: never; animationId?: never; baseVersion?: never; body?: never; branches?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; entries?: never; error?: never; event?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; maxDurationMs?: never; message?: never; modified?: never; moves?: never; name?: never; network?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; request?: never; revision?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; subscribed?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; tasks?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
 /**  A phone paired with this desktop, connected, disconnected or was removed. */
-({ type: "mobileDevicesChanged" }) & { actions?: never; activity?: never; animation?: never; animationId?: never; baseVersion?: never; body?: never; branches?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; entries?: never; error?: never; event?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; maxDurationMs?: never; message?: never; modified?: never; moves?: never; name?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; request?: never; revision?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; subscribed?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; tasks?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
+({ type: "mobileDevicesChanged" }) & { actions?: never; activity?: never; animation?: never; animationId?: never; baseVersion?: never; body?: never; branches?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; entries?: never; error?: never; event?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; maxDurationMs?: never; message?: never; modified?: never; moves?: never; name?: never; network?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; request?: never; revision?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; subscribed?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; tasks?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
 /**  The user signed in to or out of their OpenIDEA account. */
-({ type: "accountChanged" }) & { actions?: never; activity?: never; animation?: never; animationId?: never; baseVersion?: never; body?: never; branches?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; entries?: never; error?: never; event?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; maxDurationMs?: never; message?: never; modified?: never; moves?: never; name?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; request?: never; revision?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; subscribed?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; tasks?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
+({ type: "accountChanged" }) & { actions?: never; activity?: never; animation?: never; animationId?: never; baseVersion?: never; body?: never; branches?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; entries?: never; error?: never; event?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; maxDurationMs?: never; message?: never; modified?: never; moves?: never; name?: never; network?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; request?: never; revision?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; subscribed?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; tasks?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
 /**  The list of remote hosts paired with this desktop over iroh P2P changed. */
 ({ type: "irohHostsChanged" }) & { actions?: never; activity?: never; animation?: never; animationId?: never; baseVersion?: never; body?: never; branches?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; entries?: never; error?: never; event?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; maxDurationMs?: never; message?: never; modified?: never; moves?: never; name?: never; network?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; request?: never; revision?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; subscribed?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; tasks?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
 /**  The embedded web server started or stopped (any window may show its state). */
@@ -18345,9 +18609,9 @@ provider: string; changes: AgentGitChange[] }) & { actions?: never; activity?: n
 /**  A project was loaded or unloaded for the MCP server without a window of its own. */
 ({ type: "mcpBackgroundProjectsChanged" }) & { actions?: never; activity?: never; animation?: never; animationId?: never; baseVersion?: never; body?: never; branches?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; entries?: never; error?: never; event?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; maxDurationMs?: never; message?: never; modified?: never; moves?: never; name?: never; network?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; request?: never; revision?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; subscribed?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; tasks?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
 /**  A phone paired with this desktop, connected, disconnected or was removed. */
-({ type: "mobileDevicesChanged" }) & { actions?: never; activity?: never; animation?: never; animationId?: never; baseVersion?: never; body?: never; branches?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; entries?: never; error?: never; event?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; maxDurationMs?: never; message?: never; modified?: never; moves?: never; name?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; request?: never; revision?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; subscribed?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; tasks?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
+({ type: "mobileDevicesChanged" }) & { actions?: never; activity?: never; animation?: never; animationId?: never; baseVersion?: never; body?: never; branches?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; entries?: never; error?: never; event?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; maxDurationMs?: never; message?: never; modified?: never; moves?: never; name?: never; network?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; request?: never; revision?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; subscribed?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; tasks?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
 /**  The user signed in to or out of their OpenIDEA account. */
-({ type: "accountChanged" }) & { actions?: never; activity?: never; animation?: never; animationId?: never; baseVersion?: never; body?: never; branches?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; entries?: never; error?: never; event?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; maxDurationMs?: never; message?: never; modified?: never; moves?: never; name?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; request?: never; revision?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; subscribed?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; tasks?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
+({ type: "accountChanged" }) & { actions?: never; activity?: never; animation?: never; animationId?: never; baseVersion?: never; body?: never; branches?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; entries?: never; error?: never; event?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; maxDurationMs?: never; message?: never; modified?: never; moves?: never; name?: never; network?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; request?: never; revision?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; subscribed?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; tasks?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
 /**  The list of remote hosts paired with this desktop over iroh P2P changed. */
 ({ type: "irohHostsChanged" }) & { actions?: never; activity?: never; animation?: never; animationId?: never; baseVersion?: never; body?: never; branches?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; entries?: never; error?: never; event?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; maxDurationMs?: never; message?: never; modified?: never; moves?: never; name?: never; network?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; request?: never; revision?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; subscribed?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; tasks?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
 /**  The embedded web server started or stopped (any window may show its state). */
@@ -20839,6 +21103,12 @@ export type LogQuery = {
 	untilMs?: number | null,
 	request?: RequestId | null,
 	summaryOnly?: boolean,
+	/**
+	 *  For lists that draw no graph: leaves out the graph parents, the current-branch mark and
+	 *  the containing branches, which take a walk of the whole history. Pages by `skip` and
+	 *  `limit` only.
+	 */
+	listOnly?: boolean,
 	/**  Inclusive refresh boundary. Clients join only verified linear prefixes. */
 	stopAt?: string | null,
 };
@@ -21693,6 +21963,11 @@ place?: string | null }) & { args?: never; background?: never; branch?: never; b
 /**  Start a run configuration in Debug mode as the IDE's Debug action would. */
 ({ type: "debugConfiguration"; config: unknown }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; place?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**
+ *  The run points of a file (the gutter's Run icons), or the one at `line` (1-based), answered
+ *  with a JSON array of `{ line, elementText, config }`.
+ */
+({ type: "runPoints"; path: IpcPath; text: string; line: number | null }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; message?: never; name?: never; place?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+/**
  *  Sets one line breakpoint in the window's own list, by absolute editor path. The window
  *  applies the edit to its current list, so a user's pending edit is not overwritten.
  */
@@ -21819,6 +22094,11 @@ agent?: McpRunAgent | null }) & { args?: never; background?: never; branch?: nev
 place?: string | null }) & { args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**  Start a run configuration in Debug mode as the IDE's Debug action would. */
 ({ type: "debugConfiguration"; config: unknown }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; place?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+/**
+ *  The run points of a file (the gutter's Run icons), or the one at `line` (1-based), answered
+ *  with a JSON array of `{ line, elementText, config }`.
+ */
+({ type: "runPoints"; path: IpcPath; text: string; line: number | null }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; endColumn?: never; endLine?: never; env?: never; files?: never; focus?: never; kind?: never; message?: never; name?: never; place?: never; preview?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  Sets one line breakpoint in the window's own list, by absolute editor path. The window
  *  applies the edit to its current list, so a user's pending edit is not overwritten.
@@ -24502,6 +24782,9 @@ export type PrRef = {
 export type PrState = "open" | "closed" | "merged";
 
 export type PrStateFilter = "open" | "closed" | "merged" | "all";
+
+/**  PyCharm's Python preferred import style: `from <module> import <name>` or `import <module>.<name>`. */
+export type PreferredImportStyle = "from" | "import";
 
 /**  What the host does now to make a repository ready. */
 export type PrepareStep = { type: "cloning" } | { type: "fetching" } | 
@@ -27417,6 +27700,15 @@ export type SearchSummary = {
 	elapsedMs: number,
 };
 
+/**
+ *  An open document at the version a search read it. An edit can happen before the results reach the client, which
+ *  tells from this whether they have it.
+ */
+export type SearchedDoc = {
+	id: DocId,
+	version: number,
+};
+
 /**  A secret in a file. The value itself is kept nowhere. */
 export type SecretFound = {
 	/**  0-based. */
@@ -29900,11 +30192,11 @@ export type SyntaxNodeSnapshot = {
 	parent: number | null,
 };
 
-/**  A statement written with another keyword (`rewrite_at`), the meaning unchanged. */
+/**  Code written with other keywords (`rewrite_at`), the meaning unchanged. */
 export type SyntaxRewrite = {
-	/**  The keyword now, e.g. `if`. */
+	/**  The keyword now, e.g. `if`, or the pair of delimiters, e.g. `{ }`. */
 	from: string,
-	/**  The keyword after `edits`, e.g. `unless`. */
+	/**  The keyword after `edits`, e.g. `unless` or `do end`. */
 	to: string,
 	/**  Edits of the document that do not overlap, the keyword's first. */
 	edits: TextEdit[],
@@ -32632,6 +32924,8 @@ export type WorkbenchEvent = { kind: "documentChanged"; value: DocumentChanged }
  *  paths with `problems(Some(path))` or everything on `full`.
  */
 { kind: "problemsChangedPaths"; value: ProblemsChangedPathsEvent } | 
+/**  The window reporting it took the focus (API 1.26). */
+{ kind: "windowFocused" } | 
 /**  A project closed (API 1.18); payload is the canonical absolute root path. */
 { kind: "projectClosed"; value: string } | 
 /**

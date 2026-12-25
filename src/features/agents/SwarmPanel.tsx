@@ -456,7 +456,7 @@ async function memberMenu(
   const items: MenuItem[] = [];
   const canSwitch = member.task && state !== "working" && state !== "starting" && state !== "queued";
   if (canSwitch) {
-    const { modelCatalogs, providers } = useAgents.getState();
+    const { modelCatalogs, providers, hiddenProviders } = useAgents.getState();
     const currentModel = task?.model ?? member.model ?? "";
     const options =
       task?.config ??
@@ -482,7 +482,9 @@ async function memberMenu(
         })),
       });
     }
-    const otherAgents = providers.filter((p) => p.installed && p.id !== member.provider);
+    const otherAgents = providers.filter(
+      (p) => p.installed && p.id !== member.provider && !hiddenProviders.includes(p.id),
+    );
     if (otherAgents.length > 0) {
       items.push({
         id: "switch-agent",

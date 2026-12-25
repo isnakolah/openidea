@@ -7,6 +7,7 @@ import { createElement } from "react";
 import { onPhoneReconnect } from "@/phone/session";
 import { phoneServes } from "@/phone/route";
 import { registerActions } from "@/platform/actions";
+import { useFormFactor } from "@/platform/formFactor";
 import { useProject } from "@/platform/project";
 import { installProjectWorkflow } from "@/platform/projectWorkflow";
 import { projectLocation, useRemote } from "@/platform/remote";
@@ -78,7 +79,8 @@ import {
   useAutomations,
 } from "./automationsModel";
 import { openWorkspaceObservability, openSessionUsage, type TurnUsageTarget } from "./observabilityModel";
-import { trackEditorCopies } from "./references";
+import { hasSelection, trackEditorCopies } from "./references";
+import { activateAgentDiffReview } from "./AgentDiffReview";
 import { registerSelectionButton } from "./selectionButton";
 import { sendToAgent } from "./terminalAgent";
 import { copyAgentReferenceActions, registerCopyAgentReference } from "./copyReference";
@@ -121,7 +123,7 @@ import {
   releaseClosedTaskCache,
   setAutoResumeOnce,
   trackNetworkOnline,
-  trackPromptHistory,
+  trackAgentPreferences,
   trackRemovedElsewhere,
   useAgents,
 } from "./store";
@@ -134,6 +136,7 @@ import {
   trackComparisonAvailability,
   useAgentsHeaderMenu,
 } from "./taskActions";
+import { setTaskListOptions, useTaskListOptions } from "./taskListOptions";
 import { installReadAloud } from "./readAloud";
 import { replyActions } from "./replyActions";
 import { codeBlockActions } from "./codeBlockActions";
@@ -241,7 +244,7 @@ export function activate(): () => void {
     trackAutomationPromptDirty(),
     trackUnsentImages(),
     trackTabIcons(),
-    trackPromptHistory(),
+    trackAgentPreferences(),
     trackRemovedElsewhere(),
     trackNetworkOnline(),
     publishTicketSessions(),
@@ -296,6 +299,7 @@ export function activate(): () => void {
       component: lazyComponent(() => import("./session/StageStepper").then((m) => m.StageStepper)),
     }),
     trackTaskChangelists(),
+    activateAgentDiffReview(),
     trackEditorCopies(),
     trackComparisonAvailability(),
     registerActions(copyAgentReferenceActions),
@@ -582,7 +586,7 @@ export function activate(): () => void {
       order: 80,
       top: true,
       items: (menu, { paths, dirs }) =>
-        paths.length && !paths.some(isVirtualUri) && agentsHere()
+        paths.length && agentsHere() && (!paths.some(isVirtualUri) || (menu === "editor" && hasSelection()))
           ? [
               {
                 kind: "action",
@@ -868,6 +872,25 @@ export function activate(): () => void {
         category: "Agents",
         hidden: true,
         run: () => setAutomatedRunFilter("hidden"),
+      },
+      {
+        id: "agents.sortByCreated",
+        title: "Sort Agent Tasks by Creation Time",
+        category: "Agents",
+        keywords: ["agent", "tasks", "sort", "order", "created"],
+        // Only the phone's list sorts; the desktop Sessions list keeps its recency order.
+        enabled: () => useFormFactor.getState().formFactor === "phone",
+        toggled: () => useTaskListOptions.getState().sortBy === "created",
+        run: () => setTaskListOptions({ sortBy: "created" }),
+      },
+      {
+        id: "agents.sortByUpdated",
+        title: "Sort Agent Tasks by Last Updated",
+        category: "Agents",
+        keywords: ["agent", "tasks", "sort", "order", "updated", "recent"],
+        enabled: () => useFormFactor.getState().formFactor === "phone",
+        toggled: () => useTaskListOptions.getState().sortBy === "updated",
+        run: () => setTaskListOptions({ sortBy: "updated" }),
       },
       {
         id: "agents.sendToAgent",

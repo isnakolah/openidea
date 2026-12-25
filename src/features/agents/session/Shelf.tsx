@@ -6,7 +6,7 @@
  */
 import type { AgentChange, AgentCommit, AgentEntry, AgentRecordedChange, AgentTask } from "@/bindings";
 import { useTx } from "@/platform/i18n";
-import { basename } from "@/platform/project";
+import { basename, useProject } from "@/platform/project";
 import { fileIconName, Icon, IconButton } from "@/ui";
 import { editorService } from "@/workbench/contributions";
 import clsx from "clsx";
@@ -15,6 +15,7 @@ import { acceptTaskFile, openChangeDiff, openRecordedChangeDiff, rollbackTaskFil
 import { PlanBars, PlanSteps } from "./PlanSteps";
 import { changeSignature, editCounts, markReviewed, useReviewed } from "./reviewed";
 import styles from "./Shelf.module.css";
+import { isReadOnlyChange } from "../worktreePath";
 
 const NONE: ReadonlyMap<string, string> = new Map();
 const NO_RECORDED: readonly AgentRecordedChange[] = [];
@@ -36,6 +37,7 @@ export function Shelf({
   onOpenChanges: () => void;
 }) {
   const tx = useTx();
+  const projectRoot = useProject((s) => s.project?.root ?? null);
   const [drawer, setDrawer] = useState<"plan" | "files" | "recorded" | null>(null);
   const reviewed = useReviewed((s) => s.byTask.get(task.id) ?? NONE);
   const edits = useMemo(() => editCounts(entries), [entries]);
@@ -220,17 +222,19 @@ export function Shelf({
                       onClick={() => void acceptTaskFile(task, c.relPath)}
                     />
                   )}
-                  <IconButton
-                    size="small"
-                    icon="revert"
-                    title={
-                      task.expiredCheckpoints?.baseline
-                        ? "File rollback is unavailable because this checkpoint expired."
-                        : "Rollback Changes"
-                    }
-                    disabled={task.expiredCheckpoints?.baseline}
-                    onClick={() => void rollbackTaskFile(task, c.relPath)}
-                  />
+                  {!isReadOnlyChange(task, c, projectRoot) && (
+                    <IconButton
+                      size="small"
+                      icon="revert"
+                      title={
+                        task.expiredCheckpoints?.baseline
+                          ? "File rollback is unavailable because this checkpoint expired."
+                          : "Rollback Changes"
+                      }
+                      disabled={task.expiredCheckpoints?.baseline}
+                      onClick={() => void rollbackTaskFile(task, c.relPath)}
+                    />
+                  )}
                 </span>
               </div>
             );

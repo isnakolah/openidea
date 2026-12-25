@@ -20,6 +20,7 @@ import {
   HOME,
   PINNED_MODELS_KEY,
   load,
+  loadHiddenProviders,
   loadSavedComposerDrafts,
   loadSavedStashes,
   lastDraft,
@@ -71,6 +72,7 @@ export interface AgentsState {
   /** Scroll position and follow-output preference by conversation, shared by both hosts. */
   scrollPositions: Map<string, { top: number; stick: boolean; from?: number }>;
   providers: AgentProvider[];
+  hiddenProviders: string[];
   modelCatalogs: Map<string, AgentModelCatalog>;
   modelRequests: Set<string>;
   /** Last New Task discovery target, so another model never inherits its error/cooldown. */
@@ -133,6 +135,7 @@ export const useAgents = create<AgentsState>(() => ({
   groupedChanges: new Map(),
   turnChanges: new Map(),
   providers: [],
+  hiddenProviders: loadHiddenProviders(),
   limits: new Map(),
   limitInfo: new Map(),
   modelCatalogs: new Map(),

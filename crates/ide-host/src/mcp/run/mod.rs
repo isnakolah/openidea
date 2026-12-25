@@ -10,6 +10,7 @@ pub(crate) mod git_watch;
 mod js_calls;
 mod output;
 mod process;
+mod program_args;
 mod targets;
 pub(crate) mod test_runs;
 

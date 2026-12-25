@@ -33,6 +33,7 @@ export default defineConfig({
       testMatch: [
         "backgroundImage.spec.ts",
         "commitMessageGuide.spec.ts",
+        "commitTreeScrollbar.spec.ts",
         "paneHighlightDrag.spec.ts",
         "customEditorTabSplit.spec.ts",
         "markdownLazyImages.spec.ts",

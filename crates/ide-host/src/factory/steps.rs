@@ -866,7 +866,7 @@ impl Worker {
             return;
         }
         match entry {
-            AgentEntry::Agent { text } => session.said = Some((index, text)),
+            AgentEntry::Agent { text, .. } => session.said = Some((index, text)),
             AgentEntry::Plan { items, .. } => {
                 let now = items.iter().position(|i| i.status == "in_progress").map_or(0, |at| at + 1);
                 let next = items.iter().skip(now).find(|i| i.status == "pending");

@@ -94,7 +94,7 @@ fn copy_of(events: &Events, session: Option<&str>, mut look: impl FnMut(&[AgentE
                 if index == out.len() { out.push(entry) } else { out[index] = entry }
             }
             AgentEvent::Append { index, from, text, .. } => {
-                let (AgentEntry::Agent { text: have } | AgentEntry::Thought { text: have, .. }) =
+                let (AgentEntry::Agent { text: have, .. } | AgentEntry::Thought { text: have, .. }) =
                     &mut out[index as usize]
                 else {
                     panic!("no text at {index}")
@@ -152,6 +152,17 @@ fn said(entries: &[AgentEntry]) -> String {
     serde_json::to_string(entries).unwrap()
 }
 
+/// `entries` without the times their messages were sent, which no test can know.
+fn unsent<'a>(entries: impl IntoIterator<Item = &'a AgentEntry>) -> Vec<AgentEntry> {
+    entries
+        .into_iter()
+        .map(|e| match e {
+            AgentEntry::Agent { text, .. } => AgentEntry::Agent { text: text.clone(), sent_ms: None },
+            other => other.clone(),
+        })
+        .collect()
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_secret_in_two_chunks_is_in_no_event() {
     let tmp = tempfile::tempdir().unwrap();
@@ -176,7 +187,11 @@ async fn a_secret_in_two_chunks_is_in_no_event() {
     let piece = &token[..5];
     let seen = copy(&events, |entries| assert!(!said(entries).contains(piece), "{}", said(entries)));
     assert_eq!(seen, mgr.entries(&task.id, None).unwrap(), "who opens it now sees the same");
-    assert_eq!(seen.last(), Some(&AgentEntry::Agent { text: String::new() }), "its last line may go on");
+    assert_eq!(
+        unsent(seen.last()),
+        [AgentEntry::Agent { text: String::new(), sent_ms: None }],
+        "its last line may go on"
+    );
 
     task.state.lock().busy = false;
     settled(&task).await;
@@ -184,8 +199,11 @@ async fn a_secret_in_two_chunks_is_in_no_event() {
     let shown = format!("I use {} for the clone.", secrets::mask(&token));
     let messages: Vec<&AgentEntry> = seen.iter().filter(|e| matches!(e, AgentEntry::Agent { .. })).collect();
     assert_eq!(messages.len(), token.len());
-    assert_eq!(messages[0], &AgentEntry::Agent { text: shown });
-    assert_eq!(messages.last(), Some(&&AgentEntry::Agent { text: format!("Last: {}", secrets::mask(&token)) }));
+    assert_eq!(unsent([messages[0]]), [AgentEntry::Agent { text: shown, sent_ms: None }]);
+    assert_eq!(
+        unsent(messages.last().copied()),
+        [AgentEntry::Agent { text: format!("Last: {}", secrets::mask(&token)), sent_ms: None }]
+    );
     assert_eq!(seen, mgr.entries(&task.id, None).unwrap());
     for event in events.lock().iter() {
         let event = serde_json::to_string(event).unwrap();
@@ -244,7 +262,7 @@ async fn other_sessions_are_shown_as_they_are() {
     run(&task, "t", "in_progress", &format!("TOKEN={token}"));
     task.flush();
     let seen = copy(&events, |_| {});
-    assert_eq!(seen[0], AgentEntry::Agent { text: format!("use \u{1b}[1m{token}") });
+    assert_eq!(unsent([&seen[0]]), [AgentEntry::Agent { text: format!("use \u{1b}[1m{token}"), sent_ms: None }]);
     assert!(matches!(&seen[1], AgentEntry::Tool { output: Some(o), .. } if *o == format!("TOKEN={token}")));
     assert_eq!(seen, mgr.entries(&task.id, None).unwrap());
     let events = events.lock();
@@ -333,7 +351,7 @@ fn every_text_of_an_entry_is_masked() {
         truncated: false,
     });
     let entries = [
-        AgentEntry::Agent { text: text() },
+        AgentEntry::Agent { text: text(), sent_ms: None },
         AgentEntry::Thought { text: text(), started_ms: None },
         tool(&text(), Some(text()), vec![diff]),
         AgentEntry::Plan {
@@ -371,6 +389,7 @@ fn every_text_of_an_entry_is_masked() {
             id: 1,
             title: text(),
             command: Some(text()),
+            reason: None,
             options: vec![AgentPermissionOption { id: "a".into(), name: text(), kind: "allow_once".into() }],
             questions: Vec::new(),
             form: None,
@@ -439,7 +458,7 @@ async fn words_that_were_shown_do_not_go_away_again() {
     }
     let mut before = String::new();
     copy(&events, |entries| {
-        let [AgentEntry::Agent { text }] = entries else { panic!("{entries:?}") };
+        let [AgentEntry::Agent { text, .. }] = entries else { panic!("{entries:?}") };
         assert!(text.starts_with(&before), "{before:?}, then {text:?}");
         before.clone_from(text);
     });
@@ -476,9 +495,9 @@ async fn a_subagents_conversation_is_masked_while_it_grows() {
     );
     settled(&task).await;
     let masked = secrets::mask(&token);
-    let whole = [AgentEntry::Agent { text: format!("I use {masked} for the clone. Last: {masked}") }];
-    assert_eq!(copy_of(&events, Some("child"), |_| {}), whole);
-    assert_eq!(mgr.entries(&task.id, Some("child".into())).unwrap(), whole);
+    let whole = [AgentEntry::Agent { text: format!("I use {masked} for the clone. Last: {masked}"), sent_ms: None }];
+    assert_eq!(unsent(&copy_of(&events, Some("child"), |_| {})), whole);
+    assert_eq!(unsent(&mgr.entries(&task.id, Some("child".into())).unwrap()), whole);
     // Its card in the main conversation may repeat what it said.
     no_event_has(&events, &token);
 }
@@ -521,6 +540,7 @@ fn cards_and_forms_are_masked_and_their_answers_stay_whole() {
         id: 1,
         title: "Clone".into(),
         command: None,
+        reason: None,
         options: Vec::new(),
         questions: Vec::new(),
         form: Some(AgentForm { fields: vec![field(vec![token.clone()]), field(vec!["first".into()])] }),
@@ -584,7 +604,7 @@ async fn a_conversation_cut_during_a_flush_is_shown_as_it_is_then() {
     {
         let mut s = task.state.lock();
         let main = &mut s.history.conversation.main;
-        main.push(AgentEntry::Agent { text: format!("I use {token} for the clone.") });
+        main.push(AgentEntry::Agent { text: format!("I use {token} for the clone."), sent_ms: None });
         main.push(tool("git clone", Some(format!("cloned with {token}")), Vec::new()));
     }
     task.mark_dirty([(None, 1), (None, 2)]);
@@ -602,7 +622,10 @@ async fn a_conversation_cut_during_a_flush_is_shown_as_it_is_then() {
     task.state.lock().busy = false;
     settled(&task).await;
     let seen = copy(&events, |_| {});
-    assert_eq!(seen.last(), Some(&AgentEntry::Agent { text: format!("{} again", secrets::mask(&token)) }));
+    assert_eq!(
+        unsent(seen.last()),
+        [AgentEntry::Agent { text: format!("{} again", secrets::mask(&token)), sent_ms: None }]
+    );
     assert_eq!(seen, mgr.entries(&task.id, None).unwrap());
     no_event_has(&events, &token);
 }

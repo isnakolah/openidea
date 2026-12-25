@@ -772,6 +772,11 @@ describe("agents model", () => {
     ]);
   });
 
+  it("sorts active groups by last update when asked", () => {
+    const groups = groupTasks([task("a", "ready", 1, 90), task("e", "ready", 5, 5)], "updated");
+    expect(groups.map((g) => [g.status, g.tasks.map((t) => t.id)])).toEqual([["ready", ["a", "e"]]]);
+  });
+
   it("upserts entries in place and refuses gaps", () => {
     const a: AgentEntry = { type: "agent", text: "a" };
     const b: AgentEntry = { type: "agent", text: "b" };

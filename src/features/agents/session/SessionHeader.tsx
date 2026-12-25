@@ -30,6 +30,7 @@ import { workOf } from "../sessions/sessionsModel";
 import { useWorkStatus } from "../sessions/sessionsState";
 import { useAwaiting } from "../sessions/attention";
 import { actsInWorktree, useShowsCheckout } from "../retarget";
+import { isExternalWorktreeTask, isWorktreeSession } from "../worktreePath";
 
 /** The main checkout's usual branches: the header leaves them out, as nothing to point out. */
 const MAIN_BRANCHES = new Set(["main", "master", "trunk"]);
@@ -260,10 +261,12 @@ export function SessionHeader({
   const project = useProject((s) => s.project);
   const projectRoot = task.projectRoot ?? project?.root ?? null;
   const projectName = project?.workspace && projectRoot ? basename(projectRoot) : project?.name;
-  const local = task.isolation !== "worktree";
+  const externalWorktree = isExternalWorktreeTask(task, projectRoot);
+  const local = !isWorktreeSession(task, projectRoot);
   // The work this session hasn't landed ("Not merged"), where the Worktree chip used to be.
-  const workStatus = useWorkStatus(local ? null : task.id);
-  const work = local ? null : workOf(task, workStatus);
+  const managedWorktree = task.isolation === "worktree";
+  const workStatus = useWorkStatus(managedWorktree ? task.id : null);
+  const work = managedWorktree ? workOf(task, workStatus) : null;
   const busy = isBusy(task.status);
   const rawBranch = local ? head : branchLabel(task.branch) || null;
   const [checkedOut, setCheckedOut] = useState<{
@@ -330,33 +333,55 @@ export function SessionHeader({
               <span className={styles.factText}>{projectName}</span>
             </span>
           )}
-          {branch && !(local && MAIN_BRANCHES.has(branch)) && (
-            <span className={clsx(styles.fact, meterStyles.branchMono, local && styles.shownElsewhere)}>
-              <AgentBranchPicker
-                mode="checkout"
-                branches={branches}
-                value={branch}
-                repo={local ? (project?.workspace ? projectRoot : null) : null}
-                taskId={local ? undefined : task.id}
-                disabled={busy || task.status === "archived"}
-                title={
-                  busy
-                    ? tx("Stop the current turn to switch branches")
-                    : local
-                      ? tx`Branch: ${branch}`
-                      : tx`Worktree branch: ${branch}`
-                }
-                onOpen={loadBranches}
-                onCheckedOut={(next) =>
-                  setCheckedOut({
-                    taskId: task.id,
-                    raw: rawBranch,
-                    branch: next,
-                  })
-                }
-              />
-            </span>
-          )}
+          {branch &&
+            !(local && MAIN_BRANCHES.has(branch)) &&
+            (externalWorktree ? (
+              <span
+                className={clsx(styles.fact, meterStyles.branchMono)}
+                title={tx`Worktree branch: ${branch}`}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  showContextMenu(e, [
+                    {
+                      id: "copy-branch",
+                      label: "Copy Branch Name",
+                      icon: "copy",
+                      run: () => void navigator.clipboard?.writeText(branch),
+                    },
+                  ]);
+                }}
+              >
+                <Icon name="branch" size={13} />
+                <span className={styles.factText}>{branch}</span>
+              </span>
+            ) : (
+              <span className={clsx(styles.fact, meterStyles.branchMono, local && styles.shownElsewhere)}>
+                <AgentBranchPicker
+                  mode="checkout"
+                  branches={branches}
+                  value={branch}
+                  repo={local ? (project?.workspace ? projectRoot : null) : null}
+                  taskId={local ? undefined : task.id}
+                  disabled={busy || task.status === "archived"}
+                  title={
+                    busy
+                      ? tx("Stop the current turn to switch branches")
+                      : local
+                        ? tx`Branch: ${branch}`
+                        : tx`Worktree branch: ${branch}`
+                  }
+                  onOpen={loadBranches}
+                  onCheckedOut={(next) =>
+                    setCheckedOut({
+                      taskId: task.id,
+                      raw: rawBranch,
+                      branch: next,
+                    })
+                  }
+                />
+              </span>
+            ))}
           {!local && (
             <button
               type="button"

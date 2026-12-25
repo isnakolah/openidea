@@ -342,7 +342,7 @@ impl AgentEntry {
     /// Whether its texts are not shown yet. The same entry comes again with them.
     pub fn is_withheld(&self) -> bool {
         match self {
-            Self::User { text, .. } | Self::Agent { text } | Self::Thought { text, .. } => text == WITHHELD,
+            Self::User { text, .. } | Self::Agent { text, .. } | Self::Thought { text, .. } => text == WITHHELD,
             Self::Tool { title, .. } => title == WITHHELD,
             Self::Plan { items, .. } => items.iter().any(|item| item.content == WITHHELD),
             _ => false,
@@ -613,7 +613,7 @@ impl Task {
                 }
                 // It grew by nothing that can be shown yet.
                 let known = match &entry {
-                    AgentEntry::Agent { text } | AgentEntry::Thought { text, .. } => {
+                    AgentEntry::Agent { text, .. } | AgentEntry::Thought { text, .. } => {
                         streamed.messages.get(&session).is_some_and(|sent| sent.index == index && sent.is(text))
                     }
                     _ => false,

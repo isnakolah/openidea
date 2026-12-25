@@ -57,6 +57,7 @@ mod mcp;
 pub mod navigation;
 mod net_requests;
 mod network_inbox;
+mod pending_updates;
 mod points;
 mod problems_changed;
 mod project_generators;
@@ -289,6 +290,8 @@ struct Batches {
     running: Option<BTreeSet<EventKind>>,
     files_pending: HashMap<FilesQueueKey, PendingFiles>,
     running_token: Option<Arc<()>>,
+    /// The instance and window (with its project) that last got `window-focused`.
+    focused: Option<(std::sync::Weak<Actor>, FilesQueueKey)>,
 }
 
 type FilesQueueKey = (Option<String>, Option<PathBuf>);
@@ -2627,6 +2630,10 @@ impl PluginHost {
     /// events, and ignores context writes of commands still running for it.
     pub fn forget_client(&self, label: &str) {
         self.queues.lock().retain(|(_, client), _| client.as_deref() != Some(label));
+        // A new window under this label is focused anew.
+        for plugin in self.plugins.read().values() {
+            plugin.batches.lock().focused.take_if(|(_, (client, _))| client.as_deref() == Some(label));
+        }
         self.shared.external_watches.remove_client(label);
         self.shared.forget_client(label);
         self.close_reviews(label);
@@ -3196,6 +3203,7 @@ impl PluginHost {
                                 e,
                                 WorkbenchEvent::Scheduled
                                     | WorkbenchEvent::Timer(_)
+                                    | WorkbenchEvent::WindowFocused
                                     | WorkbenchEvent::WatchedFilesChanged(_)
                             )
                         })
@@ -3312,6 +3320,8 @@ impl PluginHost {
                         | EventKind::DiffReviewAction
                         | EventKind::AgentLimitsChanged
                         | EventKind::Timer
+                        // Each window gets its own.
+                        | EventKind::WindowFocused
                 )
             })
     }
@@ -3368,9 +3378,24 @@ impl PluginHost {
             git_action: None,
             confirmed_tool_call: false,
         };
+        let mailbox_key = (client.clone(), invocation.workspace_root.clone());
+        {
+            // Windows report every focus: an instance hears about one again only after another.
+            let mut batches = plugin.batches.lock();
+            let focus = (Arc::downgrade(&actor), mailbox_key.clone());
+            queue.events.retain(|e| {
+                !matches!(e, WorkbenchEvent::WindowFocused)
+                    || batches
+                        .focused
+                        .replace(focus.clone())
+                        .is_none_or(|(owner, key)| !owner.ptr_eq(&focus.0) || key != focus.1)
+            });
+        }
+        if queue.events.is_empty() {
+            return activated;
+        }
         let kinds: BTreeSet<EventKind> = queue.events.iter().map(WorkbenchEvent::kind).collect();
         let filesystem = kinds.contains(&EventKind::FilesChanged);
-        let mailbox_key = (client.clone(), invocation.workspace_root.clone());
         let mut ordinary = None;
         let token = Arc::new(());
         {
@@ -4810,6 +4835,7 @@ fn placeholder_manifest(dir: &Path) -> Manifest {
         capabilities: Default::default(),
         depends: Vec::new(),
         extension_points: Vec::new(),
+        exports: Vec::new(),
         contributes: Default::default(),
     }
 }

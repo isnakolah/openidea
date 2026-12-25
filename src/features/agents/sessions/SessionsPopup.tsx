@@ -46,6 +46,7 @@ import {
   updateDraft,
   useAgentCommands,
   useAgents,
+  useVisibleProviders,
 } from "../store";
 import { canArchive, taskMenu } from "../taskActions";
 import { useProbe } from "../useProbe";
@@ -202,7 +203,7 @@ function SessionsPopup() {
   useWorkStatusSync();
   const promptRef = useRef<HTMLDivElement>(null);
   const draft = useAgents((s) => s.draft);
-  const providers = useAgents((s) => s.providers);
+  const providers = useVisibleProviders();
   const history = useAgents((s) => s.history);
   const composer = useAgents((s) => s.composers.get(HOME)) ?? emptyDraft();
   const tasks = useAgents((s) => s.tasks);

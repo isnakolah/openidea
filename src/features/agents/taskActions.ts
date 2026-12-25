@@ -50,13 +50,16 @@ import { maybeEditorService, notifications, useAgentPlace, useAgentRevision } fr
 import { collectBatchTasks, comparisonBatchIdFromKey } from "./compareModel";
 import { exportTaskAsMarkdown } from "./exportMarkdown";
 import { defaultAutomationsBackend, openAutomations, refreshAutomations, useAutomations } from "./automationsModel";
+import { useTaskListOptions } from "./taskListOptions";
 
 /**
  * The Agents window's More menu: what the sources of its rows add, then what looks after the
  * sessions of the project (automations, usage, observability, limits, importing, settings).
+ * On a phone it also sorts the task list.
  */
 export function useAgentsHeaderMenu(): MenuItem[] {
   const runFilter = useAutomations((s) => s.automatedRunFilter);
+  const sortBy = useTaskListOptions((s) => s.sortBy);
   const phone = useFormFactor((s) => s.formFactor === "phone");
   const docked = useAgents((s) => s.docked);
   const sources = useAgentPlace((s) => s.sources);
@@ -109,6 +112,32 @@ export function useAgentsHeaderMenu(): MenuItem[] {
         },
       ],
     },
+    // Sort By is the phone list's; the desktop Sessions list keeps its recency order.
+    ...(phone
+      ? ([
+          {
+            kind: "item",
+            id: "sort-tasks",
+            label: "Sort By",
+            submenu: [
+              {
+                kind: "action",
+                action: "agents.sortByCreated",
+                label: "Created",
+                icon: "",
+                checked: sortBy === "created",
+              },
+              {
+                kind: "action",
+                action: "agents.sortByUpdated",
+                label: "Updated",
+                icon: "",
+                checked: sortBy === "updated",
+              },
+            ],
+          },
+        ] satisfies MenuItem[])
+      : []),
     { kind: "separator" },
     { kind: "action", action: "agents.importSessions", icon: "download" },
     ...(phone
@@ -226,7 +255,9 @@ export const taskActions: Action[] = [
       const selection = arg as { task?: string; provider?: string } | undefined;
       const task = state.tasks.get(selection?.task ?? inputSession()?.taskId ?? "");
       if (!task || task.status === "archived") return;
-      const available = state.providers.filter((p) => p.installed);
+      const available = state.providers.filter(
+        (p) => p.installed && (p.id === task.provider || !state.hiddenProviders.includes(p.id)),
+      );
       const provider =
         selection?.provider ??
         (
