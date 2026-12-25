@@ -231,3 +231,14 @@ describe("what waits in Jira and on the pull request", () => {
     expect(rows[1]).not.toHaveAttribute("aria-haspopup");
   });
 });
+
+it("opens the page for the first work in a repository, from every task that waits for it", () => {
+  const asked = ask("first", "09:00", { kind: "firstWork", blocks: [52, 47] });
+  const factory = table("planned", [asked]);
+  for (const task of [52, 47]) {
+    const [need] = needsOf(factory, task);
+    expect(need).toMatchObject({ popup: false, blocking: true });
+    need!.run(document.body);
+    expect(world.run).toHaveBeenLastCalledWith("factory.task.open", { task });
+  }
+});

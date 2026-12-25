@@ -111,6 +111,8 @@
   }
 
   .count {
+    --dot: var(--info);
+
     position: absolute;
     top: 3px;
     right: 3px;
@@ -118,14 +120,24 @@
     height: 6px;
     overflow: hidden;
     border-radius: 50%;
-    background: currentColor;
+    background: var(--dot);
     font-size: 0;
   }
 
+  .waits {
+    --dot: var(--warning);
+  }
+
+  /* A ring, where a full dot is something that waits. */
   .unsaved {
     position: absolute;
-    right: 3px;
-    bottom: 3px;
+    right: 2px;
+    bottom: 2px;
+    box-sizing: border-box;
+    width: 8px;
+    height: 8px;
+    border: 1.5px solid var(--fg-secondary);
+    background: none;
   }
 }
 
@@ -169,10 +181,11 @@
   font-size: var(--fs-small);
 }
 
-/* The head of a section */
+/* The head of a section. Its buttons are never cut, and its fact goes under them where it has no room. */
 
 .head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   min-height: 28px;
@@ -198,16 +211,34 @@
 }
 
 .fact {
+  flex: 1 1 0;
   min-width: 0;
-  overflow: hidden;
   color: var(--fg-muted);
   font-size: var(--fs-small);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 16px;
 }
 
-.grow {
-  flex: 1;
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  margin-inline-start: auto;
+}
+
+.actions:empty {
+  display: none;
+}
+
+.actions > button {
+  flex: none;
+}
+
+@container factory-page (max-width: 700px) {
+  .fact:has(+ .actions:not(:empty)) {
+    flex-basis: 100%;
+    order: 1;
+  }
 }
 
 /* A table */

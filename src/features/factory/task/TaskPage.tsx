@@ -1,6 +1,5 @@
-/** The one page of a task and its ticket: its header over its overview, a view, its live work, its links or a proof. */
+/** The one page of a task and its ticket: its header over its overview, a view, its links or a proof. */
 import {
-  createElement,
   lazy,
   Suspense,
   useEffect,
@@ -17,16 +16,9 @@ import type { FactorySnapshot, TaskDetail } from "@/platform/ipc";
 import { Button, isPopupOpen, Spinner } from "@/ui";
 import { mo, MotionGroup } from "@/ui/motion";
 import { usePaneShown } from "@/ui/paneShown";
-import {
-  notifyTabTitlesChanged,
-  pickAgent,
-  pickedAgent,
-  useAgentPlace,
-  type EditorInput,
-} from "@/workbench/contributions";
+import { notifyTabTitlesChanged, pickAgent, pickedAgent, type EditorInput } from "@/workbench/contributions";
 import { taskRow } from "../place/rows";
 import { useSaySeen } from "../place/seen";
-import { liveOf } from "../place/views";
 import { useTaskName } from "../shared/names";
 import { needsOf } from "../shared/needs";
 import { loadTask, useFactory } from "../store";
@@ -35,7 +27,7 @@ import { readAgain, useDossier } from "./jira";
 import { landOn, leaveTask, usePlace } from "./open";
 import { Overview } from "./Overview";
 import { cardOf, keyOf, pageOf, type PageOf } from "./pageOf";
-import { tabKey, ticketInput, type TaskTab } from "./places";
+import { tabKey, tabOf, ticketInput, type TaskTab } from "./places";
 import { useRead } from "./proof";
 import { troubleOf, type Trouble } from "./standing";
 import { TaskHeader } from "./TaskHeader";
@@ -53,30 +45,6 @@ const Waiting = () => (
     <Spinner size={18} />
   </div>
 );
-
-/** What is done on the task at this moment; the session changes with the step, the view stays. */
-function LivePage({ task }: { task: number }) {
-  const tx = useTx();
-  const Live = useAgentPlace((s) => s.live?.Live);
-  const session = useFactory((s) => {
-    const card = s.factory?.cards.find((c) => c.id === task);
-    return s.factory && card ? liveOf(s.factory, card)?.session : undefined;
-  });
-  if (!session || !Live)
-    return (
-      <div className={styles.lost}>
-        <p>{tx("Nothing is being done on this right now")}</p>
-        <Button size="small" onClick={() => void openTaskSubView(task, null)}>
-          Show How It Stands
-        </Button>
-      </div>
-    );
-  return (
-    <div className={styles.live} data-task-scroll="" tabIndex={-1}>
-      {createElement(Live, { session })}
-    </div>
-  );
-}
 
 /** Where Escape means something else: writing, code, and what is open over the page. */
 const KEEPS_ESCAPE =
@@ -223,7 +191,6 @@ function useNarrow(ref: RefObject<HTMLElement | null>): boolean {
 /** A page of the task that stands in place of its overview. */
 function viewOf(tab: TaskTab, detail: TaskDetail, view: ReactNode): ReactNode {
   if (view) return <Scroll>{view}</Scroll>;
-  if (tab.view === "live") return <LivePage task={tab.task} />;
   if (tab.view === "links")
     return (
       <Scroll>
@@ -412,7 +379,8 @@ function useInFront(task: number) {
 }
 
 export function TaskPage({ input }: { input: EditorInput }) {
-  const tab = input.data as TaskTab;
+  const { data } = input;
+  const tab = useMemo(() => tabOf({ data }), [data]);
   useInFront(tab.task);
   if (!tab.task && tab.proof)
     return (

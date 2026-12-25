@@ -63,7 +63,7 @@ function ofTeam(found: FoundTask, id: number, place: number): TaskCard {
         ? "Writing the check in OrderService"
         : "Writing its checks"
       : place === 1
-        ? "Next"
+        ? "Starts when a Builder is free"
         : "The Lead is writing its checks",
     people: first ? ["Builder-1"] : [],
     sinceMs: now(),

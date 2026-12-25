@@ -2,6 +2,7 @@
 import { t, tx } from "@/platform/i18n";
 import type { FactoryModels, FactorySnapshot, Role, RoleSetup } from "@/platform/ipc";
 import { availableOf, sameModel } from "../shared/models";
+import type { RepositorySummary, WithRepositories } from "../shared/repositoryTypes";
 
 export const ROLES: Record<Role, string> = {
   lead: "Lead",
@@ -50,9 +51,9 @@ export const choicesFor = (
   offers: readonly FactoryModels[] | null = null,
 ) => modelsFor(team, role === "committer" ? "claude" : provider, offers);
 
-/** "Chosen by the model" for the Committer, whose effort nobody sets. */
+/** "By the model" for the Committer, whose effort nobody sets. */
 export const effortOf = ({ role, effort }: Pick<RoleSetup, "role" | "effort">): string =>
-  role === "committer" ? tx("Chosen by the model") : effortWord(effort);
+  role === "committer" ? tx("By the model") : effortWord(effort);
 
 /** "claude-opus-5-6" → "Opus 5.6"; any other name as it is written. */
 export function modelName(model: string): string {
@@ -100,6 +101,10 @@ export function tasksOf({ cards, members }: Pick<FactorySnapshot, "cards" | "mem
   const own = people.flatMap((m) => (m.task === null ? [] : [m.task]));
   return [...new Set([...own, ...on])].sort((a, b) => a - b);
 }
+
+/** The repositories beside home the team works in; also one where it was stopped, until the work there has ended. */
+export const workedIn = ({ repositories }: WithRepositories): RepositorySummary[] =>
+  (repositories ?? []).filter((r) => !r.home && (r.work === "works" || r.buildersNow + r.testersNow > 0));
 
 /** Every role on Claude gets `model`; it is nobody's own fallback then. */
 export const withModel = (drafts: readonly RoleDraft[], team: readonly RoleSetup[], model: string): RoleDraft[] =>

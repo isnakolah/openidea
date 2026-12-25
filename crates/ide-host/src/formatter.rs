@@ -954,6 +954,10 @@ async fn provider_edits(
     if project.light {
         project.require_file_trust(&snap.path)?;
     }
+    if let Err(e) = project.check_factory_trust(&snap.path) {
+        // Saving goes on without a word, as in Restricted Mode.
+        return if options.on_save { Ok(None) } else { Err(e) };
+    }
     let root = project.tool_root(&snap.path);
     let doc = snap.doc;
     if options.lsp_only {

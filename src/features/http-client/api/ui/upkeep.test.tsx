@@ -8,8 +8,8 @@ import { useFlowStep } from "../open";
 import { loadApi, useApi } from "../project";
 import { apiFile, endpoint, fakeBackend, openProject, TODOS } from "../testProject";
 import { FlowCommitNotice } from "./CommitNotice";
-import { FlowEditor } from "./FlowEditor";
 import { FlowSettingsPage } from "./SettingsPage";
+import { openHttpFile } from "./testEditor";
 
 let back: ReturnType<typeof fakeBackend>;
 const SETUP = "/p/http/api.json";
@@ -67,7 +67,7 @@ describe("a flow whose route changed", () => {
     const file = apiFile("http/flows/a.http", text);
     back.files[file.path] = text;
     openProject({ flows: [file] }, endpoints);
-    render(<FlowEditor input={{ kind: "api-flow", id: "f", data: { path: file.path } } as never} />);
+    openHttpFile(file.path, text);
     return file.path;
   };
   const step = (n: number) => document.querySelector(`[data-step="${n - 1}"]`)!;
@@ -95,7 +95,7 @@ describe("a flow whose route changed", () => {
       ],
     );
     expect(await screen.findByText(/No endpoint answers POST .* any more/)).toBeTruthy();
-    expect(step(2).getAttribute("aria-selected")).toBe("true");
+    expect(step(2).querySelector("[data-step-row]")!.getAttribute("aria-expanded")).toBe("true");
     expect(screen.queryByRole("button", { name: "Update and Run" })).toBeNull();
     expect(screen.getByRole("button", { name: "Choose an Endpoint" })).toBeTruthy();
     expect(back.files[path]).toContain("/api/todos/1/bin");

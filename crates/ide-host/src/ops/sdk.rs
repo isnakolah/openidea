@@ -78,6 +78,7 @@ pub async fn sdk_detect(host: &Host, window: &str, kind: SdkKind) -> IdeResult<V
 #[command(trust = outside_restricted)]
 pub async fn sdk_inspect(host: &Host, window: &str, kind: SdkKind, path: PathBuf) -> IdeResult<Option<Sdk>> {
     host.require_trust_if_project(window)?;
+    host.check_start(window, crate::places::Start::at(&path)).await?;
     let root = host.project(window).ok().map(|p| p.root.clone());
     blocking_value(move || ide_sdk::inspect_sdk(kind, &path, root.as_deref())).await
 }
@@ -160,6 +161,7 @@ pub async fn sdk_python_project_interpreters(host: &Host, window: &str) -> IdeRe
 #[command(trust = outside_restricted)]
 pub async fn sdk_python_interpreter(host: &Host, window: &str, path: PathBuf) -> IdeResult<Option<Sdk>> {
     host.require_trust_if_project(window)?;
+    host.check_start(window, crate::places::Start::at(&path)).await?;
     let root = host.project(window).ok().map(|p| p.root.clone());
     blocking(move || Ok(ide_sdk::python_interpreter_sdk(&path, root.as_deref()))).await
 }
@@ -173,6 +175,7 @@ pub async fn sdk_python_sys_path(
     request: RequestId,
 ) -> IdeResult<Vec<ide_core::IpcPath>> {
     host.require_trust_if_project(window)?;
+    host.check_start(window, crate::places::Start::at(&python)).await?;
     let cancel = host.begin_project_request(window, request);
     let result = blocking(move || {
         let paths = ide_sdk::libraries::python_sys_path(&python, &cancel);
@@ -264,6 +267,7 @@ pub async fn sdk_php_xdebug(
     cwd: Option<PathBuf>,
 ) -> IdeResult<ide_sdk::php::PhpXdebug> {
     host.require_trust_if_project(window)?;
+    host.check_start(window, crate::places::Start::program(&php, cwd.as_deref())).await?;
     let cwd = cwd.or_else(|| host.project(window).ok().map(|p| p.root.clone()));
     blocking(move || ide_sdk::php::xdebug(&php, cwd.as_deref())).await
 }
@@ -573,6 +577,7 @@ pub async fn sdk_python_create_venv(
     on_output: Channel<String>,
 ) -> IdeResult<Sdk> {
     host.require_trust_if_project(window)?;
+    host.check_start(window, crate::places::Start::program(&base, Some(&location))).await?;
     let cancel = host.begin_project_request(window, request);
     let result = blocking(move || {
         ide_sdk::python::create_venv(tool, &base, &location, install_packages, system_site_packages, &cancel, &|line| {
@@ -593,6 +598,7 @@ pub async fn sdk_python_packages(
     request: RequestId,
 ) -> IdeResult<Vec<PythonPackage>> {
     host.require_trust_if_project(window)?;
+    host.check_start(window, crate::places::Start::at(&python)).await?;
     let cancel = host.begin_project_request(window, request);
     let result = blocking(move || ide_sdk::python::list_packages(&python, outdated, &cancel)).await;
     host.end_request(request);
@@ -608,6 +614,7 @@ pub async fn sdk_python_package_index(
     request: RequestId,
 ) -> IdeResult<Option<String>> {
     host.require_trust_if_project(window)?;
+    host.check_start(window, crate::places::Start::at(&python)).await?;
     let project_root = host.project(window).ok().map(|p| p.root.clone());
     let cancel = host.begin_project_request(window, request);
     let result = blocking(move || ide_sdk::python::configured_index(&python, project_root.as_deref(), &cancel)).await;
@@ -631,6 +638,7 @@ pub async fn sdk_python_pip(
     on_output: Channel<String>,
 ) -> IdeResult<()> {
     host.require_trust_if_project(window)?;
+    host.check_start(window, crate::places::Start::at(&python).naming([requirement.clone()])).await?;
     let project = host.project(window).ok();
     let project_root = project.as_ref().map(|p| p.root.clone());
     let stubs_context = project
@@ -678,6 +686,7 @@ pub async fn sdk_python_add_package(
     on_output: Channel<String>,
 ) -> IdeResult<()> {
     host.require_trust(window)?;
+    host.check_start(window, crate::places::Start::at(&path)).await?;
     let project = host.project(window)?;
     let config_dir = host.config_dir.clone();
     let cancel = host.begin_project_request(window, request);
@@ -715,6 +724,7 @@ pub async fn sdk_python_install_requirements(
     on_output: Channel<String>,
 ) -> IdeResult<()> {
     host.require_trust_if_project(window)?;
+    host.check_start(window, crate::places::Start::at(&python)).await?;
     let cancel = host.begin_project_request(window, request);
     let result = blocking(move || {
         ide_sdk::python::install_requirements(&python, &lines, &cancel, &|line| {
@@ -744,6 +754,7 @@ pub async fn sdk_flutter_at(
     window: &str,
     path: String,
 ) -> IdeResult<Option<ide_sdk::flutter::FlutterVersion>> {
+    host.check_start(window, crate::places::Start::at(&path)).await?;
     let root = host.project(window).ok().map(|p| p.root.clone());
     blocking_value(move || {
         let root = root.unwrap_or_default();

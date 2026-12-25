@@ -12,6 +12,7 @@ import type {
   Health,
   HealthRule,
   JiraComment,
+  JiraDossier,
   LeftFile,
   Limits,
   Message,
@@ -33,12 +34,18 @@ import type {
 import type { FactoryClient } from "../client";
 import { now } from "../shared/format";
 import { mentionsOf } from "../shared/mentions";
+import { reopened } from "../manage/health/spent";
+import type { RepositoryAction, RepositoryId, WithRepositories } from "../shared/repositoryTypes";
 import { cardOfTicket } from "../shared/ticketSummary";
 import { columnOf } from "../task/ticketModel";
 import { waits } from "../design/work";
 import { comment, keepAnswer, onComment } from "./comments";
 import { applyDesign } from "./design";
-import { applyHealth, healthOf, noHealth } from "./health";
+import { onBrief } from "./brief";
+import { pausedTeam } from "./people";
+import { applyHealth, healthOf, noHealth, waitingIn, withMembers } from "./health";
+import { goOn, isReading, joinAdded, networkAnswers, onNetwork, startsReading } from "./network";
+import { lookedAt, onRepositories, preparation, prepared, triedIn, waitsIn } from "./repositories";
 import { followed, reviewed } from "./review";
 import { everyModelOf } from "./models";
 import { currentScene, type Scene } from "./scene";
@@ -83,6 +90,9 @@ function keepHanded(scene: Scene, factory: FactorySnapshot, card: TaskCard, deta
     ]),
   });
 }
+
+const ofLookBack = ({ retros = [] }: Scene, proposal: string) =>
+  retros.some((r) => r.proposals.some((p) => p.id === proposal));
 
 /** The card as it was before the hand-over, while nobody has begun. What others wrote meanwhile stays. */
 function takenBack(scene: Scene, factory: FactorySnapshot, id: number): FactorySnapshot {
@@ -206,6 +216,24 @@ function inJira(key: string) {
   return { scene, dossier, put: (next: typeof dossier) => void (scene.tickets![key] = next) };
 }
 
+/** Reads one repository after the other until it is stopped or done; one that was started twice goes on once. */
+const readers = new WeakSet<Scene>();
+function read(scene: Scene): void {
+  if (readers.has(scene) || !isReading(scene)) return;
+  readers.add(scene);
+  later(
+    scene,
+    "network",
+    () => {
+      readers.delete(scene);
+      if (!isReading(scene)) return;
+      goOn(scene);
+      read(scene);
+    },
+    READING,
+  );
+}
+
 /** The changes the board, the plan and the team make; anything else is said to be missing. */
 function changed(factory: FactorySnapshot, action: FactoryAction): { next: FactorySnapshot; task: number | null } {
   switch (action.type) {
@@ -219,6 +247,8 @@ function changed(factory: FactorySnapshot, action: FactoryAction): { next: Facto
         },
         task: null,
       };
+    case "setTeam":
+      return { next: { ...factory, team: action.team }, task: null };
     case "setPlan": {
       const { plan } = factory;
       if (action.revision !== plan.revision) throw new Error("The plan has changed since you read it");
@@ -441,11 +471,15 @@ function taskOf(scene: Scene, id: number): TaskDetail {
 }
 
 /** Loaded on demand: the stores read this client. */
-async function readAgain(what: number | "board" | "setup") {
+async function readAgain(what: number | "board" | "setup" | "network") {
   if (what === "setup") {
     const { loadSetup } = await import("../setup/store");
     await loadSetup();
     return;
+  }
+  if (what === "network") {
+    const { readNetwork } = await import("../manage/repositories/model");
+    await readNetwork();
   }
   const { loadTask, refreshFactory, useFactory } = await import("../store");
   await refreshFactory();
@@ -453,12 +487,42 @@ async function readAgain(what: number | "board" | "setup") {
 }
 
 /** Changes the scene a moment later. The window then reads `what` again, a task together with the board. */
-function later(scene: Scene, what: number | "board" | "setup", change: () => void) {
+function later(scene: Scene, what: number | "board" | "setup" | "network", change: () => void, ms = MOMENT) {
   setTimeout(() => {
     if (currentScene() !== scene) return;
     change();
     readAgain(what).catch(() => undefined);
-  }, MOMENT);
+  }, ms);
+}
+
+/** How long each step of making a repository ready is seen. */
+const STEP = 600;
+/** How long one repository is read. */
+const READING = 1500;
+
+/** Makes `id` ready step by step, as the host reports it, until it is stopped. */
+function prepare(scene: Scene, id: RepositoryId): void {
+  const { repositories, cards }: FactorySnapshot & WithRepositories = scene.factory!;
+  const steps = preparation(repositories!.find((r) => r.id === id)!);
+  const tasks = cards.filter((c) => waitsIn(c, id)).map((c) => c.id);
+  const go = (n: number) =>
+    later(
+      scene,
+      tasks[0] ?? "board",
+      () => {
+        const next = prepared(scene.factory!, id, steps[n]!);
+        if (!next) return;
+        scene.factory = next;
+        for (const task of tasks) {
+          const page = scene.tasks?.[task];
+          const card = next.cards.find((c) => c.id === task);
+          if (page && card) scene.tasks![task] = { ...page, card };
+        }
+        if (n + 1 < steps.length) go(n + 1);
+      },
+      STEP,
+    );
+  go(0);
 }
 
 /** `detail` with the Lead's `text` as the answer to the message `asked`. */
@@ -609,7 +673,29 @@ function onPost(scene: Scene, action: FactoryAction): { task: number; made: stri
     ? comments.map((c) => (c.id === replyTo ? withReply(c) : c))
     : [...comments, comment(id, source, "You", now(), text, { own: true, state: "posted" })];
   scene.tasks![task] = { ...detail, comments: next };
+  if (source === "jira") inTicket(scene, task, (d) => [...d.comments, writtenInJira(d, id, text)]);
   return { task, made: id };
+}
+
+/** Changes the comments Jira has on the ticket of a card the team does not have; its page shows those. */
+function inTicket(scene: Scene, task: number, change: (of: JiraDossier) => JiraComment[]): void {
+  const key = scene.factory?.cards.find((c) => c.id === task)?.mirror?.key;
+  const dossier = key ? scene.tickets?.[key] : null;
+  if (key && dossier) scene.tickets![key] = { ...dossier, comments: change(dossier) };
+}
+
+/** A comment of the person's, as Jira gives it back. */
+function writtenInJira({ me, issue }: JiraDossier, id: string, markdown: string): JiraComment {
+  const written = new Date(now()).toISOString();
+  return {
+    id,
+    author: { name: me, displayName: "Dana", email: null },
+    created: written,
+    updated: written,
+    markdown,
+    mentions: [],
+    url: `${issue.url}#comment`,
+  };
 }
 
 /** Undo of `commentPostNow` names what was made, which may stand under another comment. */
@@ -1083,6 +1169,8 @@ const own: FactoryClient = {
     let next = { ...factory, revision };
     const commented = onPost(scene, action) ?? onComment(scene.tasks, namingReply(scene, action));
     if (commented) {
+      if (action.type === "commentDelete")
+        inTicket(scene, commented.task, (d) => d.comments.filter((c) => c.id !== action.comment));
       const after = scene.tasks?.[commented.task];
       // The card of a review counts the threads of its pull request.
       if (after?.review) {
@@ -1093,6 +1181,12 @@ const own: FactoryClient = {
       scene.factory = next;
       return { revision, ...commented, message: null, next: null, repeated: false };
     }
+    const briefed = onBrief(scene, next, action);
+    if (briefed) {
+      scene.factory = briefed.next;
+      if (briefed.after) later(scene, briefed.task, briefed.after);
+      return { revision, task: briefed.task, message: null, made: null, next: null, repeated: false };
+    }
     const answer = action.type === "decide" ? action : null;
     const move = isOnSheet(action) ? action : answer && onSheetAnswer(scene, factory, answer);
     if (answer && !move) keepAnswer(scene.tasks, factory, answer);
@@ -1101,6 +1195,8 @@ const own: FactoryClient = {
     const healed = shown && (onRule(scene, shown, action) ?? applyHealth(shown, action));
     const talked = onTalk(scene, factory, action);
     const access = onAccess(scene, next, action);
+    const located = onRepositories(next, action);
+    const knowing = onNetwork(scene, next, action);
     let said: string | null = null;
     const open = "task" in action && typeof action.task === "number" ? scene.tasks?.[action.task] : undefined;
     const review = open && reviewed(open, action);
@@ -1109,6 +1205,10 @@ const own: FactoryClient = {
       ({ task } = move);
     } else if (talked) ({ task, message: said } = talked);
     else if (access) ({ next, task } = access);
+    else if (located) {
+      ({ next, task, made } = located);
+      joinAdded(scene, next);
+    } else if (knowing) next = knowing;
     else if (action.type === "putBackWork") {
       next = withWorkBack(scene, next, action.work);
       ({ task } = action);
@@ -1193,9 +1293,14 @@ const own: FactoryClient = {
       said = id;
       if (of) scene.tasks![(task = of.card.id)] = { ...of, messages: settled(of.messages) };
       else next = { ...next, leadTalk: settled(next.leadTalk) };
-    } else if (action.type === "pause") next = { ...next, paused: true, pausedReason: action.reason };
-    else if (action.type === "resume") next = { ...next, paused: false, pausedReason: null };
-    else if (action.type === "setModel")
+    } else if (action.type === "pause")
+      next = { ...next, members: pausedTeam(next.members), paused: true, pausedReason: action.reason };
+    else if (action.type === "resume") {
+      const members = next.members.map((m) =>
+        m.state === "paused" && m.role !== "lead" ? { ...m, state: m.task === null ? "idle" : "working" } : m,
+      ) as typeof next.members;
+      next = { ...next, members, paused: false, pausedReason: null };
+    } else if (action.type === "setModel")
       next = {
         ...next,
         members: next.members.map((m) =>
@@ -1221,14 +1326,25 @@ const own: FactoryClient = {
       scene.design = applied.book;
       next = { ...next, designsWaiting: applied.book.pages.filter(waits).length };
       made = applied.made;
+    } else if (action.type === "answerProposal" && ofLookBack(scene, action.proposal)) {
+      scene.retros = scene.retros!.map((r) => ({
+        ...r,
+        proposals: r.proposals.map((p) => (p.id === action.proposal ? { ...p, approved: action.approve } : p)),
+      }));
+      next = { ...next, healthWaiting: waitingIn(scene) };
+    } else if (reopened(action) !== null) {
+      scene.retros = scene.retros?.map((r) => ({
+        ...r,
+        proposals: r.proposals.map((p) => (p.id === reopened(action) ? { ...p, approved: null, effect: null } : p)),
+      }));
+      next = { ...next, healthWaiting: waitingIn(scene) };
     } else if (healed) {
       scene.health = healed.health;
       made = healed.made;
-      const { suggestions, proposals, rules } = healed.health;
       next = {
-        ...next,
-        healthWaiting: suggestions.length + (proposals?.length ?? 0),
-        ...(next.rulesInEffect !== undefined && { rulesInEffect: rules.length }),
+        ...withMembers(next, shown, healed.health),
+        healthWaiting: waitingIn(scene),
+        ...(next.rulesInEffect !== undefined && { rulesInEffect: healed.health.rules.length }),
       };
     } else if (!action.type.startsWith("standup")) {
       ({ next, task } = onTicket(scene, next, action) ?? changed(next, action));
@@ -1270,6 +1386,9 @@ const own: FactoryClient = {
       };
     if (scene.standups) scene.standups = applyStandup(scene.standups, action);
     scene.factory = next;
+    const asked = action as unknown as RepositoryAction;
+    if (asked.type === "approveWork") prepare(scene, asked.repository);
+    if (knowing && startsReading(action)) read(scene);
     return { revision, task, message: said, made, next: null, repeated: false };
   },
   setupStart: async () => currentScene()?.setup ?? missing("setup"),
@@ -1449,16 +1568,7 @@ const own: FactoryClient = {
   ticketWorkHistory: async () => ({ commits: [], pullRequests: [], me: null, missing: null }),
   ticketComment: async (key, markdown) => {
     const { dossier, put } = inJira(key);
-    const written = new Date(now()).toISOString();
-    const comment: JiraComment = {
-      id: `sample-${++posted}`,
-      author: { name: dossier.me, displayName: "Dana", email: null },
-      created: written,
-      updated: written,
-      markdown,
-      mentions: [],
-      url: `${dossier.issue.url}#comment`,
-    };
+    const comment = writtenInJira(dossier, `sample-${++posted}`, markdown);
     put({ ...dossier, comments: [...dossier.comments, comment] });
     return comment;
   },
@@ -1494,6 +1604,9 @@ const own: FactoryClient = {
     return { moved: true, status: transition.to.name, transition };
   },
   ticketWatch: async (key) => void inJira(key),
+  repositoryLook: async (_signal, source) => lookedAt(currentScene()?.factory, source),
+  repositoryTry: async (_signal, _repository, build, tests) => triedIn([build, tests]),
+  ...networkAnswers(currentScene),
   kept: async () => !!currentScene()?.off,
   upgraded: async () => null,
   turnOn: async (fresh) => {

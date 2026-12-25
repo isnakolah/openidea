@@ -1,11 +1,13 @@
 //! What a push of the person would take along. The factory never sends a secret it knows of; the person
 //! may, once they were told where it is.
 
-use super::review::{base_ref, by_pull_request};
+use super::resources::Places;
+use super::review::{base_in, base_ref, by_pull_request};
 use super::{blocking, committer, erase, git, made, versions};
 use crate::Host;
-use ide_core::IdeResult;
+use ide_core::{IdeError, IdeResult};
 use ide_factory::State;
+use ide_factory::repositories::elsewhere;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::collections::BTreeSet;
@@ -52,17 +54,28 @@ struct Branch {
     not_secret: BTreeSet<String>,
 }
 
-/// What the factory says about the branches, read before Git is asked.
+/// What the factory says about the branches of one repository, read before Git is asked.
 struct Ground {
     root: PathBuf,
-    /// The project's own branch.
+    /// The one work there starts from.
     branch: String,
     pull_request: bool,
+    is_home: bool,
+    /// Why nothing may be pushed from it now, whatever it is.
+    refused: Option<String>,
     branches: Vec<Branch>,
 }
 
 impl Ground {
-    fn of(root: PathBuf, state: &State) -> Self {
+    /// One for every repository that has a folder; home's is `root`.
+    fn all(root: PathBuf, state: &State) -> Vec<Self> {
+        let others = state.repositories.iter();
+        let others = others.filter_map(|r| Some(Self::of(r.root.as_ref()?.0.clone(), state, Some(&r.id))));
+        std::iter::once(Self::of(root, state, None)).chain(others).collect()
+    }
+
+    fn of(root: PathBuf, state: &State, repository: Option<&str>) -> Self {
+        let there = |record: &ide_factory::TaskRecord| elsewhere(record.card.repository.as_deref()) == repository;
         let of = |(task, record): (&u32, &ide_factory::TaskRecord)| Branch {
             task: *task,
             names: record.workspace.branch.iter().cloned().collect(),
@@ -71,10 +84,23 @@ impl Ground {
         };
         Self {
             root,
-            branch: state.delegation.branch.clone(),
-            pull_request: by_pull_request(state),
-            branches: state.tasks.iter().map(of).collect(),
+            branch: state.terms(repository).branch,
+            pull_request: by_pull_request(state, repository),
+            is_home: repository.is_none(),
+            refused: None,
+            branches: state.tasks.iter().filter(|(_, record)| there(record)).map(of).collect(),
         }
+    }
+
+    /// What the work there is measured from. Only home has a workflow that names it.
+    fn base(&self) -> String {
+        if self.is_home {
+            return base_ref(&self.root, self.pull_request, &self.branch, false);
+        }
+        // Only the repository matters for this, and that it is not home.
+        let none = PathBuf::new;
+        let there = Places { root: self.root.clone(), data: none(), worktrees: none(), tag: "elsewhere-".into() };
+        base_in(&there, self.pull_request, &self.branch, false)
     }
 
     /// `top`: where the push starts, on the branch `head` at the commit `tip`.
@@ -140,7 +166,7 @@ impl Ground {
             return Ok(None);
         }
         // What is in the project already is no task's.
-        if let Some(base) = git::commit_of(top, &base_ref(&self.root, self.pull_request, &self.branch, false))? {
+        if let Some(base) = git::commit_of(top, &self.base())? {
             let settled = tagged(Some(&base))?;
             open.retain(|tag| !settled.contains(tag));
         }
@@ -176,6 +202,9 @@ impl Ground {
 
     fn look(&self, of: &Branch, commit: &str) -> Option<FactoryPushHold> {
         let task = of.task;
+        if let Some(why) = &self.refused {
+            return Some(FactoryPushHold::Unknown { task, why: why.clone() });
+        }
         match committer::secret_on_the_way(&self.root, &self.branch, self.pull_request, commit, &of.not_secret) {
             Ok(None) => None,
             Ok(Some(place)) if place == committer::IN_MESSAGE => Some(FactoryPushHold::Message { task }),
@@ -192,20 +221,38 @@ pub async fn check(host: &Arc<Host>, window: &str, push: Push) -> IdeResult<Opti
         let Some(factory) = host.factory.of(host, window).await? else { return Ok(None) };
         let paths = host.factory.paths(host, window)?;
         let root = paths.root.clone();
-        let mut ground = factory.read(move |s| Ground::of(root, s)).await?;
+        let grounds = factory.read(move |s| Ground::all(root, s)).await?;
+        let at_host = host.clone();
         blocking(move || {
+            let (top, at) = project.with_repo_at(push.repo.as_deref(), |r| Ok((r.root().to_path_buf(), r.head()?)))?;
+            let main = main_of(&top);
+            // One whose folder is gone has nothing that is pushed here.
+            let is_there = |ground: &Ground| git::top(&ground.root).is_ok_and(|t| versions::same(&main_of(&t), &main));
+            let Some(mut ground) = grounds.into_iter().find(is_there) else { return Ok(None) };
+            ground.refused = may_push(&at_host, &paths.root, &ground.root).err().map(|e| e.message);
             // Branches made before the record had them.
             for made in made::read(&paths.data).unwrap_or_default().branches {
                 if let Some(branch) = ground.branches.iter_mut().find(|b| b.task == made.task) {
                     branch.names.push(made.name);
                 }
             }
-            let (top, at) = project.with_repo_at(push.repo.as_deref(), |r| Ok((r.root().to_path_buf(), r.head()?)))?;
             ground.hold(&top, at, push)
         })
         .await
     };
     erase(work).await
+}
+
+/// Refuses to push from the repository at `root` beside the project at `home` when the person does not
+/// trust it: a push runs its hooks. The project itself was asked about when its factory began.
+pub(super) fn may_push(host: &Host, home: &Path, root: &Path) -> IdeResult<()> {
+    if versions::same(home, root) || super::trusted(host, root) {
+        return Ok(());
+    }
+    let name = root.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    Err(IdeError::invalid(format!(
+        "{name} is not trusted on this computer, and a push runs its hooks. Open {name} and trust it first."
+    )))
 }
 
 /// The main checkout of the one at `top`.
@@ -245,7 +292,7 @@ mod tests {
         }
         std::fs::write(two.join("menu.ts"), "soup\n").unwrap();
         commit(&two, "The menu");
-        let ground = Ground::of(p.root.clone(), &p.state);
+        let ground = Ground::of(p.root.clone(), &p.state, None);
 
         let held = ground.hold(&one, at(&one), push(None)).unwrap();
         let there = FactoryPushHold::Secret { task: 1, place: "pay.ts, line 1".into() };
@@ -272,7 +319,7 @@ mod tests {
         std::fs::write(two.join("menu.ts"), "soup\n").unwrap();
         commit(&two, "The menu");
         git_in(&two, &["tag", "try-2"]);
-        let ground = Ground::of(p.root.clone(), &p.state);
+        let ground = Ground::of(p.root.clone(), &p.state, None);
         let there = Some(FactoryPushHold::Secret { task: 1, place: "pay.ts, line 1".into() });
         let held = |top: &Path, push: Push| ground.hold(top, at(top), push).unwrap();
 
@@ -298,15 +345,50 @@ mod tests {
         p.worktree(1);
         let other = project();
         git_in(&other.root, &["branch", "factory/1"]);
-        let ground = Ground::of(p.root.clone(), &p.state);
+        let ground = Ground::of(p.root.clone(), &p.state, None);
         assert_eq!(ground.hold(&other.root, at(&other.root), push(Some("factory/1"))).unwrap(), None);
+    }
+
+    #[test]
+    fn a_branch_belongs_to_the_task_in_its_own_repository() {
+        let mut p = project();
+        let path = p.worktree(1);
+        std::fs::write(path.join("a.ts"), format!("const token: string = \"{}\";\n", fake_key())).unwrap();
+        commit(&path, "Read the token");
+        p.state.tasks.get_mut(&1).unwrap().card.repository = Some("payments".into());
+        let hold = |ground: Ground| ground.hold(&p.root, at(&p.root), push(Some("factory/1"))).unwrap();
+        assert_eq!(hold(Ground::of(p.root.clone(), &p.state, None)), None, "home has no such task");
+        // Where the folder of the test stands for payments.
+        p.state.delegation.branch = "main".into();
+        let mut there = Ground::of(p.root.clone(), &p.state, Some("payments"));
+        there.branch = "main".into();
+        assert!(matches!(hold(there), Some(FactoryPushHold::Secret { task: 1, .. })));
+    }
+
+    #[tokio::test]
+    async fn nothing_is_pushed_from_a_repository_that_is_not_trusted() {
+        let mut p = project();
+        let path = p.worktree(1);
+        std::fs::write(path.join("a.ts"), "read();\n").unwrap();
+        commit(&path, "Read it");
+        let base = p.dir.path().join("host");
+        std::fs::create_dir_all(&base).unwrap();
+        let host = crate::Host::new(crate::HostConfig::for_test(&base)).shared();
+        assert!(may_push(&host, &p.root, &p.root).is_ok(), "the project itself is asked about elsewhere");
+        let why = may_push(&host, &p.root.with_file_name("orders"), &p.root).unwrap_err().message;
+        assert!(why.starts_with("shop is not trusted on this computer"), "{why}");
+        let ground = Ground { refused: Some(why.clone()), ..Ground::of(p.root.clone(), &p.state, None) };
+        let held = ground.hold(&path, at(&path), push(None)).unwrap();
+        assert_eq!(held, Some(FactoryPushHold::Unknown { task: 1, why }));
+        // A branch of the person's own is no task's.
+        assert_eq!(ground.hold(&p.root, at(&p.root), push(None)).unwrap(), None);
     }
 
     #[test]
     fn a_task_without_a_worktree_yet_holds_nothing_back() {
         let mut p = project();
         p.state.tasks.insert(1, ide_factory::TaskRecord::new(1, "Refuse orders after closing", 0.0));
-        let ground = Ground::of(p.root.clone(), &p.state);
+        let ground = Ground::of(p.root.clone(), &p.state, None);
         assert_eq!(ground.hold(&p.root, at(&p.root), push(None)).unwrap(), None);
     }
 }

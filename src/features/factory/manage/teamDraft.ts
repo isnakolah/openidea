@@ -10,17 +10,40 @@ import type {
   RoleSetup,
 } from "@/platform/ipc";
 import { factoryClient } from "../client";
+import { type RepositoryId, type WithRepositories } from "../shared/repositoryTypes";
 import { refreshFactory, useFactory } from "../store";
 import { draftOf, readLimits } from "./limits";
-import { readTeam, roleDraft, type RoleDraft } from "./team";
+import { readTeam, roleDraft, workedIn, type RoleDraft } from "./team";
 
 export interface Terms {
   team: RoleSetup[];
   delegation: Delegation;
   limits: Limits;
+  /** The repositories beside home the team works in; none while home is alone. */
+  repositories: PlacesThere[];
 }
 
-export const termsOf = ({ team, delegation, limits }: Terms): Terms => ({ team, delegation, limits });
+/** How many work at once in one repository, within what this machine takes. */
+export interface PlacesThere {
+  id: RepositoryId;
+  name: string;
+  builders: number;
+  testers: number;
+}
+
+type Has = Pick<FactorySnapshot, "projectId" | "team" | "delegation" | "limits"> & WithRepositories;
+
+export const termsOf = (factory: Has): Terms => ({
+  team: factory.team,
+  delegation: factory.delegation,
+  limits: factory.limits,
+  repositories: workedIn(factory).map(({ id, name, terms }) => ({
+    id,
+    name,
+    builders: terms.builders,
+    testers: terms.testers,
+  })),
+});
 
 /** Commit messages read like the ones before them. */
 const LIKE_BEFORE: CommitRules["message"] = "history";
@@ -42,6 +65,39 @@ export function placesOfRole({ role, count }: Pick<RoleSetup, "role" | "count">,
   if (role === "builder") return Math.max(count, limits.builders);
   if (role === "tester") return Math.max(count, limits.testers);
   return count;
+}
+
+const PLACE_FIELDS = ["builders", "testers"] as const;
+export type PlaceField = (typeof PLACE_FIELDS)[number];
+type PlacesDraft = Record<RepositoryId, Record<PlaceField, string>>;
+
+/** How many Builders or Testers this machine takes, as the rows of the roles have it now. */
+export function mostAtOnce(field: PlaceField, roles: readonly RoleDraft[], { team, limits }: Terms): number {
+  const role = field === "builders" ? "builder" : "tester";
+  const counts = team.flatMap((r, i) => (r.role === role ? [Number(roles[i]?.count) || 0] : []));
+  return Math.max(0, ...counts) || limits[field];
+}
+
+/** What was chosen here over what the factory has now; `both`: what somebody else changed as well. */
+export function mergePlaces(
+  was: PlacesDraft,
+  mine: PlacesDraft,
+  has: PlacesDraft,
+): { over: PlacesDraft; both: { id: RepositoryId; field: PlaceField }[] } {
+  const both: { id: RepositoryId; field: PlaceField }[] = [];
+  const over = Object.fromEntries(
+    Object.entries(has).map(([id, now]) => {
+      const [old, own] = [was[id], mine[id]];
+      const to = { ...now };
+      for (const field of PLACE_FIELDS) {
+        if (!old || !own || own[field] === old[field]) continue;
+        to[field] = own[field];
+        if (now[field] !== old[field] && now[field] !== own[field]) both.push({ id, field });
+      }
+      return [id, to];
+    }),
+  );
+  return { over, both };
 }
 
 // Lists of patterns
@@ -69,6 +125,27 @@ export function patternsIn(text: string): string[] {
 export const leavesProject = (pattern: string): boolean =>
   /^(?:[/\\~]|[A-Za-z]:)/.test(pattern) || pattern.split(/[/\\]/).includes("..");
 
+/** A `[` or `{` in it is not closed, or a `}` closes nothing: the factory could not read it. */
+export function isBroken(pattern: string): boolean {
+  let open = 0;
+  for (let i = 0; i < pattern.length; i++) {
+    const c = pattern[i];
+    if (c === "\\") i++;
+    else if (c === "{") open++;
+    else if (c === "}" && --open < 0) return true;
+    else if (c === "[") {
+      // The first one after `[` or `[!` stands for itself.
+      const from = i + (/[!^]/.test(pattern[i + 1] ?? "") ? 3 : 2);
+      i = pattern.indexOf("]", from);
+      if (i < 0) return true;
+    }
+  }
+  return open > 0;
+}
+
+/** `*`, `**`, `**` + `/*`: every file there is. */
+const takesAll = (pattern: string) => /^\*[*/]*$/.test(pattern);
+
 // The fields
 
 export type ListField = "mayChange" | "byRequest" | "protected" | "never";
@@ -81,6 +158,8 @@ export interface TeamDraft {
   review: string;
   /** Into which branch a pull request goes; "" is the repository's default. */
   target: string;
+  /** By repository. */
+  places: PlacesDraft;
   /** Everything that is chosen, not typed. */
   chosen: Delegation;
 }
@@ -89,7 +168,7 @@ const listOf = (d: Delegation, field: ListField) => (field === "never" ? commitR
 
 const targetOf = ({ landing }: Delegation) => (landing?.type === "pullRequest" ? (landing.target ?? "") : "");
 
-export function draftFrom({ team, delegation, limits }: Terms): TeamDraft {
+export function draftFrom({ team, delegation, limits, repositories }: Terms): TeamDraft {
   return {
     roles: team.map((r) => ({ ...roleDraft(r), count: String(placesOfRole(r, limits)) })),
     goal: delegation.goal,
@@ -101,6 +180,9 @@ export function draftFrom({ team, delegation, limits }: Terms): TeamDraft {
     },
     review: draftOf(limits).review,
     target: targetOf(delegation),
+    places: Object.fromEntries(
+      repositories.map((r) => [r.id, { builders: String(r.builders), testers: String(r.testers) }]),
+    ),
     chosen: delegation,
   };
 }
@@ -113,6 +195,8 @@ export interface ReadDraft {
   /** One for each role, in their order. */
   roles: (string | null)[];
   errors: Partial<Record<DraftField, string>>;
+  /** What is wrong with the counts of a repository. */
+  places: Record<RepositoryId, Partial<Record<PlaceField, string>>>;
 }
 
 /** Reads the fields. What nobody touched stays as it is, also where a field would not take it today. */
@@ -138,6 +222,24 @@ export function readDraft(draft: TeamDraft, base: Terms, nowMs: number, host: Fa
     else errors.review = wrong.review ?? tx("Type a date");
   }
 
+  const places: ReadDraft["places"] = {};
+  const repositories = base.repositories.map((r) => {
+    const to = { ...r };
+    for (const field of PLACE_FIELDS) {
+      const chosen = draft.places[r.id]?.[field] ?? String(r[field]);
+      const most = mostAtOnce(field, draft.roles, base);
+      to[field] = Number(chosen);
+      if (to[field] <= most) continue;
+      // It was above before: that is no fault of what is being changed now.
+      if (to[field] === r[field] && most === mostAtOnce(field, before.roles, base)) continue;
+      (places[r.id] ??= {})[field] =
+        field === "builders"
+          ? tx`${r.name}: Builders can be at most ${most}, the limit of this machine`
+          : tx`${r.name}: Testers can be at most ${most}, the limit of this machine`;
+    }
+    return to;
+  });
+
   const goal = draft.goal === before.goal ? base.delegation.goal : draft.goal.trim();
   if (!goal && goal !== base.delegation.goal) errors.goal = tx("Say what the Lead works towards");
 
@@ -146,7 +248,11 @@ export function readDraft(draft: TeamDraft, base: Terms, nowMs: number, host: Fa
     if (draft.lists[field] === before.lists[field]) return had;
     const typed = patternsIn(draft.lists[field]);
     const wrong = typed.filter((p) => !had.includes(p) && leavesProject(p)).join(", ");
+    const broken = typed.filter((p) => !had.includes(p) && isBroken(p)).join(", ");
+    const all = field === "never" ? typed.find((p) => !had.includes(p) && takesAll(p)) : undefined;
     if (wrong) errors[field] = tx`Not inside the project: ${wrong}. Write it from the project's folder, like tests/**`;
+    else if (broken) errors[field] = tx`A bracket is not closed: ${broken}`;
+    else if (all) errors[field] = tx`${all} is every file, so nothing could be committed`;
     return typed;
   };
   const [mayChange, byRequest, guarded, never] = [
@@ -174,8 +280,8 @@ export function readDraft(draft: TeamDraft, base: Terms, nowMs: number, host: Fa
       ? { landing: { type: "pullRequest" as const, target: draft.target.trim() || null } }
       : {}),
   };
-  const right = team && Object.keys(errors).length === 0;
-  return { terms: right ? { team, delegation, limits } : null, roles: read.errors, errors };
+  const right = team && Object.keys(errors).length === 0 && Object.keys(places).length === 0;
+  return { terms: right ? { team, delegation, limits, repositories } : null, roles: read.errors, errors, places };
 }
 
 // What changed
@@ -184,6 +290,7 @@ interface Patch {
   team: { of: Pick<RoleSetup, "role" | "provider">; to: Partial<RoleSetup> }[];
   delegation: Partial<Delegation>;
   limits: Partial<Limits>;
+  repositories: { of: RepositoryId; to: Partial<PlacesThere> }[];
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -203,6 +310,10 @@ export const changes = (from: Terms, to: Terms): Patch => ({
   }),
   delegation: changed(from.delegation, to.delegation),
   limits: changed(from.limits, to.limits),
+  repositories: from.repositories.flatMap((r) => {
+    const over = changed(r, to.repositories.find(({ id }) => id === r.id) ?? r);
+    return Object.keys(over).length ? [{ of: r.id, to: over }] : [];
+  }),
 });
 
 export const applied = (patch: Patch, now: Terms): Terms => ({
@@ -212,41 +323,60 @@ export const applied = (patch: Patch, now: Terms): Terms => ({
   })),
   delegation: { ...now.delegation, ...patch.delegation },
   limits: { ...now.limits, ...patch.limits },
+  repositories: now.repositories.map((r) => ({ ...r, ...patch.repositories.find(({ of }) => of === r.id)?.to })),
 });
 
-const STEPS = ["team", "delegation", "limits"] as const;
+/** The repositories last: their counts keep within the limits. */
+const STEPS = ["team", "delegation", "limits", "repositories"] as const;
 type Step = (typeof STEPS)[number];
 
 const touches = (patch: Patch, step: Step) =>
-  step === "team" ? patch.team.length > 0 : Object.keys(patch[step]).length > 0;
+  step === "team" || step === "repositories" ? patch[step].length > 0 : Object.keys(patch[step]).length > 0;
 
 export const isEmpty = (patch: Patch) => !STEPS.some((step) => touches(patch, step));
 
-const actionOf = (step: Step, terms: Terms): FactoryAction =>
-  step === "team"
-    ? { type: "setTeam", team: terms.team }
-    : step === "delegation"
-      ? { type: "setDelegation", delegation: terms.delegation }
-      : { type: "setLimits", limits: terms.limits };
+/** `null` when there is nothing left to change. The repositories go in one change: all of them, or none. */
+function actionOf(step: Step, patch: Patch, terms: Terms, factory: Has, undo: boolean): FactoryAction | null {
+  if (step === "team") return { type: "setTeam", team: terms.team };
+  if (step === "delegation") return { type: "setDelegation", delegation: terms.delegation };
+  if (step === "limits") return { type: "setLimits", limits: terms.limits };
+  const [first, ...also] = patch.repositories.flatMap(({ of }) => {
+    const has = factory.repositories?.find((r) => r.id === of);
+    const to = terms.repositories.find((r) => r.id === of);
+    if (!has || !to) return [];
+    const { builders, testers } = to;
+    return [{ repository: of, terms: { ...has.terms, builders, testers }, revision: has.revision }];
+  });
+  if (!first) return null;
+  const action = { type: "editTerms" as const, ...first, also, undo };
+  return action;
+}
 
 export interface Sent {
   done: Step[];
   /** The factory took the steps before it and none after it. */
-  refused: { step: Step; why: string } | null;
+  refused: { step: Step; why: string; repositories: RepositoryId[] } | null;
 }
 
-/** Sends what changed over what the factory has now, one step after the other, up to the first it refuses. */
-export async function send(patch: Patch, factory: FactorySnapshot): Promise<Sent> {
-  const terms = applied(patch, termsOf(useFactory.getState().factory ?? factory));
+/**
+ * Sends what changed over what the factory has now, one step after the other, up to the first it refuses. `undo`: it
+ * takes an earlier change back.
+ */
+export async function send(patch: Patch, factory: FactorySnapshot, undo = false): Promise<Sent> {
+  const now: Has = useFactory.getState().factory ?? factory;
+  const terms = applied(patch, termsOf(now));
   const sent: Sent = { done: [], refused: null };
   for (const step of STEPS) {
     if (!touches(patch, step)) continue;
+    const action = actionOf(step, patch, terms, now, undo);
+    if (!action) continue;
     try {
       // oxlint-disable-next-line no-await-in-loop -- one after the other: what follows a refused step is not sent
-      await factoryClient().act(actionOf(step, terms));
+      await factoryClient().act(action);
       sent.done.push(step);
     } catch (e) {
-      sent.refused = { step, why: e instanceof Error ? e.message : String(e) };
+      const repositories = step === "repositories" ? patch.repositories.map(({ of }) => of) : [];
+      sent.refused = { step, why: e instanceof Error ? e.message : String(e), repositories };
       break;
     }
   }

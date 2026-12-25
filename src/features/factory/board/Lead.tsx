@@ -13,9 +13,11 @@ import { usePlanning } from "../place/planning";
 import { makeTitle, useProjectName } from "../setup/page/names";
 import { PlanLead } from "../setup/plan/PlanLead";
 import { cancelReading } from "../setup/store";
+import { FollowButton } from "../shared/FollowButton";
 import { clock, dollars } from "../shared/format";
 import { worded } from "../shared/hostWords";
-import { withNames } from "../shared/names";
+import { plainNames } from "../shared/names";
+import { FollowNamed } from "../shared/ui";
 import { Unread } from "../shared/Unread";
 import { useFactory } from "../store";
 import { Inspecting } from "./Inspecting";
@@ -72,11 +74,14 @@ export function LeadHeader() {
   if (!factory || isFixed(factory)) return null;
   const { paused } = factory;
   return (
-    <IconButton
-      icon={paused ? "resume" : "pause"}
-      title={paused ? "Resume the Factory" : "Pause the Factory"}
-      onClick={() => void executeAction(paused ? "factory.resume" : "factory.pause")}
-    />
+    <>
+      {lead(factory)?.state === "working" && <FollowButton to={{ lead: true }} called={tx("Lead")} />}
+      <IconButton
+        icon={paused ? "resume" : "pause"}
+        title={paused ? "Resume the Factory" : "Pause the Factory"}
+        onClick={() => void executeAction(paused ? "factory.resume" : "factory.pause")}
+      />
+    </>
   );
 }
 
@@ -90,10 +95,11 @@ function PlanLine({ factory }: { factory: FactorySnapshot }) {
   const facts = useId();
   const { plan, stages } = factory;
   if (!plan.outcome) return null;
-  const outcome = withNames(plan.outcome);
+  const outcome = plainNames(plan.outcome);
   const now = stages.findIndex((s) => s.state === "now");
   const stage = now < 0 ? stages.filter((s) => s.state === "done").length : now + 1;
   const total = stages.length;
+  const stands = total > 0 && stage > 0 ? tx`stage ${stage} of ${total}` : null;
   return (
     <>
       <button
@@ -104,8 +110,8 @@ function PlanLine({ factory }: { factory: FactorySnapshot }) {
         onClick={() => usePlanLine.setState({ open: !open })}
       >
         <small>{tx("Plan")}</small>
-        <span {...tooltipAttrs(outcome, undefined, true)}>{outcome}</span>
-        {total > 0 && stage > 0 && <small>{tx`stage ${stage} of ${total}`}</small>}
+        <span {...tooltipAttrs(stands ? `${outcome}\n${stands}` : outcome, undefined, true)}>{outcome}</span>
+        {stands && <small data-plan-stage="">{stands}</small>}
         <Icon name="chevron-down" size={12} />
       </button>
       <Fold open={open} id={facts}>
@@ -135,7 +141,7 @@ function PlanFacts({ factory }: { factory: FactorySnapshot }) {
         .map(([name, text]) => (
           <div key={name}>
             <dt>{name}</dt>
-            <dd>{withNames(text)}</dd>
+            <dd>{plainNames(text)}</dd>
           </div>
         ))}
     </dl>
@@ -183,13 +189,15 @@ export function LeadPanel() {
   return (
     <div className={styles.lead}>
       <PlanLine factory={factory} />
-      <WorkTalk
-        factory={factory}
-        news={news}
-        after={
-          isNew && <p className={styles.empty}>{tx("Nothing is planned yet. Tell the Lead what you want built.")}</p>
-        }
-      />
+      <FollowNamed value={true}>
+        <WorkTalk
+          factory={factory}
+          news={news}
+          after={
+            isNew && <p className={styles.empty}>{tx("Nothing is planned yet. Tell the Lead what you want built.")}</p>
+          }
+        />
+      </FollowNamed>
     </div>
   );
 }
@@ -205,7 +213,7 @@ function LeadAway({ factory }: { factory: FactorySnapshot }) {
         <b>{tx("The Lead is not answering")}</b>
       </header>
       <p>
-        {(activity && withNames(worded(activity))) ||
+        {(activity && plainNames(worded(activity))) ||
           (sinceMs === null ? tx("It has not answered yet.") : tx`It has not answered since ${clock(sinceMs)}.`)}{" "}
         {tx("It is tried again by itself, so you can simply wait.")}
       </p>

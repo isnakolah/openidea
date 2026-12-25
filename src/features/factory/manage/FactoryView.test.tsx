@@ -79,6 +79,7 @@ describe("the list of sections", () => {
       "Health",
       "Limits and use",
       "Team and delegation",
+      "Repositories",
       "Access given",
       "Your edits",
       "Versions",

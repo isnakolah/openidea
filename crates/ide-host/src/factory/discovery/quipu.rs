@@ -238,6 +238,9 @@ pub(super) fn snapshot(
     let state = if in_state(TaskState::Building).next().is_some() { FlowState::Flowing } else { FlowState::Idle };
     let states = [TaskState::Planned, TaskState::Building, TaskState::Testing, TaskState::NeedsYou, TaskState::Done];
     FactorySnapshot {
+        repositories: Vec::new(),
+        machine: Default::default(),
+        network: Default::default(),
         lessons: Vec::new(),
         outside: None,
         tickets: Vec::new(),

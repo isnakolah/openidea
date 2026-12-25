@@ -8,6 +8,7 @@ import {
   counterOf,
   filesIn,
   leavingOf,
+  leftOutIn,
   nextOf,
   rowsOf,
   secretLines,
@@ -122,21 +123,17 @@ it("goes on with the next file of the same list, else with the one before", () =
 });
 
 describe("sheetLine", () => {
-  const said = (sheet: CommitSheet) => sheetLine(sheet).map((l) => l.text);
+  const said = (sheet: CommitSheet) => sheetLine(sheet)?.text;
   it("says in each state what there is", () => {
-    expect(sheetLine(null)).toEqual([]);
-    expect(sheetLine(sheetOf())).toEqual([
-      { text: "2 commits", open: ORDER_SERVICE },
-      { text: "5 left out", open: MAPPER },
-    ]);
-    expect(said(asks())).toEqual(["2 commits", "1 to decide", "1 left out"]);
+    expect(sheetLine(null)).toBeNull();
+    expect(sheetLine(sheetOf())).toEqual({ text: "2 commits, 5 left out", open: null });
+    // What waits for the person is what the words lead to.
+    expect(sheetLine(asks())).toEqual({ text: "2 commits, 1 to decide, 1 left out", open: SETTINGS });
     const secret = left(API_TEST, { reason: "secret", secrets: [secretAt(8)] });
-    expect(said(sheetOf({ state: "heldBack", decision: "d", commits: [], left: [secret] }))).toEqual([
-      "1 file held back",
-    ]);
-    expect(said(sheetOf({ state: "sorting", sorting: [file(MAPPER), file(SHOP)] }))).toEqual(["Sorting 2 files"]);
+    expect(said(sheetOf({ state: "heldBack", decision: "d", commits: [], left: [secret] }))).toBe("1 file held back");
+    expect(said(sheetOf({ state: "sorting", sorting: [file(MAPPER), file(SHOP)] }))).toBe("Sorting 2 files");
     const adding = sheetOf({ left: [left(MAPPER, { decision: "included" })], adding: [MAPPER] });
-    expect(said(adding)).toEqual(["2 commits", "1 more being added"]);
+    expect(said(adding)).toBe("2 commits, 1 more being added");
   });
 });
 
@@ -192,6 +189,24 @@ describe("a file on its way out of a commit", () => {
     );
     expect(leavingOf({ ...sheet, note: "It could not be left out." }, leaving)).toEqual([]);
   });
+});
+
+it("keeps what a file is when the person leaves it out again", () => {
+  const why = (reason: "yours" | "generated" | "onlySpaces") => {
+    const sheet = sheetOf({ left: [left("a.cs", { reason, why: "Your edit, 14:20", decision: "leftOut" })] });
+    return longWhy(rowsOf(sheet).find((r) => r.path === "a.cs")!);
+  };
+  const row = rowsOf(sheetOf({ left: [left("a.cs", { reason: "yours", decision: "leftOut" })] })).at(-1)!;
+  expect(shortWhy(row)).not.toBe("You left it out");
+  expect(why("yours")).toBe("It stays in the folder.");
+  expect(why("generated")).toContain("Your edit, 14:20");
+  expect(why("onlySpaces")).toBe("It stays in the folder.");
+});
+
+it("counts what is left out as the list does", () => {
+  const sheet = sheetOf();
+  expect(leftOutIn(sheet)).toBe(rowsOf(sheet).filter((r) => r.group === "left").length);
+  expect(leftOutIn(sheet)).toBe(5);
 });
 
 it("ends every reason with one full stop", () => {

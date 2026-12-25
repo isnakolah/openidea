@@ -85,31 +85,131 @@
   font-size: var(--fs-small);
 }
 
-/* Columns: plain, with one line between two of them. They share the width, so they are 240px and more while the board
-   fits, and get narrower before it scrolls; the closed Done strip stays at the right edge. */
+/* Columns: plain, with one line between two of them. As many as find room share the width, and the board comes to rest
+   on whole ones; what is out of sight is named over them. The closed Done strip stays at the right edge. */
+
+.frame {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  container: lanes / inline-size;
+}
 
 .lanes {
-  --lane-min: 180px;
+  --rail: 40px;
+  --shown: 1;
   position: relative;
   display: flex;
   flex: 1;
   min-height: 0;
   overflow: auto hidden;
+  scroll-padding-inline-end: var(--rail);
+  scroll-snap-type: x mandatory;
 }
 
-/* An opened Done is a fifth column. The board scrolls then, so each column is as wide as a card reads well. */
+/* A column is 180px or wider. */
+@container lanes (min-width: 400px) {
+  .lanes {
+    --shown: 2;
+  }
+}
+
+@container lanes (min-width: 580px) {
+  .lanes {
+    --shown: 3;
+  }
+}
+
+@container lanes (min-width: 760px) {
+  .lanes {
+    --shown: 4;
+  }
+}
+
+/* An opened Done is a fifth column. The board scrolls then, so each column is as wide as a card reads well: 240px. */
 .withDone {
-  --lane-min: 240px;
+  --rail: 0px;
+  --shown: 1;
+}
+
+@container lanes (min-width: 480px) {
+  .withDone {
+    --shown: 2;
+  }
+}
+
+@container lanes (min-width: 720px) {
+  .withDone {
+    --shown: 3;
+  }
+}
+
+@container lanes (min-width: 960px) {
+  .withDone {
+    --shown: 4;
+  }
+}
+
+@container lanes (min-width: 1200px) {
+  .withDone {
+    --shown: 5;
+  }
+}
+
+.away {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 4px 8px 0;
+  overflow: hidden;
+}
+
+.away > button {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  height: 22px;
+  padding: 0 6px;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg-secondary);
+  font: inherit;
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+
+.away > button:hover {
+  background: var(--bg-toolbar-hover);
+  color: var(--fg);
+}
+
+.away > button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
 }
 
 .lane {
   display: flex;
-  flex: 1 0 0;
+  flex: 0 0 calc((100cqi - var(--rail)) / var(--shown));
+  box-sizing: border-box;
   flex-direction: column;
-  min-width: var(--lane-min);
+  min-width: 0;
   min-height: 0;
   border-right: 1px solid var(--border-content);
+  scroll-snap-align: start;
   container: lane / inline-size;
+}
+
+.lane:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
 }
 
 .lane:last-child,

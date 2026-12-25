@@ -71,7 +71,8 @@
   gap: var(--space-1-5);
 }
 .fileName {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: min(100%, 60px);
   max-width: 100%;
 }
 .muted.directory {
@@ -94,6 +95,7 @@
   text-underline-offset: 3px;
 }
 .message {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -154,6 +156,7 @@
   cursor: default;
 }
 .build ~ .arrow {
+  flex: none;
   width: 16px;
   min-width: 0;
   padding: 0;
@@ -286,6 +289,26 @@
   flex: none;
   height: var(--h-control-small);
   padding: 0 var(--space-2);
+}
+/* Words while there is room, then the icon with the same words as its tooltip. */
+.headerButton > svg {
+  display: none;
+}
+@container toolwindow-header (max-width: 800px) {
+  .headerButton {
+    padding: 0 5px;
+  }
+  .headerButton > svg {
+    display: block;
+  }
+  .words,
+  .placeTitle {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 .tabs {
   min-width: 0;

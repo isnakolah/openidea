@@ -33,20 +33,22 @@ import {
   type StatusKind,
 } from "@/ui";
 import { isFixed } from "../board/model";
+import { isFollowable } from "../follow/rows";
 import { holderOf, isRunning } from "../place/rows";
-import { liveOf } from "../place/views";
-import { begun, clockOrDay, duration, money, useNow, when } from "../shared/format";
-import { withoutName } from "../shared/names";
+import { follow } from "../shared/FollowButton";
+import { begun, clock, clockOrDay, daysAgo, duration, money, useNow, when, whenShort } from "../shared/format";
+import { nameOf, taskTitle, titleBeside, withoutName } from "../shared/names";
 import { NeedsYou } from "../shared/NeedsYou";
 import { needsOf, type Need } from "../shared/needs";
 import { approvalsMissing, buildOf, buildWords, pullRequestLine, pullRequestState } from "../shared/pullRequest";
 import { PersonFace, RoleFace } from "../shared/RoleFace";
 import { JiraStatus as JiraStatusMark, TaskStatus } from "../shared/TaskStatus";
-import { taskOfTicket } from "../shared/ticketSummary";
+import { isUnplaced, repositoriesOf, repositoryId } from "../shared/repository";
+import { taskOfTicket, ticketOf } from "../shared/ticketSummary";
 import { nameOfWork, openWork, takeOff, takeOffLabel, workOn } from "../shared/ticketWork";
 import { TaskRef } from "../shared/ui";
 import { useFactory } from "../store";
-import { showTab as showActivity } from "./activityState";
+import { placesOf, showTab as showActivity, writeToJira } from "./activityState";
 import { sheetLine } from "./commit/sheet";
 import { flowsFailed, flowsLine, flowsOf } from "./flows";
 import { FoundWork, type FoundItem, type FoundKind } from "./FoundWork";
@@ -57,8 +59,11 @@ import { knownTicket, useDossier, useNextStatus } from "./jira";
 import { rememberMe, useJiraHistory, useJiraHistoryState } from "./jiraHistory";
 import { copyMenu } from "./menu";
 import { MiddleCut } from "./MiddleCut";
-import { openTask, showTab } from "./open";
+import { openTask } from "./open";
 import { cardOf, idOf, jiraUrlOf, keyOf, type PageOf } from "./pageOf";
+import { chooseFor } from "./firstWork/choose";
+import { canMove } from "./firstWork/model";
+import { isPart, parentOf, partsOf } from "./parts/model";
 import { currentCandidate } from "./places";
 import { ROLE_WORDS, stageOf, worksOf } from "./standing";
 import { historyOf } from "./stream";
@@ -66,7 +71,7 @@ import { openTaskSubView, useTaskSubViews, type TaskSubView, type TaskSubViewAt 
 import { moveTicketTo, openEndpoint, openProjectFile, openTicket, ticketTitle } from "./ticket";
 import { ago, jiraTime, relationOf } from "./ticketModel";
 import { short, tokensOf, turnsOf } from "./usage";
-import { sizeOf, useWork } from "./workSoFar";
+import { changeOf, useWork } from "./workSoFar";
 import { readWorkAgain, useWorkHistory, useWorkLines } from "./workHistory";
 import styles from "./Details.module.css";
 
@@ -159,23 +164,23 @@ function NowWith({ detail, factory, asks }: { detail: TaskDetail; factory: Facto
       </>
     );
   if (card.state === "done") return nobody(tx("Nobody, it is done"));
+  if (partsOf(card)) return nobody(tx("In its sub-tasks"));
+  // Between the Builder and the Tester the Committer has it.
+  const sorts = factory.members.find((m) => m.role === "committer" && m.task === card.id && m.state === "working");
   const holder =
-    card.state === "review"
+    sorts ??
+    (card.state === "review"
       ? factory.members.find((m) => m.role === "reviewer" && m.task === card.id)
       : isRunning(card)
         ? holderOf(factory, card)
-        : undefined;
+        : undefined);
   if (holder?.task !== card.id) return nobody(card.state === "review" ? tx("Its reviewers") : tx("Nobody yet"));
   const word = <CountText value={tx(ROLE_WORDS[holder.role])} />;
   return (
     <>
       <RoleFace role={holder.role} size={16} />
-      {liveOf(factory, card) ? (
-        <Link
-          className={styles.plain}
-          tip={tx("Watch It Live")}
-          run={() => void showTab({ task: card.id, view: "live" }, true)}
-        >
+      {isFollowable(factory, card) ? (
+        <Link className={styles.plain} tip={tx("Follow")} run={() => follow({ task: card.id })}>
           {word}
         </Link>
       ) : (
@@ -242,8 +247,22 @@ function Standing({
   const tx = useTx();
   const stage = stageOf(detail);
   const failed = worksOf(detail).some((w) => w.state === "failed");
+  const parent = isPart(detail.card) ? parentOf(detail.card, factory) : null;
   return (
     <dl className={styles.group}>
+      {parent && (
+        <Row label={tx("Sub-task of")}>
+          <Link
+            className={styles.above}
+            tip={taskTitle(parent)}
+            run={() => void executeAction("factory.task.open", { task: parent.id })}
+          >
+            <Icon name="sub-task" size={14} />
+            <span className={styles.key}>{nameOf(parent)}</span>
+            <span className={styles.title}>{titleBeside(parent)}</span>
+          </Link>
+        </Row>
+      )}
       <Row label={tx("Status")}>
         <TaskStatus state={stage} failed={failed} rolls className={styles.status} />
         {needs.length > 1 && <Waiting needs={needs} />}
@@ -261,26 +280,25 @@ function Standing({
 
 // ------------------------------------------------------------------------------------ the work
 
-interface Part {
+interface WorkRow {
   text: string;
   run?: (() => void) | undefined;
   tip?: string | undefined;
-}
-
-interface WorkRow extends Part {
   id: string;
   label: string;
   mark: Mark;
   /** A name of Git's, as it is written. */
   code?: boolean;
-  /** Stand beside it and open something of their own. */
-  more?: readonly Part[];
+  /** Its menu changes it, so it looks like what can be pressed. */
+  choice?: boolean;
+  /** What stands beside it. */
+  more?: string;
   menu?: ((button: HTMLElement) => void) | undefined;
 }
 
 function Work({ row }: { row: WorkRow }) {
-  const { id, label, mark, text, run, tip, code, more, menu } = row;
-  const look = clsx(code && styles.code, mark === "bad" && styles.bad, mark === "none" && styles.muted);
+  const { id, label, mark, text, run, tip, code, choice, more, menu } = row;
+  const look = clsx(code && styles.code, mark === "bad" && styles.bad, mark === "none" && !choice && styles.muted);
   const words = code ? <MiddleCut text={text} /> : <CountText value={text} />;
   return (
     <li className={styles.work} data-work={id} data-mark={mark} {...mo(`details:work:${id}`, "row")}>
@@ -297,8 +315,9 @@ function Work({ row }: { row: WorkRow }) {
           {menu ? (
             <button
               type="button"
-              className={clsx(styles.link, styles.plain, look)}
+              className={clsx(styles.link, !choice && styles.plain, look)}
               aria-haspopup="menu"
+              aria-label={choice ? `${label}: ${text}` : undefined}
               onClick={(e) => menu(e.currentTarget)}
               onContextMenu={(e) => {
                 e.preventDefault();
@@ -317,17 +336,7 @@ function Work({ row }: { row: WorkRow }) {
               {words}
             </span>
           )}
-          {more?.map((part) =>
-            part.run ? (
-              <Link key={part.text} run={part.run} className={styles.beside}>
-                {part.text}
-              </Link>
-            ) : (
-              <span key={part.text} className={styles.beside}>
-                {part.text}
-              </span>
-            ),
-          )}
+          {more && <span className={styles.beside}>{more}</span>}
         </span>
       </span>
     </li>
@@ -338,7 +347,7 @@ const url = (address: string | null | undefined) =>
   address ? { run: () => void openExternalUrl(address) } : undefined;
 
 /** The rows of a task's work, every one of them at every stage, so that nothing jumps when it gets there. */
-function useWorkRows(detail: TaskDetail, needs: readonly Need[]): WorkRow[] {
+function useWorkRows(detail: TaskDetail, needs: readonly Need[], factory: FactorySnapshot): WorkRow[] {
   const tx = useTx();
   const views = useTaskSubViews();
   const soFar = useWork(detail);
@@ -352,20 +361,18 @@ function useWorkRows(detail: TaskDetail, needs: readonly Need[]): WorkRow[] {
 
   const branch = pr?.source ?? workspace.branch;
   const made = currentCandidate(detail);
-  const changed = made ?? (soFar && sizeOf(soFar));
+  const changed = changeOf(detail, soFar);
 
   const commits = (): Omit<WorkRow, "id" | "label"> => {
-    const [first, ...rest] = sheetLine(sheet).map(({ text, open }) => ({
-      text,
-      ...opens("changes", open === null ? undefined : { path: open }),
-    }));
-    if (first && sheet) {
+    const line = sheetLine(sheet);
+    if (line && sheet) {
       const waits = sheet.state === "asks" || sheet.state === "heldBack";
       const busy = sheet.state === "sorting" || sheet.adding.length > 0;
       return {
-        ...first,
         mark: waits ? "you" : busy ? "now" : sheet.commits.length ? "ok" : "none",
-        more: rest,
+        text: line.text,
+        tip: line.text,
+        ...opens("changes", line.open === null ? undefined : { path: line.open }),
       };
     }
     // A try from before commits were sorted is one commit.
@@ -423,9 +430,7 @@ function useWorkRows(detail: TaskDetail, needs: readonly Need[]): WorkRow[] {
       text: String(pr.id),
       tip: [pullRequestLine(pr, tx), pr.title].filter(Boolean).join("\n"),
       // In one line only how it was voted; its comments are in the tooltip and in the activity.
-      more: [
-        { text: pullRequestState({ ...pr, threads: 0, approvals: pr.state === "merged" ? 0 : pr.approvals }, tx) },
-      ],
+      more: pullRequestState({ ...pr, threads: 0, approvals: pr.state === "merged" ? 0 : pr.approvals }, tx),
       ...url(pr.url),
     };
   };
@@ -451,8 +456,29 @@ function useWorkRows(detail: TaskDetail, needs: readonly Need[]): WorkRow[] {
     return nothing(tx("Not yet"));
   };
 
+  /** None while home is alone. */
+  const repository = (): WorkRow[] => {
+    const all = repositoriesOf(factory);
+    if (!all.length) return [];
+    const at = repositoryId(card);
+    const none = isUnplaced(card);
+    const text = none ? tx("Not chosen yet") : (all.find((r) => r.id === at)?.name ?? at);
+    const row = { id: "repository", label: tx("Repository"), text };
+    if (!canMove(detail) || isFixed(factory)) return [{ ...row, mark: canMove(detail) ? "none" : "ok" }];
+    return [
+      {
+        ...row,
+        mark: none ? "you" : "none",
+        choice: true,
+        tip: tx("Choose the Repository"),
+        menu: (button) => chooseFor(card, factory, button),
+      },
+    ];
+  };
+
   const place = workspace.state === "ready" && branch ? workspace.path : null;
   return [
+    ...repository(),
     {
       id: "branch",
       label: tx("Branch"),
@@ -474,7 +500,7 @@ function useWorkRows(detail: TaskDetail, needs: readonly Need[]): WorkRow[] {
       label: tx("Changes"),
       ...(changed && changed.files > 0
         ? {
-            mark: made ? ("ok" as const) : ("now" as const),
+            mark: made && sheet?.state !== "sorting" ? ("ok" as const) : ("now" as const),
             text:
               changed.files === 1
                 ? tx`1 file, +${changed.added} −${changed.removed}`
@@ -492,9 +518,30 @@ function useWorkRows(detail: TaskDetail, needs: readonly Need[]): WorkRow[] {
   ];
 }
 
-function TaskWork({ detail, needs }: { detail: TaskDetail; needs: readonly Need[] }) {
+/** A task with sub-tasks has no branch, checks or pull request of its own. */
+function PartsWork({ total }: { total: number }) {
   const tx = useTx();
-  const rows = useWorkRows(detail, needs);
+  return (
+    <section aria-label={tx("Where the work is")}>
+      <Heading>{tx("Where the work is")}</Heading>
+      <p className={styles.said}>
+        {total === 1 ? tx("In its sub-task.") : tx`In its ${total} sub-tasks, one repository each.`}
+      </p>
+    </section>
+  );
+}
+
+function TaskWork({
+  detail,
+  needs,
+  factory,
+}: {
+  detail: TaskDetail;
+  needs: readonly Need[];
+  factory: FactorySnapshot;
+}) {
+  const tx = useTx();
+  const rows = useWorkRows(detail, needs, factory);
   return (
     <section aria-label={tx("Where the work is")}>
       <Heading>{tx("Where the work is")}</Heading>
@@ -821,10 +868,13 @@ function InJira({
   ticket,
   dossier,
   movable,
+  onComment,
 }: {
   page: PageOf;
   ticket: string;
   dossier: JiraDossier | null;
+  /** Goes to the box for a comment in Jira; `null` where this page has none for it. */
+  onComment: (() => void) | null;
   /** Jira can be read, so the ticket is where it says. */
   movable: boolean;
 }) {
@@ -865,19 +915,30 @@ function InJira({
     <section aria-label={tx("In Jira")}>
       <Heading
         right={
-          address ? (
-            <Link
-              className={styles.key}
-              label={tx("Open in Jira")}
-              tip={tx("Open in Jira")}
-              run={() => void openExternalUrl(address)}
-            >
-              {ticket}
-              <Icon name="external-link" size={12} />
-            </Link>
-          ) : (
-            <span className={styles.key}>{ticket}</span>
-          )
+          <span className={styles.ofTicket}>
+            {onComment && (
+              <IconButton
+                icon="toolwindow-comments"
+                size="small"
+                iconSize={14}
+                title={tx`Comment on ${ticket} in Jira, as you`}
+                onClick={onComment}
+              />
+            )}
+            {address ? (
+              <Link
+                className={styles.key}
+                label={tx("Open in Jira")}
+                tip={tx("Open in Jira")}
+                run={() => void openExternalUrl(address)}
+              >
+                {ticket}
+                <Icon name="external-link" size={12} />
+              </Link>
+            ) : (
+              <span className={styles.key}>{ticket}</span>
+            )}
+          </span>
         }
       >
         {tx("In Jira")}
@@ -917,7 +978,11 @@ function InJira({
 function Linked({ page, dossier, factory }: { page: PageOf; dossier: JiraDossier | null; factory: FactorySnapshot }) {
   const tx = useTx();
   const issue = dossier?.issue;
-  const above = issue?.parent ?? issue?.epic;
+  const card = cardOf(page);
+  // The task it is a sub-task of stands at the top already.
+  const parent = page.kind === "task" && card && isPart(card) ? parentOf(card, factory) : null;
+  const inJira = issue?.parent ?? issue?.epic;
+  const above = parent && inJira?.key === ticketOf(parent) ? null : inJira;
   const seen = [...factory.cards, ...factory.setAside];
   /** The epic comes without its status; another page, or the board, may have read it. */
   const statusOf = (key: string): JiraStatus | null => {
@@ -988,10 +1053,13 @@ function Linked({ page, dossier, factory }: { page: PageOf; dossier: JiraDossier
 /** What the Lead found in the code for a ticket, and the pages Jira links to. */
 function Around({
   ticket,
+  task,
   dossier,
   factory,
 }: {
   ticket: string;
+  /** Its card, which says in which repository to look. */
+  task: number | null;
   dossier: JiraDossier | null;
   factory: FactorySnapshot;
 }) {
@@ -1017,7 +1085,7 @@ function Around({
                 <Link
                   className={styles.code}
                   tip={[`${e.method} ${e.path}`, covered(e.flows)].filter(Boolean).join("\n")}
-                  run={() => void openEndpoint(e.method, e.path)}
+                  run={() => void openEndpoint(e.method, e.path, task)}
                 >
                   {e.method} {e.path}
                 </Link>
@@ -1026,7 +1094,7 @@ function Around({
             ))}
             {touches.files.map((path) => (
               <li key={path} className={styles.touched}>
-                <Link className={styles.code} tip={path} run={() => void openProjectFile(path)}>
+                <Link className={styles.code} tip={path} run={() => void openProjectFile(path, task)}>
                   {path.split("/").pop()}
                 </Link>
               </li>
@@ -1054,7 +1122,7 @@ function Around({
 
 // ------------------------------------------------------------------------------------ history
 
-/** One line each: what happened and when. Who did it is in the tooltip, and in the activity. */
+/** Two lines each at most: what happened and when. Who did it is in the tooltip, and in the activity. */
 function History({
   lines,
   count,
@@ -1069,6 +1137,11 @@ function History({
 }) {
   const tx = useTx();
   if (lines.length === 0 && !missing) return null;
+  const last = lines.slice(0, LAST);
+  // Days that are all the same tell nothing in each line: they are said once, and the lines have the time.
+  const [newest] = last;
+  const ago = newest ? daysAgo(newest.atMs) : 0;
+  const past = ago > 0 && last.every((l) => daysAgo(l.atMs) === ago);
   return (
     <section aria-label={tx("History")}>
       <Heading
@@ -1081,12 +1154,13 @@ function History({
         }
       >
         {tx("History")}
+        {past && <small>{whenShort(newest!.atMs)}</small>}
       </Heading>
       {missing && (
         <p className={styles.missing}>{tx("Jira can't be read right now. Its part of the history is missing.")}</p>
       )}
       <ol className={styles.history}>
-        {lines.slice(0, LAST).map((line) => (
+        {last.map((line) => (
           <li
             key={line.id}
             {...mo(`details:history:${line.id}`, "row")}
@@ -1102,9 +1176,9 @@ function History({
               {line.icon}
             </span>
             <span className={styles.told}>
-              <HistoryWords line={line} />
+              <HistoryWords line={line.brief ? { ...line, text: line.brief } : line} />
             </span>
-            <time dateTime={new Date(line.atMs).toISOString()}>{clockOrDay(line.atMs)}</time>
+            <time dateTime={new Date(line.atMs).toISOString()}>{past ? clock(line.atMs) : clockOrDay(line.atMs)}</time>
           </li>
         ))}
       </ol>
@@ -1119,7 +1193,9 @@ function Cost({ detail, factory }: { detail: TaskDetail; factory: FactorySnapsho
   const tx = useTx();
   const views = useTaskSubViews();
   const { card, usage, rounds, timeMs } = detail;
-  const started = rounds[0]?.askedMs ?? null;
+  // One with sub-tasks began when the first of them did.
+  const first = partsOf(card) ? detail.moves?.find((m) => m.state === "building")?.atMs : rounds[0]?.askedMs;
+  const started = first ?? null;
   const spent = card.costUsd ?? factory.usage.byTask.find((u) => u.task === card.id)?.usd ?? 0;
   const tokens = usage ? tokensOf(turnsOf(usage.sessions)).all : 0;
   const text = tokens > 0 ? tx`${money(spent)}, ${short(tokens)} tokens` : money(spent);
@@ -1180,6 +1256,7 @@ export function Details({ page, over, onClose }: { page: PageOf; over: boolean; 
   if (!factory) return null;
   const needs = card ? needsOf(factory, card.id, detail, tx) : [];
   const own = page.kind === "task" ? (card?.own ?? null) : null;
+  const parts = page.kind === "task" && card ? partsOf(card) : null;
   const found =
     page.kind === "ticket"
       ? workOn(factory, page.key)
@@ -1199,6 +1276,12 @@ export function Details({ page, over, onClose }: { page: PageOf; over: boolean; 
     if (over) onClose();
     showActivity(idOf(page), "history");
   };
+
+  const comment = () => {
+    if (over) onClose();
+    writeToJira(idOf(page));
+  };
+  const inJira = page.kind !== "review" && !isFixed(factory) && placesOf(page, detail ?? undefined).includes("jira");
 
   return (
     <aside
@@ -1225,14 +1308,26 @@ export function Details({ page, over, onClose }: { page: PageOf; over: boolean; 
         )}
         {own ? (
           <OwnFound own={own} />
+        ) : parts ? (
+          <PartsWork total={parts.total} />
         ) : page.kind === "task" ? (
-          <TaskWork detail={page.detail} needs={needs} />
+          <TaskWork detail={page.detail} needs={needs} factory={factory} />
         ) : (
           page.kind === "ticket" && <TicketFound ticket={page.key} card={page.card} factory={factory} />
         )}
-        {key && <InJira page={page} ticket={key} dossier={dossier} movable={!read.failed} />}
+        {key && (
+          <InJira
+            page={page}
+            ticket={key}
+            dossier={dossier}
+            movable={!read.failed}
+            onComment={inJira ? comment : null}
+          />
+        )}
         <Linked page={page} dossier={dossier} factory={factory} />
-        {page.kind === "ticket" && <Around ticket={page.key} dossier={dossier} factory={factory} />}
+        {page.kind === "ticket" && (
+          <Around ticket={page.key} task={card?.id ?? null} dossier={dossier} factory={factory} />
+        )}
         <History lines={lines} count={count} missing={jiraState === "missing"} onAll={showAll} />
         {detail && page.kind === "task" && !own && <Cost detail={detail} factory={factory} />}
       </MotionGroup>

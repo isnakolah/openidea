@@ -135,6 +135,20 @@ describe("the files of a hand-over", () => {
     expect(list().querySelectorAll('[data-row][tabindex="0"]')).toHaveLength(1);
   });
 
+  it("keep the keyboard when the commits are written anew and the row goes away", () => {
+    show();
+    focusOn("OrderService.cs");
+    const detail = useFactory.getState().details.get(52)!;
+    const sheet = sheetOf();
+    const commits = sheet.commits.map((c) => ({
+      ...c,
+      commit: `${c.commit}0`,
+      files: c.files.filter((f) => !f.path.endsWith("OrderService.cs")),
+    }));
+    act(() => useFactory.setState({ details: new Map([[52, { ...detail, sheet: { ...sheet, commits } }]]) }));
+    expect(document.activeElement).toBe(list().querySelector('[data-row][aria-current="true"]'));
+  });
+
   it("go out with Space; the next one of the list is shown and has the keyboard", async () => {
     show();
     focusOn("OrderService.cs");
@@ -227,7 +241,9 @@ describe("the files of a hand-over", () => {
   it("can't be discarded when the person changed them", () => {
     show();
     fireEvent.click(row("Shop.cs"));
-    const bar = screen.getByRole("group", { name: "Yours" });
+    const bar = screen.getByRole("group", { name: "You changed it yourself" });
+    expect(bar).toHaveTextContent("It stays in the folder.");
+    expect(bar).not.toHaveTextContent("Yours");
     expect(within(bar).queryByRole("button", { name: "Discard" })).toBeNull();
   });
 
@@ -278,6 +294,16 @@ describe("a project that is a folder of its repository", () => {
     expect(read.mock.calls.filter(([path]) => !path.startsWith(`${top}/`) || path.startsWith(`${top}/shop/`))).toEqual(
       [],
     );
+  });
+
+  it("promises no way to coverage that a worktree does not have", async () => {
+    show();
+    const said = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>('[data-tooltip^="Show Coverage"]');
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    expect(said.dataset.tooltip).toMatch(/Tests run with coverage in the project only$/);
   });
 
   it("shows the committed change, and coverage of the worktree from its top", async () => {
@@ -403,15 +429,26 @@ describe("the message of a commit", () => {
     await waitFor(() => expect(told().title).toBe("Message changed. The files are the same, so the checks go on."));
   });
 
-  it.each([
-    ["Escape", "Other words"],
-    ["Enter", "   "],
-  ])("stays as it is after %s with %j", (key, words) => {
+  it("can't be empty, and says so where it is written", () => {
     show();
     focusOn("OrderService.cs");
     press("F2");
-    fireEvent.change(field(), { target: { value: words } });
-    press(key);
+    fireEvent.change(field(), { target: { value: "   " } });
+    press("Enter");
+    expect(field()).toHaveFocus();
+    expect(field()).toBeInvalid();
+    expect(field()).toHaveAccessibleDescription("A message can't be empty.");
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.change(field(), { target: { value: "Other words" } });
+    expect(field()).toBeValid();
+  });
+
+  it("stays as it is after Escape", () => {
+    show();
+    focusOn("OrderService.cs");
+    press("F2");
+    fireEvent.change(field(), { target: { value: "Other words" } });
+    press("Escape");
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(send).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(row("OrderService.cs"));

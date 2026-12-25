@@ -79,7 +79,8 @@ export function useFirstCommit(tell: (problem: string | null) => void): FirstCom
       title="First commit"
       confirm="Use These Files"
       before={picked}
-      files={files.map((f) => ({
+      // What is left out, and why, is what there is to check: it stands first.
+      files={[...files.filter((f) => !f.wanted), ...files.filter((f) => f.wanted)].map((f) => ({
         path: f.path,
         label: f.folder && !f.path.endsWith("/") ? `${f.path}/` : f.path,
         note: f.why && worded(f.why),

@@ -707,6 +707,7 @@ mod tests {
                 pull_requests: Vec::new(),
                 comments: Some(1),
                 gone: false,
+                parent: None,
             },
             last_comment: Some(("Ida Holm".into(), "When does it open again?".into())),
         };

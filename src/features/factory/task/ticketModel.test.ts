@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AdoThread, JiraComment, JiraDossier, TaskDetail } from "@/platform/ipc";
 import { at } from "../sample/people";
 import { ticketScenes } from "../sample/ticket";
+import { setNow } from "../shared/format";
 import {
   ago,
   columnOf,
@@ -205,4 +206,18 @@ describe("a pull request's threads", () => {
     expect(view.id).toBe("pr:8801:1");
     expect(view.people!.get("u-1")).toBe("Ida");
   });
+});
+
+it("says how long ago in one form: the minutes, the hours, and after half a day the day", () => {
+  const now = at("15:00");
+  setNow(now);
+  const said = (ms: number) => ago(ms, now);
+  expect([now - 5_000, at("14:55"), at("09:48"), at("02:10"), at("14:53", -1)].map(said)).toEqual([
+    "just now",
+    "5 min ago",
+    "5 h 12 min ago",
+    "today 02:10",
+    "yesterday",
+  ]);
+  setNow(null);
 });

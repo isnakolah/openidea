@@ -24,6 +24,7 @@ const JACOCO_CLI: (&str, &str, &str) =
 #[command(trust = trusted)]
 pub async fn coverage_prepare(host: &Host, window: &str, config: RunConfig) -> IdeResult<CoveragePrepared> {
     host.require_trust(window)?;
+    host.check_start(window, crate::places::Start::run(&config)).await?;
     let project = host.project(window)?;
     let mut config = config;
     let java = ide_coverage::is_java_application(&config);

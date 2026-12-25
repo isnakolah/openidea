@@ -9,6 +9,7 @@
 
 use crate::change::KeptProof;
 use crate::model::*;
+use crate::network::{NetworkChange, NetworkRepository, Reading, RepositoryLink};
 use crate::state::{Actor, Effect, EffectOutcome, State, TaskRecord};
 use ide_core::error::ErrorKind;
 use ide_core::{IdeError, IdeResult};
@@ -25,9 +26,12 @@ const LOCK: &str = "factory.lock";
 /// Marks the file as a factory's record ("OIFA").
 const APPLICATION: i64 = 0x4F49_4641;
 /// Grows with every change of the tables or of what the items mean.
-const SCHEMA: i64 = 2;
-/// The record as it was in format 1, for going back to an OpenIDEA that reads no later one.
-pub const FORMAT_1: &str = "factory.format1.sqlite3";
+const SCHEMA: i64 = 3;
+
+/// The record as it was in format `from`, for going back to an OpenIDEA that reads no later one.
+pub fn kept_name(from: i64) -> String {
+    format!("factory.format{from}.sqlite3")
+}
 
 const TABLES: &[&str] = &[
     "CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT, WITHOUT ROWID",
@@ -242,6 +246,11 @@ macro_rules! lists {
         $each!("designPage", design.pages, |p: &DesignPage| p.id.clone());
         $each!("designFrame", design.frames, |f: &DesignFrame| f.id.clone());
         $each!("designComment", design.comments, |c: &DesignComment| c.id.clone());
+        $each!("repository", repositories, |r: &RepositoryRecord| r.id.clone());
+        $each!("network", network, |r: &NetworkRepository| r.id.clone());
+        $each!("connection", connections, |l: &RepositoryLink| l.id.clone());
+        $each!("notice", notices, |n: &NetworkChange| n.id.clone());
+        $each!("reading", readings, |r: &Reading| r.repository.clone());
     };
 }
 
@@ -293,14 +302,14 @@ pub fn storable(before: &State, after: &mut State) -> IdeResult<()> {
     writes(Some(before), after).map(drop)
 }
 
-/// Whether `file` is this record as it is in format 1, whole: from an upgrade that was cut off.
-async fn same_record(file: &Path, newest: (i64, f64)) -> bool {
+/// Whether `file` is this record as it is in `format`, whole: from an upgrade that was cut off.
+async fn same_record(file: &Path, format: i64, newest: (i64, f64)) -> bool {
     // Looking leaves no journal beside it.
     let options = SqliteConnectOptions::new().filename(file).read_only(true).immutable(true);
     let Ok(conn) = SqliteConnection::connect_with(&options).await else { return false };
     let mut copy = Store { conn, path: file.to_owned() };
     let same = matches!(copy.number("PRAGMA application_id").await, Ok(APPLICATION))
-        && matches!(copy.number("PRAGMA user_version").await, Ok(1))
+        && copy.number("PRAGMA user_version").await.is_ok_and(|v| v == format)
         && copy.newest().await.is_ok_and(|n| n == newest);
     let _ = copy.conn.close().await;
     same
@@ -339,20 +348,8 @@ impl Store {
             return Ok(None);
         }
         let mut store = Self::connect(&path, false).await?;
-        let version = store.number("PRAGMA user_version").await?;
-        let application = store.number("PRAGMA application_id").await?;
-        let tables = store.number("SELECT count(*) FROM sqlite_schema").await?;
-        if version == 0 && application == 0 && tables == 0 {
+        if !store.is_record().await? {
             return Ok(None);
-        }
-        if application != APPLICATION {
-            return Err(unreadable(&path, "it is not a factory's record"));
-        }
-        if version > SCHEMA {
-            return Err(IdeError::unavailable(format!(
-                "This factory was last run by a newer OpenIDEA (record format {version}, this one reads {SCHEMA}). \
-                 Update OpenIDEA to open it. Nothing was changed."
-            )));
         }
         let sound: String = sqlx::query("PRAGMA quick_check(1)")
             .fetch_one(&mut store.conn)
@@ -363,6 +360,47 @@ impl Store {
             return Err(unreadable(&path, &sound));
         }
         Ok(Some(store))
+    }
+
+    /// The record as it is now, for a glance at a project that is not open. The connection can't
+    /// write: nothing is upgraded, checked through or checkpointed, and the writer is not held up.
+    pub async fn look(data: &Path) -> IdeResult<Option<State>> {
+        let path = Self::path(data);
+        if !path.is_file() {
+            return Ok(None);
+        }
+        let options =
+            SqliteConnectOptions::new().filename(&path).read_only(true).busy_timeout(Duration::from_millis(500));
+        let conn = SqliteConnection::connect_with(&options).await.map_err(|e| db_error(&path, &e))?;
+        let mut store = Self { conn, path };
+        let state = match store.is_record().await {
+            Ok(true) => store.load().await.map(|loaded| Some(loaded.state)),
+            Ok(false) => Ok(None),
+            Err(e) => Err(e),
+        };
+        let _ = store.conn.close().await;
+        state
+    }
+
+    /// `false` for the empty file of an activation that never ended. What this build can't read is
+    /// an error.
+    async fn is_record(&mut self) -> IdeResult<bool> {
+        let version = self.number("PRAGMA user_version").await?;
+        let application = self.number("PRAGMA application_id").await?;
+        let tables = self.number("SELECT count(*) FROM sqlite_schema").await?;
+        if version == 0 && application == 0 && tables == 0 {
+            return Ok(false);
+        }
+        if application != APPLICATION {
+            return Err(unreadable(&self.path, "it is not a factory's record"));
+        }
+        if version > SCHEMA {
+            return Err(IdeError::unavailable(format!(
+                "This factory was last run by a newer OpenIDEA (record format {version}, this one reads {SCHEMA}). \
+                 Update OpenIDEA to open it. Nothing was changed."
+            )));
+        }
+        Ok(true)
     }
 
     /// Whether [`Self::migrate`] has something to do.
@@ -379,64 +417,77 @@ impl Store {
             .map_err(|e| db_error(&self.path, &e))
     }
 
-    /// Brings an older record up to this build's format. Only the writer may. A later format adds
-    /// its step here, in one transaction that ends with the new `user_version`.
+    /// Brings an older record up to this build's format, one format after the other. Only the writer
+    /// may. A later format adds its step here, in one transaction that ends with the new
+    /// `user_version`. Cut off between two steps, it goes on from there the next time.
     pub async fn migrate(&mut self) -> IdeResult<()> {
-        match self.number("PRAGMA user_version").await? {
-            SCHEMA => Ok(()),
-            1 => {
-                // One that this build can't read stays readable for the OpenIDEA that wrote it.
-                self.load().await?;
-                let copy = self.keep_format_1().await?;
-                let name = copy.file_name().unwrap_or_default().to_string_lossy().into_owned();
-                // What is new in format 2 has a default, so the items stay as they are. Its number
-                // tells an older OpenIDEA that it can't read what is written from now on.
-                let mut tx = self.conn.begin().await.map_err(|e| db_error(&self.path, &e))?;
-                sqlx::query("PRAGMA user_version = 2").execute(&mut *tx).await.map_err(|e| db_error(&self.path, &e))?;
-                sqlx::query("INSERT OR REPLACE INTO meta (key, value) VALUES ('upgraded', ?)")
-                    .bind(name)
-                    .execute(&mut *tx)
-                    .await
-                    .map_err(|e| db_error(&self.path, &e))?;
-                tx.commit().await.map_err(|e| db_error(&self.path, &e))?;
-                tracing::info!(
-                    "factory: {} has record format 2 now; as it was in format 1 it is kept in {}",
-                    self.path.display(),
-                    copy.display()
-                );
-                Ok(())
-            }
-            version => Err(unreadable(&self.path, &format!("unknown record format {version}"))),
+        let first = self.number("PRAGMA user_version").await?;
+        if first == SCHEMA {
+            return Ok(());
         }
+        // One that this build can't read stays readable for the OpenIDEA that wrote it.
+        if (1..SCHEMA).contains(&first) {
+            self.load().await?;
+        }
+        for from in first..SCHEMA {
+            // What is new in a format has a default, so the items stay as they are. Its number tells an
+            // older OpenIDEA that it can't read what is written from now on.
+            let step = match from {
+                1 => "PRAGMA user_version = 2",
+                // Kinds of items and steps an older one doesn't know: repositories beside home.
+                2 => "PRAGMA user_version = 3",
+                _ => return Err(unreadable(&self.path, &format!("unknown record format {from}"))),
+            };
+            let copy = self.keep(from, from == first).await?;
+            let name = copy.file_name().unwrap_or_default().to_string_lossy().into_owned();
+            let mut tx = self.conn.begin().await.map_err(|e| db_error(&self.path, &e))?;
+            sqlx::query(step).execute(&mut *tx).await.map_err(|e| db_error(&self.path, &e))?;
+            // The person hears of the oldest copy: it is the one the OpenIDEA they come from reads.
+            sqlx::query("INSERT OR IGNORE INTO meta (key, value) VALUES ('upgraded', ?)")
+                .bind(name)
+                .execute(&mut *tx)
+                .await
+                .map_err(|e| db_error(&self.path, &e))?;
+            tx.commit().await.map_err(|e| db_error(&self.path, &e))?;
+            tracing::info!(
+                "factory: {} has record format {} now; as it was in format {from} it is kept in {}",
+                self.path.display(),
+                from + 1,
+                copy.display()
+            );
+        }
+        Ok(())
     }
 
     /// Copies the record beside itself before its format changes, with what is still in its journal.
     /// The copy of an upgrade that was cut off is used when it is of this very record. Any other
-    /// file with its name stays as it is, and the copy gets the next free name.
-    async fn keep_format_1(&mut self) -> IdeResult<PathBuf> {
+    /// file with its name stays as it is, and the copy gets the next free name. `untouched`: no step
+    /// of this upgrade was taken before.
+    async fn keep(&mut self, format: i64, untouched: bool) -> IdeResult<PathBuf> {
         let newest = self.newest().await?;
-        let mut copy = self.path.with_file_name(FORMAT_1);
+        let mut copy = self.path.with_file_name(kept_name(format));
         let mut number = 1;
         while copy.symlink_metadata().is_ok() {
-            if same_record(&copy, newest).await {
+            if same_record(&copy, format, newest).await {
                 return Ok(copy);
             }
             number += 1;
-            copy = self.path.with_file_name(format!("factory.format1-{number}.sqlite3"));
+            copy = self.path.with_file_name(format!("factory.format{format}-{number}.sqlite3"));
         }
         let folder = self.path.parent().unwrap_or(&self.path).to_owned();
+        let changed = if untouched { "Nothing was changed" } else { "Nothing of it is lost" };
         let failed = |why: &dyn std::fmt::Display| {
             IdeError::new(
                 ErrorKind::Io,
                 format!(
                     "The factory can't go on, because a copy of its record has to be kept first and can't be \
-                     written in {} ({why}). Nothing was changed, and the project's files open as usual.",
+                     written in {} ({why}). {changed}, and the project's files open as usual.",
                     folder.display()
                 ),
             )
         };
         // It gets its name only once it is whole.
-        let part = self.path.with_file_name(format!("{FORMAT_1}.part"));
+        let part = self.path.with_file_name(format!("{}.part", kept_name(format)));
         match std::fs::remove_file(&part) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(failed(&e)),
             _ => {}
@@ -495,7 +546,7 @@ impl Store {
                     .await?;
             }
             sqlx::query("PRAGMA application_id = 1330202177").execute(&mut *tx).await?;
-            sqlx::query("PRAGMA user_version = 2").execute(&mut *tx).await?;
+            sqlx::query("PRAGMA user_version = 3").execute(&mut *tx).await?;
             Ok::<_, sqlx::Error>(())
         };
         run.await.map_err(|e| db_error(&path, &e))?;
@@ -937,13 +988,13 @@ mod tests {
 
         let newer = tempfile::tempdir().unwrap();
         let mut store = created(newer.path(), &mut State::new("p", "P", "web")).await;
-        sqlx::query("PRAGMA user_version = 3").execute(&mut store.conn).await.unwrap();
+        sqlx::query("PRAGMA user_version = 4").execute(&mut store.conn).await.unwrap();
         drop(store);
         let error = Store::open(newer.path()).await.err().unwrap();
         assert_eq!(error.kind, ErrorKind::Unavailable);
         assert_eq!(
             error.message,
-            "This factory was last run by a newer OpenIDEA (record format 3, this one reads 2). \
+            "This factory was last run by a newer OpenIDEA (record format 4, this one reads 3). \
              Update OpenIDEA to open it. Nothing was changed."
         );
     }
@@ -951,6 +1002,11 @@ mod tests {
     /// A store as the version before this one left it, with an item, an event, an effect, a request,
     /// a proof, a written file and one that is still to be written.
     async fn format_1(data: &Path) -> State {
+        older(data, 1).await
+    }
+
+    /// The same as the version left it that wrote `format`.
+    async fn older(data: &Path, format: i64) -> State {
         let mut state = State::new("p", "Orders", "web");
         state.tasks.insert(1, TaskRecord::new(1, "Refuse orders after closing", 5.0));
         state.revision = 3;
@@ -980,8 +1036,8 @@ mod tests {
         store.keep_proof("d1", &KeptProof { mime: "text/plain".into(), bytes: 3.0, at_ms: 2.0 }).await.unwrap();
         store.note_written("plan.md", "w1").await.unwrap();
         store.alive(7.0, true).await.unwrap();
-        // The fields that are new in format 2 were not written then.
-        let new = [
+        // The fields that are new since were not written then.
+        let new_in_2 = [
             "overview",
             "sheet",
             "movesWanted",
@@ -992,21 +1048,26 @@ mod tests {
             "startCommit",
             "leftPatch",
         ];
-        for field in new.iter().map(|f| format!("$.{f}")).chain(["$.card.own".to_owned()]) {
+        let new_in_2 = new_in_2.iter().copied().chain(["card.own"]).filter(|_| format < 2);
+        let new = new_in_2.chain(["card.repository", "workspace.on", "sheetContents", "sheetIncluded"]);
+        for field in new.map(|f| format!("$.{f}")) {
             sqlx::query("UPDATE item SET json = json_remove(json, ?) WHERE kind = 'task'")
                 .bind(field)
                 .execute(&mut store.conn)
                 .await
                 .unwrap();
         }
-        for field in ["$.startedMs", "$.outward", "$.delegation.commit", "$.delegation.ownFiles"] {
+        let new_in_2 = ["$.startedMs", "$.outward", "$.delegation.commit", "$.delegation.ownFiles"];
+        let new = new_in_2.into_iter().filter(|_| format < 2);
+        for field in new.chain(["$.repositories", "$.network", "$.connections", "$.notices"]) {
             sqlx::query("UPDATE item SET json = json_remove(json, ?) WHERE kind = 'project'")
                 .bind(field)
                 .execute(&mut store.conn)
                 .await
                 .unwrap();
         }
-        sqlx::query("PRAGMA user_version = 1").execute(&mut store.conn).await.unwrap();
+        let number = if format == 1 { "PRAGMA user_version = 1" } else { "PRAGMA user_version = 2" };
+        sqlx::query(number).execute(&mut store.conn).await.unwrap();
         store.conn.close().await.unwrap();
         state.alive_ms = 7.0;
         state
@@ -1046,17 +1107,26 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_record_of_format_1_is_read_as_it_is_and_becomes_format_2_for_the_writer() {
+    async fn a_record_of_an_older_format_is_read_as_it_is_and_gets_the_new_one_from_the_writer() {
+        for format in [1, 2] {
+            becomes_the_newest(format).await;
+        }
+    }
+
+    async fn becomes_the_newest(format: i64) {
         let dir = tempfile::tempdir().unwrap();
-        let state = format_1(dir.path()).await;
+        let state = older(dir.path(), format).await;
         let file = Store::path(dir.path());
         let before = rows(&file).await;
 
         let mut reader = Store::open(dir.path()).await.unwrap().unwrap();
         assert_eq!(reader.load().await.unwrap().state, state);
         reader.conn.close().await.unwrap();
-        assert_eq!(format_of(&file).await, 1, "who only reads changes nothing");
-        assert!(!dir.path().join(FORMAT_1).exists());
+        assert_eq!(format_of(&file).await, format, "who only reads changes nothing");
+        assert!(!dir.path().join(kept_name(format)).exists());
+        let bytes = std::fs::read(&file).unwrap();
+        assert_eq!(Store::look(dir.path()).await.unwrap(), Some(state.clone()));
+        assert_eq!(std::fs::read(&file).unwrap(), bytes, "a glance changes nothing");
 
         let mut writer = Store::open(dir.path()).await.unwrap().unwrap();
         writer.migrate().await.unwrap();
@@ -1066,14 +1136,22 @@ mod tests {
         let mut after = rows(&file).await;
         let told = after.iter().position(|r| r.starts_with("meta") && r.contains("upgraded")).unwrap();
         after.remove(told);
-        assert_eq!((format_of(&file).await, after), (2, before));
+        assert!(after.iter().all(|r| !r.contains("upgraded")));
+        assert_eq!((format_of(&file).await, after), (SCHEMA, before));
+        for from in 1..SCHEMA {
+            let copy = dir.path().join(kept_name(from));
+            assert_eq!(copy.exists(), from >= format, "{format}: {}", copy.display());
+            if copy.exists() {
+                assert_eq!(format_of(&copy).await, from);
+            }
+        }
     }
 
     #[tokio::test]
     async fn the_copy_of_format_1_holds_everything_and_is_made_once() {
         let dir = tempfile::tempdir().unwrap();
         let state = format_1(dir.path()).await;
-        let (file, copy) = (Store::path(dir.path()), dir.path().join(FORMAT_1));
+        let (file, copy) = (Store::path(dir.path()), dir.path().join(kept_name(1)));
         let before = rows(&file).await;
 
         // Something is only in the journal yet, and belongs to the copy as well.
@@ -1110,13 +1188,13 @@ mod tests {
     async fn a_copy_from_before_is_kept() {
         let dir = tempfile::tempdir().unwrap();
         format_1(dir.path()).await;
-        let copy = dir.path().join(FORMAT_1);
+        let copy = dir.path().join(kept_name(1));
         std::fs::write(&copy, "an earlier copy").unwrap();
         let mut writer = Store::open(dir.path()).await.unwrap().unwrap();
         writer.migrate().await.unwrap();
         writer.conn.close().await.unwrap();
         assert_eq!(std::fs::read(&copy).unwrap(), b"an earlier copy");
-        assert_eq!(format_of(&Store::path(dir.path())).await, 2);
+        assert_eq!(format_of(&Store::path(dir.path())).await, SCHEMA);
     }
 
     #[tokio::test]
@@ -1126,7 +1204,7 @@ mod tests {
         let file = Store::path(dir.path());
         let before = std::fs::read(&file).unwrap();
         // Nothing can be written where the copy is made.
-        std::fs::create_dir(dir.path().join(format!("{FORMAT_1}.part"))).unwrap();
+        std::fs::create_dir(dir.path().join(format!("{}.part", kept_name(1)))).unwrap();
 
         let mut writer = Store::open(dir.path()).await.unwrap().unwrap();
         let error = writer.migrate().await.unwrap_err();
@@ -1136,17 +1214,17 @@ mod tests {
         writer.conn.close().await.unwrap();
         assert_eq!(std::fs::read(&file).unwrap(), before);
         assert_eq!(format_of(&file).await, 1);
-        assert!(!dir.path().join(FORMAT_1).exists());
+        assert!(!dir.path().join(kept_name(1)).exists());
     }
 
     #[tokio::test]
-    async fn a_new_record_has_format_2_and_no_copy() {
+    async fn a_new_record_has_the_newest_format_and_no_copy() {
         let dir = tempfile::tempdir().unwrap();
         let mut store = created(dir.path(), &mut State::new("p", "P", "web")).await;
         store.migrate().await.unwrap();
         store.conn.close().await.unwrap();
-        assert_eq!(format_of(&Store::path(dir.path())).await, 2);
-        assert!(!dir.path().join(FORMAT_1).exists());
+        assert_eq!(format_of(&Store::path(dir.path())).await, SCHEMA);
+        assert!((1..SCHEMA).all(|from| !dir.path().join(kept_name(from)).exists()));
     }
 
     #[tokio::test]

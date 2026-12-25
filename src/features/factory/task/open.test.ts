@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TaskDetail } from "@/platform/ipc";
-import { pickAgent, pickedAgent, useAgentPlace, type EditorInput } from "@/workbench/contributions";
+import { pickedAgent, useAgentPlace, type EditorInput } from "@/workbench/contributions";
 import { task47 } from "../sample/task-others";
 import { tableForTwo } from "../sample/table";
 import { task42 } from "../sample/task42";
@@ -136,11 +136,11 @@ describe("opening and coming back", () => {
     expect(world.active).toMatchObject({ kind: "factory.board" });
   });
 
-  it("goes back to All Live when that is where the person came from", async () => {
-    pickAgent("lead", { view: "all" });
+  it("takes a tab saved on the Live view of before for the overview: one step back leads to the work", async () => {
     await openTask(47);
+    world.active = { kind: "factory.task", key: "factory.task:47", data: { task: 47, view: "live" } };
     await goBack();
-    expect(world.active).toMatchObject({ kind: "factory.live" });
+    expect(world.active).toMatchObject({ kind: "factory.board" });
   });
 
   it("goes into the task's own files only when asked, and back out of them", async () => {
@@ -191,6 +191,21 @@ describe("opening and coming back", () => {
     expect(world.switchTo).not.toHaveBeenCalled();
     expect(world.run).toHaveBeenLastCalledWith("vcs.mergeBranch", {
       branch: "main",
+      repo: "/work/42",
+      remote: "origin",
+    });
+  });
+
+  it("merges what the host of the repository has for a task elsewhere, however home lands its work", async () => {
+    const elsewhere = { ...tasks[42]!.card, repository: "payments" };
+    const factory = tableForTwo();
+    const cards = factory.cards.map((c) => (c.id === 42 ? elsewhere : c));
+    tasks[42] = { ...tasks[42]!, card: elsewhere };
+    useFactory.setState({ factory: { ...factory, cards } });
+    world.root = "/work/42";
+    await editThere(42, { merge: "develop" });
+    expect(world.run).toHaveBeenLastCalledWith("vcs.mergeBranch", {
+      branch: "develop",
       repo: "/work/42",
       remote: "origin",
     });

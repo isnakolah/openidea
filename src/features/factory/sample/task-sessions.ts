@@ -31,6 +31,8 @@ export interface SampleSession {
   branch: string;
   since: string;
   steps: SampleStep[];
+  /** The person's own conversation, which is over: it has no seat in the factory. */
+  own?: boolean;
 }
 
 /** The Tester at the game of Coin Run, for the scene that shows it. */
@@ -82,10 +84,12 @@ const taskOf = (s: SampleSession): AgentTask =>
     projectRoot: ROOT,
     id: idOf(s),
     title: s.title,
-    factory: { project: "sample", member: s.name, role: s.name.split("-")[0]!.toLowerCase(), task: s.task ?? 42 },
+    factory: s.own
+      ? null
+      : { project: "sample", member: s.name, role: s.name.split("-")[0]!.toLowerCase(), task: s.task ?? 42 },
     provider: "claude",
     model: null,
-    status: "running",
+    status: s.own ? "ready" : "running",
     isolation: "worktree",
     cwd: ROOT,
     branch: s.branch,

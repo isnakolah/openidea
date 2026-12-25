@@ -67,6 +67,8 @@ export function SheetList(props: SheetListProps) {
   const { canEdit, editing, onEdit, onMessage, refocus } = props;
   const tx = useTx();
   const list = useRef<HTMLElement>(null);
+  /** A row has the keyboard, or had it when it went away. */
+  const hasKeys = useRef(false);
   const shown = rows[current];
 
   const rowAt = (index: number) => list.current?.querySelectorAll<HTMLElement>("[data-row]")[index];
@@ -77,13 +79,19 @@ export function SheetList(props: SheetListProps) {
   useLayoutEffect(() => {
     if (!refocus) return;
     const { activeElement, body } = list.current!.ownerDocument;
-    // Whoever went on to another place meanwhile stays there.
-    if (activeElement && activeElement !== body && !list.current!.parentElement!.contains(activeElement)) return;
+    // Whoever went on to another place meanwhile stays there. What holds the list has the keyboard only because
+    // the row that had it went away.
+    const isLost = !activeElement || activeElement === body || activeElement.contains(list.current);
+    if (!isLost && !list.current!.parentElement!.contains(activeElement)) return;
     list.current!.querySelector<HTMLElement>('[aria-current="true"]')?.focus({ preventScroll: true });
   }, [refocus]);
   // Also after each change: a row that goes away with the keyboard on it says nothing.
   useLayoutEffect(() => {
-    const { activeElement } = list.current!.ownerDocument;
+    const { ownerDocument: page } = list.current!;
+    // The commits are written anew after the move: the row may go only then, and take the keyboard with it.
+    if (hasKeys.current && (!page.activeElement || page.activeElement.contains(list.current)))
+      list.current!.querySelector<HTMLElement>('[aria-current="true"]')?.focus({ preventScroll: true });
+    const { activeElement } = page;
     setContext(LIST_CONTEXT, isRow(activeElement) && list.current!.contains(activeElement));
   });
   useEffect(() => () => setContext(LIST_CONTEXT, false), []);
@@ -126,8 +134,14 @@ export function SheetList(props: SheetListProps) {
       ref={list}
       className={styles.list}
       aria-label={tx("Changed files")}
-      onFocus={(e) => setContext(LIST_CONTEXT, isRow(e.target))}
-      onBlur={() => setContext(LIST_CONTEXT, false)}
+      onFocus={(e) => {
+        hasKeys.current = isRow(e.target);
+        setContext(LIST_CONTEXT, hasKeys.current);
+      }}
+      onBlur={() => {
+        hasKeys.current = false;
+        setContext(LIST_CONTEXT, false);
+      }}
     >
       <MotionGroup when={JSON.stringify([rows.map((r) => [rowKey(r), r.group]), sheet.commits.map((c) => c.subject)])}>
         {sorting.length > 0 && (
@@ -309,6 +323,8 @@ function Message({ commit, at, canEdit, pushed, editing, onEdit, onDone }: Messa
 }
 
 function MessageField({ subject, onDone }: Pick<MessageProps, "onDone"> & { subject: string }) {
+  const tx = useTx();
+  const [empty, setEmpty] = useState(false);
   const [text, setText] = useState(subject);
   /** Leaving the field saves, also when a key has already ended the edit. */
   const done = useRef(false);
@@ -319,20 +335,33 @@ function MessageField({ subject, onDone }: Pick<MessageProps, "onDone"> & { subj
     onDone(words && words !== subject ? words : null, byKey);
   };
   return (
-    <Input
-      autoFocus
-      autoSelect
-      className={styles.field}
-      aria-label="Commit message"
-      value={text}
-      onChange={(e) => setText(e.target.value)}
-      onBlur={() => end(text, false)}
-      onKeyDown={(e) => {
-        if (e.nativeEvent.isComposing || (e.key !== "Enter" && e.key !== "Escape")) return;
-        e.preventDefault();
-        e.stopPropagation();
-        end(e.key === "Enter" ? text : null, true);
-      }}
-    />
+    <>
+      <Input
+        autoFocus
+        autoSelect
+        invalid={empty}
+        aria-describedby={empty ? "commit-message-empty" : undefined}
+        className={styles.field}
+        aria-label="Commit message"
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value);
+          setEmpty(false);
+        }}
+        onBlur={() => end(text, false)}
+        onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing || (e.key !== "Enter" && e.key !== "Escape")) return;
+          e.preventDefault();
+          e.stopPropagation();
+          if (e.key === "Enter" && !text.trim()) setEmpty(true);
+          else end(e.key === "Enter" ? text : null, true);
+        }}
+      />
+      {empty && (
+        <p id="commit-message-empty" role="alert" className={styles.empty}>
+          {tx("A message can't be empty.")}
+        </p>
+      )}
+    </>
   );
 }

@@ -1,7 +1,9 @@
 //! The factory's record in memory. The store persists it item by item; the other modules are
 //! functions over it.
 
+use crate::brief::Brief;
 use crate::model::*;
+use crate::network::{Neighbour, NetworkChange, NetworkRepository, Reading, RepositoryLink};
 use ide_core::IpcPath;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -112,6 +114,33 @@ pub enum EffectKind {
     /// Remove the checkout of a review that is over.
     DropReview,
     RecreateWorkspace,
+    /// Check the task's own branch out in its folder again. Never while something there is in no
+    /// commit: that is a [`EffectOutcome::Failed`] that says so.
+    SwitchBranch {
+        branch: String,
+    },
+    /// Make a repository ready to work in: its folder found or cloned, trusted, and its commands tried.
+    /// After a cut-off the clone and its address are looked for first.
+    PrepareRepository {
+        repository: RepositoryId,
+    },
+    /// Read what a repository is for, what it gives to others and what it uses of them. Nothing in it is
+    /// changed or run. What the host has to know besides is in [`crate::engine::network`].
+    ReadRepository {
+        repository: RepositoryId,
+    },
+    /// The Architect says which repositories a ticket needs. Its answer comes as
+    /// [`FactoryAction::WriteBrief`]; [`EffectOutcome::Failed`] when it gave no usable one.
+    WriteBrief,
+    /// The Jira sub-task of a part, under the ticket of the task it is a part of. After a cut-off the
+    /// parent's sub-tasks are looked through first.
+    MakeSubTask,
+    /// The approval of a brief was taken back before anybody began: delete the sub-task `key` that was
+    /// made for the part. [`EffectOutcome::Done`], also when it is gone already. One that was there
+    /// before, or that somebody has touched since, is left alone: [`EffectOutcome::SubTaskRefused`].
+    DropSubTask {
+        key: String,
+    },
     /// A copy of a version the person can start, for the question whether the goal is met.
     PrepareTry {
         version: u32,
@@ -121,6 +150,9 @@ pub enum EffectKind {
         /// Also the person's old saved uncommitted files ([`FactoryAction::CleanUp`]).
         #[serde(default)]
         old_saved: bool,
+        /// The person asked for it: folders that moved tasks left behind may go too.
+        #[serde(default)]
+        by_person: bool,
     },
     /// Carry out what the person decided about the task's commits ([`SheetMove::id`]).
     Recommit {
@@ -198,6 +230,32 @@ pub enum EffectOutcome {
     },
     Prepared {
         folder: IpcPath,
+    },
+    /// `cloned`: the factory made the folder, now or in an earlier try.
+    RepositoryReady {
+        repository: RepositoryId,
+        root: IpcPath,
+        cloned: bool,
+        tried: Vec<TriedCommand>,
+    },
+    /// `links`: every connection the rules find with this reading among [`State::readings`], and what an
+    /// agent found besides. [`Self::Done`] in place of this: nobody wanted it any more. `neighbours`: each
+    /// repository `links` names, and what is known of it. `no_access`: the account may not read it.
+    RepositoryRead {
+        reading: Box<Reading>,
+        #[serde(default)]
+        links: Vec<RepositoryLink>,
+        #[serde(default)]
+        neighbours: Vec<Neighbour>,
+        #[serde(default)]
+        no_access: bool,
+    },
+    SubTaskMade {
+        ticket: Ticket,
+    },
+    /// Jira does not make it. The part goes on without a key.
+    SubTaskRefused {
+        reason: String,
     },
     Cleaned {
         receipt: CleanupReceipt,
@@ -405,6 +463,12 @@ pub struct TaskRecord {
     /// What the person decided about a file, by its path: it holds for later hand-overs too.
     #[serde(default)]
     pub sheet_decided: BTreeMap<String, LeftDecision>,
+    /// A digest of each file as the sheet shows it, by its path.
+    #[serde(default)]
+    pub sheet_contents: BTreeMap<String, String>,
+    /// The digest a file had when the person included it. Another content was not seen by them.
+    #[serde(default)]
+    pub sheet_included: BTreeMap<String, String>,
     /// When its workspace was made first.
     #[serde(default)]
     pub workspace_ms: Option<f64>,
@@ -417,6 +481,19 @@ pub struct TaskRecord {
     /// The patch it begins with, a file in the factory's data folder: what another task left out.
     #[serde(default)]
     pub left_patch: Option<String>,
+    /// Which repositories it needs ([`crate::engine::brief`]).
+    #[serde(default)]
+    pub brief: Option<Brief>,
+    /// The tasks it was divided into, in the order they land ([`crate::engine::parts`]).
+    #[serde(default)]
+    pub parts: Vec<u32>,
+    /// What it left behind where it was moved from ([`crate::engine::moved`]).
+    #[serde(default)]
+    pub left: Vec<Left>,
+    /// Repositories, `home` among them, that the person said it does not belong in. None of them is
+    /// proposed for it again.
+    #[serde(default)]
+    pub ruled_out: BTreeSet<RepositoryId>,
 }
 
 /// What the Lead wrote about where a task stands.
@@ -443,7 +520,7 @@ pub struct SheetMove {
     pub path: String,
     pub decision: LeftDecision,
     pub at_ms: f64,
-    /// The sheet it is taken back to.
+    /// The sheet it is taken back to: with the first file of a move, for all of them.
     pub before: Option<CommitSheet>,
 }
 
@@ -547,6 +624,23 @@ pub struct State {
     /// The first thing that left the project, in words. The start can't be undone after it.
     #[serde(default)]
     pub outward: Option<String>,
+    /// The repositories beside home, in the order they were added ([`crate::repositories`]).
+    #[serde(default)]
+    pub repositories: Vec<RepositoryRecord>,
+    /// What is known about each repository, home included ([`crate::network`]).
+    #[serde(default)]
+    pub network: Vec<NetworkRepository>,
+    #[serde(default)]
+    pub connections: Vec<RepositoryLink>,
+    /// What changed in that knowledge.
+    #[serde(default)]
+    pub notices: Vec<NetworkChange>,
+    /// The last reading of each repository, which connections are worked out from.
+    #[serde(default)]
+    pub readings: Vec<Reading>,
+    /// What the other open factories of this machine use now. Never stored.
+    #[serde(skip)]
+    pub elsewhere: crate::limits::Elsewhere,
 }
 
 impl State {
@@ -591,6 +685,7 @@ impl State {
                 landing: LandingMode::Merge,
                 commit: CommitRules::default(),
                 own_files: OwnFiles::default(),
+                knowledge_files: OwnFiles::KeptOut,
             },
             team: Vec::new(),
             limits: Limits {
@@ -638,12 +733,22 @@ impl State {
                 read_ms: None,
             },
             ledger: Default::default(),
-            book: crate::engine::Book { team_edition: crate::setup::TEAM_EDITION, ..Default::default() },
+            book: crate::engine::Book {
+                team_edition: crate::setup::TEAM_EDITION,
+                network: crate::engine::network::Kept { from_start: true, ..Default::default() },
+                ..Default::default()
+            },
             resumed: None,
             seen_ms: 0.0,
             alive_ms: 0.0,
             started_ms: None,
             outward: None,
+            repositories: Vec::new(),
+            network: Vec::new(),
+            connections: Vec::new(),
+            notices: Vec::new(),
+            readings: Vec::new(),
+            elsewhere: Default::default(),
         }
     }
 
@@ -716,6 +821,10 @@ impl TaskRecord {
                 review: None,
                 closed: None,
                 own: None,
+                repository: None,
+                brief: None,
+                part_of: None,
+                parts: None,
             },
             goal: String::new(),
             includes: Vec::new(),
@@ -728,7 +837,14 @@ impl TaskRecord {
             candidates: Vec::new(),
             rounds: Vec::new(),
             links: Vec::new(),
-            workspace: Workspace { state: WorkspaceState::None, path: None, branch: None, note: None, running: None },
+            workspace: Workspace {
+                state: WorkspaceState::None,
+                path: None,
+                branch: None,
+                note: None,
+                running: None,
+                on: None,
+            },
             landing: None,
             ticket: None,
             ticket_lookup: None,
@@ -769,10 +885,16 @@ impl TaskRecord {
             moves_wanted: Vec::new(),
             not_secret: BTreeSet::new(),
             sheet_decided: BTreeMap::new(),
+            sheet_contents: BTreeMap::new(),
+            sheet_included: BTreeMap::new(),
             workspace_ms: None,
             ticket_moves: Vec::new(),
             start_commit: None,
             left_patch: None,
+            brief: None,
+            parts: Vec::new(),
+            left: Vec::new(),
+            ruled_out: BTreeSet::new(),
         }
     }
 

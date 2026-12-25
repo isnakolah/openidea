@@ -3,7 +3,7 @@
 //! would run into keeps the goal open, and the person tries it before it is closed.
 
 use super::view::{count, listed};
-use super::{decide, on_word, talk, work};
+use super::{decide, on_word, parts, talk, work};
 use crate::change::Change;
 use crate::model::*;
 use crate::policy::denied;
@@ -75,19 +75,22 @@ pub(super) fn may_add(c: &Change<'_>, fixes: bool) -> IdeResult<()> {
     ))
 }
 
-/// A ticket the person keeps says nothing about the team's goal.
+/// A ticket the person keeps says nothing about the team's goal, and a parent only what its parts say.
+fn teams(t: &TaskRecord) -> bool {
+    !t.is_mirror() && !parts::is_parent(t)
+}
+
 fn done(state: &State) -> usize {
-    state.tasks.values().filter(|t| t.card.state == TaskState::Done && !t.is_mirror()).count()
+    state.tasks.values().filter(|t| t.card.state == TaskState::Done && teams(t)).count()
 }
 
 fn ahead(state: &State) -> usize {
-    state.tasks.values().filter(|t| t.card.state == TaskState::Planned && !t.is_aside() && !t.is_mirror()).count()
+    state.tasks.values().filter(|t| t.card.state == TaskState::Planned && !t.is_aside() && teams(t)).count()
 }
 
 fn at_work(state: &State) -> bool {
-    let open = |t: &TaskRecord| {
-        !matches!(t.card.state, TaskState::Planned | TaskState::Done) && !t.is_aside() && !t.is_mirror()
-    };
+    let open =
+        |t: &TaskRecord| !matches!(t.card.state, TaskState::Planned | TaskState::Done) && !t.is_aside() && teams(t);
     state.tasks.values().any(open)
 }
 
@@ -223,7 +226,8 @@ pub(super) fn still(c: &mut Change<'_>) {
 pub(super) fn close_as_it_is(c: &mut Change<'_>) {
     let delivers = |line: &str| {
         let is = |t: &&TaskRecord| t.card.state == TaskState::Done && !t.is_mirror() && same(&t.card.title, line);
-        c.state.tasks.values().filter(is).map(|t| t.card.id).collect()
+        let is: Vec<u32> = c.state.tasks.values().filter(is).map(|t| t.card.id).collect();
+        parts::spread(c.state, &is)
     };
     let items = lines(c.state).into_iter().map(|text| GoalItem { tasks: delivers(&text), text, note: None }).collect();
     let note = "You closed it as it is.".into();
@@ -351,7 +355,7 @@ pub(super) fn waive(c: &mut Change<'_>, defect: &str, note: Option<String>) -> I
     let as_a_whole = task.and_then(|t| c.state.tasks.get(&t)).is_some_and(|t| t.trial);
     if let Some(line) = line.filter(|_| as_a_whole) {
         // Tried, and good enough for the person.
-        let version = c.state.versions.iter().find(|v| v.current).map_or(0, |v| v.number);
+        let version = c.state.current_version(None).map_or(0, |v| v.number);
         c.state.book.tried.insert(line, version);
     }
     let message = talk::say(c, None, MessageKind::Change, "You", &format!("This is fine as it is: {what}"));
@@ -401,8 +405,10 @@ pub(super) fn finish(c: &mut Change<'_>, items: Vec<GoalItem>, note: &str) -> Id
     if c.state.plan.approved_ms.is_none() {
         return Err(IdeError::invalid("There is no approved plan to finish."));
     }
-    let open: Vec<&TaskRecord> =
-        c.state.tasks.values().filter(|t| t.card.state != TaskState::Done && !t.is_aside() && !t.is_mirror()).collect();
+    // A parent is as far as its parts; one without any left still waits for somebody.
+    let by_its_parts = |t: &TaskRecord| parts::counted(c.state, t).next().is_some();
+    let open = |t: &&TaskRecord| t.card.state != TaskState::Done && !t.is_aside() && !t.is_mirror() && !by_its_parts(t);
+    let open: Vec<&TaskRecord> = c.state.tasks.values().filter(open).collect();
     if open.iter().any(|t| t.trial) {
         c.next = Some("The factory is trying the whole product. You hear how it went.".into());
         return Ok(());
@@ -417,6 +423,9 @@ pub(super) fn finish(c: &mut Change<'_>, items: Vec<GoalItem>, note: &str) -> Id
     // A line may be named by its number.
     let items: Vec<GoalItem> =
         items.into_iter().map(|i| GoalItem { text: line_of(c.state, &i.text).unwrap_or(i.text), ..i }).collect();
+    // What proves a parent are its parts.
+    let items: Vec<GoalItem> =
+        items.into_iter().map(|i| GoalItem { tasks: parts::spread(c.state, &i.tasks), ..i }).collect();
     let scope = &c.state.plan.in_scope;
     let missing: Vec<&String> = scope.iter().filter(|line| !items.iter().any(|i| same(&i.text, line))).collect();
     if !missing.is_empty() {
@@ -457,7 +466,7 @@ pub(super) fn finish(c: &mut Change<'_>, items: Vec<GoalItem>, note: &str) -> Id
 /// Goes one step further towards the end: the lines nobody has tried yet are tried, then the person
 /// gets the product to try.
 fn close(c: &mut Change<'_>) {
-    let current = c.state.versions.iter().find(|v| v.current).map(|v| (v.number, v.commit.clone()));
+    let current = c.state.current_version(None).map(|v| (v.number, v.commit.clone()));
     let Some((version, commit)) = current else {
         // Nothing was merged, so there is nothing to start: the answers themselves are the result.
         prepared(c, None, None);
@@ -483,7 +492,7 @@ fn close(c: &mut Change<'_>) {
 /// The whole product was tried: what failed is a defect against its line.
 pub(super) fn tried(c: &mut Change<'_>, task: u32) -> IdeResult<()> {
     let checks = work::get(c.state, task)?.checks.clone();
-    let version = c.state.versions.iter().find(|v| v.current).map_or(0, |v| v.number);
+    let version = c.state.current_version(None).map_or(0, |v| v.number);
     let mut unjudged = Vec::new();
     // The person may have changed the plan meanwhile.
     let wanted = lines(c.state);
@@ -523,7 +532,7 @@ pub(super) fn tried(c: &mut Change<'_>, task: u32) -> IdeResult<()> {
 
 /// The product is there to be tried by the person, in `folder` when a copy could be made.
 pub(super) fn prepared(c: &mut Change<'_>, version: Option<u32>, folder: Option<IpcPath>) {
-    let current = c.state.versions.iter().find(|v| v.current).map(|v| v.number);
+    let current = c.state.current_version(None).map(|v| v.number);
     let Some(closing) = c.state.book.closing.clone() else { return };
     if c.state.plan.met.is_some() || current != version {
         return;
@@ -550,7 +559,7 @@ pub(super) fn keep(c: &mut Change<'_>) {
         at_ms: c.now_ms,
         by: by.clone(),
         note: closing.note.clone(),
-        version: c.state.versions.iter().find(|v| v.current).map(|v| v.number),
+        version: c.state.current_version(None).map(|v| v.number),
         items: closing.items,
     });
     let text = match closing.note.as_str() {
@@ -568,7 +577,7 @@ fn are(tasks: &[String]) -> String {
 /// A look back at every tenth finished task and at the end.
 pub(super) fn look_back(c: &mut Change<'_>, end: bool) {
     let from = looked_back(c.state);
-    let since = c.state.tasks.values().filter(|t| t.done_ms.is_some_and(|d| d > from)).count();
+    let since = c.state.tasks.values().filter(|t| t.done_ms.is_some_and(|d| d > from) && !parts::is_parent(t)).count();
     if since == 0 || since < LOOK_BACK && !end {
         return;
     }
@@ -619,6 +628,17 @@ pub(super) fn answer_proposal(c: &mut Change<'_>, id: &str, approve: bool) -> Id
         (false, _) => format!("Declined: {}", p.title),
     };
     inform_lead(c, "You", &text);
+    Ok(())
+}
+
+/// The person takes their answer back: the proposal waits again, and what it changed is as it was.
+pub(super) fn reopen_proposal(c: &mut Change<'_>, id: &str) -> IdeResult<()> {
+    let find = |state: &State| state.retros.iter().flat_map(|r| &r.proposals).find(|p| p.id == id).cloned();
+    let before = find(c.state).and_then(|p| p.approved);
+    retro::apply(c, FactoryAction::ReopenProposal { proposal: id.to_owned() })?;
+    if let Some(p) = find(c.state).filter(|_| before.is_some()) {
+        inform_lead(c, "You", &format!("The answer was taken back, and the proposal waits again: {}", p.title));
+    }
     Ok(())
 }
 

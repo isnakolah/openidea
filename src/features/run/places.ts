@@ -16,7 +16,7 @@ import { buildCMake } from "./cmake";
 /** The root of a worktree; `null` is the project. */
 export type Place = string | null;
 
-const projectRoot = () => useProject.getState().project?.root ?? null;
+export const projectRoot = () => useProject.getState().project?.root ?? null;
 
 /** `root` when it is a worktree, spelled as its place is; `null` for the project and for no root. */
 export function worktreeAt(root: string | null | undefined): Place {

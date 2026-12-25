@@ -1,15 +1,18 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import { Button, Dialog } from "@/ui";
 import { factoryClient } from "../client";
 import { worded } from "../shared/hostWords";
+import { useKeyboardFromTab } from "../shared/pageFocus";
 import { refreshFactory } from "../store";
 import styles from "./board.module.css";
 
 /** Work in a project whose factory was turned off. */
 export function TurnedOff() {
   const tx = useTx();
+  const page = useRef<HTMLDivElement>(null);
+  useKeyboardFromTab(page);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +36,7 @@ export function TurnedOff() {
     </p>
   );
   return (
-    <div className={styles.off}>
+    <div ref={page} className={styles.off}>
       <b>{tx("This project's factory is turned off. Its record is kept.")}</b>
       <p>{tx("Turn it on to go on with the same cards, conversations and versions.")}</p>
       {!asking && problem}

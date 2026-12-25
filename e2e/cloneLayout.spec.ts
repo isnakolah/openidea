@@ -2,7 +2,9 @@
 
 const REPO = "https://example.test/team/billing-service.git";
 
-test("Clone Repository keeps URL, directory, and depth usable when the dialog narrows", async ({ workbench: page }) => {
+test("Cloning in New Project keeps URL, location, and depth usable when the dialog narrows", async ({
+  workbench: page,
+}) => {
   await stubDesktop(page);
   await page.setViewportSize({ width: 440, height: 620 });
   await page.evaluate(async (repo) => {
@@ -16,16 +18,16 @@ test("Clone Repository keeps URL, directory, and depth usable when the dialog na
     await executeAction("vcs.clone", repo);
   }, REPO);
 
-  const dialog = page.getByRole("dialog", { name: "Clone Repository" });
-  const sources = dialog.getByRole("complementary", { name: "Clone source" });
+  const dialog = page.getByRole("dialog", { name: "New Project" });
+  const sources = dialog.getByRole("listbox", { name: "Generators" });
   const url = dialog.getByRole("textbox", { name: "URL:" });
   await expect(url).toHaveValue(REPO);
   await expect.poll(async () => (await url.boundingBox())!.width).toBeGreaterThan(180);
 
-  const form = dialog.locator("form");
+  const form = dialog.locator("form:visible");
   const position = () =>
     form.evaluate((el) => {
-      const source = el.parentElement!.querySelector("aside")!.getBoundingClientRect();
+      const source = el.closest('[role="dialog"]')!.querySelector('[role="listbox"]')!.getBoundingClientRect();
       const body = el.getBoundingClientRect();
       return { below: body.top >= source.bottom, beside: body.left >= source.right };
     });
@@ -33,8 +35,10 @@ test("Clone Repository keeps URL, directory, and depth usable when the dialog na
   expect(await form.evaluate((el) => el.scrollWidth === el.clientWidth)).toBe(true);
 
   await dialog.getByRole("button", { name: "Browse…" }).click();
-  const directory = dialog.getByRole("textbox", { name: "Directory:" });
-  await expect(directory).toHaveValue("/dev/workspaces/billing-service");
+  const location = dialog.getByRole("textbox", { name: "Location:" });
+  const name = dialog.getByRole("textbox", { name: "Name:" });
+  await expect(location).toHaveValue("/dev/workspaces");
+  await expect(name).toHaveValue("billing-service");
 
   const shallow = dialog.getByRole("checkbox", { name: /^Shallow clone/ });
   const depth = dialog.getByRole("spinbutton", { name: "Clone depth" });
@@ -49,11 +53,12 @@ test("Clone Repository keeps URL, directory, and depth usable when the dialog na
 
   await page.setViewportSize({ width: 1050, height: 750 });
   await expect.poll(async () => (await position()).beside).toBe(true);
-  await sources.getByRole("button", { name: "Team repositories" }).click();
+  await sources.getByRole("option", { name: "Team repositories" }).click();
   await expect(url).toBeHidden();
-  await sources.getByRole("button", { name: "Repository URL" }).click();
+  await sources.getByRole("option", { name: "Repository URL" }).click();
   await expect(url).toHaveValue(REPO);
-  await expect(directory).toHaveValue("/dev/workspaces/billing-service");
+  await expect(location).toHaveValue("/dev/workspaces");
+  await expect(name).toHaveValue("billing-service");
   await expect(depth).toHaveValue("3");
 
   await page.setViewportSize({ width: 440, height: 620 });

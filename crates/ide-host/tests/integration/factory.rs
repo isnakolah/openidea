@@ -320,6 +320,7 @@ async fn add(factory: &Factory, title: &str) -> u32 {
         findings: false,
         person_judges: vec![],
         fixes: vec![],
+        repository: None,
     };
     let request = FactoryRequest { id: format!("add {title}"), action: FactoryAction::AddTask { task } };
     let receipt = factory.act(Actor::Person, request).await.unwrap();
@@ -583,7 +584,7 @@ async fn a_project_opens_although_its_factory_can_not_be_updated() {
     }
     // The header of the file has the number of the format.
     let mut bytes = std::fs::read(&record).unwrap();
-    assert_eq!(bytes[60..64], [0, 0, 0, 2]);
+    assert_eq!(bytes[60..64], [0, 0, 0, 3]);
     bytes[63] = 1;
     std::fs::write(&record, &bytes).unwrap();
     let obstacle = data.join("factory.format1.sqlite3.part");

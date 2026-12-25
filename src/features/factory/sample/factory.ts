@@ -5,6 +5,7 @@ import type {
   FactorySnapshot,
   Health,
   ManualEdit,
+  Member,
   Message,
   RoleSetup,
   TaskCard,
@@ -14,6 +15,7 @@ import type { FactoryClient } from "../client";
 import { now } from "../shared/format";
 import { orders } from "./board";
 import { currentScene, type Scene } from "./current";
+import { waitingIn } from "./health";
 import { afterCleanup, inFactory } from "./limits";
 import { ownEdits } from "./manage";
 import { at, member } from "./people";
@@ -147,6 +149,14 @@ const WITH_BUILDER: Record<number, Partial<TaskCard>> = {
   52: { people: ["Reviewer-1"] },
 };
 
+/** Who is at work has the model its role has here. */
+const MODELS: Partial<Record<Member["role"], string>> = {
+  lead: "Opus 5.6",
+  builder: "Opus 5.6",
+  tester: "Sonnet 5.6",
+  reviewer: "Sonnet 5.6",
+};
+
 /** `health`: what waits there is counted on the tab, in the list of sections and by the Lead. */
 export function ordersFactory(health: Health, over: Partial<FactorySnapshot> = {}, full = false): FactorySnapshot {
   const base = orders();
@@ -154,6 +164,7 @@ export function ordersFactory(health: Health, over: Partial<FactorySnapshot> = {
   return {
     ...base,
     cards,
+    members: base.members.map((m) => ({ ...m, model: MODELS[m.role] ?? m.model })),
     ...inFactory(base, full),
     limits: { ...inFactory(base, full).limits, reviewMs: at("09:00", 17) },
     team: teamOfOrders(),
@@ -200,11 +211,10 @@ function answerHealth(scene: Scene, asked: Message) {
       : m,
   );
   const answer = message(id, "Lead", now(), rule ? TWO_SENTENCES : NOTED, { kind: "told", replyTo: asked.id });
-  const { suggestions, proposals } = scene.health!;
   put(scene, {
     ...factory,
     leadTalk: [...talk, answer],
-    healthWaiting: suggestions.length + (proposals?.length ?? 0),
+    healthWaiting: waitingIn(scene),
   });
 }
 
@@ -223,15 +233,13 @@ function deliver(scene: Scene) {
 
 const isAboutHealth = (action: FactoryAction) => action.type === "askLead" && action.about?.place === "health";
 
-/** What the Factory view sends and the sample's client leaves to the scene: the team, a cleanup, a word under Health. */
+/** What the Factory view sends and the sample's client leaves to the scene: the delegation, a cleanup, a word under Health. */
 export const factoryAnswers: Partial<FactoryClient> = {
   async act(action) {
     const scene = currentScene();
     const factory = scene?.factory;
     if (!scene || !factory) return this.act!(action);
     switch (action.type) {
-      case "setTeam":
-        return put(scene, { ...factory, team: action.team });
       case "setDelegation":
         return put(scene, { ...factory, delegation: action.delegation });
       case "cleanUp": {

@@ -1,13 +1,12 @@
 /** The board before the start: what was found, whose it is, and what the team would begin with. */
-import clsx from "clsx";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useTx } from "@/platform/i18n";
 import type { FoundTask, Setup, TaskCard } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { IconButton, showContextMenu } from "@/ui";
-import { MotionGroup } from "@/ui/motion";
 import boardStyles from "../../board/board.module.css";
 import { DoneRail, Lane } from "../../board/Lane";
+import { Lanes } from "../../board/Lanes";
 import {
   besideGone,
   columnOf,
@@ -228,6 +227,7 @@ export function PlanBoard({ setup }: { setup: Setup }) {
       </p>
     );
   };
+  const countOf = (l: LaneModel) => (l.state === "done" ? finished.length : l.cards.length);
   const more = finished.length - NEWEST;
   const ghosts = ({ state, cards: here }: LaneModel) =>
     reading && !setup.stopped && state !== "testing" && state !== "done" ? Math.max(0, COMING - here.length) : 0;
@@ -266,15 +266,18 @@ export function PlanBoard({ setup }: { setup: Setup }) {
         if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) lastCard.current = null;
       }}
     >
-      <MotionGroup
+      <Lanes
+        names={visible
+          .filter((l) => l.state !== "done" || doneOpen)
+          .map((l) => ({ state: l.state, title: tx(stateWord(l.state)), count: countOf(l) || null }))}
         when={standing(cards)}
         off={cards.length > MOST_MOVING}
-        className={clsx(boardStyles.lanes, doneOpen && boardStyles.withDone)}
+        doneOpen={doneOpen}
       >
         {visible
           .filter((l) => l.state !== "done" || doneOpen)
           .map((l) => {
-            const count = l.state === "done" ? finished.length : l.cards.length;
+            const count = countOf(l);
             return (
               <Lane
                 key={l.state}
@@ -316,7 +319,7 @@ export function PlanBoard({ setup }: { setup: Setup }) {
             onBack={() => goTo(startCard(visible, selected))}
           />
         )}
-      </MotionGroup>
+      </Lanes>
     </div>
   );
 }

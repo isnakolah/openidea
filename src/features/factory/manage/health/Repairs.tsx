@@ -14,24 +14,31 @@ import styles from "./row.module.css";
 /** Rows the list shows before "Show All". */
 const SHOWN = 6;
 
-function Repair({ repair: r, onStop }: { repair: HealthRepair; onStop: ((lesson: string) => void) | null }) {
+function Repair({
+  repair: r,
+  onStop,
+}: {
+  repair: HealthRepair;
+  onStop: ((lesson: string, name: string) => void) | null;
+}) {
   const { lesson } = r;
   const { title, text, cause, tech, note } = repairWords(r);
   const last = r.atMs.at(-1);
+  const name = withNames(worded(title)).replaceAll("`", "");
   return (
     <FoldRow
       id={r.id}
       icon={<Icon name="check" size={14} />}
       tone="success"
       title={<CodeText>{title}</CodeText>}
-      name={withNames(worded(title)).replaceAll("`", "")}
+      name={name}
       meta={<RowMeta count={repeated(r.atMs)} tip={last === undefined ? undefined : when(last)} tasks={r.tasks} />}
       line={<LinkedText names>{text}</LinkedText>}
       stays
       action={
         onStop &&
         lesson && (
-          <Button size="small" variant="ghost" onClick={() => onStop(lesson.id)}>
+          <Button size="small" variant="ghost" onClick={() => onStop(lesson.id, name)}>
             Stop Doing That
           </Button>
         )
@@ -56,7 +63,7 @@ export function Repairs({
 }: {
   repairs: readonly HealthRepair[];
   /** `null` where nothing can be answered. */
-  onStop: ((lesson: string) => void) | null;
+  onStop: ((lesson: string, name: string) => void) | null;
 }) {
   const [all, setAll] = useState(false);
   if (repairs.length === 0) return null;

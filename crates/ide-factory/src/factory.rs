@@ -174,7 +174,9 @@ fn effect_of(task: Option<u32>, kind: EffectKind, now: f64) -> Effect {
 impl Core {
     async fn load(&mut self) -> IdeResult<bool> {
         let loaded = self.store.load().await?;
+        let elsewhere = std::mem::take(&mut self.state.elsewhere);
         self.state = loaded.state;
+        self.state.elsewhere = elsewhere;
         self.effects = loaded.effects;
         self.proof = Arc::new(loaded.proof);
         self.stale = false;
@@ -212,6 +214,9 @@ impl Core {
         let mut c = Change::new(&mut after, ask.actor, now);
         c.proof = self.proof.clone();
         c.facts = ask.facts;
+        if let Some(facts) = &mut c.facts {
+            c.contents = std::mem::take(&mut facts.contents);
+        }
         c.ticket = ask.ticket;
         c.open.clone_from(&self.effects);
         let result = f(&mut c)?;
@@ -344,6 +349,10 @@ impl Factory {
         let Some(store) = Store::open(&paths.data).await? else { return Ok(None) };
         let data = paths.data.clone();
         let lock = blocking(move || WriterLock::take(&data)).await??;
+        // It may have been turned off until the lock was free.
+        if is_off(&paths.data) {
+            return Ok(None);
+        }
         let now = clock();
         let mut core = Core {
             store,
@@ -428,6 +437,16 @@ impl Factory {
         blocking(move || ide_vfs::write_atomic_strict(&paths.data.join(OFF), b"").map(drop)).await?
     }
 
+    /// The record as it is now, without opening the factory: for a project that is not open. Takes
+    /// no lock, upgrades nothing and writes nothing. `None` when there is no factory or it is off.
+    pub async fn look(paths: &FactoryPaths) -> IdeResult<Option<State>> {
+        let data = paths.data.clone();
+        if blocking(move || is_off(&data)).await? {
+            return Ok(None);
+        }
+        Store::look(&paths.data).await
+    }
+
     /// What a factory that was turned off left here. The person is offered to go on with it
     /// ([`Self::turn_on`]) before a new one is set up ([`Self::start_over`]).
     pub async fn kept(paths: &FactoryPaths) -> IdeResult<Option<KeptRecord>> {
@@ -482,7 +501,7 @@ impl Factory {
             for entry in std::fs::read_dir(&data)?.flatten() {
                 let name = entry.file_name();
                 let text = name.to_string_lossy();
-                let of_it = ["landing-", "factory.format1"].iter().any(|start| text.starts_with(start));
+                let of_it = ["landing-", "factory.format"].iter().any(|start| text.starts_with(start));
                 if text == "runs.jsonl" || text == "suites.json" || of_it {
                     std::fs::rename(entry.path(), to.join(&name))?;
                 }
@@ -598,7 +617,15 @@ impl Factory {
         let mut core = self.core().await?;
         if core.lock.is_none() {
             let data = self.inner.paths.data.clone();
-            if let Some(lock) = blocking(move || WriterLock::take(&data)).await?? {
+            let free = blocking(move || {
+                let lock = WriterLock::take(&data)?;
+                // Turning off holds the lock until the marker is there, so this can't miss it.
+                if lock.is_some() && is_off(&data) {
+                    return Err(IdeError::unavailable("This project has no factory"));
+                }
+                Ok(lock)
+            });
+            if let Some(lock) = free.await?? {
                 let now = self.now();
                 let tasks = core.take_over(lock, now).await?;
                 self.tell(&core, tasks);
@@ -611,6 +638,13 @@ impl Factory {
     /// Whether this process changes the factory; otherwise another one does and this one follows.
     pub async fn is_writer(&self) -> bool {
         self.inner.core.lock().await.lock.is_some()
+    }
+
+    /// Whether the project's factory was turned off since, by another process: nothing is left to
+    /// follow or to take over.
+    pub async fn was_turned_off(&self) -> bool {
+        let data = self.inner.paths.data.clone();
+        blocking(move || is_off(&data)).await.unwrap_or_default()
     }
 
     /// The copy of the record from before this OpenIDEA brought it up to its own format. Only the
@@ -794,6 +828,30 @@ impl Factory {
         self.tell(&core, tasks);
         self.write_files(&mut core, false).await;
         Ok(result)
+    }
+
+    /// What the other open factories of this machine use changed: what waited for a place may go on. Kept
+    /// in memory only. A process that follows takes it in too, for when it takes over.
+    pub async fn elsewhere(&self, elsewhere: crate::limits::Elsewhere) -> IdeResult<()> {
+        let mut core = self.writer().await?;
+        if core.state.elsewhere == elsewhere {
+            return Ok(());
+        }
+        let before = std::mem::replace(&mut core.state.elsewhere, elsewhere);
+        if core.lock.is_none() {
+            return Ok(());
+        }
+        let now = self.now();
+        // It is on both sides of the comparison, so only what follows from it is stored.
+        let settled = core.change(Ask::host("elsewhere"), now, |_| Ok(())).await;
+        if settled.is_err() {
+            // Told again, it is news again.
+            core.state.elsewhere = before;
+        }
+        let (_, _, tasks) = settled?;
+        self.tell(&core, tasks);
+        self.write_files(&mut core, false).await;
+        Ok(())
     }
 
     /// What time brings: lost leases, requests nobody picked up, limits that are reached. Call it
@@ -1022,7 +1080,11 @@ impl Factory {
         let card = path.starts_with("cards/").then(|| files::parse_card(&disk).ok()).flatten();
         let (adopted, _, tasks) = core
             .change(Ask::host("handEdit"), now, |c| {
-                let adopted = card.as_ref().is_some_and(|card| engine::adopt(c, card));
+                let adopted = if path.starts_with("repositories/") {
+                    engine::network::adopt_file(c, path, &disk)
+                } else {
+                    card.as_ref().is_some_and(|card| engine::adopt(c, card))
+                };
                 if !adopted {
                     engine::edited_by_hand(c, path, &digest);
                 }

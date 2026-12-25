@@ -126,11 +126,13 @@ fn commit_worktree(s: &Session<'_>) -> IdeResult<()> {
     wt.commit(s.title.trim(), false, false).map(drop)
 }
 
-/// Removes the session's worktree (keeping its branch) when it is still there.
+/// Removes the session's worktree (keeping its branch) when it is still there. Everything in it was
+/// committed before the merge: what was written since keeps it, with an error.
 fn remove_worktree(s: &Session<'_>) -> IdeResult<bool> {
     if !s.cwd.exists() {
         return Ok(false);
     }
+    worktree::nothing_uncommitted(&repo(s.cwd)?)?;
     worktree::remove_for_task(s.root, s.worktrees, s.cwd, s.task_id, None, None, None)?;
     Ok(true)
 }
@@ -213,13 +215,21 @@ pub(crate) fn merge_back(s: &Session<'_>, req: &AgentMergeRequest) -> IdeResult<
         MergeOutcome::Done | MergeOutcome::ReadyToCommit => false,
     };
     let (removed, branch_deleted) = if req.remove_worktree {
-        let removed = remove_worktree(s)?;
-        // A squash leaves the branch's own commits off the target, but all of their changes are there.
-        let landed = req.mode == AgentMergeMode::Squash || repo.count_commits(target, s.branch)? == 0;
-        if landed {
-            repo.delete_branch(s.branch, true)?;
+        // The merge is done, so a worktree that has to stay is no error: it stays with its branch.
+        match remove_worktree(s) {
+            Ok(removed) => {
+                // A squash leaves the branch's own commits off the target, but all of their changes are there.
+                let landed = req.mode == AgentMergeMode::Squash || repo.count_commits(target, s.branch)? == 0;
+                if landed {
+                    repo.delete_branch(s.branch, true)?;
+                }
+                (removed, landed)
+            }
+            Err(e) => {
+                tracing::warn!("merged {}, and its worktree stays: {}", s.branch, e.message);
+                (false, false)
+            }
         }
-        (removed, landed)
     } else {
         (false, false)
     };
@@ -373,6 +383,17 @@ mod tests {
         assert_eq!(std::fs::read_to_string(f.repo.join("b.txt")).unwrap(), "three\n");
         assert!(f.repo.join("c.txt").is_file(), "the worktree's uncommitted file was committed first");
         assert!(!f.cwd.exists());
+    }
+
+    #[test]
+    fn what_is_written_after_the_commit_keeps_the_worktree() {
+        let f = session();
+        commit_worktree(&f.session()).unwrap();
+        std::fs::write(f.cwd.join("late.txt"), "mine").unwrap();
+        assert!(remove_worktree(&f.session()).unwrap_err().message.contains("not committed"));
+        assert_eq!(std::fs::read_to_string(f.cwd.join("late.txt")).unwrap(), "mine");
+        std::fs::remove_file(f.cwd.join("late.txt")).unwrap();
+        assert!(remove_worktree(&f.session()).unwrap());
     }
 
     #[test]

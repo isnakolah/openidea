@@ -11,6 +11,7 @@ import {
   registerOverlay,
   registerSessionHeaderItem,
   registerStatusItem,
+  registerTextEditorWrapper,
   registerToolWindow,
   toolWindowService,
   type MenuGroupContext,
@@ -34,7 +35,6 @@ import {
 import {
   AGENT_KIND,
   EVERYONE_KIND,
-  FLOW_KIND,
   openAgentRequests,
   openProfiles,
   openReview,
@@ -53,6 +53,7 @@ import { installRuns } from "./runs";
 import { followFlow } from "./saveTest";
 import { runAllFlows } from "./send";
 import { personRule } from "./setup";
+import { isRequestFile } from "./source";
 import { testAt } from "./testAt";
 import { runTool, type ToolCall } from "./tools";
 import { installUpkeep } from "./upkeep";
@@ -62,6 +63,7 @@ import { FlowCommitNotice } from "./ui/CommitNotice";
 import { ChatItems } from "./ui/ChatItems";
 import { ApiStatus } from "./ui/ApiStatus";
 import { withEndpoints } from "./ui/withEndpoints";
+import { useFormShown } from "./view";
 
 const pathOf = (data: unknown) => (data as { path?: string } | undefined)?.path ?? "";
 const flowTitle = (path: string) =>
@@ -146,12 +148,14 @@ export function activateApi(): () => void {
       icon: () => "file-http",
       keepAlive: true,
     }),
-    registerEditorKind({
-      kind: FLOW_KIND,
-      component: withEndpoints(() => import("./ui/FlowEditor").then((m) => m.FlowEditor)),
-      title: (input) => flowTitle(pathOf(input.data)),
-      icon: () => "api-flow",
+    registerTextEditorWrapper({
+      id: "http.requests",
+      title: "API Editor",
       keepAlive: true,
+      matches: isRequestFile,
+      component: withEndpoints(() => import("./ui/HttpEditor").then((m) => m.HttpEditor)),
+      useSourceHidden: useFormShown,
+      findBarInSource: true,
     }),
     registerEditorKind({
       kind: AGENT_KIND,

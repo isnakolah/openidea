@@ -169,7 +169,7 @@ pub type PrepareFn = dyn Fn(&LanguageServerConfig, &Path, &CancellationToken) + 
 /// The servers a language uses, from its definition's list (user settings
 /// disable some and add others).
 pub type ServersFn = dyn Fn(&LanguageId, &[LanguageServerConfig]) -> Vec<LanguageServerConfig> + Send + Sync;
-/// Whether language servers may see a file edited without a project.
+/// Whether language servers may see a file.
 pub type FileTrustFn = dyn Fn(&Path) -> bool + Send + Sync;
 type JdtRecoveryFn = dyn Fn(DocId, VirtualDocumentContent, &dyn Fn() -> bool) + Send + Sync;
 
@@ -534,6 +534,8 @@ pub struct LspManager {
     execution_allowed: AtomicBool,
     /// Set for a window editing loose files; see [`LspManager::set_loose_files`].
     loose_files: RwLock<Option<Arc<FileTrustFn>>>,
+    /// See [`LspManager::set_file_guard`].
+    file_guard: RwLock<Option<Arc<FileTrustFn>>>,
     java_usages_warned: AtomicBool,
     /// java-debug DAP port → the module path whose jdtls serves it, and the session token
     /// java-debug 0.60.1+ requires on each connection.
@@ -922,6 +924,7 @@ impl LspManager {
             shutting_down: AtomicBool::new(false),
             execution_allowed: AtomicBool::new(true),
             loose_files: RwLock::new(None),
+            file_guard: RwLock::new(None),
             java_usages_warned: AtomicBool::new(false),
             debug_servers: Mutex::new(HashMap::new()),
             configuration_cache: Arc::new(Mutex::new(Default::default())),
@@ -1318,8 +1321,18 @@ impl LspManager {
         *self.loose_files.write() = Some(Arc::from(trusted));
     }
 
+    /// Files outside the project that a trusted project's servers see only while `allowed` says so.
+    /// [`Self::reconfigure`] applies a changed answer to the open documents.
+    pub fn set_file_guard(&self, allowed: Box<FileTrustFn>) {
+        *self.file_guard.write() = Some(Arc::from(allowed));
+    }
+
     /// Whether language servers may see the file at `path`.
     fn may_serve(&self, path: &Path) -> bool {
+        let guard = self.file_guard.read().clone();
+        if guard.is_some_and(|allowed| !allowed(path)) {
+            return false;
+        }
         let trusted = self.loose_files.read().clone();
         trusted.is_none_or(|trusted| trusted(path))
     }
@@ -6972,7 +6985,7 @@ impl LspManager {
     /// A server enabled again shadows the fallbacks attached in its place, and a
     /// fallback that took over may replace a server attached earlier: they leave the
     /// open documents, and stop once no document uses them. So do the servers of a
-    /// loose file that is no longer trusted. A document whose project got another instance
+    /// file they may no longer see. A document whose project got another instance
     /// (a build left the shared java-analyzer) leaves the former one, which keeps running
     /// as it does when the document closes.
     async fn detach_shadowed_fallbacks(&self) {
@@ -7544,6 +7557,21 @@ mod external_go_routing_tests {
         let language = LanguageId::new("go");
         let config = manager.languages.get(&language).unwrap();
         manager.server_for(&config.language_servers[0], &language, path)
+    }
+
+    #[tokio::test]
+    async fn a_file_the_guard_refuses_has_no_server_until_it_allows_it() {
+        let temp = tempfile::tempdir().unwrap();
+        let (home, other) = (module(temp.path(), "orders"), module(temp.path(), "payments"));
+        let manager = manager(&home);
+        let allowed = Arc::new(AtomicBool::new(false));
+        let (answer, refused) = (allowed.clone(), other.clone());
+        manager.set_file_guard(Box::new(move |file| answer.load(Ordering::Acquire) || !file.starts_with(&refused)));
+        let go = LanguageId::new("go");
+        assert!(manager.servers_for(&go, &other.join("main.go")).is_empty());
+        assert!(!manager.servers_for(&go, &home.join("main.go")).is_empty());
+        allowed.store(true, Ordering::Release);
+        assert!(!manager.servers_for(&go, &other.join("main.go")).is_empty());
     }
 
     fn module(root: &Path, name: &str) -> PathBuf {

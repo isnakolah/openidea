@@ -3,7 +3,7 @@
 
 use crate::model::*;
 use crate::state::{Actor, Effect, EffectKind, State};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
 /// A file the host recorded as proof.
@@ -27,6 +27,8 @@ pub struct CandidateFacts {
     pub files: Vec<FileChange>,
     /// Changed files that are in no commit.
     pub uncommitted: Vec<String>,
+    /// See [`Change::contents`], which has them from here.
+    pub contents: BTreeMap<String, String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -55,6 +57,9 @@ pub struct Change<'a> {
     pub proof: Arc<HashMap<String, KeptProof>>,
     /// The candidate a handover is about.
     pub facts: Option<CandidateFacts>,
+    /// A digest of each changed file as it is now, by its path from the top of the repository. Told
+    /// with a hand-over and when the commits are sorted; "" for a deleted one.
+    pub contents: BTreeMap<String, String>,
     /// The ticket a linking answer names, as the host read it in the tracker.
     pub ticket: Option<Ticket>,
     /// Effects that have not ended yet.
@@ -81,6 +86,7 @@ impl<'a> Change<'a> {
             task: None,
             proof: Arc::default(),
             facts: None,
+            contents: BTreeMap::new(),
             ticket: None,
             open: Vec::new(),
             dropped: BTreeSet::new(),

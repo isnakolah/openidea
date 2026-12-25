@@ -1,11 +1,16 @@
 /**
  * The lines that say where a task or a ticket stands: those the Lead wrote, or, while it wrote none for how things
- * are now, the same said from the record. Pure; there is always at least one.
+ * are now, the same said from the record. Pure; there is always at least one, unless the page itself asks what the
+ * task waits for.
  */
 import { t, tx } from "@/platform/i18n";
 import type { Decision, FactorySnapshot, JiraIssue, OverviewLine, TaskCard, TaskDetail } from "@/platform/ipc";
 import { worded, wordedAll } from "../shared/hostWords";
 import { closedOnWord } from "../shared/onWord";
+import { isUnplaced } from "../shared/repository";
+import type { WithRepositories } from "../shared/repositoryTypes";
+import { isBrief, shownAs } from "./brief/model";
+import { canMove, firstWorkOf, isFirstWork, preparingLines } from "./firstWork/model";
 import { failedStep, flowsOf } from "./flows";
 import type { PageOf } from "./pageOf";
 import { currentCandidate } from "./places";
@@ -13,10 +18,10 @@ import { stageOf, troubleOf, worksOf } from "./standing";
 import { columnOf } from "./ticketModel";
 
 /** What of the factory the lines depend on. */
-type Known = Pick<FactorySnapshot, "decisions" | "host" | "members">;
+type Known = Pick<FactorySnapshot, "decisions" | "host" | "members" | "projectId"> & WithRepositories;
 
 /** What the person can do about a line, at its end. */
-export type LineGo = { answer: string } | { flow: { path: string; step: number } };
+export type LineGo = { answer: string } | { choose: "repository" } | { flow: { path: string; step: number } };
 
 export interface ShownLine extends OverviewLine {
   go?: LineGo;
@@ -49,8 +54,8 @@ function ticketLine(card: TaskCard | null, issue: JiraIssue | null): OverviewLin
     return {
       mark: "waits",
       text: owner
-        ? tx`${owner} works on it. You follow it, and the team does not touch it.`
-        : tx("Nobody works on it yet. You follow it, and the team does not touch it."),
+        ? tx`${owner} works on it. You watch it, and the team does not touch it.`
+        : tx("Nobody works on it yet. You watch it, and the team does not touch it."),
     };
   }
   const stands = columnOf(issue?.status ?? { name: mirror.status, category: mirror.category });
@@ -208,25 +213,58 @@ function stageLines(detail: TaskDetail, issue: JiraIssue | null, asks: boolean, 
 const lastWith = (lines: readonly ShownLine[], mark: OverviewLine["mark"]) =>
   lines.findLastIndex((l) => l.mark === mark);
 
+/**
+ * What the Lead wrote, while it still fits. An answer of the person's makes it old, as it does for the host; until the
+ * wording they asked for is there, only what no longer waits for them goes.
+ */
+function writtenOf(
+  { overview, card, decisions }: TaskDetail,
+  asked: number,
+  all: readonly Decision[],
+): readonly OverviewLine[] {
+  if (!overview) return [];
+  const isSettled = (d: Decision) => d.task === card.id && d.answeredMs !== null && d.answeredMs > overview.atMs;
+  if (![...decisions, ...all].some(isSettled)) return overview.lines;
+  if (!overview.pending) return [];
+  let left = asked;
+  return overview.lines.filter((l) => l.mark !== "you" || left-- > 0);
+}
+
 /** What the overview of `page` says. `issue`: its Jira ticket, when that was read. */
 export function overviewLines(page: PageOf, factory: Known | null, issue: JiraIssue | null): ShownLine[] {
   if (page.kind === "ticket") return [ticketLine(page.card, page.dossier?.issue ?? issue)];
   const { detail } = page;
-  const asked = askedOf(detail, factory?.decisions ?? []);
+  // The first work in a repository has its own place on the page, with everything it asks.
+  const first = firstWorkOf(detail, factory);
+  // So has a brief while it is written or waits, and the question whether the work belongs elsewhere.
+  const brief = shownAs(detail);
+  const briefed = brief === "asks" || brief === "failed" || brief === "reading";
+  const hasPlace = (d: Decision) =>
+    (first && isFirstWork(d)) || (briefed && isBrief(d)) || (d.kind as string) === "wrongRepository";
+  const asked = askedOf(detail, factory?.decisions ?? []).filter((d) => !hasPlace(d));
   // The strip has room for one thing: with the factory out of reach or a merge to make, it does not say the hold.
   const held = !!factory && troubleOf(detail, factory)?.kind === "held";
-  const written = detail.overview?.lines ?? [];
-  const base = written.length ? written : stageLines(detail, issue, asked.length > 0, held);
+  const written = writtenOf(detail, asked.length, factory?.decisions ?? []);
+  // Newer than anything the Lead wrote.
+  const preparing = factory && preparingLines(detail.card, factory);
+  const base =
+    first || briefed
+      ? written.filter((l) => l.mark !== "you")
+      : preparing
+        ? preparing
+        : written.length
+          ? written
+          : stageLines(detail, issue, asked.length > 0, held);
   const lines: ShownLine[] = base.map((l) => ({ ...l }));
 
-  const [first] = asked;
-  if (first) {
-    const go = { answer: first.id };
+  const [question] = asked;
+  if (question) {
+    const go = { answer: question.id };
     const count = asked.length;
     const said = lines.filter((l) => l.mark === "you").length;
-    const question = worded(first.question);
+    const words = worded(question.question);
     if (said >= count) lines[lastWith(lines, "you")]!.go = go;
-    else if (count === 1) lines.push({ mark: "you", text: tx`It waits for you: ${question}`, go });
+    else if (count === 1) lines.push({ mark: "you", text: tx`It waits for you: ${words}`, go });
     else lines.push({ mark: "you", text: t("factory.overview.questions", { count }), go });
   }
 
@@ -234,7 +272,13 @@ export function overviewLines(page: PageOf, factory: Known | null, issue: JiraIs
   const failed = lastWith(lines, "failed");
   if (flow && failed >= 0) lines[failed]!.go = { flow };
 
-  return lines.length ? lines : [{ mark: "waits", text: tx("It waits.") }];
+  // It belongs in no repository until the person has said which.
+  if (isUnplaced(detail.card) && canMove(detail) && !briefed) {
+    const at = lines.findLast((l) => !l.go);
+    if (at) Object.assign(at, { mark: "you", go: { choose: "repository" } });
+  }
+
+  return lines.length || first || briefed ? lines : [{ mark: "waits", text: tx("It waits.") }];
 }
 
 /** One thing said about the overview. */
@@ -247,6 +291,12 @@ export interface Said {
   /** The Lead has the message before it and has not answered yet. */
   writing?: boolean;
 }
+
+/** So many of the last messages about the overview stand under it; the others are in the activity. */
+const TALK_SHOWN = 4;
+
+/** What stands under the overview, and nowhere else on the page. */
+export const shownTalk = (detail: TaskDetail): Said[] => talkOf(detail).slice(-TALK_SHOWN);
 
 /** What the person asked about the overview, each followed by its answer. */
 export function talkOf(detail: TaskDetail): Said[] {

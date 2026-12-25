@@ -14,7 +14,7 @@ import {
 } from "react";
 import { toBase64 } from "@/platform/base64";
 import { useTx } from "@/platform/i18n";
-import type { FactoryReceipt, FactorySnapshot, Member, Role, TaskComment, TaskDetail } from "@/platform/ipc";
+import type { FactoryReceipt, FactorySnapshot, Member, TaskComment, TaskDetail } from "@/platform/ipc";
 import { IconButton, tooltipAttrs } from "@/ui";
 import { mo, MotionGroup } from "@/ui/motion";
 import { RoleFace } from "@/ui/RoleFace";
@@ -24,7 +24,7 @@ import { factoryClient } from "../client";
 import { recorded } from "../shared/attachments";
 import { authorOf, postDraft, postNow, refOf } from "../shared/comments";
 import { now } from "../shared/format";
-import { calledIn, mentionsOf } from "../shared/mentions";
+import { calledIn, DOES, mentionsOf } from "../shared/mentions";
 import { nameOf, taskTitle } from "../shared/names";
 import { PausedMark } from "../shared/PausedMark";
 import { uncover } from "../shared/reveal";
@@ -36,7 +36,8 @@ import styles from "./ActivityBox.module.css";
 import {
   boxMounted,
   boxPlace,
-  destinationsOf,
+  placesOf,
+  rewrite,
   setActivity,
   useActivity,
   useActivityOf,
@@ -67,17 +68,6 @@ interface Image {
   mimeType: string;
   data: string;
 }
-
-const DOES: Record<Role, string> = {
-  lead: "plans and decides",
-  builder: "builds one task at a time",
-  committer: "sorts and writes the commits",
-  tester: "runs the checks",
-  reviewer: "keeps the code simple",
-  designer: "draws the screens",
-  architect: "reads hard problems",
-  specialist: "knows one subject",
-};
 
 // ------------------------------------------------------------------------------------- whom to ask
 
@@ -136,13 +126,6 @@ function Mentions({
 }
 
 // ------------------------------------------------------------------------------------- where it goes
-
-/** Where can be written from this page, the team first. A ticket the team does not have is written on in Jira only. */
-function placesOf(page: PageOf, detail: TaskDetail | undefined): Destination[] {
-  const card = cardOf(page);
-  if (!card || card.mirror?.kind === "following") return ["jira"];
-  return detail ? destinationsOf(detail) : ["team", "jira"];
-}
 
 function Pills({
   to,
@@ -217,13 +200,21 @@ async function ask(
 }
 
 /** A comment on a ticket that has no card: Jira alone has it. */
-async function postOnTicket(key: string, text: string, said: (undo: () => void) => void): Promise<boolean> {
+async function postOnTicket(
+  key: string,
+  text: string,
+  said: (undo: () => void) => void,
+  putBack: () => void,
+): Promise<boolean> {
   try {
     const { id } = await factoryClient().ticketComment(key, text);
     said(() => {
       factoryClient()
         .ticketCommentDelete(key, id)
-        .then(() => readAgain(key))
+        .then(() => {
+          putBack();
+          return readAgain(key);
+        })
         .catch((e: unknown) => refused("The comment is still in Jira", e));
     });
     void readTicket(key);
@@ -243,8 +234,15 @@ function pageAround(dock: HTMLElement | null): HTMLElement | null {
   return around?.querySelector<HTMLElement>("[data-task-scroll]") ?? null;
 }
 
-/** Keeps the rows it stood under in view when the chat grows, and what has the keyboard free of it. */
-function usePage(dock: RefObject<HTMLDivElement | null>) {
+/**
+ * Keeps what has the keyboard free of the chat. When the chat grows, the page stays where it is read; only one whose
+ * newest rows are at its end (`follows`), and that is read there, goes on with them.
+ */
+function usePage(dock: RefObject<HTMLDivElement | null>, follows: boolean) {
+  const goesOn = useRef(follows);
+  useEffect(() => {
+    goesOn.current = follows;
+  }, [follows]);
   useEffect(() => {
     const el = dock.current;
     if (!el) return;
@@ -253,7 +251,7 @@ function usePage(dock: RefObject<HTMLDivElement | null>) {
       const more = el.offsetHeight - height;
       height = el.offsetHeight;
       const page = pageAround(el);
-      if (!page || more <= 0) return;
+      if (!page || more <= 0 || !goesOn.current) return;
       const left = page.scrollHeight - page.clientHeight - page.scrollTop;
       if (page.scrollTop > 0 && left - more < NEAR_END) page.scrollBy({ top: more, behavior: "instant" });
     });
@@ -341,7 +339,7 @@ function Box({
     if (asked !== null && !(standing && "turn" in standing)) keepExchange(key, asked);
   }, [asked, standing, key]);
 
-  usePage(dock);
+  usePage(dock, set.oldestFirst);
   useEffect(() => boxMounted(key), [key]);
 
   /** Where the caret goes in words that were put in: at once when they are drawn, before the next key. */
@@ -436,9 +434,18 @@ function Box({
     });
 
   const post = async (source: "jira" | "pullRequest"): Promise<boolean> => {
-    if (!card) return ticket !== null && postOnTicket(ticket, words, said);
+    // Taken back, the words are in the box again with what they answered: they are corrected there, not typed again.
+    const again = () => rewrite(key, source, words, attached);
+    if (!card) return ticket !== null && postOnTicket(ticket, words, said, again);
     // A reply the Lead drafted there stays until this one is posted: the factory puts it back otherwise.
-    if (!(await postNow(card.id, source, words, replies?.of ?? null))) return false;
+    // The page of a ticket the team does not have shows what Jira holds: it is read again.
+    const readBack = () => void (card.mirror && ticket !== null && source === "jira" && readTicket(ticket));
+    const undone = () => {
+      again();
+      readBack();
+    };
+    if (!(await postNow(card.id, source, words, replies?.of ?? null, undone))) return false;
+    readBack();
     // What was asked before goes up into the activity, as if it was closed.
     if (exchange) closeExchange(key, exchange.id);
     return true;
@@ -553,6 +560,7 @@ function Box({
     if (improving.busy) return [tx("Improving…"), tx("Claude is improving it. Escape stops it")];
     if (sending && !team) return [tx("Posting…"), ""];
     if (!team && added > 0) return [tx("Files go only to the team"), ""];
+    if (mention?.query && callable && !listing) return [tx("Not on the team"), tx("Only the team is called with an @")];
     if (team) {
       const named = callable ? mentionsOf(text).filter((n) => isMember(n, members)) : [];
       if (!named.length && !lead)

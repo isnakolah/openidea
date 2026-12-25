@@ -2,11 +2,14 @@
 import { executeAction } from "@/platform/actions";
 import type {
   FactoryAction,
+  FactorySnapshot,
   Health,
   HealthEvidence,
   HealthNumbers,
   HealthRule,
   HealthSuggestion,
+  Role,
+  RoleSpend,
 } from "@/platform/ipc";
 import { now, setNow } from "../shared/format";
 import { orders } from "./board";
@@ -277,6 +280,15 @@ const suggested = (): HealthSuggestion[] => [
   },
 ];
 
+/** The Reviewer and one Tester ran on a subscription, which tells no price. */
+const spent: RoleSpend[] = [
+  { role: "builder", model: "claude-opus-5-6", usd: 31.4, unpriced: 0 },
+  { role: "tester", model: "claude-sonnet-5-6", usd: 9.85, unpriced: 1 },
+  { role: "lead", model: "claude-opus-5-6", usd: 7.2, unpriced: 0 },
+  { role: "committer", model: "claude-sonnet-5-6", usd: 1.05, unpriced: 0 },
+  { role: "reviewer", model: "claude-opus-5-6", usd: null, unpriced: 2 },
+];
+
 /** Health in the Factory view: seven days until this afternoon, with what each scene has agreed on in `over`. */
 export function sevenDays(over: Partial<Health> = {}): Health {
   return story({
@@ -308,6 +320,7 @@ export function sevenDays(over: Partial<Health> = {}): Health {
     suggestions: suggested(),
     rules: [],
     proposals: [],
+    ...{ spent },
     ...over,
   });
 }
@@ -338,6 +351,30 @@ export const noHealth = (edges: readonly number[]): Health => ({
 
 const KNOWN = [leftOut, ...ALL];
 const placeOf = ({ id }: HealthSuggestion) => KNOWN.findIndex((s) => s.id === id);
+
+/** What waits in Health, as the host counts it: with what the newest look-back proposes. */
+export const waitingIn = ({ health, retros = [] }: Pick<Scene, "health" | "retros">): number => {
+  const [newest] = [...retros].sort((a, b) => b.toMs - a.toMs);
+  const proposed = newest?.proposals.filter((p) => p.approved === null) ?? [];
+  return (health?.suggestions.length ?? 0) + (health?.proposals?.length ?? 0) + proposed.length;
+};
+
+/** One more of a role is one more everywhere, until the change is taken back. */
+export function withMembers(factory: FactorySnapshot, before: Health, after: Health): FactorySnapshot {
+  const added = (from: Health, to: Health) =>
+    to.rules.flatMap(({ id, about }) =>
+      about?.type === "waiting" && !from.rules.some((r) => r.id === id) ? [about.role] : [],
+    );
+  const [more, less] = [added(before, after), added(after, before)];
+  const by = (role: Role) => more.filter((r) => r === role).length - less.filter((r) => r === role).length;
+  if (more.length + less.length === 0) return factory;
+  const { limits } = factory;
+  return {
+    ...factory,
+    team: factory.team.map((r) => ({ ...r, count: r.count + by(r.role) })),
+    limits: { ...limits, builders: limits.builders + by("builder"), testers: limits.testers + by("tester") },
+  };
+}
 
 /** In the order they were found, wherever they come back from. */
 const inOrder = (list: readonly HealthSuggestion[]) =>

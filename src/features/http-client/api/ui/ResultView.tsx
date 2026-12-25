@@ -9,11 +9,11 @@ import { writeClipboardText } from "@/platform/clipboard";
 import { groupQueries, readableLog } from "@/platform/serverLog";
 import { statusLine } from "@/platform/statusCodes";
 import { editorService, maybeDatabaseService, type EndpointEntry } from "@/workbench/contributions";
-import { Button, Icon, IconButton, T } from "@/ui";
+import { Button, Icon, IconButton, SegmentedControl, T } from "@/ui";
 import { bodyKind, formatMs, formatSize, prettyBody } from "../../format";
 import { resultContext, rowContext, serverError } from "../claude";
 import { endpointOf } from "../cover";
-import type { Check, FlowStep } from "../flowFile";
+import { fieldSubject, type Check, type FlowStep } from "../flowFile";
 import { entries, useApi } from "../project";
 import {
   changeText,
@@ -30,6 +30,8 @@ import { isSecretColumn, shortAfter, useRowChanges, type RowChange } from "../ro
 import { loadExchange, troubleOf, unreached, useRuns, wentWell, type Run } from "../runs";
 import { clock, sqlMs, useTrace } from "../trace";
 import { answersOf, operationOf } from "../openapi";
+import type { JsonLeaf } from "../jsonLines";
+import { JsonView, pickable } from "./JsonView";
 import { repeated, SqlList } from "./SqlList";
 import { Answers, AskClaude, CodeText, Section, parts as styles, type ClaudeAction } from "./Parts";
 
@@ -51,12 +53,15 @@ function ChangedRow({
   entry,
   place,
   onAddCheck,
+  onPick,
 }: {
   change: RowChange;
   body: unknown;
   entry: EndpointEntry | null;
   place: string;
   onAddCheck?: (check: Check) => void;
+  /** The answer's field that holds a column, picked. */
+  onPick?: (leaf: JsonLeaf) => void;
 }) {
   const names = { added: tx("added"), updated: tx("updated"), removed: tx("removed") };
   const open = () => {
@@ -120,6 +125,14 @@ function ChangedRow({
                     : shortAfter(c.before, show(c.after))}
               </span>
               <span className={styles.spacer} />
+              {onPick && field && value !== undefined && typeof value !== "object" && (
+                <IconButton
+                  icon="check"
+                  size="small"
+                  title="Check or Pass On"
+                  onClick={() => onPick({ path: fieldSubject(field), value: JSON.stringify(value) })}
+                />
+              )}
               {onAddCheck && field && value !== undefined && typeof value !== "object" && (
                 <IconButton
                   icon="plus"
@@ -135,6 +148,8 @@ function ChangedRow({
     </div>
   );
 }
+
+export type AnswerTab = "response" | "data" | "sql" | "log";
 
 export interface ResultViewProps {
   run: Run;
@@ -156,6 +171,13 @@ export interface ResultViewProps {
   onSaveAsFlow?: () => void;
   /** The answer before a code change, as text: the response comes first, with what is new in it marked. */
   since?: { before: string | null; note: string } | null;
+  /** One part at a time, each value of the response there to pick. */
+  tabs?: {
+    shown: AnswerTab;
+    onShow: (tab: AnswerTab) => void;
+    picked: string | null;
+    onPick: (leaf: JsonLeaf) => void;
+  };
 }
 
 export function ResultView({
@@ -171,6 +193,7 @@ export function ResultView({
   onAddCheck,
   onSaveAsFlow,
   since,
+  tabs,
 }: ResultViewProps) {
   const result = run.results[step] ?? null;
   const info = run.info.steps[step]!;
@@ -407,7 +430,8 @@ export function ResultView({
           body={body}
           entry={entry}
           place={place}
-          onAddCheck={onAddCheck}
+          onAddCheck={tabs ? undefined : onAddCheck}
+          onPick={tabs?.onPick}
         />
       ))}
     </>
@@ -522,10 +546,16 @@ export function ResultView({
       title="Find in Response"
       pressed={finding}
       disabled={!text}
-      onClick={() => setFinding(!finding)}
+      onClick={() => {
+        setFinding(!finding);
+        tabs?.onShow("response");
+      }}
     />
   );
-  const bodyView = text ? (
+  const values = !!tabs && kind === "json" && !finding && since?.before == null && pickable(response?.body ?? "");
+  const bodyView = values ? (
+    <JsonView text={response?.body ?? ""} label={tx("Response body")} picked={tabs.picked} onPick={tabs.onPick} />
+  ) : text ? (
     <CodeText
       text={text}
       language={kind === "json" ? "JSON" : kind === "html" ? "HTML" : kind === "xml" ? "XML" : null}
@@ -535,7 +565,7 @@ export function ResultView({
       before={since?.before}
     />
   ) : (
-    <div className={clsx(styles.sectionBody, styles.muted)}>
+    <div className={clsx(tabs ? styles.noBody : styles.sectionBody, styles.muted)}>
       {response ? tx("The answer has no body") : (result.error ?? "")}
     </div>
   );
@@ -573,7 +603,7 @@ export function ResultView({
       <span className={styles.spacer} />
       {actions}
       {onSaveAsFlow && <IconButton icon="api-flow" size="small" title="Save as Flow" onClick={onSaveAsFlow} />}
-      {compact && find}
+      {(compact || tabs) && find}
       {copy}
       {ask}
     </div>
@@ -668,6 +698,85 @@ export function ResultView({
       }
     />
   );
+  if (tabs) {
+    const unseen = tx("Not seen: start the API from here, with trace IDs in its log.");
+    const nothing = (words: string) => (
+      <div className={clsx(styles.sectionBody, styles.muted, styles.none)}>{words}</div>
+    );
+    return (
+      <div className={styles.tabbed}>
+        {head}
+        <div className={styles.tabs}>
+          <SegmentedControl<AnswerTab>
+            aria-label="Answer"
+            value={tabs.shown}
+            options={[
+              { value: "response", label: "Response" },
+              { value: "data", label: "Data" },
+              { value: "sql", label: count ? tx`SQL ${count}` : "SQL" },
+              { value: "log", label: "Log" },
+            ]}
+            onChange={tabs.onShow}
+          />
+        </div>
+        <div className={styles.tabBody} data-answer-tab={tabs.shown}>
+          {answers}
+          {tabs.shown === "response" && (
+            <>
+              {errorSection}
+              <div className={styles.plainBody}>{bodyView}</div>
+              {codeLine}
+              {(checkCount > 0 || schemaLine || matches) && checksSection}
+              {usesSection}
+              {signInLine}
+              {headers}
+            </>
+          )}
+          {tabs.shown === "data" && (
+            <>
+              {saved && <div className={styles.dataLine}>{saved}</div>}
+              {savedRows && <div className={styles.dataRows}>{savedRows}</div>}
+              {!saved && !savedRows && nothing(trace?.lines ? (savedNote ?? tx("nothing changed")) : unseen)}
+              {notices}
+            </>
+          )}
+          {tabs.shown === "sql" && (
+            <>
+              {count > 0 ? (
+                <>
+                  <div className={styles.dataLine}>
+                    {tx`${count === 1 ? tx("1 query") : tx`${count} queries`}, ${formatMs(ms)}`}
+                  </div>
+                  <SqlList queries={trace!.queries} entry={entry} place={place} />
+                </>
+              ) : (
+                nothing(trace?.lines ? tx("It asked the database nothing.") : unseen)
+              )}
+              {notices}
+            </>
+          )}
+          {tabs.shown === "log" && (
+            <>
+              {log.length ? (
+                <div className={styles.dataRows}>
+                  {log.map((l, i) => (
+                    // oxlint-disable-next-line react/no-array-index-key -- log lines repeat; position is the identity
+                    <div key={i} className={styles.logLine}>
+                      {l.time && <span className={styles.logTime}>{l.time}</span>}
+                      <span className={styles.logText}>{l.text}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                nothing(trace?.lines ? tx("It logged nothing.") : unseen)
+              )}
+              {notices}
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
   if (wide)
     return (
       <div className={styles.wide}>

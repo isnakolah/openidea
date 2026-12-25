@@ -1,0 +1,404 @@
+.brief {
+  container: brief / inline-size;
+  margin-top: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border-content);
+  border-radius: var(--radius-popup);
+}
+.brief[data-waits] {
+  border-color: var(--border-feedback-warning);
+}
+.settled {
+  margin-top: 6px;
+}
+:is(.brief, .settled):focus {
+  outline: none;
+}
+:is(.brief, .settled):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.brief > header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: 0 10px;
+}
+.brief h2 {
+  margin: 0;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+.about {
+  min-width: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.brief > header > .about {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rows,
+.questions,
+.evidence,
+.steps,
+.kept {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.row,
+.question,
+.landing,
+.brief > .kept,
+.trouble,
+.brief > footer {
+  border-top: 1px solid var(--border-content);
+}
+
+/* One repository. The whole line opens it; its buttons lie above that. */
+.line {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 30px;
+  padding: 0 10px;
+}
+.line:has(.toggle):hover {
+  background: var(--bg-hover);
+}
+.line > svg,
+.line > button,
+.quiet,
+.chevron {
+  flex: none;
+}
+.mark {
+  --icon-color: var(--fg-muted);
+}
+.row[data-verdict="changes"] .mark {
+  --icon-color: var(--info);
+}
+.row[data-verdict="reuse"] .mark {
+  --icon-color: var(--success);
+}
+.row[data-waits] .mark {
+  --icon-color: var(--warning);
+}
+.verdict {
+  flex: none;
+  width: 108px;
+  overflow: hidden;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row[data-waits] .verdict {
+  color: var(--warning);
+}
+.what {
+  flex: 1;
+  min-width: 0;
+}
+.line > .what {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row[data-open] .what {
+  padding: 5px 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.row[data-verdict="notAffected"] .what {
+  color: var(--fg-secondary);
+}
+.toggle {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg-strong);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.toggle::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+.toggle:focus-visible {
+  outline: none;
+}
+.toggle:focus-visible::after {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.what > b {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.line > button,
+.quiet {
+  position: relative;
+  z-index: 1;
+}
+.quiet {
+  display: inline-flex;
+  opacity: 0;
+}
+.line:is(:hover, :focus-within) .quiet {
+  opacity: 1;
+}
+@media (hover: none) {
+  .quiet {
+    opacity: 1;
+  }
+}
+.chevron {
+  display: inline-flex;
+  width: 12px;
+  color: var(--fg-muted);
+}
+
+.evidence {
+  padding: 0 10px 6px 32px;
+}
+/* The sub-task as Jira will show it. */
+.subTask {
+  padding: var(--space-0-5) 10px var(--space-2) 32px;
+  overflow-wrap: anywhere;
+}
+.subTask > b {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.evidence > li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1-5);
+  min-height: 22px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.evidence > li > svg {
+  flex: none;
+  align-self: center;
+  color: var(--fg-muted);
+}
+.evidence > li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.at {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 60%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.at:is(button) {
+  color: var(--link);
+  cursor: pointer;
+}
+.at:is(button):hover {
+  text-decoration: underline;
+}
+:is(.at, .link):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+/* What is asked, and how the parts land */
+.question,
+.landing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-height: 34px;
+  padding: 4px 10px;
+}
+.question > svg {
+  --icon-color: var(--success);
+  flex: none;
+}
+.question[data-waits] > svg {
+  --icon-color: var(--warning);
+}
+.question > span {
+  flex: 1 1 200px;
+  min-width: 0;
+  color: var(--fg-strong);
+  text-wrap: pretty;
+}
+.options,
+.answer {
+  --h-field: 24px;
+  flex: 0 1 auto;
+  font-size: var(--fs-small);
+}
+.answer {
+  flex-basis: 240px;
+}
+.landing > label {
+  color: var(--fg-secondary);
+}
+.way {
+  --h-field: 24px;
+  flex: none;
+}
+.steps,
+.steps > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.step {
+  min-width: 0;
+  padding: 1px 6px;
+  border-radius: var(--radius-small);
+  background: var(--bg-hover);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+.note {
+  min-width: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-wrap: pretty;
+}
+.trouble {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 7px 10px;
+}
+.trouble > svg {
+  flex: none;
+  margin-top: 2px;
+}
+.trouble > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.brief > footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-height: 44px;
+  padding: 6px 10px;
+  box-sizing: border-box;
+}
+.go[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* A brief nobody has to answer */
+.placed,
+.failed {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+}
+.placed > span:not([role]) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.placed:not(.settled .placed) {
+  margin-top: 6px;
+}
+.failed {
+  flex-wrap: wrap;
+  min-height: 40px;
+  padding: 4px 10px;
+}
+.failed > .what {
+  flex-basis: 220px;
+  overflow-wrap: anywhere;
+}
+.link {
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+.link:hover {
+  text-decoration: underline;
+}
+.why > p {
+  margin: 0 0 4px 26px;
+  color: var(--fg-secondary);
+}
+.why > .evidence {
+  padding-left: 26px;
+}
+.kept > li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 26px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.brief > .kept {
+  padding: 2px 10px;
+}
+.settled > .kept {
+  padding-left: 3px;
+}
+.kept > li > svg {
+  flex: none;
+  color: var(--fg-muted);
+}
+.kept > li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@container brief (max-width: 560px) {
+  .line {
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding-block: 4px;
+  }
+  .verdict {
+    flex: 1;
+    width: auto;
+  }
+  .line > .what {
+    flex: 1 0 100%;
+    order: 1;
+    padding: 2px 0 2px 22px;
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}

@@ -5,7 +5,6 @@ import { tx as txNow, useTx } from "@/platform/i18n";
 import type { FactorySnapshot } from "@/platform/ipc";
 import { Button, Icon, IconButton, tooltipAttrs } from "@/ui";
 import { Fold } from "@/ui/motion";
-import { usePaneShown } from "@/workbench/contributions";
 import { isEarlier } from "../../board/model";
 import { factoryClient } from "../../client";
 import { useNow, when } from "../../shared/format";
@@ -18,8 +17,6 @@ import { UndoStart } from "./UndoStart";
 import styles from "./page.module.css";
 
 const HOUR = 3_600_000;
-/** So long after the start the strip still takes the focus the Start button had. */
-const JUST = 10_000;
 
 const keyOf = (project: string) => `openidea.factory.start.dismissed.${project}`;
 /** The start of each project that was put away. */
@@ -66,12 +63,9 @@ function Strip({ factory, startedMs }: { factory: FactorySnapshot; startedMs: nu
   const setup = useSetup((s) => s.setup);
   const foundShown = useSetup((s) => s.foundShown);
   const away = useDismissed((s) => s[project]) ?? dismissed(project);
-  const paneShown = usePaneShown();
   const [asking, setAsking] = useState(false);
   const [whyNot, setWhyNot] = useState<string | null>(null);
   const root = useRef<HTMLElement>(null);
-  const found = useRef<HTMLButtonElement>(null);
-  const undo = useRef<HTMLButtonElement>(null);
 
   const shown = away !== startedMs && !hasFinished(factory);
   const possible = !!factory.startCanBeUndone && factory.host.connected;
@@ -90,11 +84,6 @@ function Strip({ factory, startedMs }: { factory: FactorySnapshot; startedMs: nu
       left = true;
     };
   }, [possible, shown, factory.revision]);
-  useEffect(() => {
-    if (!shown || !paneShown || document.activeElement !== document.body || now - startedMs > JUST) return;
-    (found.current ?? undo.current)?.focus({ preventScroll: true });
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- only right after the start
-  }, []);
 
   const reason = possible
     ? undefined
@@ -117,7 +106,6 @@ function Strip({ factory, startedMs }: { factory: FactorySnapshot; startedMs: nu
           </span>
           {accepted && (
             <Button
-              ref={found}
               variant="ghost"
               aria-expanded={foundShown}
               onClick={() => useSetup.setState({ foundShown: !foundShown })}
@@ -127,7 +115,6 @@ function Strip({ factory, startedMs }: { factory: FactorySnapshot; startedMs: nu
             </Button>
           )}
           <Button
-            ref={undo}
             variant="ghost"
             aria-haspopup="dialog"
             // Not `disabled`: the keyboard reaches the reason too.

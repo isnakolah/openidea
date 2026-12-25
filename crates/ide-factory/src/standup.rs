@@ -109,7 +109,7 @@ pub(crate) fn planned(state: &State) -> Vec<&TaskRecord> {
     let mut planned: Vec<&TaskRecord> = state
         .tasks
         .values()
-        .filter(|t| t.card.state == TaskState::Planned && !t.is_aside() && !t.is_mirror())
+        .filter(|t| t.card.state == TaskState::Planned && !t.is_aside() && !t.is_mirror() && t.parts.is_empty())
         .collect();
     planned.sort_by_key(|t| (!t.card.next, t.card.order, t.card.id));
     planned
@@ -163,6 +163,10 @@ fn place(state: &State, task: &TaskRecord, since: f64, held: &[u32]) -> Option<(
     if task.is_aside() || task.is_mirror() {
         return None;
     }
+    // Its parts say how far it is.
+    if !task.parts.is_empty() && question(state, card.id).is_none() {
+        return None;
+    }
     Some(match card.state {
         TaskState::Done => {
             task.ended_ms().filter(|d| *d > since)?;
@@ -177,7 +181,8 @@ fn place(state: &State, task: &TaskRecord, since: f64, held: &[u32]) -> Option<(
         TaskState::NeedsYou => (S::Held, P::Question),
         TaskState::Planned if question(state, card.id).is_some() => (S::Held, P::Question),
         TaskState::Planned => {
-            let full = in_state(state, TaskState::Building) >= state.limits.builders as usize;
+            let full = in_state(state, TaskState::Building) >= state.limits.builders as usize
+                || !crate::engine::room_for(state, task);
             let how = match card.hold.as_ref().map(|h| h.reason) {
                 None if card.next => P::Ready,
                 None => P::Planned,
@@ -633,19 +638,31 @@ fn section_id(id: StandupSectionId) -> &'static str {
     }
 }
 
+/// A state by the name it has on the board and in the standup the person reads.
+fn state_name(state: TaskState) -> &'static str {
+    match state {
+        TaskState::Planned => "planned",
+        TaskState::Building => "building",
+        TaskState::Testing => "testing",
+        TaskState::Review => "in review",
+        TaskState::NeedsYou => "needs the person",
+        TaskState::Done => "done",
+    }
+}
+
 fn where_it_is(item: &StandupItem) -> String {
     use StandupPlace as P;
+    let state = state_name(item.state);
     match item.place {
         P::Released => format!("released as Version {}", item.version.unwrap_or_default()),
         P::Answered => "answered".into(),
         P::Finished => "finished".into(),
-        P::Review => "in review".into(),
-        P::ChangesAsked => "in review, changes asked".into(),
-        P::Testing => "being tested".into(),
-        P::Building => "being built".into(),
-        P::Question => "waits for the person".into(),
-        P::SentBack => format!("sent back {}", digits(item.returns as usize, "time", "times")),
-        P::Stopped => "stopped".into(),
+        P::Review | P::Testing | P::Building => state.into(),
+        P::ChangesAsked => format!("{state}, changes asked"),
+        P::Question => state_name(TaskState::NeedsYou).into(),
+        P::SentBack if item.returns <= 1 => format!("{state}, sent back once"),
+        P::SentBack => format!("{state}, sent back {} times", item.returns),
+        P::Stopped => "stuck".into(),
         P::NoBuilder => "waits for a free Builder".into(),
         P::After => {
             let after: Vec<String> = item.after.iter().map(|id| format!("#{id}")).collect();
@@ -726,7 +743,8 @@ pub fn brief(state: &State, messages: &[&str], now: f64) -> Option<String> {
     }
     out.push_str(
         "In the standup task numbers, tickets and pull requests may be named. The title says what the task does for \
-         somebody who uses the product, never how it is built; the text says what happened and why it is where it is.",
+         somebody who uses the product, never how it is built; the text says what happened and why it is where it is. \
+         Name a state as the brackets above do: the person reads the same names on the board.",
     );
     Some(out)
 }
@@ -799,6 +817,7 @@ mod tests {
             required: None,
             build: None,
             build_url: None,
+            repository: None,
         }
     }
 
@@ -821,6 +840,7 @@ mod tests {
             answer: None,
             answered_ms: None,
             revision: 1,
+            repository: None,
         }
     }
 
@@ -888,6 +908,8 @@ mod tests {
                 (5, StandupPlace::ChangesAsked)
             ]
         );
+        let named = [4, 5, 6, 7].map(|id| where_it_is(&get(&sections, id)));
+        assert_eq!(named, ["building", "building, changes asked", "in review", "testing"]);
         assert_eq!(get(&sections, 4).worktree.as_deref(), Some("task-4"));
         let small = get(&sections, 5);
         assert_eq!(
@@ -917,6 +939,9 @@ mod tests {
             section(&sections, StandupSectionId::Held),
             [(10, StandupPlace::Question), (8, StandupPlace::SentBack), (9, StandupPlace::Stopped)]
         );
+        let named = [8, 9, 10].map(|id| where_it_is(&get(&sections, id)));
+        assert_eq!(named, ["building, sent back once", "stuck", "needs the person"]);
+        assert_eq!(where_it_is(&StandupItem { returns: 2, ..get(&sections, 8) }), "building, sent back 2 times");
         let deposits = get(&sections, 10);
         assert_eq!(deposits.decision.as_deref(), Some("d1"));
         assert!(deposits.detail.unwrap().ends_with("A deposit is held when the table is booked."));

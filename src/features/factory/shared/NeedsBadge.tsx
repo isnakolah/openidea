@@ -13,11 +13,13 @@ import { ErrorBoundary } from "@/workbench/ErrorBoundary";
 import { sayAnswered } from "../board/answered";
 import { holdsNothing, isFixed } from "../board/model";
 import { setDraft, useFactory } from "../store";
+import { isFirstWork } from "../task/firstWork/model";
+import { showFirstWork } from "../task/firstWork/open";
 import { answerDecision, inOrder, wantsWords } from "./decide";
 import { duration, useNow } from "./format";
 import { ProofTag } from "./Message";
 import styles from "./NeedsBadge.module.css";
-import { titleBeside, withNames } from "./names";
+import { plainNames, titleBeside } from "./names";
 import { useSendKey } from "./sendKey";
 import { LinkedText, TaskRef } from "./ui";
 import { useGrow } from "./useGrow";
@@ -33,6 +35,9 @@ const LABELS: Record<DecisionKind, string> = {
   choice: "Needs your decision",
   stuck: "Needs your decision",
   ticket: "Needs your decision",
+  firstWork: "Needs your go-ahead",
+  brief: "Needs your go-ahead",
+  wrongRepository: "Needs your decision",
 };
 
 interface Asked {
@@ -102,7 +107,7 @@ export function NeedsBadge({ decision, variant = "card" }: NeedsBadgeProps) {
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") e.stopPropagation();
       }}
-      {...tooltipAttrs(withNames(inOneVoice(decision.question)), undefined, true)}
+      {...tooltipAttrs(plainNames(inOneVoice(decision.question)), undefined, true)}
     >
       <Icon name="bell" size={icon ? 14 : 12} />
       {!icon && <span>{label}</span>}
@@ -159,6 +164,8 @@ function Question({ decision: asked, anchor }: Asked) {
     const outcome = await answerDecision(decision, option.id, note);
     setBusy(false);
     if (outcome === "failed") return;
+    // The page it leads to has the question.
+    if (outcome === "opened") return close();
     if (outcome === "stale" && inRecord(useFactory.getState(), asked)?.state === "waiting") {
       unwrite();
       setChanged(true);
@@ -187,7 +194,7 @@ function Question({ decision: asked, anchor }: Asked) {
       : null;
   const options = inOrder(decision.options);
   const words = options.find((o) => o.id === writing);
-  const question = withNames(inOneVoice(decision.question));
+  const question = plainNames(inOneVoice(decision.question));
   return (
     <Popup
       open
@@ -275,7 +282,21 @@ function Question({ decision: asked, anchor }: Asked) {
         </Button>
       )}
       {off && <p role="status">{off}</p>}
-      {words ? (
+      {isFirstWork(decision) && task !== null ? (
+        <div className={styles.answers}>
+          <Button
+            size="small"
+            variant="primary"
+            title="Its folder, commands and team are on the page of the task"
+            onClick={() => {
+              close();
+              void showFirstWork(task);
+            }}
+          >
+            Open
+          </Button>
+        </div>
+      ) : words ? (
         <Words
           key={words.id}
           decision={decision}
@@ -291,11 +312,11 @@ function Question({ decision: asked, anchor }: Asked) {
               key={o.id}
               size="small"
               variant={i === 0 ? "primary" : "secondary"}
-              title={o.detail || undefined}
+              title={o.detail ? plainNames(o.detail) : undefined}
               disabled={busy || off !== null}
               onClick={() => (wantsWords(o) ? setWriting(o.id) : void choose(o, null))}
             >
-              {withNames(o.label)}
+              {plainNames(o.label)}
             </Button>
           ))}
         </div>
@@ -364,7 +385,7 @@ function Words({ decision, option, busy, onSend, onCancel }: WordsProps) {
       )}
       <div className={styles.answers}>
         <Button type="submit" size="small" variant="primary" disabled={busy}>
-          {withNames(option.label)}
+          {plainNames(option.label)}
         </Button>
         <Button size="small" variant="ghost" onClick={onCancel}>
           Cancel

@@ -2,8 +2,9 @@
 //! is kept somewhere else.
 
 use super::super::git::{self, Entry};
-use super::snapshot::{OnDisk, on_disk};
+use super::snapshot::{self, OnDisk, Place, on_disk};
 use ide_core::{IdeError, IdeResult};
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 const RUNS: &str = "100755";
@@ -114,6 +115,73 @@ pub(super) fn remove(top: &Path, path: &str) -> IdeResult<()> {
 
 fn index_of(top: &Path) -> IdeResult<PathBuf> {
     Ok(top.join(git::text(top, &["rev-parse", "--git-path", "index"])?))
+}
+
+/// Moves of the branch that are looked back at to know a version that was committed once.
+const LOOK_BACK: &str = "20";
+
+/// What became of the versions the index had for itself.
+#[derive(Debug, Default)]
+pub(super) struct Followed {
+    /// Of files the task did not commit: still staged.
+    pub stays: BTreeSet<String>,
+    /// Of files that were committed as they are on the disk: kept on a hidden ref.
+    pub saved: BTreeSet<String>,
+}
+
+/// Whether one of `commits` has exactly this at `path`.
+fn is_in_one<'a>(top: &Path, commits: impl Iterator<Item = &'a str>, path: &str, entry: &Entry) -> IdeResult<bool> {
+    for commit in commits {
+        let there = snapshot::entry_at(top, commit, path)?;
+        if there == *entry || !there.is_there() && !entry.is_there() {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// Brings the index to `new`, where the branch is now. Only what the commits are about follows, and
+/// what was behind already; anything else that is staged stays so.
+pub(super) fn follow(place: &Place, task: u32, new: &str) -> IdeResult<Followed> {
+    let top = &place.top;
+    if !index_of(top)?.exists() {
+        return git::text(top, &["reset", "-q"]).map(|_| Followed::default());
+    }
+    let mut followed = Followed::default();
+    let (mut back, mut own) = (BTreeMap::new(), BTreeMap::new());
+    let staged = git::differences(top, &["--cached", "--no-renames", new, "--"], None)?;
+    if !staged.is_empty() {
+        let committed = git::differences(top, &["--no-renames", &place.base, new, "--"], None)?;
+        let committed: BTreeSet<String> = committed.into_iter().map(|d| d.path).collect();
+        let log = git::run(top, &["log", "-g", "-n", LOOK_BACK, "--format=%H", "HEAD"])?.stdout;
+        let earlier: BTreeSet<&str> = log.lines().chain([place.head.as_str(), &place.base]).collect();
+        let copies = snapshot::copies(top, &place.work, task)?;
+        for d in staged {
+            if !is_in_one(top, earlier.iter().copied(), &d.path, &d.new)? {
+                if !committed.contains(&d.path) {
+                    followed.stays.insert(d.path);
+                    continue;
+                }
+                if d.new.is_there() && !is_in_one(top, copies.iter().map(String::as_str), &d.path, &d.new)? {
+                    own.insert(d.path.clone(), d.new);
+                }
+            }
+            back.insert(d.path, d.old);
+        }
+    }
+    let (kept, not_kept) = snapshot::keep_staged(place, task, new, own)?;
+    for path in not_kept {
+        // It can't be kept anywhere else, so it stays where it is.
+        back.remove(&path);
+        followed.stays.insert(path);
+    }
+    followed.saved = kept;
+    if !back.is_empty() {
+        snapshot::set_entries(top, None, &back)?;
+    }
+    // Says that files differ when they do, which is no error.
+    let _ = git::run(top, &["update-index", "-q", "--refresh"])?;
+    Ok(followed)
 }
 
 /// The checkout's index as it is, for [`put_index`].

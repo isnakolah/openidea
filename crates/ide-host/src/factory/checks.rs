@@ -3,9 +3,10 @@
 
 use ide_core::sandbox::Sandbox;
 use ide_core::{CancellationToken, IdeError, IdeResult};
+use ide_factory::secrets::{self, Hidden};
 use ide_factory::{FailingTest, ProofKind};
 use serde::{Deserialize, Serialize};
-use std::io::{Read, Write};
+use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
@@ -15,6 +16,8 @@ pub const TIMEOUT: Duration = Duration::from_secs(20 * 60);
 /// Output kept of one run: its start and its end.
 const KEPT_OUTPUT: usize = 2 << 20;
 const RUNS: &str = "runs.jsonl";
+/// Two runs can end at once, and each looks at how the file ends before it writes.
+static RECORDING: Mutex<()> = Mutex::new(());
 
 /// One recorded run, tied to the exact commit it ran on.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -67,22 +70,29 @@ impl Ran {
         }
     }
 
-    /// The last lines, for a message.
+    /// The last lines, for a message, with the secrets in them hidden. What tells a secret may stand
+    /// above them, so the whole output is masked.
     pub fn tail(&self, lines: usize) -> String {
-        let all: Vec<&str> = self.output.trim_end().lines().collect();
+        let output = clean(&self.output);
+        let all: Vec<&str> = output.trim_end().lines().collect();
         all[all.len().saturating_sub(lines)..].join("\n")
     }
 
-    /// The proof as a file anyone can read.
+    /// The proof as a file anyone can read: its secrets are hidden. `output` stays as it was.
     pub fn log(&self, command: &str, commit: &str) -> Vec<u8> {
         format!(
-            "Command: {command}\nCommit: {commit}\nResult: {}\nTime: {:.1} s\n\n{}",
+            "Command: {}\nCommit: {commit}\nResult: {}\nTime: {:.1} s\n\n{}",
+            clean(command),
             self.how(),
             self.duration.as_secs_f64(),
-            self.output
+            clean(&self.output)
         )
         .into_bytes()
     }
+}
+
+fn clean(text: &str) -> String {
+    secrets::mask_output(text, &Hidden::default()).text
 }
 
 /// Runs `line` in `dir` and waits for it. Its whole process tree ends with it, and can't write
@@ -259,8 +269,19 @@ impl Kept {
 
 /// Remembers a run so that a result can be tied to it later.
 pub fn record(data: &Path, run: &Run) -> IdeResult<()> {
-    let mut file = std::fs::OpenOptions::new().create(true).append(true).open(data.join(RUNS))?;
-    let mut line = serde_json::to_vec(run).map_err(|e| IdeError::internal(e.to_string()))?;
+    let _one = RECORDING.lock().unwrap_or_else(|e| e.into_inner());
+    let mut file = std::fs::OpenOptions::new().create(true).read(true).append(true).open(data.join(RUNS))?;
+    let mut line = Vec::new();
+    if file.metadata()?.len() > 0 {
+        let mut last = [0];
+        file.seek(SeekFrom::End(-1))?;
+        file.read_exact(&mut last)?;
+        if last != *b"\n" {
+            // A line cut off by a crash stays a line of its own.
+            line.push(b'\n');
+        }
+    }
+    serde_json::to_writer(&mut line, run).map_err(|e| IdeError::internal(e.to_string()))?;
     line.push(b'\n');
     file.write_all(&line)?;
     file.sync_data()?;
@@ -269,12 +290,13 @@ pub fn record(data: &Path, run: &Run) -> IdeResult<()> {
 
 /// The recorded runs of a task, oldest first. A line cut off by a crash is no run.
 pub fn runs(data: &Path, task: u32) -> IdeResult<Vec<Run>> {
-    let text = match std::fs::read_to_string(data.join(RUNS)) {
-        Ok(text) => text,
+    let bytes = match std::fs::read(data.join(RUNS)) {
+        Ok(bytes) => bytes,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(e) => return Err(e.into()),
     };
-    Ok(text.lines().filter_map(|l| serde_json::from_str::<Run>(l).ok()).filter(|r| r.task == task).collect())
+    let lines = bytes.split(|b| *b == b'\n');
+    Ok(lines.filter_map(|l| serde_json::from_slice::<Run>(l).ok()).filter(|r| r.task == task).collect())
 }
 
 /// Whether a run says nothing about the work: the program was not there, could not be started or
@@ -803,6 +825,19 @@ mod tests {
         assert_eq!(counts("Passed: 3"), None);
     }
 
+    #[test]
+    fn what_is_kept_of_a_run_holds_no_secret() {
+        // In two pieces, so that nothing takes this file for one that holds a secret.
+        let token = ["ghp_", "4Kd9Xz2Lq7Rm5Tn8Vb3W"].concat();
+        let output = format!("fetching with {token}\n12 passed; 0 failed\nagain {token}\n");
+        let ran = Ran { code: Some(0), output: output.clone(), duration: Duration::from_secs(1), timed_out: false };
+        let log = String::from_utf8(ran.log(&format!("fetch --token {token}"), "abc123")).unwrap();
+        assert!(!log.contains(&token[..8]) && !ran.tail(1).contains(&token[..8]), "{log}");
+        assert!(log.contains("Commit: abc123") && log.contains("12 passed; 0 failed"));
+        assert_eq!(log.lines().count(), 5 + output.lines().count());
+        assert_eq!(ran.output, output, "the counts are read from the output as it was");
+    }
+
     #[cfg(unix)]
     #[test]
     fn a_check_can_fetch_and_not_push() {
@@ -1107,6 +1142,35 @@ test result: FAILED. 1 passed; 3 failed; 0 ignored
             .unwrap();
         assert_eq!(runs(dir.path(), 4).unwrap(), [one]);
         assert!(runs(dir.path(), 5).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_line_cut_off_inside_a_letter_hides_no_other_run() {
+        let dir = tempfile::tempdir().unwrap();
+        let run = |digest: &str| Run {
+            digest: digest.into(),
+            task: 4,
+            candidate: "A".into(),
+            commit: "c".into(),
+            by: "Tester-1".into(),
+            checks: vec!["1".into()],
+            kind: ProofKind::Log,
+            title: "t".into(),
+            command: None,
+            passed: None,
+            at_ms: 1.0,
+            duration_ms: 1.0,
+            bytes: 1.0,
+            tree: String::new(),
+            coverage: None,
+        };
+        record(dir.path(), &run("before")).unwrap();
+        let mut file = std::fs::OpenOptions::new().append(true).open(dir.path().join(RUNS)).unwrap();
+        // The first of the two bytes of an "é".
+        file.write_all(b"{\"digest\":\"d\",\"title\":\"caf\xc3").unwrap();
+        drop(file);
+        record(dir.path(), &run("after")).unwrap();
+        assert_eq!(runs(dir.path(), 4).unwrap(), [run("before"), run("after")]);
     }
 
     #[test]

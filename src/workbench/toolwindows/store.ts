@@ -699,6 +699,23 @@ function reconcileMaximizedWindows(
   return next;
 }
 
+const MIN_SIZE: Record<ToolWindowAnchor, number> = { left: 140, right: 160, bottom: 90 };
+
+/** The least a side is resized to while windows `ids` show there. */
+export function minSizeOf(anchor: ToolWindowAnchor, ids: readonly string[]): number {
+  if (anchor === "bottom") return MIN_SIZE.bottom;
+  const { toolWindows } = useContributions.getState();
+  return Math.max(MIN_SIZE[anchor], ...ids.map((id) => toolWindows.get(id)?.minWidth ?? 0));
+}
+
+/** The size a side is drawn with: the stored one, unless a window shown there needs more. */
+export function sizeOfSide(anchor: ToolWindowAnchor, visible: SlotRecord, stored: number): number {
+  const ids = windowsOn(anchor, visible);
+  const { toolWindows } = useContributions.getState();
+  const needs = anchor !== "bottom" && ids.some((id) => toolWindows.get(id)?.minWidth);
+  return needs ? Math.max(stored, minSizeOf(anchor, ids)) : stored;
+}
+
 /** A side still at its default size grows to what a window shown there asks for. */
 function withWantedSizes(patch: Partial<ToolWindowLayoutState>): Partial<ToolWindowLayoutState> {
   const s = useToolWindowLayout.getState();
@@ -1066,7 +1083,7 @@ function firstStripeWindowOn(anchor: ToolWindowAnchor): string | null {
 
 export function setToolWindowSize(anchor: ToolWindowAnchor, px: number) {
   const s = useToolWindowLayout.getState();
-  const v = Math.round(px);
+  const v = sizeOfSide(anchor, s.visible, Math.round(px));
   if (s.maximized === anchor || v < 80 || s.sizes[anchor] === v) return;
   const shown = windowsOn(anchor, s.visible);
   const windowSizes = rememberEachSize()
@@ -1108,7 +1125,7 @@ export function resizeToolWindow(id: string, dir: ResizeDirection) {
   const delta = resizeDelta(anchor, dir);
   if (!delta) return;
   const room = (anchor === "bottom" ? window.innerHeight : window.innerWidth) - 160;
-  setToolWindowSize(anchor, Math.min(room, s.sizes[anchor] + delta));
+  setToolWindowSize(anchor, Math.min(room, sizeOfSide(anchor, s.visible, s.sizes[anchor]) + delta));
 }
 
 /** Share of `anchor`'s side given to its primary area when both areas show. */

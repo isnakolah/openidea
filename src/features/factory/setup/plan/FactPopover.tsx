@@ -6,7 +6,8 @@ import { t, tx, useTx } from "@/platform/i18n";
 import type { FollowedFile, Setup, SetupCommand, SetupFacts, TriedCommand } from "@/platform/ipc";
 import { notifications } from "@/workbench/contributions";
 import { worded } from "../../shared/hostWords";
-import { listed, seconds, useProjectName } from "../page/names";
+import { branchesSaid, finishOf, leftFolders } from "../page/factList";
+import { either, listed, seconds, useProjectName } from "../page/names";
 import { addsSite, isUnaccepted, startSetup, teamCards, type FactId } from "../store";
 import { askFirst, change, sentence, takeOff, tell, tryOut } from "./corrections";
 import { PlanPopover, type PlanAct, type PlanRow } from "./PlanPopover";
@@ -355,7 +356,7 @@ function Tickets({ setup, anchor, onClose }: FactProps) {
         ]
       : []),
   ]);
-  const names = listed(counts.map((c) => c.tracker));
+  const names = either(counts.map((c) => c.tracker));
   return (
     <PlanPopover
       title={tx("Tickets")}
@@ -391,17 +392,16 @@ const readAgain = async ({ idea, kind, reading }: Setup) => {
 function LeftAlone({ setup, anchor, onClose }: FactProps) {
   const tx = useTx();
   const project = useProjectName();
-  const { left = [], oldBranches = 0 } = setup.facts ?? {};
+  const { oldBranches = 0 } = setup.facts ?? {};
   const { uncontained } = setup.host;
-  const rows: PlanRow[] = left.map(({ path, uncommitted, here }) => ({
+  const { delegation } = setup;
+  const rows: PlanRow[] = leftFolders(setup, project).map(({ path, uncommitted, here }) => ({
     id: path,
     icon: "folder",
     text: path,
     code: true,
     meta: uncommitted ? t("factory.found.uncommitted", { count: uncommitted }) : here ? tx("this folder") : null,
   }));
-  if (!left.some((f) => f.here))
-    rows.unshift({ id: "here", icon: "folder", text: project, code: true, meta: tx("this folder") });
   if (oldBranches)
     rows.push({
       id: "branches",
@@ -418,15 +418,16 @@ function LeftAlone({ setup, anchor, onClose }: FactProps) {
     <PlanPopover
       title={tx("Left alone")}
       anchor={anchor}
-      say={
+      say={[
+        // Merging moves the files of a folder that is on the branch.
+        finishOf(delegation) === "pullRequest"
+          ? tx("The team works in copies of its own and never writes in these folders.")
+          : tx`The team works in copies of its own. A folder on ${delegation.branch} gets finished work, and nothing else.`,
+        branchesSaid(delegation),
         addsSite(setup)
-          ? tx(
-              "The team works in copies of its own and never writes in these folders. Starting adds .openidea/factory to the project, and your Jira site in .openidea/workflow.toml.",
-            )
-          : tx(
-              "The team works in copies of its own and never writes in these folders. Starting adds one folder to the project, .openidea/factory.",
-            )
-      }
+          ? tx("Starting adds .openidea/factory to the project, and your Jira site in .openidea/workflow.toml.")
+          : tx("Starting adds one folder to the project, .openidea/factory."),
+      ].join(" ")}
       rows={rows}
       onClose={onClose}
     />

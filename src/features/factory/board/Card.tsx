@@ -1,25 +1,39 @@
 import clsx from "clsx";
 import { memo, useId, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
+import { executeAction } from "@/platform/actions";
 import { t, useTx, type tx as TxFn } from "@/platform/i18n";
-import type { CardUpdate, Decision, Member, PullRequest, ReviewCard, TaskCard, TaskSize } from "@/platform/ipc";
+import type {
+  CardUpdate,
+  Decision,
+  FactorySnapshot,
+  Member,
+  PullRequest,
+  ReviewCard,
+  TaskCard,
+  TaskSize,
+} from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
-import { Button, Icon, IconButton, tooltipAttrs, type IconName } from "@/ui";
+import { Button, Icon, IconButton, RepositoryName, tooltipAttrs, type IconName } from "@/ui";
 import { CountText, mo } from "@/ui/motion";
+import { isFollowable } from "../follow/rows";
 import { age, clockOrDay, duration, when } from "../shared/format";
+import { FollowButton } from "../shared/FollowButton";
 import { worded } from "../shared/hostWords";
 import { NeedsBadge } from "../shared/NeedsBadge";
-import { nameOf, titleBeside, withNames } from "../shared/names";
+import { nameOf, plainNames, titleBeside } from "../shared/names";
 import { closedOnWord } from "../shared/onWord";
+import { isElsewhere, repositoryName } from "../shared/repository";
 import { RoleFace } from "../shared/RoleFace";
 import { JiraStatus, TaskStatus } from "../shared/TaskStatus";
 import { calledIn } from "../shared/mentions";
 import type { CardMark } from "../setup/plan/foundCard";
 import { ticketOf } from "../shared/ticketSummary";
 import { aboutWork, nameOfWork, workInShort, workOn } from "../shared/ticketWork";
-import { CodeText } from "../shared/ui";
+import { CodeText, LinkedText } from "../shared/ui";
 import { useFactory } from "../store";
+import { isPart, parentOf, partsOf, placeName, subTaskOf } from "../task/parts/model";
 import { openComments } from "./menu";
-import { columnOf, commentCount, isHeld, isOutside, type Holder } from "./model";
+import { buildersBusy, columnOf, commentCount, isHeld, isOutside, waitsBehind, type Holder } from "./model";
 import styles from "./card.module.css";
 
 type Tx = typeof TxFn;
@@ -75,6 +89,20 @@ export const Card = memo(function Card(props: CardProps) {
   const asks = !outside && (!!ask || card.state === "needsYou");
   const failed = !done && card.checksFailed > 0;
   const running = !done && !outside && card.state !== "planned";
+  const isStill = !!still && !asks && !outside && !review && !done;
+  const busy = useFactory((s) => (card.next && card.state === "planned" && s.factory ? busyLine(s.factory) : ""));
+  // Where a task landed is on its page.
+  const where = useFactory((s) =>
+    done || !s.factory ? null : isPart(card) ? placeName(card, s.factory) : repositoryName(card, s.factory),
+  );
+  const parent = useFactory((s) => (s.factory ? parentOf(card, s.factory) : null));
+  // One line says where it is and what it is a part of. A ticket of Jira's says it beside its status.
+  const placed = where !== null || (!done && !mirror && parent !== null);
+  const behind = useFactory((s) => (s.factory ? waitsBehind(card, s.factory).join(", ") : ""));
+  // Why Jira made no ticket for a sub-task is said nowhere else on the board.
+  const unnamed = isPart(card) && !card.ticket && card.line !== "";
+  // On the board only; before the factory starts nobody is at work.
+  const canFollow = useFactory((s) => !!onMenu && !!s.factory && isFollowable(s.factory, card));
   // What came back says why, which is more than what its Builder does about it.
   const line = (running && !failed && doing(card, who)) || card.line;
   // Of what the team does not have, how long it lies there; a change since the person looked says its own time.
@@ -84,9 +112,13 @@ export const Card = memo(function Card(props: CardProps) {
       className={clsx(styles.line, one && styles.one, failed && styles.bad)}
       {...mo(`line:${card.id}`, undefined, { value: line })}
     >
-      {done && card.version !== null
-        ? tx`Version ${card.version}`
-        : line !== card.title && line !== title && <CodeText>{line}</CodeText>}
+      {done && card.version !== null ? (
+        tx`Version ${card.version}`
+      ) : busy ? (
+        <LinkedText>{tx`Builders busy: ${busy}`}</LinkedText>
+      ) : (
+        line !== card.title && line !== title && <CodeText>{line}</CodeText>
+      )}
     </span>
   );
   return (
@@ -96,7 +128,7 @@ export const Card = memo(function Card(props: CardProps) {
         // Somebody else's work, which the team does not build: a ticket in Jira, a colleague's pull request.
         outside || (review && !asks) ? styles.mirror : asks ? styles.asks : failed ? styles.failed : undefined,
         done && styles.done,
-        still && !asks && !outside && !card.review && !done && styles.still,
+        isStill && styles.still,
       )}
       {...mo(`card:${card.id}`, "card", {
         trace: true,
@@ -118,9 +150,12 @@ export const Card = memo(function Card(props: CardProps) {
       }
     >
       <div className={styles.top}>
-        <Refs id={`${about}-ref`} card={card} member={who?.member ?? null} mark={mark} />
+        <Refs id={`${about}-ref`} card={card} member={who?.member ?? null} mark={mark} parent={done ? parent : null} />
         <span className={styles.grow} />
         {done && isKnown(card.sinceMs) && <span className={styles.when}>{clockOrDay(card.sinceMs)}</span>}
+        {canFollow && (
+          <FollowButton to={{ task: card.id }} called={title} size="small" className={styles.follow} tabIndex={-1} />
+        )}
         {onMenu && (
           <IconButton
             icon="more-horizontal"
@@ -147,17 +182,29 @@ export const Card = memo(function Card(props: CardProps) {
         {title}
       </button>
       <div id={`${about}-body`} className={clsx(styles.body, done && !update && !closedOnWord(card) && styles.short)}>
+        {placed && (
+          <span className={styles.where}>
+            {where !== null && <RepositoryName name={where} />}
+            {!mirror && parent && <ParentLink parent={parent} />}
+          </span>
+        )}
         {ask ? (
           <NeedsBadge decision={ask} variant="card" />
         ) : mirror ? (
-          <Ticket card={card} alone={!update && !done} />
+          <Ticket card={card} alone={!update && !done && !placed} parent={done ? null : parent} />
+        ) : behind && !asks && !unnamed ? (
+          <span className={styles.behind} {...tooltipAttrs(tx`Starts after ${behind}`, undefined, true)}>
+            <Icon name="hourglass" size={12} />
+            <span>{tx`Waits for ${behind}`}</span>
+          </span>
         ) : (
           <>
             {asks && <TaskStatus state="needsYou" size={12} tip={null} className={styles.waits} />}
-            {text(!!update || asks)}
+            {!(asks && placed) && text(!!update || asks || placed)}
           </>
         )}
-        {update && <Changed update={update} now={now} done={done} />}
+        {/* Two lines are all there are. */}
+        {update && !placed && <Changed update={update} now={now} done={done} />}
       </div>
       {!done && (
         <div className={styles.foot}>
@@ -188,7 +235,13 @@ export const Card = memo(function Card(props: CardProps) {
             <CardTag card={card} unsized={unsized} stuck={stuck} />
           )}
           <span className={styles.grow} />
-          {running && !stale && isKnown(card.sinceMs) && (
+          {isStill && running && (
+            <span className={clsx(styles.age, styles.paused)} {...tooltipAttrs("Paused")}>
+              <Icon name="pause" size={12} />
+              <span>{tx("Paused")}</span>
+            </span>
+          )}
+          {running && !isStill && !stale && isKnown(card.sinceMs) && (
             <span className={styles.age}>{duration(now - card.sinceMs)}</span>
           )}
           {changed !== null && !stale && (
@@ -196,12 +249,22 @@ export const Card = memo(function Card(props: CardProps) {
               {age(now - changed)}
             </span>
           )}
-          {!outside && <CheckRing card={card} about={mark?.checks} />}
+          {!outside && <Progress card={card} about={mark?.checks} />}
         </div>
       )}
     </div>
   );
 });
+
+/** More than these find no room in the two lines of a card. */
+const MOST_NAMED = 4;
+
+/** "#49, #50, #44": the tasks the next one waits for, as links; empty while a Builder is free. */
+function busyLine(factory: FactorySnapshot): string {
+  const on = buildersBusy(factory);
+  const named = on.slice(0, MOST_NAMED).map((id) => `#${id}`);
+  return named.join(", ") + (on.length > MOST_NAMED ? ` +${on.length - MOST_NAMED}` : "");
+}
 
 /** A time somebody wrote down; 0 stands for none. */
 const isKnown = (ms: number) => ms > 0;
@@ -230,9 +293,14 @@ const doing = (card: TaskCard, who: Holder | null | undefined) =>
 const faceTitle = ({ member, team = [] }: Holder, card: TaskCard) =>
   member ? [calledIn(member.name, team), card.model ?? member.model].filter(Boolean).join(" · ") : undefined;
 
-/** The worktree a task is built in, by its folder; `null` when only the host knows its name. */
-const treeOf = (card: TaskCard, member: Member | null | undefined) =>
-  (member?.task === card.id && member.worktree?.split(/[\\/]/).findLast(Boolean)) || card.ticket || null;
+/**
+ * The worktree a task is built in, by its folder, and by the one around it where that is another repository's;
+ * `null` when only the host knows its name.
+ */
+function treeOf(card: TaskCard, member: Member | null | undefined): string | null {
+  const path = (member?.task === card.id && member.worktree?.split(/[\\/]/).filter(Boolean)) || [];
+  return path.slice(isElsewhere(card) ? -2 : -1).join("/") || card.ticket || null;
+}
 
 /** "Pull request 8768 in Azure DevOps: open, waits for review". */
 function openRequest(id: number, host: string, approvals: number, rejections: number, tx: Tx): string {
@@ -269,11 +337,14 @@ function Refs({
   card,
   member,
   mark,
+  parent,
 }: {
   id: string;
   card: TaskCard;
   member: Member | null;
   mark: CardMark | undefined;
+  /** What it was a part of, where the card has no line for it. */
+  parent: TaskCard | null;
 }) {
   const tx = useTx();
   const { mirror, external, own } = card;
@@ -309,6 +380,7 @@ function Refs({
       <span id={id} className={clsx(styles.ref, own && styles.branch)} {...tooltipAttrs(refTip, undefined, true)}>
         {mark?.name ?? nameOn(card)}
       </span>
+      {parent && <ParentLink parent={parent} />}
       {mark?.branch && (
         <span
           role="img"
@@ -387,6 +459,27 @@ function Refs({
   );
 }
 
+/** The task it is a sub-task of, by the name that one has on its own card; opens it. */
+function ParentLink({ parent }: { parent: TaskCard }) {
+  // Its name and the words change with the language.
+  useTx();
+  const label = subTaskOf(parent);
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      className={clsx(styles.chip, styles.parent)}
+      data-parent={parent.id}
+      aria-label={label}
+      onClick={() => void executeAction("factory.task.open", { task: parent.id })}
+      {...tooltipAttrs(label, undefined, true)}
+    >
+      <Icon name="sub-task" size={12} />
+      <span className={styles.parentName}>{nameOf(parent)}</span>
+    </button>
+  );
+}
+
 function PullRequestLink({
   id,
   url,
@@ -423,7 +516,7 @@ function PullRequestLink({
 }
 
 /** How the ticket stands in Jira, whose it is there, and what others did on it. */
-function Ticket({ card, alone }: { card: TaskCard; alone: boolean }) {
+function Ticket({ card, alone, parent }: { card: TaskCard; alone: boolean; parent: TaskCard | null }) {
   const tx = useTx();
   const mirror = card.mirror!;
   const work = useFactory((s) => workOn(s.factory, mirror.key));
@@ -437,9 +530,12 @@ function Ticket({ card, alone }: { card: TaskCard; alone: boolean }) {
         : tx`${mirror.status} in Jira`;
   return (
     <>
-      <span className={styles.ticket} {...tooltipAttrs(whose, undefined, true)}>
-        <JiraStatus status={{ name: mirror.status, category: mirror.category }} size={12} tip={null} />
-        <span className={styles.owner}>{mirror.kind === "assigned" ? tx("yours") : mirror.assignee}</span>
+      <span className={styles.where}>
+        <span className={styles.ticket} {...tooltipAttrs(whose, undefined, true)}>
+          <JiraStatus status={{ name: mirror.status, category: mirror.category }} size={12} tip={null} />
+          <span className={styles.owner}>{mirror.kind === "assigned" ? tx("yours") : mirror.assignee}</span>
+        </span>
+        {parent && <ParentLink parent={parent} />}
       </span>
       {found && (
         <span
@@ -472,12 +568,12 @@ function Changed({ update, now, done }: { update: CardUpdate; now: number; done:
     <span
       className={styles.changed}
       data-update={update.kind}
-      {...tooltipAttrs(`${source}: ${who ? `${who}: ` : ""}${withNames(text)}`, undefined, true)}
+      {...tooltipAttrs(`${source}: ${who ? `${who}: ` : ""}${plainNames(text)}`, undefined, true)}
     >
       <Icon name={CHANGED[update.kind]} size={12} />
       <span>
         {who && <b>{who} </b>}
-        {landed ? tx("Merged, moved here by itself") : withNames(text)}
+        {landed ? tx("Merged, moved here by itself") : plainNames(text)}
       </span>
       {!landed && isKnown(update.atMs) && <span className={styles.age}>{age(now - update.atMs)}</span>}
     </span>
@@ -494,10 +590,15 @@ function CardTag({ card, unsized, stuck }: Pick<CardProps, "card" | "unsized" | 
     </span>
   );
   if (card.own) return null;
-  if (mirror) return mirror.kind === "following" ? tag(tx("Following")) : null;
+  if (mirror)
+    return mirror.kind === "following"
+      ? tag(t("factory.follow.watching"), undefined, tx("You watch it in Jira. The team leaves it alone."))
+      : null;
   if (card.review) return card.review.stage === "sent" ? tag(tx("Reviewed")) : null;
-  if (isHeld(card)) return tag(tx("Held"), styles.high, withNames(worded(hold!.text)));
+  if (isHeld(card)) return tag(tx("Held"), styles.high, plainNames(worded(hold!.text)));
   if (stuck) return tag(tx("Stuck"), styles.high);
+  // How far its sub-tasks are says the rest.
+  if (partsOf(card)) return null;
   // Its colour and its ring say already that a check failed.
   if (returns > 0) return tag(tx`Sent back ${returns}×`, styles.high, tx("It did not work yet when it was tried"));
   if (checksFailed > 0)
@@ -507,7 +608,26 @@ function CardTag({ card, unsized, stuck }: Pick<CardProps, "card" | "unsized" | 
   return card.state === "planned" && !unsized ? tag(tx(SIZES[card.size])) : null;
 }
 
-/** How far its checks are: a ring of what passed and what failed. */
+/** How far it is: its sub-tasks where it has some, else its checks. */
+function Progress({ card, about }: { card: TaskCard; about?: string }) {
+  const tx = useTx();
+  const parts = partsOf(card);
+  if (!parts) return <CheckRing card={card} about={about} />;
+  const { done, total } = parts;
+  return <Ring total={total} passed={done} label={tx`${done} of ${total} sub-tasks done`} />;
+}
+
+/** A ring of what passed and what failed. */
+function Ring({ total, passed, failed = 0, label }: { total: number; passed: number; failed?: number; label: string }) {
+  const share = (n: number) => `${Math.round((n / total) * 100)}%`;
+  return (
+    <span className={styles.checks} role="img" aria-label={label} {...tooltipAttrs(label, undefined, true)}>
+      <i style={{ "--passed": share(passed), "--answered": share(passed + failed) } as CSSProperties} />
+      <CountText value={`${passed}/${total}`} />
+    </span>
+  );
+}
+
 function CheckRing({ card, about }: { card: TaskCard; about?: string }) {
   const tx = useTx();
   const { checksTotal: total, checksPassed: passed, checksFailed: failed } = card;
@@ -521,11 +641,5 @@ function CheckRing({ card, about }: { card: TaskCard; about?: string }) {
           ? tx("1 check")
           : tx`${total} checks`
         : tx`${passed} of ${total} checks pass`);
-  const share = (n: number) => `${Math.round((n / total) * 100)}%`;
-  return (
-    <span className={styles.checks} role="img" aria-label={label} {...tooltipAttrs(label, undefined, true)}>
-      <i style={{ "--passed": share(passed), "--answered": share(passed + failed) } as CSSProperties} />
-      <CountText value={`${passed}/${total}`} />
-    </span>
-  );
+  return <Ring total={total} passed={passed} failed={failed} label={label} />;
 }

@@ -8,6 +8,7 @@ import { money } from "../../shared/format";
 import { worded } from "../../shared/hostWords";
 import { useFactory } from "../../store";
 import { change } from "../change";
+import { reopening } from "./spent";
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -74,6 +75,13 @@ async function make(): Promise<Retro | null> {
 /** Says yes or no to a proposal of a look-back. */
 export async function answerProposal(proposal: string, approve: boolean): Promise<boolean> {
   if (!(await change({ type: "answerProposal", proposal, approve }))) return false;
+  await read();
+  return true;
+}
+
+/** Takes the answer to a proposal back: it waits again. */
+export async function reopenProposal(proposal: string): Promise<boolean> {
+  if (!(await change(reopening(proposal)))) return false;
   await read();
   return true;
 }

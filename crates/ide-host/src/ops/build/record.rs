@@ -162,10 +162,11 @@ pub(crate) fn place_of(project_root: &Path, place: &Path) -> IdeResult<PathBuf> 
     }
 }
 
-/// The windows that show a checkout of the repository `root` is in.
+/// The windows that show a checkout of the repository `root` is in, or whose factory works there.
 fn sinks(host: &Host, root: &Path) -> Vec<SharedSink> {
     let id = identity(root);
-    host.projects().iter().filter(|p| !p.light && identity(&p.root) == id).map(|p| p.sink.clone()).collect()
+    let shows = |p: &Project| identity(&p.root) == id || p.factory_repositories().contains(&id);
+    host.projects().iter().filter(|p| !p.light && shows(p)).map(|p| p.sink.clone()).collect()
 }
 
 fn tell(sinks: &[SharedSink], root: &str) {
@@ -545,16 +546,20 @@ pub(super) fn cache_of(host: &Host, root: &Path) -> PathBuf {
     host.local_data_dir.join("cache").join(project_key(root)).join("build")
 }
 
-/// The marks of the project's folder, known or not, and of its worktrees that were built.
+/// The marks of the project's folder, known or not, and of what was built of its worktrees and in
+/// the other repositories its factory works in.
 pub(super) async fn marks(host: &Host, project: &Project) -> IdeResult<Vec<BuildMark>> {
     if project.light {
         return Ok(Vec::new());
     }
-    let records = Records::of(host, &project.root);
-    let present = records.clone();
-    blocking_value(move || present.forget_missing()).await?;
+    let elsewhere = project.factory_repositories();
+    let repositories = std::iter::once(&project.root).chain(&elsewhere);
+    let all: Vec<Arc<Records>> = repositories.map(|root| Records::of(host, root)).collect();
+    let present = all.clone();
+    blocking_value(move || present.iter().for_each(|records| records.forget_missing())).await?;
     let settings = Arc::new(project.settings.effective());
-    let looks = records.all().into_iter().map(|mark| {
+    let built = all.iter().flat_map(|records| records.all().into_iter().map(move |mark| (records, mark)));
+    let looks = built.map(|(records, mark)| {
         let (records, settings) = (records.clone(), settings.clone());
         let cache = cache_of(host, Path::new(&mark.root));
         blocking_value(move || {
@@ -563,13 +568,12 @@ pub(super) async fn marks(host: &Host, project: &Project) -> IdeResult<Vec<Build
         })
     });
     let found = futures::future::join_all(looks).await;
-    let sinks = sinks(host, &project.root);
     for root in found {
         if let Some(root) = root? {
-            tell(&sinks, &root);
+            tell(&sinks(host, Path::new(&root)), &root);
         }
     }
-    let mut marks = records.all();
+    let mut marks: Vec<BuildMark> = all.iter().flat_map(|records| records.all()).collect();
     let own = to_ipc(&project.root);
     if !marks.iter().any(|m| m.root == own) {
         marks.push(BuildMark { root: own, ..Default::default() });
@@ -735,6 +739,55 @@ mod tests {
         assert_eq!(place_of(&orders.root, &orders.root).unwrap(), orders.root);
         assert_eq!(place_of(&orders.worktree, &orders.root).unwrap(), orders.root);
         assert!(orders.told().is_empty());
+        host.shutdown().await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_task_in_another_repository_is_built_there_once_that_is_named_and_trusted() {
+        let orders = Orders::new();
+        let host = orders.host();
+        let (payments, task) = (orders.base.join("payments"), orders.base.join("payments.worktrees").join("61"));
+        std::fs::create_dir_all(payments.join("src")).unwrap();
+        for file in ["Cargo.toml", "src/lib.rs", ".gitignore"] {
+            std::fs::copy(orders.root.join(file), payments.join(file)).unwrap();
+        }
+        git(&payments, &["init", "-q"]);
+        git(&payments, &["add", "."]);
+        git(&payments, &["commit", "-q", "-m", "Payments"]);
+        git(&payments, &["worktree", "add", "-q", "-b", "task-61", &task.to_string_lossy()]);
+        let project = host.project("main").unwrap();
+
+        host.trust.decide(&payments, true, false).unwrap();
+        let unnamed = orders.build(&host, Some(&task)).await.unwrap_err();
+        assert_eq!(unnamed.kind, ErrorKind::InvalidInput);
+        host.trust.decide(&payments, false, false).unwrap();
+        project.set_factory_repositories(vec![payments.clone()]);
+        let untrusted = orders.build(&host, Some(&task)).await.unwrap_err().message;
+        assert!(untrusted.starts_with("payments is not trusted"), "{untrusted}");
+        assert!(!task.join("target").exists());
+        assert!(orders.mark(&host, &task).await.is_none());
+
+        host.trust.decide(&payments, true, false).unwrap();
+        orders.told();
+        assert!(orders.build(&host, Some(&task)).await.unwrap().success);
+        assert!(task.join("target").exists() && !payments.join("target").exists());
+        assert_eq!(orders.told(), [to_ipc(&task), to_ipc(&task)], "the start and the end");
+        assert_eq!(orders.mark(&host, &task).await.unwrap().result, Some(BuildResultKind::Passed));
+        assert!(!orders.mark(&host, &orders.root).await.unwrap().known);
+
+        // An agent builds in the project alone.
+        let by = RunOwner { kind: ide_run::RunOwnerKind::Member, ..RunOwner::person() };
+        let order = crate::ops::build::BuildOrder {
+            kind: BuildKind::Build,
+            file: None,
+            cmake: None,
+            place: Some(task),
+            by,
+            clear: Vec::new(),
+        };
+        let on_event = Channel::new(|_| {});
+        let refused = crate::ops::build::build_order(&host, "main", order, RequestId::next(), on_event).await;
+        assert_eq!(refused.unwrap_err().kind, ErrorKind::InvalidInput);
         host.shutdown().await;
     }
 

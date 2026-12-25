@@ -162,7 +162,7 @@ const cleaned = (task: number, time: string, days: number, gigabytes: number) =>
   line(at(time, days), "cleanup", `Cleaned up Worktree task-${task}`, { bytes: gigabytes * GB });
 
 const record = (): UsageRecord[] => [
-  line(at("16:10", -3), "peak", "CPU passed 80 % of its limit: 3.9 of 4"),
+  line(at("16:10", -3), "peak", "Processor passed 80 % of its limit: 3.9 of 4"),
   started(52, "09:05", -1),
   cleaned(40, "11:15", -1, 2.4),
   started(46, "12:10", -1),

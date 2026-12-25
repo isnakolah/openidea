@@ -3,12 +3,14 @@ import { setLocale } from "@/platform/i18n";
 import { emitLocalIdeEvent } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { provideNoticeWords } from "./contributions";
+import { useStatusNews } from "./newsModel";
 import {
   BALLOON_TIMEOUT,
   balloonTimeout,
   canSuppress,
   canSuppressInProject,
   clearNotifications,
+  dismissBalloon,
   installNotifyEvents,
   isMuted,
   notify,
@@ -17,6 +19,7 @@ import {
   suppressKey,
   suppressKeyInProject,
   UNDO_BALLOON_TIMEOUT,
+  undoShown,
   useNotifications,
 } from "./notificationStore";
 
@@ -38,6 +41,22 @@ beforeEach(() => {
 afterEach(() => {
   vi.runAllTimers();
   vi.useRealTimers();
+});
+
+it("counts on the bell what the user has not seen, not that what they just did is done", () => {
+  clearNotifications();
+  const unread = () =>
+    useNotifications
+      .getState()
+      .items.filter((n) => !n.read)
+      .map((n) => n.title);
+  notify({ level: "info", title: "Posted", userInitiated: true, system: false });
+  expect(useNotifications.getState().items.map((n) => n.title)).toEqual(["Posted"]);
+  expect(unread()).toEqual([]);
+  notify({ level: "warning", title: "A question waits" });
+  notify({ level: "error", title: "Not posted", userInitiated: true, system: false });
+  notify({ level: "info", title: "An update is ready", userInitiated: true });
+  expect(unread().sort()).toEqual(["A question waits", "An update is ready", "Not posted"]);
 });
 
 describe("system toast coalescing", () => {
@@ -451,5 +470,32 @@ describe("the text of a backend notice", () => {
     const dispose = provideNoticeWords(say);
     expect(told("Dismiss")).toMatchObject({ title: "通知", body: "关闭" });
     dispose();
+  });
+});
+
+describe("the Undo the status bar offers", () => {
+  const undoable = (run: () => void) =>
+    notify({ level: "info", title: "Moved", actions: [{ label: "Undo", undo: true, run }] });
+
+  it("runs once, and its notice goes", () => {
+    useNotifications.setState({ items: [] });
+    const run = vi.fn();
+    undoable(run);
+    expect(undoShown()).toBe(true);
+    expect(undoShown()).toBe(false);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(useNotifications.getState().items.some((n) => n.balloon)).toBe(false);
+  });
+
+  it("is not there once the notice left, or while another one shows", () => {
+    useNotifications.setState({ items: [] });
+    const run = vi.fn();
+    dismissBalloon(undoable(run));
+    expect(undoShown()).toBe(false);
+    undoable(run);
+    const later = notify({ level: "info", title: "Read" });
+    useStatusNews.setState({ current: String(later), back: null });
+    expect(undoShown()).toBe(false);
+    expect(run).not.toHaveBeenCalled();
   });
 });

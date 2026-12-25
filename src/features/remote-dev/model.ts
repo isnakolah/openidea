@@ -1,17 +1,15 @@
-/** File › Remote Development…: state of the connect dialog and the folder browser helpers. */
+/** File › Remote Development…: state of the connection's form and the folder browser helpers. */
 import { create } from "zustand";
 import type { RemoteEntry } from "@/platform/ipc";
 export { remoteStageLabel as stageLabel } from "@/platform/remote";
 
-/** `open`: the dialog in this page. `inWindow`: connecting for the Remote Development window. */
-export const useConnectDialog = create<{ open: boolean; inWindow: boolean }>(() => ({ open: false, inWindow: false }));
+/** `forms`: how many forms of New Project in this page show the progress. `inWindow`: connecting for its window. */
+export const useConnectDialog = create<{ forms: number; inWindow: boolean }>(() => ({ forms: 0, inWindow: false }));
 
-export function openConnectDialog() {
-  useConnectDialog.setState({ open: true });
-}
-
-export function closeConnectDialog() {
-  useConnectDialog.setState({ open: false });
+/** A form is shown until the returned function is called. */
+export function shownConnectForm(): () => void {
+  useConnectDialog.setState((s) => ({ forms: s.forms + 1 }));
+  return () => useConnectDialog.setState((s) => ({ forms: s.forms - 1 }));
 }
 
 /** The parent of absolute POSIX path `path` (`/` stays `/`). */

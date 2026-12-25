@@ -3,21 +3,24 @@ import clsx from "clsx";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { executeAction } from "@/platform/actions";
 import { writeClipboardText } from "@/platform/clipboard";
-import { useTx } from "@/platform/i18n";
+import { t, useTx } from "@/platform/i18n";
 import type { FactorySnapshot, OverviewMark, OverviewTone, TaskCard, TaskDetail } from "@/platform/ipc";
 import { Button, Dots, Icon, IconButton, Menu, mo, MotionGroup, tooltipAttrs, type MenuItem } from "@/ui";
 import { isFixed, lead } from "../board/model";
 import { withNames } from "../shared/names";
+import { repositoriesOf, repositoryId } from "../shared/repository";
 import { inOneVoice } from "../shared/voice";
 import { useSendKey, useSendKeyName } from "../shared/sendKey";
 import { CodeText, LinkedText, voiceOf } from "../shared/ui";
 import { act, setDraft, useFactory } from "../store";
 import { useKnownTicket } from "./jira";
-import { overviewLines, talkOf, type LineGo, type Said, type ShownLine } from "./overviewLines";
+import { overviewLines, shownTalk, talkOf, type LineGo, type Said, type ShownLine } from "./overviewLines";
+import { chooseFor } from "./firstWork/choose";
 import { closeOverviewForm, openOverviewForm, overviewDraft, useOverviewForm } from "./overviewState";
 import { keyOf, type PageOf } from "./pageOf";
 import { openTaskSubView, useTaskSubViews } from "./taskViews";
-import { handOver, stopFollowing } from "./ticket";
+import { lostFocus } from "./review";
+import { handOver, stopWatching, watch } from "./ticket";
 import styles from "./OverviewText.module.css";
 
 const TONES: readonly [tone: OverviewTone, label: string][] = [
@@ -26,8 +29,6 @@ const TONES: readonly [tone: OverviewTone, label: string][] = [
   ["detailed", "More Detail"],
 ];
 
-/** So many of the last messages about the overview stay under it. */
-const SHOWN = 4;
 /** The host writes the lines and the answer to the wish for them in one go. */
 const SAME_MS = 1000;
 
@@ -62,11 +63,14 @@ function Line({ line, at, children }: { line: ShownLine; at: number; children: R
 
 function Talk({
   said,
+  shown,
   task,
   undo,
   undone,
 }: {
   said: readonly Said[];
+  /** The last of it. */
+  shown: readonly Said[];
   task: number;
   /** Puts the wording before the last answer back, while that can be done. */
   undo: (() => void) | null;
@@ -74,7 +78,6 @@ function Talk({
   undone: string | null;
 }) {
   const tx = useTx();
-  const shown = said.slice(-SHOWN);
   const before = said[said.length - shown.length - 1];
   const last = shown.at(-1);
   return (
@@ -95,6 +98,7 @@ function Talk({
           <div
             key={m.id}
             className={styles.said}
+            data-said={m.id}
             {...mo(`overview:said:${m.id}`, m.writing ? "fade" : mine ? "row" : "say", m.writing ? {} : { from })}
           >
             <b>{tx(voiceOf(m.by))}</b>
@@ -214,26 +218,70 @@ function useOff(factory: FactorySnapshot | null | undefined): string | null {
   return lead(factory) ? null : tx("The team has no Lead who could reword it.");
 }
 
-/** What the person does with a ticket the team has no part in. */
-function TicketStep({ card, fixed }: { card: TaskCard; fixed: boolean }) {
+/** What the person does with a ticket the team has no part in. `left`: they no longer watch it. */
+function TicketStep({
+  card,
+  left,
+  fixed,
+  factory,
+}: {
+  card: TaskCard;
+  left: boolean;
+  fixed: boolean;
+  factory: FactorySnapshot | null;
+}) {
   const tx = useTx();
+  const repositories = factory ? repositoriesOf(factory) : [];
+  /** Where the team is to do it. */
+  const where = repositories.find((r) => r.id === repositoryId(card));
   const [busy, setBusy] = useState(false);
+  // It is one button for both, so that the keyboard stays with it.
+  const button = useRef<HTMLButtonElement>(null);
+  const was = useRef(left);
+  useEffect(() => {
+    // The notification with Undo went away, and the keyboard with it.
+    if (was.current !== left && lostFocus(button.current)) button.current?.focus({ preventScroll: true });
+    was.current = left;
+  }, [left]);
   const { mirror } = card;
   if (!mirror || mirror.gone) return null;
-  const during = (work: Promise<void>) => {
+  const during = (work: () => Promise<void>) => {
+    if (busy) return;
     setBusy(true);
-    void work.finally(() => setBusy(false));
+    void work().finally(() => setBusy(false));
   };
   return (
     <div className={styles.step}>
       {mirror.kind === "following" ? (
-        <Button disabled={busy || fixed} onClick={() => during(stopFollowing(mirror.key, card.id))}>
-          {tx("Stop Following")}
+        <Button
+          ref={button}
+          disabled={fixed}
+          aria-disabled={busy || undefined}
+          {...tooltipAttrs(left ? undefined : "You watch it in Jira. The team leaves it alone.")}
+          onClick={() => during(() => (left ? watch : stopWatching)(mirror.key, card.id))}
+        >
+          {left ? t("factory.follow.watchAgain") : t("factory.follow.stopWatching")}
         </Button>
       ) : (
-        <Button variant="primary" disabled={busy || fixed} onClick={() => during(handOver(card.id))}>
-          {tx("Hand to Team")}
-        </Button>
+        <>
+          <Button variant="primary" disabled={busy || fixed} onClick={() => during(() => handOver(card.id))}>
+            {tx("Hand to Team")}
+          </Button>
+          {factory && where && (
+            <button
+              type="button"
+              className={styles.where}
+              aria-haspopup="menu"
+              aria-label={tx`Repository: ${where.name}`}
+              disabled={busy || fixed}
+              onClick={(e) => chooseFor(card, factory, e.currentTarget)}
+              {...tooltipAttrs("Choose the Repository")}
+            >
+              <span>{where.name}</span>
+              <Icon name="chevron-down" size={12} />
+            </button>
+          )}
+        </>
       )}
     </div>
   );
@@ -369,7 +417,15 @@ function useWords(detail: TaskDetail | null, lines: readonly ShownLine[], factor
   );
   return {
     buttons,
-    talk: said.length > 0 && <Talk said={said} task={task} undo={canUndo ? () => void undo() : null} undone={undone} />,
+    talk: said.length > 0 && (
+      <Talk
+        said={said}
+        shown={shownTalk(detail)}
+        task={task}
+        undo={canUndo ? () => void undo() : null}
+        undone={undone}
+      />
+    ),
     form: asking && (
       <Ask
         id={form}
@@ -390,7 +446,13 @@ export function OverviewText({ page, onAnswer }: { page: PageOf; onAnswer: (deci
   const factory = useFactory((s) => s.factory);
   const views = useTaskSubViews();
   const issue = useKnownTicket(keyOf(page) ?? "");
-  const card = page.kind === "ticket" ? page.card : null;
+  const mine = page.kind === "ticket" ? page.card : null;
+  // One the person stopped watching is off the board, and can come back.
+  const left =
+    page.kind === "ticket" && !mine
+      ? factory?.setAside.find((c) => c.mirror?.kind === "following" && c.mirror.key === page.key)
+      : undefined;
+  const card = mine ?? left;
   const detail = page.kind === "ticket" ? null : page.detail;
   const lines = overviewLines(page, factory ?? null, issue);
   // The Lead writes about the team's own tasks, not about what somebody else does.
@@ -404,6 +466,21 @@ export function OverviewText({ page, onAnswer }: { page: PageOf; onAnswer: (deci
         <button type="button" className={styles.link} onClick={() => onAnswer(go.answer)}>
           {tx("Answer")}
         </button>
+      );
+    if ("choose" in go)
+      return (
+        detail &&
+        factory &&
+        !isFixed(factory) && (
+          <button
+            type="button"
+            className={styles.link}
+            aria-haspopup="menu"
+            onClick={(e) => chooseFor(detail.card, factory, e.currentTarget)}
+          >
+            {tx("Choose the Repository")}
+          </button>
+        )
       );
     if (!detail || !views.some((v) => v.id === "flows")) return null;
     return (
@@ -429,17 +506,21 @@ export function OverviewText({ page, onAnswer }: { page: PageOf; onAnswer: (deci
             <LinkedText>{goal}</LinkedText>
           </p>
         )}
-        <ul className={clsx(styles.lines, words && !goal && styles.beside)}>
-          {lines.map((line, i) => (
-            // oxlint-disable-next-line react/no-array-index-key -- a line has no identity but its place
-            <Line key={i} line={line} at={i}>
-              {link(line.go)}
-            </Line>
-          ))}
-        </ul>
+        {lines.length > 0 && (
+          <ul className={clsx(styles.lines, words && !goal && styles.beside)}>
+            {lines.map((line, i) => (
+              // oxlint-disable-next-line react/no-array-index-key -- a line has no identity but its place
+              <Line key={i} line={line} at={i}>
+                {link(line.go)}
+              </Line>
+            ))}
+          </ul>
+        )}
         {words?.talk}
         {words?.form}
-        {card && <TicketStep card={card} fixed={!factory || isFixed(factory)} />}
+        {card && (
+          <TicketStep card={card} left={!!left} fixed={!factory || isFixed(factory)} factory={factory ?? null} />
+        )}
       </section>
     </MotionGroup>
   );

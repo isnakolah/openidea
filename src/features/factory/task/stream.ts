@@ -233,9 +233,13 @@ export function tabOf(row: StreamRow): Exclude<ActivityTab, "all"> {
   }
 }
 
+/** Everybody who had a part in it, each by the name they are found under. */
+export const namesOf = (row: StreamRow): readonly string[] =>
+  (row.type === "history" ? row.line.by : undefined) ?? (row.who ? [row.who] : []);
+
 export function matches(row: StreamRow, { tab, who, kinds }: ActivityView): boolean {
   if (tab !== "all" && tabOf(row) !== tab) return false;
-  if (who.size && !who.has(row.who)) return false;
+  if (who.size && !namesOf(row).some((name) => who.has(name))) return false;
   return tab !== "history" || !kinds.size || (row.type === "history" && kinds.has(row.line.kind));
 }
 

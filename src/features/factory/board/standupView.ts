@@ -2,13 +2,15 @@
 import { create } from "zustand";
 import { t, tx, useI18n } from "@/platform/i18n";
 import type { Standup, StandupItem, StandupNote, StandupRange, StandupSection, StandupSectionId } from "@/platform/ipc";
-import { copyText, type IconName } from "@/ui";
+import { copyText, type IconName, type StatusKind } from "@/ui";
 import { notifications } from "@/workbench/contributions";
 import { factoryClient } from "../client";
 import { clock, day as shortDay, now, when } from "../shared/format";
 import { worded } from "../shared/hostWords";
 import { memberWord } from "../shared/mentions";
 import { taskName, withNames, withoutName } from "../shared/names";
+import { kindOf } from "../shared/TaskStatus";
+import { stateWord } from "../shared/ui";
 import { act, refused, useFactory } from "../store";
 import { landsByPullRequest } from "./model";
 
@@ -29,6 +31,8 @@ interface StandupView {
   unread: string | null;
   scope: Scope;
   draft: string;
+  /** Something was just asked: its line, or its answer, is brought into view when it appears. */
+  awaited: boolean;
 }
 
 const FRESH: Omit<StandupView, "project"> = {
@@ -38,6 +42,7 @@ const FRESH: Omit<StandupView, "project"> = {
   unread: null,
   scope: null,
   draft: "",
+  awaited: false,
 };
 
 export const useStandup = create<StandupView>(() => ({ project: null, ...FRESH }));
@@ -130,16 +135,27 @@ const HOUR = 3_600_000;
 const midnight = (ms: number) => new Date(ms).setHours(0, 0, 0, 0);
 const daysBefore = (ms: number, from: number) => Math.round((midnight(from) - midnight(ms)) / (24 * HOUR));
 
-/** "Since yesterday, 09:15"; without a time when it tells from the start of that day. */
-export function rangeText({ range, sinceMs, atMs }: Pick<Standup, "range" | "sinceMs" | "atMs">): string {
-  if (range === "today") return tx("Today");
-  if (range === "monday") return tx("Since Monday");
-  if (range === "twoWeeks") return tx("The last two weeks");
+/**
+ * "Since yesterday, 09:15"; without a time when it tells from the start of that day. An earlier
+ * standup is read today, so its days are named as they are seen from today.
+ */
+export function rangeText({ today, range, sinceMs }: Pick<Standup, "today" | "range" | "sinceMs">): string {
+  if (range === "today") return today ? tx("Today") : tx("That day");
+  if (today && range === "monday") return tx("Since Monday");
+  if (today && range === "twoWeeks") return tx("The last two weeks");
   const whole = midnight(sinceMs) === sinceMs;
-  if (daysBefore(sinceMs, atMs) === 1) return whole ? tx("Since yesterday") : tx`Since yesterday, ${clock(sinceMs)}`;
-  const weekday = format(sinceMs, { weekday: "long" });
+  const ago = daysBefore(sinceMs, now());
+  if (ago === 1) return whole ? tx("Since yesterday") : tx`Since yesterday, ${clock(sinceMs)}`;
+  const weekday = ago < 7 ? format(sinceMs, { weekday: "long" }) : shortDay(sinceMs);
   return whole ? tx`Since ${weekday}` : tx`Since ${weekday}, ${clock(sinceMs)}`;
 }
+
+/**
+ * "up to 15:06": how far it reaches. Every change of the board is read at once, so today's reaches
+ * the present for as long as it can be read (`live`).
+ */
+export const untilText = ({ today, atMs }: Pick<Standup, "today" | "atMs">, live = false): string =>
+  tx`up to ${clock(today && live ? Math.max(atMs, now()) : atMs)}`;
 
 export const rangeName = (range: StandupRange) =>
   ({
@@ -159,8 +175,8 @@ export function writtenText({ writtenMs, writing, outdated }: Standup): string {
   return outdated ? tx`Written by the Lead, ${time}, before some tasks moved` : tx`Written by the Lead, ${time}`;
 }
 
-function finished({ place, placeMs, version }: StandupItem, atMs: number): string {
-  const ago = daysBefore(placeMs, atMs);
+function finished({ place, placeMs, version }: StandupItem): string {
+  const ago = daysBefore(placeMs, now());
   if (place === "released" && version !== null) {
     if (ago === 0) return tx`Released today, Version ${version}`;
     if (ago === 1) return tx`Released yesterday, Version ${version}`;
@@ -171,27 +187,30 @@ function finished({ place, placeMs, version }: StandupItem, atMs: number): strin
   return ago === 1 ? tx("Finished yesterday") : tx`Finished ${shortDay(placeMs)}`;
 }
 
-/** Where a task is, for the right end of its row. */
-export function whereText(item: StandupItem, atMs: number): string {
+/** The mark of a row: the one its card has. */
+export const markOf = ({ place, state }: Pick<StandupItem, "place" | "state">): StatusKind =>
+  place === "question" ? "needsYou" : place === "stopped" ? "stuck" : place === "sentBack" ? "failed" : kindOf(state);
+
+/** Where a task is, for the right end of its row, in the words of its column and its card. */
+export function whereText(item: StandupItem): string {
+  const word = tx(stateWord(item.state));
   switch (item.place) {
     case "released":
     case "answered":
     case "finished":
-      return finished(item, atMs);
+      return finished(item);
     case "review":
-      return tx("In review");
-    case "changesAsked":
-      return tx("In review, changes asked");
     case "testing":
-      return tx("Being tested");
     case "building":
-      return tx("Being built");
+      return word;
+    case "changesAsked":
+      return tx`${word}, changes asked`;
     case "question":
-      return tx("Waits for you");
+      return tx(stateWord("needsYou"));
     case "sentBack":
-      return item.returns <= 1 ? tx("Sent back once") : tx`Sent back ${item.returns} times`;
+      return item.returns <= 1 ? tx`${word}, sent back once` : tx`${word}, sent back ${item.returns} times`;
     case "stopped":
-      return tx("Stopped");
+      return tx("Stuck");
     case "noBuilder":
       return tx("Waits for a free Builder");
     case "after":
@@ -205,10 +224,7 @@ export function whereText(item: StandupItem, atMs: number): string {
   }
 }
 
-type Tone = "ok" | "bad" | "warn" | "request" | "muted";
-
-export const whereTone = ({ place }: StandupItem): Tone =>
-  place === "sentBack" ? "bad" : place === "stopped" || place === "question" ? "warn" : "muted";
+type Tone = "ok" | "bad" | "request" | "muted";
 
 interface Fact {
   kind: "request" | "checks" | "diff" | "worktree";
@@ -298,16 +314,11 @@ async function ask(scope: Scope, text: string): Promise<boolean> {
   const { range } = useStandup.getState();
   const task = scope && "task" in scope ? scope.task : null;
   const section = scope && "section" in scope ? scope.section : null;
+  // The line that waits for the answer can be there before the receipt.
+  useStandup.setState({ awaited: true });
   const receipt = await act({ type: "standupAsk", range, task, section, text });
-  if (!receipt) return false;
-  notifications().notify({
-    level: "info",
-    title:
-      scope === null
-        ? tx("The Lead is updating the standup from the record.")
-        : tx`The Lead is updating ${scopeText(scope)} from the record.`,
-  });
-  return true;
+  if (!receipt) useStandup.setState({ awaited: false });
+  return receipt !== null;
 }
 
 interface Chip {
@@ -380,6 +391,9 @@ export const writeAgain = async () => void (await act({ type: "standupRefresh", 
 // ---------------------------------------------------------------------------------------------
 // Copying
 
+/** Colleagues read the copy: what needs the person waits for an answer. */
+const told = (item: StandupItem) => (item.place === "question" ? tx("Waits for an answer") : whereText(item));
+
 const escaped = (text: string) => text.replace(/[\\*_[\]`<>]/g, "\\$&");
 
 /** The standup as text, for a chat (`text`) or a ticket (`markdown`). It says what the page shows. */
@@ -396,7 +410,7 @@ export function standupText(standup: Standup, as: "text" | "markdown", byPullReq
     const linked = md && i.ticket && i.ticketUrl && name.startsWith(i.ticket);
     const ref = linked ? `[${plain(name)}](${i.ticketUrl})` : plain(name);
     const title = md ? `**${plain(titleOfItem(i))}**` : titleOfItem(i);
-    const head = `${ref} ${title} (${plain(whereText(i, standup.atMs))})`;
+    const head = `${ref} ${title} (${plain(told(i))})`;
     const detail = isShort(standup, section.id)
       ? []
       : [
@@ -412,7 +426,8 @@ export function standupText(standup: Standup, as: "text" | "markdown", byPullReq
   };
 
   const blocks = [
-    [md ? `## ${plain(title)}` : title],
+    // It is read later and elsewhere: how far it reaches counts there even more.
+    [md ? `## ${plain(title)}` : title, ...(md ? [""] : []), plain(`${rangeText(standup)} · ${untilText(standup)}`)],
     [said(standup.summary), ...notesAt(null)],
     ...standup.sections
       .filter((s) => s.items.length > 0)

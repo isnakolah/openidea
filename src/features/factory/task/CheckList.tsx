@@ -6,6 +6,7 @@ import { useTx } from "@/platform/i18n";
 import type { CheckState, FactorySnapshot, JiraIssue, TaskCheck, TaskDetail } from "@/platform/ipc";
 import { CountText, Fold, Icon, mo, MotionGroup, Spinner, tooltipAttrs } from "@/ui";
 import { clock } from "../shared/format";
+import { worded } from "../shared/hostWords";
 import { closedOnWord } from "../shared/onWord";
 import { RoleFace } from "../shared/RoleFace";
 import { CodeText } from "../shared/ui";
@@ -242,6 +243,8 @@ function TaskCriteria({ detail, issue }: { detail: TaskDetail; issue: JiraIssue 
   const total = works.length;
   const passed = works.filter((w) => w.state === "passed").length;
   const failed = works.filter((w) => w.state === "failed").length;
+  // What could not be run on the merged result. It counts for nothing, so it is never silent.
+  const unchecked = detail.landing?.unchecked ?? [];
   const again = detail.landing?.suitePassed ?? null;
   const all = detail.landing?.suiteTotal ?? again;
   const title = closedOnWord(detail.card)
@@ -272,6 +275,15 @@ function TaskCriteria({ detail, issue }: { detail: TaskDetail; issue: JiraIssue 
             />
           ))}
         </ul>
+        {unchecked.map(({ what, why }) => (
+          <p key={what} className={styles.unchecked}>
+            <Icon name="warning" size={16} className={styles.warned} />
+            <span>
+              {tx`Not checked after the merge: ${what}`}
+              <small>{worded(why)}</small>
+            </span>
+          </p>
+        ))}
         {again !== null && <p>{tx`Tried again with everything else: ${again} of ${all} passed`}</p>}
       </section>
     </MotionGroup>

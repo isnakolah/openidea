@@ -123,10 +123,10 @@ export async function makeOne(found: FoundTask, other: FoundTask): Promise<void>
     );
 }
 
-export async function notPart({ id: task, title }: FoundTask, { id: evidence }: FoundEvidence): Promise<void> {
+export async function notPart({ id: task, title }: FoundTask, { id: evidence, text }: FoundEvidence): Promise<void> {
   if (await change({ type: "notPart", task, evidence }, title))
     tell(
-      tx`Taken off ${title}. The Lead sorts it out.`,
+      tx`${worded(text)} is not part of ${title} any more. The Lead sorts it out.`,
       () => void change({ type: "correct", correction: `apart:${task}:${evidence}`, apply: true }),
     );
 }

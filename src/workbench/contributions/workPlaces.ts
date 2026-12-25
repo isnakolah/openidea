@@ -9,6 +9,16 @@ import type { ProjectInfo } from "@/platform/ipc";
 import { isolateListeners } from "@/platform/isolateListeners";
 import { samePath, useProject } from "@/platform/project";
 
+/** The repository a place is in, in a factory that works in several. */
+export interface PlaceRepository {
+  id: string;
+  name: string;
+  /** Its main checkout. */
+  root: string;
+  /** The one the factory lives in. */
+  home: boolean;
+}
+
 export interface WorkPlace {
   /** "project", "task:52", "pr:8790". */
   id: string;
@@ -23,6 +33,8 @@ export interface WorkPlace {
   isProject: boolean;
   /** Its place in the menu. */
   order: number;
+  /** Nothing where home is the only repository. */
+  repository?: PlaceRepository | null;
 }
 
 /** Who runs or built something. */
@@ -74,7 +86,11 @@ function store(root: string, id: string | null) {
 const isThere = (id: string | null, places: readonly WorkPlace[]) => id === PROJECT || places.some((p) => p.id === id);
 
 const FIELDS = ["id", "root", "ref", "title", "branch", "task", "isProject", "order"] as const;
-const isSame = (a: WorkPlace, b: WorkPlace) => FIELDS.every((field) => a[field] === b[field]);
+const OF_REPOSITORY = ["id", "name", "root", "home"] as const;
+const inSame = (a: WorkPlace["repository"], b: WorkPlace["repository"]) =>
+  a && b ? OF_REPOSITORY.every((field) => a[field] === b[field]) : !a && !b;
+const isSame = (a: WorkPlace, b: WorkPlace) =>
+  FIELDS.every((field) => a[field] === b[field]) && inSame(a.repository, b.repository);
 
 /** `next` with every place that did not change as it was, so that nothing is drawn again for it. */
 function settled(before: readonly WorkPlace[], next: readonly WorkPlace[]): readonly WorkPlace[] {
@@ -165,6 +181,38 @@ export function shownPlace(): WorkPlace | null {
   const at = (id: string | null) => places.find((p) => p.id === id);
   const shown = kept === null ? at(tab) : (at(kept) ?? at(tab));
   return placeOfRoot(shown?.root ?? useProject.getState().project?.root);
+}
+
+/** What the Project window shows: home and where the person is, or every repository of the factory. */
+export type ShownRepositories = "here" | "all";
+const SHOWN = "openidea.place.repositories:";
+const useShown = create<Record<string, ShownRepositories>>(() => ({}));
+
+function storedShown(root: string): ShownRepositories {
+  try {
+    return localStorage.getItem(SHOWN + root) === "all" ? "all" : "here";
+  } catch {
+    return "here";
+  }
+}
+
+export function useShownRepositories(): ShownRepositories {
+  const root = useProject((s) => s.project?.root ?? null);
+  const chosen = useShown((s) => (root === null ? undefined : s[root]));
+  return useMemo(() => chosen ?? (root === null ? "here" : storedShown(root)), [chosen, root]);
+}
+
+/** Remembered for the project of the window. */
+export function setShownRepositories(shown: ShownRepositories): void {
+  const root = rootNow();
+  if (root === null) return;
+  useShown.setState({ [root]: shown });
+  try {
+    if (shown === "here") localStorage.removeItem(SHOWN + root);
+    else localStorage.setItem(SHOWN + root, shown);
+  } catch {
+    // Kept in this window only.
+  }
 }
 
 export interface PlaceItem {

@@ -3,18 +3,24 @@
 //! serve them: the board, which the agent sees, and the gate, which only the `PreToolUse` hook
 //! asks. The caller is always derived from the credential of its live session.
 
-use crate::{AgentManager, AgentPrompt, AgentTask, McpNonceOwner, McpSessionNonceGuard, NewAgentTask, Task};
+use crate::{
+    AgentEntry, AgentManager, AgentPrompt, AgentSubagentStatus, AgentTask, AgentToolStatus, McpNonceOwner,
+    McpSessionNonceGuard, NewAgentTask, Session, Task, TaskObservabilitySnapshot, TaskState,
+};
 use ide_core::sandbox::Sandbox;
 use ide_core::{CancellationToken, IdeError, IdeResult};
+use ide_factory::secrets::{self, Hidden};
 use ide_jsonrpc::Peer;
 use ide_mcp::{McpServer, SessionTools, Tool, ToolCallError};
 use parking_lot::{Mutex, RwLock};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use specta::Type;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock, Weak};
+use std::time::{Duration, Instant};
 
 /// The board's name in the agent's tool list.
 pub const BOARD: &str = "OpenIDEAFactory";
@@ -86,6 +92,18 @@ pub trait FactorySeats: Send + Sync + 'static {
     /// Where a member that works in `cwd` may write; `None` where nothing holds it there.
     fn confine(&self, _seat: &AgentTaskFactory, _cwd: &std::path::Path) -> Option<Sandbox> {
         None
+    }
+    /// Whether [`FactorySeats::hide`] knows the values of the secret files in `cwd`, where `session`
+    /// works. Asking begins to read them; doesn't block, and calls no manager. Until then no text
+    /// of the session is shown at all. Once it is `true` it stays so for the session.
+    fn knows(&self, _session: &str, _seat: &AgentTaskFactory, _cwd: &std::path::Path) -> bool {
+        true
+    }
+    /// `text` of a member's conversation as people may read it, `None` when it can stay as it is.
+    /// Called for every change of a conversation: doesn't block for long, and calls no window.
+    /// Without an answer of its own it hides what looks like a secret, but knows no secret file.
+    fn hide(&self, _seat: &AgentTaskFactory, text: &str) -> Option<String> {
+        secrets::hide(text, &Hidden::default())
     }
 }
 
@@ -307,6 +325,326 @@ impl Task {
     }
 }
 
+// ---------------------------------------------------------------------------------------------
+// What people see of a member's conversation. The conversation itself, and what its agent is
+// given, stay as they are.
+
+/// Text that no longer grows by itself is shown to its end after this time.
+const QUIET: Duration = Duration::from_millis(500);
+
+/// What stands for a text that is not shown yet: the values to hide in it are still being read.
+pub const WITHHELD: &str = "••••••••";
+
+/// So long somebody who needs the texts of a session waits for its secret files.
+const TO_KNOW: Duration = Duration::from_secs(10);
+
+impl AgentEntry {
+    /// Whether its texts are not shown yet. The same entry comes again with them.
+    pub fn is_withheld(&self) -> bool {
+        match self {
+            Self::User { text, .. } | Self::Agent { text } | Self::Thought { text, .. } => text == WITHHELD,
+            Self::Tool { title, .. } => title == WITHHELD,
+            Self::Plan { items, .. } => items.iter().any(|item| item.content == WITHHELD),
+            _ => false,
+        }
+    }
+}
+
+/// Hides the secrets in what one member's session shows.
+pub(super) struct Veil {
+    seats: Option<Arc<dyn FactorySeats>>,
+    seat: AgentTaskFactory,
+    cwd: PathBuf,
+    known: Known,
+    /// The values of its secret files are known. Else every text is [`WITHHELD`].
+    is_read: bool,
+}
+
+/// The secret files of a session whose factory doesn't run, and when they were read: nobody else
+/// knows them then.
+type Known = Arc<Mutex<Option<(Instant, Hidden)>>>;
+
+/// So long they are not read again.
+const KNOWN: Duration = Duration::from_secs(60);
+
+impl Veil {
+    fn hide(&self, text: &str) -> Option<String> {
+        if !self.is_read {
+            // Not by the patterns alone: a value that only its file tells would come through.
+            return (!text.is_empty()).then(|| WITHHELD.to_owned());
+        }
+        if let Some(seats) = self.seats.as_ref().filter(|seats| !seats.over()) {
+            let shown = seats.hide(&self.seat, text);
+            // A factory that stops while it is asked says nothing about the text.
+            if shown.is_some() || !seats.over() {
+                return shown;
+            }
+        }
+        let known = {
+            let mut known = self.known.lock();
+            match known.as_ref().filter(|(read, _)| read.elapsed() < KNOWN) {
+                Some((_, hidden)) => hidden.clone(),
+                None => known.insert((Instant::now(), Hidden::of_folder(&self.cwd))).1.clone(),
+            }
+        };
+        secrets::hide(text, &known)
+    }
+
+    pub(super) fn clean(&self, text: &mut String) {
+        if let Some(shown) = self.hide(text) {
+            *text = shown;
+        }
+    }
+
+    /// `task` as people may read it. Ids, settings and paths stay.
+    pub(super) fn task(&self, mut task: AgentTask) -> AgentTask {
+        self.clean(&mut task.title);
+        let retry = task.retry.as_mut().and_then(|retry| retry.error.as_mut());
+        for text in task.error.as_mut().into_iter().chain(retry) {
+            self.clean(text);
+        }
+        for queued in task.queue.iter_mut().chain(&mut task.steering) {
+            self.clean(&mut queued.prompt.text);
+        }
+        for running in task.background.iter_mut() {
+            self.clean(&mut running.description);
+        }
+        for suggestion in task.prompt_suggestions.iter_mut() {
+            self.clean(suggestion);
+        }
+        task
+    }
+}
+
+/// The entries whose end is held back: it may be the first piece of a secret.
+#[derive(Default)]
+pub(super) struct Shown {
+    /// Held while changes are read, hidden and sent, so that they are sent in order.
+    order: Mutex<()>,
+    /// When each of them grew last.
+    ends: Mutex<BTreeMap<(Session, usize), Instant>>,
+    /// Somebody looks at them again soon.
+    waits: AtomicBool,
+    /// Held while the task itself is read, hidden and sent, for the same reason as `order`.
+    task: Mutex<()>,
+    known: Known,
+    /// Entries that were shown without their texts, and whether the task itself was. They are sent
+    /// again when the secret files were read.
+    blank: Mutex<BTreeSet<(Session, usize)>>,
+    task_is_blank: AtomicBool,
+}
+
+/// Whether more may still be added to the text of an entry. `lately`: something just was.
+fn grows(s: &TaskState, (session, index): &(Session, usize), lately: bool) -> bool {
+    let conversation = &s.history.conversation;
+    let Some(timeline) = conversation.timeline(session) else { return false };
+    match timeline.entries.get(*index) {
+        Some(AgentEntry::Tool { status, .. }) => matches!(status, AgentToolStatus::Pending | AgentToolStatus::Running),
+        Some(AgentEntry::Agent { .. } | AgentEntry::Thought { .. }) if index + 1 == timeline.entries.len() => {
+            let Some(own) = session.as_deref().filter(|_| !lately) else { return lately || s.busy };
+            let others = conversation.subagent_entries().flat_map(|(_, entries)| entries);
+            let status = conversation.main.entries.iter().chain(others).find_map(|entry| match entry {
+                AgentEntry::Subagent { id, status, .. } if id == own => Some(*status),
+                _ => None,
+            });
+            status.map_or(s.busy, |s| matches!(s, AgentSubagentStatus::Running | AgentSubagentStatus::NeedsInput))
+        }
+        _ => false,
+    }
+}
+
+impl Task {
+    /// `None` for a session that is not a member's: nothing is hidden there.
+    pub(super) fn veil(&self) -> Option<Veil> {
+        let (seat, cwd) = {
+            let s = self.state.lock();
+            (s.task.factory.as_deref()?.clone(), s.task.cwd.0.clone())
+        };
+        let seats = self.shared.factory_mcp.seats.read().clone();
+        // Without a factory that runs, [`Veil::hide`] reads them itself.
+        let is_read = seats.as_ref().is_none_or(|seats| seats.over() || seats.knows(&self.id, &seat, &cwd));
+        Some(Veil { seats, seat, cwd, known: self.shown.known.clone(), is_read })
+    }
+
+    /// Sends what was shown without its texts again, once they can be shown.
+    fn look_again(&self) {
+        if self.shown.waits.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        let (shared, id) = (Arc::downgrade(&self.shared), self.id.clone());
+        self.shared.runtime.spawn(async move {
+            // A session that is just being made is not in the list yet.
+            for _ in 0..20 {
+                tokio::time::sleep(QUIET).await;
+                let Some(all) = shared.upgrade().and_then(|shared| shared.all_tasks.get()?.upgrade()) else { return };
+                let task = all.read().get(&id).cloned();
+                if let Some(task) = task {
+                    task.shown.waits.store(false, Ordering::Release);
+                    task.flush();
+                    return;
+                }
+            }
+        });
+    }
+
+    /// The task as people may read it.
+    pub(super) fn shown_task(&self) -> AgentTask {
+        let task = self.state.lock().snapshot();
+        let Some(veil) = self.veil() else { return task };
+        if !veil.is_read {
+            self.shown.task_is_blank.store(true, Ordering::Release);
+            self.look_again();
+        }
+        veil.task(task)
+    }
+
+    pub(super) fn send_task(&self) {
+        let _order = self.shown.task.lock();
+        self.shared.emit(crate::AgentEvent::Task { task: Box::new(self.shown_task()) });
+    }
+
+    /// `snap` without secrets. Its figures stay, but for the size of an output whose tool nobody named.
+    pub(super) fn shown_snapshot(&self, mut snap: TaskObservabilitySnapshot) -> TaskObservabilitySnapshot {
+        let Some(veil) = self.veil() else { return snap };
+        let entries = |session: Session, entries: &mut Vec<AgentEntry>| {
+            for entry in entries.iter_mut() {
+                if let AgentEntry::Tool { output: Some(output), attribution: Some(known), .. } = entry {
+                    known.result_bytes.get_or_insert(u32::try_from(output.len()).unwrap_or(u32::MAX));
+                }
+            }
+            *entries = self.shown_entries(&veil, session, std::mem::take(entries));
+        };
+        entries(None, &mut snap.entries);
+        for (id, _, own) in &mut snap.subagents {
+            entries(Some(id.clone()), own);
+        }
+        for error in snap.ide_mcp_invocations.iter_mut().filter_map(|call| call.error.as_mut()) {
+            veil.clean(error);
+        }
+        snap.task = veil.task(snap.task);
+        snap
+    }
+
+    /// Whether nothing is held back.
+    #[cfg(test)]
+    pub(super) fn shown_whole(&self) -> bool {
+        let _sent = self.shown.order.lock();
+        self.shown.ends.lock().is_empty() && self.shown.blank.lock().is_empty()
+    }
+
+    /// `entries` of this session, or of its subagent, as people may read them: cut where the
+    /// events are cut, so that those go on from here.
+    pub(super) fn shown_entries(&self, veil: &Veil, subagent: Session, entries: Vec<AgentEntry>) -> Vec<AgentEntry> {
+        let Some(last) = entries.len().checked_sub(1) else { return entries };
+        if !veil.is_read {
+            self.shown.blank.lock().extend((0..=last).map(|index| (subagent.clone(), index)));
+            self.look_again();
+        }
+        let end = (subagent, last);
+        let lately =
+            self.dirty.lock().contains(&end) || self.shown.ends.lock().get(&end).is_some_and(|at| at.elapsed() < QUIET);
+        let end_grows = grows(&self.state.lock(), &end, lately);
+        let shown = entries.into_iter().enumerate().map(|(i, entry)| {
+            let grows = match &entry {
+                AgentEntry::Tool { status, .. } => {
+                    matches!(status, AgentToolStatus::Pending | AgentToolStatus::Running)
+                }
+                _ => i == last && end_grows,
+            };
+            crate::hidden(entry, grows, &|text| veil.hide(text)).0
+        });
+        shown.collect()
+    }
+
+    /// [`Task::flush`] for a member's session. Its texts are looked through without the lock on
+    /// the state, always from their beginning: a secret can come in two pieces.
+    pub(super) fn flush_shown(self: &Arc<Self>, veil: &Veil) {
+        let order = self.shown.order.lock();
+        let mut dirty = std::mem::take(&mut *self.dirty.lock());
+        let owed = if veil.is_read { std::mem::take(&mut *self.shown.blank.lock()) } else { BTreeSet::new() };
+        dirty.extend(owed.iter().cloned());
+        let events = loop {
+            let (cuts, entries) = {
+                let s = self.state.lock();
+                let mut ends = self.shown.ends.lock();
+                let entry = |(session, index): &(Session, usize)| {
+                    s.history.conversation.timeline(session).and_then(|t| t.entries.get(*index))
+                };
+                ends.retain(|key, _| entry(key).is_some());
+                let lately = |key: &(Session, usize)| {
+                    dirty.contains(key) || ends.get(key).is_some_and(|at| at.elapsed() < QUIET)
+                };
+                let mut changed = dirty.clone();
+                changed.extend(ends.keys().filter(|key| !grows(&s, key, lately(key))).cloned());
+                let entries: Vec<_> = changed
+                    .into_iter()
+                    .filter_map(|key| Some((entry(&key)?.clone(), grows(&s, &key, lately(&key)), key)))
+                    .collect();
+                (self.streamed.lock().cuts, entries)
+            };
+            let entries: Vec<_> = entries
+                .into_iter()
+                .map(|(entry, grows, key)| (crate::hidden(entry, grows, &|text| veil.hide(text)), key))
+                .collect();
+            let mut streamed = self.streamed.lock();
+            if streamed.cuts != cuts {
+                // The conversation was cut meanwhile: look again at what is left of it.
+                continue;
+            }
+            let mut ends = self.shown.ends.lock();
+            let mut events = Vec::new();
+            for ((entry, held), key) in entries {
+                if held {
+                    ends.insert(key.clone(), Instant::now());
+                } else {
+                    ends.remove(&key);
+                }
+                if !veil.is_read {
+                    self.shown.blank.lock().insert(key.clone());
+                }
+                let is_owed = owed.contains(&key);
+                let (session, index) = key;
+                if is_owed {
+                    // Whoever read it without its texts has another one than was sent.
+                    if streamed.messages.get(&session).is_some_and(|sent| sent.index == index) {
+                        streamed.messages.remove(&session);
+                    }
+                    streamed.tools.remove(&(session.clone(), index));
+                }
+                // It grew by nothing that can be shown yet.
+                let known = match &entry {
+                    AgentEntry::Agent { text } | AgentEntry::Thought { text, .. } => {
+                        streamed.messages.get(&session).is_some_and(|sent| sent.index == index && sent.is(text))
+                    }
+                    _ => false,
+                };
+                if !known {
+                    events.extend(crate::entry_event(&self.id, &mut streamed, session, index, &entry));
+                }
+            }
+            break events;
+        };
+        for event in events {
+            self.shared.emit(event);
+        }
+        drop(order);
+        if veil.is_read && self.shown.task_is_blank.swap(false, Ordering::AcqRel) {
+            self.send_task();
+        }
+        let waits = !self.shown.ends.lock().is_empty() || !self.shown.blank.lock().is_empty();
+        if waits && !self.shown.waits.swap(true, Ordering::AcqRel) {
+            let task = Arc::downgrade(self);
+            self.shared.runtime.spawn(async move {
+                tokio::time::sleep(QUIET).await;
+                if let Some(task) = task.upgrade() {
+                    task.shown.waits.store(false, Ordering::Release);
+                    task.flush();
+                }
+            });
+        }
+    }
+}
+
 impl crate::Shared {
     /// The program that serves `--swarm-mcp-stdio` and `--agent-hook`.
     pub(super) fn own_executable(&self) -> IdeResult<String> {
@@ -326,6 +664,20 @@ impl AgentManager {
     pub fn attach_factory(self: &Arc<Self>, seats: Arc<dyn FactorySeats>) {
         self.shared.factory_mcp.manager.get_or_init(|| Arc::downgrade(self));
         *self.shared.factory_mcp.seats.write() = Some(seats);
+    }
+
+    /// Waits until the texts of session `id` can be shown: at once, but for a member whose secret
+    /// files are still being read. `false` when they are not read in time.
+    pub async fn wait_to_show(&self, id: &str) -> bool {
+        let Ok(task) = self.task(id) else { return false };
+        let until = Instant::now() + TO_KNOW;
+        while task.veil().is_some_and(|veil| !veil.is_read) {
+            if Instant::now() >= until {
+                return false;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        true
     }
 
     /// Lets go of a factory that has stopped. One that took its place meanwhile stays.
@@ -402,7 +754,8 @@ impl AgentManager {
         same_model && !effort.is_some_and(|e| task.config.iter().any(|o| differs(o, e)))
     }
 
-    /// Sessions that hold a seat, newest first.
+    /// Sessions that hold a seat, newest first, with their texts as they are: for the factory, not
+    /// for a window.
     pub fn factory_members(&self) -> Vec<AgentTask> {
         let mut out: Vec<AgentTask> = self
             .tasks
@@ -435,7 +788,7 @@ impl AgentManager {
     /// Whether the message `marker` names reached the session: it is in the conversation, or it
     /// waits in the queue (`Some(false)`).
     pub fn message_reached(&self, id: &str, marker: &str) -> IdeResult<Option<bool>> {
-        let sent = self.read_entries(id, None, |entries| {
+        let sent = self.read_raw_entries(id, None, |entries| {
             entries.iter().any(|e| matches!(e, crate::AgentEntry::User { text, .. } if text.contains(marker)))
         })?;
         if sent {

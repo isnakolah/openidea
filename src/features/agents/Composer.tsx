@@ -295,6 +295,8 @@ export interface ComposerProps {
   sendWithOverride?: SendKey;
   /** Hide Prompt Stash controls (e.g. in ephemeral inline message editors). */
   hideStash?: boolean;
+  /** Pictures stand over the text, each with its Remove, and none is named in it: for a reader who gets them beside the words. */
+  imagesApart?: boolean;
   /** Prevent editing text while a submission is in flight. */
   readOnly?: boolean;
   /** Opens the per-session MCP servers picker when `/mcp` is run. */
@@ -408,7 +410,7 @@ function FileChip({
 }
 
 export function Composer(props: ComposerProps) {
-  const { id, root, projectRoot } = props;
+  const { id, root, projectRoot, imagesApart } = props;
   const tx = useTx();
   const members = useProject((s) => s.project?.workspace?.projects);
   const refOf = useCallback(
@@ -1225,6 +1227,7 @@ export function Composer(props: ComposerProps) {
       pendingImages.current.delete(read);
       if (at === undefined || viewRef.current !== view || !list.length) return;
       const current = composerDraft(id);
+      if (imagesApart) return updateComposer(id, { images: [...current.images, ...list] });
       const text = view.state.doc.toString();
       let number = highestImageNumber(current.images, current.imageSequence);
       const images = list.map((image) => {
@@ -1245,7 +1248,7 @@ export function Composer(props: ComposerProps) {
       });
       if (moveCaret) view.focus();
     };
-  }, [id]);
+  }, [id, imagesApart]);
 
   const addLocalFiles = useCallback(
     async (rawPaths: readonly string[], insert = rememberImageCaret()) => {

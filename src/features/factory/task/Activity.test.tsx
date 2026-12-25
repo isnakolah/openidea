@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { registerActions } from "@/platform/actions";
@@ -6,10 +6,10 @@ import type { TaskDetail, TicketWorkHistory } from "@/platform/ipc";
 import { deposits, lateOrders, lateOrdersFailed, orders } from "../sample/activity";
 import { orderPatches } from "../sample/changes";
 import { sampleClient } from "../sample/client";
-import { at } from "../sample/people";
+import { at, member } from "../sample/people";
 import { setScene } from "../sample/scene";
 import { jiraAnswers } from "../sample/story";
-import { say } from "../sample/task-parts";
+import { delivery, say } from "../sample/task-parts";
 import { setNow } from "../shared/format";
 import { worded } from "../shared/hostWords";
 import { useFactory } from "../store";
@@ -211,6 +211,34 @@ describe("the filter and the order", () => {
     expect(screen.getByText("Nothing of this kind yet.")).toBeInTheDocument();
   });
 
+  it("offers each of several people by name, and finds what they did together", async () => {
+    world.lines = [{ ...line("both", at("14:00"), "code", "Ida Holm, You", "**4 commits**"), by: ["Ida Holm", "You"] }];
+    await open(lateOrders([]));
+    await click(tab(/^History/));
+    await click(filter());
+    const names = screen.getAllByRole("menuitemcheckbox").map((i) => i.textContent);
+    expect(names.some((n) => n!.includes("Ida Holm, You"))).toBe(false);
+    await click(screen.getByRole("menuitemcheckbox", { name: /^Ida Holm/ }));
+    expect(ids()).toEqual(["both"]);
+  });
+
+  it("names the order it is in also where only its arrow has room", async () => {
+    await open(lateOrders());
+    expect(button("Newest First")).toHaveAttribute("aria-label", "Newest First");
+    await click(button("Newest First"));
+    expect(button("Oldest First")).toHaveAttribute("aria-label", "Oldest First");
+  });
+
+  it("names each of several people once in what it counts", async () => {
+    world.lines = Array.from({ length: 7 }, (_, n) => ({
+      ...line(`c${n}`, at(`14:0${n}`) - DAY, "code", n ? "Ida Holm" : "Ida Holm, You", "**2 commits**"),
+      ...(n === 0 && { by: ["Ida Holm", "You"] }),
+    }));
+    await open(lateOrders());
+    const counted = screen.getByRole("button", { name: "7 changes" }).closest("li")!;
+    expect(counted.textContent!.match(/Ida Holm/g)).toHaveLength(1);
+  });
+
   it("has the newest first until it is turned around", async () => {
     await open(lateOrders());
     const newest = ids();
@@ -321,16 +349,43 @@ describe("where the person reads", () => {
     await press(/^All/);
   });
 
-  it("begins another list at its top, and comes back to where the person was", async () => {
+  const read = () => rows().find((el) => el.getBoundingClientRect().bottom > HEAD)!;
+  const place = () => [read().dataset.key, read().getBoundingClientRect().top];
+
+  it("comes back to where the person was after a list without what they read", async () => {
     await open(lateOrders());
     const page = layout(100);
     page.scrollTop = 250;
-    const read = () => rows().find((el) => el.getBoundingClientRect().bottom > HEAD)!;
-    const [was, top] = [read().dataset.key, read().getBoundingClientRect().top];
+    const was = place();
     await click(tab(/^Comments/));
-    expect(read()).toBe(rows()[0]);
+    expect(place()).not.toEqual(was);
+    // What stands under the header there begins under it.
+    expect(read().getBoundingClientRect().top).toBeGreaterThanOrEqual(HEAD);
     await click(tab(/^All/));
-    expect([read().dataset.key, read().getBoundingClientRect().top]).toEqual([was, top]);
+    expect(place()).toEqual(was);
+  });
+
+  it("keeps the row that is read where it is in every list that has it", async () => {
+    await open(lateOrders());
+    const page = layout(100);
+    vi.spyOn(page, "clientHeight", "get").mockReturnValue(600);
+    // The third line of the history from the end.
+    await click(tab(/^History/));
+    const row = rows().at(-3)!;
+    page.scrollTop += row.getBoundingClientRect().top - HEAD + 4;
+    const was = place();
+    expect(was[0]).toBe(row.dataset.key);
+    const top = () =>
+      rows()
+        .find((el) => el.dataset.key === was[0])!
+        .getBoundingClientRect().top;
+    await click(tab(/^All/));
+    expect(top()).toBe(was[1]);
+    await click(button("Newest First"));
+    expect(top()).toBe(was[1]);
+    await click(button("Oldest First"));
+    await click(tab(/^History/));
+    expect(place()).toEqual(was);
   });
 
   it("shows what arrives while the top of the list is in view", async () => {
@@ -441,6 +496,30 @@ describe("between what people wrote", () => {
   });
 });
 
+describe("what was said about the overview", () => {
+  const about = { label: "", task: 52, ticket: null, file: null, quote: null, place: "overview", of: null } as const;
+  const wish = (n: number) => [
+    say(`wish-${n}`, "You", `15:0${n}`, `Wish ${n}`, {
+      about,
+      deliveries: [delivery("Lead", "Lead", "answered", `15:0${n}`, { answer: `done-${n}` })],
+    }),
+    say(`done-${n}`, "Lead", `15:0${n}`, `Done ${n}`, { replyTo: `wish-${n}` }),
+  ];
+
+  it("stands under it alone; what is older is here", async () => {
+    await open(lateOrders());
+    const comments = tab(/^Comments/).textContent;
+    const detail = lateOrders();
+    cleanup();
+    await open({ ...detail, messages: [...detail.messages, ...wish(1), ...wish(2)] });
+    expect(ids().filter((id) => /^(wish|done)-/.test(id!))).toEqual([]);
+    expect(tab(/^Comments/)).toHaveTextContent(comments!);
+    cleanup();
+    await open({ ...detail, messages: [...detail.messages, ...wish(1), ...wish(2), ...wish(3)] });
+    expect(ids().filter((id) => /^(wish|done)-/.test(id!))).toEqual(["done-1", "wish-1"]);
+  });
+});
+
 describe("what happened", () => {
   it("says who did it once", async () => {
     await open(lateOrders());
@@ -464,19 +543,48 @@ describe("what happened", () => {
   });
 });
 
-it("says who is at work, and lets the person watch", async () => {
-  const watched = vi.fn();
+/** Presses of Follow, with what each asked for. */
+function followed() {
+  const asked = vi.fn();
   const off = registerActions([
-    { id: "agents.followSession", title: "Follow", run: ({ arg }) => watched(arg) as undefined },
+    { id: "factory.follow.open", title: "Follow", run: ({ arg }) => asked(arg) as undefined },
   ]);
+  return { asked, off };
+}
+
+// None of them needs a session of this window: before, the button of a Tester did nothing.
+it.each(["builder", "committer", "tester", "reviewer"] as const)("follows a %s who is at work", async (role) => {
+  const { asked, off } = followed();
   await open(lateOrdersFailed());
-  const members = orders([]).members.map((m) =>
-    m.role === "tester" ? { ...m, task: 52, state: "working" as const, activity: "Running step 4", session: "s1" } : m,
+  const at52 = member(role, null, {
+    task: 52,
+    state: "working",
+    activity: "Running step 4",
+    session: null,
+  });
+  act(() =>
+    useFactory.setState((s) => ({
+      factory: { ...s.factory!, members: [at52] },
+    })),
   );
-  act(() => useFactory.setState((s) => ({ factory: { ...s.factory!, members } })));
-  expect(screen.getByText("Tester is running step 4")).toBeInTheDocument();
-  await click(button("Follow Tester"));
-  expect(watched).toHaveBeenCalledWith("s1");
+  const called = role[0]!.toUpperCase() + role.slice(1);
+  expect(screen.getByText(`${called} is running step 4`)).toBeInTheDocument();
+  await click(button(`Follow ${called}`));
+  expect(asked).toHaveBeenCalledExactlyOnceWith({ task: 52 });
+  off();
+});
+
+it("shows the work as it was when the task changed hands, for as long as somebody is on it", async () => {
+  const { asked, off } = followed();
+  world.lines = LINES;
+  await open(lateOrdersFailed());
+  const then = () => screen.queryAllByRole("button", { name: /^Follow Status Testing/ });
+  await click(then()[0]!);
+  expect(asked).toHaveBeenCalledExactlyOnceWith({ task: 52, atMs: at("14:52") });
+  const over = (s: ReturnType<typeof useFactory.getState>) =>
+    s.factory!.cards.map((c) => (c.id === 52 ? { ...c, state: "done" as const } : c));
+  act(() => useFactory.setState((s) => ({ factory: { ...s.factory!, cards: over(s) } })));
+  expect(then()).toHaveLength(0);
   off();
 });
 

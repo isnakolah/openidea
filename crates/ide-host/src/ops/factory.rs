@@ -4,17 +4,22 @@ use crate::Host;
 use crate::factory::flow_runs::{self, FactoryFlowRun};
 use crate::factory::models::{self, FactoryModels};
 use crate::factory::push_check::{self, FactoryPushHold, FactoryPushTags};
+use crate::factory::reading::copies;
+use crate::factory::reading::githost::{self, NamedRepository};
+use crate::factory::repositories::{self, RepositoryFound};
+use crate::factory::resources::Places;
 use crate::factory::work_history::{self, TicketWorkHistory};
-use crate::factory::{committer, coverage, discovery, gate, reviewing, undo_start, versions};
+use crate::factory::{blocking, committer, coverage, discovery, gate, landing, reviewing, undo_start, versions};
 use base64::Engine as _;
 use ide_command::command;
 use ide_core::{IdeError, IdeResult, IpcPath, RequestId};
 use ide_coverage::CoverageSuite;
 use ide_factory::{
-    Actor, CleanupReceipt, DesignBook, Factory, FactoryAction, FactoryHost, FactoryKind, FactoryReceipt,
-    FactoryRequest, FactorySnapshot, FirstCommitFile, Health, HostKind, MemoryHit, MemoryQuery, OwnCommitDone,
-    OwnCommitPlan, Proof, Retro, Setup, SetupCommand, SetupEdit, SetupLook, SetupStart, Skill, Standup, StandupRange,
-    StartUndo, State, TaskCommentsRead, TaskDetail, secrets,
+    Actor, CleanupReceipt, ConnectionEvidence, DesignBook, Factory, FactoryAction, FactoryHost, FactoryKind,
+    FactoryPaths, FactoryReceipt, FactoryRequest, FactorySnapshot, FirstCommitFile, Health, HostKind, MemoryHit,
+    MemoryQuery, Network, OwnCommitDone, OwnCommitPlan, Proof, RepositoryId, RepositorySource, Retro, Setup,
+    SetupCommand, SetupEdit, SetupLook, SetupStart, Skill, Standup, StandupRange, StartUndo, State, TaskCommentsRead,
+    TaskDetail, TriedCommand, secrets,
 };
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -91,15 +96,22 @@ pub struct FactoryCoverage {
     pub at_ms: f64,
 }
 
-/// What the product's own files need the whole record and Git for.
+/// What the product's own files need the whole record and Git for, with the places of the repository
+/// that `of` finds in the record.
 async fn from_git<T: Send + 'static>(
     host: &Arc<Host>,
     window: &str,
-    f: impl FnOnce(&std::path::Path, &State) -> IdeResult<T> + Send + 'static,
+    of: impl FnOnce(&State) -> Option<RepositoryId> + Send + 'static,
+    f: impl FnOnce(&Places, &State) -> IdeResult<T> + Send + 'static,
 ) -> IdeResult<T> {
-    let root = host.factory.paths(host, window)?.root;
+    let home = host.factory.places(host, window)?;
     let state = host.factory.required(host, window).await?.read(State::clone).await?;
-    host.blocking(move || f(&root, &state)).await
+    host.blocking(move || f(&home.of(&state, of(&state).as_deref())?, &state)).await
+}
+
+/// The repository of a task, for [`from_git`].
+fn of_task(task: u32) -> impl FnOnce(&State) -> Option<RepositoryId> + Send + 'static {
+    move |s| s.tasks.get(&task)?.card.repository.clone()
 }
 
 /// It stopped between two looks at it.
@@ -120,6 +132,7 @@ pub async fn factory_snapshot(host: &Arc<Host>, window: &str) -> IdeResult<Optio
             let root = host.factory.paths(host, window)?.root;
             let mut snapshot = factory.snapshot(discovery::of_project(host, &root)).await?;
             snapshot.outside = host.factory.outside(&root);
+            host.factory.place_repositories(host, window, &factory, &mut snapshot).await?;
             Ok(Some(snapshot))
         }
         // Another tool may run this project's board: it is shown, not changed.
@@ -130,11 +143,14 @@ pub async fn factory_snapshot(host: &Arc<Host>, window: &str) -> IdeResult<Optio
 
 #[command(trust = always)]
 pub async fn factory_task(host: &Arc<Host>, window: &str, task: u32) -> IdeResult<TaskDetail> {
-    let mut detail = host.factory.required(host, window).await?.task(task).await?;
-    let paths = host.factory.paths(host, window)?;
+    let factory = host.factory.required(host, window).await?;
+    let mut detail = factory.task(task).await?;
+    let home = host.factory.places(host, window)?;
+    let places = factory.read(move |s| home.of(s, of_task(task)(s).as_deref())).await?;
     host.blocking(move || {
         // A task shows without its flows rather than not at all.
-        detail.flows = flow_runs::of_task(&paths.root, &paths.data, &detail).unwrap_or_else(|e| {
+        let flows = places.and_then(|at| flow_runs::of_task(&at.root, &at.data, &detail));
+        detail.flows = flows.unwrap_or_else(|e| {
             tracing::warn!("reading the flows of #{task}: {}", e.message);
             Vec::new()
         });
@@ -176,28 +192,38 @@ pub async fn factory_read_comments(
 #[command(trust = trusted)]
 pub async fn factory_act(host: &Arc<Host>, window: &str, request: FactoryRequest) -> IdeResult<FactoryReceipt> {
     let factory = host.factory.required(host, window).await?;
+    act(host, &host.factory.paths(host, window)?, &factory, request).await
+}
+
+/// [`factory_act`] on the factory at `paths`, whether or not a window shows its project.
+pub(super) async fn act(
+    host: &Arc<Host>,
+    paths: &FactoryPaths,
+    factory: &Factory,
+    mut request: FactoryRequest,
+) -> IdeResult<FactoryReceipt> {
+    let root = &paths.root;
     if crate::factory::comments::goes_outside(&request.action) {
-        let root = host.factory.paths(host, window)?.root;
-        let receipt = crate::factory::comments::carry_out(host, &root, &factory, request).await?;
+        let receipt = crate::factory::comments::carry_out(host, root, factory, request).await?;
         // The card of a review follows the threads of its pull request.
         if let Some(task) = receipt.task
             && factory.read(move |s| s.tasks.get(&task).is_some_and(|t| t.is_review())).await?
         {
-            reviewing::refresh(host, &factory, &root, task).await;
+            reviewing::refresh(host, factory, root, task).await;
         }
         return Ok(receipt);
     }
-    if let Some(step) = crate::factory::on_word::undoes(&factory, &request.action).await? {
-        let root = host.factory.paths(host, window)?.root;
-        crate::factory::on_word::undo(host, &root, &factory, &request.action, &step).await?;
+    if let Some(step) = crate::factory::on_word::undoes(factory, &request.action).await? {
+        crate::factory::on_word::undo(host, root, factory, &request.action, &step).await?;
     }
     let drawn = crate::factory::is_design(&request.action);
     if let FactoryAction::StartReview { pull_request } = &request.action {
-        let root = host.factory.paths(host, window)?.root;
-        reviewing::reviewable(host, &root, *pull_request).await?;
+        reviewing::reviewable(host, root, *pull_request).await?;
     }
-    if let FactoryAction::HandToTeam { task } = &request.action
-        && let Some(running) = host.factory.running(&host.factory.paths(host, window)?.root)
+    let home = crate::factory::places_of(host, paths);
+    let found = repositories::before_adding(host, &home, factory, &mut request.action).await?;
+    if let FactoryAction::HandToTeam { task, .. } = &request.action
+        && let Some(running) = host.factory.running(root)
         && let Err(e) = running.look_before_hand_over(*task).await
     {
         // It goes on from the commit the card has.
@@ -207,18 +233,119 @@ pub async fn factory_act(host: &Arc<Host>, window: &str, request: FactoryRequest
         FactoryAction::SetDelegation { delegation } => Some(delegation.own_files),
         _ => None,
     };
-    committer::check(&factory, &request.action).await?;
+    // With the first repository beside home there are files about them.
+    let knowledge = own_files.is_some()
+        || matches!(
+            request.action,
+            FactoryAction::AddRepository { .. } | FactoryAction::ReadRepositories { .. } | FactoryAction::TakeIn { .. }
+        );
+    committer::check(factory, &request.action).await?;
     let receipt = factory.act(Actor::Person, request).await?;
-    // The choice is stored by now, whatever becomes of this.
-    if let Some(own) = own_files
-        && let Ok(paths) = host.factory.paths(host, window)
+    // It is added by now, and says itself what is missing.
+    if let (Some(found), Some(id)) = (found, &receipt.made)
+        && let Err(e) = repositories::added(host, &home, factory, id, found).await
     {
-        crate::factory::own_files_changed(&paths, own).await;
+        tracing::warn!("factory: what was found in {id}: {}", e.message);
+    }
+    // The choice is stored by now, whatever becomes of this.
+    if let Some(own) = own_files {
+        crate::factory::own_files_changed(paths, own).await;
+    }
+    if knowledge {
+        let chosen = factory.read(|s| (s.delegation.own_files, s.delegation.knowledge_files)).await?;
+        let root = paths.root.clone();
+        if let Err(e) = blocking(move || landing::keep_knowledge(&root, chosen.0, chosen.1)).await {
+            // It only shows them as changes.
+            tracing::warn!("factory: the files about repositories: {}", e.message);
+        }
     }
     if drawn {
-        crate::factory::design_changed(&factory, &host.factory.paths(host, window)?).await;
+        crate::factory::design_changed(factory, paths).await;
     }
     Ok(receipt)
+}
+
+/// What is in a repository the person thinks of adding, or was asked about. Nothing there is run or
+/// changed. Whether work can land in one the factory knows is recorded.
+#[command(trust = trusted)]
+pub async fn factory_repository_look(
+    host: &Arc<Host>,
+    window: &str,
+    request: RequestId,
+    source: RepositorySource,
+) -> IdeResult<RepositoryFound> {
+    let factory = host.factory.required(host, window).await?;
+    let home = host.factory.places(host, window)?;
+    let cancel = host.begin_request(request);
+    let found = repositories::look(host, &home, &factory, source, &cancel).await;
+    host.end_request(request);
+    let found = found?;
+    if let Err(e) = repositories::note_look(&factory, &found).await {
+        tracing::warn!("factory: what a look at {} found: {}", found.name, e.message);
+    }
+    Ok(found)
+}
+
+/// Tries the build and the tests of a repository in a copy of it, before the person agrees to the work
+/// there. Refused where they don't trust its folder or nothing would hold the commands.
+#[command(trust = trusted)]
+pub async fn factory_repository_try(
+    host: &Arc<Host>,
+    window: &str,
+    request: RequestId,
+    repository: RepositoryId,
+    build: Option<String>,
+    tests: Option<String>,
+) -> IdeResult<Vec<TriedCommand>> {
+    let factory = host.factory.required(host, window).await?;
+    let home = host.factory.places(host, window)?;
+    let cancel = host.begin_request(request);
+    let (build, tests) = (build.as_deref(), tests.as_deref());
+    let tried = repositories::try_known(host, &home, &factory, &repository, build, tests, &cancel).await;
+    host.end_request(request);
+    tried
+}
+
+/// What the factory knows about its repositories and how they are connected.
+#[command(trust = always)]
+pub async fn factory_network(host: &Arc<Host>, window: &str) -> IdeResult<Network> {
+    let factory = host.factory.required(host, window).await?;
+    let root = host.factory.paths(host, window)?.root;
+    let written = factory.written().await?;
+    let (state, mut network) = factory.read(|s| (s.clone(), ide_factory::engine::network::network(s))).await?;
+    if state.has_others() {
+        let unreadable = move || Ok(ide_factory::network::files::unreadable(&root, &state, &written));
+        network.unreadable = blocking(unreadable).await?;
+    }
+    Ok(network)
+}
+
+/// The lines behind a connection, as they are in the copies on this computer.
+#[command(trust = always)]
+pub async fn factory_connection_evidence(
+    host: &Arc<Host>,
+    window: &str,
+    connection: String,
+) -> IdeResult<ConnectionEvidence> {
+    let factory = host.factory.required(host, window).await?;
+    let root = host.factory.paths(host, window)?.root;
+    copies::evidence_of(host, &root, &factory, &connection).await
+}
+
+/// The repositories of the Git host with `text` in their name, or the one at that address.
+#[command(trust = trusted)]
+pub async fn factory_repositories_named(
+    host: &Arc<Host>,
+    window: &str,
+    request: RequestId,
+    text: String,
+) -> IdeResult<Vec<NamedRepository>> {
+    let factory = host.factory.required(host, window).await?;
+    let home = host.factory.places(host, window)?;
+    let cancel = host.begin_request(request);
+    let found = githost::named(host, &home, &factory, &text, &cancel).await;
+    host.end_request(request);
+    found
 }
 
 /// Starts reading the project's history (or thinking through an idea) for the one review.
@@ -450,9 +577,9 @@ pub async fn factory_candidate_diff(
     letter: String,
     against: Option<String>,
 ) -> IdeResult<String> {
-    from_git(host, window, move |root, state| {
-        let diff = versions::candidate_diff(root, state, task, &letter, against.as_deref())?;
-        committer::masked_diff(root, &diff)
+    from_git(host, window, of_task(task), move |places, state| {
+        let diff = versions::candidate_diff(places, state, task, &letter, against.as_deref())?;
+        committer::masked_diff(&places.root, &diff)
     })
     .await
 }
@@ -523,7 +650,8 @@ pub async fn factory_push_check(
 /// What the worktree of a task changes so far, committed or not.
 #[command(trust = always)]
 pub async fn factory_work_diff(host: &Arc<Host>, window: &str, task: u32) -> IdeResult<FactoryWorkDiff> {
-    from_git(host, window, move |root, state| {
+    from_git(host, window, of_task(task), move |places, state| {
+        let root = &places.root;
         let work = versions::work_diff(root, state, task)?;
         let at = state.tasks.get(&task).and_then(|t| t.workspace.path.as_ref()).map_or(root, |p| &p.0);
         Ok(FactoryWorkDiff { diff: committer::masked_diff(at, &work.diff)?, ..work })
@@ -540,16 +668,16 @@ pub async fn factory_coverage(
     letter: String,
 ) -> IdeResult<Option<FactoryCoverage>> {
     let factory = host.factory.required(host, window).await?;
-    let data = host.factory.paths(host, window)?.data;
-    from_git(host, window, move |root, state| {
-        coverage::of_candidate(root, &data, state, task, &letter, |digest| factory.proof_path(digest))
+    from_git(host, window, of_task(task), move |places, state| {
+        coverage::of_candidate(places, state, task, &letter, |digest| factory.proof_path(digest))
     })
     .await
 }
 
 #[command(trust = always)]
 pub async fn factory_restore_preview(host: &Arc<Host>, window: &str, version: u32) -> IdeResult<FactoryRestorePreview> {
-    from_git(host, window, move |root, state| versions::preview(root, state, version)).await
+    let of = move |s: &State| s.versions.iter().find(|v| v.number == version)?.repository.clone();
+    from_git(host, window, of, move |places, state| versions::preview(places, state, version)).await
 }
 
 /// Reads the connected sources again, or only `source`; nothing is written to them.
@@ -673,7 +801,11 @@ pub async fn factory_design_version(host: &Arc<Host>, window: &str, digest: Stri
 /// The unified diff of an edit made by hand.
 #[command(trust = always)]
 pub async fn factory_edit_diff(host: &Arc<Host>, window: &str, edit: String) -> IdeResult<String> {
-    from_git(host, window, move |root, state| {
+    // One that belongs to no task was made in the project itself.
+    let wanted = edit.clone();
+    let of = move |s: &State| of_task(s.edits.iter().find(|e| e.id == wanted)?.task?)(s);
+    from_git(host, window, of, move |places, state| {
+        let root = &places.root;
         let diff = versions::edit_diff(root, state, &edit)?;
         let at = state.edits.iter().find(|e| e.id == edit).map_or(root, |e| &e.worktree.0);
         committer::masked_diff(at, &diff)
@@ -688,6 +820,11 @@ ide_command::domain!(
     factory_standup,
     factory_read_comments,
     factory_act,
+    factory_repository_look,
+    factory_repository_try,
+    factory_network,
+    factory_connection_evidence,
+    factory_repositories_named,
     factory_setup_start,
     factory_setup,
     factory_setup_edit,

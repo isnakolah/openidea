@@ -1,0 +1,113 @@
+.place:empty {
+  display: none;
+}
+.ask {
+  margin-top: 10px;
+  border: 1px solid var(--border-feedback-warning);
+  border-radius: var(--radius-popup);
+}
+.ask > header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: 0 10px;
+}
+.ask > header > svg {
+  --icon-color: var(--warning);
+  flex: none;
+}
+.ask h2 {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ask > header > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.why {
+  padding: 8px 10px;
+  border-top: 1px solid var(--border-content);
+  overflow-wrap: anywhere;
+}
+.why > p {
+  margin: 0;
+  text-wrap: pretty;
+}
+.why > ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 6px 0 0;
+  padding: 0;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  list-style: none;
+}
+.why code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.kept {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0 10px 8px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.kept > svg {
+  flex: none;
+}
+.kept > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.link {
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+.link:hover {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.link:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.ask > footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--border-content);
+  box-sizing: border-box;
+}
+.moved {
+  margin: 10px 0 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.moved b {
+  color: var(--fg-secondary);
+  font-weight: 600;
+}

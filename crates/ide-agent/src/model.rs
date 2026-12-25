@@ -311,6 +311,11 @@ pub struct AgentTask {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[specta(optional)]
     pub remote: Option<Box<TaskRemote>>,
+    /// The folder of managed worktrees `cwd` is in, for a session of the factory that works in
+    /// another repository than the project (`project_root` then); `None`: the project's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub worktrees_dir: Option<IpcPath>,
 }
 
 /// Where a task's agent runs on another machine.
@@ -1435,6 +1440,11 @@ pub struct NewAgentTask {
     #[serde(default)]
     #[specta(optional)]
     pub swarm: bool,
+    /// The worktrees folder of the repository at `project_root`, when that is not the project's.
+    /// Set by the host only: a request that comes over IPC can't name one.
+    #[serde(skip)]
+    #[specta(skip)]
+    pub worktrees_dir: Option<IpcPath>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, Type)]

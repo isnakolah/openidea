@@ -24,6 +24,7 @@ import {
   anchorOf,
   isToolWindowVisible,
   loadToolWindowLayout,
+  minSizeOf,
   moveToolWindow,
   installToolWindowLayoutSync,
   resizeActiveToolWindow,
@@ -40,6 +41,7 @@ import {
   setToolWindowSize,
   setToolWindowViewMode,
   showToolWindow,
+  sizeOfSide,
   toggleToolWindow,
   toolWindowServiceImpl,
   useToolWindowLayout,
@@ -722,6 +724,41 @@ describe("stripe buttons", () => {
     expect(hasStripeButton(find, buttons())).toBe(false);
     showToolWindow("find");
     expect(hasStripeButton(find, buttons())).toBe(true);
+  });
+});
+
+describe("a window that needs a width", () => {
+  beforeEach(() => {
+    disposers.push(
+      registerToolWindow({ id: "chat", title: "Chat", icon: "x", anchor: "right", minWidth: 280, component: Empty }),
+      registerToolWindow({ id: "notes", title: "Notes", icon: "x", anchor: "right", component: Empty }),
+    );
+  });
+
+  it("is never made narrower than it, by dragging, by a key or by a menu", () => {
+    showToolWindow("chat");
+    expect(minSizeOf("right", ["chat"])).toBe(280);
+    setToolWindowSize("right", 160);
+    expect(useToolWindowLayout.getState().sizes.right).toBe(280);
+    setFocusedToolWindow("chat");
+    resizeActiveToolWindow("right");
+    expect(useToolWindowLayout.getState().sizes.right).toBe(280);
+  });
+
+  it("shows wide enough on a side that was left narrow, which stays narrow for the others", () => {
+    showToolWindow("notes");
+    setToolWindowSize("right", 170);
+    showToolWindow("chat");
+    const { visible, sizes } = useToolWindowLayout.getState();
+    expect(sizeOfSide("right", visible, sizes.right)).toBe(280);
+    showToolWindow("notes");
+    const now = useToolWindowLayout.getState();
+    expect(sizeOfSide("right", now.visible, now.sizes.right)).toBe(170);
+    expect(minSizeOf("right", ["notes"])).toBe(160);
+  });
+
+  it("has the height of the bottom panel at the bottom", () => {
+    expect(minSizeOf("bottom", ["chat"])).toBe(90);
   });
 });
 

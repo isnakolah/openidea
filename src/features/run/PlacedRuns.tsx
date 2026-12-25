@@ -1,7 +1,7 @@
 /** "Running" in the chooser of a project with a factory: the runs of every place, and what waits for room. */
 import { useEffect, useRef, type CSSProperties } from "react";
 import clsx from "clsx";
-import { executeAction, getAction } from "@/platform/actions";
+import { executeAction, getAction, isActionEnabled } from "@/platform/actions";
 import { useFormFactor } from "@/platform/formFactor";
 import { tx, useT, useTx } from "@/platform/i18n";
 import type { RunConfig } from "@/platform/ipc";
@@ -27,6 +27,17 @@ function openInBrowser(run: PlacedRun, url: string) {
   const task = run.place?.task ?? null;
   if (task !== null && getAction("factory.browser.open")) void executeAction("factory.browser.open", { task });
   else openApp(url, run.configId);
+}
+
+const FOLLOW = "factory.follow.open";
+
+/** How a member's run leads to what the member does; `null` where there is nobody to follow. */
+function followOf({ owner, place }: PlacedRun): (() => void) | null {
+  if (owner.kind !== "member") return null;
+  const task = place?.task ?? owner.task ?? null;
+  const arg = owner.role === "lead" ? { lead: true } : task === null ? null : { task };
+  const action = getAction(FOLLOW);
+  return arg && action && isActionEnabled(action, undefined, arg) ? () => void executeAction(FOLLOW, arg) : null;
 }
 
 const startNow = ({ waiting }: PlacedRun) =>
@@ -103,6 +114,8 @@ export function placedMenu(
     : away !== undefined
       ? awayHandOver(away, run.owner)
       : null;
+  const follow = followOf(run);
+  if (follow) goTo.unshift({ label: "Follow", icon: "follow", run: leave(follow) });
   if (handOver || goTo.length) items.push({ kind: "separator" });
   if (handOver) items.push({ label: handOver.menuLabel, hint: handOver.hint, run: handOver.run });
   items.push(...goTo, { kind: "separator" });
@@ -191,6 +204,7 @@ function RunRow({ run, now, shown, active, onClose, onMore }: RowProps) {
   const tx = useTx();
   const { process, place, waits } = run;
   const stopNow = stopOf(run);
+  const follow = waits ? null : followOf(run);
   const startedAt = process?.startedAt ?? null;
   const time = waits ? tx("waits") : startedAt === null ? "" : timeText(now - startedAt);
   const stop = waits
@@ -223,6 +237,20 @@ function RunRow({ run, now, shown, active, onClose, onMore }: RowProps) {
         <CountText value={time} />
       </span>
       <span className={styles.runActions}>
+        {follow && (
+          <IconButton
+            icon="follow"
+            iconSize={14}
+            title="Follow"
+            aria-label={tx`Follow ${starterOf(run.owner)}`}
+            tabIndex={-1}
+            onClick={(e) => {
+              e.stopPropagation();
+              onClose();
+              follow();
+            }}
+          />
+        )}
         {stopNow ? (
           <IconButton
             icon="stop"

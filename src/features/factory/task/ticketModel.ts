@@ -21,14 +21,22 @@ export function jiraTime(iso: string | null | undefined): number | null {
 }
 
 const MINUTE = 60_000;
+/** Longer ago than this the day says more than the hours do. */
+const HALF_DAY = 12 * 60 * MINUTE;
+
+/** How long ago something was, in one form on the whole page: `ago` gets "5 min", `on` gets "yesterday" or "20 Dec". */
+export function agoIn(
+  ms: number,
+  now: number,
+  say: { fresh: () => string; ago: (age: string) => string; on: (date: string) => string },
+): string {
+  if (now - ms < MINUTE) return say.fresh();
+  return now - ms > HALF_DAY ? say.on(whenShort(ms)) : say.ago(duration(now - ms));
+}
 
 /** "just now", "5 min ago", and the day once it is over. */
-export function ago(ms: number, now: number): string {
-  if (now - ms < MINUTE) return tx("just now");
-  if (now - ms > 12 * 60 * MINUTE) return whenShort(ms);
-  const age = duration(now - ms);
-  return tx`${age} ago`;
-}
+export const ago = (ms: number, now: number): string =>
+  agoIn(ms, now, { fresh: () => tx("just now"), ago: (age) => tx`${age} ago`, on: (date) => date });
 
 /** The board's column a Jira status looks like; its glyph is the same everywhere. */
 export function columnOf(status: JiraStatus): TaskState {

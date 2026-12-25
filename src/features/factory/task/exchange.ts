@@ -6,6 +6,7 @@ import { useMemo } from "react";
 import { create } from "zustand";
 import type { Delivery, Member, Message, TaskComment, TaskDetail } from "@/platform/ipc";
 import { mentionsOf } from "../shared/mentions";
+import { onOtherProject } from "../store";
 import type { PageKey } from "./activityState";
 
 /** Words on their way to the factory, shown before it says that it has them. */
@@ -32,6 +33,8 @@ export type Standing =
 type OpenStanding = Extract<Standing, { turn: number }>;
 
 export const useStanding = create<{ pages: Readonly<Record<PageKey, Standing>> }>(() => ({ pages: {} }));
+// Not kept for later: words that were on their way may have been refused by then. The record knows the rest.
+onOtherProject(() => useStanding.setState({ pages: {} }));
 
 const put = (page: PageKey, standing: Standing | undefined) =>
   useStanding.setState((s) => {

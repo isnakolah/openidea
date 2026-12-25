@@ -8,25 +8,37 @@ use ide_azure_devops::{AdoClient, AdoCommentKind, AdoNewThread, AdoRepoRef, AdoT
 use ide_core::{CancellationToken, IdeError, IdeResult};
 use ide_factory::engine::comments::{self, Found, Place, Sent, jira_id, thread_id, time_ms};
 use ide_factory::{
-    Actor, Factory, FactoryAction, FactoryReceipt, FactoryRequest, TaskCommentReply, TaskCommentSource,
+    Actor, Factory, FactoryAction, FactoryReceipt, FactoryRequest, State, TaskCommentReply, TaskCommentSource,
     TaskCommentsRead, TaskState, TaskThreadStatus, policy,
 };
 use ide_jira::{JiraClient, JiraComment, wiki};
-use std::path::Path;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-/// The services of one project, signed in once for several tasks.
+/// The services of one factory, signed in once for several tasks. Jira is home's; a pull request is
+/// in the repository of its task.
 struct Services<'a> {
     host: &'a Arc<Host>,
+    /// Home's main checkout.
     root: &'a Path,
     cancel: &'a CancellationToken,
     jira: Option<IdeResult<(JiraClient, Option<String>)>>,
-    ado: Option<IdeResult<(AdoClient, AdoRepoRef)>>,
+    /// The main checkout the pull request of the task at hand is in ([`Services::turn_to`]).
+    there: IdeResult<PathBuf>,
+    ado: HashMap<PathBuf, IdeResult<(AdoClient, AdoRepoRef)>>,
 }
 
 impl<'a> Services<'a> {
     fn new(host: &'a Arc<Host>, root: &'a Path, cancel: &'a CancellationToken) -> Self {
-        Self { host, root, cancel, jira: None, ado: None }
+        Self { host, root, cancel, jira: None, there: Ok(root.to_path_buf()), ado: HashMap::new() }
+    }
+
+    /// From now on it is about `task`. A repository that can't be reached only fails what needs it.
+    async fn turn_to(&mut self, factory: &Factory, task: u32) -> IdeResult<()> {
+        let home = self.root.to_path_buf();
+        self.there = factory.read(move |s| place_of(s, &home, task)).await?;
+        Ok(())
     }
 
     /// The site's client, and who is signed in there.
@@ -45,11 +57,14 @@ impl<'a> Services<'a> {
     }
 
     async fn ado(&mut self) -> IdeResult<(AdoClient, AdoRepoRef)> {
-        if self.ado.is_none() {
-            let (host, root) = (self.host.clone(), self.root.to_path_buf());
-            self.ado = Some(super::blocking(move || review::ado(&host, &root)).await);
+        let there = self.there.clone()?;
+        if let Some(known) = self.ado.get(&there) {
+            return known.clone();
         }
-        self.ado.clone().unwrap_or_else(|| Err(IdeError::internal("no Azure DevOps client")))
+        let (host, root) = (self.host.clone(), there.clone());
+        let found = super::blocking(move || review::ado(&host, &root)).await;
+        self.ado.insert(there, found.clone());
+        found
     }
 
     async fn read_jira(&mut self, key: &str) -> IdeResult<Vec<Found>> {
@@ -71,6 +86,7 @@ impl<'a> Services<'a> {
             .read(|s| s.tasks.get(&task).map(|t| (comments::ticket_of(t), comments::pull_request_of(t))))
             .await?
             .ok_or_else(|| IdeError::not_found(format!("There is no task #{task}")))?;
+        self.turn_to(factory, task).await?;
         let mut out = TaskCommentsRead { jira: None, pull_request: None };
         if let Some(key) = key {
             match self.read_jira(&key).await {
@@ -86,6 +102,11 @@ impl<'a> Services<'a> {
         }
         Ok(out)
     }
+}
+
+fn place_of(state: &State, home: &Path, task: u32) -> IdeResult<PathBuf> {
+    let repository = state.tasks.get(&task).and_then(|t| t.card.repository.as_deref());
+    review::root_of(state, home, repository)
 }
 
 async fn record(factory: &Factory, task: u32, source: TaskCommentSource, found: Vec<Found>) -> IdeResult<()> {
@@ -158,7 +179,8 @@ pub(super) fn wire_status(status: TaskThreadStatus) -> AdoThreadStatus {
     }
 }
 
-/// Reads the comments of one task now, for the person who opened it.
+/// Reads the comments of one task now, for the person who opened it. `root` is home's, whichever
+/// repository the task is in.
 pub async fn read(
     host: &Arc<Host>,
     root: &Path,
@@ -169,7 +191,7 @@ pub async fn read(
     Services::new(host, root, cancel).read(factory, task).await
 }
 
-/// Reads the comments of every task the team has begun and not finished.
+/// Reads the comments of every task the team has begun and not finished; `root` is home's.
 pub async fn read_all(host: &Arc<Host>, root: &Path, factory: &Factory, cancel: &CancellationToken) -> IdeResult<()> {
     let open: Vec<u32> = factory
         .read(|s| {
@@ -248,7 +270,9 @@ pub async fn carry_out(
     let action = request.action.clone();
     if let FactoryAction::CommentPostNow { task, .. } = action {
         let cancel = CancellationToken::new();
-        return post_now(&mut Services::new(host, root, &cancel), factory, task, request).await;
+        let mut services = Services::new(host, root, &cancel);
+        services.turn_to(factory, task).await?;
+        return post_now(&mut services, factory, task, request).await;
     }
     let Some((task, comment, reply)) = outside(&action) else { return factory.act(Actor::Person, request).await };
     let place = {
@@ -264,6 +288,7 @@ pub async fn carry_out(
     };
     let cancel = CancellationToken::new();
     let mut services = Services::new(host, root, &cancel);
+    services.turn_to(factory, task).await?;
     if let FactoryAction::CommentPost { resolve, .. } = action {
         let receipt = factory.act(Actor::Person, request).await?;
         if receipt.repeated {
@@ -404,6 +429,24 @@ mod tests {
         let replies: Vec<_> = found.replies.iter().map(|r| (r.id.as_str(), r.author.as_str(), r.own)).collect();
         assert_eq!(replies, [("pr:7:3:3", "You", true)]);
         assert_eq!(of_thread(AdoThread { system: true, ..thread }, 7, "me"), None);
+    }
+
+    #[test]
+    fn a_pull_request_is_looked_for_in_the_repository_of_its_task() {
+        let mut state = State::new("p", "Orders", "web");
+        for (id, repository) in [(1, None), (2, Some("payments")), (3, Some("notify"))] {
+            let mut task = ide_factory::state::TaskRecord::new(id, "Refuse late orders", 0.0);
+            task.card.repository = repository.map(str::to_owned);
+            state.tasks.insert(id, task);
+        }
+        state.repositories.push(review::tests::payments(Some("/work/payments")));
+        let of = |task| place_of(&state, Path::new("/work/orders"), task);
+        assert_eq!(of(1).unwrap(), Path::new("/work/orders"));
+        assert_eq!(of(2).unwrap(), Path::new("/work/payments"));
+        // One nobody knows, or without a folder, is never home.
+        assert_eq!(of(3).unwrap_err().kind, ide_core::error::ErrorKind::Unavailable);
+        state.repositories[0].root = None;
+        assert!(place_of(&state, Path::new("/work/orders"), 2).is_err());
     }
 
     #[test]

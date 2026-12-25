@@ -56,6 +56,7 @@ fn new_member(role: Role, number: Option<u32>, setup: Option<&RoleSetup>) -> Mem
         tools: setup.map(|s| s.tools.clone()).unwrap_or_default(),
         added_by_lead: false,
         replaced_by: None,
+        repository: None,
     }
 }
 
@@ -841,6 +842,8 @@ pub(super) fn states(c: &mut Change<'_>) {
     for i in 0..c.state.members.len() {
         let m = &c.state.members[i];
         let queued = talk::queued(c.state, &m.name);
+        // Without a task it keeps the last one, so that it is preferred there.
+        let at = m.task.and_then(|t| c.state.tasks.get(&t)).map(|t| t.card.repository.clone());
         let state = match m.state {
             MemberState::Gone | MemberState::NotAnswering => m.state,
             _ if paused && m.role != Role::Lead || held(c.state, &m.name) => MemberState::Paused,
@@ -859,6 +862,9 @@ pub(super) fn states(c: &mut Change<'_>) {
         };
         let m = &mut c.state.members[i];
         m.queued = queued;
+        if let Some(at) = at {
+            m.repository = at;
+        }
         if m.state != state {
             m.state = state;
             m.since_ms = Some(now);

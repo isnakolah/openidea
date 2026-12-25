@@ -2130,6 +2130,7 @@ impl AutomationService {
                     ephemeral: false,
                     prompt_optimization: false,
                     swarm: false,
+                    worktrees_dir: None,
                 },
                 title,
                 task_meta,

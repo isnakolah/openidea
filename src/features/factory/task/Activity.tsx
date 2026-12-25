@@ -17,7 +17,6 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { executeAction } from "@/platform/actions";
 import { writeClipboardText } from "@/platform/clipboard";
 import { t, useI18n, useTx } from "@/platform/i18n";
 import type { Decision, JiraDossier, LeadChange, Member, TaskDetail } from "@/platform/ipc";
@@ -27,8 +26,10 @@ import { calm, Dots, mo, MotionGroup } from "@/ui/motion";
 import { RoleFace } from "@/ui/RoleFace";
 import { isFixed } from "../board/model";
 import { readComments } from "../commentsReading";
+import { isFollowable } from "../follow/rows";
 import { CommentRow } from "../shared/CommentCard";
 import { CommentThread } from "../shared/CommentThread";
+import { FollowButton } from "../shared/FollowButton";
 import { clock, now, useNow } from "../shared/format";
 import { worded } from "../shared/hostWords";
 import { calledIn } from "../shared/mentions";
@@ -60,6 +61,7 @@ import { holdPlace, letGo, scrollerOf } from "./holdPlace";
 import { useKnownDossier } from "./jira";
 import { useJiraHistory, useJiraHistoryState } from "./jiraHistory";
 import { usePlace } from "./open";
+import { shownTalk } from "./overviewLines";
 import { idOf, keyOf, type PageOf } from "./pageOf";
 import { QuestionRow } from "./QuestionRow";
 import {
@@ -69,6 +71,7 @@ import {
   isUnread,
   isWaiting,
   matches,
+  namesOf,
   newestOf,
   rowsOf,
   tabOf,
@@ -103,7 +106,7 @@ const Row = memo(function Row({ row, detail, answered, unread, reading, onAsk, o
       return row.decided && detail ? (
         <DecisionRow decided={row.decided} line={row.line} detail={detail} reading={reading} />
       ) : (
-        <HistoryRow line={row.line} />
+        <HistoryRow line={row.line} task={detail?.card.id} />
       );
     case "question":
       return <QuestionRow decision={row.decision} reading={reading} />;
@@ -154,10 +157,11 @@ function doingNow(tx: ReturnType<typeof useTx>, who: string, activity: string): 
   return /^read/i.test(verb) ? tx`${who} is reading ${file}` : tx`${who} is writing ${file}`;
 }
 
-/** Who is at work on it now, and a way to watch them. */
+/** Who is at work on it now, and a way to follow them. */
 function Typing({ members, detail }: { members: readonly Member[]; detail: TaskDetail }) {
   const tx = useTx();
   const task = detail.card.id;
+  const canFollow = isFollowable({ members }, detail.card);
   return members
     .filter((m) => m.name !== detail.silence?.member)
     .filter((m) => m.task === task && m.state === "working" && m.role !== "lead" && m.activity)
@@ -167,15 +171,7 @@ function Typing({ members, detail }: { members: readonly Member[]; detail: TaskD
         <RoleFace role={m.role} size={16} />
         <span {...tooltipAttrs(m.activity ?? undefined, undefined, true)}>{doingNow(tx, m.called, m.activity!)}</span>
         <Dots />
-        {m.session && (
-          <IconButton
-            icon="eye"
-            iconSize={14}
-            aria-label={tx`Follow ${m.called}`}
-            {...tooltipAttrs(tx`Follow ${m.called}`, undefined, true)}
-            onClick={() => void executeAction("agents.followSession", m.session)}
-          />
-        )}
+        {canFollow && <FollowButton to={{ task }} called={m.called} iconSize={14} keyed />}
       </p>
     ));
 }
@@ -183,7 +179,7 @@ function Typing({ members, detail }: { members: readonly Member[]; detail: TaskD
 /** How many events happened between what people wrote, by whom and until when; it opens to each of them. */
 function Changes({ rows, open, onToggle }: { rows: readonly StreamRow[]; open: boolean; onToggle: () => void }) {
   const tx = useTx();
-  const who = [...new Set(rows.map((r) => r.who).filter(Boolean))];
+  const who = [...new Set(rows.flatMap(namesOf))];
   const newest = rows.reduce((ms, r) => Math.max(ms, r.atMs), 0);
   return (
     <div className={styles.history}>
@@ -274,8 +270,25 @@ type Kept =
 
 const rowsIn = (root: Element | null) => [...(root?.querySelectorAll<HTMLElement>("[data-row]") ?? [])];
 
+/** One entry of the list, and the rows that are in it: itself, or those it counts. */
+interface Entry {
+  key: string;
+  rows: readonly string[];
+}
+
+/** What the person reads while they turn the list over. */
+interface Read {
+  /** The rows of the entry itself. */
+  rows: readonly string[];
+  /** All rows of the list it was read in, the nearest first: from it on, then those before it. */
+  near: readonly string[];
+  top: number;
+}
+
 interface HeldProps {
   list: RefObject<HTMLElement | null>;
+  /** The entries of the list, in its order. */
+  entries: readonly Entry[];
   /** What the list shows: its tab, its filter and its order. */
   what: string;
   /** The beginning is unfolded. */
@@ -287,12 +300,46 @@ interface HeldProps {
  * What arrives above the row the person reads does not push it away. While the top of the list is in view
  * nothing is held: there new rows are meant to be seen. WebKit does not do this by itself.
  *
- * Another tab, filter or order changes the list under its header, and the header stays where it is. Whoever comes
- * back to a list they were in the middle of is there again.
+ * Another tab, filter or order changes the list under its header, and the header stays where it is. So does the row
+ * under it, wherever the other list has it, through as many changes as the person makes without scrolling. A list
+ * without it shows where the person left it in its middle, or else what is nearest to that row.
  */
 class Held extends Component<HeldProps> {
   /** Where the person was in each list they left in its middle. */
   private left = new Map<string, { row: string; top: number; head: number }>();
+  private reading: Read | null = null;
+  /** Where the last change put something; there still, nobody has scrolled since. */
+  private put: { el: Element; top: number } | null = null;
+
+  /** `read` with what is around it in the list as it was. */
+  private readingOf(read: HTMLElement, entries: readonly Entry[]): Read {
+    const key = read.dataset.key!;
+    const all = entries.flatMap((e) => e.rows);
+    const rows = entries.find((e) => e.key === key)?.rows ?? [key];
+    const at = Math.max(all.indexOf(rows[0]!), 0);
+    return { rows, near: [...all.slice(at), ...all.slice(0, at).toReversed()], top: read.getBoundingClientRect().top };
+  }
+
+  /** What stays where in the list there is now, under a header that stands at `head`; `null`: its beginning does. */
+  private staying(head: DOMRect): { el: HTMLElement; top: number } | null {
+    const { reading } = this;
+    if (!reading) return null;
+    const { what, entries, list } = this.props;
+    const shown = new Map(rowsIn(list.current).map((el) => [el.dataset.key!, el]));
+    /** The row, or the line that counts it. */
+    const has = (row: string) =>
+      shown.get(row) ?? shown.get(entries.find((e) => e.rows.includes(row))?.key ?? "") ?? undefined;
+    const first = (rows: readonly string[]) =>
+      rows.reduce<HTMLElement | undefined>((el, row) => el ?? has(row), undefined);
+    const same = first(reading.rows);
+    if (same && reading.rows.includes(same.dataset.key!)) return { el: same, top: reading.top };
+    const left = this.left.get(what);
+    const there = left && Math.abs(left.head - head.top) < 1 ? shown.get(left.row) : undefined;
+    if (!same && there) return { el: there, top: left!.top };
+    // Another one is not as high: it begins under the header.
+    const el = same ?? first(reading.near);
+    return el ? { el, top: Math.max(reading.top, head.bottom) } : null;
+  }
 
   getSnapshotBeforeUpdate(prev: HeldProps): Kept | null {
     const { list, what, whole } = this.props;
@@ -308,6 +355,9 @@ class Held extends Component<HeldProps> {
       const read = stuck ? rowsIn(root).find((el) => el.getBoundingClientRect().bottom > bottom) : undefined;
       if (read) this.left.set(prev.what, { row: read.dataset.key!, top: read.getBoundingClientRect().top, head: top });
       else this.left.delete(prev.what);
+      const { put } = this;
+      const still = stuck && put?.el.isConnected && Math.abs(put.el.getBoundingClientRect().top - put.top) <= 1;
+      if (!still) this.reading = read ? this.readingOf(read, prev.entries) : null;
       return { of: "head", el: head, top, stuck };
     }
     if (prev.whole && !whole) {
@@ -325,15 +375,20 @@ class Held extends Component<HeldProps> {
   componentDidUpdate(_props: unknown, _state: unknown, kept: Kept | null) {
     if (!kept) return;
     if (kept.of !== "row") {
-      const was = kept.of === "head" ? this.left.get(this.props.what) : undefined;
-      const read =
-        was &&
-        Math.abs(was.head - kept.top) < 1 &&
-        rowsIn(this.props.list.current).find((el) => el.dataset.key === was.row);
-      if (read) return holdPlace(read, was.top);
+      const section = kept.el.closest("[data-activity]")!;
+      const { height } = kept.el.getBoundingClientRect();
+      const stays = kept.stuck ? this.staying(new DOMRect(0, kept.top, 0, height)) : null;
       // A header that stands over the middle of the list stands over the beginning of the new one.
-      const el = kept.stuck ? kept.el.closest("[data-activity]")! : kept.el;
-      return holdPlace(el, kept.top);
+      let el: Element = kept.stuck ? section : kept.el;
+      let { top } = kept;
+      if (stays) {
+        ({ el } = stays);
+        // Further down than this the header would leave its place.
+        const lowest = kept.top + el.getBoundingClientRect().top - section.getBoundingClientRect().top;
+        top = Math.min(stays.top, lowest);
+      }
+      this.put = kept.stuck ? { el, top } : null;
+      return holdPlace(el, top);
     }
     const row = rowsIn(this.props.list.current).find((el) => el.dataset.key === kept.row);
     const moved = row ? row.getBoundingClientRect().top - kept.top : 0;
@@ -442,7 +497,14 @@ function useBrought(page: PageKey, section: RefObject<HTMLElement | null>, all: 
   const show = usePlace((s) => s.show);
   const [found, setFound] = useState<string | null>(null);
   useEffect(() => {
-    if (!show || show === brought || !all.some((r) => r.id === show.message)) return;
+    if (!show || show === brought) return;
+    if (!all.some((r) => r.id === show.message)) {
+      // What was said about the overview last stands under it, and only there.
+      const above = [...(section.current?.closest("article")?.querySelectorAll<HTMLElement>("[data-said]") ?? [])];
+      const said = above.find((el) => el.dataset.said === show.message);
+      if (said) reveal(said);
+      return;
+    }
     setActivity(page, { tab: "all", ...UNFILTERED, whole: true });
     const frame = requestAnimationFrame(() => {
       brought = show;
@@ -533,8 +595,16 @@ const stateOf = (row: StreamRow) =>
         ? "undone"
         : "";
 
-/** Everything of a page as rows, oldest first, without what its open chat shows. */
-function useRows(page: PageOf, members: readonly Member[], inChat: ReadonlySet<string>): readonly StreamRow[] {
+/** The messages that stand under the overview; those before them are here. */
+function useSaidAbove(detail: TaskDetail | null): ReadonlySet<string> {
+  // A review has no overview.
+  const said = detail && !detail.review ? shownTalk(detail) : [];
+  const ids = said.map((s) => s.id).join(" ");
+  return useMemo(() => (ids ? new Set(ids.split(" ")) : NOTHING), [ids]);
+}
+
+/** Everything of a page as rows, oldest first, without what is said `elsewhere` on it. */
+function useRows(page: PageOf, members: readonly Member[], elsewhere: ReadonlySet<string>): readonly StreamRow[] {
   const tx = useTx();
   const decisions = useFactory((s) => s.factory?.decisions ?? NO_DECISIONS);
   const plan = useFactory((s) => s.factory?.plan.changes ?? NO_CHANGES);
@@ -560,10 +630,10 @@ function useRows(page: PageOf, members: readonly Member[], inChat: ReadonlySet<s
   }, [page, decisions, plan, jira, work, history, members, tx]);
   return useMemo(
     () =>
-      inChat.size
-        ? all.filter((r) => !(r.type === "message" || (r.type === "history" && r.decided)) || !inChat.has(r.id))
+      elsewhere.size
+        ? all.filter((r) => !(r.type === "message" || (r.type === "history" && r.decided)) || !elsewhere.has(r.id))
         : all,
-    [all, inChat],
+    [all, elsewhere],
   );
 }
 
@@ -616,7 +686,10 @@ function Stream({ page }: { page: PageOf }) {
   const { who, kinds, oldestFirst, whole, tab: asked } = useActivityOf(key);
   // What only shows its record has no chat.
   const { inChat, left } = useChat(key, reading ? null : detail);
-  const all = useRows(page, members, inChat);
+  // Nor is what stands under the overview said here once more.
+  const above = useSaidAbove(detail);
+  const elsewhere = useMemo(() => (above.size ? new Set([...inChat, ...above]) : inChat), [inChat, above]);
+  const all = useRows(page, members, elsewhere);
   const seen = useSeen(factory?.projectId ?? "", detail?.card.id ?? null, all);
 
   const counts = useMemo(() => {
@@ -655,6 +728,15 @@ function Stream({ page }: { page: PageOf }) {
       .toReversed()
       .map((item): StreamItem => (item.type === "row" ? item : { ...item, rows: item.rows.toReversed() }));
   }, [whole, items, hidden, oldestFirst]);
+  const entries = useMemo(
+    () =>
+      listed.map((item): Entry =>
+        item.type === "row"
+          ? { key: rowKey(item.row), rows: [rowKey(item.row)] }
+          : { key: `changes:${item.id}`, rows: item.rows.map(rowKey) },
+      ),
+    [listed],
+  );
   const [opened, setOpened] = useState(NOTHING);
   // What somebody asks for may be one of those that are counted.
   const wanted = usePlace((s) => s.show);
@@ -747,9 +829,10 @@ function Stream({ page }: { page: PageOf }) {
         <header className={styles.head}>
           <h2>{tx("Activity")}</h2>
           <Tabs page={key} tab={tab} counts={counts} panel={panel} />
-          <span className={styles.grow} />
-          <ActivityFilter page={key} view={view} inTab={inTab} />
-          <ActivityOrder page={key} />
+          <div className={styles.tools}>
+            <ActivityFilter page={key} view={view} inTab={inTab} />
+            <ActivityOrder page={key} />
+          </div>
         </header>
         <Named.Provider value>
           <div id={panel} role="tabpanel" aria-label={tx("Activity")}>
@@ -779,7 +862,7 @@ function Stream({ page }: { page: PageOf }) {
               )}
               {!oldestFirst && working}
               {oldestFirst && earlier}
-              <Held list={list} what={`${chosen}|${oldestFirst}`} whole={whole}>
+              <Held list={list} entries={entries} what={`${chosen}|${oldestFirst}`} whole={whole}>
                 <ol ref={list} className={styles.stream}>
                   {listed.map((item, i) => {
                     const day = dayOf(headOf(item));

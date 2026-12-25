@@ -9,6 +9,7 @@ import type {
   HealthSuggestion,
 } from "@/platform/ipc";
 import { capital, day, duration, now, when } from "../shared/format";
+import { wordedAction } from "../shared/hostWords";
 import { dayStart, often, waited, weekday, type HealthTone } from "./healthNumbers";
 import { MANY, ROLES } from "./team";
 
@@ -52,7 +53,8 @@ const sentence = (text: string) => (/[.!?…。！？]$/.test(text) ? text : `${
 const both = (first: string, second: string) => `${first}${first.endsWith("。") ? "" : " "}${second}`;
 const isEdit = (action: string) => action.toLowerCase() === "edit";
 /** Without the capital it began a sentence with; a name keeps its own. */
-const doing = (text: string) => (/^[A-Z][a-z]*(\s|$)/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text);
+const doing = (text: string) =>
+  wordedAction(/^[A-Z][a-z]*(\s|$)/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text);
 
 export function titleOf(about: HealthAbout): string {
   switch (about.type) {
@@ -254,6 +256,31 @@ const inMinutes = (evidence: HealthSuggestion["evidence"]) =>
 
 /** What a rule is called: the change it made, or the words of whoever wrote it. */
 export const ruleTitle = ({ about, title }: HealthRule) => (about ? proposalOf(about).replaceAll("`", "") : title);
+
+/** What a suggestion that was agreed to goes by as a rule. The host names those that change a setting. */
+export function ruleNameOf(about: HealthAbout): string {
+  switch (about.type) {
+    case "sameFailure": {
+      const paths = about.paths.join(", ");
+      if (about.known) return paths ? tx`Make sure of this first in ${paths}` : tx("Make sure of this first");
+      return paths ? tx`A check for new tasks in ${paths}` : tx("A check for every new task");
+    }
+    case "sentBack":
+      return about.skill === null ? tx("Every check before handing over") : tx`Without the skill ${about.skill}`;
+    case "stopped":
+      return about.last === null ? tx("Long builds and tests in parts") : tx("What others got stuck on");
+    case "waiting":
+      return `${capital(few(about.count + 1))} ${tx(MANY[about.role])}`;
+    case "asked":
+      return tx`${tx(MANY[about.role])} may ${doing(about.action)} ${about.target}`;
+    case "refused":
+      return tx("What was declined before");
+    case "tool":
+      return tx("A tool that keeps failing");
+    case "leftOut":
+      return tx`${about.pattern} in .gitignore`;
+  }
+}
 
 /** What is counted before a rule and since. */
 export function metricOf({ about }: HealthRule): string {

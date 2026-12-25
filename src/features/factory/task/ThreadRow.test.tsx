@@ -1,6 +1,8 @@
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { commands, type AdoThread } from "@/platform/ipc";
-import { answerThread } from "./ThreadRow";
+import { useFactory } from "../store";
+import { answerThread, ThreadRow } from "./ThreadRow";
 import { threadCard } from "./ticketModel";
 
 const ok = { status: "ok", data: "{}" } as never;
@@ -50,4 +52,45 @@ it("does not call a comment open that nobody can resolve", () => {
   const view = threadCard(thread("", { status: "unknown", comments } as never), 36, null, () => {});
   expect(view.thread).toBeNull();
   expect(view.state.label).toBe("");
+});
+
+it("keeps an answer that is not sent through Escape and Cancel, and gives the keyboard back", async () => {
+  const comments = [
+    {
+      id: 7,
+      kind: "text",
+      author: { displayName: "Ida Holm", uniqueName: "", id: "ida" },
+      content: "Can it be empty?",
+      publishedAt: "2024-03-04T11:00:00Z",
+    },
+  ];
+  const view = threadCard(thread("", { comments } as never), 8655, null, () => {});
+  const answer = vi.fn(async () => {});
+  render(<ThreadRow of={{ view, answer }} onPosted={() => {}} />);
+  const reply = () => screen.getByRole("button", { name: "Reply on the Pull Request" });
+  const field = () => screen.getByRole("textbox", { name: "Reply in the thread" });
+  const opens = () => {
+    fireEvent.click(reply());
+    expect(field()).toHaveFocus();
+  };
+  opens();
+  fireEvent.change(field(), { target: { value: "Yes, for the old" } });
+  fireEvent.keyDown(field(), { key: "Escape" });
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(reply()).toHaveFocus();
+  opens();
+  expect(field()).toHaveValue("Yes, for the old");
+  act(() => screen.getByRole("button", { name: "Cancel" }).focus());
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(reply()).toHaveFocus();
+  opens();
+  expect(field()).toHaveValue("Yes, for the old");
+  fireEvent.submit(field().closest("form")!);
+  await waitFor(() => expect(screen.queryByRole("textbox")).toBeNull());
+  expect(answer).toHaveBeenCalledWith("Yes, for the old");
+  expect(reply()).toHaveFocus();
+  // Once it is sent the next one begins empty.
+  opens();
+  expect(field()).toHaveValue("");
+  useFactory.setState(useFactory.getInitialState(), true);
 });

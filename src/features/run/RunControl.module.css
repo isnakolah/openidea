@@ -4,7 +4,7 @@
 /* One width in every state: the name takes what the buttons and the slot leave, so with or without a slot
    Run, Debug and Stop stay where they are. The slot has a button's room of its own. */
 .control {
-  --run-slot-width: 46px;
+  --run-slot-width: 52px;
   --run-chevron-room: calc(12px + var(--space-2));
   --run-name-width: calc(
     var(--run-control-width) - 2 * var(--space-2) - 12px - var(--space-2) - var(--run-chevron-room) - 1px - 4 *
@@ -15,6 +15,14 @@
 }
 :global(:root[data-compact]) .control {
   --run-chevron-room: 0px;
+}
+/* A bar short of room: as wide as what is in it (TitleBar.module.css). */
+:global([data-toolbar-fit~="1"]) .control {
+  inline-size: auto;
+}
+:global([data-toolbar-fit~="1"]) .control:not([data-place]) [data-toolbar-label] {
+  --toolbar-label-max: 160px;
+  inline-size: auto;
 }
 /* The slot takes the rest of its room from the name. */
 .control[data-slot] {
@@ -140,6 +148,22 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 500;
+}
+/* The place of a run that is not of the place named beside it: never cut away, whatever else goes. */
+.elsewhere {
+  flex: none;
+  max-inline-size: 96px;
+  overflow: hidden;
+  color: var(--fg-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+}
+.elsewhere::after {
+  content: " ·";
+}
+:global([data-toolbar-fit~="5"]) .elsewhere::after {
+  content: none;
 }
 .noSlot {
   flex: none;

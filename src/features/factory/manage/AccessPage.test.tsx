@@ -1,5 +1,6 @@
 import { act as reactAct, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
+import { setLocale } from "@/platform/i18n";
 import type { FactoryAction, FactorySnapshot, Grant, HealthRule } from "@/platform/ipc";
 import { at } from "../sample/people";
 import { tableForTwo } from "../sample/table";
@@ -92,6 +93,19 @@ beforeEach(() => {
   });
   useManage.setState({ ...useManage.getInitialState(), overlays: true }, true);
   useSection.setState({ ...useSection.getInitialState(), section: "access" }, true);
+});
+
+it("says in Chinese what each one may do", async () => {
+  await setLocale("zh");
+  try {
+    await show();
+    const table = screen.getByRole("table", { name: "已授予的访问权限" });
+    const [run, edit] = within(table).getAllByRole("row").slice(1);
+    expect(run).toHaveTextContent("运行 chromium");
+    expect(edit).toHaveTextContent("编辑 src/layout/denied.razor");
+  } finally {
+    await setLocale("en");
+  }
 });
 
 it("lists what is open first, then the newest, each with its time", async () => {

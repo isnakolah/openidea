@@ -1,6 +1,6 @@
 /** What was found out about the project, in nine short facts. */
 import { t, tx } from "@/platform/i18n";
-import type { Delegation, Limits, Setup, SetupFacts, SetupLook, TriedCommand } from "@/platform/ipc";
+import type { Delegation, LeftFolder, Limits, Setup, SetupFacts, SetupLook, TriedCommand } from "@/platform/ipc";
 import { dollars } from "../../shared/format";
 import { worded } from "../../shared/hostWords";
 import type { FactId } from "../store";
@@ -11,6 +11,8 @@ export interface Fact {
   name: string;
   /** `null`: not read yet. */
   value: string | null;
+  /** What the value has no room to name, counted; never cut. */
+  rest?: string;
   /** A command, drawn as code. */
   code?: boolean;
   meta?: string;
@@ -29,7 +31,7 @@ const GROUPS: readonly (readonly FactId[])[] = [
 /** The menus say what can be chosen; the other facts open where they come from. */
 export const isMenu = (id: FactId): id is "finish" | "limits" => id === "finish" || id === "limits";
 
-type Said = Pick<Fact, "value" | "code" | "meta" | "mark">;
+type Said = Pick<Fact, "value" | "rest" | "code" | "meta" | "mark">;
 
 /** The host reads in this order, a ninth of the line for each. */
 const FILES_READ = 2;
@@ -94,7 +96,14 @@ export function withFinish(delegation: Delegation, finish: Finish): Delegation {
 function finishSaid(delegation: Delegation): string {
   const finish = finishOf(delegation);
   if (finish === "pullRequest") return tx`Pull request to ${targetOf(delegation)}`;
-  return finish === "merge" ? tx`Merged into ${delegation.branch}` : tx("You decide each time");
+  return finish === "merge" ? t("factory.setup.mergesInto", { branch: delegation.branch }) : tx("You decide each time");
+}
+
+/** What becomes of the person's branches, in one or two sentences. */
+export function branchesSaid(delegation: Delegation): string {
+  return finishOf(delegation) === "pullRequest"
+    ? tx("Each task works on a branch of its own; yours stay as they are.")
+    : tx`Each task works on a branch of its own. Finished work goes into ${delegation.branch}; your other branches stay as they are.`;
 }
 
 type AtOnce = Pick<Limits, "builders" | "testers" | "spendUsd">;
@@ -118,20 +127,24 @@ export const limitsSaid = ({ builders, testers, spendUsd }: AtOnce): string =>
 /** What the host asks about in any project. */
 const ALWAYS = ["Publish or deploy", "Delete for good"];
 
-function onlySaid({ protected: paths, alwaysAsk }: Delegation): string {
-  if (paths.length) return capital(firstOf([...new Set(paths.map(nameOfPath))]));
-  if (ALWAYS.every((what) => alwaysAsk.includes(what))) return tx("Publishing, deleting");
-  return alwaysAsk.length ? firstOf(alwaysAsk.map(worded)) : tx("Nothing is set");
+function onlySaid({ protected: paths, alwaysAsk }: Delegation): Said {
+  if (paths.length) {
+    const { value, rest } = firstOf([...new Set(paths.map(nameOfPath))]);
+    return { value: capital(value), rest };
+  }
+  if (ALWAYS.every((what) => alwaysAsk.includes(what))) return { value: tx("Publishing, deleting") };
+  return alwaysAsk.length ? firstOf(alwaysAsk.map(worded)) : { value: tx("Nothing is set") };
 }
 
-function followSaid(follows: SetupFacts["follows"], read: boolean): string | null {
+function followSaid(follows: SetupFacts["follows"], read: boolean): Said {
   const skills = follows.filter((f) => f.skill).length;
   const files = [...new Set(follows.filter((f) => !f.skill).map((f) => f.path.split("/").at(-1)!))];
-  if (!follows.length) return read ? tx("Nothing yet") : null;
-  return listed([
-    ...(files.length ? [firstOf(files)] : []),
-    ...(skills ? [t("factory.setup.skills", { count: skills })] : []),
-  ]);
+  if (!follows.length) return { value: read ? tx("Nothing yet") : null };
+  const some = skills ? [t("factory.setup.skills", { count: skills })] : [];
+  if (!files.length) return { value: listed(some) };
+  const { value, rest } = firstOf(files);
+  const more = [...(rest ? [rest] : []), ...some];
+  return { value, rest: more.length ? listed(more) : undefined };
 }
 
 const TRACKERS: Readonly<Record<string, string>> = { jira: "Jira", azure: "Azure DevOps", github: "GitHub" };
@@ -155,10 +168,16 @@ function ticketsSaid(setup: Setup, look: SetupLook | null): Said {
   return { value: tx("No tracker is connected") };
 }
 
+/** The folders of the person the team works beside, the project's own always among them. */
+export function leftFolders({ facts }: Setup, project: string): LeftFolder[] {
+  const left = facts?.left ?? [];
+  return left.some((f) => f.here) ? left : [{ path: project, uncommitted: 0, here: true }, ...left];
+}
+
 function leftSaid(setup: Setup): string | null {
-  const count = (setup.facts?.left ?? []).filter((f) => !f.here).length;
-  if (count) return t("factory.setup.folders", { count });
-  return isRead(setup, BRANCHES_READ) ? tx("This folder") : null;
+  if (!setup.facts?.left.length && !isRead(setup, BRANCHES_READ)) return null;
+  const count = leftFolders(setup, "").length;
+  return count === 1 ? tx("This folder") : tx`${count} folders of yours`;
 }
 
 function said(id: FactId, setup: Setup, look: SetupLook | null): Said {
@@ -169,15 +188,15 @@ function said(id: FactId, setup: Setup, look: SetupLook | null): Said {
     case "tests":
       return commandSaid(id, facts?.[id], files);
     case "run":
-      return { value: facts?.runs.length ? firstOf(facts.runs) : files ? tx("None found") : null };
+      return facts?.runs.length ? firstOf(facts.runs) : { value: files ? tx("None found") : null };
     case "finish":
       return { value: finishSaid(delegation) };
     case "only":
-      return { value: delegation.protected.length || files ? onlySaid(delegation) : null };
+      return delegation.protected.length || files ? onlySaid(delegation) : { value: null };
     case "limits":
       return { value: limitsSaid(limits), meta: host.kind === "server" ? tx`on the server ${host.name}` : undefined };
     case "follow":
-      return { value: followSaid(facts?.follows ?? [], files) };
+      return followSaid(facts?.follows ?? [], files);
     case "tickets":
       return ticketsSaid(setup, look);
     case "left":
@@ -201,14 +220,15 @@ export function factGroups(setup: Setup, look: SetupLook | null): Fact[][] {
   return GROUPS.map((ids) =>
     ids.map((id) => {
       const name = tx(NAMES[id]);
-      const { value, meta, ...rest } = said(id, setup, look);
+      const { value, rest, meta, ...marks } = said(id, setup, look);
+      const whole = value !== null && rest ? listed([value, rest]) : value;
       const say =
-        value === null
+        whole === null
           ? tx`${name}: not read yet`
           : meta
-            ? t("factory.setup.factWith", { name, value, meta })
-            : t("factory.setup.fact", { name, value });
-      return { id, name, value, meta, say, ...rest };
+            ? t("factory.setup.factWith", { name, value: whole, meta })
+            : t("factory.setup.fact", { name, value: whole });
+      return { id, name, value, rest, meta, say, ...marks };
     }),
   );
 }

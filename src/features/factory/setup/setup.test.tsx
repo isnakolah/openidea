@@ -4,7 +4,9 @@ import { emitLocalIdeEvent, IpcError, type Setup, type SetupEdit } from "@/platf
 import { historyRead, historyReading, fromIdea } from "../sample/setup";
 import { registerActions } from "@/platform/actions";
 import { useProject } from "@/platform/project";
-import { commandIn, needsOf, numbersOf } from "./MissingRunner";
+import { task42 } from "../sample/task42";
+import { useFactory } from "../store";
+import { commandIn, MissingRunner, needsOf, numbersOf } from "./MissingRunner";
 import { continueWish, keepWish, keptWish, locationError } from "./newProject";
 import { commonFolder, limitRows } from "./Review";
 import { SetupTab } from "./SetupTab";
@@ -238,6 +240,18 @@ describe("the tab of a project made from an idea", () => {
     expect(screen.getByRole("heading", { name: "Review and start" })).toBeTruthy();
   });
 
+  it("opens on its main button, and the stroke starts it once from anywhere on the page", async () => {
+    const review = { ...fromIdea(), reading: false };
+    await show(review);
+    const start = screen.getByRole("button", { name: /^Start the Factory/ });
+    expect(start).toHaveFocus();
+    client.activate.mockResolvedValue(undefined);
+    const page = document.querySelector<HTMLElement>("[tabindex='-1']")!;
+    page.focus();
+    await reactAct(async () => void fireEvent.keyDown(page, { key: "Enter", metaKey: true, ctrlKey: true }));
+    expect(client.activate).toHaveBeenCalledTimes(1);
+  });
+
   it("leads to Work when an older version left it open for an existing project", async () => {
     await show(historyRead());
     expect(screen.queryByRole("heading", { name: "Review and start" })).toBeNull();
@@ -326,4 +340,15 @@ describe("a sentence kept for a new project", () => {
     expect(locationError("/Users/me/dev")).toBeNull();
     expect(locationError("C:\\dev")).toBeNull();
   });
+});
+
+it("the checks without a place to run open on the first way to run them", async () => {
+  const detail = task42("10:08");
+  const checks = detail.checks.map((c, i) => ({ ...c, state: i === 1 ? ("noRunner" as const) : c.state }));
+  useFactory.setState({ details: new Map([[42, { ...detail, checks }]]) });
+  await reactAct(async () => {
+    render(<MissingRunner input={{ kind: "runner", key: "runner", data: { task: 42 } }} />);
+  });
+  expect(document.activeElement).toHaveAttribute("data-page-first");
+  useFactory.setState({ details: new Map() });
 });

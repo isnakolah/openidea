@@ -209,7 +209,8 @@ impl Own {
 
 fn own(state: &State) -> Own {
     let mut own = Own::default();
-    for task in state.tasks.values().filter(|t| !t.is_mirror()) {
+    // What was seen is in home's repository; elsewhere the same names and numbers are other work.
+    for task in state.tasks.values().filter(|t| !t.is_mirror() && t.repository().is_none()) {
         own.branches.extend(task.workspace.branch.clone());
         for k in &task.candidates {
             own.branches.insert(k.branch.clone());
@@ -246,6 +247,7 @@ fn blank(kind: TicketWorkKind, id: String, title: &str, why: &str, at_ms: f64) -
         change: None,
         dropped_ms: None,
         since_ms: None,
+        repository: None,
     }
 }
 
@@ -694,6 +696,7 @@ mod tests {
                 pull_requests: vec![],
                 comments: None,
                 gone: false,
+                parent: None,
             });
             state.tasks.insert(1, task);
             state.next_task = 2;
@@ -893,7 +896,7 @@ mod tests {
             assert_eq!(own.last_ms, Some(9.0));
             assert_eq!(b.line(), "Your branch, 3 commits");
 
-            b.you(FactoryAction::HandToTeam { task: 2 }).unwrap();
+            b.you(FactoryAction::HandToTeam { task: 2, repository: None }).unwrap();
             assert_eq!(b.state.tasks[&2].start_commit.as_deref(), Some("c3"));
             let mut said = b.state.messages.iter().filter(|m| m.task == Some(2)).map(|m| m.text.as_str());
             assert!(said.clone().any(|t| t.starts_with("It goes on from your 3 commits")), "{:?}", said.next_back());
@@ -941,13 +944,13 @@ mod tests {
         assert_eq!((b.own().threads, b.line().as_str()), (0, "Merged outside the factory."));
         let said = b.state.messages.iter().rfind(|m| m.task == Some(2)).unwrap();
         assert_eq!(said.text, "Pull request 8801 was merged outside the factory");
-        let refused = b.you(FactoryAction::HandToTeam { task: 2 }).unwrap_err();
+        let refused = b.you(FactoryAction::HandToTeam { task: 2, repository: None }).unwrap_err();
         assert_eq!(refused.message, "#2 is done already.");
 
         b.you(FactoryAction::Reopen { tasks: vec![2], message: None }).unwrap();
         b.found(&merged);
         assert_eq!(b.state.tasks[&2].card.state, TaskState::Review, "it stays open when the person wants that");
-        b.you(FactoryAction::HandToTeam { task: 2 }).unwrap();
+        b.you(FactoryAction::HandToTeam { task: 2, repository: None }).unwrap();
     }
 
     #[test]

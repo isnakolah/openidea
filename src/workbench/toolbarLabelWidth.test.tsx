@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
 import { useState } from "react";
 import { measureLabelWidth, useToolbarLabelWidth } from "./toolbarLabelWidth";
@@ -115,4 +115,77 @@ it("settles on the narrower cap when capping the label asks for the previous one
     caps.push(cap());
   }
   expect(caps).toEqual(["170px", "167px", "167px", "167px", "167px"]);
+});
+
+describe("a bar that gives things up", () => {
+  /** What stands in the bar beside the name, and the step at which each goes. */
+  const parts = [
+    { width: 60, goes: 2 },
+    { width: 40, goes: 3 },
+    { width: 100, goes: 6 },
+  ];
+  let wide = 0;
+  const step = (bar: Element) => (bar.getAttribute("data-toolbar-fit") ?? "").split(" ").filter(Boolean).length;
+
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.tagName === "HEADER" ? wide : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.hasAttribute("data-toolbar-label") ? 300 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const part = parts[Number(this.dataset.part)];
+      if (part) return box(step(this.parentElement!) < part.goes ? part.width : 0) as DOMRect;
+      return box(this.hasAttribute("data-toolbar-label") || this.dataset.item ? 100 : 0) as DOMRect;
+    });
+    vi.spyOn(HTMLElement.prototype, "getClientRects").mockImplementation(() => [box(1)] as unknown as DOMRectList);
+  });
+
+  function Full() {
+    const [bar, setBar] = useState<HTMLElement | null>(null);
+    useToolbarLabelWidth(bar, true);
+    return (
+      <header ref={setBar} data-testid="bar" style={{ fontSize: "10px" }}>
+        {parts.map(({ goes }, i) => (
+          <div key={goes} data-part={i} />
+        ))}
+        <div data-item="label">
+          <span data-toolbar-label="">Orders API</span>
+        </div>
+      </header>
+    );
+  }
+
+  it("goes as far as the name needs, and no further", () => {
+    // 200 for all parts and 50, five em, for the name.
+    const seen = [600, 250, 249, 190, 189, 150, 149, 20].map((width) => {
+      wide = width;
+      const { getByTestId, unmount } = render(<Full />);
+      const at = step(getByTestId("bar"));
+      unmount();
+      return at;
+    });
+    expect(seen).toEqual([0, 0, 2, 2, 3, 3, 6, 7]);
+  });
+
+  it("has one answer for a width, whichever width it had before", () => {
+    wide = 600;
+    const { getByTestId } = render(<Full />);
+    const bar = getByTestId("bar");
+    const at = (width: number) => {
+      wide = width;
+      measureLabelWidth(bar, true);
+      return step(bar);
+    };
+    expect([189, 20, 189, 600, 189].map(at)).toEqual([3, 7, 3, 0, 3]);
+    // Measuring again changes nothing.
+    expect([at(189), at(189)]).toEqual([3, 3]);
+  });
+
+  it("gives nothing up where it was not asked to", () => {
+    wide = 20;
+    const { getByTestId } = render(<Bar />);
+    expect(getByTestId("bar")).not.toHaveAttribute("data-toolbar-fit");
+  });
 });

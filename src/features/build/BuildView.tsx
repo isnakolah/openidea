@@ -6,7 +6,17 @@
  */
 import { OutputConsole } from "@/ui/OutputConsole";
 import { copySelectionOnKeyDown } from "@/ui/selectableText";
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import clsx from "clsx";
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
@@ -170,7 +180,14 @@ function BuildHead() {
   const sentence = windowSentence({ status, endedMs, by, share });
   return (
     <div className={styles.head}>
-      {place && <span className={clsx(styles.place, !place.isProject && styles.ref)}>{place.ref}</span>}
+      {place && (
+        <span
+          className={clsx(styles.place, !place.isProject && styles.ref)}
+          title={place.isProject ? place.ref : `${place.ref} ${place.title}`}
+        >
+          {place.ref}
+        </span>
+      )}
       {place && !place.isProject && (
         <span className={styles.placeTitle} title={place.title}>
           {place.title}
@@ -249,18 +266,30 @@ function BuildRunHeaderActions() {
   return (
     <>
       {failed && getAction("agents.enqueue") && (
-        <Button size="small" variant="ghost" className={styles.headerButton} onClick={fixWithClaude}>
-          Fix with Claude
+        <Button
+          size="small"
+          variant="ghost"
+          className={styles.headerButton}
+          title="Fix with Claude"
+          onClick={fixWithClaude}
+        >
+          <Icon name="optimize-prompt" size={14} />
+          <span className={styles.words}>
+            <T>Fix with Claude</T>
+          </span>
         </Button>
       )}
       {again && !running ? (
         <Button
           size="small"
           className={styles.headerButton}
-          title={ref ? tx`Build in ${ref}` : undefined}
+          title={ref ? tx`Build Again in ${ref}` : "Build Again"}
           onClick={() => void rerunBuild()}
         >
-          Build Again
+          <Icon name="rerun" size={14} />
+          <span className={styles.words}>
+            <T>Build Again</T>
+          </span>
         </Button>
       ) : (
         <IconButton
@@ -548,9 +577,33 @@ export function BuildView() {
   return useShownTab() === "sync" ? <SyncView /> : <BuildRunView />;
 }
 
+/** Below this two fifths of the window have no room for a message beside its file. */
+const TWO_PANES = 960;
+
+/** Whether the messages stand over the output instead of beside it. `drawn`: `ref` is there now. */
+function useStacked(ref: RefObject<HTMLElement | null>, drawn: boolean): boolean {
+  const [stacked, setStacked] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !drawn) return;
+    const measure = () => {
+      if (el.clientWidth > 0) setStacked(el.clientWidth < TWO_PANES);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref, drawn]);
+  return stacked;
+}
+
 function BuildRunView() {
   const hasBuild = useBuildRun((s) => s.status !== null);
   const font = useConsoleFont();
+  const view = useRef<HTMLDivElement>(null);
+  const stacked = useStacked(view, hasBuild);
+  const orientation = stacked ? "vertical" : "horizontal";
   if (!hasBuild) {
     return (
       <div className={styles.view}>
@@ -561,20 +614,26 @@ function BuildRunView() {
     );
   }
   return (
-    <div className={styles.view}>
+    <div ref={view} className={styles.view}>
       <SplitGroup
-        orientation="horizontal"
+        key={orientation}
+        orientation={orientation}
         className={styles.split}
         id="build-view-split"
-        storageKey="openidea.build.split"
+        storageKey={stacked ? "openidea.build.split.stacked" : "openidea.build.split"}
       >
-        <SplitPanel id="build-tree" defaultSize="33%" minSize="120px" className={styles.pane}>
+        <SplitPanel
+          id="build-tree"
+          defaultSize={stacked ? "55%" : "40%"}
+          minSize={stacked ? "60px" : "120px"}
+          className={styles.pane}
+        >
           <BuildTree />
         </SplitPanel>
         <SplitHandle />
         <SplitPanel
           id="build-console"
-          minSize="120px"
+          minSize={stacked ? "60px" : "120px"}
           className={styles.pane}
           style={{
             fontFamily: font.family,

@@ -24,12 +24,13 @@ import {
   type Range,
 } from "./healthNumbers";
 import { agreedTo } from "./healthWords";
-import { LookBackRows } from "./health/LookBackRows";
+import { DeclinedRows, LookBackRows } from "./health/LookBackRows";
 import { LookingBack } from "./health/LookingBack";
 import { Proposals } from "./health/Proposals";
 import { Repairs } from "./health/Repairs";
 import { RowList } from "./health/RowList";
 import { Rules } from "./health/Rules";
+import { SpendByRole } from "./health/SpendByRole";
 import { useRetros } from "./health/retros";
 import { say, turnHealthPage, useHealth, useHealthPage } from "./health/state";
 import { laterId, PutOffRow, SuggestionRow, type Answer } from "./health/SuggestionRow";
@@ -171,6 +172,7 @@ function HealthPage({ factory }: { factory: FactorySnapshot }) {
   const { health, edges, error, reload } = useHealth();
   const { retros } = useRetros();
   const proposed = retros?.[0]?.proposals.filter((p) => p.approved === null) ?? [];
+  const declined = retros?.[0]?.proposals.filter((p) => p.approved === false) ?? [];
   /** The suggestion that was agreed to last, and the rule it goes to. */
   const [agreed, setAgreed] = useState<{ id: string; rule: string } | null>(null);
   const busy = useRef(false);
@@ -200,10 +202,10 @@ function HealthPage({ factory }: { factory: FactorySnapshot }) {
         say(agreedTo(s), made ? undo({ type: "undoChange", change: made }) : undefined);
       }
     });
-  const stop = (lesson: string) =>
+  const stop = (lesson: string, name: string) =>
     void once(async () => {
       if (await change({ type: "forgetLesson", lesson }))
-        say(tx("Stopped. Nobody is told this any more."), undo({ type: "putBack", rule: lesson }));
+        say(tx`Stopped: ${name}. Nobody is told this any more.`, undo({ type: "putBack", rule: lesson }));
     });
 
   const page = () => {
@@ -238,9 +240,11 @@ function HealthPage({ factory }: { factory: FactorySnapshot }) {
           {putOff.map((s) => (
             <PutOffRow key={laterId(s.id)} suggestion={s} onAnswer={fixed ? null : answer} />
           ))}
+          <DeclinedRows proposals={declined} fixed={fixed} />
         </RowList>
         <Repairs repairs={repairs} onStop={fixed ? null : stop} />
         <Rules rules={rules} keptIn={health.keptIn} kept={health.kept} />
+        <SpendByRole health={health} />
         <LookingBack />
       </>
     );
@@ -249,7 +253,7 @@ function HealthPage({ factory }: { factory: FactorySnapshot }) {
     <>
       {/* What is there when the page has been read does not arrive. */}
       <MotionGroup
-        when={health && [...rowsOf(health), ...proposed.map((p) => p.id)]}
+        when={health && [...rowsOf(health), ...proposed.map((p) => p.id), ...declined.map((p) => `declined ${p.id}`)]}
         off={!health}
         className={styles.motion}
       >

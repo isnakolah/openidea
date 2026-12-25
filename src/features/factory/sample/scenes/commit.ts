@@ -72,6 +72,13 @@ function handedOver(of: SheetCase): TaskDetail {
   const isTested = CARDS[of].state === "testing";
   const passed = after.overview!.lines[0]!;
   const ask = ASKS[of];
+  const sheet = sheetOf(of);
+  // What is still sorted was all handed over, also what will be left out.
+  const all = sheet.sorting.length > 0 && {
+    files: sheet.sorting.length,
+    added: sheet.sorting.reduce((n, f) => n + f.added, 0),
+    removed: sheet.sorting.reduce((n, f) => n + f.removed, 0),
+  };
   return {
     ...before,
     card: { ...before.card, candidate: "A", ...CARDS[of], revision: before.card.revision + 1 },
@@ -81,14 +88,14 @@ function handedOver(of: SheetCase): TaskDetail {
       ...(of === "left" ? [LEFT_OUT] : []),
     ],
     moves: [...(before.moves ?? []), ...(isTested ? [{ state: "testing" as const, atMs: at(NOW) }] : [])],
-    candidates: after.candidates.map((c) => ({ ...c, state: "testing" as const, note: null })),
+    candidates: after.candidates.map((c) => ({ ...c, ...all, state: "testing" as const, note: null })),
     decisions: asked ? [asked] : [],
     overview: {
       ...before.overview!,
       lines: [passed, ...(ask ? [ask] : [])],
       atMs: at(NOW),
     },
-    sheet: sheetOf(of),
+    sheet,
   };
 }
 

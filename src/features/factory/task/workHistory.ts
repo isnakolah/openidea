@@ -18,6 +18,7 @@ import type {
 import { openExternalUrl } from "@/platform/openUrl";
 import { usePaneShown } from "@/ui/paneShown";
 import { factoryClient } from "../client";
+import { inProject, useInProject } from "../shared/inProject";
 import { openWork, workOn } from "../shared/ticketWork";
 import { useFactory } from "../store";
 import { code, icon, nameOf, requestIs, type HistoryPart, type Ranked, type RequestStep } from "./historyLines";
@@ -37,13 +38,15 @@ interface Read {
   atMs: number;
 }
 
+/** By the project and the key. */
 const useWorks = create<{ reads: Readonly<Record<string, Read>> }>(() => ({ reads: {} }));
 const reading = new Set<string>();
 
 async function refresh(key: string, again = false): Promise<void> {
-  const last = useWorks.getState().reads[key];
-  if (reading.has(key) || (!again && last && Date.now() - last.atMs < KEPT_MS)) return;
-  reading.add(key);
+  const at = inProject(key);
+  const last = useWorks.getState().reads[at];
+  if (reading.has(at) || (!again && last && Date.now() - last.atMs < KEPT_MS)) return;
+  reading.add(at);
   let read: Read;
   try {
     const history = await factoryClient().ticketWorkHistory(key, again);
@@ -54,29 +57,32 @@ async function refresh(key: string, again = false): Promise<void> {
   } catch {
     read = { history: last?.history ?? null, failed: true, atMs: Date.now() };
   }
-  reading.delete(key);
-  useWorks.setState((s) => ({ reads: { ...s.reads, [key]: read } }));
+  reading.delete(at);
+  useWorks.setState((s) => ({ reads: { ...s.reads, [at]: read } }));
 }
 
 /** Reads it anew, also what is settled, where somebody has looked at it. */
-export const readWorkAgain = (key: string) => void (useWorks.getState().reads[key] && refresh(key, true));
+export const readWorkAgain = (key: string) => void (useWorks.getState().reads[inProject(key)] && refresh(key, true));
 onReadAgain(readWorkAgain);
 
 /** `null` until it was read, and where it never could be. */
 export function useWorkHistory(key: string | null): TicketWorkHistory | null {
   const seen = usePaneShown();
+  const at = useInProject(key);
   useEffect(() => {
     if (key === null || !seen) return;
     void refresh(key);
     const timer = window.setInterval(() => void refresh(key), LOOK_MS);
     return () => window.clearInterval(timer);
-  }, [key, seen]);
-  return useWorks((s) => (key === null ? null : (s.reads[key]?.history ?? null)));
+  }, [key, at, seen]);
+  return useWorks((s) => (at === null ? null : (s.reads[at]?.history ?? null)));
 }
 
 /** Whether a part of it could not be read the last time. Reads nothing itself. */
-export const useWorkMissing = (key: string | null): boolean =>
-  useWorks((s) => key !== null && (s.reads[key]?.failed ?? false));
+export function useWorkMissing(key: string | null): boolean {
+  const at = useInProject(key);
+  return useWorks((s) => at !== null && (s.reads[at]?.failed ?? false));
+}
 
 export function forgetWorkHistory(): void {
   reading.clear();
@@ -97,12 +103,14 @@ function commitLines(commits: readonly WorkCommit[]): Ranked[] {
   }
   return [...groups].map(([at, all]): Ranked => {
     const [newest] = all;
-    const names = new Set(all.map((c) => (c.own ? tx(YOU) : c.who)));
+    const nameOfCommit = (c: WorkCommit) => (c.own ? tx(YOU) : c.who);
+    const names = [...new Set(all.map(nameOfCommit).filter(Boolean))];
     const line = {
       id: `commits:${at}`,
       atMs: newest!.atMs,
       kind: "code" as const,
-      who: [...names].join(t("factory.comma")),
+      who: names.join(t("factory.comma")),
+      ...(names.length > 1 && { by: names }),
       icon: icon("toolwindow-commit"),
       rank: 4,
     };
@@ -118,10 +126,11 @@ function commitLines(commits: readonly WorkCommit[]): Ranked[] {
       id: c.commit,
       atMs: c.atMs,
       text: `**${c.subject}** ${code(c.commit.slice(0, 7))}`,
-      ...(names.size > 1 && { detail: c.own ? tx(YOU) : c.who }),
+      ...(names.length > 1 && { who: nameOfCommit(c) }),
       open: showCommit(c.commit),
     }));
-    return { ...line, text: newest!.branch ? tx`${count} on ${code(newest!.branch)}` : count, parts };
+    const { branch } = newest!;
+    return { ...line, ...(branch ? { text: tx`${count} on ${code(branch)}`, brief: count } : { text: count }), parts };
   });
 }
 
@@ -154,7 +163,7 @@ function requestLines({ pr, votes, host, mergedBy }: WorkPullRequest, me: string
         ];
   const closed = jiraTime(pr.closedAt);
   return [
-    ...(told ? [] : line("opened", jiraTime(pr.createdAt), name(pr.author.displayName))),
+    ...(told ? [] : line(pr.isDraft ? "draft" : "opened", jiraTime(pr.createdAt), name(pr.author.displayName))),
     ...votes.flatMap((v) => (VOTES[v.vote] ? line(VOTES[v.vote]!, v.atMs, name(v.who)) : [])),
     ...(told || pr.status !== "completed"
       ? []

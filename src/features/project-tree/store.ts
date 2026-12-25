@@ -90,6 +90,7 @@ import {
   type ProjectViewRootContribution,
   type ProjectViewRootEntry,
 } from "@/workbench/contributions";
+import { isRepositoryRoot, registerRepositoryRoots, useRepositoryRoots, type RepositoryRoot } from "./repositoryRoots";
 import { ancestorsWithin, insideAnyOf, isInside, isSameOrInside, nameOf, parentOf, type PackageKind } from "./paths";
 
 export interface ViewOptions extends TreeOptions {
@@ -408,12 +409,13 @@ const solutionRoots = (
 /** Scratches and Database Consoles: the roots Show Scratches and Consoles shows and hides. */
 const isScratchRoot = (r: { scope?: string }) => r.scope === "scratches";
 
-/** Everything the Solution pane lists: its solutions and projects, then the Scratches and Database Consoles roots. */
+/** Everything the Solution pane lists: its solutions and projects, other repositories, Scratches and Database Consoles. */
 const solutionPaneRoots = (
   all: readonly ProjectViewRootContribution[],
   options: ViewOptions,
 ): ProjectViewRootContribution[] => [
   ...solutionRoots(all, options.showAllFiles),
+  ...all.filter(isRepositoryRoot),
   ...(options.showScratches ? all.filter(isScratchRoot) : []),
 ];
 
@@ -524,7 +526,7 @@ function selectNativeModel(s: ProjectTreeState): TreeModel {
       model = buildPathsModel(
         [
           ...(memberRoots ?? [{ path: s.root, label: s.name, icon: "" }]),
-          ...extraFolders(contributed).filter((r) => !r.beforeProject),
+          ...extraFolders(contributed).filter((r) => !r.beforeProject || isRepositoryRoot(r)),
         ],
         files,
         s.options.foldersFirst,
@@ -548,11 +550,12 @@ function selectNativeModel(s: ProjectTreeState): TreeModel {
       model = withExtraRoots(project(), modelRoots, s.listings, options, placeholder);
     }
     if (s.unity && s.mode === "unity" && s.root) {
-      const assets = model.byKey.get(unityAssetsRoot(s.root)) ?? model.roots[0];
+      const assets = model.byKey.get(unityAssetsRoot(s.root)) ?? ownRoot(model);
       if (assets) assets.detail = s.unity.editorVersion ? `Unity ${s.unity.editorVersion}` : "Unity";
     }
-    if (s.unreal && s.mode === "unreal" && model.roots[0])
-      model.roots[0].detail = s.unreal.engine ? `Unreal ${s.unreal.engine.id}` : "Unreal · engine not found";
+    const unrealRoot = s.unreal && s.mode === "unreal" ? ownRoot(model) : undefined;
+    if (unrealRoot)
+      unrealRoot.detail = s.unreal!.engine ? `Unreal ${s.unreal!.engine.id}` : "Unreal · engine not found";
     const configured = validateProjectStructure(useProject.getState().settings?.projectStructure).libraries;
     const libraries = extraFolders(contributed).flatMap((r) =>
       r.readOnly &&
@@ -595,6 +598,12 @@ function selectNativeModel(s: ProjectTreeState): TreeModel {
     model,
   };
   return model;
+}
+
+/** The first root that is the project's own: another repository may be shown above it. */
+export function ownRoot(model: TreeModel): ProjectNode | undefined {
+  const { roots } = useRepositoryRoots.getState();
+  return model.roots.find((n) => !roots.some((r) => r.path === n.path)) ?? model.roots[0];
 }
 
 let projectionMemo:
@@ -671,8 +680,14 @@ function projectRootsOf(s: Pick<ProjectTreeState, "root" | "members">): readonly
   return s.members?.length ? s.members : s.root ? [s.root] : [];
 }
 
-function isProjectRoot(path: string, s: Pick<ProjectTreeState, "root" | "members">): boolean {
-  return projectRootsOf(s).includes(path);
+/** The project's roots and the repositories shown beside them: one that can't be read stays, as unavailable. */
+function lastingRootsOf(s: Pick<ProjectTreeState, "root" | "members">): readonly string[] {
+  const { roots } = useRepositoryRoots.getState();
+  return roots.length ? [...projectRootsOf(s), ...roots.map((r) => r.path)] : projectRootsOf(s);
+}
+
+function isLastingRoot(path: string, s: Pick<ProjectTreeState, "root" | "members">): boolean {
+  return lastingRootsOf(s).includes(path);
 }
 
 /** Whether `path` is an unavailable root or lies inside one. O(1) fast path when all roots are available. */
@@ -839,12 +854,41 @@ export function expandSolutionRoots() {
   const roots = solutionRoots(contributed);
   if (!roots.some((r) => r.children?.length || r.path !== undefined)) return;
   solutionRootsPending = false;
-  // Only the solution opens: the scratch roots below it, keyed by their paths, stay closed.
-  const scratchPaths = new Set(contributed.flatMap((r) => (isScratchRoot(r) && r.path ? [r.path] : [])));
+  // Only the solution opens: the scratch roots below it and other repositories, known by their paths, stay closed.
+  const closed = new Set(
+    contributed.flatMap((r) => ((isScratchRoot(r) || isRepositoryRoot(r)) && r.path ? [r.path] : [])),
+  );
   const keys = currentModel()
-    .roots.filter((n) => !scratchPaths.has(n.path))
+    .roots.filter((n) => !closed.has(n.path))
     .map((n) => n.key);
   set({ expanded: new Set([...s.expanded, ...keys]) });
+}
+
+/** Repositories that were opened once by themselves, by pane and project: closing one then sticks. */
+const openedRepositories = new Set<string>();
+
+/**
+ * Shows `roots` beside the project's own, and `homeBranch` at home. The one the window is at opens the first time; one
+ * that comes back is as it was left, with its folders read again, as nothing watched them meanwhile.
+ */
+export function showRepositoryRoots(roots: readonly RepositoryRoot[], homeBranch: string | null) {
+  const before = new Set(useRepositoryRoots.getState().roots.map((r) => r.path));
+  registerRepositoryRoots(roots, homeBranch);
+  const now = new Set(roots.map((r) => r.path));
+  for (const path of before) if (!now.has(path)) clearRootUnavailable(path);
+  const added = roots.filter((r) => !before.has(r.path));
+  if (!added.length) return;
+  const s = get();
+  const stale = [...s.listings.keys()].filter((p) => added.some((r) => isSameOrInside(p, r.path)));
+  if (stale.length) void reloadLoadedDirs(stale);
+  const here = added.find((r) => r.here);
+  // A solution that still waits to be opened for the first time goes first.
+  if (!here || isFilteredMode(s.mode) || solutionRootsPending) return;
+  const once = JSON.stringify([s.root, s.mode, here.path]);
+  const key = currentModel().keyOfPath.get(here.path);
+  if (key === undefined || openedRepositories.has(once)) return;
+  openedRepositories.add(once);
+  if (!s.expanded.has(key)) setExpanded(new Set([...s.expanded, key]));
 }
 
 const solutionShownKey = (root: string) => `openidea.projectTree.solutionShown:${root}`;
@@ -1324,7 +1368,7 @@ function load(path: string, force: boolean, batch?: ListingBatch, expansion?: Ex
   const s = get();
   const { root, listings, unavailableRoots } = s;
   if (!root || isGroupKey(path)) return Promise.resolve();
-  if (!force && unavailableRoots.size > 0 && !isProjectRoot(path, s) && isPathUnavailable(path, unavailableRoots))
+  if (!force && unavailableRoots.size > 0 && !isLastingRoot(path, s) && isPathUnavailable(path, unavailableRoots))
     return Promise.resolve();
   if (!force && listings.has(path)) return Promise.resolve();
   const gen = generation;
@@ -1396,7 +1440,7 @@ function load(path: string, force: boolean, batch?: ListingBatch, expansion?: Ex
       pending.delete(path);
       const s = get();
       if (e instanceof IpcError && (e.kind === "notFound" || e.kind === "invalidInput")) {
-        if (isProjectRoot(path, s)) {
+        if (isLastingRoot(path, s)) {
           markRootUnavailable(path);
           if (!s.listings.has(path)) set({ listings: new Map(s.listings).set(path, []) });
           return;
@@ -1445,7 +1489,7 @@ function isRecursiveFolder(entry: FileEntry): boolean {
 async function reloadDirs(paths: readonly string[]) {
   if (!paths.length) return;
   const gen = generation;
-  const projectRoots = projectRootsOf(get());
+  const projectRoots = lastingRootsOf(get());
   const roots: string[] = [];
   const children: string[] = [];
   for (const p of paths) {
@@ -1493,7 +1537,7 @@ export async function applyFsChange(event: {
     if (plan.drop.length > 0) {
       const dropSet = new Set(plan.drop);
       let nextUnavailable: Set<string> | undefined;
-      for (const r of projectRootsOf(s)) {
+      for (const r of lastingRootsOf(s)) {
         if (dropSet.has(r) && !s.unavailableRoots.has(r)) {
           (nextUnavailable ??= new Set(s.unavailableRoots)).add(r);
         }
@@ -1506,7 +1550,7 @@ export async function applyFsChange(event: {
       reload = reload.filter((p) => recheck?.has(p) || !isPathUnavailable(p, unavailable));
       removedEvents = event.removed.filter((p) => !isPathUnavailable(p, unavailable));
     }
-    const roots = projectRootsOf(s);
+    const roots = lastingRootsOf(s);
     if (drop.length > 0 && reload.some((p) => roots.includes(p) && !unavailable.has(p))) {
       savedDropped = new Map();
       for (const k of drop) {
@@ -2409,7 +2453,7 @@ export async function expandAll(from?: string, limit = 400) {
   // Filtered panes hold every folder already.
   if (isFilteredMode(mode))
     return setExpanded(new Set([...model.byKey.values()].filter((n) => n.dir).map((n) => n.key)));
-  const queue = [from ?? model.roots[0]?.key ?? root];
+  const queue = [from ?? ownRoot(model)?.key ?? root];
   if (isPluginProjectViewPane(mode)) return expandProjectedFolders(queue, limit);
   const toExpand = new Set(get().expanded);
   const flat = flatRootsOf(get());

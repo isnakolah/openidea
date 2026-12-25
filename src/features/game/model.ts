@@ -131,19 +131,44 @@ export function whenBuildFails(by: RunBy): "keep" | "stop" {
   return by === "user" ? "stop" : "keep";
 }
 
+/** Files Godot imports before a game can load them: the same as `ASSETS` in `crates/ide-game/src/build.rs`. */
+export const ASSETS =
+  "png jpg jpeg svg webp bmp tga exr hdr wav ogg mp3 glb gltf fbx obj dae blend ttf otf woff woff2 csv po".split(" ");
+const SOURCES = "cs csproj gd tscn scn tres res gdshader gdshaderinc".split(" ");
+const GAME_FILE = new RegExp(`\\.(${[...SOURCES, ...ASSETS].join("|")})$|[\\\\/]project\\.godot$`, "i");
+
 /** Files a running game is made of; Godot's and .NET's own output is not. */
-export function isGameFile(path: string): boolean {
-  if (/[\\/](\.godot|\.mono|bin|obj|\.git)[\\/]/.test(path)) return false;
-  return /\.(cs|csproj|gd|tscn|scn|tres|res|gdshader|gdshaderinc|png|svg|jpe?g|webp|wav|ogg|mp3|glb|gltf|ttf|otf)$|[\\/]project\.godot$/i.test(
-    path,
-  );
-}
+export const isGameFile = (path: string): boolean =>
+  !/[\\/](\.godot|\.mono|bin|obj|\.git)[\\/]/.test(path) && GAME_FILE.test(path);
 
 /** What a new version took over from the one before, or a game that went back in time. */
 export interface Kept {
+  /** Nodes that go on as play had left them. */
   restored: number;
   missing: string[];
   lost: string[];
+  /** What both play and the new version changed: the new version's counts. */
+  replaced?: string[];
+  /** What the new version changed and play had taken away. */
+  unseen?: string[];
+}
+
+/** What `game_run` answers about the state the new version took over. */
+export function keptText(kept: Kept | null): string {
+  if (!kept) return "The game is running in the Game tab.";
+  const { restored, missing, lost, replaced = [], unseen = [] } = kept;
+  return [
+    `The new version is running in the Game tab and goes on where the last one was: what play had changed in ${restored} nodes came along, everything else is as in the files.`,
+    ...(replaced.length ? [`Play and the edit both changed these, and the edit counts: ${replaced.join(", ")}.`] : []),
+    ...(unseen.length
+      ? [
+          `These were changed, but play had taken them away, so they are not there: ${unseen.join(", ")}. Use game_stop and then game_run to see them.`,
+        ]
+      : []),
+    ...(missing.length ? [`Not in this version, or not made again: ${missing.join(", ")}.`] : []),
+    ...(lost.length ? [`Started again: ${lost.join(", ")}.`] : []),
+    "Tweens, sounds and random numbers always start again.",
+  ].join(" ");
 }
 
 /** "0:12" for a place in a clip or in the last minute. */

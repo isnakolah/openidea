@@ -1,5 +1,5 @@
 /** The box under Health: what is written here goes to the Lead with the page, and the last answer stands over it. */
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { tx as txNow, useTx } from "@/platform/i18n";
 import type { FactorySnapshot, Health, Message, TalkAbout } from "@/platform/ipc";
 import { tooltipAttrs } from "@/ui";
@@ -15,24 +15,13 @@ import { PausedMark } from "../../shared/PausedMark";
 import { inOneVoice } from "../../shared/voice";
 import { WriteBox } from "../../shared/WriteBox";
 import { act, useFactory } from "../../store";
-import { wordsOf } from "../healthWords";
-import { textOf } from "./ruleWords";
+import { goOnWithLead, quoted, useLeadShown } from "./ask";
 import { HEALTH_BOX, useHealth, useHealthPage } from "./state";
 import styles from "./rules.module.css";
 
 const BOX = "box:health";
 
 type About = { id: string; name: string } | null;
-
-/** The words of what is asked about, for the Lead to read; its name when they are gone. */
-function quoted(health: Health | null, { id, name }: NonNullable<About>): string {
-  const rule = health?.rules.find((r) => r.id === id);
-  if (rule) return textOf(rule);
-  const proposal = health?.proposals?.find((p) => p.id === id);
-  if (proposal) return proposal.text;
-  const suggestion = [...(health?.suggestions ?? []), ...(health?.putOff ?? [])].find((s) => s.id === id);
-  return suggestion ? wordsOf(suggestion) : name;
-}
 
 /** The Lead's window names the thing by its label, and leads back to it by its id. */
 const aboutHealth = (health: Health | null, about: About): TalkAbout => ({
@@ -107,8 +96,12 @@ function LastExchange({ exchange: { asked, answer }, connected }: { exchange: Ex
 
 export function TalkBox() {
   const factory = useFactory((s) => s.factory);
-  // Another tool runs it: there is nobody here to talk to.
-  return factory && factory.external === "none" ? <Box factory={factory} /> : null;
+  const lead = useLeadShown();
+  useEffect(() => {
+    if (lead) goOnWithLead();
+  }, [lead]);
+  // Another tool runs it: there is nobody here to talk to. Beside the Lead's window, its box is the one.
+  return factory && factory.external === "none" && !lead ? <Box factory={factory} /> : null;
 }
 
 function Box({ factory }: { factory: FactorySnapshot }) {

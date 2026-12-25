@@ -27,7 +27,6 @@ import { useGates } from "../upkeep";
 import { AgentEditor } from "./AgentEditor";
 import { ChatItems } from "./ChatItems";
 import { EveryoneEditor } from "./EveryoneEditor";
-import { FlowEditor } from "./FlowEditor";
 import { FlowsSection } from "./FlowsSection";
 import { NoEndpoints } from "./NoEndpoints";
 import { ProfilesDialog } from "./ProfilesDialog";
@@ -36,6 +35,7 @@ import { ReviewEditor } from "./ReviewEditor";
 import { RunsView } from "./RunsView";
 import { stepRanges } from "./SaveTestEditor";
 import { SetupEditor } from "./SetupEditor";
+import { openHttpFile } from "./testEditor";
 
 let back: ReturnType<typeof fakeBackend>;
 let offs: (() => void)[] = [];
@@ -281,8 +281,9 @@ it("gives three ways on when no endpoint is found", async () => {
 });
 
 describe("a flow in its tab", () => {
-  const show = () => render(<FlowEditor input={{ kind: "api-flow", key: "f", data: { path: FLOW.path } }} />);
-  const steps = () => within(screen.getByRole("listbox", { name: "Steps" })).getAllByRole("option");
+  const show = () => openHttpFile(FLOW.path, FLOW.text);
+  const steps = () => within(screen.getByRole("list", { name: "Steps" })).getAllByRole("listitem");
+  const row = (at: number) => steps()[at]!.querySelector("[data-step-row]")!;
   it("lists its steps, what it covers, and runs", async () => {
     openProject({ flows: [FLOW] });
     show();
@@ -290,6 +291,7 @@ describe("a flow in its tab", () => {
       expect.stringContaining("Create a todo"),
       expect.stringContaining("Read it back"),
     ]);
+    fireEvent.click(button(/^Covers/));
     expect(screen.getByText("GET /api/todos/{id}")).toBeTruthy();
     fireEvent.click(button("Run"));
     await screen.findByText(/2 passed/);
@@ -297,16 +299,17 @@ describe("a flow in its tab", () => {
   it("moves, runs and removes a step from the keyboard", async () => {
     openProject({ flows: [FLOW] });
     show();
-    fireEvent.keyDown(steps()[1]!, { key: "ArrowUp", altKey: true });
+    fireEvent.keyDown(row(1), { key: "ArrowUp", altKey: true });
     expect(steps()[0]!.textContent).toContain("Read it back");
-    fireEvent.keyDown(steps()[0]!, { key: "Delete" });
+    fireEvent.keyDown(row(0), { key: "Delete" });
     expect(steps()).toHaveLength(1);
-    fireEvent.keyDown(steps()[0]!, { key: "z", metaKey: true, ctrlKey: true });
+    fireEvent.keyDown(row(0), { key: "z", metaKey: true, ctrlKey: true });
+    expect(steps()).toHaveLength(2);
   });
   it("shows a renamed route as a change to accept", () => {
     const old = apiFile("http/flows/old.http", "# @flow Old\n### List\nGET {{host}}/api/tasks\n");
     openProject({ flows: [old] }, TODOS.slice(0, 1));
-    render(<FlowEditor input={{ kind: "api-flow", key: "o", data: { path: old.path } }} />);
+    openHttpFile(old.path, old.text);
     expect(screen.getByText("1 step uses a route that was renamed.")).toBeTruthy();
     expect(screen.getByText("- GET {{host}}/api/tasks")).toBeTruthy();
     expect(screen.getByText("+ GET {{host}}/api/todos")).toBeTruthy();
@@ -317,8 +320,8 @@ describe("a flow in its tab", () => {
     openProject({ flows: [FLOW] });
     show();
     fireEvent.click(button("Run"));
-    await screen.findByText("Failed at step 1");
-    expect(button("Rerun from Step 1")).toBeTruthy();
+    await screen.findByText("Failed at Create a todo");
+    expect(button("Rerun")).toBeTruthy();
   });
 });
 
@@ -409,7 +412,7 @@ describe("reviewing a proposed flow", () => {
     await waitFor(() => expect(back.files[proposal.path]).toBeTruthy());
     expect(parseFlow(back.files[proposal.path]!).steps).toHaveLength(1);
     expect(await screen.findByText("Nothing to review")).toBeTruthy();
-    await waitFor(() => expect(opened.at(-1)).toMatchObject({ kind: "api-flow" }));
+    await waitFor(() => expect(opened.at(-1)).toMatchObject({ path: proposal.path }));
   });
   it("says what each step did, and the error it answers with", () => {
     const text = FLOW.text.replace(

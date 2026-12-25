@@ -7,7 +7,7 @@ import { tx, txTemplate } from "@/platform/i18n";
 import { useProject } from "@/platform/project";
 import { playTone } from "@/platform/sound";
 import { noticeWords, type NewsProblem, type NotificationService } from "./contributions";
-import { frontNews, isHidden, newsItems, replaceNews, useStatusNews } from "./newsModel";
+import { currentItem, frontNews, isHidden, newsItems, replaceNews, useStatusNews } from "./newsModel";
 
 export type NotificationLevel = "info" | "warning" | "error";
 
@@ -312,7 +312,8 @@ export function notify(n: Parameters<NotificationService["notify"]>[0]): number 
     actions: n.actions,
     verbatim: n.verbatim,
     time: Date.now(),
-    read: false,
+    // That what the user just did is done is no news to them: it is listed, and the bell does not count it.
+    read: n.userInitiated === true && n.system === false && n.level === "info",
     balloon,
     sticky,
     suppressGroupAction: n.suppressGroupAction,
@@ -423,7 +424,21 @@ export function markAllNotificationsRead() {
   }));
 }
 
+/** Runs the Undo the status bar offers now; `false` when it offers none. */
+export function undoShown(): boolean {
+  const status = useStatusNews.getState();
+  const news = newsItems(useNotifications.getState().items, status.resolved);
+  if (isHidden(news, status.hiddenAfter)) return false;
+  const shown = currentItem(news, status);
+  const undo = shown && !shown.problem && shown.notification.actions?.find((a) => a.undo);
+  if (!shown || !undo) return false;
+  dismissBalloon(shown.id);
+  undo.run();
+  return true;
+}
+
 export const notificationServiceImpl: NotificationService = {
+  undoShown,
   notify: (n) => void notify(n),
   expire: expireNotification,
 };

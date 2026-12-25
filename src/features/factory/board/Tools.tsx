@@ -4,11 +4,25 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { useTx } from "@/platform/i18n";
 import type { FactorySnapshot, TaskPriority, TaskSize } from "@/platform/ipc";
 import { formatBinding, isMacHost } from "@/platform/keymap";
-import { IconButton, Menu, tooltipAttrs, type MenuItem } from "@/ui";
+import { Icon, IconButton, Menu, StatusMark, tooltipAttrs, type MenuItem } from "@/ui";
 import { CountText } from "@/ui/motion";
-import { askingCards, filterCount, NO_FILTER, updatesOf, type BoardFilter, type OnlyCards } from "./model";
+import { SECTIONS } from "../manage/sections";
+import {
+  filterCount,
+  filterFor,
+  needYou,
+  needYouText,
+  NO_FILTER,
+  repositoryRows,
+  updatesOf,
+  type BoardFilter,
+  type OnlyCards,
+  type RepositoryRow,
+} from "./model";
 import { SyncButton } from "./Sync";
+import { repositoriesOf } from "../shared/repository";
 import { setFilter, setView, type BoardView } from "./view";
+import own from "./repositoryFilter.module.css";
 import styles from "./work.module.css";
 
 const ONLY: [OnlyCards | null, string][] = [
@@ -30,6 +44,71 @@ const PRIORITIES: [TaskPriority, string][] = [
 
 const toggled = <T,>(list: readonly T[], item: T): T[] =>
   list.includes(item) ? list.filter((i) => i !== item) : [...list, item];
+
+/** The choices of this menu; the repository has its own. */
+const ownCount = (filter: BoardFilter) => filterCount({ ...filter, repositories: [] });
+
+function repositoryFilterItems(projectId: string, rows: RepositoryRow[], chosen: BoardFilter["repositories"]) {
+  const only = (repositories: string[]) => () => setFilter(projectId, { repositories });
+  // The page of all repositories comes with a later version of the Factory view.
+  const page = SECTIONS.find((s) => (s as string) === "repos");
+  const items: MenuItem[] = [
+    { label: "Every Repository", checked: chosen.length === 0, run: only([]) },
+    { kind: "separator" },
+    ...rows.map(({ id, name, count }): MenuItem => ({
+      id: `repository:${id}`,
+      label: name,
+      verbatim: true,
+      shortcut: String(count),
+      checked: chosen.includes(id),
+      run: only([id]),
+    })),
+  ];
+  const open = () => void import("../manage/state").then((m) => m.openSection(page!));
+  if (page) items.push({ kind: "separator" }, { label: "Open Repositories", run: open });
+  return items;
+}
+
+/** Which repository's cards are shown; a factory with home alone has nothing to choose. */
+function RepositoryFilter({ factory, filter }: { factory: FactorySnapshot; filter: BoardFilter }) {
+  const tx = useTx();
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const chosen = filterFor(factory, filter).repositories;
+  if (repositoriesOf(factory).length === 0) return null;
+  const rows = repositoryRows(factory, chosen);
+  const name = rows.find((r) => chosen.includes(r.id))?.name;
+  const title = name === undefined ? tx("Filter by Repository") : tx`Repository: ${name}`;
+  return (
+    <>
+      {/* The same button chosen and not, so that the keyboard stays on it. */}
+      <button
+        ref={button}
+        type="button"
+        className={clsx(styles.only, own.button, name === undefined && own.bare)}
+        data-repository-filter=""
+        aria-label={title}
+        aria-pressed={name !== undefined}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        data-tooltip-focus=""
+        onClick={() => setOpen(!open)}
+        {...tooltipAttrs(title, undefined, true)}
+      >
+        <Icon name="repository" size={16} />
+        {name !== undefined && <span className={clsx(styles.long, own.name)}>{name}</span>}
+      </button>
+      <Menu
+        open={open}
+        onClose={() => setOpen(false)}
+        anchor={button}
+        items={open ? repositoryFilterItems(factory.projectId, rows, chosen) : []}
+        placement="bottom-end"
+        aria-label={tx("Filter by Repository")}
+      />
+    </>
+  );
+}
 
 function filterItems(factory: FactorySnapshot, { filter, doneOpen }: BoardView): MenuItem[] {
   const { projectId } = factory;
@@ -80,8 +159,8 @@ function filterItems(factory: FactorySnapshot, { filter, doneOpen }: BoardView):
     { kind: "separator" },
     {
       label: "Clear Filter",
-      disabled: filterCount(filter) === 0 && !filter.needsYou && !filter.updates,
-      run: () => setFilter(projectId, { ...NO_FILTER, text: filter.text }),
+      disabled: ownCount(filter) === 0 && !filter.needsYou && !filter.updates,
+      run: () => setFilter(projectId, { ...NO_FILTER, text: filter.text, repositories: filter.repositories }),
     },
   ];
 }
@@ -119,8 +198,10 @@ export function BoardTools({
     if (byButton.current) searchButton.current?.focus();
     else onLeaveSearch();
   };
-  const chosen = filterCount(filter);
-  const needs = askingCards(factory).size;
+  const chosen = ownCount(filter);
+  const needs = needYou(factory);
+  // A question about the whole project has no card to show.
+  const cardless = needs.count > needs.cards.size;
   const updates = updatesOf(factory);
   const only = (key: "needsYou" | "updates", count: number, text: string, tip: string) =>
     (count > 0 || filter[key]) && (
@@ -129,10 +210,16 @@ export function BoardTools({
         className={styles.only}
         aria-pressed={filter[key]}
         aria-label={text}
+        data-tooltip-focus=""
         onClick={() => setFilter(projectId, { [key]: !filter[key] } satisfies Partial<BoardFilter>)}
         {...tooltipAttrs(tip, undefined, true)}
       >
-        <i aria-hidden="true" className={clsx(styles.dot, key === "updates" && styles.info)} />
+        {/* A shape of its own each, so that the bare numbers of a narrow bar are told apart. */}
+        {key === "needsYou" ? (
+          <StatusMark kind="needsYou" />
+        ) : (
+          <Icon name="vcs-incoming" size={14} className={styles.updates} />
+        )}
         <span className={styles.long}>
           <CountText value={text} />
         </span>
@@ -169,9 +256,11 @@ export function BoardTools({
       )}
       {only(
         "needsYou",
-        needs,
-        needs === 1 ? tx("1 needs you") : tx`${needs} need you`,
-        tx("Show only the cards that wait for you"),
+        needs.count,
+        needYouText(tx, needs.count),
+        cardless
+          ? tx("Show only the cards that wait for you. What is about the whole project is with the Lead")
+          : tx("Show only the cards that wait for you"),
       )}
       {only(
         "updates",
@@ -184,6 +273,7 @@ export function BoardTools({
         ref={searchButton}
         icon="search"
         title="Search Cards"
+        data-tooltip-focus=""
         shortcut={formatBinding(isMacHost() ? "Meta+F" : "Ctrl+F")}
         aria-expanded={searching}
         onClick={() => {
@@ -192,6 +282,7 @@ export function BoardTools({
           else setView(projectId, { searching: true });
         }}
       />
+      <RepositoryFilter factory={factory} filter={filter} />
       <IconButton
         ref={filterButton}
         icon="filter"
@@ -203,6 +294,7 @@ export function BoardTools({
               : tx`Filter Cards: ${chosen} choices`
         }
         pressed={chosen > 0}
+        data-tooltip-focus=""
         aria-haspopup="menu"
         aria-expanded={filtering}
         onClick={() => setFiltering(!filtering)}

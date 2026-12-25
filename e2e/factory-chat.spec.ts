@@ -183,6 +183,8 @@ test.describe("at rest", () => {
       .getByRole("button", { name: "Undo" })
       .press("Enter");
     await expect(fromIda(page)).not.toContainText("We are looking into it.");
+    // The words are in the box again, to be corrected.
+    await expect(box(page)).toHaveValue("We are looking into it.");
     done();
   });
 

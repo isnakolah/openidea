@@ -1,14 +1,14 @@
 /** The "Factory setup" tab: the one review of a project made from an idea. An existing project is set up on Work. */
-import { useEffect, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { executeAction } from "@/platform/actions";
-import { hasPrimaryModifier } from "@/platform/keymap";
 import { useTx } from "@/platform/i18n";
 import { Button, EmptyState, IconButton, Spinner, T } from "@/ui";
 import { worded } from "../shared/hostWords";
 import { Note } from "../shared/ui";
 import { useFactory } from "../store";
 import { makeTitle, useProjectName } from "./page/names";
-import { Review, start } from "./Review";
+import { PageFrame } from "./page/PageFrame";
+import { Review } from "./Review";
 import { cancelReading, isUnaccepted, loadSetup, useSetup } from "./store";
 import { wantTab } from "./wanted";
 import styles from "./setup.module.css";
@@ -54,21 +54,21 @@ export function SetupTab() {
 
   if (setup === undefined)
     return (
-      <div className={styles.tab}>
+      <PageFrame className={styles.tab} moment="opening">
         <EmptyState title="Opening the review…">
           <Spinner size={14} />
         </EmptyState>
-      </div>
+      </PageFrame>
     );
   if (!review)
     return (
-      <div className={styles.tab}>
+      <PageFrame className={styles.tab} moment="elsewhere">
         <Elsewhere inSetup={isUnaccepted(setup)} />
-      </div>
+      </PageFrame>
     );
   if (review.reading)
     return (
-      <div className={styles.tab}>
+      <PageFrame className={styles.tab} moment="reading">
         <EmptyState
           title="The Lead is thinking it through"
           actions={
@@ -79,17 +79,11 @@ export function SetupTab() {
         >
           <Spinner size={14} />
         </EmptyState>
-      </div>
+      </PageFrame>
     );
 
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key !== "Enter" || !hasPrimaryModifier(e.nativeEvent)) return;
-    e.preventDefault();
-    e.stopPropagation();
-    void start();
-  };
   return (
-    <div className={styles.tab} onKeyDown={onKeyDown}>
+    <PageFrame className={styles.tab} moment="review">
       {moved && (
         <Note
           tone="warning"
@@ -107,6 +101,6 @@ export function SetupTab() {
       )}
       {review.error && <Note tone="danger">{worded(review.error)}</Note>}
       <Review setup={review} />
-    </div>
+    </PageFrame>
   );
 }

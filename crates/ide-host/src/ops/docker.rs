@@ -376,6 +376,7 @@ pub async fn docker_prune(
 #[allow(clippy::too_many_arguments)]
 pub async fn docker_compose_op(
     host: &Host,
+    window: &str,
     request: RequestId,
     endpoint: DockerEndpoint,
     project: String,
@@ -384,6 +385,8 @@ pub async fn docker_compose_op(
     op: ComposeOp,
     on_output: Channel<String>,
 ) -> IdeResult<()> {
+    let dir = working_dir.clone().unwrap_or_default();
+    host.check_start(window, crate::places::Start::at(dir).naming(files.clone())).await?;
     let endpoint = resolve(host, endpoint).await?;
     cancellable(host, request, move |cancel| {
         ide_docker::compose_op(&endpoint, &project, &files, working_dir.as_deref(), op, cancel, &|line| {

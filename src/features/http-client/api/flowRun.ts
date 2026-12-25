@@ -4,6 +4,7 @@ import type { HttpStepResult } from "@/platform/ipc";
 import type { FlowStep } from "./flowFile";
 import { effectOf } from "./results";
 import { unreached, type Run } from "./runs";
+import { placesIn, stepsSent } from "./sent";
 import type { Trace } from "./trace";
 
 export interface StepRun {
@@ -18,12 +19,21 @@ export interface StepRun {
 export function stepRuns(
   runs: readonly Run[],
   path: string,
-  steps: readonly Pick<FlowStep, "method">[],
+  steps: readonly (Pick<FlowStep, "method" | "request"> | FlowStep)[],
 ): (StepRun | null)[] {
   const own = runs.filter((r) => r.info.file === path);
+  // A step keeps its answer when others were put before it since.
+  const whole = steps.every((s): s is FlowStep => "preamble" in s) ? steps : null;
+  const places = new Map<Run, ReturnType<typeof placesIn> | null>();
+  const placesOf = (r: Run) => {
+    if (!places.has(r)) places.set(r, r.text === undefined || !whole ? null : placesIn(stepsSent(r.text), whole));
+    return places.get(r)!;
+  };
   return steps.map((s, i) => {
     for (const run of own) {
-      const step = run.info.steps.findIndex((x) => x.request === i && x.file === path);
+      const place = placesOf(run);
+      const request = place ? place[i]?.request : (s.request ?? i);
+      const step = run.info.steps.findIndex((x) => x.request === request && x.file === path);
       if (step < 0 || run.info.steps[step]!.method !== s.method) continue;
       const result = run.results[step] ?? null;
       const live = run.current === step;

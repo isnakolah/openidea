@@ -1580,6 +1580,12 @@ impl Host {
         }
         {
             let weak = Arc::downgrade(&project);
+            project.lsp.set_file_guard(Box::new(move |file| {
+                weak.upgrade().is_none_or(|p| p.check_factory_trust(file).is_ok())
+            }));
+        }
+        {
+            let weak = Arc::downgrade(&project);
             project.lsp.set_file_watch_roots_hook(Box::new(move |roots| {
                 if let Some(p) = weak.upgrade() {
                     p.watch_for_language_servers(roots);
@@ -2191,6 +2197,11 @@ impl Project {
         self.trusted.load(Ordering::Acquire)
     }
 
+    /// Whether the person trusts the folder at `root`, whatever this project is.
+    pub(crate) fn trusts(&self, root: &Path) -> bool {
+        self.trust.trusted(root).unwrap_or(false)
+    }
+
     /// The folder that identifies the project this checkout belongs to: the main checkout of a
     /// worktree (an agent's, or one made in Git), else the project's own root. The checkouts of
     /// one project share their agents, so this is where those are kept.
@@ -2212,10 +2223,11 @@ impl Project {
     }
 
     /// [`Self::require_trust`] for language features and formatting of the file at `path`: without a
-    /// project, the file itself has to be trusted.
+    /// project, the file itself has to be trusted; in another repository of the factory, that one.
     pub fn require_file_trust(&self, path: &Path) -> IdeResult<()> {
         if !self.light {
-            return self.require_trust();
+            self.require_trust()?;
+            return self.check_factory_trust(path);
         }
         if self.trust.file_trusted(path) { Ok(()) } else { Err(IdeError::unavailable(RESTRICTED_FILE)) }
     }
@@ -2781,7 +2793,8 @@ impl Project {
         repos
     }
 
-    /// Runs `f` with the repository whose root is `at` (one of the project or a worktree of one),
+    /// Runs `f` with the repository whose root is `at` (one of the project, a worktree of one, or a
+    /// checkout of one its factory works in: [`Self::set_factory_repositories`]),
     /// the project's primary repository when `None`; fails when there is none (a repository-scoped
     /// command never falls back to another repository).
     pub fn with_repo_at<T>(&self, at: Option<&Path>, f: impl FnOnce(&Repo) -> IdeResult<T>) -> IdeResult<T> {
@@ -2837,21 +2850,29 @@ impl Project {
         if self.known_repos().for_path(path).is_some() {
             return self.with_repo_of(path, f);
         }
-        let repo = self
+        let external = self
             .external_log_repos
             .read()
             .iter()
             .filter(|r| path.starts_with(r.root()))
             .max_by_key(|r| r.root().components().count())
-            .cloned()
-            .ok_or_else(|| IdeError::unavailable("path is not in an open Git log"))?;
-        f(&repo)
+            .cloned();
+        if let Some(repo) = external {
+            return f(&repo);
+        }
+        match self.factory_repo_of(path)? {
+            Some(repo) => self.run_in(&repo, f),
+            None => Err(IdeError::unavailable("path is not in an open Git log")),
+        }
     }
 
     /// Runs `f` with the repository `path` (a file or folder) belongs to.
     pub fn with_repo_of<T>(&self, path: &Path, f: impl FnOnce(&Repo) -> IdeResult<T>) -> IdeResult<T> {
-        match self.known_repos().for_path(path) {
-            Some(repo) => self.run_in(repo, f),
+        if let Some(repo) = self.known_repos().for_path(path) {
+            return self.run_in(repo, f);
+        }
+        match self.factory_repo_of(path)? {
+            Some(repo) => self.run_in(&repo, f),
             None => Err(IdeError::unavailable(format!("{} is not in a git repository", path.display()))),
         }
     }

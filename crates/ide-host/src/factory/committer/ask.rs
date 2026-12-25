@@ -280,6 +280,9 @@ async fn answer_of(agents: &AgentManager, id: &str, until: Instant, cancel: &Can
             }
         }
     }
+    if !agents.wait_to_show(id).await {
+        return Err(IdeError::unavailable("The agent took too long"));
+    }
     let said = agents.entries(id, None)?.into_iter().filter_map(|e| match e {
         AgentEntry::Agent { text, .. } => Some(text),
         _ => None,

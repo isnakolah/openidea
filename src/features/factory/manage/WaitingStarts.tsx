@@ -18,9 +18,17 @@ function YourStart({ start, name, named }: { start: WaitingStart; name: string; 
   const { id } = start;
   const run = async (what: () => Promise<unknown>) => {
     const popup = row.current?.closest<HTMLElement>("[data-popup]");
+    const list = row.current?.parentElement;
+    const page = row.current?.closest<HTMLElement>("[data-fields]");
+    // The button is gone with its row: the focus stays in the popup, or goes on in the page.
+    const goOn = () => {
+      if (document.activeElement !== document.body) return;
+      const next = list?.isConnected ? list.querySelector<HTMLElement>("[data-start]") : null;
+      (popup?.isConnected ? popup : (next ?? page?.querySelector<HTMLElement>("h1")))?.focus({ preventScroll: true });
+    };
     await once(what);
-    // The button is gone with its row: the focus stays in the popup.
-    if (popup?.isConnected && document.activeElement === document.body) popup.focus({ preventScroll: true });
+    goOn();
+    setTimeout(goOn);
   };
   return (
     <div ref={row} className={styles.yours}>
@@ -28,6 +36,7 @@ function YourStart({ start, name, named }: { start: WaitingStart; name: string; 
       {id && isPassable(start.reason) && (
         <Button
           size="small"
+          data-start=""
           {...keyTip([named && name, tx("Go past the limit this once")].filter(Boolean).join("\n"))}
           aria-label={named ? tx`Start Now: ${name}` : undefined}
           aria-disabled={busy}
@@ -39,6 +48,7 @@ function YourStart({ start, name, named }: { start: WaitingStart; name: string; 
       <Button
         size="small"
         variant="ghost"
+        data-start=""
         aria-label={named ? tx`Do Not Start ${name}` : undefined}
         {...(named ? keyTip(name) : {})}
         aria-disabled={busy}

@@ -4,7 +4,7 @@ import type { FactoryAction, HealthMeasure, HealthRule, RuleGroup } from "@/plat
 import { clock, daysAgo, now } from "../../shared/format";
 import { worded } from "../../shared/hostWords";
 import { weekday } from "../healthNumbers";
-import { ruleTitle } from "../healthWords";
+import { ruleNameOf, ruleTitle } from "../healthWords";
 
 export const MOST_CHARACTERS = 1200;
 
@@ -42,6 +42,7 @@ function begun(text: string): [string, string] {
 export function namesOf(rule: HealthRule): { name: string; line: string } {
   const text = worded(textOf(rule));
   if (rule.name) return { name: worded(rule.name), line: text };
+  if (rule.about) return { name: ruleNameOf(rule.about), line: text };
   const [name, line] = begun(text);
   return { name, line };
 }

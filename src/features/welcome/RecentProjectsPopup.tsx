@@ -37,7 +37,7 @@ export function RecentProjectsPopup() {
       <div className={styles.popupHeader}>
         <T>Recent Projects</T>
       </div>
-      <RecentList compact autoFocus exclude={current} onOpened={close} className={styles.popupList} />
+      <RecentList exclude={current} onOpened={close} className={styles.popupList} />
     </Dialog>
   );
 }

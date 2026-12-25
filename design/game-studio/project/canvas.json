@@ -1,0 +1,949 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-24T15:20:53Z"
+ },
+ "title": "OpenIDEA Game Studio",
+ "launch": {
+  "view": "canvas",
+  "page": "detail"
+ },
+ "pages": [
+  {
+   "id": "detail",
+   "name": "Game Studio"
+  }
+ ],
+ "boards": {
+  "Game.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Play",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GamePaused.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Pause: everything can be pointed at",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GamePointed.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Point at the bell post and say it",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GamePack.dc.html": {
+   "x": 4560,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "What Claude gets with your words",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GameSaid.dc.html": {
+   "x": 6080,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Said: how the Lead read it, and the work",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GameWatch.dc.html": {
+   "x": 7600,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Watch the 3D artist at the bell",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GameKeep.dc.html": {
+   "x": 9120,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Back at the same moment: keep it, or undo it",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GameKept.dc.html": {
+   "x": 10640,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Kept: the game goes on, nothing waits",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GameHands.dc.html": {
+   "x": 12160,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Take the controls: the bell post in Blender",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GameNotes.dc.html": {
+   "x": 0,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "Notes while playing: hold a key and talk",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GameFeel.dc.html": {
+   "x": 1520,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "One knob: the walk, and what it costs",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GameCompare.dc.html": {
+   "x": 3040,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "Three versions, flipped at the same moment",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GameXray.dc.html": {
+   "x": 4560,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "See how it works",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GameCatchUp.dc.html": {
+   "x": 6080,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "While you were away: what broke, what is new",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GameGoal.dc.html": {
+   "x": 7600,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "Something big: three pictures, one line, one choice",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GameLike.dc.html": {
+   "x": 9120,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "Make this like that: point at two things",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GameTry.dc.html": {
+   "x": 10640,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "Play an agent's unfinished work, then let go",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GameRuns.dc.html": {
+   "x": 12160,
+   "y": 1320,
+   "w": 1440,
+   "h": 900,
+   "title": "The 24 runs as figures, where they got to",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GameTimeline.dc.html": {
+   "x": 0,
+   "y": 2640,
+   "w": 1440,
+   "h": 900,
+   "title": "One run, second by second",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GamePlaytests.dc.html": {
+   "x": 1520,
+   "y": 2640,
+   "w": 1440,
+   "h": 900,
+   "title": "What do we really know? The same place, seen three ways",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GamePeople.dc.html": {
+   "x": 3040,
+   "y": 2640,
+   "w": 1440,
+   "h": 900,
+   "title": "The five people, each where they got stuck",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GameDecision.dc.html": {
+   "x": 4560,
+   "y": 2640,
+   "w": 1440,
+   "h": 900,
+   "title": "A decision: three futures of one moment",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GameExperiments.dc.html": {
+   "x": 6080,
+   "y": 2640,
+   "w": 1440,
+   "h": 900,
+   "title": "The one knob, tried at ten stops while you were away",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Main.dc.html": {
+   "x": 0,
+   "y": 3960,
+   "w": 1440,
+   "h": 900,
+   "title": "Work: being made, waits for you, in the game",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Request.dc.html": {
+   "x": 1520,
+   "y": 3960,
+   "w": 1440,
+   "h": 900,
+   "title": "One request: what each craft makes for it",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ArtTask.dc.html": {
+   "x": 3040,
+   "y": 3960,
+   "w": 1440,
+   "h": 900,
+   "title": "One task on its stage: the bell post",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Team.dc.html": {
+   "x": 4560,
+   "y": 3960,
+   "w": 1440,
+   "h": 900,
+   "title": "The team: sees, does, knows, checks",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Landing.dc.html": {
+   "x": 6080,
+   "y": 3960,
+   "w": 1440,
+   "h": 900,
+   "title": "Landing, when a check did not run",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "PlanReadiness.dc.html": {
+   "x": 0,
+   "y": 5280,
+   "w": 1440,
+   "h": 900,
+   "title": "How far is my game?",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "PlanPlace.dc.html": {
+   "x": 1520,
+   "y": 5280,
+   "w": 1440,
+   "h": 900,
+   "title": "Point at a place: what is left here?",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "PlanSlice.dc.html": {
+   "x": 3040,
+   "y": 5280,
+   "w": 1440,
+   "h": 900,
+   "title": "One place, ticked off beside the one you accepted",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "PlanBrief.dc.html": {
+   "x": 4560,
+   "y": 5280,
+   "w": 1440,
+   "h": 900,
+   "title": "The brief: one page, every line can be asked about",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "PlanRelease.dc.html": {
+   "x": 6080,
+   "y": 5280,
+   "w": 1440,
+   "h": 900,
+   "title": "Out to players, and what came back",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "DesignBible.dc.html": {
+   "x": 0,
+   "y": 6600,
+   "w": 1440,
+   "h": 900,
+   "title": "Design: the look book is the game, with its rules on it",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "DesignLooks.dc.html": {
+   "x": 1520,
+   "y": 6600,
+   "w": 1440,
+   "h": 900,
+   "title": "Design: which look? 9 December",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "DesignBoard.dc.html": {
+   "x": 3040,
+   "y": 6600,
+   "w": 1440,
+   "h": 900,
+   "title": "Design: the wall for Gull Steps at dusk",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "DesignPaint.dc.html": {
+   "x": 4560,
+   "y": 6600,
+   "w": 1440,
+   "h": 900,
+   "title": "Design: your own hands, paint over the game in Krita",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "DesignStory.dc.html": {
+   "x": 6080,
+   "y": 6600,
+   "w": 1440,
+   "h": 900,
+   "title": "Design: the letter, and the story it belongs to",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "DesignStoryboard.dc.html": {
+   "x": 7600,
+   "y": 6600,
+   "w": 1440,
+   "h": 900,
+   "title": "Design: the opening, being drawn",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "DesignHud.dc.html": {
+   "x": 9120,
+   "y": 6600,
+   "w": 1440,
+   "h": 900,
+   "title": "Design: the interface, on the game",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "World.dc.html": {
+   "x": 0,
+   "y": 7920,
+   "w": 1440,
+   "h": 900,
+   "title": "The map: who works where, and Gull Steps pointed at",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "WorldAgent.dc.html": {
+   "x": 1520,
+   "y": 7920,
+   "w": 1440,
+   "h": 900,
+   "title": "Watch the Level designer: a rock where you pointed",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "WorldEditor.dc.html": {
+   "x": 3040,
+   "y": 7920,
+   "w": 1440,
+   "h": 900,
+   "title": "Take the controls: Gull Steps in Godot",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "WorldGreybox.dc.html": {
+   "x": 4560,
+   "y": 7920,
+   "w": 1440,
+   "h": 900,
+   "title": "One place, seen as blocks",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "WorldLight.dc.html": {
+   "x": 6080,
+   "y": 7920,
+   "w": 1440,
+   "h": 900,
+   "title": "One place, in the light of the whole evening",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "WorldRoutes.dc.html": {
+   "x": 7600,
+   "y": 7920,
+   "w": 1440,
+   "h": 900,
+   "title": "One place, and where five people walked",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Assets.dc.html": {
+   "x": 0,
+   "y": 9240,
+   "w": 1440,
+   "h": 900,
+   "title": "Everything the game is made of",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AssetBoat.dc.html": {
+   "x": 1520,
+   "y": 9240,
+   "w": 1440,
+   "h": 900,
+   "title": "The rowing boat: point at a part of it",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AssetBlender.dc.html": {
+   "x": 3040,
+   "y": 9240,
+   "w": 1440,
+   "h": 900,
+   "title": "Take the controls: the boat in Blender",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AssetLamp.dc.html": {
+   "x": 4560,
+   "y": 9240,
+   "w": 1440,
+   "h": 900,
+   "title": "Watch the 3D artist at the lamp",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AssetKeeper.dc.html": {
+   "x": 6080,
+   "y": 9240,
+   "w": 1440,
+   "h": 900,
+   "title": "The Keeper, and how he moves",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Asset2D.dc.html": {
+   "x": 7600,
+   "y": 9240,
+   "w": 1440,
+   "h": 900,
+   "title": "Take the controls: the flame in Pixelorama",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AssetLibrary.dc.html": {
+   "x": 9120,
+   "y": 9240,
+   "w": 1440,
+   "h": 900,
+   "title": "Something new: found, and tried in its place",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AssetGenerate.dc.html": {
+   "x": 10640,
+   "y": 9240,
+   "w": 1440,
+   "h": 900,
+   "title": "Something new: made from your words",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Sound.dc.html": {
+   "x": 0,
+   "y": 10560,
+   "w": 1440,
+   "h": 900,
+   "title": "Sound: every sound at its moment, one click from being heard",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SoundBell.dc.html": {
+   "x": 1520,
+   "y": 10560,
+   "w": 1440,
+   "h": 900,
+   "title": "The bell in the game, three ways",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SoundPoint.dc.html": {
+   "x": 3040,
+   "y": 10560,
+   "w": 1440,
+   "h": 900,
+   "title": "Point at a piece of a sound and say it",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SoundMix.dc.html": {
+   "x": 4560,
+   "y": 10560,
+   "w": 1440,
+   "h": 900,
+   "title": "One knob: the waves make room for the bell",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SoundMusic.dc.html": {
+   "x": 6080,
+   "y": 10560,
+   "w": 1440,
+   "h": 900,
+   "title": "The music over one tide, while it is made",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SoundClip.dc.html": {
+   "x": 7600,
+   "y": 10560,
+   "w": 1440,
+   "h": 900,
+   "title": "Take the controls: the bell in AudioMass",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SoundNotes.dc.html": {
+   "x": 9120,
+   "y": 10560,
+   "w": 1440,
+   "h": 900,
+   "title": "Take the controls: the music in Signal",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "NewGame.dc.html": {
+   "x": 0,
+   "y": 11880,
+   "w": 1440,
+   "h": 900,
+   "title": "A new game: say it, then choose one of three",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SetTools.dc.html": {
+   "x": 1520,
+   "y": 11880,
+   "w": 1440,
+   "h": 900,
+   "title": "What your team can see and do, and what is missing",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SetEngine.dc.html": {
+   "x": 3040,
+   "y": 11880,
+   "w": 1440,
+   "h": 900,
+   "title": "What the game is built on, named where you see it",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SetLibraries.dc.html": {
+   "x": 4560,
+   "y": 11880,
+   "w": 1440,
+   "h": 900,
+   "title": "Free libraries: what is in your game, and what needs your key",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GameDark.dc.html": {
+   "x": 0,
+   "y": 13200,
+   "w": 1440,
+   "h": 900,
+   "title": "In the dark: paused, and pointing at the bell post",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "MainDark.dc.html": {
+   "x": 1520,
+   "y": 13200,
+   "w": 1440,
+   "h": 900,
+   "title": "In the dark: the board",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AssetBoatDark.dc.html": {
+   "x": 3040,
+   "y": 13200,
+   "w": 1440,
+   "h": 900,
+   "title": "In the dark: the rowing boat",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "GameSmall.dc.html": {
+   "x": 4560,
+   "y": 13200,
+   "w": 960,
+   "h": 640,
+   "title": "In a small window: pointing still works",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AgentAsks.dc.html": {
+   "x": 5600,
+   "y": 13200,
+   "w": 1440,
+   "h": 900,
+   "title": "It failed twice, so it stopped and asks",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ToolMissing.dc.html": {
+   "x": 7120,
+   "y": 13200,
+   "w": 1440,
+   "h": 900,
+   "title": "No Blender on this MacBook: the stage says so",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ToolCrashed.dc.html": {
+   "x": 8640,
+   "y": 13200,
+   "w": 1440,
+   "h": 900,
+   "title": "Blender stopped, the work is kept",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "TooBig.dc.html": {
+   "x": 10160,
+   "y": 13200,
+   "w": 1440,
+   "h": 900,
+   "title": "Too big for this Mac",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ImportFailed.dc.html": {
+   "x": 11680,
+   "y": 13200,
+   "w": 1440,
+   "h": 900,
+   "title": "The new rock did not get into the game",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "EmptyGame.dc.html": {
+   "x": 13200,
+   "y": 13200,
+   "w": 1440,
+   "h": 900,
+   "title": "The first minute of a new game",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "OtherPlatform.dc.html": {
+   "x": 14720,
+   "y": 13200,
+   "w": 1440,
+   "h": 900,
+   "title": "The same game, seen from atlas",
+   "page": "detail",
+   "expand": "fill",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Game.dc.html",
+  "GamePaused.dc.html",
+  "GamePointed.dc.html",
+  "GamePack.dc.html",
+  "GameSaid.dc.html",
+  "GameWatch.dc.html",
+  "GameKeep.dc.html",
+  "GameKept.dc.html",
+  "GameHands.dc.html",
+  "GameNotes.dc.html",
+  "GameFeel.dc.html",
+  "GameCompare.dc.html",
+  "GameXray.dc.html",
+  "GameCatchUp.dc.html",
+  "GameGoal.dc.html",
+  "GameLike.dc.html",
+  "GameTry.dc.html",
+  "GameRuns.dc.html",
+  "GameTimeline.dc.html",
+  "GamePlaytests.dc.html",
+  "GamePeople.dc.html",
+  "GameDecision.dc.html",
+  "GameExperiments.dc.html",
+  "Request.dc.html",
+  "ArtTask.dc.html",
+  "Team.dc.html",
+  "Landing.dc.html",
+  "PlanReadiness.dc.html",
+  "PlanPlace.dc.html",
+  "PlanSlice.dc.html",
+  "PlanBrief.dc.html",
+  "PlanRelease.dc.html",
+  "DesignBible.dc.html",
+  "DesignLooks.dc.html",
+  "DesignBoard.dc.html",
+  "DesignPaint.dc.html",
+  "DesignStory.dc.html",
+  "DesignStoryboard.dc.html",
+  "DesignHud.dc.html",
+  "World.dc.html",
+  "WorldAgent.dc.html",
+  "WorldEditor.dc.html",
+  "WorldGreybox.dc.html",
+  "WorldLight.dc.html",
+  "WorldRoutes.dc.html",
+  "Assets.dc.html",
+  "AssetBoat.dc.html",
+  "AssetBlender.dc.html",
+  "AssetLamp.dc.html",
+  "AssetKeeper.dc.html",
+  "Asset2D.dc.html",
+  "AssetLibrary.dc.html",
+  "AssetGenerate.dc.html",
+  "Sound.dc.html",
+  "SoundBell.dc.html",
+  "SoundPoint.dc.html",
+  "SoundMix.dc.html",
+  "SoundMusic.dc.html",
+  "SoundClip.dc.html",
+  "SoundNotes.dc.html",
+  "NewGame.dc.html",
+  "SetTools.dc.html",
+  "SetEngine.dc.html",
+  "SetLibraries.dc.html",
+  "GameDark.dc.html",
+  "MainDark.dc.html",
+  "AssetBoatDark.dc.html",
+  "GameSmall.dc.html",
+  "AgentAsks.dc.html",
+  "ToolMissing.dc.html",
+  "ToolCrashed.dc.html",
+  "TooBig.dc.html",
+  "ImportFailed.dc.html",
+  "EmptyGame.dc.html",
+  "OtherPlatform.dc.html"
+ ],
+ "notes": {
+  "f_loop": {
+   "x": 0,
+   "y": -260,
+   "text": "Game: play, pause, point, say, watch, keep",
+   "kind": "title1",
+   "maxW": 13600,
+   "page": "detail"
+  },
+  "f_direct": {
+   "x": 0,
+   "y": 1060,
+   "text": "Game: more ways to direct",
+   "kind": "title1",
+   "maxW": 13600,
+   "page": "detail"
+  },
+  "f_game": {
+   "x": 0,
+   "y": 2380,
+   "text": "Game: playtests and evidence",
+   "kind": "title1",
+   "maxW": 7520,
+   "page": "detail"
+  },
+  "f_work": {
+   "x": 0,
+   "y": 3700,
+   "text": "Work: the board, one request, one task, the team, a landing",
+   "kind": "title1",
+   "maxW": 7520,
+   "page": "detail"
+  },
+  "f_plan": {
+   "x": 0,
+   "y": 5020,
+   "text": "Plan: the map of your game, a place, the brief, what finished means, release",
+   "kind": "title1",
+   "maxW": 7520,
+   "page": "detail"
+  },
+  "f_design": {
+   "x": 0,
+   "y": 6340,
+   "text": "Design: the look and its rules, boards, your own brush, story, storyboards, interface",
+   "kind": "title1",
+   "maxW": 10560,
+   "page": "detail"
+  },
+  "f_world": {
+   "x": 0,
+   "y": 7660,
+   "text": "World: the map, a level being made, your own hands in Godot, ways of seeing a place",
+   "kind": "title1",
+   "maxW": 9040,
+   "page": "detail"
+  },
+  "f_assets": {
+   "x": 0,
+   "y": 8980,
+   "text": "Assets: the wall, a thing, a stage, the Keeper, your own hands in the tools, finding and making",
+   "kind": "title1",
+   "maxW": 12080,
+   "page": "detail"
+  },
+  "f_sound": {
+   "x": 0,
+   "y": 10300,
+   "text": "Sound, a section of Assets: the wall, three bells, pointing at a sound, one knob, music, your own hands",
+   "kind": "title1",
+   "maxW": 10560,
+   "page": "detail"
+  },
+  "f_setup": {
+   "x": 0,
+   "y": 11620,
+   "text": "Setting up: a new game, what your team works with, what it is built on, libraries",
+   "kind": "title1",
+   "maxW": 6000,
+   "page": "detail"
+  },
+  "f_states": {
+   "x": 0,
+   "y": 12940,
+   "text": "Dark theme, a small window, and when something is missing, stopped, too big or stuck",
+   "kind": "title1",
+   "maxW": 16160,
+   "page": "detail"
+  }
+ },
+ "designSystems": []
+}

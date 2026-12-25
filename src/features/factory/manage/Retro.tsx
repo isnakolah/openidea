@@ -1,19 +1,20 @@
 /** Retrospectives: where the time went, what came back, and at most a few proposals to approve. */
 import { useState, type MouseEvent } from "react";
 import { executeAction } from "@/platform/actions";
-import { t, useTx } from "@/platform/i18n";
+import { t, tx as txNow, useTx } from "@/platform/i18n";
 import type { BriefLine, FactorySnapshot, Retro, RetroProposal } from "@/platform/ipc";
-import { Button, EmptyState, Select, Spinner, T } from "@/ui";
+import { Button, EmptyState, IconButton, Select, Spinner, T, tooltipAttrs } from "@/ui";
 import { day, duration } from "../shared/format";
 import { wordedAs } from "../shared/hostWords";
 import { withNames } from "../shared/names";
 import { LinkedText, Tag, TaskRefs } from "../shared/ui";
 import { useFactory } from "../store";
-import { answerProposal, costOf, sizeOf, spentIn, useRetros } from "./health/retros";
+import { answerProposal, costOf, reopenProposal, sizeOf, spentIn, useRetros } from "./health/retros";
 import { useOnce } from "./once";
 import { onwards } from "./onwards";
 import { Problem, Section } from "./parts";
 import { keyTip } from "./rowKeys";
+import { modelName } from "./team";
 import styles from "./manage.module.css";
 
 function Brief({ lines, none }: { lines: readonly BriefLine[]; none: string }) {
@@ -37,15 +38,18 @@ interface ProposalProps {
   proposal: RetroProposal;
   number: number;
   onAnswer: (approve: boolean) => Promise<void>;
+  /** A no is taken back: it waits again. */
+  onReopen: () => Promise<unknown>;
 }
 
-function Proposal({ proposal: p, number, onAnswer }: ProposalProps) {
+function Proposal({ proposal: p, number, onAnswer, onReopen }: ProposalProps) {
   useTx();
   const { busy, once } = useOnce();
-  const answer = (approve: boolean) => (e: MouseEvent<HTMLElement>) => {
+  const then = (work: () => Promise<unknown>) => (e: MouseEvent<HTMLElement>) => {
     const { currentTarget } = e;
-    void once(() => onwards(currentTarget, () => onAnswer(approve)));
+    void once(() => onwards(currentTarget, work));
   };
+  const answer = (approve: boolean) => then(() => onAnswer(approve));
   const title = withNames(wordedAs("proposal", p.title));
   return (
     <article className={styles.proposal} aria-label={title}>
@@ -72,7 +76,20 @@ function Proposal({ proposal: p, number, onAnswer }: ProposalProps) {
             </Button>
           </>
         ) : (
-          <Tag tone={p.approved ? "success" : "quiet"}>{p.approved ? "Approved" : "Declined"}</Tag>
+          <>
+            <Tag tone={p.approved ? "success" : "quiet"}>{p.approved ? "Approved" : "Declined"}</Tag>
+            {!p.approved && (
+              <IconButton
+                icon="undo"
+                iconSize={14}
+                title="Undo"
+                aria-label={txNow`Undo: ${title}`}
+                data-act="proposal"
+                aria-disabled={busy}
+                onClick={then(onReopen)}
+              />
+            )}
+          </>
         )}
         <span className={styles.grow} />
         {p.from.length > 0 && (
@@ -135,7 +152,7 @@ function Review({
                 return (
                   <tr key={`${m.work}:${m.model}`}>
                     <td>{sizeOf(m)}</td>
-                    <td>{m.model}</td>
+                    <td {...tooltipAttrs(m.model, undefined, true)}>{modelName(m.model)}</td>
                     <td>
                       <TaskRefs ids={m.tasks} />
                     </td>
@@ -171,7 +188,13 @@ function Review({
             </p>
           ) : (
             retro.proposals.map((p, i) => (
-              <Proposal key={p.id} proposal={p} number={i + 1} onAnswer={(approve) => onAnswer(p, approve)} />
+              <Proposal
+                key={p.id}
+                proposal={p}
+                number={i + 1}
+                onAnswer={(approve) => onAnswer(p, approve)}
+                onReopen={() => reopenProposal(p.id)}
+              />
             ))
           )}
         </Section>

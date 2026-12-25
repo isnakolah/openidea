@@ -1,7 +1,7 @@
 //! Versions in Git: keeping one, looking at what going back would undo, going back, putting a
 //! finished task's workspace back, and finding what the person edited by hand.
 //!
-//! A version is an annotated tag object under `refs/openidea/factory/`, which `git push` and
+//! A version is an annotated tag object under `refs/openidea/` ([`names::refs`]), which `git push` and
 //! `git gc` leave alone. Nothing here rewrites history, forces a checkout or deletes a branch:
 //! going back is a new commit on top of everything, and Git refuses it where it would touch what
 //! the person has not committed.
@@ -10,9 +10,12 @@
 //! factory in a trusted project.
 
 use super::git::{self, branch_ref};
+use super::names::{self, version_ref};
+use super::resources::Places;
 use crate::ops::factory::{FactoryRestorePreview, FactoryWorkDiff};
 use ide_core::{IdeError, IdeResult, IpcPath};
 use ide_factory::change::Change;
+use ide_factory::repositories::elsewhere;
 use ide_factory::state::TaskRecord;
 use ide_factory::{
     Delivery, DeliveryState, ManualEdit, MemberState, Message, MessageKind, Role, State, TaskState, Version, Workspace,
@@ -26,7 +29,6 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
-const REFS: &str = "refs/openidea/factory";
 /// The factory's own files stay as they are when the product goes back.
 const AGREEMENT: &str = ".openidea/factory";
 const RESTORE_TRAILER: &str = "Factory-Restore";
@@ -96,10 +98,6 @@ fn in_repository(folder: &str, path: &str) -> String {
 // ---------------------------------------------------------------------------------------------
 // Keeping a version
 
-pub fn version_ref(number: u32) -> String {
-    format!("{REFS}/v{number}")
-}
-
 /// What a version is kept with, inside Git, so that it can be read without the factory's record.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -114,9 +112,10 @@ pub struct Manifest {
 }
 
 /// Keeps `commit` as a version. A repeat changes nothing; a number is never given twice.
-pub fn make(root: &Path, commit: &str, manifest: &Manifest) -> IdeResult<String> {
+pub fn make(places: &Places, commit: &str, manifest: &Manifest) -> IdeResult<String> {
+    let root = &places.root;
     let commit = needed(root, commit, "The landed commit")?;
-    let name = version_ref(manifest.version);
+    let name = version_ref(places, manifest.version);
     let same = |kept: String| {
         if kept == commit {
             Ok(commit.clone())
@@ -143,19 +142,25 @@ pub fn make(root: &Path, commit: &str, manifest: &Manifest) -> IdeResult<String>
     Ok(commit)
 }
 
-pub fn read(root: &Path, number: u32) -> IdeResult<Manifest> {
-    let text = git::text(root, &["cat-file", "tag", &version_ref(number)])
+pub fn read(places: &Places, number: u32) -> IdeResult<Manifest> {
+    let text = git::text(&places.root, &["cat-file", "tag", &version_ref(places, number)])
         .map_err(|_| IdeError::not_found(format!("Version {number} is not kept in this repository")))?;
     let json = text.split_once("\n\n").map_or("", |(_, message)| message);
     serde_json::from_str(json).map_err(|e| IdeError::internal(format!("Version {number} can't be read: {e}")))
 }
 
 /// Puts what an earlier factory left in the repository under another name: its versions, its
-/// branches with their checkouts, and the copies it checked in. Nothing is lost.
+/// branches with their checkouts, and the copies it checked in. Nothing is lost. `root` is the
+/// factory's own project; what the factory of another one made there stays as it is.
 pub fn set_aside(root: &Path, stamp: u64) -> IdeResult<()> {
+    let home = Places { root: root.into(), data: PathBuf::new(), worktrees: PathBuf::new(), tag: String::new() };
+    let refs = names::refs(&home);
     let list = |under: &str| git::text(root, &["for-each-ref", "--format=%(refname)", under]);
     for branch in list("refs/heads/factory/")?.lines() {
         let Some(name) = branch.strip_prefix("refs/heads/") else { continue };
+        if names::is_anothers(&home, &name.replacen('/', "-", 1)) {
+            continue;
+        }
         if let Some(at) = git::checkout_of(root, name)?
             && let (Some(dir), Some(folder)) = (at.parent(), at.file_name())
             && folder.to_string_lossy().starts_with("factory-")
@@ -166,27 +171,28 @@ pub fn set_aside(root: &Path, stamp: u64) -> IdeResult<()> {
         let rest = name.trim_start_matches("factory/");
         git::text(root, &["branch", "-m", name, &format!("factory-before-{stamp}/{rest}")])?;
     }
-    for name in list(&format!("{REFS}/"))?.lines() {
-        let rest = name.strip_prefix(REFS).unwrap_or(name);
+    for name in list(&format!("{refs}/"))?.lines() {
+        let rest = name.strip_prefix(refs.as_str()).unwrap_or(name);
         let object = git::text(root, &["rev-parse", name])?;
-        git::text(root, &["update-ref", &format!("{REFS}-before/{stamp}{rest}"), &object])?;
+        git::text(root, &["update-ref", &format!("{refs}-before/{stamp}{rest}"), &object])?;
         git::text(root, &["update-ref", "-d", name, &object])?;
     }
     Ok(())
 }
 
 /// Keeps a candidate's commit reachable, whatever happens to its branch.
-pub fn keep_candidate(root: &Path, task: u32, letter: &str, commit: &str) -> IdeResult<()> {
+pub fn keep_candidate(places: &Places, task: u32, letter: &str, commit: &str) -> IdeResult<()> {
+    let root = &places.root;
     let commit = needed(root, commit, "The candidate")?;
     if letter.is_empty() || !letter.bytes().all(|b| b.is_ascii_alphanumeric()) {
         return Err(IdeError::invalid("a candidate is named by letters"));
     }
-    git::text(root, &["update-ref", &format!("{REFS}/task-{task}/{letter}"), &commit]).map(drop)
+    git::text(root, &["update-ref", &names::candidate_ref(places, task, letter), &commit]).map(drop)
 }
 
-fn commit_of_version(root: &Path, version: &Version) -> IdeResult<String> {
-    commit_of(root, &version_ref(version.number))
-        .or_else(|| commit_of(root, &version.commit))
+fn commit_of_version(places: &Places, version: &Version) -> IdeResult<String> {
+    commit_of(&places.root, &version_ref(places, version.number))
+        .or_else(|| commit_of(&places.root, &version.commit))
         .ok_or_else(|| IdeError::not_found(format!("Version {} is no longer in the repository", version.number)))
 }
 
@@ -198,16 +204,28 @@ fn version(state: &State, number: u32) -> IdeResult<&Version> {
         .ok_or_else(|| IdeError::not_found(format!("There is no version {number}")))
 }
 
+/// The versions of the repository of `target` that came after it.
+fn later<'a>(state: &'a State, target: &Version) -> Vec<&'a Version> {
+    let of = |v: &Version| elsewhere(v.repository.as_deref()).map(str::to_owned);
+    let there = of(target);
+    state.versions.iter().filter(|v| v.number > target.number && of(v) == there).collect()
+}
+
+fn branch_of(state: &State, target: &Version) -> String {
+    state.terms(target.repository.as_deref()).branch
+}
+
 // ---------------------------------------------------------------------------------------------
 // Going back
 
-/// What going back to `number` would leave out. Changes nothing.
-pub fn preview(root: &Path, state: &State, number: u32) -> IdeResult<FactoryRestorePreview> {
+/// What going back to `number` would leave out. `places` are those of its repository. Changes nothing.
+pub fn preview(places: &Places, state: &State, number: u32) -> IdeResult<FactoryRestorePreview> {
+    let root = &places.root;
     let target = version(state, number)?;
-    let commit = commit_of_version(root, target)?;
-    let head = needed(root, &branch_ref(&state.delegation.branch), "The branch")?;
+    let commit = commit_of_version(places, target)?;
+    let head = needed(root, &branch_ref(&branch_of(state, target)), "The branch")?;
     let files = changed_files(root, &head, &commit)?;
-    let later: Vec<&Version> = state.versions.iter().filter(|v| v.number > number).collect();
+    let later = later(state, target);
 
     let mut cannot_undo = Vec::new();
     for d in &state.decisions {
@@ -257,13 +275,15 @@ pub(super) fn is_agreement(path: &str) -> bool {
 
 /// Puts the product back to version `number` as a new commit on top of the branch and returns it.
 /// `request` names this restore: asked again after a crash it finds or finishes the first one.
+/// `places` are those of the version's repository.
 ///
 /// Everything after the version stays in the history. Files the person has changed and not
 /// committed are never touched: when one of them would have to change, nothing is.
-pub fn restore(root: &Path, state: &State, number: u32, request: &str) -> IdeResult<String> {
+pub fn restore(places: &Places, state: &State, number: u32, request: &str) -> IdeResult<String> {
+    let root = &places.root;
     let target = version(state, number)?;
-    let commit = commit_of_version(root, target)?;
-    let branch = &state.delegation.branch;
+    let commit = commit_of_version(places, target)?;
+    let branch = &branch_of(state, target);
     let head = needed(root, &branch_ref(branch), "The branch")?;
     let trailer = format!("{RESTORE_TRAILER}: {request}");
     let named = format!("--format=%H %(trailers:key={RESTORE_TRAILER},valueonly,separator=%x2C)");
@@ -279,8 +299,7 @@ pub fn restore(root: &Path, state: &State, number: u32, request: &str) -> IdeRes
     }
     let folder = git::project_folder(root)?;
     let tree = restored_tree(root, &folder, &head, &commit)?;
-    let left_out: Vec<String> =
-        state.versions.iter().filter(|v| v.number > number).map(|v| v.number.to_string()).collect();
+    let left_out: Vec<String> = later(state, target).iter().map(|v| v.number.to_string()).collect();
     let mut message = format!("Go back to version {number}: {}\n\n", target.title);
     if !left_out.is_empty() {
         message.push_str(&format!(
@@ -408,7 +427,8 @@ fn open(path: &Path) -> IdeResult<Repo> {
 // A finished task's workspace
 
 /// Puts the workspace of `task` back: its worktree on its branch, at the version it became.
-pub fn recreate(root: &Path, worktrees: &Path, task: &TaskRecord) -> IdeResult<Workspace> {
+pub fn recreate(places: &Places, task: &TaskRecord) -> IdeResult<Workspace> {
+    let (root, worktrees) = (&places.root, &places.worktrees);
     let main = open(root)?;
     let folder = git::project_folder(root)?;
     let id = task.card.id;
@@ -417,28 +437,37 @@ pub fn recreate(root: &Path, worktrees: &Path, task: &TaskRecord) -> IdeResult<W
     let commit = landed
         .as_ref()
         .and_then(|(_, c)| commit_of(root, c))
-        .or_else(|| landed.as_ref().and_then(|(v, _)| commit_of(root, &version_ref(*v))))
+        .or_else(|| landed.as_ref().and_then(|(v, _)| commit_of(root, &version_ref(places, *v))))
         .or_else(|| candidate.and_then(|c| commit_of(root, &c)))
         .ok_or_else(|| IdeError::not_found(format!("No commit of #{id} is left in the repository")))?;
 
+    // Not there may also mean that its disk is not connected.
+    let in_reach = worktrees.is_dir();
     std::fs::create_dir_all(worktrees)?;
-    let branch = task.workspace.branch.clone().unwrap_or_else(|| format!("factory/{id}"));
+    let branch = task.workspace.branch.clone().unwrap_or_else(|| names::task_branch(places, id));
     let known = main.worktrees()?;
     let old = task.workspace.path.as_ref().map(|p| checkout_root(&p.0, &folder));
     // Locked: Git was cut off while making it, or somebody keeps it as it is.
     if let Some(there) =
         old.as_ref().and_then(|p| known.iter().find(|w| same(&w.path.0, p) && w.path.0.is_dir() && !w.locked))
     {
-        return Ok(ready(&main, &there.path.0, &folder, there.branch.clone(), None));
+        let mut workspace = ready(&main, &there.path.0, &folder, there.branch.clone(), None);
+        // What is checked out there does not change what the task works on.
+        if let (Some(own), Some(on)) = (&task.workspace.branch, &there.branch)
+            && own != on
+        {
+            (workspace.branch, workspace.on) = (Some(own.clone()), Some(on.clone()));
+        }
+        return Ok(workspace);
     }
     let mut wanted =
-        old.filter(|p| p.starts_with(worktrees)).unwrap_or_else(|| worktrees.join(format!("factory-{id}")));
+        old.filter(|p| p.starts_with(worktrees)).unwrap_or_else(|| worktrees.join(names::task_folder(places, id)));
     // Git still lists the folder that is gone: end that entry, and only that one.
-    if !wanted.exists()
+    if is_gone(&wanted)
         && let Some(listed) = known.iter().find(|w| same(&w.path.0, &wanted))
     {
-        if listed.locked {
-            wanted = worktrees.join(format!("factory-{id}-again"));
+        if listed.locked || !in_reach {
+            wanted = worktrees.join(format!("{}-again", names::task_folder(places, id)));
         } else {
             main.remove_worktree(&wanted, true)?;
         }
@@ -485,7 +514,12 @@ fn ready(main: &Repo, checkout: &Path, folder: &str, branch: Option<String>, not
         branch,
         note: (!notes.is_empty()).then(|| notes.join(" ")),
         running: None,
+        on: None,
     }
+}
+
+fn is_gone(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
 }
 
 fn free(wanted: &Path) -> PathBuf {
@@ -505,8 +539,15 @@ pub(super) fn same(a: &Path, b: &Path) -> bool {
 // What a candidate changes
 
 /// The unified diff of candidate `letter` of `task`: against another candidate, or against what
-/// it was built on.
-pub fn candidate_diff(root: &Path, state: &State, task: u32, letter: &str, against: Option<&str>) -> IdeResult<String> {
+/// it was built on. `places` are those of the task's repository.
+pub fn candidate_diff(
+    places: &Places,
+    state: &State,
+    task: u32,
+    letter: &str,
+    against: Option<&str>,
+) -> IdeResult<String> {
+    let root = &places.root;
     let record = state.tasks.get(&task).ok_or_else(|| IdeError::not_found(format!("#{task} does not exist")))?;
     let find = |letter: &str| {
         let c = record
@@ -515,7 +556,7 @@ pub fn candidate_diff(root: &Path, state: &State, task: u32, letter: &str, again
             .find(|c| c.letter == letter)
             .ok_or_else(|| IdeError::not_found(format!("#{task} has no candidate {letter}")))?;
         commit_of(root, &c.commit)
-            .or_else(|| commit_of(root, &format!("{REFS}/task-{task}/{letter}")))
+            .or_else(|| commit_of(root, &names::candidate_ref(places, task, letter)))
             .ok_or_else(|| IdeError::not_found(format!("Candidate {letter} is no longer in the repository")))
     };
     let to = find(letter)?;
@@ -526,7 +567,10 @@ pub fn candidate_diff(root: &Path, state: &State, task: u32, letter: &str, again
             let landed = record.landing.as_ref().and_then(|l| commit_of(root, &format!("{}^1", l.commit)));
             let base = match landed {
                 Some(before) => before,
-                None => needed(root, &branch_ref(&state.delegation.branch), "The branch")?,
+                None => {
+                    let branch = state.terms(record.card.repository.as_deref()).branch;
+                    needed(root, &branch_ref(&branch), "The branch")?
+                }
             };
             git::text(root, &["merge-base", &base, &to])?
         }
@@ -544,7 +588,8 @@ pub fn candidate_diff(root: &Path, state: &State, task: u32, letter: &str, again
 }
 
 /// What the task's worktree holds now against the commit its work started from: what is committed
-/// there, what is not, and new files. Changes nothing, also not the worktree's own index.
+/// there, what is not, and new files. `root` is the main checkout of the task's repository. Changes
+/// nothing, also not the worktree's own index.
 pub fn work_diff(root: &Path, state: &State, task: u32) -> IdeResult<FactoryWorkDiff> {
     let record = state.tasks.get(&task).ok_or_else(|| IdeError::not_found(format!("#{task} does not exist")))?;
     let path = match (record.workspace.state, &record.workspace.path) {
@@ -553,7 +598,8 @@ pub fn work_diff(root: &Path, state: &State, task: u32) -> IdeResult<FactoryWork
     };
     in_same_repository(root, path)?;
     let top = checkout_root(path, &git::project_folder(path)?);
-    let base = git::text(&top, &["merge-base", &branch_ref(&state.delegation.branch), "HEAD"])?;
+    let branch = state.terms(record.card.repository.as_deref()).branch;
+    let base = git::text(&top, &["merge-base", &branch_ref(&branch), "HEAD"])?;
 
     // A copy of its index: it knows which files are unchanged, and new files are added to the copy.
     let dir = tempfile::tempdir()?;
@@ -581,7 +627,7 @@ pub fn work_diff(root: &Path, state: &State, task: u32) -> IdeResult<FactoryWork
 }
 
 /// Refuses a checkout of another repository.
-fn in_same_repository(root: &Path, checkout: &Path) -> IdeResult<()> {
+pub(super) fn in_same_repository(root: &Path, checkout: &Path) -> IdeResult<()> {
     let common = |dir: &Path| git::text(dir, &["rev-parse", "--path-format=absolute", "--git-common-dir"]);
     if common(checkout)? == common(root)? {
         return Ok(());
@@ -675,7 +721,8 @@ pub(crate) fn by_hand(running: &super::runner::Running, task: u32) -> BTreeSet<S
     all
 }
 
-/// The unified diff of one group of hand edits, as the files are now.
+/// The unified diff of one group of hand edits, as the files are now. `root` is the main checkout of
+/// their repository.
 pub fn edit_diff(root: &Path, state: &State, edit: &str) -> IdeResult<String> {
     let edit = state.edits.iter().find(|e| e.id == edit).ok_or_else(|| IdeError::not_found("There is no such edit"))?;
     let checkout = &edit.worktree.0;
@@ -826,6 +873,41 @@ pub(super) mod tests {
     use super::*;
     use ide_factory::Landing;
 
+    // The project's places, where a test names only its folder.
+    fn home(root: &Path) -> Places {
+        let base = root.parent().unwrap();
+        Places {
+            root: root.into(),
+            data: base.join("data"),
+            worktrees: base.join("shop.worktrees"),
+            tag: String::new(),
+        }
+    }
+    fn version_ref(number: u32) -> String {
+        names::version_ref(&home(Path::new("/work/shop")), number)
+    }
+    fn make(root: &Path, commit: &str, manifest: &Manifest) -> IdeResult<String> {
+        super::make(&home(root), commit, manifest)
+    }
+    fn read(root: &Path, number: u32) -> IdeResult<Manifest> {
+        super::read(&home(root), number)
+    }
+    fn preview(root: &Path, state: &State, number: u32) -> IdeResult<FactoryRestorePreview> {
+        super::preview(&home(root), state, number)
+    }
+    fn restore(root: &Path, state: &State, number: u32, request: &str) -> IdeResult<String> {
+        super::restore(&home(root), state, number, request)
+    }
+    fn recreate(root: &Path, worktrees: &Path, task: &TaskRecord) -> IdeResult<Workspace> {
+        super::recreate(&Places { worktrees: worktrees.into(), ..home(root) }, task)
+    }
+    fn keep_candidate(root: &Path, task: u32, letter: &str, commit: &str) -> IdeResult<()> {
+        super::keep_candidate(&home(root), task, letter, commit)
+    }
+    fn candidate_diff(root: &Path, state: &State, task: u32, letter: &str, against: Option<&str>) -> IdeResult<String> {
+        super::candidate_diff(&home(root), state, task, letter, against)
+    }
+
     pub struct Project {
         pub dir: tempfile::TempDir,
         pub root: PathBuf,
@@ -879,6 +961,7 @@ pub(super) mod tests {
             suite_passed: None,
             suite_total: None,
             unsteady: vec![],
+            unchecked: vec![],
             recovery_kept: true,
         });
         commit
@@ -896,6 +979,7 @@ pub(super) mod tests {
             playable: false,
             restores: None,
             needed_by: Vec::new(),
+            repository: None,
         });
     }
 
@@ -994,6 +1078,50 @@ pub(super) mod tests {
             git_in(&p.root, &["rev-parse", "HEAD^{tree}"]),
             git_in(&p.root, &["rev-parse", &format!("{head}^{{tree}}")])
         );
+    }
+
+    #[test]
+    fn a_version_elsewhere_has_a_name_with_home_in_it() {
+        let p = project();
+        let head = git_in(&p.root, &["rev-parse", "HEAD"]);
+        let there = Places { tag: "orders-".into(), ..home(&p.root) };
+        super::make(&there, &head, &manifest(4)).unwrap();
+        assert_eq!(commit_of(&p.root, "refs/openidea/factory-orders/v4"), Some(head));
+        assert_eq!(super::read(&there, 4).unwrap(), manifest(4));
+        assert!(read(&p.root, 4).is_err(), "the factory of this project has no version 4");
+    }
+
+    #[test]
+    fn versions_of_another_repository_are_not_left_out() {
+        let mut p = three_versions();
+        p.state.versions[1].repository = Some("payments".into());
+        p.state.versions[2].repository = Some(ide_factory::HOME.into());
+        assert_eq!(preview(&p.root, &p.state, 1).unwrap().leaves_out, [3]);
+    }
+
+    #[test]
+    fn starting_over_leaves_the_branches_of_another_projects_factory() {
+        let p = project();
+        for branch in ["factory/1", "factory/orders-61"] {
+            git_in(&p.root, &["branch", branch]);
+        }
+        git_in(&p.root, &["update-ref", "refs/openidea/factory-orders/v1", "HEAD"]);
+        set_aside(&p.root, 7).unwrap();
+        let there = |name: &str| commit_of(&p.root, name).is_some();
+        assert!(there("refs/heads/factory-before-7/1") && !there("refs/heads/factory/1"));
+        assert!(there("refs/heads/factory/orders-61") && there("refs/openidea/factory-orders/v1"));
+    }
+
+    #[test]
+    fn a_folder_on_another_branch_does_not_change_what_the_task_works_on() {
+        let mut p = project();
+        let path = p.worktree(1);
+        let tip = git_in(&path, &["rev-parse", "HEAD"]);
+        landed(&mut p, 1, &path);
+        git_in(&path, &["checkout", "-q", "-b", "mine", &tip]);
+        let task = p.state.tasks[&1].clone();
+        let back = recreate(&p.root, &p.worktrees, &task).unwrap();
+        assert_eq!((back.branch.as_deref(), back.on.as_deref()), (Some("factory/1"), Some("mine")));
     }
 
     #[test]

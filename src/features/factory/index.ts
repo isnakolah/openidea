@@ -10,12 +10,14 @@ import { provideNoticeWords } from "@/workbench/contributions";
 import { activateBoard } from "./board/activate";
 import { activateBrowserView } from "./board/browserActivate";
 import { activateDesign } from "./design/activate";
+import { activateFollow } from "./follow/activate";
 import { activateManage } from "./manage/activate";
 import { startAgentsAtWork } from "./place/atWork";
+import { startRepositoryFolders } from "./place/repositoryFolders";
 import { startWorkPlaces } from "./place/workPlaces";
 import { activateSetup } from "./setup/activate";
 import { worded } from "./shared/hostWords";
-import { withNames } from "./shared/names";
+import { plainNames } from "./shared/names";
 import { startFactoryStore } from "./store";
 import { activateTask } from "./task/activate";
 
@@ -36,7 +38,7 @@ function startSample(): () => void {
 /** A notice of the host in the person's language, with tasks by their names. Not all of them are the factory's. */
 function noticeWords(text: string): string {
   const said = worded(text);
-  return withNames(said === text ? txTemplate(text) : said);
+  return plainNames(said === text ? txTemplate(text) : said);
 }
 
 export function activate(): () => void {
@@ -49,7 +51,9 @@ export function activate(): () => void {
     activateSetup(),
     activateManage(),
     activateDesign(),
+    activateFollow(),
     startWorkPlaces(),
+    startRepositoryFolders(),
     startAgentsAtWork(),
     startSample(),
   ];

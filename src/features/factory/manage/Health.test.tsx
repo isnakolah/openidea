@@ -582,7 +582,7 @@ describe("fixed by itself", () => {
     expect(stops).toHaveLength(1);
     await reactAct(async () => fireEvent.click(stops[0]!));
     expect(acted()).toEqual([{ type: "forgetLesson", lesson: "lesson-db" }]);
-    expect(said().title).toBe("Stopped. Nobody is told this any more.");
+    expect(said().title).toBe("Stopped: The Tester could not run the flows. Nobody is told this any more.");
     await undo();
     expect(acted()[1]).toEqual({ type: "putBack", rule: "lesson-db" });
     expect(screen.getByRole("button", { name: "Stop Doing That" })).toBeTruthy();
@@ -815,6 +815,10 @@ describe("what a look-back proposes", () => {
     expect(screen.queryByRole("button", { name: title })).toBeNull();
     expect(within(plan.container).getAllByText("Approved")).toHaveLength(2);
     expect(screen.getByText(/Nothing to suggest right now/)).toBeInTheDocument();
+    expect(said().title).toBe("Approved. The Lead is told.");
+    await undo();
+    expect(acted()[1]).toEqual({ type: "answerProposal", proposal: "propose-order", approve: false });
+    expect(within(plan.container).getAllByText("Approved")).toHaveLength(1);
   });
 
   it("can be declined, and stays when the factory refuses", async () => {
@@ -827,6 +831,25 @@ describe("what a look-back proposes", () => {
     await press("Decline", row(title));
     expect(acted()[1]).toEqual({ type: "answerProposal", proposal: "propose-order", approve: false });
     expect(said().title).toBe("Declined. The Lead is told.");
+    await undo();
+    expect(acted()[2]).toEqual({ type: "reopenProposal", proposal: "propose-order" });
+  });
+
+  it("stays at the end when it was declined, and Undo has it wait again", async () => {
+    let list = [retro({ proposals: [proposal({ approved: false })] })];
+    client.retros.mockImplementation(async () => list);
+    client.act.mockImplementation(async () => {
+      list = [retro({ proposals: [proposal()] })];
+      return { made: null };
+    });
+    await open();
+    expect(row(title)).toHaveTextContent("Declined.");
+    expect(within(row(title)).queryByRole("button", { name: "Approve" })).toBeNull();
+    const back = within(row(title)).getByRole("button", { name: `Undo: ${title}` });
+    expect(back).toHaveAttribute("data-tooltip", expect.stringContaining("Undo"));
+    await reactAct(async () => void fireEvent.click(back));
+    expect(acted()).toEqual([{ type: "reopenProposal", proposal: "propose-order" }]);
+    expect(within(row(title)).getAllByRole("button", { name: "Approve" }).length).toBeGreaterThan(0);
   });
 });
 

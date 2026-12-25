@@ -3,13 +3,15 @@
 use super::talk::{self, Mention, Target};
 use super::view::{count, digits, listed, number_word};
 use super::{
-    Agreement, LEASE_MS, MAX_TRIES, Seat, Undo, access, commits, decide, goal, learn, review, seat, starts_held,
+    Agreement, LEASE_MS, MAX_TRIES, Seat, Undo, access, commits, decide, goal, learn, parts, repositories, review,
+    seat, starts_held,
 };
 use crate::change::{CandidateFacts, Change};
 use crate::health::{self, IncidentKind};
 use crate::limits;
 use crate::model::*;
 use crate::policy::{self, Access, denied};
+use crate::repositories::elsewhere;
 use crate::state::{Actor, EffectKind, Lease, State, TaskRecord};
 use ide_core::error::ErrorKind;
 use ide_core::{IdeError, IdeResult, IpcPath};
@@ -153,6 +155,40 @@ pub(super) fn release(c: &mut Change<'_>, task: u32) -> Option<String> {
     Some(member)
 }
 
+/// Whether the factory gave the task to somebody and the host has not begun to start them: nobody has
+/// looked at it yet.
+pub(super) fn only_given(c: &Change<'_>, id: u32) -> bool {
+    let Some(t) = c.state.tasks.get(&id) else { return false };
+    let mut starts = c
+        .open
+        .iter()
+        .filter(|e| e.task == Some(id) && matches!(e.kind, EffectKind::StartWork { .. }) && !c.dropped.contains(&e.id));
+    t.card.state == TaskState::Building
+        && !t.is_aside()
+        && t.lease.is_some()
+        && c.state.book.generations.get(&id) == Some(&1)
+        && t.rounds.len() == 1
+        && t.candidates.is_empty()
+        && t.workspace.path.is_none()
+        && t.workspace.branch.is_none()
+        && starts.next().is_some_and(|e| e.started_ms.is_none() && e.attempts == 0 && !e.interrupted)
+}
+
+/// Takes back a start that [`only_given`] is true for: the task is planned as before.
+pub(super) fn not_given(c: &mut Change<'_>, id: u32, why: &str) -> IdeResult<()> {
+    release(c, id);
+    close_requests(c, id, why);
+    limits::settle(c, id, false);
+    c.state.book.generations.remove(&id);
+    let (now, open) = (c.now_ms, c.state.book.open_checks.contains(&id));
+    let t = get_mut(c.state, id)?;
+    t.started_ms = None;
+    t.checks_locked &= !open;
+    t.rounds.clear();
+    enter(t, TaskState::Planned, now);
+    Ok(())
+}
+
 /// Picking up a request of another task it holds: the member turns to that one. The first keeps
 /// its place and goes on afterwards.
 pub(super) fn turn_to(c: &mut Change<'_>, member: &str, task: u32) {
@@ -196,6 +232,7 @@ pub(super) fn silence(state: &State, task: &TaskRecord) -> Option<Silence> {
 /// Nobody waits for a silent member's time to run out: its turn ends and it goes on from the last
 /// saved step. A held task is tried again.
 pub(super) fn restart(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
+    parts::not_divided(get(c.state, id)?)?;
     let task = get(c.state, id)?;
     c.task = Some(id);
     if task.is_aside() {
@@ -372,9 +409,11 @@ pub(super) fn started(
             t.workspace = Workspace {
                 state: WorkspaceState::Ready,
                 path: worktree,
-                branch: branch.or(t.workspace.branch.take()),
+                // Recorded once: what is checked out later does not change it.
+                branch: t.workspace.branch.take().or(branch),
                 note: None,
                 running: t.workspace.running.take(),
+                on: t.workspace.on.take(),
             };
         }
     }
@@ -429,6 +468,131 @@ pub(super) fn hand_all(c: &mut Change<'_>, from: &str, to: &str) {
             m.task = Some(id);
         }
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The branch of a task
+
+/// What is checked out in the folder of a task, as the host has just seen it. The recorded branch
+/// stays; another one is noted beside it, and nobody is asked before something is committed.
+pub fn checked_out(c: &mut Change<'_>, id: u32, branch: &str) {
+    let Some(t) = c.state.tasks.get_mut(&id) else { return };
+    let Some(own) = t.workspace.branch.clone() else { return };
+    if branch.is_empty() || t.is_review() || t.is_mirror() {
+        return;
+    }
+    let on = (branch != own).then(|| branch.to_owned());
+    if t.workspace.on == on {
+        return;
+    }
+    t.workspace.on.clone_from(&on);
+    c.touch(id);
+    if !decide::asks_branch(c.state, id) {
+        return;
+    }
+    match on {
+        Some(on) => decide::branch(c, id, &on, &own, None),
+        None => {
+            decide::branch_is_right(c, id);
+            if c.state.tasks[&id].card.state == TaskState::NeedsYou {
+                go_back_to_work(c, id);
+            }
+        }
+    }
+}
+
+/// The host was about to commit or land and found `branch` checked out. Answers whether that has to
+/// wait: then the person has the question and nothing may be committed.
+pub fn ask_which_branch(c: &mut Change<'_>, id: u32, branch: &str) -> bool {
+    checked_out(c, id, branch);
+    on_other_branch(c, id)
+}
+
+/// Holds the task and asks when its folder is on another branch than its own.
+pub(super) fn on_other_branch(c: &mut Change<'_>, id: u32) -> bool {
+    let Some(t) = c.state.tasks.get(&id) else { return false };
+    let (Some(on), Some(own)) = (t.workspace.on.clone(), t.workspace.branch.clone()) else { return false };
+    if t.finds || t.is_aside() || t.is_review() || t.is_mirror() || t.card.state == TaskState::Done {
+        return false;
+    }
+    wait_for_person(c, id);
+    decide::branch(c, id, &on, &own, None);
+    true
+}
+
+/// The person said which branch is right: its own, so that the folder is switched `back`, or the one
+/// that is checked out.
+pub(super) fn branch_answered(c: &mut Change<'_>, id: u32, back: bool) -> IdeResult<()> {
+    let task = get(c.state, id)?;
+    c.task = Some(id);
+    let (Some(on), Some(own)) = (task.workspace.on.clone(), task.workspace.branch.clone()) else {
+        go_back_to_work(c, id);
+        return Ok(());
+    };
+    let now = c.now_ms;
+    if back {
+        let task = get_mut(c.state, id)?;
+        enter(task, TaskState::Building, now);
+        set_hold(task, now, Some((HoldReason::Blocked, format!("Its folder goes back to `{own}`."))));
+        c.effect(Some(id), EffectKind::SwitchBranch { branch: own });
+        c.touch(id);
+        return Ok(());
+    }
+    let no = |why: String| Err(IdeError::invalid(format!("{why} Switch the folder back to `{own}`.")));
+    if on == c.state.terms(task.repository()).branch {
+        return no(format!("`{on}` is the branch work lands on, and nobody works on it directly."));
+    }
+    let has = |t: &&TaskRecord| {
+        t.card.id != id
+            && t.card.state != TaskState::Done
+            && t.repository() == task.repository()
+            && t.workspace.branch.as_ref() == Some(&on)
+    };
+    if let Some(other) = c.state.tasks.values().find(has) {
+        return no(format!("`{on}` is the branch of {}.", super::outside::called(other)));
+    }
+    if let Some(pr) = task.card.pull_request.as_ref().filter(|p| p.state == PullRequestState::Open) {
+        return no(format!("Pull request {} is open from `{own}`.", pr.id));
+    }
+    // What was tested is on the other branch, so it is not what goes on.
+    let old = task
+        .candidate()
+        .is_some_and(|k| matches!(k.state, CandidateState::Testing | CandidateState::Passed) && k.branch != on);
+    let task = get_mut(c.state, id)?;
+    (task.workspace.branch, task.workspace.on) = (Some(on.clone()), None);
+    if old {
+        give_back(c, id, format!("The work goes on on `{on}`. Hand over what is there."));
+    }
+    go_back_to_work(c, id);
+    if old && let Some(message) = c.message.clone() {
+        return_to_builder(c, id, &message, format!("Goes on on `{on}`."));
+    }
+    Ok(())
+}
+
+/// The host switched the folder back to its branch.
+pub(super) fn switched_back(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
+    let task = get_mut(c.state, id)?;
+    task.workspace.on = None;
+    let waits = task.lease.is_none() && !task.is_aside() && task.card.state != TaskState::Done;
+    c.touch(id);
+    decide::branch_is_right(c, id);
+    if waits {
+        go_back_to_work(c, id);
+    }
+    Ok(())
+}
+
+/// The folder could not be switched back: the person hears why and is asked again.
+pub(super) fn not_switched_back(c: &mut Change<'_>, id: u32, why: &str) -> IdeResult<()> {
+    let task = get(c.state, id)?;
+    let (Some(on), Some(own)) = (task.workspace.on.clone(), task.workspace.branch.clone()) else { return Ok(()) };
+    if task.is_aside() || task.card.state == TaskState::Done || task.lease.is_some() {
+        return Ok(());
+    }
+    wait_for_person(c, id);
+    decide::branch(c, id, &on, &own, Some(why));
+    Ok(())
 }
 
 /// The task can't go on before the person has answered.
@@ -526,6 +690,13 @@ pub(super) fn add(c: &mut Change<'_>, new: NewTask) -> IdeResult<()> {
         Some(id) => Some(c.state.message(id).ok_or_else(|| IdeError::not_found("The message it comes from is gone"))?),
     };
     let from_task = from.and_then(|m| m.task);
+    let repository = match new.repository {
+        Some(id) if !c.state.knows(Some(&id)) => {
+            return Err(IdeError::not_found(format!("The factory knows no repository {id}")));
+        }
+        Some(id) => elsewhere(Some(&id)).map(str::to_owned),
+        None => new.parent.and_then(|p| get(c.state, p).ok()?.card.repository.clone()),
+    };
     let may_touch = lines(new.may_touch);
     check_places(c, &may_touch)?;
     few_checks(c, &new.checks, new.findings)?;
@@ -535,6 +706,7 @@ pub(super) fn add(c: &mut Change<'_>, new: NewTask) -> IdeResult<()> {
     c.state.next_task = id + 1;
     let mut task = TaskRecord::new(id, &title, now);
     task.goal = new.goal.trim().into();
+    task.card.repository = repository;
     task.card.size = new.size;
     task.card.priority = new.priority;
     task.card.order = c.state.tasks.values().map(|t| t.card.order).max().unwrap_or(0) + 1;
@@ -616,6 +788,9 @@ pub(super) fn edit(c: &mut Change<'_>, id: u32, revision: u32, change: TaskChang
             "#{id} has changed since you read it (revision {}, you have {revision}). Read it again.",
             task.card.revision
         )));
+    }
+    if change.checks.is_some() || change.may_touch.is_some() || change.after.is_some() {
+        parts::not_divided(task)?;
     }
     let person = c.is_person();
     if task.card.state == TaskState::Done && !person {
@@ -812,11 +987,12 @@ pub(super) fn undo_edit(c: &mut Change<'_>, id: u32, before: &Agreement, after: 
     Ok(())
 }
 
-fn planned(state: &State) -> Vec<u32> {
+/// The team's planned tasks, in their order. One that is worked on in its parts starts by them.
+pub(super) fn planned(state: &State) -> Vec<u32> {
     let mut out: Vec<(u32, u32)> = state
         .tasks
         .values()
-        .filter(|t| t.card.state == TaskState::Planned && !t.is_aside() && !t.is_mirror())
+        .filter(|t| t.card.state == TaskState::Planned && !t.is_aside() && !t.is_mirror() && !parts::is_parent(t))
         .map(|t| (t.card.order, t.card.id))
         .collect();
     out.sort_unstable();
@@ -825,8 +1001,11 @@ fn planned(state: &State) -> Vec<u32> {
 
 pub(super) fn order(c: &mut Change<'_>, tasks: &[u32]) -> IdeResult<()> {
     let before = planned(c.state);
+    // The screen shows a parent in Planned too. Its place says nothing: its parts have theirs.
+    let divided = |id: &u32| c.state.tasks.get(id).is_some_and(parts::is_parent);
+    let tasks: Vec<u32> = tasks.iter().copied().filter(|id| !divided(id)).collect();
     let mut seen = BTreeSet::new();
-    for id in tasks {
+    for id in &tasks {
         if !before.contains(id) {
             get(c.state, *id)?;
             return Err(stale(format!("#{id} is not in Planned any more. Read the board again.")));
@@ -977,6 +1156,7 @@ fn disconnect(c: &mut Change<'_>, link: &str) {
 
 /// Makes `after` exactly what the task waits for.
 fn depend(c: &mut Change<'_>, id: u32, after: &[u32]) -> IdeResult<()> {
+    parts::not_divided(get(c.state, id)?)?;
     let old: Vec<(String, Option<u32>)> = get(c.state, id)?
         .links
         .iter()
@@ -1010,6 +1190,11 @@ pub(super) fn link(
     {
         return Err(IdeError::not_found("The message it comes from is gone"));
     }
+    match kind {
+        LinkKind::DependsOn => parts::not_divided(get(c.state, task)?)?,
+        LinkKind::Blocks => parts::not_divided(get(c.state, to)?)?,
+        _ => {}
+    }
     let by = c.author();
     let id = connect(c, task, kind, to, message.as_deref(), note, &by)?;
     c.task = Some(task);
@@ -1031,6 +1216,9 @@ pub(super) fn unlink(c: &mut Change<'_>, task: u32, link: &str) -> IdeResult<()>
 
 /// Why a planned task can't start whoever is free; `None` when it is ready.
 pub(super) fn waits(state: &State, task: &TaskRecord) -> Option<(HoldReason, String)> {
+    if let Some(waits) = repositories::unplaced(state, task) {
+        return Some(waits);
+    }
     let undone: Vec<&TaskRecord> = task
         .card
         .after
@@ -1040,11 +1228,18 @@ pub(super) fn waits(state: &State, task: &TaskRecord) -> Option<(HoldReason, Str
         .collect();
     if let Some(first) = undone.first() {
         let text = match undone.len() {
+            _ if task.card.part_of.is_some() => {
+                let names: Vec<String> = undone.iter().map(|t| super::outside::called(t)).collect();
+                format!("Waits for {}.", listed(&names))
+            }
             1 if first.card.state == TaskState::Planned => format!("After #{}.", first.card.id),
             1 => format!("Once #{} is done.", first.card.id),
             _ => format!("After {}.", listed(&undone.iter().map(|t| format!("#{}", t.card.id)).collect::<Vec<_>>())),
         };
         return Some((HoldReason::Dependency, text));
+    }
+    if let Some(waits) = repository_waits(state, task) {
+        return Some(waits);
     }
     if let Some(d) = state.waiting().find(|d| d.blocks.contains(&task.card.id) || d.task == Some(task.card.id)) {
         return Some((HoldReason::Decision, format!("Waits for your answer: {}", d.question)));
@@ -1060,6 +1255,7 @@ pub(super) fn waits(state: &State, task: &TaskRecord) -> Option<(HoldReason, Str
             && t.card.id != task.card.id
             && !t.is_aside()
             && !t.is_mirror()
+            && t.repository() == task.repository()
     };
     // A pattern that starts with a wildcard names a kind of file, not a place.
     let place = |p: &&String| !p.trim_start_matches("./").starts_with('*');
@@ -1067,6 +1263,20 @@ pub(super) fn waits(state: &State, task: &TaskRecord) -> Option<(HoldReason, Str
         t.may_touch.iter().filter(place).any(|a| task.may_touch.iter().filter(place).any(|b| policy::overlap(a, b)))
     });
     shared.map(|t| (HoldReason::Dependency, format!("After #{}, which changes the same files.", t.card.id)))
+}
+
+/// Why nobody may work in the repository of a task yet.
+fn repository_waits(state: &State, task: &TaskRecord) -> Option<(HoldReason, String)> {
+    let id = task.repository()?;
+    let name = state.repository_name(Some(id));
+    match state.repository(Some(id)).map_or(RepositoryWork::Stopped, |r| r.work) {
+        RepositoryWork::Works => None,
+        RepositoryWork::Asked => Some((HoldReason::Repository, format!("Waits for your answer about {name}."))),
+        RepositoryWork::Preparing => Some((HoldReason::Repository, format!("{name} is being prepared."))),
+        RepositoryWork::Stopped | RepositoryWork::ReadOnly => {
+            Some((HoldReason::Repository, format!("Work in {name} is stopped.")))
+        }
+    }
 }
 
 fn free_member(state: &State, role: Role, task: &TaskRecord) -> (Option<String>, Vec<String>) {
@@ -1081,7 +1291,9 @@ fn free_member(state: &State, role: Role, task: &TaskRecord) -> (Option<String>,
         .flatten();
     let mut there: Vec<&Member> =
         state.members.iter().filter(|m| m.role == role && m.state != MemberState::Gone).collect();
-    there.sort_by_key(|m| Some(m.name.as_str()) != before);
+    // Then whoever worked in the same repository last.
+    let knows = |m: &Member| elsewhere(m.repository.as_deref()) == task.repository();
+    there.sort_by_key(|m| (Some(m.name.as_str()) != before, !knows(m)));
     for m in there {
         match seat(state, m, Some(task)) {
             // Somebody a planned card is kept for takes that one first.
@@ -1103,29 +1315,50 @@ fn reserved_for(state: &State, member: &str) -> Option<u32> {
     })
 }
 
-fn places_left(state: &State) -> bool {
-    places_free(state) > 0
-}
-
-fn places_free(state: &State) -> usize {
-    let building = state
+/// The tasks that take a place in Building.
+fn building(state: &State) -> impl Iterator<Item = &TaskRecord> {
+    state
         .tasks
         .values()
         .filter(|t| t.card.state == TaskState::Building && !is_held(t) && !t.is_aside() && !t.is_mirror())
+        .filter(|t| !parts::is_parent(t))
         // The Committer has it, and it goes back to a Tester.
         .filter(|t| !commits::rebuilding(t))
-        .count();
-    (state.limits.builders as usize).saturating_sub(building)
+}
+
+/// Free places in Building on this machine, whichever factory took the others.
+fn places_free(state: &State) -> usize {
+    (state.limits.builders as usize).saturating_sub(building(state).count() + state.elsewhere.builders as usize)
+}
+
+/// Why the task finds no place in Building: the machine is full, or its repository is.
+fn no_room(state: &State, task: &TaskRecord) -> Option<(HoldReason, String)> {
+    if places_free(state) == 0 {
+        let used = building(state).count() as u32 + state.elsewhere.builders;
+        return Some(crate::line::all_at_work(Role::Builder, used, state.limits.builders));
+    }
+    let at = task.repository();
+    let most = state.terms(at).builders;
+    let there = building(state).filter(|t| t.repository() == at).count() as u32;
+    (there >= most).then(|| {
+        let text = format!("Waits for a Builder: {there} of {most} in {} are at work.", state.repository_name(at));
+        (HoldReason::Capacity, text)
+    })
+}
+
+/// Whether the task has a place in Building: in its repository and on this machine.
+pub(crate) fn room_for(state: &State, task: &TaskRecord) -> bool {
+    no_room(state, task).is_none()
 }
 
 /// Fills free places from Planned, in the Lead's order.
 pub(super) fn refill(c: &mut Change<'_>) {
     for id in planned(c.state) {
-        if starts_held(c.state).is_some() || !places_left(c.state) {
+        if starts_held(c.state).is_some() {
             return;
         }
         let task = &c.state.tasks[&id];
-        if waits(c.state, task).is_some() {
+        if !room_for(c.state, task) || waits(c.state, task).is_some() {
             continue;
         }
         let member = match task.card.people.first().cloned() {
@@ -1200,7 +1433,7 @@ pub(super) fn continue_returned(c: &mut Change<'_>) {
         .state
         .tasks
         .values()
-        .filter(|t| t.card.state == TaskState::Building && !is_held(t) && !t.is_mirror())
+        .filter(|t| t.card.state == TaskState::Building && !is_held(t) && !t.is_mirror() && !parts::is_parent(t))
         .filter(|t| !(commits::rebuilding(t) && commits::at_it(c, t)))
         .filter(|t| t.holder().is_none_or(|h| c.state.member(h).is_none_or(|m| m.task != Some(t.card.id))))
         .map(|t| (t.card.priority != TaskPriority::High, t.card.since_ms, t.card.id))
@@ -1272,6 +1505,9 @@ pub(super) fn seat_testers(c: &mut Change<'_>) {
     for id in moved.map(|t| t.card.id).collect::<Vec<_>>() {
         conclude_now(c, id);
     }
+    parts::let_go(c);
+    // What waits for a whole parent may start in this change.
+    parts::settle(c);
     let mut waiting: Vec<(bool, f64, u32)> = c
         .state
         .tasks
@@ -1281,8 +1517,8 @@ pub(super) fn seat_testers(c: &mut Change<'_>) {
         .collect();
     waiting.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.2.cmp(&b.2)));
     for (_, _, id) in waiting {
-        let full = testing_full(c.state);
         let task = &c.state.tasks[&id];
+        let full = testing_full(c.state, task);
         let request = tester_request(c.state, id);
         let named = request.as_ref().and_then(|(_, _, name)| name.clone());
         // An independent Tester that was asked by name is waited for; one that can't judge this
@@ -1321,8 +1557,11 @@ pub(super) fn seat_testers(c: &mut Change<'_>) {
 
 /// What the cards that don't move say, and which one is next.
 pub(super) fn show_holds(c: &mut Change<'_>) {
+    parts::settle(c);
     let now = c.now_ms;
     let global = starts_held(c.state);
+    // With one repository and one factory the columns say it already.
+    let shared = c.state.has_others() || c.state.elsewhere.builders > 0;
     let order = planned(c.state);
     let mut next = None;
     let mut holds: Vec<(u32, Option<(HoldReason, String)>)> = Vec::new();
@@ -1331,7 +1570,8 @@ pub(super) fn show_holds(c: &mut Change<'_>) {
         let hold = waits(c.state, task)
             .or_else(|| review::waits_for_ticket(c.state, task))
             .or_else(|| global.clone())
-            .or_else(|| limits::fits(c.state, *id));
+            .or_else(|| limits::fits(c.state, *id))
+            .or_else(|| no_room(c.state, task).filter(|_| shared));
         if hold.is_none() && next.is_none() {
             next = Some(*id);
         }
@@ -1343,10 +1583,11 @@ pub(super) fn show_holds(c: &mut Change<'_>) {
     for t in c.state.tasks.values() {
         if commits::held_back(t) {
             holds.push((t.card.id, commits::waits_for(c.state, t)));
-        } else if t.card.state != TaskState::Planned && !is_held(t) {
+        } else if t.card.state != TaskState::Planned && !is_held(t) && !parts::is_parent(t) {
             let hold =
                 wants_tester(t).then(|| (HoldReason::Capacity, "Built. Waits its turn to be tried out.".to_owned()));
-            let hold = hold.or_else(|| limits::waits_in_line(c.state, t.card.id));
+            let hold =
+                hold.or_else(|| parts::waits_to_land(c.state, t)).or_else(|| limits::waits_in_line(c.state, t.card.id));
             holds.push((t.card.id, hold));
         }
     }
@@ -1406,6 +1647,7 @@ pub(super) fn show_numbers(c: &mut Change<'_>) {
 }
 
 pub(super) fn take(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
+    parts::not_divided(get(c.state, id)?)?;
     let name = c.author();
     let task = get(c.state, id)?;
     c.task = Some(id);
@@ -1429,7 +1671,7 @@ pub(super) fn take(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
             if c.state.paused {
                 return Err(IdeError::unavailable("The factory is paused."));
             }
-            place_in_testing(c.state)?;
+            place_in_testing(c.state, task)?;
             if let Some((m, d, _)) = tester_request(c.state, id) {
                 c.state.messages[m].deliveries[d].member = Some(name.clone());
                 c.state.messages[m].deliveries[d].reason = None;
@@ -1449,14 +1691,17 @@ pub(super) fn take(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
     }
 }
 
-/// Whether every place in Testing is taken.
-fn testing_full(state: &State) -> bool {
-    let busy = state.tasks.values().filter(|t| t.card.state == TaskState::Testing && t.lease.is_some()).count();
-    busy >= state.limits.testers.max(1) as usize
+/// Whether every place in Testing is taken, on this machine or in the repository of the task.
+fn testing_full(state: &State, task: &TaskRecord) -> bool {
+    let busy = || state.tasks.values().filter(|t| t.card.state == TaskState::Testing && t.lease.is_some());
+    let at = task.repository();
+    let there = busy().filter(|t| t.repository() == at).count() as u32;
+    busy().count() as u32 + state.elsewhere.testers >= state.limits.testers.max(1)
+        || there >= state.terms(at).testers.max(1)
 }
 
-fn place_in_testing(state: &State) -> IdeResult<()> {
-    if testing_full(state) {
+fn place_in_testing(state: &State, task: &TaskRecord) -> IdeResult<()> {
+    if testing_full(state, task) {
         return Err(IdeError::unavailable("Every place in Testing is taken."));
     }
     Ok(())
@@ -1468,8 +1713,9 @@ fn may_start(state: &State, id: u32, member: Option<&str>) -> IdeResult<()> {
     if let Some((_, why)) = waits(state, task).or_else(|| starts_held(state)) {
         return Err(IdeError::unavailable(why));
     }
-    if !places_left(state) {
-        return Err(IdeError::unavailable("Every place in Building is taken."));
+    if let Some((_, why)) = no_room(state, task) {
+        let shared = state.has_others() || state.elsewhere.builders > 0;
+        return Err(IdeError::unavailable(if shared { why } else { "Every place in Building is taken.".into() }));
     }
     let kept_for = task.card.people.first().filter(|p| Some(p.as_str()) != member);
     if let Some(name) = kept_for.filter(|n| state.member(n).is_some_and(|m| m.state != MemberState::Gone)) {
@@ -1479,6 +1725,7 @@ fn may_start(state: &State, id: u32, member: Option<&str>) -> IdeResult<()> {
 }
 
 pub(super) fn assign(c: &mut Change<'_>, id: u32, member: &str) -> IdeResult<()> {
+    parts::not_divided(get(c.state, id)?)?;
     let name = match talk::resolve(c.state, member.trim().trim_start_matches('@')) {
         Some(Target::Member(name)) => name,
         Some(Target::Role(role)) => {
@@ -1539,7 +1786,7 @@ pub(super) fn assign(c: &mut Change<'_>, id: u32, member: &str) -> IdeResult<()>
                 return Err(IdeError::invalid(format!("#{id} has no candidate to test.")));
             }
             if task.holder().is_none() {
-                place_in_testing(c.state)?;
+                place_in_testing(c.state, task)?;
             }
             hand_to(c, id, &name)
         }
@@ -1590,6 +1837,7 @@ fn hand_to(c: &mut Change<'_>, id: u32, name: &str) -> IdeResult<()> {
 const HELP: u32 = 3;
 
 pub(super) fn stuck(c: &mut Change<'_>, id: u32, reason: &str) -> IdeResult<()> {
+    parts::not_divided(get(c.state, id)?)?;
     let reason = reason.trim();
     if reason.is_empty() {
         return Err(IdeError::invalid("Say what you are stuck on and what you tried"));
@@ -1648,14 +1896,31 @@ pub(super) fn stuck(c: &mut Change<'_>, id: u32, reason: &str) -> IdeResult<()> 
 // ---------------------------------------------------------------------------------------------
 // Aside and back
 
+/// Sets a task aside. One that is worked on in its parts takes the open ones with it.
 pub(super) fn set_aside(c: &mut Change<'_>, id: u32, reason: &str) -> IdeResult<()> {
+    let task = get(c.state, id)?;
+    if task.is_aside() && task.card.state != TaskState::Done {
+        c.task = Some(id);
+        return Ok(());
+    }
+    let open = parts::open_parts(c.state, id);
+    let with = format!("With {}.", super::outside::called(get(c.state, id)?));
+    for part in open {
+        put_aside(c, part, &with)?;
+    }
+    let text = put_aside(c, id, reason)?;
+    if c.is_lead() {
+        decide::did(c, Some(id), &format!("Set #{id} aside"), &text, None, Some(Undo::Aside { task: id }));
+    }
+    Ok(())
+}
+
+/// Returns why, as its card says it.
+pub(super) fn put_aside(c: &mut Change<'_>, id: u32, reason: &str) -> IdeResult<String> {
     let task = get(c.state, id)?;
     c.task = Some(id);
     if task.card.state == TaskState::Done {
         return Err(IdeError::invalid(format!("#{id} is done. Go back to an earlier version instead.")));
-    }
-    if task.is_aside() {
-        return Ok(());
     }
     // It would take the question away with it.
     if c.is_lead() && c.state.waiting().any(|d| d.task == Some(id)) {
@@ -1687,11 +1952,8 @@ pub(super) fn set_aside(c: &mut Change<'_>, id: u32, reason: &str) -> IdeResult<
         "Factory",
         &(if reason.trim().is_empty() { "Set aside".to_owned() } else { format!("Set aside · {text}") }),
     );
-    if c.is_lead() {
-        decide::did(c, Some(id), &format!("Set #{id} aside"), &text, None, Some(Undo::Aside { task: id }));
-    }
     c.touch(id);
-    Ok(())
+    Ok(text)
 }
 
 /// Requests nobody works on any more.
@@ -1721,6 +1983,9 @@ pub(super) fn take_back(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
     }
     let reason = task.card.hold.as_ref().map(|h| h.text.clone()).unwrap_or_default();
     let (aside, review) = (task.is_aside(), task.is_review());
+    let since = task.card.hold.as_ref().map(|h| h.since_ms).filter(|_| aside);
+    let with = since.map(|s| parts::went_with(c.state, id, s)).unwrap_or_default();
+    let parent = task.card.part_of.filter(|p| aside && c.state.tasks.get(p).is_some_and(TaskRecord::is_aside));
     if aside && !review {
         goal::taken_back(c);
         bring_back(c, id);
@@ -1729,6 +1994,12 @@ pub(super) fn take_back(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
     }
     go_back_to_work(c, id);
     talk::say(c, Some(id), MessageKind::Notice, "Factory", "Taken back");
+    for other in with.into_iter().chain(parent) {
+        // Its parts come back with it, and a part brings its parent back without the others.
+        bring_back(c, other);
+        go_back_to_work(c, other);
+        talk::say(c, Some(other), MessageKind::Notice, "Factory", "Taken back");
+    }
     if c.is_lead() && aside {
         decide::did(c, Some(id), &format!("Took #{id} back"), "", None, Some(Undo::TakenBack { task: id, reason }));
     }
@@ -1746,6 +2017,7 @@ pub(super) fn bring_back(c: &mut Change<'_>, id: u32) {
 /// The person wants to see checks of the newest candidate run once more. What is being put right
 /// or already is part of the product has nothing to run again.
 pub(super) fn run_checks(c: &mut Change<'_>, id: u32, which: &[String]) -> IdeResult<()> {
+    parts::not_divided(get(c.state, id)?)?;
     let task = get(c.state, id)?;
     c.task = Some(id);
     let candidate =
@@ -1923,6 +2195,7 @@ pub(super) fn handover(
     tests: Vec<CheckTest>,
     person: Option<String>,
 ) -> IdeResult<()> {
+    parts::not_divided(get(c.state, id)?)?;
     let author = c.author();
     let task = get(c.state, id)?;
     c.task = Some(id);
@@ -1942,6 +2215,17 @@ pub(super) fn handover(
     if commits::held_back(task) {
         return Err(IdeError::unavailable(format!("#{id} waits for the person's decision.")));
     }
+    if on_other_branch(c, id) {
+        // What was made is the question, no candidate.
+        c.made = None;
+        c.next = Some(
+            "Nothing was handed over: the folder is on another branch than the task. The person is asked which one is \
+             right. Leave the branch as it is and end your turn."
+                .into(),
+        );
+        return Ok(());
+    }
+    let task = get(c.state, id)?;
     let facts = c.facts.take().ok_or_else(|| {
         IdeError::unavailable("The factory could not read this task's workspace, so there is no candidate to test.")
     })?;
@@ -1974,7 +2258,8 @@ pub(super) fn handover(
         return Err(IdeError::invalid(format!("This is still candidate {}. Commit a change first.", last.letter)));
     }
     // What the person took in themselves is part of it.
-    let files: Vec<_> = facts.files.iter().filter(|f| !commits::taken_in(task, &f.path)).cloned().collect();
+    let taken = |path: &str| commits::taken_in(task, path, &c.contents);
+    let files: Vec<_> = facts.files.iter().filter(|f| !taken(&f.path)).cloned().collect();
     let refused = outside(c.state, id, &author, &files);
     if !refused.is_empty() {
         return Err(denied(format!(
@@ -2797,6 +3082,10 @@ fn conclude(c: &mut Change<'_>, id: u32) {
         return;
     }
     let Some(candidate) = t.candidate().cloned() else { return };
+    if on_other_branch(c, id) {
+        return;
+    }
+    let Some(t) = c.state.tasks.get(&id) else { return };
     if review::goes_out(c.state, t) {
         review::conclude(c, id, &candidate.letter);
         return;
@@ -2825,8 +3114,16 @@ fn integrate(c: &mut Change<'_>, id: u32, candidate: &str) {
         finished(c, id, people);
         return;
     }
+    if on_other_branch(c, id) {
+        return;
+    }
+    let waits = c.state.tasks.get(&id).is_some_and(|t| parts::held_back(c.state, t).is_some());
     if let Some(t) = c.state.tasks.get_mut(&id) {
         enter(t, TaskState::Testing, now);
+    }
+    if waits {
+        // It goes on once the others are as far ([`parts::let_go`]).
+        return c.touch(id);
     }
     if !c.pending(Some(id), |k| matches!(k, EffectKind::Integrate { candidate: other } if other == candidate)) {
         c.effect(Some(id), EffectKind::Integrate { candidate: candidate.into() });
@@ -2835,6 +3132,7 @@ fn integrate(c: &mut Change<'_>, id: u32, candidate: &str) {
 }
 
 pub(super) fn land(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
+    parts::not_divided(get(c.state, id)?)?;
     let task = get(c.state, id)?;
     c.task = Some(id);
     if review::goes_out(c.state, task) {
@@ -2854,6 +3152,9 @@ pub(super) fn land(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
     }
     if commits::at_it(c, task) {
         return Err(IdeError::unavailable(format!("The Committer has #{id} right now. Try again when it is done.")));
+    }
+    if let Some((_, why)) = parts::held_back(c.state, task) {
+        return Err(IdeError::unavailable(why));
     }
     // A file that could go either way stays out until they answer, and holds nothing up.
     let waits = c.state.waiting().any(|d| d.task == Some(id) && !(commits::is_question(d) && d.blocks.is_empty()));
@@ -2899,6 +3200,13 @@ fn after_landing(before: Option<u32>, landing: &Landing) -> String {
              a task that makes it steady."
         ));
     }
+    for Unchecked { what, why } in &landing.unchecked {
+        let why = why.trim_end_matches('.');
+        out.push(format!(
+            "“{what}” was not checked after the merge, so nothing says that it still holds: {why}. Have it checked another \
+             way, or add a task that makes it possible."
+        ));
+    }
     out.join("\n")
 }
 
@@ -2911,6 +3219,7 @@ pub(super) fn landed(c: &mut Change<'_>, id: u32, candidate: &str, mut landing: 
     // The branch has moved, whatever happened to the card meanwhile: the version is recorded.
     let after = task.card.after.clone();
     let title = task.card.title.clone();
+    let repository = task.card.repository.clone();
     let people = people_of(c.state, id);
     let number = version_number(c.state, &landing.commit);
     let task = get(c.state, id)?;
@@ -2921,7 +3230,7 @@ pub(super) fn landed(c: &mut Change<'_>, id: u32, candidate: &str, mut landing: 
         .state
         .versions
         .iter()
-        .filter(|v| v.task.is_some_and(|t| after.contains(&t) || t == id))
+        .filter(|v| v.repository == repository && v.task.is_some_and(|t| after.contains(&t) || t == id))
         .map(|v| v.number)
         .collect();
     for v in &mut c.state.versions {
@@ -2941,10 +3250,12 @@ pub(super) fn landed(c: &mut Change<'_>, id: u32, candidate: &str, mut landing: 
             playable: landing.recovery_kept,
             restores: None,
             needed_by: Vec::new(),
+            repository: repository.clone(),
         },
     );
     let branch = landing.branch.clone();
-    let before = c.state.tasks.values().filter_map(|t| t.landing.as_ref()).max_by_key(|l| l.version);
+    let there = c.state.tasks.values().filter(|t| t.card.repository == repository);
+    let before = there.filter_map(|t| t.landing.as_ref()).max_by_key(|l| l.version);
     let before = before.and_then(|l| l.suite_total);
     let landed = landing.clone();
     let task = get_mut(c.state, id)?;
@@ -3060,6 +3371,7 @@ pub(super) fn rejected(
     if !current || task.is_aside() {
         return Ok(());
     }
+    let repository = task.repository().map(str::to_owned);
     let text = if conflict.is_some() {
         format!("It works, and something that landed meanwhile has to be joined with it: {reason}")
     } else if reason.starts_with(HOLDS_SECRET) {
@@ -3077,7 +3389,7 @@ pub(super) fn rejected(
         send_back(c, id, &message, &[reason]);
         return Ok(());
     };
-    let (branch, at_ms) = (c.state.delegation.branch.clone(), c.now_ms);
+    let (branch, at_ms) = (c.state.terms(repository.as_deref()).branch, c.now_ms);
     get_mut(c.state, id)?.conflict = Some(MergeConflict { branch, files, at_ms, proof: lines, with_person: false });
     let note = format!("{REJOIN}{reason}");
     if no_fault(c, id) {
@@ -3204,6 +3516,7 @@ pub(super) fn review_conflicts(c: &mut Change<'_>, id: u32, target: &str, number
 /// Starts the next round of a task that has something to look at. Returns the message that asks
 /// for it.
 pub(super) fn next_round(c: &mut Change<'_>, id: u32, asked: Vec<String>, text: &str) -> IdeResult<String> {
+    parts::not_divided(get(c.state, id)?)?;
     let now = c.now_ms;
     // One that is being merged lands as its own version; the round goes on from there.
     let _ = stop_merge(c, id);
@@ -3253,6 +3566,7 @@ pub(super) fn next_round(c: &mut Change<'_>, id: u32, asked: Vec<String>, text: 
 }
 
 pub(super) fn send_pins(c: &mut Change<'_>, id: u32, pins: Vec<PinDraft>) -> IdeResult<()> {
+    parts::not_divided(get(c.state, id)?)?;
     let task = get(c.state, id)?;
     c.task = Some(id);
     if task.candidates.is_empty() {
@@ -3310,6 +3624,7 @@ pub(super) fn resolve_pin(c: &mut Change<'_>, message: &str) -> IdeResult<()> {
 }
 
 pub(super) fn add_criterion(c: &mut Change<'_>, id: u32, text: &str, message: Option<String>) -> IdeResult<()> {
+    parts::not_divided(get(c.state, id)?)?;
     let text = text.trim();
     if text.is_empty() {
         return Err(IdeError::invalid("The check is empty"));
@@ -3366,7 +3681,7 @@ pub(super) fn assign_edit(c: &mut Change<'_>, edit: &str, to: Option<u32>) -> Id
     );
     let id = match to {
         Some(id) => {
-            get(c.state, id)?;
+            parts::not_divided(get(c.state, id)?)?;
             if e.task == Some(id) {
                 return Ok(());
             }
@@ -3428,6 +3743,7 @@ pub fn manual_edit(c: &mut Change<'_>, mut edit: ManualEdit) {
 }
 
 pub(super) fn recreate(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
+    parts::not_divided(get(c.state, id)?)?;
     let task = get(c.state, id)?;
     c.task = Some(id);
     if task.candidates.is_empty() && task.landing.is_none() && task.workspace.branch.is_none() {
@@ -3472,13 +3788,15 @@ fn version_number(state: &mut State, commit: &str) -> u32 {
     }
 }
 
-/// Records a version in its place by number; the highest one is the current one.
+/// Records a version in its place by number; the highest one of its repository is the current one
+/// there.
 fn add_version(state: &mut State, version: Version) {
+    let at = version.repository.clone();
     state.versions.push(version);
     state.versions.sort_by_key(|v| v.number);
-    let last = state.versions.len() - 1;
-    for (i, v) in state.versions.iter_mut().enumerate() {
-        v.current = i == last;
+    let last = state.versions.iter().filter(|v| v.repository == at).map(|v| v.number).max();
+    for v in state.versions.iter_mut().filter(|v| v.repository == at) {
+        v.current = Some(v.number) == last;
     }
 }
 
@@ -3489,7 +3807,7 @@ pub(super) fn restore(c: &mut Change<'_>, version: u32) -> IdeResult<()> {
         .iter()
         .find(|v| v.number == version)
         .ok_or_else(|| IdeError::not_found(format!("There is no Version {version}")))?;
-    if review::by_pull_request(c.state) {
+    if review::by_pull_request(c.state, v.repository.as_deref()) {
         return Err(IdeError::unavailable(format!(
             "In pull request mode Version {version} comes back through a revert pull request. Revert it in Azure \
              DevOps; the factory sees the merge like any other."
@@ -3512,7 +3830,9 @@ pub(super) fn restored(c: &mut Change<'_>, version: u32, commit: String) -> IdeR
     }
     let number = version_number(c.state, &commit);
     let at_ms = c.now_ms;
-    let playable = c.state.versions.iter().find(|v| v.number == version).is_some_and(|v| v.playable);
+    let from = c.state.versions.iter().find(|v| v.number == version);
+    let playable = from.is_some_and(|v| v.playable);
+    let repository = from.and_then(|v| v.repository.clone());
     add_version(
         c.state,
         Version {
@@ -3525,6 +3845,7 @@ pub(super) fn restored(c: &mut Change<'_>, version: u32, commit: String) -> IdeR
             playable,
             restores: Some(version),
             needed_by: Vec::new(),
+            repository,
         },
     );
     // What was tried is not what is there now.

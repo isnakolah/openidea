@@ -286,7 +286,7 @@ describe("the page of a task", () => {
         factory: { ...s.factory!, cards: s.factory!.cards.map((c) => ({ ...c, update: null })) },
       })),
     );
-    const changed = within(screen.getByRole("region", { name: "Jira ticket" })).getByText(/^Changed .* ago$/);
+    const changed = within(screen.getByRole("region", { name: "Jira ticket" })).getByText(/^Last changed /);
     expect(changed.dataset.tooltip).toBe("Ida Holm: Moved to Testing");
     act(() => useFactory.setState({ openTask: null }));
     expect(useLooked.getState().update).toBeNull();
@@ -312,6 +312,8 @@ describe("the page of a task", () => {
       open({ ...task42("10:24"), conflict });
       expect(strip()).toHaveTextContent(/main changed the same lines as this task.*The Builder is bringing both/);
       expect(strip()).toHaveTextContent("PayFooter.tsx");
+      // That was long before this test runs: then it is the day, as everywhere on the page.
+      expect(strip()).toHaveTextContent(/as this task \([^)]+\)\. The Builder/);
       fireEvent.click(within(strip()).getByRole("button", { name: "Open the Merge" }));
       expect(world.run).toHaveBeenCalledWith("factory.task.merge", { task: 42 });
     });
@@ -557,6 +559,15 @@ describe("a narrow page", () => {
     expect(pickedAgent()).toBe("task:42");
     fireEvent.keyDown(page, { key: "Escape" });
     expect(pickedAgent()).toBe("lead");
+  });
+
+  it("keeps the note of a link that is not added yet when the page is left", async () => {
+    const { unmount } = open(task42("10:24"), {}, "links");
+    const note = () => screen.findByRole("textbox", { name: "Why they belong together" });
+    fireEvent.change(await note(), { target: { value: "Both change the footer" } });
+    unmount();
+    open(task42("10:24"), {}, "links");
+    expect(await note()).toHaveValue("Both change the footer");
   });
 
   it("has none while one of its views is open", async () => {

@@ -125,12 +125,15 @@ test("what is put off waits at the end and comes back", async ({ page }) => {
 
 test("the key that writes to the Lead asks about the row", async ({ page }) => {
   const done = await open(page, "Factory");
+  const lead = page.locator("[data-toolwindow=agents]");
   await heading(page, EDGE).focus();
   await page.keyboard.press("ControlOrMeta+l");
-  await expect(page.locator("#factory-health-box")).toBeFocused();
+  await expect(lead.getByRole("textbox", { name: "Message", exact: true })).toBeFocused();
+  await expect(lead).toContainText(EDGE);
   await page.getByRole("button", { name: `More: ${PERMISSION}` }).click();
   await page.getByRole("menuitem", { name: /^Ask the Lead About It/ }).click();
-  await expect(page.locator("#factory-health-box")).toBeFocused();
+  await expect(lead.getByRole("textbox", { name: "Message", exact: true })).toBeFocused();
+  await expect(lead).toContainText(PERMISSION);
   done();
 });
 
@@ -149,7 +152,7 @@ test("what it does by itself is stopped and started again", async ({ page }) => 
   await expect(stop).toHaveCount(1);
   await stop.press("Enter");
   await expect(stop).toHaveCount(0);
-  await runFromNews(page, "Stopped. Nobody is told this any more.", "Undo");
+  await runFromNews(page, /^Stopped: .+\. Nobody is told this any more\./, "Undo");
   await expect(stop).toHaveCount(1);
   done();
 });
@@ -177,5 +180,26 @@ test("the numbers are read for today", async ({ page }) => {
   await page.getByRole("button", { name: "Last 7 days" }).press("Enter");
   await page.getByRole("menuitemcheckbox", { name: "Today", exact: true }).click();
   await expect(page.getByRole("button", { name: "Today", exact: true })).toBeVisible();
+  done();
+});
+
+test("the spend stands by role, and says which sessions told no price", async ({ page }) => {
+  const done = await open(page, "Factory", 900);
+  const spend = part(page, "Spend by role");
+  await expect(spend).toContainText("3 sessions reported no cost");
+  await expect(spend.getByRole("row", { name: /Tester/ })).toContainText("$9.85+");
+  await expect(spend.getByRole("row", { name: /Reviewer/ })).toContainText("Unknown");
+  await spend.getByRole("button", { name: "Choose the Models" }).click();
+  await expect(page.getByRole("heading", { name: "Team and delegation", level: 1 })).toBeVisible();
+  done();
+});
+
+test("a declined proposal of a look-back waits again after Undo", async ({ page }) => {
+  const done = await open(page, "FactoryLookBackDeclined");
+  const proposal = row(page, "Run a 375 px check on every checkout change");
+  await expect(proposal).toContainText("Declined.");
+  await proposal.getByRole("button", { name: /^Undo: / }).press("Enter");
+  await expect(proposal.getByRole("button", { name: "Approve", exact: true }).first()).toBeVisible();
+  await expect(proposal).not.toContainText("Declined.");
   done();
 });

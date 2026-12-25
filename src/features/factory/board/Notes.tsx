@@ -6,14 +6,15 @@ import { useTx } from "@/platform/i18n";
 import type { FactorySnapshot } from "@/platform/ipc";
 import { Button, IconButton } from "@/ui";
 import { clock, restartedName } from "../shared/format";
-import { worded } from "../shared/hostWords";
 import { leadNeedsModel, refusedIn, troubleOf, useModels, wantModels } from "../shared/models";
-import { taskName, withNames } from "../shared/names";
+import { taskName } from "../shared/names";
 import { troubleSaid } from "../manage/troubleSaid";
 import { Note } from "../shared/ui";
 import { act, refreshFactory, refused, useFactory } from "../store";
 import { Synced } from "./Inspecting";
 import { leadAway } from "./model";
+import { Paused } from "./Paused";
+import { RepositoriesNotice } from "./RepositoriesNotice";
 import { RestartLead } from "./Restart";
 import { setView } from "./view";
 import styles from "./board.module.css";
@@ -47,6 +48,7 @@ export function BoardNotes({ factory }: { factory: FactorySnapshot }) {
           <b>{tx("Another tool runs this project.")}</b> {tx("This board shows its work and changes nothing.")}
         </Note>
       )}
+      {!lost && <RepositoriesNotice factory={factory} />}
       {resumed && !lost && (
         <Note
           tone={resumed.held.length ? "warning" : "success"}
@@ -78,19 +80,7 @@ export function BoardNotes({ factory }: { factory: FactorySnapshot }) {
           <b>{tx("The Lead is not answering.")}</b> {tx("It is tried again by itself, so you can simply wait.")}
         </Note>
       )}
-      {factory.paused && !lost && (
-        <Note
-          tone="info"
-          action={
-            <Button size="small" onClick={() => void executeAction("factory.resume")}>
-              Resume
-            </Button>
-          }
-        >
-          <b>{tx("The factory is paused.")}</b>{" "}
-          {factory.pausedReason ? withNames(worded(factory.pausedReason)) : tx("Every step so far is saved.")}
-        </Note>
-      )}
+      {factory.paused && !lost && <Paused factory={factory} />}
     </div>
   );
 }

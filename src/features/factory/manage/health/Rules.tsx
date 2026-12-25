@@ -15,7 +15,7 @@ import { keepWording, leaveDraft, useDrafts, wordingChanged, type WordingForm } 
 import { compared, measured, readOnly } from "../healthNumbers";
 import { metricOf, removedOf } from "../healthWords";
 import { keyTip } from "../rowKeys";
-import { discardWording, saveWording } from "../saving";
+import { discardWording, leaveWording, saveWording } from "../saving";
 import { Part } from "./Part";
 import { asksLead, leaving, startWording, takeFresh } from "./ruleRows";
 import {
@@ -32,7 +32,8 @@ import {
   textOf,
 } from "./ruleWords";
 import { RuleText } from "./RuleText";
-import { askAbout, rowName, say } from "./state";
+import { askAbout } from "./ask";
+import { rowName, say } from "./state";
 import styles from "./rules.module.css";
 
 /** Up to this many rules are one list, and up to that many are found by looking. */
@@ -151,7 +152,7 @@ function Wording({ rule, form, onSaved }: { rule: HealthRule; form: WordingForm;
   };
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.nativeEvent.isComposing) return;
-    if (e.key === "Escape") discardWording(id);
+    if (e.key === "Escape") void leaveWording(id);
     else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void save();
     else return;
     e.preventDefault();
@@ -285,6 +286,7 @@ function Row({ rule, open, fixed, onOpen }: RowProps) {
                 <IconButton
                   icon="toolwindow-comments"
                   title="Ask the Lead About It"
+                  data-tooltip-focus=""
                   aria-label={tx`Ask the Lead About It: ${name}`}
                   shortcut={shortcutLabel("factory.message")}
                   onClick={ask}
@@ -294,6 +296,7 @@ function Row({ rule, open, fixed, onOpen }: RowProps) {
                 ref={more}
                 icon="more"
                 title="More"
+                data-tooltip-focus=""
                 aria-label={tx`More: ${name}`}
                 aria-haspopup="menu"
                 aria-expanded={menu}

@@ -1,4 +1,4 @@
-import { createElement } from "react";
+import { createElement, useEffect } from "react";
 import { registerActions } from "@/platform/actions";
 import { setContext } from "@/platform/context";
 import { tx, useI18n } from "@/platform/i18n";
@@ -9,18 +9,18 @@ import {
   registerEditorKind,
   registerOverlay,
   registerStatusItem,
+  registerUndoHandler,
   AGENTS_WINDOW,
   editorService,
   hasUnsavedEdits,
+  maybeEditorService,
   pickAgent,
   settleUnsavedEdits,
   toolWindowService,
 } from "@/workbench/contributions";
-import { AllLive } from "../place/AllLive";
 import { writeToLead } from "../place/Conversation";
 import { LEAD_ROW } from "../place/rows";
 import { TEAM_TAB } from "../place/source";
-import { ALL_LIVE } from "../place/views";
 import { isSettingUp, onBegun, putAway } from "../setup/page/begun";
 import { useSetup } from "../setup/store";
 import { act, useFactory } from "../store";
@@ -39,6 +39,7 @@ import { BOARD, keepTabs, openTab, PLAN } from "./tabs";
 import { TeamEditor } from "./Team";
 import { keepKept } from "./kept";
 import { useTeamView } from "./teamView";
+import { undoOnBoard } from "./undo";
 import { usePlanView } from "./planView";
 import { keepUpdatedSaid } from "./updated";
 import { keepSeen, markSeen, readOutside } from "./updates";
@@ -76,6 +77,16 @@ function keepContext(): () => void {
   };
 }
 
+/** The live view of every task in earlier versions, in the tabs of a session saved then: Work comes in its place. */
+const EARLIER_LIVE = "factory.live";
+
+function EarlierLive(): null {
+  useEffect(() => {
+    void openTab(BOARD).then(() => maybeEditorService()?.closeInput?.(EARLIER_LIVE));
+  }, []);
+  return null;
+}
+
 export function activateBoard(): () => void {
   const disposers = [
     provideBeforeClose(askBeforeQuit),
@@ -104,12 +115,10 @@ export function activateBoard(): () => void {
       pinnedByDefault: true,
     }),
     registerEditorKind({
-      kind: ALL_LIVE,
-      component: AllLive,
-      title: () => tx("All Live"),
-      icon: () => "people",
-      restorable: true,
-      singleton: true,
+      kind: EARLIER_LIVE,
+      component: EarlierLive,
+      title: () => tx("Work"),
+      icon: () => "board-columns",
     }),
     registerEditorKind({
       kind: TEAM_TAB,
@@ -342,6 +351,8 @@ export function activateBoard(): () => void {
     ]),
     registerOverlay({ id: "factory.quit", component: QuitDialog }),
     resumeAfterQuit(),
+    // Edit › Undo; ⌘Z itself is the board's own.
+    registerUndoHandler((command, focused) => command === "undo" && undoOnBoard(focused)),
     keepContext(),
     keepTabs(),
     keepKept(),

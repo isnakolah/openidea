@@ -33,7 +33,7 @@ test("plugin routes feed search, HTTP completion and the declaration gutter and 
     });
     await editorService().openFile("/dev/acme-api/routes.txt");
   });
-  await expect(page.locator('.cm-openidea-iconArea button[title="Open in HTTP Client"]')).toBeVisible();
+  await expect(page.locator('.cm-openidea-iconArea [data-icon-source="endpoint"]')).toBeVisible();
   await doubleShift(page);
   const search = page.getByRole("dialog", { name: "Search Everywhere" });
   await search.getByRole("combobox").fill("/people");
@@ -43,11 +43,15 @@ test("plugin routes feed search, HTTP completion and the declaration gutter and 
     const path = "/src/workbench/contributions.ts";
     await (await import(path)).editorService().openFile("/dev/acme-api/routes.http");
   });
-  const content = page.locator(".cm-content").last();
+  const requests = page.getByRole("tabpanel", { name: "routes.http" });
+  await requests.getByRole("radio", { name: "Source" }).click();
+  const content = requests.locator(".cm-content");
   await content.click();
   await page.keyboard.press("Meta+End");
   await page.keyboard.press("Control+Space");
-  await expect(page.locator(".cm-tooltip-autocomplete").getByText("/people/{{id}}", { exact: true })).toBeVisible();
+  await expect(
+    page.locator(".cm-tooltip-autocomplete").getByText("/people/{{peopleId}}", { exact: true }),
+  ).toBeVisible();
   await page.keyboard.press("Escape");
   await doubleShift(page);
   await search.getByRole("combobox").fill("/people");
@@ -59,5 +63,5 @@ test("plugin routes feed search, HTTP completion and the declaration gutter and 
     const path = "/src/workbench/contributions.ts";
     await (await import(path)).editorService().openFile("/dev/acme-api/routes.txt");
   });
-  await expect(page.locator('.cm-openidea-iconArea button[title="Open in HTTP Client"]')).toBeHidden();
+  await expect(page.locator('.cm-openidea-iconArea [data-icon-source="endpoint"]')).toBeHidden();
 });

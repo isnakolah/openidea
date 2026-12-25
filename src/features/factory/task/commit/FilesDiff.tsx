@@ -140,7 +140,7 @@ function LineToggles({
   // The choice is for all the files, so it can be made beside one that has none.
   const measured = files.some(has);
   const coverageTitle = !measured
-    ? tx("Show Coverage: run the tests with coverage in the worktree first")
+    ? tx("Show Coverage: these files have none yet. Tests run with coverage in the project only")
     : file && has(file)
       ? tx("Show Coverage")
       : tx("Show Coverage: this file has none");

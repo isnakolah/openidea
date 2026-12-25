@@ -13,7 +13,8 @@
 //! 6. The checkout goes away, and the commits are compared with the saved folder.
 //! 7. The branch moves, if it is still where it was. (The index is behind; nothing reads it before
 //!    it is set.)
-//! 8. The index follows. From here the hand-over is done in Git.
+//! 8. The index follows. What the person staged of a file that is in none of the commits stays staged.
+//!    From here the hand-over is done in Git.
 //! 9. What a hook changed is written into the folder, where the file is still as it was saved. (The
 //!    folder has the version from before the hook. A hand-over begins again; an include does it then.)
 //! 10. The record gets the sheet.
@@ -38,7 +39,7 @@ mod tests;
 
 use super::resources::Places;
 use super::runner::Running;
-use super::{blocking, erase, git, review, versions};
+use super::{blocking, erase, git, made, names, review, versions};
 use ask::{Agents, Ask};
 pub(crate) use diff::{masked as masked_diff, masked_proposal};
 use futures::future::BoxFuture;
@@ -47,12 +48,13 @@ use ide_core::error::ErrorKind;
 use ide_core::{CancellationToken, IdeError, IdeResult};
 use ide_factory::commits::{self, Changed, Grouped, Scope};
 use ide_factory::engine::{self, commits as record, rules};
+use ide_factory::repositories::elsewhere;
 use ide_factory::{
     CandidateFacts, CommitFallback, CommitGroup, CommitRules, CommitSheet, CommitState, Factory, FactoryAction,
     LeftDecision, LeftReason, Message, MessageKind, Role, RoleSetup, State, TaskRecord, TaskState, secrets, usage,
 };
 use parking_lot::Mutex;
-use snapshot::{Asked, Past, Place, Taken};
+use snapshot::{Asked, Past, Place, Taken, which_branch};
 use stage::{Hooked, Planned, Stage};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
@@ -140,30 +142,47 @@ struct Case {
 }
 
 impl Case {
-    fn past(&self) -> Past {
-        Past {
-            pushed: self.record.card.pull_request.as_ref().map(|p| p.pushed.clone()),
-            start: self.record.start_commit.clone(),
-        }
+    fn past(&self, places: &Places) -> IdeResult<Past> {
+        let r = &self.record;
+        let repository = elsewhere(r.card.repository.as_deref());
+        let own = |b: &made::MadeBranch| b.task == self.task && elsewhere(b.repository.as_deref()) == repository;
+        Ok(Past {
+            pushed: r.card.pull_request.as_ref().map(|p| p.pushed.clone()),
+            start: r.start_commit.clone(),
+            branch: self.own_branch().map(str::to_owned),
+            made: made::read(&places.data)?.branches.into_iter().filter(own).map(|b| b.name).collect(),
+            sorted: r.sheet.iter().flat_map(|s| &s.commits).map(|k| k.commit.clone()).collect(),
+            called: called(r),
+        })
+    }
+
+    /// The branch its commits belong on. A task that only finds something out has no use for one.
+    fn own_branch(&self) -> Option<&str> {
+        self.record.workspace.branch.as_deref().filter(|_| !self.record.finds)
     }
 
     fn place(&self, places: &Places, folder: &Path) -> IdeResult<Place> {
-        let base = review::base_ref(&places.root, self.pull_request, &self.branch, false);
-        Place::find(folder, &base, &self.branch, &self.past())
+        let base = review::base_in(places, self.pull_request, &self.branch, false);
+        Place::find(places, folder, &base, &self.branch, &self.past(places)?)
     }
 
     fn by_hand(&self, place: &Place) -> BTreeSet<String> {
         from_top(&self.by_hand, place)
     }
 
-    fn asked<'a>(&'a self, by_hand: &'a BTreeSet<String>, before: Option<&'a str>) -> Asked<'a> {
-        Asked {
-            task: self.task,
-            not_secret: &self.record.not_secret,
-            decided: &self.record.sheet_decided,
-            by_hand,
-            before,
-        }
+    /// What the person decided, for the files as the folder has them now: one they included and that was
+    /// changed since counts like any other.
+    fn decided(&self, top: &Path) -> IdeResult<BTreeMap<String, LeftDecision>> {
+        Ok(record::decided(&self.record, &snapshot::in_folder(top, self.record.sheet_included.keys())?))
+    }
+
+    fn asked<'a>(
+        &'a self,
+        by_hand: &'a BTreeSet<String>,
+        decided: &'a BTreeMap<String, LeftDecision>,
+        before: Option<&'a str>,
+    ) -> Asked<'a> {
+        Asked { task: self.task, not_secret: &self.record.not_secret, decided, by_hand, before }
     }
 
     fn limit(&self) -> u64 {
@@ -210,6 +229,8 @@ struct Read {
     taken: Taken,
     style: Style,
     ignore: ignore::Ignore,
+    /// What the person decided and still holds for what the files are now.
+    decided: BTreeMap<String, LeftDecision>,
     /// Nothing changed since the last one.
     same: bool,
 }
@@ -233,6 +254,19 @@ fn told(mut e: IdeError) -> IdeError {
     e
 }
 
+/// What a task is called where the person reads it: its ticket, else its number.
+fn called(record: &TaskRecord) -> String {
+    let ticket = record.ticket.as_ref().map(|t| &t.key).or(record.card.ticket.as_ref());
+    ticket.cloned().unwrap_or_else(|| format!("#{}", record.card.id))
+}
+
+/// The question the person has to answer first when the folder of a task is on another branch than
+/// the task. Until then nothing is committed and nothing lands.
+pub(super) fn on_another_branch(record: &TaskRecord) -> Option<String> {
+    let (on, own) = (record.workspace.on.as_ref()?, record.workspace.branch.as_ref()?);
+    (on != own && !record.finds).then(|| which_branch(&called(record), on, own))
+}
+
 /// Commits what the member of `session` built, and says what there is to test.
 pub async fn hand_over(
     running: &Arc<Running>,
@@ -244,16 +278,48 @@ pub async fn hand_over(
     let _stop = running.stop_with(cancel);
     let work = async {
         let folder = running.ground(session)?.worktree;
-        Bench::of(running, task).await?.hand_over(folder, task, &seat.member, cancel).await
+        let bench = Bench::of(running, task).await?;
+        let before = sheet_of(running, task).await;
+        let done = bench.hand_over(folder, task, &seat.member, cancel).await;
+        show_sorted(running, task, before.as_ref(), done.is_ok()).await;
+        done
     };
     erase(work).await.map_err(told)
+}
+
+async fn sheet_of(running: &Arc<Running>, task: u32) -> Option<CommitSheet> {
+    running.factory.read(|s| s.tasks.get(&task)?.sheet.clone()).await.ok().flatten()
+}
+
+/// Whoever follows the task sees what was sorted. Nothing is said when it stayed as it was.
+async fn show_sorted(running: &Arc<Running>, task: u32, before: Option<&CommitSheet>, is_done: bool) {
+    let sheet = sheet_of(running, task).await;
+    if let Some(sheet) = sheet.filter(|now| is_news(before, now, is_done)) {
+        running.steps.sorted(task, &sheet);
+    }
+}
+
+/// Work that failed is only news when it holds something back: then its sheet asks the person.
+fn is_news(before: Option<&CommitSheet>, now: &CommitSheet, is_done: bool) -> bool {
+    before != Some(now) && now.state != CommitState::Sorting && (is_done || now.state == CommitState::HeldBack)
 }
 
 /// Carries out a move of the person. One that can't be carried out is refused in the record, which is
 /// an answer too; an error means that it can be tried again.
 pub async fn recommit(running: &Arc<Running>, task: u32, move_id: &str, cancel: &CancellationToken) -> IdeResult<()> {
     let _stop = running.stop_with(cancel);
-    let work = async { Bench::of(running, task).await?.recommit(task, move_id, cancel).await };
+    let work = async {
+        let bench = Bench::of(running, task).await?;
+        let before = sheet_of(running, task).await;
+        bench.recommit(task, move_id, cancel).await?;
+        // A move that was refused leaves the commits as they are.
+        let now = sheet_of(running, task).await;
+        let commits = |sheet: &Option<CommitSheet>| sheet.as_ref().map(|s| s.commits.clone());
+        if commits(&before) != commits(&now) {
+            show_sorted(running, task, before.as_ref(), true).await;
+        }
+        Ok(())
+    };
     erase(work).await.map_err(told)
 }
 
@@ -334,7 +400,7 @@ pub fn forget(places: &Places, task: u32) -> IdeResult<()> {
         Ok(Some(folder)) => tracing::info!("what the commits of #{task} left is in {}", folder.display()),
         Err(e) => tracing::warn!("the checkout for the commits of #{task}: {}", secrets::mask(&e.message)),
     }
-    snapshot::forget(&places.root, task).map_err(told)
+    snapshot::forget(places, task).map_err(told)
 }
 
 impl Bench {
@@ -344,7 +410,7 @@ impl Bench {
         let (host, root) = (running.host()?, running.places.root.clone());
         Ok(Self {
             factory: running.factory.clone(),
-            places: running.places.clone(),
+            places: running.places_of(task).await?,
             ask: Arc::new(Agents {
                 host,
                 agents: None,
@@ -377,12 +443,15 @@ impl Bench {
                 s.tasks.values().filter(|t| t.card.id != task && !t.is_aside() && t.card.state != TaskState::Done);
             let elsewhere =
                 others.filter_map(|t| t.sheet.as_ref()).flat_map(|sheet| ignore::made(&sheet.commits)).collect();
+            let repository = ide_factory::repositories::elsewhere(record.card.repository.as_deref());
+            let terms = s.terms(repository);
+            let pull_request = review::by_pull_request(s, repository);
             Some(Case {
                 task,
+                rules: terms.commit,
+                branch: terms.branch,
+                pull_request,
                 record,
-                rules: s.delegation.commit.clone(),
-                branch: s.delegation.branch.clone(),
-                pull_request: review::by_pull_request(s),
                 wanted: rules::to_ignore(s),
                 elsewhere,
                 author: format!("{author} <factory@localhost>"),
@@ -390,6 +459,31 @@ impl Bench {
             })
         });
         read.await?.map(Arc::new).ok_or_else(|| IdeError::not_found(format!("There is no task #{task}.")))
+    }
+
+    /// Asks the person when the folder is on another branch than the task, before anything is made
+    /// there.
+    async fn right_branch(&self, case: &Case, folder: &Path) -> IdeResult<()> {
+        let Some(own) = case.own_branch().map(str::to_owned) else { return Ok(()) };
+        let (at, task) = (folder.to_path_buf(), case.task);
+        let on = blocking(move || {
+            let out = git::run(&at, &["symbolic-ref", "-q", "--short", "HEAD"])?;
+            Ok(out.ok.then(|| out.stdout.trim().to_owned()))
+        });
+        // Without a branch it is refused where the folder is read.
+        let Some(on) = on.await? else { return Ok(()) };
+        if on == own && case.record.workspace.on.is_none() {
+            return Ok(());
+        }
+        let name = on.clone();
+        let asks = self.factory.record(move |c| Ok(engine::ask_which_branch(c, task, &name))).await?;
+        if !asks && on == own {
+            return Ok(());
+        }
+        Err(IdeError::invalid(format!(
+            "{} Nothing was committed: that is for the person to say.",
+            which_branch(&called(&case.record), &on, &own)
+        )))
     }
 
     async fn hand_over(
@@ -402,6 +496,7 @@ impl Bench {
         let turn = turn_of(&self.places.root, task);
         let _turn = turn.lock().await;
         let case = self.case(task, Some(member), self.own(task).await?).await?;
+        self.right_branch(&case, &folder).await?;
         let (places, c, at, whose) = (self.places.clone(), case.clone(), folder.clone(), self.whose.clone());
         let read = blocking(move || read(&places, &c, &at, &whose)).await?;
         self.saw(Step::Saved).await?;
@@ -438,7 +533,7 @@ impl Bench {
         self.factory.record(move |c| record::sorting(c, task, files)).await?;
         self.saw(Step::Noted).await?;
 
-        let sorted = commits::sort(changed, &case.rules, &case.record.sheet_decided, &case.record.not_secret);
+        let sorted = commits::sort(changed, &case.rules, &read.decided, &case.record.not_secret);
         let mut grouped = Grouped::default();
         if !sorted.open.is_empty() {
             let (r, files, limit) =
@@ -469,7 +564,13 @@ impl Bench {
                 n => Some(format!("{n} other files wait with it.")),
             };
             sheet.note = wait.into_iter().chain(read.taken.note.clone()).reduce(|a, b| format!("{a} {b}"));
-            self.factory.record(move |c| record::sorted(c, task, sheet)).await?;
+            let contents = read.taken.contents.clone();
+            self.factory
+                .record(move |c| {
+                    c.contents = contents;
+                    record::sorted(c, task, sheet)
+                })
+                .await?;
             return Err(error);
         }
 
@@ -512,6 +613,8 @@ impl Bench {
         }
 
         let check = Check { tree: read.taken.commit.clone(), except };
+        // The sorting took a while: whoever lost the task meanwhile changes no commit of it.
+        self.still_held(case).await?;
         let place = self.build(case, &read.place, &read.taken.floor, all, check, write, cancel).await?;
         let (r, c, note) = (read.clone(), case.clone(), read.taken.note.clone());
         let (sheet, facts) = blocking(move || {
@@ -521,8 +624,41 @@ impl Bench {
             Ok((sheet, facts))
         })
         .await?;
-        self.factory.record(move |c| record::sorted(c, task, sheet)).await?;
+        let given = read.taken.contents.clone();
+        let contents = shown(&given, &sheet, &facts.contents);
+        self.factory
+            .record(move |c| {
+                if let Some(record) = c.state.tasks.get_mut(&task) {
+                    // What a hook of the project made of a file is still the file the person included.
+                    for (path, seen) in &mut record.sheet_included {
+                        if given.get(path) == Some(&*seen)
+                            && let Some(made) = contents.get(path)
+                        {
+                            seen.clone_from(made);
+                        }
+                    }
+                }
+                c.contents = contents;
+                record::sorted(c, task, sheet)
+            })
+            .await?;
         Ok(facts)
+    }
+
+    async fn still_held(&self, case: &Case) -> IdeResult<()> {
+        let (task, before) = (case.task, case.record.holder().map(str::to_owned));
+        let now = self.factory.read(move |s| {
+            let holder = s.tasks.get(&task)?.holder().map(str::to_owned);
+            Some((holder.as_deref().map(|h| s.label(h)), holder))
+        });
+        let (label, holder) = now.await?.unwrap_or_default();
+        match label {
+            _ if holder == before => Ok(()),
+            Some(label) => Err(IdeError::unavailable(format!(
+                "{label} holds #{task} now, so this result is not taken. Your work stays on its branch."
+            ))),
+            None => Err(IdeError::unavailable(format!("You no longer hold #{task}, so this result is not taken."))),
+        }
     }
 
     /// Asks how the open files belong together, twice at most. Without a usable answer they are one
@@ -573,19 +709,48 @@ impl Bench {
             return Err(IdeError::cancelled());
         }
         let (place, watch) = (place.clone(), self.watch.clone());
-        let place = blocking(move || {
-            advance(&place, &new, &check, &watch)?;
+        let (by_hand, task) = (case.by_hand(&place), case.task);
+        let (place, staged) = blocking(move || {
+            let staged = advance(&place, task, &new, &check, &watch)?;
             for (path, (before, after)) in &write {
                 if let Err(e) = bring(&place.top, path, before, after) {
                     // It stays in the folder as it was, and shows as changed.
                     tracing::warn!("{}: {}", secrets::mask(path), secrets::mask(&e.message));
                 }
             }
-            Ok(Place { head: new, ..place })
+            Ok((Place { head: new, ..place }, staged))
         })
         .await?;
+        self.tell_staged(task, staged.intersection(&by_hand).cloned().collect()).await;
         self.saw(Step::Written).await?;
         Ok(place)
+    }
+
+    /// Says where a version is that the person had staged of a file that was committed as a whole.
+    async fn tell_staged(&self, task: u32, paths: Vec<String>) {
+        let Some(first) = paths.first() else { return };
+        let more = if paths.len() > 1 { format!(" and {} more", paths.len() - 1) } else { String::new() };
+        self.notice(
+            task,
+            format!(
+                "What was staged of {first}{more} was another version than the file. The file was committed as it is; \
+                 the staged version is kept in {}/{task}.",
+                names::staged_refs(&self.places)
+            ),
+        )
+        .await;
+    }
+
+    async fn notice(&self, task: u32, text: String) {
+        let noted = self.factory.record(move |c| {
+            let notice = notice(c.state, task, secrets::mask(&text), c.now_ms);
+            c.state.messages.push(notice);
+            c.touch(task);
+            Ok(())
+        });
+        if let Err(e) = noted.await {
+            tracing::warn!("a line in the history of #{task}: {}", secrets::mask(&e.message));
+        }
     }
 
     /// Makes room for the checkout of a task's commits. When an old one had to be moved, the task's
@@ -597,15 +762,7 @@ impl Bench {
             "A temporary folder for the commits could not be saved file by file, so all of it was moved to {}.",
             folder.display()
         );
-        let noted = self.factory.record(move |c| {
-            let notice = notice(c.state, task, secrets::mask(&text), c.now_ms);
-            c.state.messages.push(notice);
-            c.touch(task);
-            Ok(())
-        });
-        if let Err(e) = noted.await {
-            tracing::warn!("where the old folder of #{task} is: {}", secrets::mask(&e.message));
-        }
+        self.notice(task, text).await;
         Ok(())
     }
 
@@ -617,12 +774,13 @@ impl Bench {
         planned: Vec<Planned>,
         cancel: &CancellationToken,
     ) -> IdeResult<(String, Hooked)> {
-        let stage = Stage::open(&self.places, case.task, place, start, cancel).await?;
+        let stage = Stage::open(&self.places, &case.record, place, start, cancel).await?;
         self.saw(Step::Staged).await?;
         let (case, cancel, start) = (case.clone(), cancel.clone(), start.to_owned());
         let made = blocking(move || {
             let none = BTreeSet::new();
-            let asked = case.asked(&none, None);
+            // What is planned was decided by its content already.
+            let asked = case.asked(&none, &case.record.sheet_decided, None);
             let (mut head, mut all) = (start, Hooked::new());
             for one in stage::joined(planned) {
                 if cancel.is_cancelled() {
@@ -668,8 +826,32 @@ impl Bench {
             // It was taken back, or carried out before the computer stopped.
             return Ok(());
         }
-        match erase(moves::carry_out(self, &case, wanted, cancel)).await {
-            Ok(done) => self.factory.record(move |c| record::committed(c, task, done)).await,
+        let asked = wanted.clone();
+        let work = async {
+            self.right_branch(&case, &folder_of(&case.record)?).await?;
+            erase(moves::carry_out(self, &case, wanted, cancel)).await
+        };
+        match work.await {
+            Ok((done, contents)) => {
+                let included: Vec<String> =
+                    asked.iter().filter(|m| m.decision == LeftDecision::Included).map(|m| m.path.clone()).collect();
+                self.factory
+                    .record(move |c| {
+                        if let Some(record) = c.state.tasks.get_mut(&task) {
+                            // Only what they saw went in, and a hook may have rewritten it.
+                            for path in &included {
+                                if record.sheet_decided.get(path) == Some(&LeftDecision::Included)
+                                    && let Some(made) = contents.get(path)
+                                {
+                                    record.sheet_included.insert(path.clone(), made.clone());
+                                }
+                            }
+                        }
+                        c.contents = contents;
+                        record::committed(c, task, done)
+                    })
+                    .await
+            }
             // Trying again changes nothing about these.
             Err(e) if matches!(e.kind, ErrorKind::InvalidInput | ErrorKind::NotFound | ErrorKind::OutOfSync) => {
                 let (why, id) = (told(e).message, move_id.to_owned());
@@ -801,8 +983,19 @@ fn read(places: &Places, case: &Case, folder: &Path, whose: &Whose) -> IdeResult
     if versions::same(&place.top, &git::top(&places.root)?) {
         return Err(IdeError::invalid("This session has no workspace of its own, so there is nothing to hand over."));
     }
+    let is_here = |p: &Path| git::top(p).is_ok_and(|top| versions::same(&top, &place.top));
+    let own = case.record.workspace.path.as_ref().is_none_or(|p| is_here(&p.0));
+    if !own {
+        return Err(IdeError::invalid(format!(
+            "This session is not in the folder of {}, so nothing was committed.",
+            called(&case.record)
+        )));
+    }
+    versions::in_same_repository(&places.root, folder)?;
     let by_hand = case.by_hand(&place);
-    let mut taken = snapshot::take(&place, &case.asked(&by_hand, None))?;
+    let before = case.decided(&place.top)?;
+    let mut taken = snapshot::take(&place, &case.asked(&by_hand, &before, None))?;
+    let decided = record::decided(&case.record, &taken.contents);
     // The person may have saved a file while the copy was made, and then it has their version.
     let since = whose.own_in(&place, case.task);
     for one in &mut taken.changed {
@@ -810,18 +1003,24 @@ fn read(places: &Places, case: &Case, folder: &Path, whose: &Whose) -> IdeResult
     }
     let style = Style::read(&place.top, &place.base)?;
     let ignore = ignore::Ignore::read(&place.top, &taken, case)?;
-    let same = is_same(case, &place, &taken, &ignore)?;
-    Ok(Read { place, taken, style, ignore, same })
+    let same = is_same(case, &place, &taken, &ignore, &decided)?;
+    Ok(Read { place, taken, style, ignore, decided, same })
 }
 
 /// Whether the last hand-over already made of this folder what this one would.
-fn is_same(case: &Case, place: &Place, taken: &Taken, ignore: &ignore::Ignore) -> IdeResult<bool> {
+fn is_same(
+    case: &Case,
+    place: &Place,
+    taken: &Taken,
+    ignore: &ignore::Ignore,
+    decided: &BTreeMap<String, LeftDecision>,
+) -> IdeResult<bool> {
     let Some(sheet) = &case.record.sheet else { return Ok(false) };
     let done = matches!(sheet.state, CommitState::Ready | CommitState::Asks)
         && sheet.commits.last().is_some_and(|k| k.commit == place.head)
         && git::contains(&place.top, &place.head, &taken.floor)?;
     let Some(earlier) = taken.earlier.as_ref().filter(|_| done) else { return Ok(false) };
-    let decided = |f: &ide_factory::SheetFile| case.record.sheet_decided.get(&f.path).copied();
+    let decided = |f: &ide_factory::SheetFile| decided.get(&f.path).copied();
     if sheet.commits.iter().flat_map(|k| &k.files).any(|f| decided(f) == Some(LeftDecision::LeftOut)) {
         return Ok(false);
     }
@@ -881,7 +1080,18 @@ fn facts(
 
 fn facts_of(case: &Case, place: &Place, folder: &Path, quiet: &BTreeSet<String>) -> IdeResult<CandidateFacts> {
     let mut facts = git::facts(folder, &place.base_ref, &place.project)?;
-    facts.uncommitted.retain(|p| !quiet.contains(git::in_repository(p, &place.project).trim_end_matches('/')));
+    facts.contents = snapshot::between(&place.top, &facts.base, &facts.commit)?;
+    // Staged in another version than the file, which is as it was committed.
+    let there = |args: &[&str]| -> IdeResult<BTreeSet<String>> {
+        Ok(git::differences(&place.top, args, None)?.into_iter().map(|d| d.path).collect())
+    };
+    let staged = there(&["--cached", "--no-renames", "HEAD", "--"])?;
+    let changed = if staged.is_empty() { BTreeSet::new() } else { there(&["--no-renames", "HEAD", "--"])? };
+    let quiet: BTreeSet<&String> = quiet.iter().chain(staged.difference(&changed)).collect();
+    facts.uncommitted.retain(|p| {
+        let path = git::in_repository(p, &place.project);
+        !quiet.contains(&path.trim_end_matches('/').to_owned())
+    });
     // The person asked for these lines, so the limits of the task are not about them.
     if ignore::only_ours(&place.top, &facts.base, &facts.commit, &case.wanted)? {
         let own = place.inside(IGNORE_FILE);
@@ -890,14 +1100,37 @@ fn facts_of(case: &Case, place: &Place, folder: &Path, quiet: &BTreeSet<String>)
     Ok(facts)
 }
 
+/// The digests of the files as the sheet shows them: of those it left out what `seen` has, of the others
+/// what is committed.
+fn shown(
+    seen: &BTreeMap<String, String>,
+    sheet: &CommitSheet,
+    committed: &BTreeMap<String, String>,
+) -> BTreeMap<String, String> {
+    let left: BTreeSet<&String> = sheet.left.iter().map(|f| &f.file.path).collect();
+    let mut all = seen.clone();
+    for file in sheet.commits.iter().flat_map(|k| &k.files).filter(|f| !left.contains(&f.path)) {
+        if let Some(made) = committed.get(&file.path) {
+            all.insert(file.path.clone(), made.clone());
+        }
+    }
+    all
+}
+
+/// The digests of files the person decided about, as a commit has them, for `engine::commits::decided`.
+pub(super) fn contents_at(root: &Path, commit: &str, record: &TaskRecord) -> IdeResult<BTreeMap<String, String>> {
+    snapshot::in_commit(root, commit, record.sheet_included.keys())
+}
+
 /// What the new commits have to be like, but for some files.
 struct Check {
     tree: String,
     except: BTreeSet<String>,
 }
 
-/// Moves the branch to `new` and sets the index to it. On an error both are as before.
-fn advance(place: &Place, new: &str, check: &Check, watch: &Watch) -> IdeResult<()> {
+/// Moves the branch to `new`, and the index with it. On an error both are as before. Answers which
+/// files were staged in a version of their own ([`folder::follow`]).
+fn advance(place: &Place, task: u32, new: &str, check: &Check, watch: &Watch) -> IdeResult<BTreeSet<String>> {
     let top = &place.top;
     let odd = git::differences(top, &["--no-renames", new, &check.tree, "--"], None)?;
     if let Some(odd) = odd.iter().find(|d| !check.except.contains(&d.path)) {
@@ -909,10 +1142,11 @@ fn advance(place: &Place, new: &str, check: &Check, watch: &Watch) -> IdeResult<
     git::leads_nowhere(top, &place.base, new)?;
     if new == place.head {
         // An interruption may have left the index behind.
-        return git::text(top, &["reset", "-q"]).map(drop);
+        return folder::follow(place, task, new).map(|f| f.saved);
     }
     let index = folder::index(top)?;
-    let moved = git::run(top, &["update-ref", "-m", "commit: sorted", &place.branch, new, &place.head])?;
+    let moved =
+        git::run(top, &["update-ref", "--create-reflog", "-m", "commit: sorted", &place.branch, new, &place.head])?;
     if !moved.ok {
         return Err(match git::head(top)? {
             head if head == place.head => {
@@ -922,12 +1156,12 @@ fn advance(place: &Place, new: &str, check: &Check, watch: &Watch) -> IdeResult<
         });
     }
     let done = watch(Step::Moved)
-        .and_then(|()| git::text(top, &["reset", "-q"]))
-        .and_then(|_| watch(Step::Indexed))
-        .and_then(|()| {
-            let tree = git::text(top, &["write-tree"])?;
-            if git::head(top)? == new && tree == git::tree(top, new)? {
-                return Ok(());
+        .and_then(|()| folder::follow(place, task, new))
+        .and_then(|followed| watch(Step::Indexed).map(|()| followed))
+        .and_then(|followed| {
+            let staged = git::differences(top, &["--cached", "--no-renames", new, "--"], None)?;
+            if git::head(top)? == new && staged.iter().all(|d| followed.stays.contains(&d.path)) {
+                return Ok(followed.saved);
             }
             Err(IdeError::unavailable("The branch did not take the new commits, so it was put back."))
         });

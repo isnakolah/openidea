@@ -1,6 +1,7 @@
 /** Where the person is in a task's Flows view: kept while they look at the task's other views. */
 import { create } from "zustand";
 import type { TaskFlow } from "@/platform/ipc";
+import { keepByProject } from "../store";
 import { chosenFlow } from "./flows";
 import type { TaskSubViewAt } from "./taskViews";
 
@@ -16,6 +17,10 @@ export interface FlowsPlace {
 
 const START: FlowsPlace = {};
 const usePlaces = create<{ byTask: Readonly<Record<number, FlowsPlace>> }>(() => ({ byTask: {} }));
+keepByProject(
+  () => usePlaces.getState(),
+  (was) => usePlaces.setState(was ?? { byTask: {} }),
+);
 
 export const setFlowsPlace = (task: number, place: FlowsPlace) =>
   usePlaces.setState((s) => ({ byTask: { ...s.byTask, [task]: place } }));
