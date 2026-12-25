@@ -15,6 +15,7 @@ import {
   teamChanged,
   useSaving,
   wordingChanged,
+  type TeamForm,
 } from "./drafts";
 import { textOf } from "./health/ruleWords";
 import { healthNow, say } from "./health/state";
@@ -64,7 +65,7 @@ export async function saveLimits(): Promise<boolean> {
 /** Says that it is saved; Undo puts the same settings back, the others stay as they are by then. */
 function tellSaved(factory: FactorySnapshot, before: Terms, saved: Terms): void {
   say(tx("Saved. Work that runs finishes on the model it started with."), () => {
-    void send(changes(saved, before), factory).then(({ refused: no }) => {
+    void send(changes(saved, before), factory, true).then(({ refused: no }) => {
       if (no) refused("The factory did not take the change", no.why);
     });
   });
@@ -94,6 +95,7 @@ export async function saveTeam(): Promise<boolean> {
   if (sent.done.includes("team")) saved.team = terms.team;
   if (sent.done.includes("delegation")) saved.delegation = terms.delegation;
   if (sent.done.includes("limits")) saved.limits = terms.limits;
+  if (sent.done.includes("repositories")) saved.repositories = terms.repositories;
   const after = draftsOf(projectId).team;
   const typed = after && after.draft !== kept.draft ? after.draft : null;
   if (sent.refused || typed) {
@@ -106,12 +108,15 @@ export async function saveTeam(): Promise<boolean> {
   return true;
 }
 
+/** A save that was refused had saved something before, in this try or in an earlier one. */
+const savedSome = ({ first, base }: TeamForm) => !isEmpty(changes(first, base));
+
 /** Closes the fields of the team; what a refused save had saved before can still be taken back. */
 function closeTeam(): void {
   const { factory } = useFactory.getState();
   const form = draftsOf().team;
   leaveEdit("team");
-  if (form && factory && form.sent && form.sent.done.length > 0) tellSaved(factory, form.first, form.base);
+  if (form && factory && savedSome(form)) tellSaved(factory, form.first, form.base);
 }
 
 /** What was typed goes, and the notice about it brings it back. */
@@ -126,7 +131,7 @@ export function discardTeam(): void {
   const form = draftsOf().team;
   if (useSaving.getState().team) return;
   closeTeam();
-  if (form && !form.sent?.done.length && teamChanged(form)) tellDiscarded("team", () => keepDraft("team", form));
+  if (form && !savedSome(form) && teamChanged(form)) tellDiscarded("team", () => keepDraft("team", form));
 }
 
 export function discardWording(rule: string): void {

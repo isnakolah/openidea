@@ -5,11 +5,30 @@
 import { t, tx } from "@/platform/i18n";
 import type { FactorySnapshot } from "@/platform/ipc";
 
-export const SECTIONS = ["health", "limits", "team", "access", "edits", "versions", "skills", "sources"] as const;
+export const SECTIONS = [
+  "health",
+  "limits",
+  "team",
+  "repos",
+  "access",
+  "edits",
+  "versions",
+  "skills",
+  "sources",
+] as const;
 export type SectionId = (typeof SECTIONS)[number];
 
 /** What of a section to bring into view; `of` says which one, where there are several. */
 export type SectionPart = "days" | "retro" | "suggestions" | "edit" | "workspace" | null;
+
+/** The connection that `repos` shows, as its part: "connection:orders>payments:endpoint:post-refunds". */
+const CONNECTION = "connection:";
+
+/** What the page of the repositories shows by its part: the list, one repository or one connection. */
+export function repositoryPlace(part: string | null): { repository: string | null; connection: string | null } {
+  const connection = part?.startsWith(CONNECTION) ? part.slice(CONNECTION.length) : null;
+  return { repository: connection === null ? part : null, connection };
+}
 
 /** Names of an earlier version, kept in tabs, in stored state and in shortcuts. */
 const OLDER: Readonly<Record<string, { section: SectionId; part: SectionPart }>> = {
@@ -41,6 +60,7 @@ const ABOUT: Readonly<Record<SectionId, { title: string; icon: string }>> = {
   health: { title: "Health", icon: "pulse" },
   limits: { title: "Limits and use", icon: "gauge" },
   team: { title: "Team and delegation", icon: "people" },
+  repos: { title: "Repositories", icon: "repository" },
   access: { title: "Access given", icon: "lock" },
   edits: { title: "Your edits", icon: "edit" },
   versions: { title: "Versions", icon: "commit" },

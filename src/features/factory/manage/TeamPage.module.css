@@ -139,6 +139,73 @@
   display: none;
 }
 
+/* Where they work */
+
+.where {
+  min-width: 0;
+}
+
+.where > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-2);
+  padding: 5px 0;
+}
+
+.where h2 {
+  flex: none;
+  margin: 0;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.aside {
+  flex: 1 1 320px;
+  min-width: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  line-height: 16px;
+}
+
+.places > [role="row"]:not(:first-child) {
+  min-height: 29px;
+}
+
+.places .role {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.places .role svg {
+  color: var(--fg-secondary);
+}
+
+.places .role [data-home] svg {
+  color: var(--info);
+}
+
+.places [role="cell"]:has(> button) {
+  overflow: visible;
+}
+
+.places [role="cell"] > button {
+  width: 50px;
+}
+
+.places code {
+  color: var(--fg-secondary);
+}
+
+.places > [role="row"] > [role="cell"]:nth-child(6) {
+  padding-block: 3px;
+  line-height: 17px;
+  white-space: normal;
+}
+
 /* Facts */
 
 .facts {
@@ -355,6 +422,53 @@
 }
 
 @container (max-width: 640px) {
+  /* The commands go under their repository, each on its own line and whole. */
+  .places {
+    --columns: minmax(0, 1.4fr) 60px 56px minmax(0, 1fr);
+  }
+
+  .places > [role="row"] {
+    column-gap: var(--space-2);
+  }
+
+  .places [role="columnheader"]:nth-child(4),
+  .places [role="columnheader"]:nth-child(5) {
+    display: none;
+  }
+
+  .places [role="cell"]:nth-child(4),
+  .places [role="cell"]:nth-child(5) {
+    display: flex;
+    grid-column: 1 / -1;
+    align-items: baseline;
+    gap: var(--space-2);
+    padding: 0 0 3px 24px;
+    line-height: 17px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .places [role="cell"]:nth-child(4) {
+    grid-row: 2;
+  }
+
+  .places [role="cell"]:nth-child(5) {
+    grid-row: 3;
+  }
+
+  .places > [role="row"] > [role="cell"]:nth-child(6) {
+    grid-row: 1;
+    grid-column: 4;
+  }
+
+  .places .lead {
+    display: block;
+    flex: none;
+    min-width: 36px;
+    color: var(--fg-muted);
+    font-size: var(--fs-small);
+  }
+
   .halves {
     grid-template-columns: minmax(0, 1fr);
   }

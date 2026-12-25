@@ -1,12 +1,29 @@
 /** Saving limits, and what a person can do about a start of theirs that waits at one. */
 import { executeAction } from "@/platform/actions";
-import { tx } from "@/platform/i18n";
+import { t, tx } from "@/platform/i18n";
 import { call, commands, type FactorySnapshot, type Limits, type RoleSetup, type WaitingStart } from "@/platform/ipc";
 import { notifications, placeOfRoot } from "@/workbench/contributions";
-import { refreshFactory, refused, useFactory } from "../store";
+import { onlyHere, refreshFactory, refused, useFactory } from "../store";
 import { change } from "./change";
 
 const PLACES = { builder: "builders", tester: "testers" } as const;
+
+const NAMES: Record<keyof Limits, string> = {
+  cpuCores: "Processor",
+  memoryGb: "Memory",
+  diskGb: "Disk",
+  builders: "Builders",
+  testers: "Testers",
+  spendUsd: "Spend",
+  reviewMs: "Review date",
+};
+const FIELDS = Object.keys(NAMES) as (keyof Limits)[];
+
+const changedIn = (from: Limits, to: Limits) => FIELDS.filter((f) => from[f] !== to[f]);
+
+/** `limits` with `fields` as `from` has them. */
+const withFields = (limits: Limits, from: Limits, fields: readonly (keyof Limits)[]): Limits =>
+  Object.assign({ ...limits }, ...fields.map((f) => ({ [f]: from[f] })));
 
 /** The count a role gets with `to`, when `to` changes it; else the one it has. */
 function countOf({ role, count }: RoleSetup, from: Limits, to: Limits): number {
@@ -29,7 +46,9 @@ export async function changeLimits(factory: Pick<FactorySnapshot, "limits" | "te
   if (!(await change({ type: "setLimits", limits: to }))) return false;
   const counted = inStep(team, from, to);
   if (sameCounts(team, counted) || (await change({ type: "setTeam", team: counted }))) return true;
-  await change({ type: "setLimits", limits: from });
+  // Somebody else may have changed another limit meanwhile.
+  const now = useFactory.getState().factory?.limits ?? from;
+  await change({ type: "setLimits", limits: withFields(now, from, changedIn(from, to)) });
   return false;
 }
 
@@ -47,7 +66,7 @@ export async function changeTeam(factory: Pick<FactorySnapshot, "limits" | "team
   return false;
 }
 
-/** `changeLimits` with a notice that puts everything back. */
+/** `changeLimits` with a notice that puts back what it changed. */
 export async function changeLimitsAndTell(factory: FactorySnapshot, to: Limits): Promise<boolean> {
   const { limits: before, team } = factory;
   if (!(await changeLimits(factory, to))) return false;
@@ -55,22 +74,38 @@ export async function changeLimitsAndTell(factory: FactorySnapshot, to: Limits):
     level: "info",
     title: "The limits are changed. Nothing that runs is stopped.",
     key: "factory.limits.changed",
-    actions: [{ label: "Undo", undo: true, run: () => void putBack(before, team, to) }],
+    actions: [{ label: "Undo", undo: true, run: onlyHere(() => void putBack(before, team, to)) }],
   });
   return true;
 }
 
-/** Takes back what `to` changed; what somebody changed in the team since stays. */
+/** Takes back what `to` changed. What was changed again since, in the limits or in the team, stays and is named. */
 async function putBack(before: Limits, team: readonly RoleSetup[], to: Limits): Promise<void> {
-  if (!(await change({ type: "setLimits", limits: before }))) return;
-  const now = useFactory.getState().factory?.team;
-  if (!now) return;
-  const counted = now.map((role) => {
+  await refreshFactory();
+  const { factory } = useFactory.getState();
+  if (!factory) return;
+  const { limits: now } = factory;
+  const changed = changedIn(before, to);
+  const stays = new Set(changed.filter((f) => now[f] !== to[f] && now[f] !== before[f]));
+  const back = changed.filter((f) => !stays.has(f));
+  if (back.length > 0 && !(await change({ type: "setLimits", limits: withFields(now, before, back) }))) return;
+  const members = useFactory.getState().factory?.team ?? factory.team;
+  const counted = members.map((role) => {
     const had = team.find((r) => r.role === role.role);
     const given = had && countOf(had, before, to);
-    return given !== had?.count && role.count === given ? { ...role, count: had!.count } : role;
+    if (!had || given === had.count || role.count === had.count) return role;
+    if (role.count === given) return { ...role, count: had.count };
+    if (role.role === "builder" || role.role === "tester") stays.add(PLACES[role.role]);
+    return role;
   });
-  if (!sameCounts(now, counted)) await change({ type: "setTeam", team: counted });
+  if (!sameCounts(members, counted) && !(await change({ type: "setTeam", team: counted }))) return;
+  if (stays.size === 0) return;
+  const names = changed.flatMap((f) => (stays.has(f) ? [tx(NAMES[f])] : [])).join(t("factory.comma"));
+  notifications().notify({
+    level: "info",
+    title: tx`Not put back, because it was changed again: ${names}`,
+    key: "factory.limits.changed",
+  });
 }
 
 /** The person's own start goes past the limit, this once. The action says so and reads the factory again. */

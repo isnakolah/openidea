@@ -12,7 +12,6 @@ import { worded } from "../shared/hostWords";
 import { askModels, availableOf, isMissing, notAvailable, troubleOf, useModels, wantModels } from "../shared/models";
 import { withNames } from "../shared/names";
 import { RoleFace } from "../shared/RoleFace";
-import { TaskRef } from "../shared/ui";
 import { useFactory } from "../store";
 import { Changed, toProblem } from "./Changed";
 import { CommitRules } from "./CommitRules";
@@ -47,7 +46,8 @@ import {
 import { titleOfSection } from "./sections";
 import { troubleSaid } from "./troubleSaid";
 import { draftFrom, placesOfRole, readDraft, termsOf, type Sent, type TeamDraft, type Terms } from "./teamDraft";
-import { Fact, ListFact, Note, ReviewFact, TextFact, type Editing } from "./teamFields";
+import { Fact, ListFact, Note, ReviewFact, Tasks, TextFact, type Editing } from "./teamFields";
+import { WhereTheyWork } from "./WhereTheyWork";
 import styles from "./TeamPage.module.css";
 
 // The team
@@ -71,14 +71,6 @@ function ModelShown({ models, missing, none }: { models: string; missing: boolea
     </span>
   );
 }
-
-const Tasks = ({ ids }: { ids: readonly number[] }) =>
-  ids.map((id, i) => (
-    <span key={id}>
-      {i > 0 && " "}
-      <TaskRef id={id} />
-    </span>
-  ));
 
 interface RoleRowProps {
   role: RoleSetup;
@@ -527,7 +519,7 @@ const withKey = (name: string, binding: string) => [name, formatBinding(binding)
 const sentence = (text: string) => (/[.!?…。！？]$/.test(text) ? text : `${text}.`);
 
 /** What of a save went through, what did not, and why. */
-function partlySaved({ done, refused: no }: Sent): string {
+function partlySaved({ done, refused: no }: Sent, repositories: Terms["repositories"]): string {
   if (!no) return "";
   const [team, lead] = [done.includes("team"), done.includes("delegation")];
   const saved =
@@ -538,13 +530,21 @@ function partlySaved({ done, refused: no }: Sent): string {
         : lead
           ? translate("What the Lead may decide is saved.")
           : null;
+  // Of several, the factory's own words say which one it refused.
+  const [only, ...others] = no.repositories;
+  const name = others.length === 0 && repositories.find((r) => r.id === only)?.name;
   const not = {
     team: () => translate("The change of the team is not saved."),
     delegation: () => translate("What the Lead may decide is not saved."),
     limits: () => translate("The review date and how many work at once are not saved."),
+    repositories: () =>
+      name
+        ? translate`How many work at once in ${name} is not saved.`
+        : translate("How many work at once in each repository is not saved."),
   }[no.step]();
   const why = sentence(withNames(txTemplate(worded(no.why))));
-  return [saved, not, why, translate("Your changes are still here.")].filter(Boolean).join(" ");
+  const counts = done.includes("limits") ? translate("The review date and how many work at once are saved.") : null;
+  return [saved, counts, not, why, translate("Your changes are still here.")].filter(Boolean).join(" ");
 }
 
 function TeamView({ factory }: { factory: FactorySnapshot }) {
@@ -600,7 +600,11 @@ function TeamView({ factory }: { factory: FactorySnapshot }) {
 
   const save = async () => {
     if (!form || saving || fixed) return;
-    if (!read?.terms || form.both.length > 0) toProblem(root.current);
+    if (!read?.terms || form.both.length > 0) {
+      toProblem(root.current);
+      const only = read && form.both.length === 0 && Object.keys(read.errors).length === 0;
+      if (only) root.current?.querySelector<HTMLElement>("[data-wrong] button")?.focus();
+    }
     else await saveTeam();
   };
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -678,9 +682,10 @@ function TeamView({ factory }: { factory: FactorySnapshot }) {
           onTheirs={() => keep((_, from) => teamWithTheirs(from), [])}
         />
       )}
-      {form?.sent?.refused && <Problem>{partlySaved(form.sent)}</Problem>}
+      {form?.sent?.refused && <Problem>{partlySaved(form.sent, terms.repositories)}</Problem>}
       <Team factory={factory} terms={terms} edit={edit} />
       {failed && <CheckModels failed />}
+      <WhereTheyWork factory={factory} terms={terms} edit={edit} />
       <Part title="What you delegated to the Lead">
         <Delegated terms={terms} edit={edit} />
       </Part>

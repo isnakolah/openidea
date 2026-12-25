@@ -7,7 +7,16 @@ import type { Limits, RoleSetup } from "@/platform/ipc";
 import type { Both, LimitsForm, TeamForm } from "./drafts";
 import { draftOf, type Field, type LimitsDraft } from "./limits";
 import { effortWord, modelName, namesIn, ROLES, type RoleDraft } from "./team";
-import { applied, changes, commitRulesOf, draftFrom, type ListField, type TeamDraft, type Terms } from "./teamDraft";
+import {
+  applied,
+  changes,
+  commitRulesOf,
+  draftFrom,
+  mergePlaces,
+  type ListField,
+  type TeamDraft,
+  type Terms,
+} from "./teamDraft";
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -131,6 +140,17 @@ export function mergeTeam(form: TeamForm, now: Terms): TeamForm {
       has: has.lists[key],
     });
 
+  const places = mergePlaces(was.places, mine.places, has.places);
+  for (const { id, field } of places.both) {
+    const name = now.repositories.find((r) => r.id === id)?.name ?? id;
+    const value = has.places[id]![field];
+    more.push({
+      at: `places ${id} ${field}`,
+      said: nowIs(`${name}, ${tx(field === "builders" ? "Builders" : "Testers")}`, value),
+      has: value,
+    });
+  }
+
   const chosen = three(
     { ...was.chosen, commit: undefined },
     { ...mine.chosen, commit: undefined },
@@ -151,6 +171,7 @@ export function mergeTeam(form: TeamForm, now: Terms): TeamForm {
     roles,
     ...words.over,
     lists: lists.over,
+    places: places.over,
     // In the order the factory has them: a draft is compared with it as it stands.
     chosen: { ...has.chosen, ...chosen.over, commit },
   };
@@ -171,6 +192,11 @@ function withOne(draft: TeamDraft, base: Terms, { at, has }: Both): TeamDraft {
     return { ...draft, roles: draft.roles.map((r, i) => (i === role ? { ...r, [field!]: has } : r)) };
   }
   if (part === "lists") return { ...draft, lists: { ...draft.lists, [of!]: has } };
+  if (part === "places") {
+    const counts = draft.places[of!];
+    // The team can have stopped working there since.
+    return counts ? { ...draft, places: { ...draft.places, [of!]: { ...counts, [field!]: has } } } : draft;
+  }
   if (part === "chosen") return { ...draft, chosen: { ...draft.chosen, [of!]: has } };
   if (part === "commit")
     return { ...draft, chosen: { ...draft.chosen, commit: { ...commitRulesOf(draft.chosen), [of!]: has } } };

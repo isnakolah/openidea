@@ -9,6 +9,7 @@ import {
   useState,
   type KeyboardEvent,
   type ReactNode,
+  type UIEvent,
 } from "react";
 import { createPortal } from "react-dom";
 import { create } from "zustand";
@@ -133,6 +134,9 @@ export function FactoryView() {
 
 function Sections({ factory }: { factory: FactorySnapshot }) {
   const section = useSection((s) => s.section);
+  // Its pages stand in one another's place; the list is come back to where it was left.
+  const place = useSection((s) => (s.section === "repos" ? s.part : null));
+  const listAt = useRef(0);
   const render = useViews((s) => s[section]?.render);
   const [view, rail] = useRail();
   const [foot, setFoot] = useState<HTMLElement | null>(null);
@@ -143,9 +147,17 @@ function Sections({ factory }: { factory: FactorySnapshot }) {
     if (runsHere) wantModels(refused);
   }, [runsHere, refused]);
   useLayoutEffect(() => {
+    listAt.current = 0;
     // A section that was asked for one of its parts goes there by itself.
     if (scroller.current && !useSection.getState().part) scroller.current.scrollTop = 0;
   }, [section]);
+  useLayoutEffect(() => {
+    if (section === "repos" && scroller.current) scroller.current.scrollTop = place ? 0 : listAt.current;
+  }, [section, place]);
+  const scrolled = (e: UIEvent<HTMLDivElement>) => {
+    const { section: at, part } = useSection.getState();
+    if (at === "repos" && part === null) listAt.current = e.currentTarget.scrollTop;
+  };
   return (
     <div ref={view} className={styles.view}>
       <SectionList factory={factory} section={section} rail={rail} />
@@ -161,7 +173,7 @@ function Sections({ factory }: { factory: FactorySnapshot }) {
             />
           }
         />
-        <div ref={scroller} className={styles.scroller}>
+        <div ref={scroller} className={styles.scroller} onScroll={scrolled}>
           <MotionGroup when={section} page={section} className={styles.page}>
             <Foot.Provider value={foot}>{render?.()}</Foot.Provider>
           </MotionGroup>
