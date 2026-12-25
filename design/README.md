@@ -16,7 +16,8 @@ browser they show their layout, with placeholders such as `{{name}}` left in.
 | [chat-request-dock](chat-request-dock) | Questions, approvals and reports docked above the message box |
 | [claude-live-session](claude-live-session) | Claude working inside the IDE's own windows |
 | [follow-and-handover](follow-and-handover) | Following an agent through each window, and handing work over |
-| [game-factory-first-idea](game-factory-first-idea) | The first game factory idea, from idea to after launch |
+| [game-factory-first-idea](game-factory-first-idea) | The first game factory idea, from idea to after launch, and a [critique of the game development workflow](game-factory-first-idea/critique.md) |
+| [game-studio](game-studio) | A whole game studio inside the IDE: Game, Work, Plan, Design, World and Assets for a game project. You play, pause, point at a thing and say what you want; the agents work the open-source tools, and "Take the Controls" opens the tool itself; `canvas-source/` generates the screens; start with [HANDOVER.md](game-studio/HANDOVER.md) |
 | [recent-sessions](recent-sessions) | Quick switch, Sessions window, notifications, usage, run control |
 | [renew-driven-by-claude](renew-driven-by-claude) | Fixing a game jump with Claude beside the running game |
 | [run-toolbar](run-toolbar) | The run toolbar and all its states |
