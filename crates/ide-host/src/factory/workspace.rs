@@ -9,11 +9,17 @@ use super::git::{self, branch_ref};
 use super::made::{self, MadeBranch};
 use super::resources::Places;
 use super::runner::Stopped;
-use super::{review, versions};
+use super::{names, review, versions};
 use ide_core::{IdeError, IdeResult};
-use ide_factory::Ticket;
+use ide_factory::repositories::elsewhere;
+use ide_factory::{RepositoryId, Ticket};
 use ide_vcs::Repo;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::time::Duration;
+
+/// How long the remote may take to say which branches it has.
+const REMOTE_ANSWERS: Duration = Duration::from_secs(10);
 
 /// What the record says about it.
 pub struct Wanted {
@@ -27,8 +33,10 @@ pub struct Wanted {
     /// The ticket that names the branch, where branches are named like that.
     pub ticket: Option<Ticket>,
     pub pull_request: bool,
-    /// The project's own branch.
+    /// The branch of its repository that work starts from.
     pub base: String,
+    /// The repository it is worked on in; `None` is the factory's own project.
+    pub repository: Option<RepositoryId>,
 }
 
 /// The project's folder in the task's worktree, made when it isn't there. Asked again after it was
@@ -36,8 +44,9 @@ pub struct Wanted {
 pub fn of_task(places: &Places, wanted: &Wanted) -> Result<PathBuf, Stopped> {
     let root = &places.root;
     let folder = git::project_folder(root)?;
-    let noted: Vec<MadeBranch> =
-        made::read(&places.data)?.branches.into_iter().filter(|b| b.task == wanted.task).collect();
+    let repository = elsewhere(wanted.repository.as_deref());
+    let mut noted = made::read(&places.data)?.branches;
+    noted.retain(|b| b.task == wanted.task && elsewhere(b.repository.as_deref()) == repository);
     if let Some(known) = wanted.path.as_ref().filter(|p| p.is_dir()) {
         // The person may have moved the task to a branch of theirs in it: that is theirs to do.
         return Ok(known.clone());
@@ -67,12 +76,24 @@ pub fn of_task(places: &Places, wanted: &Wanted) -> Result<PathBuf, Stopped> {
     // A task for a ticket is named like any branch of that ticket.
     let (name, dir) = match &wanted.ticket {
         Some(ticket) => review::names(root, ticket)?,
-        None => (format!("factory/{}", wanted.task), format!("factory-{}", wanted.task)),
+        None => (names::task_branch(places, wanted.task), names::task_folder(places, wanted.task)),
     };
-    let start = start_of(root, wanted)?;
+    let start = start_of(places, wanted)?;
     let (name, path) = free(root, &repo, &name, &places.worktrees.join(dir))?;
-    let branch = MadeBranch { task: wanted.task, name, start, path, ready: false };
+    let branch = begun(wanted, name, start, path);
     make(places, &repo, wanted, branch).map(|top| git::in_checkout(&top, &folder))
+}
+
+fn begun(wanted: &Wanted, name: String, start: String, path: PathBuf) -> MadeBranch {
+    let repository = elsewhere(wanted.repository.as_deref()).map(str::to_owned);
+    MadeBranch { task: wanted.task, name, start, path, ready: false, repository }
+}
+
+/// The branch the factory made for a task, whatever is checked out there now. `None` when it noted
+/// none: a factory that is older than the notes.
+pub fn branch_of(data: &Path, task: u32, repository: Option<&str>) -> IdeResult<Option<String>> {
+    let own = |b: &MadeBranch| b.task == task && elsewhere(b.repository.as_deref()) == elsewhere(repository);
+    Ok(made::read(data)?.branches.into_iter().rev().find(own).map(|b| b.name))
 }
 
 /// A workspace the record knows, whose folder is gone or was moved.
@@ -94,7 +115,7 @@ fn again(
         }
         return Ok(there);
     }
-    let path = ours.map_or_else(|| places.worktrees.join(format!("factory-{}", wanted.task)), |b| b.path.clone());
+    let path = ours.map_or_else(|| places.worktrees.join(names::task_folder(places, wanted.task)), |b| b.path.clone());
     // Git still lists the folder that is gone: that entry ends, and no other.
     let gone = repo.worktrees()?.into_iter().find(|w| w.branch.as_deref() == Some(name) && !w.path.0.exists());
     if let Some(gone) = gone.filter(|w| !w.locked) {
@@ -110,12 +131,13 @@ fn again(
         return Ok(path);
     }
     let (_, path) = free_folder(repo, &path)?;
-    let start = start_of(root, wanted)?;
-    make(places, repo, wanted, MadeBranch { task: wanted.task, name: name.to_owned(), start, path, ready: false })
+    let start = start_of(places, wanted)?;
+    make(places, repo, wanted, begun(wanted, name.to_owned(), start, path))
 }
 
 /// The commit the work begins at.
-fn start_of(root: &Path, wanted: &Wanted) -> Result<String, Stopped> {
+fn start_of(places: &Places, wanted: &Wanted) -> Result<String, Stopped> {
+    let root = &places.root;
     if let Some(start) = &wanted.start {
         return git::commit_of(root, start)?.ok_or_else(|| {
             Stopped::because(format!(
@@ -125,22 +147,80 @@ fn start_of(root: &Path, wanted: &Wanted) -> Result<String, Stopped> {
             ))
         });
     }
-    let base = review::base_ref(root, wanted.pull_request, &wanted.base, true);
+    let base = review::base_in(places, wanted.pull_request, &wanted.base, true);
     let start = git::commit_of(root, &base)?;
     // The person may be about to make the first one.
     Ok(start.ok_or_else(|| IdeError::unavailable(format!("The branch {} has no commit to start from", wanted.base)))?)
 }
 
-/// `name` and `path`, or the first of `-2`, `-3`… that nobody has.
+/// `name` and `path`, or the first of `-2`, `-3`… that nobody has, here or on the remote: a push
+/// would land on somebody else's branch.
 fn free(root: &Path, repo: &Repo, name: &str, path: &Path) -> IdeResult<(String, PathBuf)> {
+    let remote = (!git::text(root, &["remote"])?.is_empty()).then(|| review::remote(root));
+    let mut answers = true;
     let mut from = 1;
     loop {
         let (n, path) = free_after(repo, path, from)?;
         let name = if n == 1 { name.to_owned() } else { format!("{name}-{n}") };
-        if git::commit_of(root, &branch_ref(&name))?.is_none() {
+        if !is_taken(root, remote.as_deref(), &mut answers, &name)? {
             return Ok((name, path));
         }
         from = n + 1;
+    }
+}
+
+/// Without an answer of the remote, what was fetched from it last decides, and it is not asked again.
+fn is_taken(root: &Path, remote: Option<&str>, answers: &mut bool, name: &str) -> IdeResult<bool> {
+    if git::commit_of(root, &branch_ref(name))?.is_some() {
+        return Ok(true);
+    }
+    let Some(remote) = remote else { return Ok(false) };
+    if git::commit_of(root, &format!("refs/remotes/{remote}/{name}"))?.is_some() {
+        return Ok(true);
+    }
+    if !*answers {
+        return Ok(false);
+    }
+    on_remote(root, remote, name).or_else(|e| {
+        tracing::info!("factory: asking {remote} for {name}: {}", e.message);
+        *answers = false;
+        Ok(false)
+    })
+}
+
+/// Whether the remote has a branch of that name. Asks for no password.
+fn on_remote(root: &Path, remote: &str, name: &str) -> IdeResult<bool> {
+    let program = ide_vcs::detected_git_executable().unwrap_or_else(|| PathBuf::from("git"));
+    let mut cmd = Command::new(program);
+    cmd.current_dir(root)
+        .args(["-c", "core.askPass=", "ls-remote", "--heads", "--", remote, &branch_ref(name)])
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .env("GCM_INTERACTIVE", "never")
+        .env("SSH_ASKPASS_REQUIRE", "never")
+        .env("LC_ALL", "C")
+        .env_remove("GIT_ASKPASS")
+        .env_remove("SSH_ASKPASS")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    ide_core::process::prepare(&mut cmd);
+    let mut child = cmd.spawn()?;
+    let mut out = child.stdout.take().ok_or_else(|| IdeError::internal("no output of git"))?;
+    let (said, heard) = std::sync::mpsc::channel();
+    // On its own thread: a helper of Git may keep the pipe open longer than Git lives.
+    std::thread::spawn(move || {
+        let mut text = Vec::new();
+        let _ = said.send(std::io::Read::read_to_end(&mut out, &mut text).map(|_| text));
+    });
+    let answer = heard.recv_timeout(REMOTE_ANSWERS);
+    if answer.is_err() {
+        let _ = child.kill();
+    }
+    let status = child.wait()?;
+    match answer {
+        Ok(Ok(text)) if status.success() => Ok(!text.is_empty()),
+        Ok(_) => Err(IdeError::unavailable("it gave no answer")),
+        Err(_) => Err(IdeError::unavailable("it did not answer in time")),
     }
 }
 
@@ -211,7 +291,7 @@ mod tests {
     fn places(p: &Project) -> Places {
         let data = p.dir.path().join("data");
         std::fs::create_dir_all(&data).unwrap();
-        Places { root: p.root.clone(), data, worktrees: p.worktrees.clone() }
+        Places { root: p.root.clone(), data, worktrees: p.worktrees.clone(), tag: String::new() }
     }
 
     fn wanted(task: u32) -> Wanted {
@@ -224,6 +304,7 @@ mod tests {
             ticket: None,
             pull_request: false,
             base: "main".into(),
+            repository: None,
         }
     }
 
@@ -313,5 +394,74 @@ mod tests {
         assert!(error.message.contains("does not fit the project any more"), "{}", error.message);
         std::fs::remove_file(&patch).unwrap();
         assert!(of_task(&places, &task(6)).unwrap_err().message.contains("not kept any more"));
+    }
+
+    /// `there` as the repository `payments` of the factory of `home`.
+    fn both(home: &mut Project, there: &Project) -> (Places, Places) {
+        super::super::resources::tests::works_in(&mut home.state, "payments", &there.root);
+        let own = places(home);
+        let at = own.of(&home.state, Some("payments")).unwrap();
+        (own, at)
+    }
+
+    fn there(task: u32) -> Wanted {
+        Wanted { repository: Some("payments".into()), ..wanted(task) }
+    }
+
+    #[test]
+    fn a_task_elsewhere_gets_its_folder_beside_that_repository() {
+        use super::super::resources::tests::{called, whole};
+        let (mut p, payments) = (project(), called("payments"));
+        let (own, at) = both(&mut p, &payments);
+        let before = whole(&p);
+        let path = of_task(&at, &there(4)).unwrap();
+        assert_eq!(path, payments.worktrees.join("factory-shop-4"));
+        assert_eq!(on(&path), "factory/shop-4");
+        assert_eq!(of_task(&at, &there(4)).unwrap(), path, "asked again before the record has it");
+        assert_eq!(whole(&p), before, "nothing was made in the project itself");
+        assert_eq!(on(&payments.root), "main");
+
+        // A task of the same number at home is not that one.
+        assert_eq!(on(&of_task(&own, &wanted(4)).unwrap()), "factory/4");
+        let branch = |repository| branch_of(&own.data, 4, repository).unwrap();
+        assert_eq!(branch(Some("payments")).as_deref(), Some("factory/shop-4"));
+        assert_eq!((branch(None).as_deref(), branch(Some("menu"))), (Some("factory/4"), None));
+        // What is checked out there later doesn't change what was made.
+        git_in(&path, &["switch", "-q", "-c", "mine"]);
+        assert_eq!(branch(Some("payments")).as_deref(), Some("factory/shop-4"));
+    }
+
+    /// `p` with a remote that has `main`.
+    fn with_remote(p: &Project) -> PathBuf {
+        let remote = p.dir.path().join("origin.git");
+        git_in(&p.root, &["init", "-q", "--bare", remote.to_str().unwrap()]);
+        git_in(&p.root, &["remote", "add", "origin", remote.to_str().unwrap()]);
+        git_in(&p.root, &["push", "-q", "origin", "main"]);
+        remote
+    }
+
+    #[test]
+    fn a_name_the_remote_has_is_left_to_whoever_has_it() {
+        let p = project();
+        let places = places(&p);
+        let remote = with_remote(&p);
+        // Pushed by somebody else since the last fetch.
+        git_in(&remote, &["branch", "factory/3", "main"]);
+        git_in(&remote, &["branch", "other/factory/4", "main"]);
+        assert_eq!(on(&of_task(&places, &wanted(3)).unwrap()), "factory/3-2");
+        assert_eq!(on(&of_task(&places, &wanted(4)).unwrap()), "factory/4");
+    }
+
+    #[test]
+    fn without_the_remote_what_was_fetched_decides() {
+        let p = project();
+        let places = places(&p);
+        let remote = with_remote(&p);
+        git_in(&remote, &["branch", "factory/3", "main"]);
+        git_in(&remote, &["branch", "factory/3-2", "main"]);
+        git_in(&p.root, &["fetch", "-q", "origin"]);
+        std::fs::rename(&remote, remote.with_file_name("away.git")).unwrap();
+        assert_eq!(on(&of_task(&places, &wanted(3)).unwrap()), "factory/3-3");
+        assert_eq!(on(&of_task(&places, &wanted(4)).unwrap()), "factory/4", "work starts offline");
     }
 }
