@@ -149,10 +149,10 @@ export function FactoryActivity() {
     <BarButton
       tooltip={
         factory.paused
-          ? tx("Nothing new starts, and every step so far is saved. Click to open the board.")
+          ? tx("Nothing new starts, and every step so far is saved. Click to see who does what.")
           : [now, waits].filter(Boolean).join("\n")
       }
-      onClick={() => void executeAction("factory.board.open")}
+      onClick={() => void executeAction("factory.follow.everyone")}
     >
       <span className={styles.activity}>
         <Icon name={factory.paused ? "pause" : "toolwindow-agents"} size={14} />

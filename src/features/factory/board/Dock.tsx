@@ -8,13 +8,15 @@ import { Button, Icon, StatusMark, tooltipAttrs } from "@/ui";
 import { mo, MotionGroup } from "@/ui/motion";
 import { notifications, writeInTalk } from "@/workbench/contributions";
 import { talkId } from "../place/context";
-import { answerDecision, inOrder, wantsWords } from "../shared/decide";
+import { answerDecision, inOrder, wantsWords, type AnswerOutcome } from "../shared/decide";
 import { goesOn } from "../shared/goesOn";
 import { aboutTask, plainNames, taskName, withNames } from "../shared/names";
 import { useSendKey } from "../shared/sendKey";
 import { CodeText, LinkedText } from "../shared/ui";
 import { useGrow } from "../shared/useGrow";
 import { loadTask, setDraft, useFactory } from "../store";
+import { isFirstWork } from "../task/firstWork/model";
+import { showFirstWork } from "../task/firstWork/open";
 import { openTask } from "../task/open";
 import { holdsNothing, isFixed, needYou, needYouText } from "./model";
 import { isPutOff, laterIn, putOff, showWait, useWaits, waitsOf, type Wait } from "./waits";
@@ -185,17 +187,29 @@ function Open({ wait, project, onLeave, onStay }: OpenProps) {
           <LinkedText>{wait.why}</LinkedText>
         </p>
       )}
-      {decision ? (
+      {decision && task !== null && isFirstWork(decision) ? (
+        <div className={styles.answers}>
+          <Button
+            size="small"
+            variant="primary"
+            title="Its folder, commands and team are on the page of the task"
+            onClick={() => void showFirstWork(task)}
+          >
+            Open
+          </Button>
+        </div>
+      ) : decision ? (
         // A changed question is another one: what was being written for the old one stays in its draft.
         <Answers
           key={`${decision.id}:${decision.revision}`}
           decision={decision}
           later={blocking ? null : () => putOff(project, wait.key)}
           onLeave={onLeave}
-          onStay={(stale) => {
+          onStay={(outcome) => {
             onStay();
-            setChanged(stale);
-            heading.current?.focus({ preventScroll: true });
+            setChanged(outcome === "stale");
+            // The page it leads to takes the keyboard.
+            if (outcome !== "opened") heading.current?.focus({ preventScroll: true });
           }}
         />
       ) : (
@@ -242,7 +256,7 @@ interface AnswersProps {
   later: (() => void) | null;
   onLeave: () => void;
   /** Nothing was decided; `stale` when the question is another one by now. */
-  onStay: (stale: boolean) => void;
+  onStay: (outcome: AnswerOutcome) => void;
 }
 
 const draftOf = (decision: Decision, option: string) => `decision:${decision.id}:${option}`;
@@ -274,7 +288,7 @@ function Answers({ decision, later, onLeave, onStay }: AnswersProps) {
     setBusy(false);
     if (outcome === "done") {
       if (writing !== null) setDraft(draftOf(decision, writing), "");
-    } else if (outcome === "failed" || stillAsked(decision.id)) onStay(outcome === "stale");
+    } else if (outcome === "failed" || stillAsked(decision.id)) onStay(outcome);
     else
       notifications().notify({
         level: "info",

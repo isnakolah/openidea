@@ -14,6 +14,7 @@ import { act, refreshFactory, refused, useFactory } from "../store";
 import { Synced } from "./Inspecting";
 import { leadAway } from "./model";
 import { Paused } from "./Paused";
+import { RepositoriesNotice } from "./RepositoriesNotice";
 import { RestartLead } from "./Restart";
 import { setView } from "./view";
 import styles from "./board.module.css";
@@ -47,6 +48,7 @@ export function BoardNotes({ factory }: { factory: FactorySnapshot }) {
           <b>{tx("Another tool runs this project.")}</b> {tx("This board shows its work and changes nothing.")}
         </Note>
       )}
+      {!lost && <RepositoriesNotice factory={factory} />}
       {resumed && !lost && (
         <Note
           tone={resumed.held.length ? "warning" : "success"}

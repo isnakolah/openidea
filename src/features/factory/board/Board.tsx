@@ -37,6 +37,7 @@ import {
   COLUMNS,
   decisionsByTask,
   filterCount,
+  filterFor,
   isEarlier,
   isFiltered,
   isFixed,
@@ -185,7 +186,8 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
   // Another tool runs the project, or its computer is out of reach: looking only.
   const fixed = isFixed(factory);
   const view = useBoardView(project);
-  const { filter, doneOpen, allEarlier } = view;
+  const { doneOpen, allEarlier } = view;
+  const filter = useMemo(() => filterFor(factory, view.filter), [factory, view.filter]);
   const root = useRef<HTMLDivElement>(null);
   const [said, setSaid] = useState("");
   const addButton = useRef<HTMLButtonElement>(null);
