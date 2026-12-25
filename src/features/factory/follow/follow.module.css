@@ -1,0 +1,1130 @@
+/* The Follow tab. It goes by its own width, since it may stand beside other panes. */
+.follow {
+  container: follow / inline-size;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bg-island);
+  color: var(--fg);
+  font-size: var(--fs-ui);
+  line-height: 18px;
+}
+.follow:focus {
+  outline: none;
+}
+.follow p,
+.follow h2,
+.follow h3,
+.follow ul,
+.stage ul,
+.stage p,
+.stage h3 {
+  margin: 0;
+  padding: 0;
+}
+.follow li,
+.stage li {
+  list-style: none;
+}
+
+/* Off, and still with the keyboard. */
+.follow button[aria-disabled="true"] {
+  opacity: 0.4;
+}
+
+.grow {
+  flex: 1;
+}
+.mono,
+.ref,
+.path {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.muted,
+.aside {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.aside {
+  flex: none;
+  margin-left: auto;
+}
+.good {
+  color: var(--success);
+}
+.wrong {
+  color: var(--danger);
+}
+.gone {
+  color: var(--fg-secondary);
+}
+
+/* ---- who to follow ---- */
+
+.who {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-0-5);
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 8px 0 6px;
+  border-bottom: 1px solid var(--border-content);
+}
+.faces {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-0-5);
+  min-width: 0;
+  height: 100%;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+.faces::-webkit-scrollbar {
+  display: none;
+}
+.face {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 28px;
+  padding: 0 7px 0 5px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-tab);
+  background: none;
+  color: var(--fg-secondary);
+  font: inherit;
+  white-space: nowrap;
+}
+.face:hover {
+  background: var(--bg-hover);
+}
+.face[aria-current] {
+  border-color: var(--border-strong);
+  background: var(--bg-elev);
+  color: var(--fg-strong);
+}
+.faceRef {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.summary {
+  flex: none;
+  padding: 0 4px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+
+.face:focus-visible,
+.rowOpen:focus-visible,
+.taskLink:focus-visible,
+.link:focus-visible,
+.step:focus-visible,
+.earlier:focus-visible,
+.away li button:focus-visible,
+.stageBody:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+/* ---- everyone ---- */
+
+.everyone {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 12px;
+}
+.groupHead {
+  display: flex;
+  gap: var(--space-1-5);
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+.follow .groupHead {
+  padding: 12px 16px 6px;
+}
+.groupHead > span {
+  color: var(--fg-muted);
+  font-weight: 400;
+}
+.row {
+  display: flex;
+  position: relative;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: 6px 12px 6px 16px;
+  border-top: 1px solid var(--border-content);
+}
+.row:hover {
+  background: var(--bg-hover);
+}
+.rowWords {
+  flex: 1;
+  min-width: 0;
+}
+.rowOpen {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  line-height: 18px;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The whole row opens it; its other buttons lie above. */
+.rowOpen::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+.row[data-group="needs"] .rowOpen {
+  color: var(--fg-strong);
+}
+.rowAbout {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 16px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  line-height: 16px;
+  white-space: nowrap;
+}
+.rowAbout > * {
+  flex: none;
+}
+.ref {
+  color: var(--fg-secondary);
+}
+.rowAbout > .rowTitle {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.row .answers {
+  position: relative;
+}
+.evidence {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1-5);
+  color: var(--fg-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.rowTime {
+  flex: none;
+  width: 52px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-align: end;
+}
+.rowMark {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  width: 16px;
+}
+.rowKey {
+  flex: none;
+  width: 10px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-align: center;
+}
+
+/* ---- the head of a task ---- */
+
+.head {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  padding: 8px 8px 8px 12px;
+  border-bottom: 1px solid var(--border-content);
+}
+.headWords {
+  flex: 1;
+  min-width: 0;
+}
+.headLine {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 24px;
+}
+.headLine > * {
+  flex: none;
+}
+.name {
+  color: var(--fg-strong);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.taskLink {
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--link);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.taskLink:hover {
+  text-decoration: underline;
+}
+.headLine > .title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.headLine > .grow {
+  flex: 1;
+}
+.facts {
+  display: flex;
+  gap: 10px;
+  margin-right: 4px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.fact {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+/* Two lines at most, so that a long reason does not push the picture away. */
+.sayLine {
+  display: -webkit-box;
+  min-height: 18px;
+  padding-right: 8px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.sayLine > span {
+  color: var(--fg-muted);
+}
+
+/* ---- why it does not go on, and questions ---- */
+
+.noteBar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  box-sizing: border-box;
+  min-height: 32px;
+  padding: 4px 8px 4px 12px;
+  border-bottom: 1px solid var(--border-content);
+}
+.noteBar > p {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.noteBar b,
+.questionWords b {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.tone-plain {
+  color: var(--fg-secondary);
+}
+.tone-info {
+  border-color: var(--border-feedback-info);
+  background: var(--bg-feedback-info);
+}
+.tone-warning {
+  border-color: var(--border-feedback-warning);
+  background: var(--bg-feedback-warning);
+}
+.tone-danger {
+  border-color: var(--border-feedback-error);
+  background: var(--bg-feedback-error);
+}
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+}
+.question {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2) var(--space-3);
+  max-height: 40%;
+  padding: 8px 12px;
+  overflow-y: auto;
+  border-bottom: 1px solid var(--border-feedback-warning);
+  background: var(--bg-feedback-warning);
+}
+.questionWords {
+  flex: 1 1 240px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.questionWords p {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.words {
+  display: flex;
+  gap: var(--space-1-5);
+  margin-top: 6px;
+}
+.words input,
+.say input {
+  flex: 1;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--bg-input);
+  color: var(--fg);
+  font: inherit;
+}
+.words input:focus,
+.say input:focus {
+  border-color: var(--focus-ring);
+  outline: 1px solid var(--focus-ring);
+}
+
+/* ---- while you were away ---- */
+
+.away {
+  flex: none;
+  border-bottom: 1px solid var(--border-content);
+  background: var(--bg-elev);
+}
+.away header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 32px;
+  padding: 0 8px 0 12px;
+}
+.away b {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.follow .away ul {
+  padding: 0 4px 6px;
+}
+.away li button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: start;
+}
+.away li button:hover {
+  background: var(--bg-hover);
+}
+.awayDid,
+.awayFailed {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.awayFailed {
+  color: var(--danger);
+}
+
+/* ---- the picture ---- */
+
+.work {
+  display: flex;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.stage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.stageHead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 4px 0 12px;
+  border-bottom: 1px solid var(--border-content);
+  background: var(--bg-elev);
+  white-space: nowrap;
+}
+.kind {
+  display: inline-flex;
+  flex: none;
+  color: var(--fg-muted);
+}
+.kind.wrong {
+  --icon-color: currentcolor;
+
+  color: var(--danger);
+}
+.stageTitle {
+  flex: 0 1 auto;
+  min-width: 40px;
+  overflow: hidden;
+  color: var(--fg-strong);
+  text-overflow: ellipsis;
+}
+.stageFolder,
+.hint {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+}
+/* Its folder goes before its name does. */
+.stageFolder {
+  flex-shrink: 20;
+  font-family: var(--font-mono);
+}
+.small .stageFolder {
+  display: none;
+}
+.stageCounts {
+  display: flex;
+  flex: none;
+  gap: var(--space-1-5);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.stageBody {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+}
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1-5);
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: 16px;
+  color: var(--fg-muted);
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.files li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  min-height: 28px;
+  border-bottom: 1px solid var(--border-content);
+  white-space: nowrap;
+}
+.stage .files li {
+  padding: 5px 12px;
+}
+.fileName {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-strong);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+}
+.folder {
+  flex: 0 10 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+}
+
+.lines {
+  padding: 3px 0;
+}
+.fileHead {
+  padding: 6px 12px 2px;
+  color: var(--fg-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+.note {
+  display: flex;
+  gap: var(--space-2);
+  max-width: 560px;
+  margin: 2px 12px 6px 56px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-popup);
+  background: var(--bg-elev);
+}
+.note > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.noteHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-1-5);
+  color: var(--fg-muted);
+}
+.noteHead b {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+
+/* What was printed keeps its columns, and scrolls sideways by itself. */
+.output {
+  overflow-x: auto;
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  line-height: 20px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.stage .output {
+  padding: 8px 12px;
+}
+.outLine {
+  width: max-content;
+  min-height: 20px;
+  white-space: pre;
+}
+.lock {
+  display: inline-flex;
+  margin-left: 8px;
+  color: var(--fg-muted);
+  vertical-align: -2px;
+}
+.link {
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--link);
+  font: inherit;
+}
+.link:hover {
+  text-decoration: underline;
+}
+
+.counts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 10px 12px 12px;
+}
+.counts > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-3);
+}
+.counts b {
+  color: var(--fg-strong);
+  font-size: var(--fs-input-large);
+  font-weight: 600;
+}
+.bar {
+  display: flex;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--border-strong);
+}
+.barBad {
+  background: var(--danger);
+}
+.barGood {
+  background: var(--success);
+}
+
+.rows li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  min-height: 28px;
+  border-top: 1px solid var(--border-content);
+}
+.stage .rows li {
+  padding: 5px 12px;
+}
+.rows li[data-state="waiting"] {
+  color: var(--fg-muted);
+}
+.rowText {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rowText > span {
+  display: block;
+  font-size: var(--fs-small);
+}
+.state {
+  --icon-color: currentcolor;
+
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 18px;
+}
+.state.passed {
+  color: var(--success);
+}
+.state.failed {
+  color: var(--danger);
+}
+.state > i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.state.running > i {
+  background: var(--info);
+}
+.state.waiting > i {
+  border: 1px solid var(--fg-muted);
+}
+
+.built {
+  --icon-color: currentcolor;
+
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: 10px 12px 2px;
+  color: var(--success);
+}
+
+.page {
+  display: flex;
+  justify-content: center;
+  padding: 16px 12px;
+}
+.page img {
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-popup);
+}
+
+.commits li {
+  border-bottom: 1px solid var(--border-content);
+}
+.stage .commits li {
+  padding: 8px 12px;
+}
+.subject {
+  display: flex;
+  gap: var(--space-2);
+  color: var(--fg-strong);
+  overflow-wrap: anywhere;
+}
+.subject b {
+  min-width: 0;
+  font-weight: 600;
+}
+.commitFile,
+.left li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 24px;
+  font-size: var(--fs-small);
+}
+.commitFile {
+  padding-left: 24px;
+}
+.commitFile > span:not(.path) {
+  flex: none;
+  font-family: var(--font-mono);
+}
+.path {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.leftHead {
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+.stage .leftHead {
+  padding: 10px 12px 4px;
+}
+.stage .left li {
+  padding: 0 12px;
+}
+.left svg,
+.subject svg {
+  flex: none;
+}
+.why {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- the list of steps ---- */
+
+.rail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 264px;
+  min-height: 0;
+  border-left: 1px solid var(--border-content);
+  background: var(--bg-island);
+}
+.railBox {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  padding: 4px 4px 8px;
+}
+.virtual {
+  position: relative;
+}
+.virtual > div {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+}
+.earlier {
+  width: 100%;
+  height: 26px;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-size: var(--fs-small);
+}
+.earlier:hover {
+  background: var(--bg-hover);
+}
+.memberHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  box-sizing: border-box;
+  height: 28px;
+  padding: 2px 8px 0 6px;
+  color: var(--fg-strong);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+.step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: none;
+  color: var(--fg-secondary);
+  font: inherit;
+  text-align: start;
+}
+.step:hover {
+  background: var(--bg-hover);
+}
+.step[aria-current] {
+  background: var(--bg-selected);
+  color: var(--fg-strong);
+}
+.fresh {
+  color: var(--fg-strong);
+}
+.stepText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.newDot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--link);
+}
+.stepTime {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+}
+.decided {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 24px;
+  padding: 0 4px 0 30px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.decided > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.said {
+  display: flex;
+  gap: var(--space-2);
+  padding: 4px 8px;
+  font-size: var(--fs-small);
+  line-height: 16px;
+}
+.said > svg {
+  flex: none;
+  color: var(--link);
+}
+.said > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.said span {
+  color: var(--fg-muted);
+}
+
+/* ---- the message box and the foot ---- */
+
+.say {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 8px 0 12px;
+  border-top: 1px solid var(--border-content);
+  background: var(--bg-elev);
+}
+.sayHint {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+
+.foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 8px;
+  border-top: 1px solid var(--border-content);
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.foot > * {
+  flex: none;
+}
+.foot > .ticks {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  min-width: 0;
+  height: 24px;
+  overflow: hidden;
+}
+.tick {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 24px;
+  margin-left: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.tick.other {
+  margin-left: 8px;
+}
+.tick > i {
+  width: 10px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--border-strong);
+}
+.tick.ahead > i {
+  background: var(--link);
+}
+.tick.bad > i {
+  background: var(--danger);
+}
+.tick:hover > i {
+  background: var(--fg-secondary);
+}
+.tick[aria-current] > i {
+  height: 12px;
+  background: var(--accent);
+}
+.count {
+  margin-left: 4px;
+  color: var(--fg-muted);
+}
+.foot > .grow {
+  flex: 1;
+}
+.foot > .listButton {
+  display: none;
+}
+.standing {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: 0 8px;
+}
+.standing > i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--success);
+}
+.freshCount {
+  padding: 0 6px;
+  color: var(--link);
+}
+.foot > .lost {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 0 8px;
+  overflow: hidden;
+  color: var(--warning);
+  text-overflow: ellipsis;
+}
+
+/* ---- nothing to look at ---- */
+
+.nobody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1-5);
+  min-height: 0;
+  padding: 24px;
+  overflow-y: auto;
+  color: var(--fg-secondary);
+  text-align: center;
+  text-wrap: pretty;
+}
+.nobody > svg {
+  color: var(--fg-muted);
+}
+.nobody h2 {
+  color: var(--fg-strong);
+  font-size: var(--fs-input-large);
+  font-weight: 600;
+}
+.nobody p {
+  max-width: 380px;
+}
+.nobodyActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1-5);
+  margin-top: 8px;
+}
+
+/* The first number is also in FollowTab.tsx, for Escape. */
+@container follow (max-width: 860px) {
+  .rail {
+    display: none;
+  }
+  .rail.railOpen {
+    display: flex;
+    position: absolute;
+    z-index: 3;
+    inset: 0 0 0 auto;
+    box-shadow: var(--shadow-popup);
+  }
+  .foot > .listButton {
+    display: inline-flex;
+  }
+}
+@container follow (max-width: 620px) {
+  .count,
+  .sayHint,
+  .headLine > .facts {
+    display: none;
+  }
+}
+@container follow (max-width: 560px) {
+  .headLine > .title,
+  .stageFolder,
+  .faceRef,
+  .summary,
+  .evidence {
+    display: none;
+  }
+}
