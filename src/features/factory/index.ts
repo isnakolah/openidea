@@ -10,8 +10,10 @@ import { provideNoticeWords } from "@/workbench/contributions";
 import { activateBoard } from "./board/activate";
 import { activateBrowserView } from "./board/browserActivate";
 import { activateDesign } from "./design/activate";
+import { activateFollow } from "./follow/activate";
 import { activateManage } from "./manage/activate";
 import { startAgentsAtWork } from "./place/atWork";
+import { startRepositoryFolders } from "./place/repositoryFolders";
 import { startWorkPlaces } from "./place/workPlaces";
 import { activateSetup } from "./setup/activate";
 import { worded } from "./shared/hostWords";
@@ -49,7 +51,9 @@ export function activate(): () => void {
     activateSetup(),
     activateManage(),
     activateDesign(),
+    activateFollow(),
     startWorkPlaces(),
+    startRepositoryFolders(),
     startAgentsAtWork(),
     startSample(),
   ];

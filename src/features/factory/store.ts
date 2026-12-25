@@ -1,6 +1,6 @@
 /** The window's copy of the project's factory. */
 import { create } from "zustand";
-import { txTemplate } from "@/platform/i18n";
+import { tx, txTemplate } from "@/platform/i18n";
 import {
   onIdeEvent,
   type FactoryAction,
@@ -9,7 +9,7 @@ import {
   type TaskDetail,
 } from "@/platform/ipc";
 import { isolateListeners } from "@/platform/isolateListeners";
-import { useProject } from "@/platform/project";
+import { projectChange, useProject } from "@/platform/project";
 import { useRemote } from "@/platform/remote";
 import { notifications } from "@/workbench/contributions";
 import { factoryClient } from "./client";
@@ -58,6 +58,54 @@ let project: string | null = null;
 
 const elsewhere = { details: new Map(), selected: null, openTask: null, lostAt: null };
 
+const leaving = new Set<() => void>();
+const returning = new Set<(to: string) => void>();
+
+/** Runs `clear` as soon as the window leaves its project, before anything is read of the next one. */
+export function onOtherProject(clear: () => void): () => void {
+  leaving.add(clear);
+  return () => void leaving.delete(clear);
+}
+
+/**
+ * What is kept by the number of a task belongs to one project: another one has the same numbers. It is taken away
+ * with the project (`put` gets `null`) and put back when the window shows that project again.
+ */
+export function keepByProject<T>(take: () => T, put: (kept: T | null) => void): void {
+  const kept = new Map<string, T>();
+  onOtherProject(() => {
+    if (project !== null) kept.set(project, take());
+    put(null);
+  });
+  returning.add((to) => {
+    const had = kept.get(to);
+    if (had !== undefined) put(had);
+    kept.delete(to);
+  });
+}
+
+keepByProject(
+  () => useFactory.getState().drafts,
+  (drafts) => useFactory.setState({ drafts: drafts ?? {} }),
+);
+
+/** Nothing of the project that was shown is left in the window. */
+function leave(also: Partial<FactoryState> = {}): void {
+  useFactory.setState({ ...elsewhere, ...also });
+  asked.clear();
+  for (const clear of leaving) clear();
+  project = null;
+}
+
+/** An Undo that outlives its project: pressed in another one, it would change a task of that one. */
+export function onlyHere(run: () => void): () => void {
+  const of = project;
+  return () => {
+    if (project === of) return run();
+    notifications().notify({ level: "info", title: tx("This belongs to another project. Undo it there.") });
+  };
+}
+
 let reading: Promise<void> | null = null;
 let after: Promise<void> | null = null;
 
@@ -74,9 +122,11 @@ async function read(): Promise<void> {
   try {
     const factory = await factoryClient().snapshot();
     if (moved()) return;
-    const same = project === null || project === (factory?.projectId ?? null);
-    project = factory?.projectId ?? null;
-    useFactory.setState({ ...(same ? {} : elsewhere), factory, unread: null });
+    const now = factory?.projectId ?? null;
+    if (project !== null && project !== now) leave();
+    if (now !== null && project === null) for (const back of returning) back(now);
+    project = now;
+    useFactory.setState({ factory, unread: null });
   } catch (e) {
     if (moved()) return;
     // The last copy stays; its `host.asOfMs` says how old it is. Without one it is not known
@@ -97,12 +147,14 @@ function markLost() {
 }
 
 const asked = new Map<number, number>();
+let turns = 0;
 
 export async function loadTask(id: number): Promise<TaskDetail> {
-  const turn = (asked.get(id) ?? 0) + 1;
+  // Never the same number twice: the next project may ask for a task of the same number.
+  const turn = ++turns;
   asked.set(id, turn);
   const detail = await factoryClient().task(id);
-  // An answer that was overtaken shows an older task.
+  // An answer that was overtaken shows an older task, or one of a project the window has left.
   if (asked.get(id) === turn) useFactory.setState((s) => ({ details: new Map(s.details).set(id, detail) }));
   return detail;
 }
@@ -115,7 +167,8 @@ const reloadTasks = (ids: Iterable<number>) => {
 /** How long making a workspace again may take before it is said that it didn't work. */
 const RECREATED_MS = 120_000;
 
-async function untilThere(task: number, until: number): Promise<boolean> {
+async function untilThere(task: number, until: number, of = project): Promise<boolean> {
+  if (project !== of) return false;
   const { workspace } = await loadTask(task);
   if (workspace.state === "ready") return true;
   if (Date.now() > until) {
@@ -123,7 +176,7 @@ async function untilThere(task: number, until: number): Promise<boolean> {
     return false;
   }
   await new Promise((done) => setTimeout(done, 500));
-  return untilThere(task, until);
+  return untilThere(task, until, of);
 }
 
 /** Makes a task's workspace again and waits until it is there. */
@@ -163,7 +216,9 @@ export function startFactoryStore(): () => void {
   void refreshFactory();
   const offProject = useProject.subscribe((s, before) => {
     if (s.project?.root === before.project?.root) return;
-    useFactory.setState({ factory: undefined, unread: null });
+    const unknown = { factory: undefined, unread: null };
+    if (projectChange(s.project, before.project) === "project") leave(unknown);
+    else useFactory.setState(unknown);
     void refreshFactory();
   });
   const offRemote = useRemote.subscribe((s, before) => {
