@@ -29,7 +29,7 @@ const source: AgentSource = {
   takes: () => true,
   rowOf: () => null,
   views: (key) =>
-    key === "lead" ? [view("board", "Board"), view("live", "All Live")] : [view("overview", "Overview")],
+    key === "lead" ? [view("board", "Board"), view("live", "Everyone at Work")] : [view("overview", "Overview")],
   first: (key) => (key === "lead" ? "board" : "overview"),
   tabTitle: () => "Work",
   tabIcon: () => "board",
@@ -47,7 +47,7 @@ const show = (kind: string) =>
       <input aria-label="Note" />
     </AgentsFrame>,
   );
-const back = () => screen.queryByRole("button", { name: /^(Board|All Live)$/ });
+const back = () => screen.queryByRole("button", { name: /^(Board|Everyone at Work)$/ });
 const opened = () => openInput.mock.calls.map((c) => (c as unknown as [EditorInput])[0].kind);
 
 let disposers: (() => void)[];
@@ -79,7 +79,7 @@ describe("the way back in the agents' tab", () => {
     useAgentPlace.setState({ picked: "lead", views: { lead: "live" } });
     show("manage");
     expect(screen.getByText("Manage")).toBeInTheDocument();
-    expect(back()).toHaveTextContent("All Live");
+    expect(back()).toHaveTextContent("Everyone at Work");
     fireEvent.click(back()!);
     expect(opened()).toEqual(["live"]);
   });
