@@ -35,6 +35,7 @@ import { CoveragePane } from "./CoveragePane";
 import { currentCandidate } from "./places";
 import { readProof, useRead } from "./proof";
 import { parsePatch } from "./patch";
+import { useElsewhereRoot } from "./commit/tops";
 import { RowPane } from "./RowPane";
 import { useTaskSubViewAt } from "./taskViews";
 import { TestsTree } from "./TestsTree";
@@ -125,7 +126,9 @@ export function ChecksPage({ detail }: { detail: TaskDetail }) {
   const { runs, reading } = useRuns(detail);
   const { letter, read, data, covered } = useCovered(detail);
   const folder = data?.folder;
-  const files = useMemo(() => filesOf(detail, project, folder), [detail, project, folder]);
+  // Before its worktree is there, a task in another repository has its files in that repository.
+  const home = useElsewhereRoot(detail) ?? project;
+  const files = useMemo(() => filesOf(detail, home, folder), [detail, home, folder]);
 
   // Opened from a check or a run: that one is shown.
   const [opened, setOpened] = useLeft<typeof at>(`${place}:opened`, null);
