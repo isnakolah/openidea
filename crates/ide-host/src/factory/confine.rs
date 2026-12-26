@@ -36,6 +36,7 @@ const CACHES: &[&str] = &[
     ".bundle/cache",
     ".konan",
     ".android",
+    ".local/share/NuGet/http-cache",
     ".local/share/pnpm",
     ".local/share/uv",
     ".local/share/virtualenv",

@@ -51,6 +51,9 @@ pub fn inherit_login_shell_path(identifier: &str) -> Option<impl FnOnce() + use<
             let Some(env) = read_login_env(&login_shell(), Duration::from_secs(10)) else { return };
             if let Some(fresh) = login_path(&env) {
                 write_cache(&cache, &fresh);
+                if let Some(path) = std::env::var_os("PATH").and_then(|now| with_added(&now, &fresh)) {
+                    ide_core::process::set_late_path(path);
+                }
             }
             ide_core::process::set_shell_env(env);
         });
@@ -126,6 +129,19 @@ pub fn read_login_env_now() -> Result<Option<Vec<(std::ffi::OsString, std::ffi::
 #[cfg(unix)]
 fn login_shell() -> String {
     std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into())
+}
+
+/// `now` with the folders of `fresh` it lacks at its end; `None` when it has them all. A changed
+/// shell PATH reaches programs started from now on, without a second restart.
+#[cfg(unix)]
+fn with_added(now: &OsStr, fresh: &str) -> Option<OsString> {
+    let have: Vec<_> = std::env::split_paths(now).collect();
+    let added: Vec<_> =
+        std::env::split_paths(fresh.trim()).filter(|p| !p.as_os_str().is_empty() && !have.contains(p)).collect();
+    if added.is_empty() {
+        return None;
+    }
+    std::env::join_paths(have.into_iter().chain(added)).ok()
 }
 
 #[cfg(unix)]
@@ -254,6 +270,16 @@ mod tests {
         std::fs::write(&shell, format!("#!/bin/sh\n. {}\nshift\nexec /bin/sh -c \"$1\"\n", rc.display())).unwrap();
         std::fs::set_permissions(&shell, std::fs::Permissions::from_mode(0o755)).unwrap();
         (shell.to_string_lossy().into_owned(), rc)
+    }
+
+    #[test]
+    fn a_folder_added_to_the_shell_path_reaches_children_without_a_second_restart() {
+        let now = OsStr::new("/tools:/usr/bin:/bin");
+        assert_eq!(
+            with_added(now, "/usr/bin:/bin:/Users/me/.dotnet/tools\n"),
+            Some(OsString::from("/tools:/usr/bin:/bin:/Users/me/.dotnet/tools"))
+        );
+        assert_eq!(with_added(now, "/bin:/usr/bin"), None);
     }
 
     #[test]

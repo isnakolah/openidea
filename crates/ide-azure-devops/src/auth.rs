@@ -152,6 +152,15 @@ fn read_os_secret(service: &str, account: &str) -> Option<String> {
 }
 
 fn read_os_secret_now(service: &str, account: &str) -> Option<String> {
+    // Through Apple's tool, a new build of the app reads it without asking again.
+    #[cfg(target_os = "macos")]
+    match ide_core::apple_keychain::get(service, account) {
+        ide_core::apple_keychain::Read::Found(secret) => {
+            return Some(secret.trim().to_owned()).filter(|s| !s.is_empty());
+        }
+        ide_core::apple_keychain::Read::Missing => return None,
+        ide_core::apple_keychain::Read::Failed => {}
+    }
     let read = || keyring::Entry::new(service, account).ok()?.get_password().ok();
     // The Linux Secret Service client starts a runtime of its own: never on a runtime thread.
     let secret = if tokio::runtime::Handle::try_current().is_ok() {

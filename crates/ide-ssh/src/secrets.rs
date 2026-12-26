@@ -45,6 +45,14 @@ pub trait Vault: Send + Sync {
 struct DefaultStore;
 
 impl DefaultStore {
+    /// The store is the login keychain, not one a test put in its place: its items then go through
+    /// Apple's `security` tool, so that a new build of the app reads them without asking again.
+    #[cfg(target_os = "macos")]
+    fn is_login_keychain(&self) -> bool {
+        self.available()
+            && keyring_core::get_default_store().is_some_and(|s| s.vendor().starts_with("macOS Keychain Store"))
+    }
+
     fn entry(&self, service: &str, key: &str) -> StoreResult<keyring_core::Entry> {
         if !self.available() {
             return Err(StoreError::NoDefaultStore);
@@ -73,19 +81,45 @@ impl Vault for DefaultStore {
         if let Some(secret) = read_cache().get(&id) {
             return Ok(secret.clone());
         }
+        #[cfg(target_os = "macos")]
+        if self.is_login_keychain() {
+            use ide_core::apple_keychain::{Read, get};
+            match get(service, key) {
+                Read::Found(secret) => {
+                    read_cache().insert(id, secret.clone());
+                    return Ok(secret);
+                }
+                Read::Missing => return Err(StoreError::NoEntry),
+                Read::Failed => {}
+            }
+        }
         let secret = self.entry(service, key)?.get_password()?;
         read_cache().insert(id, secret.clone());
         Ok(secret)
     }
 
     fn set(&self, service: &str, key: &str, secret: &str) -> StoreResult<()> {
-        self.entry(service, key)?.set_password(secret)?;
+        #[cfg(target_os = "macos")]
+        let saved = self.is_login_keychain() && ide_core::apple_keychain::set(service, key, secret);
+        #[cfg(not(target_os = "macos"))]
+        let saved = false;
+        if !saved {
+            self.entry(service, key)?.set_password(secret)?;
+        }
         read_cache().insert((service.to_owned(), key.to_owned()), secret.to_owned());
         Ok(())
     }
 
     fn delete(&self, service: &str, key: &str) -> StoreResult<()> {
         read_cache().remove(&(service.to_owned(), key.to_owned()));
+        #[cfg(target_os = "macos")]
+        if self.is_login_keychain() {
+            match ide_core::apple_keychain::delete(service, key) {
+                Some(true) => return Ok(()),
+                Some(false) => return Err(StoreError::NoEntry),
+                None => {}
+            }
+        }
         self.entry(service, key)?.delete_credential()
     }
 }

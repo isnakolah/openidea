@@ -1,15 +1,16 @@
 /** The files of a hand-over in groups: what waits, the commits with their messages, what is added and what is left out. */
 import clsx from "clsx";
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { setContext } from "@/platform/context";
 import { useTx } from "@/platform/i18n";
 import type { CommitFileState, CommitSheet, SheetCommit } from "@/platform/ipc";
 import { shortcutLabel } from "@/platform/keymap";
 import { Icon, IconButton, Input, tooltipAttrs } from "@/ui";
 import { CountText, mo, MotionGroup } from "@/ui/motion";
+import { toggleByDirectory } from "../changesView";
 import { PUSHED } from "./moves";
 import { reasonOf, shortWhy } from "./reasons";
-import { fileOf, type SheetRow } from "./sheet";
+import { fileOf, folderOf, type SheetRow } from "./sheet";
 import { LIST_CONTEXT } from "./shownFile";
 import styles from "./sheet.module.css";
 
@@ -19,6 +20,8 @@ interface SheetListProps {
   sheet: CommitSheet;
   /** `rowsOf(sheet)`. */
   rows: readonly SheetRow[];
+  /** Under their folders: `rows` are in that order then. */
+  byDirectory: boolean;
   /** Which of `rows` the diff shows. */
   current: number;
   onShow: (index: number) => void;
@@ -63,7 +66,7 @@ function targetOf(key: string, at: number, count: number): number | null {
 }
 
 export function SheetList(props: SheetListProps) {
-  const { sheet, rows, current, onShow, canLeaveOut, canInclude, onLeaveOut, onInclude } = props;
+  const { sheet, rows, byDirectory, current, onShow, canLeaveOut, canInclude, onLeaveOut, onInclude } = props;
   const { canEdit, editing, onEdit, onMessage, refocus } = props;
   const tx = useTx();
   const list = useRef<HTMLElement>(null);
@@ -125,9 +128,52 @@ export function SheetList(props: SheetListProps) {
     );
   });
   const of = (group: SheetRow["group"], commit: string | null = null) =>
-    drawn.filter((_, i) => rows[i]!.group === group && rows[i]!.commit === commit);
+    drawn.flatMap((row, i) =>
+      rows[i]!.group === group && rows[i]!.commit === commit ? [{ row, path: rows[i]!.path }] : [],
+    );
+  /** The rows of one list, under their folders when it is asked. */
+  const listOf = (items: ReturnType<typeof of>, label?: string, className?: string): ReactNode => {
+    if (!byDirectory)
+      return (
+        <div role="list" aria-label={label} className={className}>
+          {items.map((i) => i.row)}
+        </div>
+      );
+    const folders: { folder: string; rows: ReactNode[] }[] = [];
+    for (const { row, path } of items) {
+      const folder = folderOf(path);
+      if (folders.at(-1)?.folder !== folder) folders.push({ folder, rows: [] });
+      folders.at(-1)!.rows.push(row);
+    }
+    return (
+      <div role="group" aria-label={label} className={className}>
+        {folders.map(({ folder, rows: inside }) => (
+          <div key={folder} role="list" aria-label={folder || tx("Top folder")}>
+            {folder && (
+              <div className={styles.folder} aria-hidden>
+                <Icon name="folder" size={14} />
+                <span>{folder}</span>
+              </div>
+            )}
+            {inside}
+          </div>
+        ))}
+      </div>
+    );
+  };
   const count = (group: SheetRow["group"]) => rows.filter((r) => r.group === group).length;
   const [sorting, waits, adding, left] = [of("sorting"), of("waits"), of("adding"), of("left")];
+  const grouping = (
+    <IconButton
+      className={styles.grouping}
+      icon="folder"
+      size="small"
+      title={tx("Group by Directory")}
+      shortcut={shortcutLabel("factory.changes.groupByDirectory")}
+      pressed={byDirectory}
+      onClick={toggleByDirectory}
+    />
+  );
 
   return (
     <section
@@ -146,19 +192,19 @@ export function SheetList(props: SheetListProps) {
       <MotionGroup when={JSON.stringify([rows.map((r) => [rowKey(r), r.group]), sheet.commits.map((c) => c.subject)])}>
         {sorting.length > 0 && (
           <>
-            <Head title={tx("Sorting")} count={count("sorting")} />
-            <div role="list">{sorting}</div>
+            <Head title={tx("Sorting")} count={count("sorting")} action={grouping} />
+            {listOf(sorting)}
           </>
         )}
         {waits.length > 0 && (
           <div className={styles.waiting}>
             <Head title={tx("Waits for you")} />
-            <div role="list">{waits}</div>
+            {listOf(waits)}
           </div>
         )}
         {sheet.state !== "sorting" && sheet.commits.length > 0 && (
           <>
-            <Head title={tx("Commits")} count={sheet.commits.length} />
+            <Head title={tx("Commits")} count={sheet.commits.length} action={grouping} />
             {sheet.commits.map((c, i) => (
               // oxlint-disable-next-line react/no-array-index-key -- another message is another id for the same commit
               <div key={i} className={styles.commit}>
@@ -174,22 +220,16 @@ export function SheetList(props: SheetListProps) {
                     if (subject) onMessage(c, subject);
                   }}
                 />
-                <div role="list" aria-label={c.subject}>
-                  {of("commit", c.commit)}
-                </div>
+                {listOf(of("commit", c.commit), c.subject)}
               </div>
             ))}
           </>
         )}
-        {adding.length > 0 && (
-          <div role="list" className={styles.adding}>
-            {adding}
-          </div>
-        )}
+        {adding.length > 0 && listOf(adding, undefined, styles.adding)}
         {left.length > 0 && (
           <div className={styles.left}>
             <Head title={tx("Left out")} count={count("left")} />
-            <div role="list">{left}</div>
+            {listOf(left)}
           </div>
         )}
       </MotionGroup>
@@ -197,11 +237,12 @@ export function SheetList(props: SheetListProps) {
   );
 }
 
-function Head({ title, count }: { title: string; count?: number }) {
+function Head({ title, count, action }: { title: string; count?: number; action?: ReactNode }) {
   return (
     <div className={styles.head}>
       <h2>{title}</h2>
       {count !== undefined && <CountText value={count} />}
+      {action}
     </div>
   );
 }

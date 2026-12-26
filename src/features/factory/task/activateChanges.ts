@@ -5,7 +5,7 @@ import { registerActions } from "@/platform/actions";
 import { lazyComponent } from "@/ui";
 import { askTeamAboutLine, type AskedLine } from "./askLine";
 import { askAboutLineAtCaret, canAskAboutLine, changesDiffProvider } from "./changesDiff";
-import { toggleComments, toggleCoverage, toggleResolved, type ChangesAt } from "./changesView";
+import { toggleByDirectory, toggleComments, toggleCoverage, toggleResolved, type ChangesAt } from "./changesView";
 import { LIST_CONTEXT, onShownFile, shownFile } from "./commit/shownFile";
 import { openTaskSubView, registerTaskSubView } from "./taskViews";
 import { changeOf, workOf } from "./workSoFar";
@@ -74,6 +74,15 @@ export function activateChanges(): () => void {
         when: "projectOpen",
         enabled: canAskAboutLine,
         run: toggleCoverage,
+      },
+      {
+        id: "factory.changes.groupByDirectory",
+        title: "Group by Directory",
+        description: "Lists the files of each commit under their folders.",
+        category: "Software Factory",
+        icon: "folder",
+        when: "projectOpen",
+        run: toggleByDirectory,
       },
       {
         // `{ task, decision }`: the change that a question proposes, whatever else the task has.
