@@ -1,0 +1,325 @@
+/* A container app: revisions and traffic, the last two hours, replicas, scale, variables, failures. */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 12px 16px 16px;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  user-select: text;
+}
+
+.muted {
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.plain {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list > li + li {
+  border-top: 1px solid var(--border-content);
+}
+
+.listRow {
+  display: grid;
+  grid-template-columns: 14px minmax(64px, auto) minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: center;
+  padding: 7px 12px;
+  font-size: var(--fs-small);
+}
+
+/* Revisions */
+
+.table {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rev {
+  display: grid;
+  grid-template-columns: minmax(120px, 1.1fr) minmax(110px, 150px) minmax(0, 1.4fr) 88px 64px;
+  gap: var(--space-2);
+  align-items: center;
+  padding: 7px 12px;
+  font-size: var(--fs-small);
+}
+
+.headRow {
+  padding-top: 8px;
+  padding-bottom: 2px;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+}
+
+.revRow {
+  border-top: 1px solid var(--border-content);
+}
+
+.revName {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  color: var(--fg-strong);
+}
+
+.traffic {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.bar {
+  flex: 1;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-small);
+  background: var(--bg-progress-track);
+}
+
+.bar > i {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-small);
+  background: var(--fg-secondary);
+}
+
+.num {
+  width: 36px;
+  color: var(--fg-strong);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.cellMono {
+  overflow: hidden;
+  color: var(--fg-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--fs-tiny);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.folded {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 4px 12px 6px 32px;
+  border-top: 1px solid var(--border-content);
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+
+/* The last two hours */
+
+.charts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+  padding: 8px;
+}
+
+/* Replicas */
+
+.replica {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: center;
+  padding: 7px 12px;
+}
+
+.replicaName {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.replicaName > b {
+  color: var(--fg-strong);
+  font-weight: 500;
+}
+
+.replicaNumbers {
+  display: flex;
+  gap: var(--space-3);
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+  white-space: nowrap;
+}
+
+/* Variables and secrets */
+
+.vars {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.var {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px var(--space-2);
+  align-items: center;
+  padding: 7px 12px;
+  box-shadow: inset 0 -1px 0 var(--border-content);
+}
+
+.varName {
+  overflow: hidden;
+  color: var(--fg-strong);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  user-select: text;
+}
+
+.varDetail {
+  grid-column: 1 / -1;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+}
+
+.secret {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 7px 12px;
+}
+
+/* Failed requests */
+
+.failure {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto auto auto;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+  padding: 7px 12px;
+  font-size: var(--fs-small);
+}
+
+.failureName {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.failureName > b {
+  overflow: hidden;
+  color: var(--fg-strong);
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.failureCount {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Dialogs */
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 4px 16px 8px;
+}
+
+.dialogText {
+  margin: 0;
+  color: var(--fg-secondary);
+}
+
+.warn {
+  color: var(--warning);
+}
+
+.weights {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+
+.weight {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) 80px auto;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.weightInput {
+  width: 80px;
+  text-align: right;
+}
+
+@container azure (max-width: 960px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container azure (max-width: 720px) {
+  .charts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rev {
+    grid-template-columns: minmax(110px, 1fr) minmax(100px, 130px) 64px;
+  }
+
+  .rev > :nth-child(3),
+  .rev > :nth-child(4) {
+    display: none;
+  }
+
+  .failure {
+    grid-template-columns: 14px minmax(0, 1fr) auto auto;
+  }
+
+  .failureCount {
+    display: none;
+  }
+}

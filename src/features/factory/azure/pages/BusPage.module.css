@@ -1,0 +1,113 @@
+/* Service Bus: topics, subscriptions, queues and their dead letters. */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 12px 16px 16px;
+}
+
+.mono {
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  user-select: text;
+}
+
+.muted {
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+.table {
+  display: flex;
+  flex-direction: column;
+  min-width: 600px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(180px, 2fr) 80px 96px 80px 96px minmax(120px, 1fr);
+  gap: var(--space-2);
+  align-items: center;
+  min-height: 30px;
+  padding: 2px 12px;
+  border-top: 1px solid var(--border-content);
+  font-size: var(--fs-small);
+}
+
+.headRow {
+  min-height: 24px;
+  border-top: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+}
+
+.topic {
+  color: var(--fg-strong);
+}
+
+.topic > :first-child,
+.sub > .muted:only-child {
+  grid-column: 1 / -1;
+}
+
+.topic b {
+  font-weight: 600;
+}
+
+.sub > :first-child {
+  padding-left: 16px;
+}
+
+.num {
+  color: var(--fg);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.headRow > :nth-child(2),
+.headRow > :nth-child(3),
+.headRow > :nth-child(4) {
+  text-align: right;
+}
+
+.deadNum {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+
+.state {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+
+.dead {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.deadRow {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto auto;
+  gap: var(--space-2);
+  align-items: center;
+  padding: 7px 12px;
+  font-size: var(--fs-small);
+}
+
+.deadRow + .deadRow {
+  border-top: 1px solid var(--border-content);
+}

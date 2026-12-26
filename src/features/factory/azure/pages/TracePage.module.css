@@ -1,0 +1,262 @@
+/* One request as a waterfall, the chosen step, and looking a request up. */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 12px 16px 16px;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+/* Look up a request */
+
+.lookUp {
+  display: grid;
+  grid-template-columns: minmax(0, 520px) auto;
+  gap: var(--space-1-5) var(--space-2);
+  align-items: end;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+
+.help {
+  grid-column: 1 / -1;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+}
+
+.wrong {
+  color: var(--danger);
+}
+
+/* The legend */
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  color: var(--fg-secondary);
+  font-size: var(--fs-tiny);
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  white-space: nowrap;
+}
+
+.swatch {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.exceptionLegend {
+  flex: none;
+  width: 0;
+  height: 12px;
+  border-left: 1px dashed var(--danger);
+}
+
+/* The waterfall: who did it and what, the bar on the time axis, how long it took */
+
+.waterfall {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 6px 6px;
+  min-width: 0;
+}
+
+.wrow {
+  display: grid;
+  grid-template-columns: minmax(160px, 0.9fr) minmax(0, 2fr) 76px;
+  gap: var(--space-3);
+  align-items: center;
+  width: 100%;
+  min-height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--fs-small);
+  text-align: left;
+}
+
+button.wrow:hover {
+  background: var(--bg-tree-hover);
+}
+
+button.wrow[aria-pressed="true"] {
+  background: var(--bg-selected);
+}
+
+button.wrow:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.axisRow {
+  min-height: 24px;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+}
+
+.axis {
+  position: relative;
+  height: 16px;
+}
+
+.tick {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.tick:first-child {
+  transform: none;
+}
+
+.tree {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+
+.role {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-tiny);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.name {
+  overflow: hidden;
+  color: var(--fg-strong);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.lane {
+  position: relative;
+  align-self: stretch;
+  min-height: 30px;
+}
+
+.grid {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 1px solid var(--border-content);
+}
+
+.exceptionLine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 1px dashed var(--danger);
+  opacity: 0.6;
+}
+
+.bar {
+  position: absolute;
+  top: 50%;
+  height: 10px;
+  min-width: 2px;
+  border-radius: 2px;
+  transform: translateY(-50%);
+}
+
+.failedBar {
+  box-shadow: 0 0 0 1px var(--danger);
+}
+
+.point {
+  position: absolute;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 2px var(--bg-elev);
+}
+
+.request {
+  background: var(--trace-code);
+}
+
+.dependency {
+  background: var(--trace-sql);
+}
+
+.trace {
+  background: var(--trace-sign-in);
+}
+
+.exception {
+  background: var(--danger);
+}
+
+.took {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The chosen step */
+
+.detail {
+  margin: 0 12px 12px;
+  padding: 8px 10px;
+  max-height: 240px;
+  overflow: auto;
+  border-radius: var(--radius-control);
+  background: var(--bg-input);
+  box-shadow: inset 0 0 0 1px var(--border-content);
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  line-height: 18px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+@container azure (max-width: 720px) {
+  .wrow {
+    grid-template-columns: minmax(120px, 1fr) minmax(0, 1.2fr) 60px;
+    gap: var(--space-2);
+  }
+
+  .lookUp {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
