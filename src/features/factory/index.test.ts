@@ -8,6 +8,7 @@ import { useFactory } from "./store";
 
 // Only what the feature itself provides is looked at here.
 const part = vi.hoisted(() => () => () => {});
+vi.mock("./azure/activate", () => ({ activateAzure: part }));
 vi.mock("./board/activate", () => ({ activateBoard: part }));
 vi.mock("./board/browserActivate", () => ({ activateBrowserView: part }));
 vi.mock("./design/activate", () => ({ activateDesign: part }));

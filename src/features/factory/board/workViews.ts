@@ -9,7 +9,7 @@ import { useFactory } from "../store";
 import { BOARD, openTab } from "./tabs";
 import { keepPage, setView, useBoardView, viewOf } from "./view";
 
-export type WorkView = "board" | "standup" | "design" | "browser" | "health";
+export type WorkView = "board" | "standup" | "design" | "browser" | "health" | "azure";
 
 const TITLES: readonly [WorkView, string][] = [
   ["board", "Board"],
@@ -18,6 +18,7 @@ const TITLES: readonly [WorkView, string][] = [
   ["browser", "Browser"],
   // Its id is what is kept and asked for since it was Health alone.
   ["health", "Factory"],
+  ["azure", "Azure"],
 ];
 
 export const WORK_VIEWS: readonly WorkView[] = TITLES.map(([id]) => id);
