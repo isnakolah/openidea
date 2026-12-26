@@ -6,6 +6,8 @@
 .talk .stream {
   flex: 0 1 auto;
   margin-top: auto;
+  /* Sized by its lines: size containment (the stream's `strict`) would leave only its padding. */
+  contain: layout paint style;
   padding-right: var(--agent-chat-stream-padding);
 }
 /* A long message or a question under the talk leaves a few lines of it in view, and covers none. */
