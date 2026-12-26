@@ -346,6 +346,15 @@ describe("catalogs", () => {
     "camelCase",
     // Microsoft's product name, the .NET project menu's EF Core submenu.
     "Entity Framework Core",
+    // Azure product and service names, as the Azure view shows them.
+    "Azure",
+    "Application Insights",
+    "Key Vault",
+    "Log Analytics",
+    "Microsoft Entra",
+    "PIM",
+    "PostgreSQL",
+    "Redis",
     // Atlassian's product name: Settings › Version Control › Jira and the Jira actions' category.
     "Jira",
     // PostgreSQL storage parameters and MySQL table options, the placeholders of Modify Table's Storage options field.

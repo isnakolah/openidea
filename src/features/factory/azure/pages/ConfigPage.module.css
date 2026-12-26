@@ -1,0 +1,310 @@
+/* Config and secrets: App Configuration side by side, the chosen key, and Key Vault. */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 12px 16px 16px;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.keysCard {
+  min-width: 0;
+}
+
+.aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.mono {
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  user-select: text;
+}
+
+.muted {
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Filters */
+
+.chips {
+  display: flex;
+  gap: var(--space-0-5);
+}
+
+.chip {
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--fg-secondary);
+  font: inherit;
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+
+.chip:hover {
+  background: var(--bg-toolbar-hover);
+  color: var(--fg-strong);
+}
+
+.chip[aria-pressed="true"] {
+  background: var(--bg-toolbar-pressed);
+  color: var(--fg-strong);
+}
+
+.chip b {
+  margin-left: 2px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.chip:focus-visible,
+.keyButton:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+/* The keys, side by side */
+
+.scroll {
+  overflow-x: auto;
+}
+
+.table {
+  display: flex;
+  flex-direction: column;
+  min-width: max-content;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: var(--columns);
+  gap: var(--space-2);
+  align-items: center;
+  min-height: 30px;
+  padding: 2px 12px;
+  border-top: 1px solid var(--border-content);
+  font-size: var(--fs-small);
+}
+
+.row[data-selected] {
+  background: var(--bg-selected);
+}
+
+.headRow {
+  min-height: 24px;
+  border-top: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+}
+
+.here {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+
+.keyCell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+
+.markSpace {
+  flex: none;
+  width: 14px;
+}
+
+.keyButton {
+  overflow: hidden;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg-strong);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  text-align: left;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.keyButton:hover {
+  color: var(--link);
+}
+
+.cell {
+  min-width: 0;
+}
+
+.differs .text,
+.differs .vault {
+  color: var(--fg-strong);
+}
+
+.value {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+
+.text,
+.vault,
+.masked {
+  overflow: hidden;
+  min-width: 0;
+  color: var(--fg-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--fs-tiny);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  user-select: text;
+}
+
+.vault {
+  color: var(--fg);
+  font-family: var(--font-ui);
+}
+
+.masked {
+  letter-spacing: 0.1em;
+  user-select: none;
+}
+
+.missing {
+  color: var(--warning);
+  font-size: var(--fs-tiny);
+}
+
+/* The chosen key */
+
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 10px 12px 12px;
+  min-width: 0;
+}
+
+.now {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.nowLabel {
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+}
+
+.histHead {
+  margin-top: 4px;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+}
+
+.history {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.histRow {
+  display: grid;
+  grid-template-columns: minmax(84px, auto) minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: 28px;
+  border-top: 1px solid var(--border-content);
+  font-size: var(--fs-small);
+}
+
+.histWhen {
+  color: var(--fg-secondary);
+  font-size: var(--fs-tiny);
+  white-space: nowrap;
+}
+
+/* Key Vault */
+
+.vaultTable {
+  display: flex;
+  flex-direction: column;
+  min-width: 640px;
+}
+
+.vaultRow {
+  display: grid;
+  grid-template-columns: 40px minmax(140px, 1.4fr) minmax(100px, 1fr) minmax(80px, 0.8fr) minmax(120px, 1fr) 80px;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: 30px;
+  padding: 2px 12px;
+  border-top: 1px solid var(--border-content);
+  font-size: var(--fs-small);
+}
+
+.vaultRow.headRow {
+  border-top: 0;
+}
+
+.soon {
+  color: var(--warning);
+}
+
+/* Set… */
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 4px 16px 8px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  color: var(--fg-secondary);
+}
+
+.dialogText {
+  margin: 0;
+  color: var(--fg-secondary);
+}
+
+@container azure (max-width: 980px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

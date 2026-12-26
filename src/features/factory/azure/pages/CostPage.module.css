@@ -1,0 +1,263 @@
+/* Azure › Cost: the month in figures, its days as bars on one axis, and what costs the most. */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 12px 16px 16px;
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: var(--space-1-5);
+}
+
+/* The daily bars: one axis from 0, hairline grid, columns at most 24px wide with a 2px gap. */
+
+.chart {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: 220px 18px;
+  column-gap: var(--space-1-5);
+}
+
+.yAxis {
+  position: relative;
+  min-width: 40px;
+}
+
+.tick {
+  position: absolute;
+  right: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transform: translateY(50%);
+}
+
+.plot {
+  position: relative;
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.gridLine {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 0;
+  border-top: 1px solid var(--border);
+}
+
+.columns {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  column-gap: 2px;
+}
+
+.column {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small) var(--radius-small) 0 0;
+  background: none;
+}
+
+.column:hover {
+  background: var(--bg-toolbar-hover);
+}
+
+.column:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.bar {
+  display: block;
+  width: min(24px, 100%);
+  min-height: 1px;
+  border-radius: 4px 4px 0 0;
+  background: var(--accent);
+}
+
+/* Today: not over, so drawn in a texture of the same hue. */
+.partial {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--accent) 0 3px,
+    color-mix(in srgb, var(--accent) 35%, transparent) 3px 6px
+  );
+}
+
+.tip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  z-index: 3;
+  display: none;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  padding: 6px 10px;
+  border-radius: var(--radius-toolbar-button);
+  background: var(--bg-tooltip);
+  box-shadow: var(--shadow-tooltip);
+  color: var(--fg);
+  font-size: var(--fs-small);
+  text-align: left;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.tip > b {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+
+.tip > em {
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+  font-style: normal;
+}
+
+.tipStart {
+  left: 0;
+}
+
+.tipEnd {
+  right: 0;
+}
+
+.column:hover .tip,
+.column:focus-visible .tip {
+  display: flex;
+}
+
+/* A reference line: dashed, in the secondary ink, named with its number. */
+.average {
+  position: absolute;
+  right: 0;
+  left: 0;
+  z-index: 1;
+  height: 0;
+  border-top: 1.5px dashed var(--fg-secondary);
+  pointer-events: none;
+}
+
+.averageLabel {
+  position: absolute;
+  right: 0;
+  z-index: 2;
+  padding-left: 6px;
+  background: var(--bg-island);
+  color: var(--fg-secondary);
+  font-size: var(--fs-tiny);
+  pointer-events: none;
+  transform: translateY(-120%);
+}
+
+.xAxis {
+  display: grid;
+  grid-column: 2;
+  column-gap: 2px;
+  padding-top: 3px;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.tableBox {
+  max-height: 260px;
+  overflow: auto;
+}
+
+.tableNote {
+  color: var(--fg-muted);
+}
+
+/* By service and by resource */
+
+.lists {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.services {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.service {
+  display: grid;
+  grid-template-columns: minmax(80px, 160px) minmax(0, 1fr) auto 44px;
+  gap: var(--space-2);
+  align-items: center;
+  padding: 3px 0;
+  font-size: var(--fs-small);
+}
+
+.serviceName {
+  overflow: hidden;
+  color: var(--fg);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.serviceTrack {
+  display: block;
+  height: 10px;
+}
+
+.serviceTrack > i {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: 0 4px 4px 0;
+  background: var(--accent);
+}
+
+.serviceAmount {
+  color: var(--fg-strong);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.serviceShare {
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.resourceName {
+  overflow-wrap: anywhere;
+}
+
+@container azure (max-width: 820px) {
+  .lists {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (forced-colors: active) {
+  .bar,
+  .serviceTrack > i {
+    background: CanvasText;
+  }
+
+  .partial {
+    background: repeating-linear-gradient(135deg, CanvasText 0 3px, Canvas 3px 6px);
+  }
+}

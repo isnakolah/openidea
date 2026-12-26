@@ -19,7 +19,7 @@ import { isFirstWork } from "../task/firstWork/model";
 import { showFirstWork } from "../task/firstWork/open";
 import { openTask } from "../task/open";
 import { holdsNothing, isFixed, needYou, needYouText } from "./model";
-import { isPutOff, laterIn, putOff, showWait, useWaits, waitsOf, type Wait } from "./waits";
+import { isPutOff, laterIn, putOff, showWait, useOutsideWaits, useWaits, waitsOf, type Wait } from "./waits";
 import styles from "./dock.module.css";
 
 const NO_CARDS: readonly TaskCard[] = [];
@@ -43,7 +43,8 @@ export function Dock({ factory }: { factory: FactorySnapshot }) {
   const { open, later } = useWaits();
   const { projectId } = factory;
   useOutside(isFixed(factory) ? NO_CARDS : factory.cards, details);
-  const all = useMemo(() => waitsOf(factory, details, tx), [factory, details, tx]);
+  const outside = useOutsideWaits();
+  const all = useMemo(() => waitsOf(factory, details, tx, outside), [factory, details, tx, outside]);
   const off = laterIn(later, projectId);
   const waits = all.filter((w) => !isPutOff(w, off));
   const putAside = all.filter((w) => isPutOff(w, off));

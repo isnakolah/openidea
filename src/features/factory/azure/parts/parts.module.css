@@ -1,0 +1,332 @@
+/* The shared parts of the Azure view. */
+
+/* Sparkline: one recessive line, in a status colour only where a mark beside it says why. */
+
+.spark {
+  flex: none;
+  overflow: visible;
+  --spark: var(--fg-muted);
+}
+
+.spark-warning {
+  --spark: var(--warning);
+}
+
+.spark-danger {
+  --spark: var(--danger);
+}
+
+.sparkLine {
+  fill: none;
+  stroke: var(--spark);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sparkCursor {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+.sparkDot {
+  fill: var(--spark);
+  stroke: var(--bg-elev);
+  stroke-width: 1;
+}
+
+/* Kpi */
+
+.kpi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-popup);
+  background: var(--bg-elev);
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+}
+
+.kpiButton:hover {
+  background: color-mix(in srgb, var(--bg-elev) 88%, var(--fg-strong));
+}
+
+.kpiButton:focus-visible,
+.envButton:focus-visible,
+.link:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.kpiLabel,
+.kpiDetail {
+  overflow: hidden;
+  font-size: var(--fs-tiny);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.kpiLabel {
+  color: var(--fg-secondary);
+}
+
+.kpiDetail {
+  color: var(--fg-muted);
+}
+
+.kpiValue {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+
+.kpiNumber {
+  color: var(--fg-strong);
+  font-size: var(--fs-input-large);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Environments: the further along, the more contrast. */
+
+.envChip {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: var(--radius-small);
+  font-size: var(--fs-tiny);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 16px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.env-local {
+  color: var(--fg-secondary);
+  outline: 1px dashed var(--border-strong);
+  outline-offset: -1px;
+}
+
+.env-first {
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  color: var(--fg-strong);
+}
+
+.env-middle {
+  background: var(--bg-toolbar-pressed);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  color: var(--fg-strong);
+}
+
+.env-prod {
+  background: var(--fg-strong);
+  color: var(--bg-island);
+}
+
+.envSwitch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+}
+
+.envButton {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-toolbar-button);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--border-content);
+  color: var(--fg-secondary);
+  font: inherit;
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+
+.envButton:hover {
+  background: var(--bg-toolbar-hover);
+}
+
+.envButton[aria-pressed="true"] {
+  background: var(--bg-selected);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--fg-strong);
+}
+
+.envSummary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The Lead, inline */
+
+.lead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 10px 12px;
+  border-radius: var(--radius-popup);
+  background: var(--bg-elev);
+  box-shadow: inset 2px 0 0 var(--role-lead);
+}
+
+.leadHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+
+.leadName {
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+
+.leadAbout {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.leadText {
+  color: var(--fg);
+  line-height: 1.5;
+}
+
+.leadText code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+
+.leadActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+
+/* A link into another part of OpenIDEA */
+
+.link {
+  display: inline;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--link);
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.link:hover {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+
+/* Asks first */
+
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 4px 16px 8px;
+}
+
+.confirmText,
+.confirmProd {
+  margin: 0;
+  color: var(--fg-secondary);
+}
+
+.confirmProd {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: 6px 10px;
+  border-radius: var(--radius-control);
+  background: var(--bg-feedback-warning);
+  box-shadow: inset 0 0 0 1px var(--border-feedback-warning);
+  color: var(--fg);
+}
+
+.confirmProd > svg {
+  color: var(--warning);
+}
+
+.command {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding: 6px 4px 6px 10px;
+  border-radius: var(--radius-control);
+  background: var(--bg-input);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.commandText {
+  flex: 1;
+  min-width: 0;
+  padding-top: 2px;
+  color: var(--fg-strong);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  line-height: 18px;
+  overflow-wrap: anywhere;
+  user-select: text;
+  white-space: pre-wrap;
+}
+
+/* An approval that waits */
+
+.gate {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: 8px 10px;
+  border-radius: var(--radius-popup);
+  background: var(--bg-feedback-warning);
+  box-shadow: inset 0 0 0 1px var(--border-feedback-warning);
+}
+
+.gate > :first-child {
+  margin-top: 3px;
+}
+
+.gateBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.gateName {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+
+.gateMeta,
+.gateText {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  line-height: 1.4;
+}
+
+.gateActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+  margin-top: 2px;
+}

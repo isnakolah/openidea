@@ -1,3 +1,4 @@
+import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Decision, FactorySnapshot, TaskComment, TaskDetail } from "@/platform/ipc";
 import { comment, draftOf } from "../sample/comments";
@@ -6,7 +7,17 @@ import { draftedReview } from "../sample/review";
 import { card, decision, tableForTwo } from "../sample/table";
 import { detailOf } from "../sample/task-parts";
 import { setNow } from "../shared/format";
-import { isPutOff, laterIn, putOff, showWait, useWaits, waitsOf } from "./waits";
+import {
+  isPutOff,
+  laterIn,
+  provideWaits,
+  putOff,
+  showWait,
+  useOutsideWaits,
+  useWaits,
+  waitsOf,
+  type Wait,
+} from "./waits";
 
 const NO_DETAILS: ReadonlyMap<number, TaskDetail> = new Map();
 const asks = (id: string, task: number | null, time: string, over: Partial<Decision> = {}) =>
@@ -117,6 +128,50 @@ describe("what waits for the person", () => {
     const f = factory([asks("a", 52, "15:03")]);
     expect(keys({ ...f, external: "inspect" })).toEqual([]);
     expect(keys({ ...f, host: { ...f.host, connected: false } })).toEqual([]);
+  });
+});
+
+describe("what waits from outside the board", () => {
+  const outside = (key: string): Wait => ({
+    key,
+    task: null,
+    ref: null,
+    title: "Azure",
+    question: `Question ${key}`,
+    why: null,
+    blocking: false,
+    decision: null,
+    need: null,
+  });
+
+  it("comes after what blocks, once, and also where the board cannot be answered", () => {
+    const f = factory([asks("free", 53, "14:00", { blocks: [] }), asks("first", 52, "15:03")]);
+    const waits = waitsOf(f, NO_DETAILS, undefined, [outside("azure:1"), outside("first"), outside("azure:2")]);
+    expect(waits.map((w) => [w.key, w.blocking])).toEqual([
+      ["first", true],
+      ["azure:1", false],
+      ["azure:2", false],
+      ["free", false],
+    ]);
+    expect(
+      waitsOf({ ...f, external: "inspect" }, NO_DETAILS, undefined, [outside("azure:1")]).map((w) => w.key),
+    ).toEqual(["azure:1"]);
+  });
+
+  it("is what each source said last, until it says nothing", () => {
+    const { result } = renderHook(() => useOutsideWaits());
+    act(() => provideWaits("azure", [outside("a"), outside("b")]));
+    act(() => provideWaits("other", [outside("c")]));
+    expect(result.current.map((w) => w.key)).toEqual(["a", "b", "c"]);
+    const before = result.current;
+    act(() => provideWaits("azure", [outside("d")]));
+    expect(result.current.map((w) => w.key)).toEqual(["c", "d"]);
+    expect(result.current).not.toBe(before);
+    act(() => {
+      provideWaits("azure", []);
+      provideWaits("other", []);
+    });
+    expect(result.current).toEqual([]);
   });
 });
 

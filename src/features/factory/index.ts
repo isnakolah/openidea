@@ -7,6 +7,7 @@
 import { txTemplate } from "@/platform/i18n";
 import { isTauri } from "@/platform/ipc";
 import { provideNoticeWords } from "@/workbench/contributions";
+import { activateAzure } from "./azure/activate";
 import { activateBoard } from "./board/activate";
 import { activateBrowserView } from "./board/browserActivate";
 import { activateDesign } from "./design/activate";
@@ -51,6 +52,7 @@ export function activate(): () => void {
     activateSetup(),
     activateManage(),
     activateDesign(),
+    activateAzure(),
     activateFollow(),
     startWorkPlaces(),
     startRepositoryFolders(),

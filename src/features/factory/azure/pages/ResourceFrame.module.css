@@ -1,0 +1,212 @@
+/* The frame of a resource page of the Azure view: the way back, the head, cards and read states. */
+
+.topRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 30px;
+}
+
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+
+.here {
+  overflow: hidden;
+  color: var(--fg-secondary);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.grow {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+
+.headRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5) var(--space-3);
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  color: var(--fg-strong);
+  font-size: var(--fs-input-large);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mono {
+  overflow: hidden;
+  color: var(--fg-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  user-select: text;
+}
+
+.line {
+  min-width: 0;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+
+.meta b {
+  color: var(--fg-strong);
+  font-weight: 500;
+}
+
+/* A card: a line around a section, its own head and foot. */
+
+.card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-radius: var(--radius-popup-large);
+  background: var(--bg-elev);
+  box-shadow: inset 0 0 0 1px var(--border-content);
+}
+
+.cardHead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border-content);
+}
+
+.cardTitle {
+  margin: 0;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sub {
+  overflow: hidden;
+  min-width: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cardFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 8px 12px;
+  border-top: 1px solid var(--border-content);
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+}
+
+/* Reading, failed, nothing there */
+
+.state {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 10px 12px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+
+.failed {
+  flex-wrap: wrap;
+}
+
+.failedText {
+  flex: 1 1 240px;
+  min-width: 0;
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+
+.nothing {
+  color: var(--fg-muted);
+}
+
+.pill {
+  flex: none;
+  padding: 0 6px;
+  border-radius: var(--radius-small);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  color: var(--fg-secondary);
+  font-size: var(--fs-tiny);
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.pill-warning {
+  background: var(--bg-feedback-warning);
+  box-shadow: inset 0 0 0 1px var(--border-feedback-warning);
+  color: var(--fg);
+}
+
+.pill-quiet {
+  box-shadow: none;
+  background: var(--bg-toolbar-hover);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 7px var(--space-3);
+  margin: 0;
+  padding: 10px 12px 12px;
+  font-size: var(--fs-small);
+}
+
+.fact {
+  display: contents;
+}
+
+.fact dt {
+  color: var(--fg-muted);
+}
+
+.fact dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--fg);
+  overflow-wrap: anywhere;
+  user-select: text;
+}

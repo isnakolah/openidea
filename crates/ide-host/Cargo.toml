@@ -36,6 +36,7 @@ ide-lsp.workspace = true
 ide-vcs.workspace = true
 ide-svn.workspace = true
 ide-github.workspace = true
+ide-azure.workspace = true
 ide-azure-devops.workspace = true
 ide-jira.workspace = true
 ide-p4.workspace = true
