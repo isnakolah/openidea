@@ -1220,6 +1220,10 @@ fn apply_changes(
 fn child_env_changes(dir: Option<&Path>) -> Vec<(OsString, Option<OsString>)> {
     let mut changes = registry_env_changes();
     changes.extend(appimage_fixes());
+    if let Some(path) = LATE_PATH.read().unwrap_or_else(|e| e.into_inner()).clone() {
+        changes.retain(|(k, _)| !same_key(k, OsStr::new("PATH")));
+        changes.push(("PATH".into(), Some(path)));
+    }
     let overlay = env_overlay();
     changes.retain(|(k, _)| !overlay.iter().any(|(o, _)| same_key(o, k)));
     changes.extend(overlay.iter().cloned());
@@ -1467,6 +1471,14 @@ fn shell_env_for(dir: Option<&Path>) -> impl Iterator<Item = (OsString, OsString
         .cloned()
         .collect();
     lacking.into_iter()
+}
+
+static LATE_PATH: RwLock<Option<OsString>> = RwLock::new(None);
+
+/// The PATH children get when the login shell, read after startup, has folders this process's
+/// PATH (taken from the cache of the last launch) lacks. The overlay and the project still win.
+pub fn set_late_path(path: OsString) {
+    *LATE_PATH.write().unwrap_or_else(|e| e.into_inner()) = Some(path);
 }
 
 /// Variables every child process gets on top of this process's environment (`None`: removed)
