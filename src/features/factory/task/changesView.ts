@@ -10,12 +10,26 @@ interface ChangesViewState {
   /** Threads that are resolved or closed too. */
   resolved: boolean;
   coverage: boolean;
+  /** The files of each commit under their folders. */
+  byDirectory: boolean;
 }
 
-export const useChangesView = create<ChangesViewState>(() => ({ comments: true, resolved: false, coverage: false }));
+const BY_DIRECTORY = "openidea.factory.changes.byDirectory";
+
+export const useChangesView = create<ChangesViewState>(() => ({
+  comments: true,
+  resolved: false,
+  coverage: false,
+  byDirectory: globalThis.localStorage?.getItem(BY_DIRECTORY) === "1",
+}));
 
 export const toggleComments = () => useChangesView.setState((s) => ({ comments: !s.comments }));
 export const toggleCoverage = () => useChangesView.setState((s) => ({ coverage: !s.coverage }));
+export function toggleByDirectory() {
+  const byDirectory = !useChangesView.getState().byDirectory;
+  useChangesView.setState({ byDirectory });
+  globalThis.localStorage?.setItem(BY_DIRECTORY, byDirectory ? "1" : "0");
+}
 /** Threads show on their lines only while the comments do. */
 export const toggleResolved = () =>
   useChangesView.setState((s) => (s.resolved && s.comments ? { resolved: false } : { resolved: true, comments: true }));

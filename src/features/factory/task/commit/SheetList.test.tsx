@@ -19,7 +19,7 @@ import { ROOT } from "../../sample/task-files";
 import { useFactory } from "../../store";
 import { activateChanges } from "../activateChanges";
 import { ChangesPage } from "../ChangesPage";
-import { forgetPlaces, type ChangesAt } from "../changesView";
+import { forgetPlaces, useChangesView, type ChangesAt } from "../changesView";
 import { forgetLeaving } from "./moves";
 import { API_TEST, ENV, left, MAPPER, secretAt, SETTINGS, sheetOf } from "./__tests__/testSheet";
 
@@ -257,7 +257,34 @@ describe("the files of a hand-over", () => {
     show(sheetOf({ state: "sorting", sorting: [left(MAPPER).file, left(ENV).file], commits: [], left: [] }));
     expect(heads()).toEqual(["Sorting"]);
     expect(within(list()).getAllByRole("img", { name: "Not sorted yet" })).toHaveLength(2);
-    expect(within(list()).getAllByRole("button")).toHaveLength(2);
+    const rows = within(list())
+      .getAllByRole("button")
+      .filter((b) => b.hasAttribute("data-row"));
+    expect(rows).toHaveLength(2);
+    expect(within(list()).getAllByRole("button")).toHaveLength(3);
+    expect(within(list()).getByRole("button", { name: "Group by Directory" })).toBeInTheDocument();
+  });
+
+  it("stand under their folders with Group by Directory, and the keys follow that order", () => {
+    try {
+      show();
+      const commit = () =>
+        within(list()).getByRole("group", { name: "ORD-733 Refuse orders once the shop has closed" });
+      expect(within(list()).queryByRole("group")).toBeNull();
+
+      fireEvent.click(within(list()).getByRole("button", { name: "Group by Directory" }));
+
+      const folders = within(commit())
+        .getAllByRole("list")
+        .map((l) => l.getAttribute("aria-label"));
+      expect(folders).toEqual(["src/Orders", "tests/Orders"]);
+      focusOn("OrderService.cs");
+      press("ArrowDown");
+      expect(shown()).toContain("OrderServiceShould.cs");
+    } finally {
+      useChangesView.setState({ byDirectory: false });
+      localStorage.removeItem("openidea.factory.changes.byDirectory");
+    }
   });
 
   it("have only commits when nothing was left out", () => {

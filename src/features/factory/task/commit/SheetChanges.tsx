@@ -24,7 +24,7 @@ import { withNames } from "../../shared/names";
 import { useFactory } from "../../store";
 import { CHANGES_CONTEXT, type ChangesContext } from "../changesDiff";
 import { fileNamed } from "../changesThreads";
-import type { ChangesPlace } from "../changesView";
+import { useChangesView, type ChangesPlace } from "../changesView";
 import { parsePatch, type PatchFile } from "../patch";
 import { PatchView } from "../PatchView";
 import { currentCandidate } from "../places";
@@ -156,7 +156,8 @@ export function SheetChanges({ detail, sheet: newest, place, go, options }: Shee
   const leaving = leavingOf(newest, moves.useLeavingOf(task));
   const sheetNow = withoutLeaving(newest, leaving);
   const sheet = useSame(sheetNow, JSON.stringify(sheetNow));
-  const rows = useMemo(() => rowsOf(sheet), [sheet]);
+  const byDirectory = useChangesView((s) => s.byDirectory);
+  const rows = useMemo(() => rowsOf(sheet, byDirectory), [sheet, byDirectory]);
 
   const names = useMemo(() => rows.map((r) => r.path), [rows]);
   const named = place.path ? fileNamed(place.path, names) : null;
@@ -247,6 +248,7 @@ export function SheetChanges({ detail, sheet: newest, place, go, options }: Shee
         <SheetList
           sheet={sheet}
           rows={rows}
+          byDirectory={byDirectory}
           current={index}
           onShow={(to) => {
             if (to !== index) step();

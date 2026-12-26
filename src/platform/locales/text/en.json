@@ -17255,6 +17255,8 @@
   "Read Azure Again": "Read Azure Again",
   "Azure was not read yet": "Azure was not read yet",
   "PostgreSQL": "PostgreSQL",
+  "Lists the files of each commit under their folders.": "Lists the files of each commit under their folders.",
+  "Top folder": "Top folder",
   "1 day so far": "1 day so far",
   "1 replica": "1 replica",
   "5xx share": "5xx share",

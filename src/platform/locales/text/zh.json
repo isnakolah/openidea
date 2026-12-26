@@ -23849,6 +23849,8 @@
   "Read Azure Again": "重新读取 Azure",
   "Azure was not read yet": "尚未读取 Azure",
   "PostgreSQL": "PostgreSQL",
+  "Lists the files of each commit under their folders.": "将每个提交的文件按所在目录列出。",
+  "Top folder": "顶层目录",
   "1 day so far": "已过 1 天",
   "1 replica": "1 个副本",
   "5xx share": "5xx 占比",

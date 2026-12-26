@@ -46,7 +46,31 @@ function groupOf(file: LeftFile, sheet: CommitSheet, asked: LeftFile | null): Gr
 }
 
 /** Every file in the order in which it is listed, stepped through and counted. */
-export function rowsOf(sheet: CommitSheet): SheetRow[] {
+/** The folder of a path, `""` at the top. */
+export const folderOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf("/")));
+
+/** Each list's rows by folder, then by name; the lists stay in their order. */
+function byFolder(rows: SheetRow[]): SheetRow[] {
+  const out: SheetRow[] = [];
+  for (let at = 0; at < rows.length;) {
+    const { group, commit } = rows[at]!;
+    let end = at;
+    while (end < rows.length && rows[end]!.group === group && rows[end]!.commit === commit) end++;
+    const list = rows.slice(at, end);
+    list.sort((a, b) => folderOf(a.path).localeCompare(folderOf(b.path)) || a.name.localeCompare(b.name));
+    out.push(...list);
+    at = end;
+  }
+  return out;
+}
+
+/** `byDirectory`: each list in the order Group by Directory shows it. */
+export function rowsOf(sheet: CommitSheet, byDirectory = false): SheetRow[] {
+  const rows = listedRows(sheet);
+  return byDirectory ? byFolder(rows) : rows;
+}
+
+function listedRows(sheet: CommitSheet): SheetRow[] {
   if (sheet.state === "sorting") return sheet.sorting.map((f) => rowOf(f, "sorting"));
   const asked = askedFile(sheet);
   const left = sheet.left.flatMap((f): SheetRow[] => {
