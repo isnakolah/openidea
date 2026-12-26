@@ -218,6 +218,8 @@ impl Shop {
 
     /// A host as it is after its process started, with the project open.
     async fn host(&self) -> Arc<Host> {
+        // The test agent's variables are secrets: they stay in memory, out of the person's keychain.
+        ide_ssh::secrets::testing::use_memory_store();
         let host = Host::new(common::host_config(&self.base)).shared();
         host.automations.boot.set_override_dir(Some(self.base.join("boot-services")));
         host.automations.boot.set_executable_override(Some(self.base.join("fake-openidea-bin")));

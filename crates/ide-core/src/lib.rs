@@ -4,6 +4,8 @@
 //! feature crates depend on `ide-core` and never on each other's internals.
 //! All IPC-facing types derive `specta::Type`, which generates `src/bindings.ts`.
 
+#[cfg(target_os = "macos")]
+pub mod apple_keychain;
 pub mod build_jobs;
 pub mod canonical;
 pub mod cli_process;
