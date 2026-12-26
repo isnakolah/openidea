@@ -17,6 +17,7 @@ import type { FactorySnapshot, TaskCard } from "@/platform/ipc";
 import { Button, IconButton, showContextMenu, startPointerDrag } from "@/ui";
 import { AgentsBarProvider } from "@/workbench/AgentsBar";
 import { usePaneShown } from "@/workbench/contributions";
+import { LiveBand } from "../azure/LiveBand";
 import { writeToLead } from "../place/Conversation";
 import { SetupPage, StartedStrip } from "../setup/page/SetupPage";
 import { useNow } from "../shared/format";
@@ -581,6 +582,7 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
           />
         )}
       </Lanes>
+      <LiveBand factory={factory} />
       <span className={styles.said} role="status">
         {said}
       </span>

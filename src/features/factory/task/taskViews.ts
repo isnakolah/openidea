@@ -5,7 +5,7 @@ import { t, tx } from "@/platform/i18n";
 import type { FactorySnapshot, TaskDetail } from "@/platform/ipc";
 import { showTab } from "./open";
 
-export type TaskSubView = "changes" | "checks" | "flows" | "usage";
+export type TaskSubView = "changes" | "checks" | "flows" | "delivery" | "usage";
 
 export interface TaskSubViewEntry {
   id: TaskSubView;
@@ -28,12 +28,13 @@ export interface TaskSubViewAt {
   grant?: string;
 }
 
-const ORDER: readonly TaskSubView[] = ["changes", "checks", "flows", "usage"];
+const ORDER: readonly TaskSubView[] = ["changes", "checks", "flows", "delivery", "usage"];
 
 const TITLES: Record<TaskSubView, string> = {
   changes: "Changes",
   checks: "Checks",
   flows: "Flows",
+  delivery: "Delivery",
   usage: "Usage",
 };
 

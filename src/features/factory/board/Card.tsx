@@ -15,6 +15,7 @@ import type {
 import { openExternalUrl } from "@/platform/openUrl";
 import { Button, Icon, IconButton, RepositoryName, tooltipAttrs, type IconName } from "@/ui";
 import { CountText, mo } from "@/ui/motion";
+import { AzureChip } from "../azure/AzureChip";
 import { isFollowable } from "../follow/rows";
 import { age, clockOrDay, duration, when } from "../shared/format";
 import { FollowButton } from "../shared/FollowButton";
@@ -442,6 +443,7 @@ function Refs({
           </span>
         )
       )}
+      <AzureChip card={card} className={clsx(styles.chip, styles.az)} />
       {comments && (
         <button
           type="button"

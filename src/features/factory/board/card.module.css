@@ -95,6 +95,17 @@ button.chip:hover:enabled {
   text-decoration: underline;
 }
 
+/* Where the merged change runs in Azure; pressed while the band under the board shows it. */
+.az:hover {
+  color: var(--fg);
+}
+
+.az[aria-pressed="true"] {
+  background: var(--bg-selected);
+  box-shadow: 0 0 0 2px var(--bg-selected);
+  color: var(--fg-strong);
+}
+
 .link {
   flex: 0 1 auto;
   min-width: 0;

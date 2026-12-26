@@ -32,13 +32,17 @@ function placesOn(cards: readonly TaskCard[]): (w: Wait) => number {
   return ({ task }) => (task === null ? -1 : (at.get(task) ?? cards.length));
 }
 
-/** Everything that waits, also what was put off: blocking first, each group in the board's order. `tx` as for `needsOf`. */
+/**
+ * Everything that waits, also what was put off: blocking first, each group in the board's order. `tx` as for
+ * `needsOf`. `outside` is what other parts of the factory add (`provideWaits`); it is about the whole project.
+ */
 export function waitsOf(
   factory: FactorySnapshot,
   details: ReadonlyMap<number, TaskDetail>,
   tx: typeof txNow = txNow,
+  outside: readonly Wait[] = [],
 ): Wait[] {
-  if (isFixed(factory)) return [];
+  if (isFixed(factory)) return [...outside];
   const cards = [...factory.cards, ...factory.setAside];
   const waiting = waitingDecisions(factory);
   const asked = new Set(waiting.map((d) => d.id));
@@ -99,9 +103,29 @@ export function waitsOf(
       });
     }
   }
+  out.push(...outside.filter((w) => !out.some((o) => o.key === w.key)));
   const place = placesOn(factory.cards);
   return out.sort((a, b) => Number(b.blocking) - Number(a.blocking) || place(a) - place(b));
 }
+
+/** What waits from outside the factory's own record, by who said it: Azure's approvals, alerts and access. */
+const useOutside = create<{ bySource: Readonly<Record<string, readonly Wait[]>> }>(() => ({ bySource: {} }));
+
+let flat: { of: Readonly<Record<string, readonly Wait[]>>; waits: readonly Wait[] } | null = null;
+const flatOf = (bySource: Readonly<Record<string, readonly Wait[]>>): readonly Wait[] => {
+  if (flat?.of !== bySource) flat = { of: bySource, waits: Object.values(bySource).flat() };
+  return flat.waits;
+};
+
+/** What waits from `source` now, in place of what it said before; nothing takes its waits away. */
+export function provideWaits(source: string, waits: readonly Wait[]): void {
+  useOutside.setState((s) => {
+    const others = Object.fromEntries(Object.entries(s.bySource).filter(([from]) => from !== source));
+    return { bySource: waits.length ? { ...others, [source]: waits } : others };
+  });
+}
+
+export const useOutsideWaits = (): readonly Wait[] => useOutside((s) => flatOf(s.bySource));
 
 /** What was put off is shown again only when it blocks by now. */
 export const isPutOff = (wait: Wait, later: ReadonlySet<string>) => !wait.blocking && later.has(wait.key);
