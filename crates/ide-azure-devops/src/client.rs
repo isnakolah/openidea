@@ -95,6 +95,18 @@ impl AdoClient {
         Ok((decode(&response.body)?, source))
     }
 
+    /// GETs the body as it comes, for an answer that may not be JSON (a build log).
+    pub async fn get_text(
+        &self,
+        segments: &[&str],
+        query: &[(&str, String)],
+        cancel: &CancellationToken,
+    ) -> IdeResult<String> {
+        let url = self.url(segments, query)?;
+        let (response, _) = self.send(Method::GET, url, None, cancel).await?;
+        Ok(response.body)
+    }
+
     /// [`AdoClient::get`] of a resource that needs another `api-version`.
     pub async fn get_version<T: DeserializeOwned>(
         &self,

@@ -1,5 +1,5 @@
 //! Azure DevOps pull requests (`ide-azure-devops`, through the REST API) for the project of
-//! the window.
+//! the window, and the pipeline runs and approvals of an organization's project.
 //!
 //! Runs on the project host, so a remote window uses the remote host's `az` sign-in and
 //! saved PATs.
@@ -8,9 +8,9 @@ use super::{Channel, blocking};
 use crate::Host;
 use crate::Project;
 use ide_azure_devops::{
-    AdoAuthStatus, AdoAvailability, AdoClient, AdoComment, AdoIdentity, AdoIteration, AdoNewPr, AdoNewThread,
-    AdoPrChange, AdoPrChecks, AdoPrDetails, AdoPrQuery, AdoPrSummary, AdoRemote, AdoRepoRef, AdoThread,
-    AdoThreadStatus, AdoWorkItem, Auth, api, auth, git, parse_remote,
+    AdoApproval, AdoAuthStatus, AdoAvailability, AdoClient, AdoComment, AdoIdentity, AdoIteration, AdoNewPr,
+    AdoNewThread, AdoPrChange, AdoPrChecks, AdoPrDetails, AdoPrQuery, AdoPrSummary, AdoRemote, AdoRepoRef, AdoRun,
+    AdoThread, AdoThreadStatus, AdoTimelineRecord, AdoWorkItem, Auth, api, auth, git, parse_remote, pipelines,
 };
 use ide_command::command;
 use ide_core::{CancellationToken, IdeError, IdeResult, RequestId};
@@ -327,6 +327,61 @@ pub(crate) async fn pr_virtual_document(
     })
 }
 
+/// A client of `org` with the host's credentials, for a project of it.
+fn org_client(host: &Host, org: &str, project: &str) -> IdeResult<AdoClient> {
+    if org.trim().is_empty() || project.trim().is_empty() {
+        return Err(IdeError::invalid("Name the Azure DevOps organization and project"));
+    }
+    Ok(AdoClient::new(org.trim(), auth(host)))
+}
+
+/// The newest pipeline runs of `project`, the latest queued first; only those of `branch` and of
+/// pipeline `definition` when given.
+#[command(trust = trusted)]
+pub async fn ado_runs(
+    host: &Host,
+    org: String,
+    project: String,
+    top: u32,
+    branch: Option<String>,
+    definition: Option<u32>,
+) -> IdeResult<Vec<AdoRun>> {
+    let client = org_client(host, &org, &project)?;
+    pipelines::runs(&client, project.trim(), top, branch.as_deref(), definition, &CancellationToken::new()).await
+}
+
+/// The stages, jobs, tasks and checkpoints of a run.
+#[command(trust = trusted)]
+pub async fn ado_run_timeline(
+    host: &Host,
+    org: String,
+    project: String,
+    run_id: u32,
+) -> IdeResult<Vec<AdoTimelineRecord>> {
+    let client = org_client(host, &org, &project)?;
+    pipelines::timeline(&client, project.trim(), run_id, &CancellationToken::new()).await
+}
+
+/// The last 20,000 lines of one log of a run.
+#[command(trust = trusted)]
+pub async fn ado_run_log(
+    host: &Host,
+    org: String,
+    project: String,
+    run_id: u32,
+    log_id: u32,
+) -> IdeResult<Vec<String>> {
+    let client = org_client(host, &org, &project)?;
+    pipelines::run_log(&client, project.trim(), run_id, log_id, &CancellationToken::new()).await
+}
+
+/// The approvals in `project` that wait for somebody, with the stage each holds.
+#[command(trust = trusted)]
+pub async fn ado_approvals(host: &Host, org: String, project: String) -> IdeResult<Vec<AdoApproval>> {
+    let client = org_client(host, &org, &project)?;
+    pipelines::approvals(&client, project.trim(), &CancellationToken::new()).await
+}
+
 // Writes: the UI calls these only from a button the user pressed. They are not agent tools.
 
 #[command(trust = trusted)]
@@ -490,6 +545,7 @@ pub async fn ado_clear_pat(host: &Host, org: String) -> IdeResult<()> {
 
 ide_command::domain!(
     azure_devops:
+    ado_approvals,
     ado_auth_status,
     ado_clear_pat,
     ado_connect,
@@ -506,6 +562,9 @@ ide_command::domain!(
     ado_pr_threads,
     ado_pr_vote,
     ado_pr_work_items,
+    ado_run_log,
+    ado_run_timeline,
+    ado_runs,
     ado_set_pat,
     ado_thread_create,
     ado_thread_reply,
@@ -538,6 +597,10 @@ mod tests {
             "ado_pr_vote",
             "ado_pr_create",
             "ado_pr_checkout",
+            "ado_runs",
+            "ado_run_timeline",
+            "ado_run_log",
+            "ado_approvals",
         ] {
             assert_eq!(dispatcher.trust(name), Some(TrustClass::Trusted), "{name}");
         }

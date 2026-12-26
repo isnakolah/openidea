@@ -31,6 +31,8 @@ export const commands = {
 	accountSignOut: () => typedError<null, IdeError>(__TAURI_INVOKE("account_sign_out")),
 	/**  Snapshot of running host-level background tasks for newly opened windows. */
 	activeTasks: () => __TAURI_INVOKE<ActiveTask[]>("active_tasks"),
+	/**  The approvals in `project` that wait for somebody, with the stage each holds. */
+	adoApprovals: (org: string, project: string) => typedError<AdoApproval[], IdeError>(__TAURI_INVOKE("ado_approvals", { org, project })),
 	/**
 	 *  Which credentials `org` has: `AZURE_DEVOPS_EXT_PAT`, the `az devops login` PAT, a saved PAT,
 	 *  an `az` sign-in.
@@ -79,6 +81,15 @@ export const commands = {
 	adoPrVote: (repo: string | null, id: number, vote: number) => typedError<null, IdeError>(__TAURI_INVOKE("ado_pr_vote", { repo, id, vote })),
 	/**  The work items linked to the pull request. */
 	adoPrWorkItems: (repo: string | null, id: number) => typedError<AdoWorkItem[], IdeError>(__TAURI_INVOKE("ado_pr_work_items", { repo, id })),
+	/**  The last 20,000 lines of one log of a run. */
+	adoRunLog: (org: string, project: string, runId: number, logId: number) => typedError<string[], IdeError>(__TAURI_INVOKE("ado_run_log", { org, project, runId, logId })),
+	/**  The stages, jobs, tasks and checkpoints of a run. */
+	adoRunTimeline: (org: string, project: string, runId: number) => typedError<AdoTimelineRecord[], IdeError>(__TAURI_INVOKE("ado_run_timeline", { org, project, runId })),
+	/**
+	 *  The newest pipeline runs of `project`, the latest queued first; only those of `branch` and of
+	 *  pipeline `definition` when given.
+	 */
+	adoRuns: (org: string, project: string, top: number, branch: string | null, definition: number | null) => typedError<AdoRun[], IdeError>(__TAURI_INVOKE("ado_runs", { org, project, top, branch, definition })),
 	/**  Checks `pat` against `org` (who it signs in as) and saves it in the OS credential store. */
 	adoSetPat: (org: string, pat: string) => typedError<AdoIdentity, IdeError>(__TAURI_INVOKE("ado_set_pat", { org, pat })),
 	adoThreadCreate: (repo: string | null, id: number, thread: AdoNewThread) => typedError<AdoThread, IdeError>(__TAURI_INVOKE("ado_thread_create", { repo, id, thread })),
@@ -5221,6 +5232,22 @@ export type ActiveTheme = {
 	theme: ThemeDef,
 };
 
+/**  An approval a run waits for. */
+export type AdoApproval = {
+	id: string,
+	/**  `pending`, as Azure DevOps names it. */
+	status: string,
+	pipelineName: string | null,
+	runId: number | null,
+	/**  The stage that waits, read from the run's timeline. */
+	stageName: string | null,
+	createdOn: string,
+	instructions: string | null,
+	minRequiredApprovers: number,
+	/**  Display names of the people and groups it asks. */
+	approvers: string[],
+};
+
 /**  Where the credential of a request came from. */
 export type AdoAuthSource = 
 /**  `AZURE_DEVOPS_EXT_PAT`. */
@@ -5419,6 +5446,11 @@ export type AdoPrSummary = {
 	webUrl: string,
 };
 
+/**  What a record of a run's timeline is; every `Checkpoint.*` (an approval, a check) is a checkpoint. */
+export type AdoRecordKind = "stage" | "phase" | "job" | "task" | "checkpoint" | "other";
+
+export type AdoRecordState = "pending" | "inProgress" | "completed";
+
 /**  An Azure DevOps remote of a project repository. */
 export type AdoRemote = {
 	/**  Root of the project's git repository the remote belongs to. */
@@ -5448,6 +5480,36 @@ export type AdoReviewer = {
 	/**  A group (a team) rather than a person. */
 	isContainer: boolean,
 };
+
+/**  A run of a pipeline (a build). */
+export type AdoRun = {
+	id: number,
+	/**  `20261224.3` */
+	number: string,
+	definitionId: number,
+	definitionName: string,
+	status: AdoRunStatus,
+	/**  `None` until it ends. */
+	result: AdoRunResult | null,
+	/**  Without `refs/heads/`; other refs (`refs/pull/7/merge`) as they are. */
+	sourceBranch: string,
+	/**  The commit it ran on. */
+	sourceVersion: string,
+	/**  The pull request it validates. */
+	prId: number | null,
+	/**  `manual`, `individualCI`, `pullRequest`, `schedule`… */
+	reason: string,
+	queuedAt: string,
+	startedAt: string | null,
+	finishedAt: string | null,
+	/**  Display name. */
+	requestedFor: string,
+};
+
+/**  How a run, or a part of it, ended. */
+export type AdoRunResult = "succeeded" | "partiallySucceeded" | "failed" | "canceled" | "none";
+
+export type AdoRunStatus = "notStarted" | "inProgress" | "completed" | "cancelling" | "postponed" | "none";
 
 /**  A status another service posted on the pull request (a quality gate, a scan). */
 export type AdoStatusCheck = {
@@ -5489,6 +5551,29 @@ export type AdoThreadAnchor = {
 };
 
 export type AdoThreadStatus = "active" | "fixed" | "wontFix" | "closed" | "byDesign" | "pending" | "unknown";
+
+/**  A stage, job, task or checkpoint of a run. */
+export type AdoTimelineRecord = {
+	id: string,
+	parentId: string | null,
+	kind: AdoRecordKind,
+	name: string,
+	/**  The stage's or job's name in the YAML (`Build`, `Build.Test`). */
+	identifier: string | null,
+	state: AdoRecordState,
+	/**  `None` until it ends; `none` when it was skipped. */
+	result: AdoRunResult | null,
+	startedAt: string | null,
+	finishedAt: string | null,
+	/**  The log `ado_run_log` reads. */
+	logId: number | null,
+	/**  Its place among the records with the same parent. */
+	order: number | null,
+	errorCount: number,
+	warningCount: number,
+	/**  The messages of its errors and warnings. */
+	issues: string[],
+};
 
 /**  A work item linked to a pull request. */
 export type AdoWorkItem = {

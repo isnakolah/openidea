@@ -431,6 +431,118 @@ pub struct AdoCodeHit {
     pub path: String,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum AdoRunStatus {
+    NotStarted,
+    InProgress,
+    Completed,
+    Cancelling,
+    Postponed,
+    None,
+}
+
+/// How a run, or a part of it, ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum AdoRunResult {
+    Succeeded,
+    PartiallySucceeded,
+    Failed,
+    Canceled,
+    None,
+}
+
+/// A run of a pipeline (a build).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AdoRun {
+    pub id: u32,
+    /// `20261224.3`
+    pub number: String,
+    pub definition_id: u32,
+    pub definition_name: String,
+    pub status: AdoRunStatus,
+    /// `None` until it ends.
+    pub result: Option<AdoRunResult>,
+    /// Without `refs/heads/`; other refs (`refs/pull/7/merge`) as they are.
+    pub source_branch: String,
+    /// The commit it ran on.
+    pub source_version: String,
+    /// The pull request it validates.
+    pub pr_id: Option<u32>,
+    /// `manual`, `individualCI`, `pullRequest`, `schedule`…
+    pub reason: String,
+    pub queued_at: String,
+    pub started_at: Option<String>,
+    pub finished_at: Option<String>,
+    /// Display name.
+    pub requested_for: String,
+}
+
+/// What a record of a run's timeline is; every `Checkpoint.*` (an approval, a check) is a checkpoint.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum AdoRecordKind {
+    Stage,
+    Phase,
+    Job,
+    Task,
+    Checkpoint,
+    Other,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum AdoRecordState {
+    Pending,
+    InProgress,
+    Completed,
+}
+
+/// A stage, job, task or checkpoint of a run.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AdoTimelineRecord {
+    pub id: String,
+    pub parent_id: Option<String>,
+    pub kind: AdoRecordKind,
+    pub name: String,
+    /// The stage's or job's name in the YAML (`Build`, `Build.Test`).
+    pub identifier: Option<String>,
+    pub state: AdoRecordState,
+    /// `None` until it ends; `none` when it was skipped.
+    pub result: Option<AdoRunResult>,
+    pub started_at: Option<String>,
+    pub finished_at: Option<String>,
+    /// The log `ado_run_log` reads.
+    pub log_id: Option<u32>,
+    /// Its place among the records with the same parent.
+    pub order: Option<i64>,
+    pub error_count: u32,
+    pub warning_count: u32,
+    /// The messages of its errors and warnings.
+    pub issues: Vec<String>,
+}
+
+/// An approval a run waits for.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AdoApproval {
+    pub id: String,
+    /// `pending`, as Azure DevOps names it.
+    pub status: String,
+    pub pipeline_name: Option<String>,
+    pub run_id: Option<u32>,
+    /// The stage that waits, read from the run's timeline.
+    pub stage_name: Option<String>,
+    pub created_on: String,
+    pub instructions: Option<String>,
+    pub min_required_approvers: u32,
+    /// Display names of the people and groups it asks.
+    pub approvers: Vec<String>,
+}
+
 /// Azure DevOps' JSON.
 pub mod wire {
     use serde::Deserialize;
@@ -759,6 +871,105 @@ pub mod wire {
         pub change_entries: Vec<ChangeEntry>,
         pub next_skip: Option<u32>,
         pub next_top: Option<u32>,
+    }
+
+    #[derive(Deserialize, Default)]
+    #[serde(rename_all = "camelCase", default)]
+    pub struct DefinitionRef {
+        pub id: u32,
+        pub name: String,
+    }
+
+    /// A build as `_apis/build/builds` lists it.
+    #[derive(Deserialize, Default)]
+    #[serde(rename_all = "camelCase", default)]
+    pub struct Build {
+        pub id: u32,
+        pub build_number: String,
+        pub definition: Option<DefinitionRef>,
+        pub status: String,
+        pub result: Option<String>,
+        pub source_branch: String,
+        pub source_version: String,
+        pub reason: String,
+        pub queue_time: Option<String>,
+        pub start_time: Option<String>,
+        pub finish_time: Option<String>,
+        pub requested_for: Option<IdentityRef>,
+        /// `pr.number` and the like, as text.
+        pub trigger_info: serde_json::Value,
+    }
+
+    /// `builds/{id}/timeline`.
+    #[derive(Deserialize, Default)]
+    #[serde(rename_all = "camelCase", default)]
+    pub struct Timeline {
+        pub records: Option<Vec<TimelineRecord>>,
+    }
+
+    #[derive(Deserialize, Default)]
+    #[serde(rename_all = "camelCase", default)]
+    pub struct LogRef {
+        pub id: u32,
+    }
+
+    #[derive(Deserialize, Default)]
+    #[serde(rename_all = "camelCase", default)]
+    pub struct Issue {
+        pub message: Option<String>,
+    }
+
+    #[derive(Deserialize, Default)]
+    #[serde(rename_all = "camelCase", default)]
+    pub struct TimelineRecord {
+        pub id: String,
+        pub parent_id: Option<String>,
+        #[serde(rename = "type")]
+        pub kind: String,
+        pub name: Option<String>,
+        pub identifier: Option<String>,
+        pub state: Option<String>,
+        pub result: Option<String>,
+        pub start_time: Option<String>,
+        pub finish_time: Option<String>,
+        pub log: Option<LogRef>,
+        pub order: Option<i64>,
+        pub error_count: Option<u32>,
+        pub warning_count: Option<u32>,
+        pub issues: Option<Vec<Issue>>,
+    }
+
+    /// The run an approval holds: `owner.id` is the build's id.
+    #[derive(Deserialize, Default)]
+    #[serde(rename_all = "camelCase", default)]
+    pub struct ApprovalPipeline {
+        pub name: Option<String>,
+        pub owner: Option<ApprovalOwner>,
+    }
+
+    #[derive(Deserialize, Default)]
+    #[serde(rename_all = "camelCase", default)]
+    pub struct ApprovalOwner {
+        pub id: serde_json::Value,
+    }
+
+    #[derive(Deserialize, Default)]
+    #[serde(rename_all = "camelCase", default)]
+    pub struct ApprovalStep {
+        pub assigned_approver: Option<IdentityRef>,
+    }
+
+    /// `_apis/pipelines/approvals?$expand=steps`.
+    #[derive(Deserialize, Default)]
+    #[serde(rename_all = "camelCase", default)]
+    pub struct Approval {
+        pub id: String,
+        pub status: Option<String>,
+        pub created_on: Option<String>,
+        pub instructions: Option<String>,
+        pub min_required_approvers: Option<u32>,
+        pub pipeline: Option<ApprovalPipeline>,
+        pub steps: Option<Vec<ApprovalStep>>,
     }
 }
 
