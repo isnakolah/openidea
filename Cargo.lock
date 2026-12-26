@@ -4579,6 +4579,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "ide-azure"
+version = "0.1.63"
+dependencies = [
+ "futures",
+ "ide-azure-devops",
+ "ide-core",
+ "ide-http",
+ "jiff",
+ "parking_lot 0.12.5",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "specta",
+ "tempfile",
+ "tokio",
+ "toml 0.9.12+spec-1.1.0",
+ "tracing",
+]
+
+[[package]]
 name = "ide-azure-devops"
 version = "0.1.63"
 dependencies = [
@@ -4949,6 +4969,7 @@ dependencies = [
  "ide-analysis",
  "ide-android",
  "ide-android-preview",
+ "ide-azure",
  "ide-azure-devops",
  "ide-build",
  "ide-command",

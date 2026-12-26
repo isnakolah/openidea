@@ -28,6 +28,7 @@ ide-dap = { path = "crates/ide-dap" }
 ide-vcs = { path = "crates/ide-vcs" }
 ide-svn = { path = "crates/ide-svn" }
 ide-github = { path = "crates/ide-github" }
+ide-azure = { path = "crates/ide-azure" }
 ide-azure-devops = { path = "crates/ide-azure-devops" }
 ide-jira = { path = "crates/ide-jira" }
 ide-p4 = { path = "crates/ide-p4" }
