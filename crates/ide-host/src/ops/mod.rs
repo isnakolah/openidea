@@ -7,6 +7,7 @@ pub mod analysis;
 pub mod android_preview;
 pub mod android_resources;
 pub mod assembly;
+pub mod azure;
 pub mod azure_devops;
 pub mod bdd;
 pub mod build;
@@ -106,6 +107,7 @@ ide_command::domains!(
     analysis: crate::ops::analysis,
     android_preview: crate::ops::android_preview,
     assembly: crate::ops::assembly,
+    azure: crate::ops::azure,
     azure_devops: crate::ops::azure_devops,
     bdd: crate::ops::bdd,
     build: crate::ops::build,
