@@ -57,6 +57,21 @@ and metrics; `DESIGN.md` and `PRODUCT.md` describe the design system and who the
 - For GUI verification, prefer Tauri MCP; use Computer Use only when Tauri MCP is
   unavailable or cannot cover the required checks.
 
+## Nothing private leaves the machine
+
+This fork is public. Never commit, push, or send to an outside service (GitHub issues or PRs,
+web search, web pages, pastebins, other public tools) anything that identifies an employer or
+a client: ticket keys, project, organisation or host names, work email addresses, colleagues'
+names, or real ids from cloud and DevOps tenants.
+
+- Use made-up samples: `ORD-123`, `Acme`, `Contoso`, `Orders`, `example.com`, people like
+  Noor Bakr or Ida Holm, and fake GUIDs (`a0000000-0000-4000-8000-000000000001`).
+- Fixtures and logs copied from live services are the usual leak: rename their ids and names
+  before saving them.
+- A local leak guard enforces this on commit, commit message and push, and for Claude Code
+  tool calls. Never bypass it (`--no-verify`, `core.hooksPath`, editing its files). When it
+  blocks something, change the text; if it is a false positive, ask the user.
+
 ## UX changes
 
 A change to what users see or how they interact must look and behave like the rest of the IDE.
