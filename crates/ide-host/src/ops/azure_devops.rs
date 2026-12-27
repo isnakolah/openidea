@@ -328,7 +328,7 @@ pub(crate) async fn pr_virtual_document(
 }
 
 /// A client of `org` with the host's credentials, for a project of it.
-fn org_client(host: &Host, org: &str, project: &str) -> IdeResult<AdoClient> {
+pub(crate) fn org_client(host: &Host, org: &str, project: &str) -> IdeResult<AdoClient> {
     if org.trim().is_empty() || project.trim().is_empty() {
         return Err(IdeError::invalid("Name the Azure DevOps organization and project"));
     }

@@ -7,10 +7,12 @@
 pub mod api;
 pub mod auth;
 pub mod client;
+pub mod endpoints;
 pub mod git;
 pub mod model;
 pub mod pipelines;
 pub mod remote;
+pub mod run_detail;
 mod stand_in;
 
 pub use auth::{AdoAuthSource, AdoAzStatus, Auth, PatLookup, SecretSource};
