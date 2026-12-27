@@ -32,6 +32,7 @@ import {
   type IconName,
   type StatusKind,
 } from "@/ui";
+import { useDeliveryRows } from "../azure/band/deliveryRows";
 import { isFixed } from "../board/model";
 import { isFollowable } from "../follow/rows";
 import { holderOf, isRunning } from "../place/rows";
@@ -351,6 +352,7 @@ function useWorkRows(detail: TaskDetail, needs: readonly Need[], factory: Factor
   const tx = useTx();
   const views = useTaskSubViews();
   const soFar = useWork(detail);
+  const delivered = useDeliveryRows(detail.card);
   const { card, workspace, landing, sheet } = detail;
   const { id } = card;
   const pr = card.pullRequest ?? null;
@@ -515,6 +517,7 @@ function useWorkRows(detail: TaskDetail, needs: readonly Need[], factory: Factor
     { id: "pullRequest", label: tx("Pull request"), ...pullRequest() },
     { id: "build", label: tx("Build"), ...build() },
     { id: "merged", label: tx("Merged"), ...merged() },
+    ...delivered,
   ];
 }
 

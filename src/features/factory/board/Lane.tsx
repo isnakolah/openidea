@@ -4,6 +4,7 @@ import { useTx } from "@/platform/i18n";
 import type { Decision, TaskCard } from "@/platform/ipc";
 import { Icon, registerDropTarget, StatusMark, tooltipAttrs } from "@/ui";
 import { CountText, mo } from "@/ui/motion";
+import { DoneRailNews, useDoneNews } from "../azure/band/DoneRailNews";
 import type { CardMark } from "../setup/plan/foundCard";
 import { kindOf } from "../shared/TaskStatus";
 import { Card } from "./Card";
@@ -215,13 +216,15 @@ export function DoneRail({
   const tx = useTx();
   const { length } = cards;
   const news = cards.some(isNewlyDone);
+  const azure = useDoneNews(cards);
+  const shown = !counted ? tx("Show Done") : length === 1 ? tx("Show Done, 1 task") : tx`Show Done, ${length} tasks`;
   return (
     <button
       type="button"
       className={styles.rail}
       data-lane="done"
       aria-expanded="false"
-      aria-label={!counted ? tx("Show Done") : length === 1 ? tx("Show Done, 1 task") : tx`Show Done, ${length} tasks`}
+      aria-label={azure.text ? `${shown}. ${azure.text}` : shown}
       aria-description={news ? tx("Something was finished since you last looked") : undefined}
       onClick={onOpen}
       onKeyDown={(e) => {
@@ -230,7 +233,7 @@ export function DoneRail({
         e.stopPropagation();
         onBack();
       }}
-      {...tooltipAttrs("Show Done")}
+      {...tooltipAttrs(azure.text ? `${tx("Show Done")} · ${azure.text}` : "Show Done", undefined, !!azure.text)}
     >
       <Icon name="chevron-left" size={16} />
       {counted && (
@@ -246,6 +249,7 @@ export function DoneRail({
           {...tooltipAttrs("Something was finished since you last looked")}
         />
       )}
+      <DoneRailNews news={azure} />
       <span className={styles.railName}>{title}</span>
     </button>
   );
