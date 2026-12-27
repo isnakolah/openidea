@@ -51,9 +51,10 @@ export function envSubline(env: AzEnvOverview): string {
   const health = env.health;
   if (health && health.requests > 0) {
     said.push(tx`${rate(health.requests / Math.max(1, health.windowMinutes))} · ${percent(failedShare(health))} 5xx`);
-    said.push(tx`p95 ${latency(health.p95Ms)}`);
+    said.push(tx`p95 ${latency(health.p95Ms ?? 0)}`);
   }
-  if (env.resourceGroups.length) said.push(env.resourceGroups.join(", "));
+  const groups = env.resourceGroups.length;
+  if (groups) said.push(groups === 1 ? tx("1 resource group") : tx`${groups} resource groups`);
   return said.join(" · ");
 }
 
@@ -98,11 +99,11 @@ export function problemsOf(envs: readonly AzEnvOverview[]): Problem[] {
             state,
             text: tx`${percent(share)} of requests in ${label} answer 5xx in the last ${health.windowMinutes} min`,
           });
-        if (health.p95Ms >= SLOW_P95_MS)
+        if ((health.p95Ms ?? 0) >= SLOW_P95_MS)
           found.push({
             env: env.name,
             state: "watch",
-            text: tx`Requests in ${label} are slow: p95 ${latency(health.p95Ms)}`,
+            text: tx`Requests in ${label} are slow: p95 ${latency(health.p95Ms ?? 0)}`,
           });
       }
     }
@@ -141,4 +142,13 @@ export function lastDeploy(env: Pick<AzEnvOverview, "apps">): number | null {
       if (!Number.isNaN(at) && (newest === null || at > newest)) newest = at;
     }
   return newest;
+}
+
+/**
+ * A revision's or replica's name without its app's, which every one of them repeats:
+ * `ca-api--0000100` is `--0000100`. Shown with the whole name as its tooltip.
+ */
+export function ownPart(name: string): string {
+  const at = name.indexOf("--");
+  return at > 0 ? name.slice(at) : name;
 }

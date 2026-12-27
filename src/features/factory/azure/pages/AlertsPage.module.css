@@ -77,8 +77,6 @@
 }
 
 .ruleWhat {
-  display: block;
-  max-width: 420px;
   color: var(--fg-muted);
   font-size: var(--fs-tiny);
 }

@@ -102,10 +102,24 @@ function cellSignature(cell: AzConfigCell): string | null {
   return `value:${cell.value ?? ""}`;
 }
 
-/** Missing in some environment, there everywhere with another value somewhere, or the same. */
-export function keyDiff(cells: readonly AzConfigCell[]): KeyDiff {
-  const present = cells.filter((c) => c.present);
-  if (present.length < cells.length) return "missing";
+/** The environments (by column) whose store has none of the keys: an empty store, not a missing key. */
+export const emptyColumns = (rows: readonly { cells: readonly AzConfigCell[] }[]): Set<string> =>
+  new Set(
+    rows.length
+      ? rows[0]!.cells
+          .map((c) => c.env)
+          .filter((env) => rows.every((r) => !r.cells.find((c) => c.env === env)?.present))
+      : [],
+  );
+
+/**
+ * Missing in some environment, there everywhere with another value somewhere, or the same. Environments in
+ * `empty` (a store with no keys) do not count.
+ */
+export function keyDiff(cells: readonly AzConfigCell[], empty: ReadonlySet<string> = new Set()): KeyDiff {
+  const counted = cells.filter((c) => !empty.has(c.env));
+  const present = counted.filter((c) => c.present);
+  if (present.length < counted.length) return "missing";
   return new Set(present.map(cellSignature)).size > 1 ? "differs" : "same";
 }
 
@@ -114,17 +128,39 @@ export type ShownValue =
   | { kind: "missing" }
   | { kind: "masked" }
   | { kind: "vault"; secret: string; uri: string }
+  | { kind: "flag"; on: boolean; text: string }
   | { kind: "value"; text: string };
+
+const FLAG_PREFIX = ".appconfig.featureflag/";
+const FLAG_TYPE = "application/vnd.microsoft.appconfig.ff+json";
+
+/** The feature flag's own name, for a feature-flag key; `null` for any other key. */
+export const flagName = (key: string): string | null =>
+  key.startsWith(FLAG_PREFIX) ? key.slice(FLAG_PREFIX.length) || null : null;
+
+/** Whether a feature flag's JSON value says it is on; `null` when it is not a flag's value. */
+function flagOn(value: string | null): boolean | null {
+  try {
+    const parsed: unknown = JSON.parse(value ?? "");
+    const enabled = typeof parsed === "object" && parsed !== null ? (parsed as { enabled?: unknown }).enabled : null;
+    return typeof enabled === "boolean" ? enabled : null;
+  } catch {
+    return null;
+  }
+}
 
 export function shownValue(cell: {
   present?: boolean;
   masked: boolean;
   value: string | null;
   keyVaultRef: string | null;
+  contentType?: string | null;
 }): ShownValue {
   if (cell.present === false) return { kind: "missing" };
   if (cell.masked) return { kind: "masked" };
   if (cell.keyVaultRef) return { kind: "vault", secret: vaultSecretName(cell.keyVaultRef), uri: cell.keyVaultRef };
+  const on = cell.contentType?.startsWith(FLAG_TYPE) ? flagOn(cell.value) : null;
+  if (on !== null) return { kind: "flag", on, text: cell.value ?? "" };
   return { kind: "value", text: cell.value ?? "" };
 }
 

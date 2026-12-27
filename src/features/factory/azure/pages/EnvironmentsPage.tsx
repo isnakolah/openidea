@@ -5,11 +5,12 @@
 import clsx from "clsx";
 import { Fragment, useState } from "react";
 import { tx as txNow, useTx } from "@/platform/i18n";
-import type { AdoApproval, AzEnvOverview } from "@/platform/ipc";
+import type { AdoApproval, AzEnvOverview, AzResource } from "@/platform/ipc";
 import { useProjectWorkflow } from "@/platform/projectWorkflow";
 import { Button, Icon, SegmentedControl, Toggle, tooltipAttrs } from "@/ui";
 import { clock, clockOrDay, duration, useNow } from "../../shared/format";
 import { azure, readError } from "../api";
+import { envToCompare } from "../local/diff";
 import { askFirst } from "../parts/Confirm";
 import { EnvChip, envTone, type EnvTone } from "../parts/EnvSwitch";
 import { InLink, opensText } from "../parts/InLink";
@@ -29,6 +30,7 @@ import { envLabel, go, refreshWaits, tabTitle, useAzure, waitingApprovals, type 
 import { count, latency, percent, rate, timeOf } from "./numbers";
 import { ReadingNow, ReadState } from "./ReadState";
 import { KIND_ORDER, kindLabel, routeOfResource } from "./resourceRoutes";
+import { roleOf } from "../local/diff";
 import { lastDeploy, replicasOf, servingRevision, trafficSplit } from "./summaries";
 import { useAzureRead } from "./useAzureRead";
 import { activityKind, activityState, approvalsByGate, mergeActivity, type ActivityKind } from "./waiting";
@@ -61,6 +63,21 @@ export function EnvironmentsPage() {
           <span className={sections.sub}>{pathSummary(envs, pending.length)}</span>
         </div>
         <Toggle checked={fold} onChange={setFold} label={tx("Fold what is healthy")} />
+        {envToCompare(envs) !== null && (
+          <Button
+            size="small"
+            icon="diff"
+            data-tooltip-focus=""
+            {...tooltipAttrs(
+              tx("What runs on your machine beside an environment, and a request replayed here"),
+              undefined,
+              true,
+            )}
+            onClick={() => go({ page: "local", env: envToCompare(envs)! })}
+          >
+            Compare with My Machine
+          </Button>
+        )}
       </header>
       <section className={styles.path} aria-label={tx("Environments, in the order changes reach them")}>
         {envs.map((env, i) => (
@@ -183,10 +200,21 @@ function GateItem({ approval: a, prod, canReview }: { approval: AdoApproval; pro
   );
 }
 
+/** Resources of one kind shown as rows; more fold into one line. */
+const KIND_ROWS = 3;
+
+/** `resources` by kind, in the order they come. */
+function byKind(resources: readonly AzResource[]): [AzResource["kind"], AzResource[]][] {
+  const out = new Map<AzResource["kind"], AzResource[]>();
+  for (const r of resources) out.set(r.kind, [...(out.get(r.kind) ?? []), r]);
+  return [...out];
+}
+
 /** One environment: its state, its signals, its apps, and its data and platform resources. */
 function EnvColumn({ env, tone, fold }: { env: AzEnvOverview; tone: EnvTone; fold: boolean }) {
   const tx = useTx();
   const [opened, setOpened] = useState(false);
+  const [openKinds, setOpenKinds] = useState<ReadonlySet<string>>(new Set());
   const label = envLabel(env);
   const state = envState(env);
   const failing = state === "failing";
@@ -204,7 +232,9 @@ function EnvColumn({ env, tone, fold }: { env: AzEnvOverview; tone: EnvTone; fol
           <Mark state={state} label={env.apps.length ? countsLine(env.apps.map(appState)) : undefined} tip={null} />
         </span>
         {deployed !== null && <span className={styles.envLine}>{tx`Last deploy ${clockOrDay(deployed)}`}</span>}
-        <span className={clsx(styles.envLine, sections.mono)}>{env.resourceGroups.join(", ")}</span>
+        <span className={styles.envLine} title={env.resourceGroups.join("\n")}>
+          {env.resourceGroups.length === 1 ? tx("1 resource group") : tx`${env.resourceGroups.length} resource groups`}
+        </span>
       </header>
       <Signals env={env} />
       {env.errors.map((error) => (
@@ -235,8 +265,10 @@ function EnvColumn({ env, tone, fold }: { env: AzEnvOverview; tone: EnvTone; fol
                   <Mark state={appState(app)} iconOnly tip={null} className={sections.rowMark} />
                   <span className={sections.rowText}>
                     <span className={styles.appLine}>
-                      <span className={sections.rowTitle}>{app.name}</span>
-                      <span className={clsx(styles.revision, sections.mono)}>{servingRevision(app)}</span>
+                      <span className={sections.rowTitle}>{roleOf(app.name)}</span>
+                      <span className={clsx(styles.revision, sections.mono)}>
+                        {servingRevision(app).replace(app.name, "")}
+                      </span>
                     </span>
                     <span className={sections.rowDetail}>
                       {split ?? (since !== null ? tx`Since ${clockOrDay(since)}` : app.runningStatus)}
@@ -263,20 +295,39 @@ function EnvColumn({ env, tone, fold }: { env: AzEnvOverview; tone: EnvTone; fol
             </button>
           ) : (
             <ul className={styles.platformList}>
-              {others.map((r) => {
-                const to = routeOfResource(env.name, r);
-                return (
-                  <li key={r.id} className={styles.platformRow}>
-                    <span className={styles.platformKind}>{kindLabel(r.kind)}</span>
-                    {to ? (
-                      <InLink to={to} className={styles.platformName}>
-                        {r.name}
-                      </InLink>
-                    ) : (
-                      <span className={styles.platformName}>{r.name}</span>
-                    )}
-                  </li>
-                );
+              {byKind(others).map(([kind, list]) => {
+                // A kind with many resources (or the plumbing Azure adds) shows as one line until opened.
+                if ((list.length > KIND_ROWS || kind === "other") && !openKinds.has(kind)) {
+                  return (
+                    <li key={kind} className={styles.platformRow}>
+                      <span className={styles.platformKind}>{kindLabel(kind)}</span>
+                      <button
+                        type="button"
+                        className={styles.platformMore}
+                        onClick={() => setOpenKinds((open) => new Set(open).add(kind))}
+                      >
+                        {tx`${list.length} resources`}
+                      </button>
+                    </li>
+                  );
+                }
+                return list.map((r) => {
+                  const to = routeOfResource(env.name, r);
+                  return (
+                    <li key={r.id} className={styles.platformRow}>
+                      <span className={styles.platformKind}>{kindLabel(r.kind)}</span>
+                      {to ? (
+                        <InLink to={to} className={styles.platformName}>
+                          {r.name}
+                        </InLink>
+                      ) : (
+                        <span className={styles.platformName} title={r.name}>
+                          {r.name}
+                        </span>
+                      )}
+                    </li>
+                  );
+                });
               })}
             </ul>
           )}
@@ -325,8 +376,8 @@ function Signals({ env }: { env: AzEnvOverview }) {
       />
       <Kpi
         label={tx("p95")}
-        value={asked ? latency(health.p95Ms) : "–"}
-        state={asked && health.p95Ms >= SLOW_P95_MS ? "watch" : undefined}
+        value={asked ? latency(health.p95Ms ?? 0) : "–"}
+        state={asked && (health.p95Ms ?? 0) >= SLOW_P95_MS ? "watch" : undefined}
         detail={tx`Last ${health.windowMinutes} min`}
         points={p95s}
         pointText={(i) => {
@@ -351,6 +402,8 @@ interface FeedEntry {
 }
 
 const FEED_HOURS = 2;
+/** Events shown at first; more come in steps. */
+const FEED_ROWS = 14;
 
 const KIND_WORDS: Readonly<Record<FeedKind, string>> = {
   deploy: "Deploy",
@@ -367,6 +420,7 @@ type Filter = "all" | Exclude<FeedKind, "other">;
 function Feed({ envs }: { envs: readonly AzEnvOverview[] }) {
   const tx = useTx();
   const [filter, setFilter] = useState<Filter>("all");
+  const [limit, setLimit] = useState(FEED_ROWS);
   const names = envs.map((e) => e.name);
   const fired = useAzure((s) => s.alerts.value?.fired ?? null);
   const now = useNow(60_000);
@@ -413,7 +467,15 @@ function Feed({ envs }: { envs: readonly AzEnvOverview[] }) {
         <h2 className={sections.panelTitle}>{tx("Now")}</h2>
         <span className={sections.panelSub}>{tx`every environment, the last ${FEED_HOURS} hours`}</span>
         <span className={sections.panelEnd}>
-          <SegmentedControl aria-label="Kinds of events" value={filter} options={options} onChange={setFilter} />
+          <SegmentedControl
+            aria-label="Kinds of events"
+            value={filter}
+            options={options}
+            onChange={(next) => {
+              setFilter(next);
+              setLimit(FEED_ROWS);
+            }}
+          />
         </span>
       </div>
       <ReadState reading={feed} retry={feed.retry}>
@@ -427,9 +489,9 @@ function Feed({ envs }: { envs: readonly AzEnvOverview[] }) {
             who: a.caller || null,
             env: a.env,
           }));
-          const shown = mergeActivity([changes, alerts], 400)
-            .filter((e) => filter === "all" || e.kind === filter)
-            .slice(0, 14);
+          const matching = mergeActivity([changes, alerts], 400).filter((e) => filter === "all" || e.kind === filter);
+          const shown = matching.slice(0, limit);
+          const more = Math.min(FEED_ROWS * 2, matching.length - shown.length);
           return (
             <>
               {shown.length ? (
@@ -456,6 +518,11 @@ function Feed({ envs }: { envs: readonly AzEnvOverview[] }) {
                 </ul>
               ) : (
                 <p className={sections.empty}>{tx`Nothing for this in the last ${FEED_HOURS} hours.`}</p>
+              )}
+              {more > 0 && (
+                <button type="button" className={styles.platformMore} onClick={() => setLimit((n) => n + more)}>
+                  {tx`Show ${more} more`}
+                </button>
               )}
               {errors.map((error) => (
                 <p key={error} className={sections.stale}>

@@ -71,13 +71,14 @@
 /* Where each image runs */
 
 .scroll {
-  overflow-x: auto;
+  min-width: 0;
+  overflow-x: hidden;
 }
 
 .table {
   display: flex;
   flex-direction: column;
-  min-width: max-content;
+  min-width: 0;
 }
 
 .row {
@@ -104,14 +105,13 @@
 
 .groupRow {
   min-height: 28px;
+  padding: 0;
   background: var(--bg-toolbar-hover);
 }
 
-.repo {
+.groupCell {
   grid-column: 1 / -1;
-  color: var(--fg-strong);
-  font-family: var(--font-mono);
-  font-weight: 600;
+  min-width: 0;
 }
 
 .pick {
@@ -202,4 +202,58 @@
   font-family: var(--font-mono);
   font-size: var(--fs-tiny);
   line-height: 18px;
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border-content);
+}
+
+.grow {
+  flex: 1;
+}
+
+.note {
+  margin: 0;
+  padding: 8px 12px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  line-height: 1.45;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: var(--space-3);
+  align-items: start;
+}
+
+/* After a cleanup's dry run: the purge itself, one click away. */
+.purge {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  padding: 8px 12px;
+  border: 1px solid var(--border-feedback-warning);
+  border-radius: var(--radius-popup);
+  background: var(--bg-feedback-warning);
+  color: var(--fg);
+  font-size: var(--fs-small);
+}
+
+.purge > span {
+  flex: 1 1 240px;
+}
+
+/* A cell clips its text rather than widen the table. */
+.row > * {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

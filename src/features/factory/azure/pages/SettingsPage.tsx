@@ -19,6 +19,7 @@ import { Card, Nothing, ReadState, useRead, type Read } from "./ResourceFrame";
 import {
   configOf,
   configProblems,
+  discoveredDraft,
   draftOf,
   emptyDraft,
   moveEnv,
@@ -38,6 +39,8 @@ const HOURS = [1, 2, 4, 8];
 const ENV_EXAMPLE = "dev";
 const REGISTRY_EXAMPLE = "acrshared";
 const REFRESH = [15, 30, 60, 120];
+/** A filter box shows above this many resource groups. */
+const FILTER_FROM = 12;
 
 /** Runs `az login` in a terminal tab that stays open, in the tenant of the config when it has one. */
 function signIn(tenant: string | null) {
@@ -90,6 +93,27 @@ export function SettingsPage() {
     setEdited(null);
   };
 
+  // Find Environments: every subscription named like the project, with its groups given out.
+  const [found, setFound] = useState<{ busy: boolean; note: string | null }>({ busy: false, note: null });
+  const find = async () => {
+    setFound({ busy: true, note: null });
+    try {
+      const d = await azure.discover();
+      if (!d.config) {
+        setFound({ busy: false, note: tx("No subscription you can read is named like this project.") });
+        return;
+      }
+      setChosen(d.config.subscription);
+      setEdited(discoveredDraft(draft, d.config));
+      const names = d.subscriptions.map((s) => s.name).join(", ");
+      setFound({ busy: false, note: tx`${d.config.environments.length} environments found in ${names}.` });
+    } catch (e) {
+      setFound({ busy: false, note: readError(e) });
+    }
+  };
+  const subscriptionName = (id: string | null) =>
+    (id && subscriptions?.find((s) => s.id.toLowerCase() === id.toLowerCase())?.name) || id || "";
+
   return (
     <section className={styles.page} aria-label={tabTitle("settings")}>
       <header className={styles.head}>
@@ -111,7 +135,15 @@ export function SettingsPage() {
             subscriptions={subscriptions ?? []}
             onChange={pickSubscription}
           />
-          <Environments first={!config} draft={draft} groups={groups} onChange={change} />
+          <Environments
+            first={!config}
+            draft={draft}
+            groups={groups}
+            onChange={change}
+            finding={found}
+            onFind={() => void find()}
+            subscriptionName={subscriptionName}
+          />
         </div>
         <div className={styles.column}>
           <Rest draft={draft} onChange={change} />
@@ -254,11 +286,17 @@ function Environments({
   draft,
   groups,
   onChange,
+  finding,
+  onFind,
+  subscriptionName,
 }: {
   first: boolean;
   draft: SettingsDraft;
   groups: Read<AzResourceGroup[]>;
   onChange: (next: (d: SettingsDraft) => SettingsDraft) => void;
+  finding: { busy: boolean; note: string | null };
+  onFind: () => void;
+  subscriptionName: (id: string | null) => string;
 }) {
   const tx = useTx();
   const setEnv = (id: string, patch: Partial<EnvDraft>) =>
@@ -266,7 +304,10 @@ function Environments({
   const add = () =>
     onChange((d) => ({
       ...d,
-      envs: [...d.envs, { id: newEnvId(d.envs), name: "", label: "", prod: false, subscription: null }],
+      envs: [
+        ...d.envs,
+        { id: newEnvId(d.envs), name: "", label: "", prod: false, subscription: null, otherGroups: [] },
+      ],
     }));
   const suggested = groups.value?.some((g) => g.suggestedEnv) ?? false;
   return (
@@ -274,14 +315,31 @@ function Environments({
       title={tx("Environments and resource groups")}
       sub={stepOf(tx, 3, first)}
       actions={
-        suggested && (
-          <Button size="small" variant="ghost" onClick={() => onChange((d) => suggestEnvs(d, groups.value ?? []))}>
-            Use the Suggested Environments
+        <>
+          {suggested && (
+            <Button size="small" variant="ghost" onClick={() => onChange((d) => suggestEnvs(d, groups.value ?? []))}>
+              Use the Suggested Environments
+            </Button>
+          )}
+          <Button
+            size="small"
+            variant={draft.envs.length ? "ghost" : "primary"}
+            icon="search"
+            disabled={finding.busy}
+            title={tx("Looks through every subscription you can read for ones named like this project")}
+            onClick={onFind}
+          >
+            Find Environments
           </Button>
-        )
+        </>
       }
     >
       <div className={styles.envs}>
+        {(finding.busy || finding.note) && (
+          <span className={styles.help} role="status">
+            {finding.busy ? tx("Looking through your subscriptions…") : finding.note}
+          </span>
+        )}
         <span className={styles.subhead}>{tx("Environments, in the order changes reach them")}</span>
         {draft.envs.length === 0 ? (
           <span className={styles.help}>
@@ -328,6 +386,9 @@ function Environments({
                     onClick={() => onChange((d) => removeEnv(d, env.id))}
                   />
                 </span>
+                {env.otherGroups.length > 0 && (
+                  <Elsewhere subscription={subscriptionName(env.subscription)} groups={env.otherGroups} />
+                )}
               </li>
             ))}
           </ol>
@@ -346,6 +407,17 @@ function Environments({
   );
 }
 
+/** An environment's groups in a subscription of its own: a few names, then how many more. */
+function Elsewhere({ subscription, groups }: { subscription: string; groups: readonly string[] }) {
+  const tx = useTx();
+  const names = groups.length > 3 ? `${groups.slice(0, 3).join(", ")} +${groups.length - 3}` : groups.join(", ");
+  return (
+    <span className={styles.envElsewhere} title={groups.join("\n")}>
+      {tx`In ${subscription}: ${names}`}
+    </span>
+  );
+}
+
 function Groups({
   list,
   draft,
@@ -356,11 +428,14 @@ function Groups({
   onChange: (next: (d: SettingsDraft) => SettingsDraft) => void;
 }) {
   const tx = useTx();
+  const [filter, setFilter] = useState("");
   const known = new Set(list.map((g) => g.name));
   const elsewhere = Object.keys(draft.owners).filter((g) => !known.has(g));
+  const needle = filter.trim().toLowerCase();
+  const shown = needle ? list.filter((g) => g.name.toLowerCase().includes(needle)) : list;
   const rows = [
-    ...list.filter((g) => draft.owners[g.name] || g.suggestedEnv),
-    ...list.filter((g) => !draft.owners[g.name] && !g.suggestedEnv),
+    ...shown.filter((g) => draft.owners[g.name] || g.suggestedEnv),
+    ...shown.filter((g) => !draft.owners[g.name] && !g.suggestedEnv),
   ];
   const options: SelectOption[] = [
     { value: "", label: "Not used" },
@@ -377,6 +452,14 @@ function Groups({
     return <Nothing>{tx("The subscription has no resource groups you can read.")}</Nothing>;
   return (
     <div role="table" aria-label={tx("Resource groups")} className={styles.groups}>
+      {list.length > FILTER_FROM && (
+        <Input
+          value={filter}
+          placeholder={tx("Filter resource groups")}
+          aria-label={tx("Filter resource groups")}
+          onChange={(e) => setFilter(e.target.value)}
+        />
+      )}
       <div role="row" className={clsx(styles.groupRow, styles.headRow)}>
         <span role="columnheader">{tx("Resource group")}</span>
         <span role="columnheader">{tx("Location")}</span>

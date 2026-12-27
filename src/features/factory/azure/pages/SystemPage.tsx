@@ -1,14 +1,16 @@
 /**
- * The whole system at a glance: the environments with their apps and resources and the signals of
- * the one picked, then what waits for the person, what is wrong, what failed and what changed.
+ * The whole system at a glance: the signals of the environment picked, its map with the rewind over
+ * the last day, its resources and the logs to query; then the person's day, what is wrong, what
+ * failed and what changed.
  */
 import clsx from "clsx";
 import { useTx } from "@/platform/i18n";
-import type { AzActivity, AzEnvOverview, AzFailure, AzureConfig } from "@/platform/ipc";
+import type { AdoApproval, AzActivity, AzEnvOverview, AzFailure, AzFiredAlert } from "@/platform/ipc";
 import { Button, Icon, tooltipAttrs } from "@/ui";
-import { clock, clockOrDay, useNow } from "../../shared/format";
+import { clock, clockOrDay } from "../../shared/format";
 import { azure } from "../api";
-import { EnvChip, EnvSwitch, envChoice, envTone, type EnvTone } from "../parts/EnvSwitch";
+import { ShowMore, usePaged } from "../band/ListTools";
+import { EnvSwitch, envChoice } from "../parts/EnvSwitch";
 import { InLink, opensText } from "../parts/InLink";
 import { Kpi } from "../parts/Kpi";
 import { LeadNote } from "../parts/LeadNote";
@@ -33,20 +35,17 @@ import {
   waitingApprovals,
   type AzureRoute,
 } from "../store";
+import { QueryPanel } from "../system/QueryPanel";
+import { SystemMap } from "../system/SystemMap";
+import { YourDay } from "../system/YourDay";
 import { count, latency, percent, rate, timeOf } from "./numbers";
 import { ReadingNow, ReadState } from "./ReadState";
 import { findResource, KIND_ORDER, kindLabel, routeOfResource } from "./resourceRoutes";
 import { envHeadline, envSubline, problemsOf, replicasOf, servingRevision } from "./summaries";
 import { useAzureRead } from "./useAzureRead";
-import { activityState, waitsOf } from "./waiting";
+import { activityState } from "./waiting";
 import sections from "./sections.module.css";
 import styles from "./SystemPage.module.css";
-
-/** An environment's name as the person reads it, by the config. */
-const labelIn = (config: AzureConfig | null | undefined) => (name: string) => {
-  const env = config?.environments.find((e) => e.name === name);
-  return env ? envLabel(env) : name;
-};
 
 export function SystemPage() {
   const tx = useTx();
@@ -72,17 +71,21 @@ export function SystemPage() {
       <header className={sections.head}>
         <div className={sections.headText}>
           <h1 className={sections.title}>{envHeadline(env)}</h1>
-          <span className={clsx(sections.sub, failing && sections.subDanger)}>{envSubline(env)}</span>
+          <span className={clsx(sections.sub, failing && sections.subDanger)} title={env.resourceGroups.join("\n")}>
+            {envSubline(env)}
+          </span>
         </div>
         <EnvSwitch envs={envs.map(envChoice)} value={env.name} onChange={pickEnv} />
       </header>
       <div className={styles.layout}>
         <div className={styles.main}>
           <HealthTiles env={env} />
-          <EnvGrid envs={envs} picked={env.name} />
+          <SystemMap key={env.name} env={env} />
+          <EnvResources env={env} />
+          <QueryPanel key={env.name} env={env} />
         </div>
         <div className={styles.side}>
-          <Waiting />
+          <YourDay />
           <WhatIsWrong envs={envs} />
           <Failures env={env} />
           <Activity env={env} />
@@ -150,8 +153,8 @@ function HealthTiles({ env }: { env: AzEnvOverview }) {
       />
       <Kpi
         label={tx("p95")}
-        value={health.requests > 0 ? latency(health.p95Ms) : "–"}
-        state={health.requests > 0 && health.p95Ms >= SLOW_P95_MS ? "watch" : undefined}
+        value={health.requests > 0 ? latency(health.p95Ms ?? 0) : "–"}
+        state={health.requests > 0 && (health.p95Ms ?? 0) >= SLOW_P95_MS ? "watch" : undefined}
         detail={tx`Response time, last ${window} min`}
         points={p95s}
         pointText={(i) => {
@@ -164,40 +167,46 @@ function HealthTiles({ env }: { env: AzEnvOverview }) {
   );
 }
 
-/** Every environment side by side: its apps, then its other resources by kind. */
-function EnvGrid({ envs, picked }: { envs: readonly AzEnvOverview[]; picked: string }) {
-  const tx = useTx();
-  return (
-    <section className={styles.grid} aria-label={tx("Resources by environment")}>
-      {envs.map((env, i) => (
-        <EnvColumn key={env.name} env={env} tone={envTone(i, env.prod)} picked={env.name === picked} />
-      ))}
-    </section>
-  );
-}
+/** A kind with more resources than this starts folded; so does every kind when there are many. */
+const OPEN_KIND = 6;
+const OPEN_ALL = 24;
+const APP_ROWS = 12;
 
-function EnvColumn({ env, tone, picked }: { env: AzEnvOverview; tone: EnvTone; picked: boolean }) {
+const STATE_RANK: Readonly<Record<AzState, number>> = {
+  failing: 0,
+  waits: 1,
+  watch: 2,
+  deploying: 3,
+  notYet: 4,
+  healthy: 5,
+};
+
+/** The picked environment's apps, then its other resources by kind, folded when there are many. */
+function EnvResources({ env }: { env: AzEnvOverview }) {
   const tx = useTx();
   const label = envLabel(env);
-  const state = envState(env);
   const others = env.resources.filter((r) => r.kind !== "containerApp");
   const kinds = KIND_ORDER.filter((k) => others.some((r) => r.kind === k));
+  const [shown, more] = usePaged(APP_ROWS, env.name);
+  // Failing and watched apps first, so they never hide under "Show more".
+  const apps = [...env.apps].sort((a, b) => STATE_RANK[appState(a)] - STATE_RANK[appState(b)]);
   return (
-    <article className={clsx(styles.envCol, picked && styles.envPicked)} aria-label={label}>
-      <header className={styles.envHead}>
-        <EnvChip label={label} tone={tone} />
-        <Mark state={state} iconOnly />
-        <span className={styles.envCounts}>{env.apps.length ? countsLine(env.apps.map(appState)) : tx("No apps")}</span>
-      </header>
+    <section className={sections.panel} aria-label={tx`Resources of ${label}`}>
+      <div className={sections.panelHead}>
+        <h2 className={sections.panelTitle}>{tx("Resources")}</h2>
+        <span className={sections.panelSub}>
+          {env.apps.length ? countsLine(env.apps.map(appState)) : tx("No apps")}
+        </span>
+      </div>
       {env.errors.map((error) => (
         <p key={error} className={styles.envError}>
           <Icon name="warning" size={12} />
           <span>{error}</span>
         </p>
       ))}
-      {env.apps.length > 0 && (
+      {apps.length > 0 && (
         <div className={sections.rows}>
-          {env.apps.map((app) => {
+          {apps.slice(0, shown).map((app) => {
             const route: AzureRoute = { page: "app", env: env.name, name: app.name };
             const replicas = replicasOf(app);
             return (
@@ -218,92 +227,37 @@ function EnvColumn({ env, tone, picked }: { env: AzEnvOverview; tone: EnvTone; p
               </button>
             );
           })}
+          <ShowMore left={apps.length - shown} step={APP_ROWS} onMore={more} />
         </div>
       )}
       {kinds.length > 0 && (
-        <dl className={styles.kinds}>
-          {kinds.map((kind) => (
-            <div key={kind} className={styles.kind}>
-              <dt>{kindLabel(kind)}</dt>
-              {others
-                .filter((r) => r.kind === kind)
-                .map((r) => {
-                  const to = routeOfResource(env.name, r);
-                  return (
-                    <dd key={r.id}>
-                      {to ? <InLink to={to}>{r.name}</InLink> : <span className={styles.plainName}>{r.name}</span>}
-                    </dd>
-                  );
-                })}
-            </div>
-          ))}
-        </dl>
+        <div className={styles.kinds}>
+          {kinds.map((kind) => {
+            const list = others.filter((r) => r.kind === kind);
+            return (
+              <details key={kind} className={styles.kind} open={others.length <= OPEN_ALL && list.length <= OPEN_KIND}>
+                <summary className={styles.kindHead}>
+                  <span>{kindLabel(kind)}</span>
+                  <span className={styles.kindCount}>{count(list.length)}</span>
+                </summary>
+                <ul className={styles.kindList}>
+                  {list.map((r) => {
+                    const to = routeOfResource(env.name, r);
+                    return (
+                      <li key={r.id} title={r.name}>
+                        {to ? <InLink to={to}>{r.name}</InLink> : <span className={styles.plainName}>{r.name}</span>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </details>
+            );
+          })}
+        </div>
       )}
       {!env.apps.length && !others.length && !env.errors.length && (
         <p className={sections.empty}>{tx("Nothing was found in its resource groups.")}</p>
       )}
-    </article>
-  );
-}
-
-/** Alerts that fire, approvals nobody gave, and roles about to end: what hurts first comes first. */
-function Waiting() {
-  const tx = useTx();
-  const now = useNow(30_000);
-  const config = useAzure((s) => s.config);
-  const alerts = useAzure((s) => s.alerts);
-  const approvals = useAzure((s) => s.approvals);
-  const pim = useAzure((s) => s.pim);
-  const waits = waitsOf({
-    firing: firing(alerts.value),
-    approvals: waitingApprovals(approvals.value),
-    roles: pim.value?.active ?? [],
-    label: labelIn(config),
-    now,
-  });
-  const unreadYet = alerts.value === null && pim.value === null && (alerts.busy || pim.busy);
-  const problems = [
-    alerts.error && tx`Alerts could not be read: ${alerts.error}`,
-    approvals.error && tx`Approvals could not be read: ${approvals.error}`,
-    pim.error && tx`Access could not be read: ${pim.error}`,
-  ].filter((p): p is string => !!p);
-  return (
-    <section className={sections.panel} aria-label={tx("Waiting for you")}>
-      <div className={sections.panelHead}>
-        <h2 className={sections.panelTitle}>
-          {waits.length ? tx`Waiting for you · ${waits.length}` : tx("Waiting for you")}
-        </h2>
-        <span className={sections.panelSub}>{tx("what hurts first comes first")}</span>
-      </div>
-      {unreadYet ? (
-        <ReadingNow />
-      ) : waits.length ? (
-        <div className={sections.rows}>
-          {waits.map((w) => (
-            <button
-              key={w.key}
-              type="button"
-              className={sections.row}
-              onClick={() => go(w.route)}
-              data-tooltip-focus=""
-              {...tooltipAttrs(opensText(w.route), undefined, true)}
-            >
-              <Mark state={w.state} iconOnly className={sections.rowMark} />
-              <span className={sections.rowText}>
-                <span className={sections.rowTitle}>{w.title}</span>
-                <span className={sections.rowDetail}>{w.detail}</span>
-              </span>
-            </button>
-          ))}
-        </div>
-      ) : (
-        <p className={sections.empty}>{tx("Nothing waits for you.")}</p>
-      )}
-      {problems.map((p) => (
-        <p key={p} className={sections.stale}>
-          {p}
-        </p>
-      ))}
     </section>
   );
 }
@@ -312,8 +266,12 @@ function Waiting() {
 function WhatIsWrong({ envs }: { envs: readonly AzEnvOverview[] }) {
   const tx = useTx();
   const at = useAzure((s) => s.overview.at);
-  const fires = useAzure((s) => firing(s.alerts.value).length);
-  const waits = useAzure((s) => waitingApprovals(s.approvals.value).length);
+  const alerts = useAzure((s) => s.alerts.value);
+  const approvals = useAzure((s) => s.approvals.value);
+  const fired = firing(alerts);
+  const waiting = waitingApprovals(approvals);
+  const fires = fired.length;
+  const waits = waiting.length;
   const problems = problemsOf(envs);
   const lines = problems.map((p) => p.text);
   if (fires === 1) lines.push(tx("One alert fires"));
@@ -326,7 +284,12 @@ function WhatIsWrong({ envs }: { envs: readonly AzEnvOverview[] }) {
     <LeadNote
       at={at}
       about={tx("the whole system")}
-      quote={{ label: tx("Azure · System"), text: lines.length ? lines.map((l) => `· ${l}`).join("\n") : calm }}
+      quote={{
+        label: tx("Azure · System"),
+        text: [lines.length ? lines.map((l) => `· ${l}`).join("\n") : calm, readingsOf(envs, fired, waiting, tx)]
+          .filter(Boolean)
+          .join("\n\n"),
+      }}
       actions={
         app?.app ? (
           <Button size="small" onClick={() => go({ page: "app", env: app.env, name: app.app })}>
@@ -349,6 +312,36 @@ function WhatIsWrong({ envs }: { envs: readonly AzEnvOverview[] }) {
       )}
     </LeadNote>
   );
+}
+
+/** Alerts and approvals named in the Lead's quote; the rest are counted. */
+const QUOTE_ROWS = 8;
+
+/** The readings behind the note, for the Lead: each environment's numbers, the alerts, the approvals. */
+function readingsOf(
+  envs: readonly AzEnvOverview[],
+  fired: readonly AzFiredAlert[],
+  waiting: readonly AdoApproval[],
+  tx: ReturnType<typeof useTx>,
+): string {
+  const lines = envs.map((env) => {
+    const label = envLabel(env);
+    const apps = env.apps.length ? countsLine(env.apps.map(appState)) : tx("No apps");
+    const h = env.health;
+    if (!h) return tx`${label}: ${apps}; no request health`;
+    const share = h.requests > 0 ? percent(h.failed / h.requests) : "–";
+    const p95 = h.requests > 0 ? latency(h.p95Ms ?? 0) : "–";
+    return tx`${label}: ${apps}; ${count(h.requests)} requests in ${h.windowMinutes} min, ${share} 5xx, p95 ${p95}`;
+  });
+  const alertNames = fired.slice(0, QUOTE_ROWS).map((a) => `${a.name} (${a.severity})`);
+  if (fired.length > QUOTE_ROWS) alertNames.push(tx`${fired.length - QUOTE_ROWS} more`);
+  if (alertNames.length) lines.push(tx`Alerts firing: ${alertNames.join(", ")}`);
+  const stages = waiting
+    .slice(0, QUOTE_ROWS)
+    .map((a) => [a.pipelineName, a.stageName].filter(Boolean).join(" › ") || a.id);
+  if (waiting.length > QUOTE_ROWS) stages.push(tx`${waiting.length - QUOTE_ROWS} more`);
+  if (stages.length) lines.push(tx`Approvals waiting: ${stages.join(", ")}`);
+  return lines.map((l) => `· ${l}`).join("\n");
 }
 
 /** Failed requests of the last hour, grouped; each opens a sample's trace. */

@@ -7,14 +7,17 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useTx } from "@/platform/i18n";
 import type { AdoRun, AdoTimelineRecord } from "@/platform/ipc";
 import { useProjectWorkflow } from "@/platform/projectWorkflow";
-import { Button, LogPane, SearchField, Select, Spinner, tooltipAttrs, type LogLine } from "@/ui";
+import { Button, SearchField, Select, Spinner, tooltipAttrs } from "@/ui";
 import { usePaneShown } from "@/workbench/contributions";
-import { askLeadAbout } from "../../board/leadAsk";
 import { clockOrDay, useNow } from "../../shared/format";
 import { ado, readError } from "../api";
 import { pickInPipelines, usePicked } from "../open";
+import { adoOps } from "../ops/api";
+import { Attempts } from "../ops/Attempts";
+import { PagedLog } from "../ops/PagedLog";
+import { RunActions, RunPipeline, StageRetry } from "../ops/RunActions";
 import { ApprovalRow } from "../parts/Approval";
-import { Mark, runState, stateWord, worst, type AzState } from "../parts/Mark";
+import { Mark, runState, azStateWord, worst, type AzState } from "../parts/Mark";
 import { tabTitle, useAzure, waitingApprovals } from "../store";
 import { jobsOf, msOf, recordState, shortCommit, stagesOf, tasksOf, took } from "../timeline";
 import styles from "./pipelines.module.css";
@@ -125,6 +128,7 @@ function Pipelines({ devops }: { devops: Devops }) {
   const lookFor = find.trim().toLowerCase();
   const listed = lookFor ? definitions.filter((d) => d.name.toLowerCase().includes(lookFor)) : definitions;
   const run = picked === null ? null : (all.find((r) => r.id === picked) ?? null);
+  const pipeline = definition === null ? null : (definitions.find((d) => d.id === definition) ?? null);
   return (
     <>
       {approvals.length > 0 && (
@@ -161,7 +165,7 @@ function Pipelines({ devops }: { devops: Devops }) {
                 type="button"
                 className={styles.pipeline}
                 aria-pressed={definition === d.id}
-                aria-label={tx`${d.name}: ${stateWord(d.state)}`}
+                aria-label={tx`${d.name}: ${azStateWord(d.state)}`}
                 onClick={() => pickInPipelines({ definition: definition === d.id ? null : d.id })}
                 {...tooltipAttrs(d.name, undefined, true)}
               >
@@ -193,6 +197,15 @@ function Pipelines({ devops }: { devops: Devops }) {
             />
             <span className={styles.grow} />
             {runs.busy && <Spinner size={14} />}
+            {pipeline && (
+              <RunPipeline
+                key={pipeline.id}
+                devops={devops}
+                pipeline={pipeline}
+                branch={branch === "main" ? MAIN : (newestBranch(all, pipeline.id) ?? MAIN)}
+                onDone={runs.again}
+              />
+            )}
             <Button size="small" icon="refresh" disabled={runs.busy} onClick={runs.again}>
               Read Again
             </Button>
@@ -203,7 +216,7 @@ function Pipelines({ devops }: { devops: Devops }) {
             </p>
           )}
           <RunList runs={filtered} picked={picked} reading={runs.value === null && runs.busy} />
-          {picked !== null && <RunPanel key={picked} devops={devops} id={picked} run={run} />}
+          {picked !== null && <RunPanel key={picked} devops={devops} id={picked} run={run} onChanged={runs.again} />}
         </div>
       </div>
     </>
@@ -216,6 +229,11 @@ interface Definition {
   state: AzState;
   /** When its newest run was queued. */
   at: number | null;
+}
+
+/** The branch the newest run of pipeline `id` came from, pull requests aside. */
+function newestBranch(runs: readonly AdoRun[], id: number): string | null {
+  return runs.find((r) => r.definitionId === id && !r.sourceBranch.startsWith("refs/pull/"))?.sourceBranch ?? null;
 }
 
 /** The pipelines of `runs`, by name, each with the state of its newest run. */
@@ -276,7 +294,7 @@ function RunList({ runs, picked, reading }: { runs: readonly AdoRun[]; picked: n
                     type="button"
                     className={styles.runButton}
                     aria-pressed={r.id === picked}
-                    aria-label={tx`Run ${r.id} of ${r.definitionName}: ${stateWord(state)}`}
+                    aria-label={tx`Run ${r.id} of ${r.definitionName}: ${azStateWord(state)}`}
                     onClick={() => pickInPipelines({ run: r.id === picked ? null : r.id })}
                   >
                     <Mark state={state} iconOnly size={12} tip={null} label="" />
@@ -309,7 +327,17 @@ function firstOf(records: readonly AdoTimelineRecord[], all: readonly AdoTimelin
   return records[index] ?? null;
 }
 
-function RunPanel({ devops, id, run }: { devops: Devops; id: number; run: AdoRun | null }) {
+function RunPanel({
+  devops,
+  id,
+  run,
+  onChanged,
+}: {
+  devops: Devops;
+  id: number;
+  run: AdoRun | null;
+  onChanged: () => void;
+}) {
   const tx = useTx();
   const shown = usePaneShown();
   const paused = useAzure((s) => s.paused);
@@ -322,6 +350,13 @@ function RunPanel({ devops, id, run }: { devops: Devops; id: number; run: AdoRun
   );
   const records = useMemo(() => timeline.value ?? [], [timeline.value]);
   const stages = useMemo(() => stagesOf(records), [records]);
+  // Earlier attempts change only when a stage or job is run again: read once, and again as the run goes on.
+  const attempts = useReading(
+    `${devops.org}/${devops.project}/${id}/attempts`,
+    () => adoOps.attempts(devops.org, devops.project, id),
+    TIMELINE_MS * 4,
+    shown && !paused && live(run),
+  );
   const [job, setJob] = useState<string | null>(null);
   const [step, setStep] = useState<string | null>(null);
   const jobs = useMemo(() => stages.flatMap((s) => jobsOf(records, s.id)), [stages, records]);
@@ -352,6 +387,17 @@ function RunPanel({ devops, id, run }: { devops: Devops; id: number; run: AdoRun
         )}
         <span className={styles.grow} />
         {timeline.busy && <Spinner size={14} />}
+        {run && (
+          <RunActions
+            devops={devops}
+            run={run}
+            stages={stages}
+            onDone={() => {
+              onChanged();
+              timeline.again();
+            }}
+          />
+        )}
       </header>
       {timeline.error && (
         <p className={styles.problem} role="status">
@@ -369,9 +415,22 @@ function RunPanel({ devops, id, run }: { devops: Devops; id: number; run: AdoRun
             return (
               <div key={stage.id} className={styles.stage} data-state={stageState}>
                 <span className={styles.stageHead}>
-                  <Mark state={stageState} iconOnly size={12} label={stateWord(stageState)} />
+                  <Mark state={stageState} iconOnly size={12} label={azStateWord(stageState)} />
                   <b className={styles.clip}>{stage.name}</b>
                   {time && <span className={styles.note}>{time}</span>}
+                  {run && (
+                    <StageRetry
+                      devops={devops}
+                      run={run}
+                      stage={stage}
+                      className={styles.stageRetry}
+                      onDone={() => {
+                        onChanged();
+                        timeline.again();
+                        attempts.again();
+                      }}
+                    />
+                  )}
                 </span>
                 <div role="group" aria-label={tx`Jobs of ${stage.name}`} className={styles.jobList}>
                   {jobsOf(records, stage.id).map((j) => {
@@ -383,7 +442,7 @@ function RunPanel({ devops, id, run }: { devops: Devops; id: number; run: AdoRun
                         type="button"
                         className={styles.job}
                         aria-pressed={openJob?.id === j.id}
-                        aria-label={tx`${j.name}: ${stateWord(jobState)}`}
+                        aria-label={tx`${j.name}: ${azStateWord(jobState)}`}
                         onClick={() => {
                           setJob(j.id);
                           setStep(null);
@@ -401,6 +460,7 @@ function RunPanel({ devops, id, run }: { devops: Devops; id: number; run: AdoRun
           })}
         </div>
       )}
+      {attempts.value && <Attempts attempts={attempts.value} />}
       {openJob && (
         <div className={styles.jobPanel}>
           <div role="group" aria-label={tx`Steps of ${openJob.name}`} className={styles.steps}>
@@ -413,7 +473,7 @@ function RunPanel({ devops, id, run }: { devops: Devops; id: number; run: AdoRun
                   type="button"
                   className={styles.step}
                   aria-pressed={openStep?.id === s.id}
-                  aria-label={tx`${s.name}: ${stateWord(stepState)}`}
+                  aria-label={tx`${s.name}: ${azStateWord(stepState)}`}
                   onClick={() => setStep(s.id)}
                 >
                   <Mark state={stepState} iconOnly size={12} tip={null} label="" />
@@ -426,7 +486,14 @@ function RunPanel({ devops, id, run }: { devops: Devops; id: number; run: AdoRun
           </div>
           <div className={styles.log}>
             {logOf && logOf.logId != null ? (
-              <RunLog devops={devops} run={id} record={logOf} logId={logOf.logId} running={live(run)} />
+              <PagedLog
+                org={devops.org}
+                project={devops.project}
+                run={id}
+                logId={logOf.logId}
+                name={logOf.name}
+                running={live(run)}
+              />
             ) : (
               <p className={styles.say}>{tx("This step has no log yet.")}</p>
             )}
@@ -434,68 +501,5 @@ function RunPanel({ devops, id, run }: { devops: Devops; id: number; run: AdoRun
         </div>
       )}
     </section>
-  );
-}
-
-const QUOTED_LINES = 80;
-
-function RunLog({
-  devops,
-  run,
-  record,
-  logId,
-  running,
-}: {
-  devops: Devops;
-  run: number;
-  record: AdoTimelineRecord;
-  logId: number;
-  running: boolean;
-}) {
-  const tx = useTx();
-  const [round, setRound] = useState(0);
-  const lines = useRef<string[]>([]);
-  const start = useCallback(
-    (onLine: (l: LogLine) => void, onError: (message: string) => void) => {
-      let stopped = false;
-      lines.current = [];
-      ado
-        .runLog(devops.org, devops.project, run, logId)
-        .then((found) => {
-          if (stopped) return;
-          lines.current = found;
-          for (const text of found) onLine({ stderr: /##\[error\]/.test(text), text });
-        })
-        .catch((e: unknown) => !stopped && onError(readError(e)));
-      return () => {
-        stopped = true;
-      };
-    },
-    [devops.org, devops.project, run, logId],
-  );
-  const ask = () =>
-    askLeadAbout({
-      label: tx`Log of ${record.name} in run ${run}`,
-      text: lines.current.slice(-QUOTED_LINES).join("\n"),
-    });
-  return (
-    <LogPane
-      start={start}
-      sourceKey={`${run}:${logId}:${round}`}
-      live
-      ariaLabel={tx`Log of ${record.name}`}
-      actions={
-        <>
-          <Button size="small" variant="ghost" onClick={ask}>
-            Ask the Lead about this log
-          </Button>
-          {running && (
-            <Button size="small" variant="ghost" icon="refresh" onClick={() => setRound((r) => r + 1)}>
-              Read Again
-            </Button>
-          )}
-        </>
-      }
-    />
   );
 }

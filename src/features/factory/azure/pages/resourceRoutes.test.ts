@@ -61,6 +61,16 @@ describe("routeOfResource", () => {
       env: "dev",
       name: "acr",
     });
+    expect(routeOfResource("dev", { kind: "redis", name: "redis-x" })).toEqual({
+      page: "redis",
+      env: "dev",
+      name: "redis-x",
+    });
+    expect(routeOfResource("dev", { kind: "storage", name: "stx" })).toEqual({
+      page: "storage",
+      env: "dev",
+      name: "stx",
+    });
   });
 
   it("opens the environment's configuration for a store or a vault, whose route name is a key", () => {

@@ -135,6 +135,35 @@ export interface RuleRow {
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
+/** How names shorten an environment's: `ca-api-np-eus` is in nonprod. */
+const ENV_SHORT: Record<string, string[]> = {
+  dev: ["d", "development"],
+  test: ["t", "tst"],
+  staging: ["stg", "s"],
+  uat: ["u"],
+  nonprod: ["np", "nprd", "nonprd"],
+  prod: ["p", "prd", "production"],
+};
+
+/**
+ * A rule's name without its environment's: `alert-api-errors-prod` in prod is `alert-api-errors`,
+ * so that the copies of one rule share a row. The environment counts as a whole word only.
+ */
+function sharedName(rule: AzAlertRule): string {
+  const name = rule.name.trim();
+  const env = rule.environment?.toLowerCase();
+  if (!env) return name;
+  const words = [env, ...(ENV_SHORT[env] ?? [])];
+  const parts = name.split(/([-_.\s]+)/);
+  const at = parts.findIndex((p) => words.includes(p.toLowerCase()));
+  if (at < 0) return name;
+  // The word goes with the separator before it, or after it when it comes first.
+  const from = at > 0 ? at - 1 : at;
+  const to = at > 0 ? at + 1 : at + 2;
+  const left = [...parts.slice(0, from), ...parts.slice(to)].join("");
+  return left || name;
+}
+
 /** The rules by name, one cell per environment: firing, quiet or off. Rows that fire come first. */
 export function ruleRows(
   rules: readonly AzAlertRule[],
@@ -143,11 +172,12 @@ export function ruleRows(
 ): RuleRow[] {
   const byName = new Map<string, AzAlertRule[]>();
   for (const r of rules) {
-    const key = r.name.trim().toLowerCase();
+    const key = sharedName(r).toLowerCase();
     byName.set(key, [...(byName.get(key) ?? []), r]);
   }
   const rows = [...byName.values()].map((list): RuleRow => {
     const first = list[0]!;
+    const name = list.length > 1 ? sharedName(first) : first.name;
     const cells = envs.map((env) => {
       const rule = list.find((r) => r.environment === env);
       if (!rule) return null;
@@ -156,7 +186,7 @@ export function ruleRows(
       return { rule, state, firing: fires };
     });
     return {
-      name: first.name,
+      name,
       kind: first.kind,
       description: list.find((r) => r.description)?.description ?? null,
       severity: first.severity,

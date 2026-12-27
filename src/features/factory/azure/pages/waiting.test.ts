@@ -137,6 +137,33 @@ describe("ruleRows", () => {
     expect(rows[1]!.cells.map((c) => c?.state ?? null)).toEqual(["quiet", "quiet", null]);
     expect(rows[2]!.elsewhere).toHaveLength(1);
   });
+
+  it("shares a row among the copies of a rule named for each environment", () => {
+    const rows = ruleRows(
+      [
+        rule("alert-app-errors-dev", "dev"),
+        rule("alert-app-errors-nonprod", "nonprod"),
+        rule("alert-app-errors-prod", "prod"),
+        rule("prod-db-cpu", "prod"),
+        rule("alert-only-dev", "dev"),
+        rule("exception-alert-d-eus", "dev"),
+        rule("exception-alert-np-eus", "nonprod"),
+      ],
+      [],
+      ["dev", "nonprod", "prod"],
+    );
+    expect(rows.map((r) => r.name)).toEqual([
+      "alert-app-errors",
+      "alert-only-dev",
+      "exception-alert-eus",
+      "prod-db-cpu",
+    ]);
+    expect(rows[0]!.cells.map((c) => c?.rule.name ?? null)).toEqual([
+      "alert-app-errors-dev",
+      "alert-app-errors-nonprod",
+      "alert-app-errors-prod",
+    ]);
+  });
 });
 
 describe("approvalsByGate", () => {

@@ -25,18 +25,19 @@
 }
 
 .scroll {
-  overflow-x: auto;
+  min-width: 0;
+  overflow-x: hidden;
 }
 
 .table {
   display: flex;
   flex-direction: column;
-  min-width: 600px;
+  min-width: 0;
 }
 
 .row {
   display: grid;
-  grid-template-columns: minmax(180px, 2fr) 80px 96px 80px 96px minmax(120px, 1fr);
+  grid-template-columns: minmax(0, 2fr) 72px 88px 72px 88px minmax(0, 1fr);
   gap: var(--space-2);
   align-items: center;
   min-height: 30px;
@@ -101,13 +102,29 @@
 
 .deadRow {
   display: grid;
-  grid-template-columns: 14px minmax(0, 1fr) auto auto;
+  grid-template-columns: 14px minmax(0, 1fr) auto auto auto;
   gap: var(--space-2);
   align-items: center;
   padding: 7px 12px;
   font-size: var(--fs-small);
 }
 
-.deadRow + .deadRow {
+.dead > li + li {
   border-top: 1px solid var(--border-content);
+}
+
+.tools {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border-content);
+}
+
+/* A cell clips its text rather than widen the table. */
+.row > * {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

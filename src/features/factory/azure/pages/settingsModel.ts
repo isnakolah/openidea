@@ -14,6 +14,8 @@ export interface EnvDraft {
   prod: boolean;
   /** Kept as the file has it; the page does not edit it. */
   subscription: string | null;
+  /** Its resource groups when it is in a subscription of its own: kept as found, not edited here. */
+  otherGroups: string[];
 }
 
 export interface SettingsDraft {
@@ -45,6 +47,7 @@ const PROMOTION = [
   "staging",
   "stage",
   "preprod",
+  "nonprod",
   "prod",
   "production",
 ];
@@ -72,15 +75,19 @@ export function emptyDraft(subscription: string, tenant: string | null): Setting
 
 /** The page's draft of a saved config. */
 export function draftOf(config: AzureConfig): SettingsDraft {
+  const elsewhere = (e: AzureConfig["environments"][number]) =>
+    !!e.subscription && e.subscription.toLowerCase() !== config.subscription.toLowerCase();
   const envs = config.environments.map((e, i) => ({
     id: `env-${i}`,
     name: e.name,
     label: e.label ?? "",
     prod: e.prod,
     subscription: e.subscription,
+    otherGroups: elsewhere(e) ? [...e.resourceGroups] : [],
   }));
   const owners: Record<string, string> = {};
   config.environments.forEach((e, i) => {
+    if (elsewhere(e)) return;
     for (const group of e.resourceGroups) owners[group] = `env-${i}`;
   });
   return {
@@ -109,6 +116,7 @@ export function suggestEnvs(draft: SettingsDraft, groups: readonly AzResourceGro
     label: "",
     prod: isProdName(name),
     subscription: null,
+    otherGroups: [],
   }));
   const owners: Record<string, string> = {};
   for (const g of groups) {
@@ -116,6 +124,20 @@ export function suggestEnvs(draft: SettingsDraft, groups: readonly AzResourceGro
     if (env) owners[g.name] = env.id;
   }
   return { ...draft, envs, owners };
+}
+
+/**
+ * The draft of what Find Environments found across the subscriptions, keeping the PIM, registry and
+ * refresh settings already in the form.
+ */
+export function discoveredDraft(draft: SettingsDraft, found: AzureConfig): SettingsDraft {
+  return {
+    ...draftOf(found),
+    registries: draft.registries,
+    hours: draft.hours,
+    reason: draft.reason,
+    refreshSeconds: draft.refreshSeconds,
+  };
 }
 
 /** A new environment's id, not used by any in `envs`. */
@@ -163,7 +185,10 @@ export function configOf(draft: SettingsDraft, groupOrder: readonly string[] = [
     environments: draft.envs.map((e) => ({
       name: e.name.trim(),
       label: e.label.trim() || null,
-      resourceGroups: owned.filter((g) => draft.owners[g] === e.id).sort((a, b) => rank(a) - rank(b)),
+      resourceGroups: [
+        ...owned.filter((g) => draft.owners[g] === e.id).sort((a, b) => rank(a) - rank(b)),
+        ...e.otherGroups,
+      ],
       subscription: e.subscription,
       prod: e.prod,
     })),
@@ -197,11 +222,13 @@ export function configProblems(config: AzureConfig): string[] {
     if (names.has(env.name.toLowerCase())) problems.push(tx`There are two environments named ${env.name}.`);
     names.add(env.name.toLowerCase());
     if (!env.resourceGroups.length) problems.push(tx`Give ${env.name} at least one resource group.`);
+    // A group name can come back in each subscription; it belongs to one environment per subscription.
+    const sub = (env.subscription ?? config.subscription).toLowerCase();
     for (const group of env.resourceGroups) {
       if (!GROUP_NAME.test(group) || group.endsWith(".")) problems.push(tx`${group} is not a resource group name.`);
-      const before = owners.get(group.toLowerCase());
+      const before = owners.get(`${sub}/${group.toLowerCase()}`);
       if (before && before !== env.name) problems.push(tx`${group} belongs to both ${before} and ${env.name}.`);
-      owners.set(group.toLowerCase(), env.name);
+      owners.set(`${sub}/${group.toLowerCase()}`, env.name);
     }
   }
   for (const registry of config.registries)

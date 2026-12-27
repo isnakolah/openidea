@@ -3,6 +3,7 @@ import type { AzResourceGroup, AzureConfig } from "@/platform/ipc";
 import {
   configOf,
   configProblems,
+  discoveredDraft,
   draftOf,
   emptyDraft,
   moveEnv,
@@ -157,5 +158,40 @@ describe("the TOML preview", () => {
     expect(text).not.toContain("registries =");
     expect(tomlString('a "b" \\ c\n')).toBe('"a \\"b\\" \\\\ c\\n"');
     expect(tomlString("\u0001")).toBe('"\\u0001"');
+  });
+});
+
+describe("environments in subscriptions of their own", () => {
+  const OTHER = "99999999-1111-2222-3333-444444444444";
+  const spread: AzureConfig = {
+    ...config,
+    environments: [
+      { name: "dev", label: null, resourceGroups: ["rg-alerting", "rg-shop-dev"], subscription: null, prod: false },
+      { name: "prod", label: null, resourceGroups: ["rg-alerting", "rg-shop-prod"], subscription: OTHER, prod: true },
+    ],
+  };
+
+  it("keeps their groups as found and writes them back unchanged", () => {
+    const draft = draftOf(spread);
+    expect(draft.envs[1]!.otherGroups).toEqual(["rg-alerting", "rg-shop-prod"]);
+    expect(draft.owners).toEqual({ "rg-alerting": "env-0", "rg-shop-dev": "env-0" });
+    expect(configOf(draft)).toEqual(spread);
+  });
+
+  it("lets one group name come back in each subscription", () => {
+    expect(configProblems(spread)).toEqual([]);
+    const twice: AzureConfig = {
+      ...spread,
+      environments: spread.environments.map((e) => ({ ...e, subscription: null })),
+    };
+    expect(configProblems(twice)).toEqual(["rg-alerting belongs to both dev and prod."]);
+  });
+
+  it("takes what Find Environments found, keeping the PIM and refresh settings", () => {
+    const before = { ...draftOf(config), hours: 4, refreshSeconds: 60 };
+    const next = discoveredDraft(before, spread);
+    expect(next.envs.map((e) => e.name)).toEqual(["dev", "prod"]);
+    expect(next.hours).toBe(4);
+    expect(next.refreshSeconds).toBe(60);
   });
 });

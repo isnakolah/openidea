@@ -32,6 +32,9 @@ const KIND_WORDS: Readonly<Record<AzSpanKind, string>> = {
 /** What an operation id looks like, in the empty field. */
 const EXAMPLE_ID = "4bf92f3577b34da6a3ce929d0e0e4736";
 
+/** Steps shown before the rest folds away (failures always show). */
+const STEP_ROWS = 150;
+
 const shortId = (id: string) => (id.length > 16 ? `${id.slice(0, 8)}…${id.slice(-6)}` : id);
 
 export function TracePage({ route }: { route: TraceRoute }) {
@@ -140,6 +143,7 @@ function Trace({ env, operationId }: { env: string; operationId: string }) {
             <Button size="small" icon="copy" onClick={() => void copyText(operationId)}>
               Copy Operation Id
             </Button>
+            {trace && <InLink to={{ page: "local", env, operationId }}>{tx("Replay on My Machine")}</InLink>}
             <Button size="small" disabled={!trace} onClick={askLead}>
               Ask the Lead about this request
             </Button>
@@ -204,6 +208,13 @@ function Steps({
   const tx = useTx();
   const firstException = rows.find((r) => r.span.kind === "exception");
   const [picked, setPicked] = useState<string | null>(null);
+  const [everyStep, setEveryStep] = useState(false);
+  // A busy operation has hundreds of steps: the first ones, and every failure, until asked for all.
+  const visible =
+    everyStep || rows.length <= STEP_ROWS
+      ? rows
+      : rows.filter((r, i) => i < STEP_ROWS || r.span.success === false || r.span.kind === "exception");
+  const hidden = rows.length - visible.length;
   const selected =
     rows.find((r) => r.span.id === picked)?.span ?? firstException?.span ?? rootRequest(trace) ?? rows[0]?.span ?? null;
   const exceptionAt = firstException ? firstException.left : null;
@@ -229,7 +240,7 @@ function Steps({
             {firstException && (
               <span className={styles.legendItem}>
                 <i className={styles.exceptionLegend} />
-                {tx`Exception at ${latency(firstException.span.startMs)}`}
+                {tx`Exception at ${latency(firstException.span.startMs ?? 0)}`}
               </span>
             )}
           </div>
@@ -247,7 +258,7 @@ function Steps({
             </span>
             <span className={styles.took}>{tx("Took")}</span>
           </div>
-          {rows.map((row) => (
+          {visible.map((row) => (
             <StepRow
               key={row.span.id + row.span.startMs}
               row={row}
@@ -258,6 +269,11 @@ function Steps({
               onPick={() => setPicked(row.span.id)}
             />
           ))}
+          {hidden > 0 && (
+            <button type="button" className={styles.moreSteps} onClick={() => setEveryStep(true)}>
+              {tx`Show ${hidden} more steps`}
+            </button>
+          )}
         </div>
       </Card>
       {selected && <StepDetail env={env} span={selected} />}
@@ -284,7 +300,7 @@ function StepRow({
   const { span } = row;
   const failed = spanFailed(span);
   const kind = tx(KIND_WORDS[span.kind]);
-  const took = row.point ? "" : latency(span.durationMs);
+  const took = row.point ? "" : latency(span.durationMs ?? 0);
   return (
     <button
       type="button"
@@ -334,8 +350,8 @@ function StepDetail({ env, span }: { env: string; span: AzSpan }) {
         rows={[
           !!span.role && [tx("Role"), <RoleName env={env} role={span.role} />],
           !!span.target && [tx("Target"), <span className={styles.mono}>{span.target}</span>],
-          [tx("Started"), tx`${latency(span.startMs)} after the request began`],
-          !point && [tx("Took"), latency(span.durationMs)],
+          [tx("Started"), tx`${latency(span.startMs ?? 0)} after the request began`],
+          !point && [tx("Took"), latency(span.durationMs ?? 0)],
           !!span.resultCode && [tx("Result"), span.resultCode],
           at !== null && [tx("At"), when(at)],
         ]}

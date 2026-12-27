@@ -8,11 +8,12 @@ import clsx from "clsx";
 import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { useTx } from "@/platform/i18n";
 import { isCancelled, isErrorKind } from "@/platform/ipc";
-import { Button, Spinner } from "@/ui";
+import { Spinner } from "@/ui";
 import { readError } from "../api";
 import { EnvSwitch, envChoice } from "../parts/EnvSwitch";
 import { InLink } from "../parts/InLink";
 import { Mark, type AzState } from "../parts/Mark";
+import { Problem } from "../parts/Problem";
 import { envLabel, pickEnv, refreshStatus, tabTitle, useAzure } from "../store";
 import styles from "./ResourceFrame.module.css";
 
@@ -186,14 +187,7 @@ export function Reading({ children }: { children: string }) {
 
 /** It could not be read: why, and Try Again. */
 export function Failed({ error, onRetry, busy }: { error: string; onRetry: () => void; busy?: boolean }) {
-  return (
-    <div className={clsx(styles.state, styles.failed)} role="alert">
-      <span className={styles.failedText}>{error}</span>
-      <Button size="small" disabled={busy} onClick={onRetry}>
-        Try Again
-      </Button>
-    </div>
-  );
+  return <Problem error={error} onRetry={onRetry} busy={busy} />;
 }
 
 /** Read, and nothing there. */

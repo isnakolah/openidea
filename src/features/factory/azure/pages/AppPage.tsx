@@ -8,15 +8,17 @@ import clsx from "clsx";
 import { useState } from "react";
 import { tx, useTx } from "@/platform/i18n";
 import type { AzAppDetail, AzAppSummary, AzFailure, AzMetricSeries, AzReplica, AzRevision } from "@/platform/ipc";
-import { Button, Dialog, Input, RadioGroup, tooltipAttrs } from "@/ui";
+import { Button, Dialog, IconButton, Input, RadioGroup, tooltipAttrs } from "@/ui";
 import { askLeadAbout } from "../../board/leadAsk";
 import { bytes, clock, clockOrDay, duration, useNow } from "../../shared/format";
 import { azure } from "../api";
 import { askFirst } from "../parts/Confirm";
 import { InLink } from "../parts/InLink";
 import { Kpi } from "../parts/Kpi";
-import { appState, Mark, revisionState, stateWord, type AzState } from "../parts/Mark";
+import { appState, Mark, revisionState, azStateWord, type AzState } from "../parts/Mark";
 import { revisionRestart, trafficSet, type AppTarget, type RevisionWeight } from "../plans";
+import { LogStream } from "../resources/LogStream";
+import { containerConsole } from "../resources/plans";
 import { envOverview, go, useAzure, type ResourceRoute } from "../store";
 import { count, latency, timeOf } from "./numbers";
 import {
@@ -43,7 +45,9 @@ import {
   seriesValues,
   sumValues,
 } from "./resourceModel";
+import { ownPart } from "./summaries";
 import styles from "./AppPage.module.css";
+import sections from "./sections.module.css";
 
 /** The metrics of the chart row, over two hours in five-minute points. */
 const METRICS = ["Requests", "UsageNanoCores", "WorkingSetBytes", "RestartCount"];
@@ -112,9 +116,9 @@ function App({ env, name }: { env: string; name: string }) {
 
   const state: AzState | null = summary ? appState(summary) : null;
   const line = [
-    state && stateWord(state),
+    state && azStateWord(state),
     health &&
-      tx`${count(health.requests)} requests, ${count(health.failed)} failed in the last hour · p95 ${latency(health.p95Ms)}`,
+      tx`${count(health.requests)} requests, ${count(health.failed)} failed in the last hour · p95 ${latency(health.p95Ms ?? 0)}`,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -127,7 +131,16 @@ function App({ env, name }: { env: string; name: string }) {
       }
     : null;
   const active = (detail.value?.revisions ?? summary?.revisions ?? []).filter((r) => r.active);
-  const [asking, setAsking] = useState<"traffic" | "restart" | null>(null);
+  const [asking, setAsking] = useState<"traffic" | "restart" | "console" | null>(null);
+  const replicas = detail.value?.replicas ?? [];
+
+  // With several replicas, a dialog asks which one; with none read yet, Azure picks.
+  const openConsole = (replica?: AzReplica) => {
+    if (!target) return;
+    const one = replica ?? replicas[0];
+    if (!replica && replicas.length > 1) setAsking("console");
+    else void askFirst(containerConsole(target, one ? { revision: one.revision, replica: one.name } : {}), { prod });
+  };
 
   const restart = () => {
     if (!target) return;
@@ -157,6 +170,9 @@ function App({ env, name }: { env: string; name: string }) {
             <Button size="small" disabled={!summary} onClick={askLead}>
               Ask the Lead about this
             </Button>
+            <Button size="small" icon="terminal" disabled={!target} onClick={() => openConsole()}>
+              Open a Console…
+            </Button>
             <Button size="small" disabled={!target || active.length === 0} onClick={restart}>
               Restart Revision…
             </Button>
@@ -183,11 +199,15 @@ function App({ env, name }: { env: string; name: string }) {
           <Failures env={env} read={failures} mine={mine} />
         </div>
         <div className={styles.column}>
-          <Replicas detail={detail} />
+          <Replicas detail={detail} onConsole={target ? openConsole : undefined} />
           <ScaleAndIngress detail={detail} />
           <Variables env={env} detail={detail} />
         </div>
       </div>
+      <LogStream key={`${env}\u0000${name}`} env={env} name={name} target={target} replicas={replicas} prod={prod} />
+      {asking === "console" && target && (
+        <ConsoleDialog target={target} replicas={replicas} prod={prod} onClose={() => setAsking(null)} />
+      )}
       {asking === "traffic" && target && (
         <TrafficDialog target={target} revisions={active} prod={prod} onClose={() => setAsking(null)} />
       )}
@@ -312,8 +332,10 @@ function RevisionRow({ revision }: { revision: AzRevision }) {
   return (
     <div role="row" className={clsx(styles.rev, styles.revRow)}>
       <span role="cell" className={styles.revName}>
-        <Mark state={state} iconOnly tip={revision.active ? stateWord(state) : tx("Inactive")} />
-        <span className={styles.mono}>{revision.name}</span>
+        <Mark state={state} iconOnly tip={revision.active ? azStateWord(state) : tx("Inactive")} />
+        <span className={clsx(styles.mono, sections.clip)} title={revision.name}>
+          {ownPart(revision.name)}
+        </span>
       </span>
       <span role="cell" className={styles.traffic} aria-label={tx`${revision.trafficWeight}% of traffic`}>
         <span className={styles.bar} aria-hidden="true">
@@ -425,7 +447,7 @@ function replicaState(replica: AzReplica): AzState {
   return running === "running" || running === "" ? "healthy" : "watch";
 }
 
-function Replicas({ detail }: { detail: Read<AzAppDetail> }) {
+function Replicas({ detail, onConsole }: { detail: Read<AzAppDetail>; onConsole?: (replica: AzReplica) => void }) {
   const tx = useTx();
   const now = useNow(60_000);
   const value = detail.value;
@@ -444,17 +466,29 @@ function Replicas({ detail }: { detail: Read<AzAppDetail> }) {
                 const ready = r.containers.filter((c) => c.ready).length;
                 return (
                   <li key={r.name} className={styles.replica}>
-                    <Mark state={replicaState(r)} iconOnly tip={r.runningState || stateWord(replicaState(r))} />
+                    <Mark state={replicaState(r)} iconOnly tip={r.runningState || azStateWord(replicaState(r))} />
                     <span className={styles.replicaName}>
-                      <b className={styles.mono}>{r.name}</b>
-                      <span className={styles.muted}>
-                        {created !== null ? tx`${r.revision} · up ${duration(now - created)}` : r.revision}
+                      <b className={clsx(styles.mono, sections.clip)} title={r.name}>
+                        {ownPart(r.name)}
+                      </b>
+                      <span className={clsx(styles.muted, sections.clip)} title={r.revision}>
+                        {created !== null
+                          ? tx`${ownPart(r.revision)} · up ${duration(now - created)}`
+                          : ownPart(r.revision)}
                       </span>
                     </span>
                     <span className={styles.replicaNumbers}>
                       <span>{tx`${ready} of ${r.containers.length} ready`}</span>
                       <span>{restarts === 1 ? tx("One restart") : tx`${restarts} restarts`}</span>
                     </span>
+                    {onConsole && (
+                      <IconButton
+                        icon="terminal"
+                        size="small"
+                        title={tx`Open a console in ${r.name}…`}
+                        onClick={() => onConsole(r)}
+                      />
+                    )}
                   </li>
                 );
               })}
@@ -623,13 +657,13 @@ function appBrief(
   envLabel: string,
   detail: AzAppDetail | null,
   failures: readonly AzFailure[] | null,
-  health: { requests: number; failed: number; p95Ms: number } | undefined,
+  health: { requests: number; failed: number; p95Ms: number | null } | undefined,
 ): string {
-  const lines = [tx`${summary.role} (${summary.name}) in ${envLabel}: ${stateWord(appState(summary))}.`];
+  const lines = [tx`${summary.role} (${summary.name}) in ${envLabel}: ${azStateWord(appState(summary))}.`];
   const revisions = (detail?.revisions ?? summary.revisions).filter((r) => r.active);
   for (const r of revisions)
     lines.push(
-      tx`Revision ${r.name}: ${r.trafficWeight}% of traffic, ${stateWord(revisionState(r))}, image ${r.image}.`,
+      tx`Revision ${r.name}: ${r.trafficWeight}% of traffic, ${azStateWord(revisionState(r))}, image ${r.image}.`,
     );
   if (detail) {
     const restarts = detail.replicas.reduce((sum, r) => sum + r.containers.reduce((n, c) => n + c.restartCount, 0), 0);
@@ -639,7 +673,7 @@ function appBrief(
   }
   if (health)
     lines.push(
-      tx`In the last hour: ${count(health.requests)} requests, ${count(health.failed)} failed, p95 ${latency(health.p95Ms)}.`,
+      tx`In the last hour: ${count(health.requests)} requests, ${count(health.failed)} failed, p95 ${latency(health.p95Ms ?? 0)}.`,
     );
   for (const f of (failures ?? []).slice(0, 5))
     lines.push(
@@ -696,7 +730,9 @@ function TrafficDialog({
           {revisions.map((r) => (
             <div key={r.name} className={styles.weight}>
               <Mark state={revisionState(r)} iconOnly />
-              <span className={styles.mono}>{r.name}</span>
+              <span className={clsx(styles.mono, sections.clip)} title={r.name}>
+                {ownPart(r.name)}
+              </span>
               <Input
                 type="number"
                 min={0}
@@ -770,7 +806,61 @@ function RestartDialog({
           options={revisions.map((r) => ({
             value: r.name,
             label: r.name,
-            detail: tx`${r.trafficWeight}% of traffic · ${r.replicas} replicas · ${stateWord(revisionState(r))}`,
+            detail: tx`${r.trafficWeight}% of traffic · ${r.replicas} replicas · ${azStateWord(revisionState(r))}`,
+          }))}
+        />
+      </div>
+    </Dialog>
+  );
+}
+
+/** Which replica to open a console in. */
+function ConsoleDialog({
+  target,
+  replicas,
+  prod,
+  onClose,
+}: {
+  target: AppTarget;
+  replicas: readonly AzReplica[];
+  prod: boolean;
+  onClose: () => void;
+}) {
+  const tx = useTx();
+  const [picked, setPicked] = useState<string | null>(() => replicas[0]?.name ?? null);
+  const replica = replicas.find((r) => r.name === picked);
+  return (
+    <Dialog
+      open
+      title={tx`Open a console in ${target.app}`}
+      width={480}
+      onClose={onClose}
+      buttons={[
+        { label: "Cancel", role: "cancel" },
+        {
+          label: "Continue…",
+          role: "default",
+          disabled: !replica,
+          onClick: () => {
+            onClose();
+            if (replica)
+              void askFirst(containerConsole(target, { revision: replica.revision, replica: replica.name }), { prod });
+          },
+        },
+      ]}
+    >
+      <div className={styles.dialog}>
+        <p className={styles.dialogText}>
+          {tx("A shell in one replica, in a terminal tab. What you type there runs in the container.")}
+        </p>
+        <RadioGroup
+          aria-label={tx("Replica")}
+          value={picked}
+          onChange={setPicked}
+          options={replicas.map((r) => ({
+            value: r.name,
+            label: r.name,
+            detail: tx`${r.revision} · ${r.runningState || azStateWord(replicaState(r))}`,
           }))}
         />
       </div>
