@@ -27,18 +27,23 @@ pub fn parse_tag(v: &Value) -> AzTag {
 }
 
 /// A repository name as the registry gives it: lower-case path segments.
-fn is_repository(name: &str) -> bool {
+pub(crate) fn is_repository(name: &str) -> bool {
     !name.is_empty()
         && !name.contains("..")
         && name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "-_./".contains(c))
 }
 
-fn registry_url(login: &str, path: &str) -> IdeResult<Url> {
+pub(crate) fn registry_url(login: &str, path: &str) -> IdeResult<Url> {
     Url::parse(&format!("https://{login}{path}")).map_err(|e| IdeError::internal(e.to_string()))
 }
 
 /// The registry named `name` in one of the config's subscriptions.
-async fn find(client: &AzClient, config: &AzureConfig, name: &str, cancel: &CancellationToken) -> IdeResult<Value> {
+pub(crate) async fn find(
+    client: &AzClient,
+    config: &AzureConfig,
+    name: &str,
+    cancel: &CancellationToken,
+) -> IdeResult<Value> {
     for subscription in config.subscriptions() {
         let path = format!("/subscriptions/{subscription}/providers/Microsoft.ContainerRegistry/registries");
         let found = client.arm_list(&path, API, &[], cancel).await?;
@@ -50,7 +55,7 @@ async fn find(client: &AzClient, config: &AzureConfig, name: &str, cancel: &Canc
 }
 
 /// A refresh token for the registry, from the ARM token.
-async fn refresh_token(client: &AzClient, login: &str, cancel: &CancellationToken) -> IdeResult<String> {
+pub(crate) async fn refresh_token(client: &AzClient, login: &str, cancel: &CancellationToken) -> IdeResult<String> {
     let arm = auth::token(Resource::Arm, client.tenant(), cancel).await?;
     let tenant = match client.tenant() {
         Some(t) => t.to_owned(),
@@ -66,7 +71,7 @@ async fn refresh_token(client: &AzClient, login: &str, cancel: &CancellationToke
 }
 
 /// An access token for one scope, such as `registry:catalog:*`.
-async fn access_token(
+pub(crate) async fn access_token(
     client: &AzClient,
     login: &str,
     refresh: &str,

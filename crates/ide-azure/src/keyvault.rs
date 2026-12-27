@@ -7,6 +7,7 @@ use crate::config::{AzureConfig, AzureEnvironment};
 use crate::json::{flag, number, opt_text, text};
 use crate::model::{AzResourceKind, AzSecretMeta};
 use crate::resources;
+use ide_core::error::ErrorKind;
 use ide_core::{CancellationToken, IdeError, IdeResult};
 use jiff::Timestamp;
 use reqwest::Url;
@@ -58,9 +59,19 @@ pub async fn secrets(
         .map(|v| {
             let (client, vault, cancel) = (client.clone(), v.name.to_lowercase(), cancel.clone());
             async move {
-                vault_secrets(&client, &vault, &cancel)
-                    .await
-                    .map_err(|e| IdeError { message: format!("{vault}: {}", e.message), ..e })
+                vault_secrets(&client, &vault, &cancel).await.map_err(|e| {
+                    let message = if e.kind == ErrorKind::PermissionDenied {
+                        // Seeing a vault in its group does not let you list what it holds.
+                        format!(
+                            "{vault}: your sign-in can't list its secrets. It needs a Key Vault data role on \
+                             the vault, such as Key Vault Reader or Key Vault Secrets User; activate one in \
+                             Access if you are eligible"
+                        )
+                    } else {
+                        format!("{vault}: {}", e.message)
+                    };
+                    IdeError { message, ..e }
+                })
             }
         })
         .collect();
