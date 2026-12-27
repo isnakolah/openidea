@@ -226,15 +226,15 @@ pub async fn table(
 const HEALTH_QUERY: &str = r#"let r = requests | where timestamp > ago(60m);
 union
   (r | summarize requests = count(), failed = countif(toint(resultCode) >= 500), p95 = percentile(duration, 95)
-     | extend kind = "total"),
+     | extend part = "total"),
   (r | where timestamp > ago(30m)
      | summarize requests = count(), failed = countif(toint(resultCode) >= 500), p95 = percentile(duration, 95)
        by t = bin(timestamp, 1m)
-     | extend kind = "minute"),
+     | extend part = "minute"),
   (r | summarize requests = count(), failed = countif(toint(resultCode) >= 500), p95 = percentile(duration, 95)
        by role = cloud_RoleName
-     | extend kind = "role")
-| project kind, t, role, requests, failed, p95"#;
+     | extend part = "role")
+| project part, t, role, requests, failed, p95"#;
 
 /// Requests of the last hour: totals, the last 30 minutes minute by minute, and by role.
 pub async fn health(client: &AzClient, component_id: &str, cancel: &CancellationToken) -> IdeResult<AzHealth> {
@@ -254,7 +254,7 @@ pub fn parse_health(table: &KqlTable, now: Timestamp) -> AzHealth {
     };
     let mut minutes: HashMap<i64, AzHealthPoint> = HashMap::new();
     for r in table.records() {
-        match r.text("kind").as_str() {
+        match r.text("part").as_str() {
             "total" => {
                 health.requests = r.count("requests");
                 health.failed = r.count("failed");
@@ -293,14 +293,14 @@ pub fn parse_health(table: &KqlTable, now: Timestamp) -> AzHealth {
 
 const FAILURES_QUERY: &str = r#"let failed = requests
 | where tostring(success) =~ "false"
-| summarize n = count(), last_at = max(timestamp), sample = take_any(operation_Id)
+| summarize n = count(), last_at = max(timestamp), example = take_any(operation_Id)
     by operation = name, code = resultCode, role = cloud_RoleName;
 let problems = exceptions
 | summarize problem_n = count() by operation = operation_Name, problem = problemId
 | summarize arg_max(problem_n, problem) by operation;
 failed
 | join kind=leftouter problems on operation
-| project operation, code, role, n, last_at, sample, problem, problem_n
+| project operation, code, role, n, last_at, example, problem, problem_n
 | order by n desc
 | take 50"#;
 
@@ -326,7 +326,7 @@ pub fn parse_failures(table: &KqlTable) -> Vec<AzFailure> {
             role: r.text("role"),
             count: r.count("n"),
             last_at: r.text("last_at"),
-            sample_operation_id: r.text("sample"),
+            sample_operation_id: r.text("example"),
             problem: r.opt_text("problem"),
             problem_count: r.count("problem_n"),
         })
@@ -509,7 +509,7 @@ mod tests {
     fn reads_health_and_fills_quiet_minutes() {
         let now: Timestamp = "2026-12-26T10:30:20Z".parse().unwrap();
         let t = table(
-            &["kind", "t", "role", "requests", "failed", "p95"],
+            &["part", "t", "role", "requests", "failed", "p95"],
             json!([
                 ["total", null, null, 120, 3, 250.5],
                 ["minute", "2026-12-26T10:30:00Z", null, 10, 1, 300.0],
@@ -532,7 +532,7 @@ mod tests {
     #[test]
     fn parses_failures() {
         let t = table(
-            &["operation", "code", "role", "n", "last_at", "sample", "problem", "problem_n"],
+            &["operation", "code", "role", "n", "last_at", "example", "problem", "problem_n"],
             json!([
                 [
                     "POST /orders",
