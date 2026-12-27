@@ -1,0 +1,491 @@
+/* Azure › Alerts, Access, Cost and Pipelines: the parts the operations pages share. */
+
+/* A page with a detail pane at its side; the pane goes on top in a narrow window. */
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 38%);
+  align-items: start;
+  gap: var(--space-3);
+}
+
+.splitMain {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .split > .pane {
+    order: -1;
+    position: static;
+    max-height: none;
+  }
+}
+
+.pane {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-height: calc(100vh - 120px);
+  min-width: 0;
+  padding: 12px 14px;
+  overflow: auto;
+  border-radius: var(--radius-popup-large);
+  background: var(--bg-island);
+  box-shadow: inset 0 0 0 1px var(--border-content);
+}
+
+.paneHead {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.paneTitle {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--fg-strong);
+  font-size: var(--fs-input-large);
+  font-weight: 600;
+}
+
+.paneSub {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.blockChip {
+  align-self: flex-start;
+}
+
+.blockTitle {
+  margin: 0;
+  color: var(--fg-secondary);
+  font-size: var(--fs-tiny);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  font-size: var(--fs-small);
+}
+
+.facts dt {
+  color: var(--fg-muted);
+}
+
+.facts dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--fg);
+}
+
+.query {
+  max-height: 180px;
+  margin: 0;
+  padding: 8px 10px;
+  overflow: auto;
+  border-radius: var(--radius-popup);
+  background: var(--bg-editor);
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-small);
+}
+
+.listItem {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.listMain {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.listEnd {
+  flex: none;
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.muted {
+  color: var(--fg-muted);
+}
+
+.danger {
+  color: var(--danger);
+}
+
+.warn {
+  color: var(--warning);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.grow {
+  flex: 1;
+}
+
+/* A fired alert group: a row that opens to its alerts. */
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  min-width: 0;
+  padding: 4px 0;
+  border-top: 1px solid var(--border-content);
+}
+
+.group:first-child {
+  border-top: 0;
+}
+
+.groupHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.disclose {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+}
+
+.disclose:hover {
+  background: var(--bg-toolbar-hover);
+}
+
+.disclose:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.groupName {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-strong);
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.groupMeta {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.count {
+  flex: none;
+  min-width: 22px;
+  padding: 0 6px;
+  border-radius: var(--radius-small);
+  background: var(--bg-feedback-error);
+  color: var(--danger);
+  font-size: var(--fs-tiny);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+}
+
+.countQuiet {
+  background: var(--bg-control);
+  color: var(--fg-secondary);
+}
+
+.groupBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  padding-left: 22px;
+}
+
+.linkButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.linkButton:hover {
+  text-decoration: underline;
+}
+
+.linkButton:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.ellipsis {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* A budget's meter: what is spent, and how far the forecast goes. */
+.meter {
+  position: relative;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--bg-control);
+}
+
+.meterForecast,
+.meterSpent {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 3px;
+}
+
+.meterForecast {
+  background: var(--border-content);
+}
+
+.meterSpent {
+  background: var(--accent);
+}
+
+.meterWatch .meterSpent {
+  background: var(--warning);
+}
+
+.meterFailing .meterSpent {
+  background: var(--danger);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--space-2);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-popup);
+  background: var(--bg-elev);
+  box-shadow: inset 0 0 0 1px var(--border-content);
+}
+
+.cardHead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-3);
+}
+
+.up {
+  color: var(--danger);
+}
+
+.down {
+  color: var(--success);
+}
+
+/* A pipeline log read in pages. */
+.log {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.log > .toolbar,
+.log > .danger {
+  margin: 0;
+  padding: 4px 8px 0;
+}
+
+.logScroll {
+  position: relative;
+  flex: 1;
+  min-height: 160px;
+  overflow: auto;
+  border-radius: var(--radius-popup);
+  background: var(--bg-editor);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+
+.logLine {
+  position: absolute;
+  left: 0;
+  display: flex;
+  gap: var(--space-3);
+  width: 100%;
+  padding: 0 10px;
+  white-space: pre;
+}
+
+.logNumber {
+  flex: none;
+  min-width: 5ch;
+  color: var(--fg-faint);
+  text-align: right;
+  user-select: none;
+}
+
+.logText {
+  color: var(--fg);
+}
+
+.log-error .logText {
+  color: var(--danger);
+}
+
+.log-warning .logText {
+  color: var(--warning);
+}
+
+.log-section .logText {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+
+.log-command .logText {
+  color: var(--link);
+}
+
+.logEdge {
+  padding: 4px 10px;
+  color: var(--fg-muted);
+  font-family: var(--font-ui);
+}
+
+.attempt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: 6px 8px;
+  border-radius: var(--radius-popup);
+  background: var(--bg-elev);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.chip {
+  max-width: 100%;
+  padding: 0 6px;
+  overflow: hidden;
+  border-radius: var(--radius-small);
+  background: var(--bg-control);
+  color: var(--fg-secondary);
+  font-size: var(--fs-tiny);
+  line-height: 18px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The note on an approval. */
+.note {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.inlineForm {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+
+.inlineForm input {
+  width: 180px;
+}
+
+.groupHead > .disclose {
+  flex: 1 1 260px;
+}
