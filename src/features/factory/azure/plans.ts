@@ -44,6 +44,13 @@ function planOf(args: string[], summary: string, extra: { shown?: string[]; undo
 const subscriptionArgs = (subscription?: string | null) => (subscription ? ["--subscription", subscription] : []);
 const labelArgs = (label?: string | null) => (label ? ["--label", label] : []);
 
+// Signing in
+
+/** Signs the Azure CLI in again, so that its tokens carry roles and groups activated since. */
+export function azLogin(tenant?: string | null): AzPlan {
+  return planOf(["login", ...(tenant ? ["--tenant", tenant] : [])], tx("Sign in to Azure again"));
+}
+
 // Container Apps
 
 export interface AppTarget {
@@ -288,6 +295,73 @@ export function approve(project: AdoProject, approval: ApprovalRef, comment = ""
 
 export function reject(project: AdoProject, approval: ApprovalRef, comment = ""): AzPlan {
   return planOf(decide(project, approval, "rejected", comment), tx`Reject ${approvalName(approval)}`);
+}
+
+// Azure DevOps runs
+
+const projectUrl = ({ org, project }: AdoProject) =>
+  `https://dev.azure.com/${encodeURIComponent(org)}/${encodeURIComponent(project)}/_apis`;
+
+const adoRest = (method: "patch" | "post", url: string, body: unknown) => [
+  "rest",
+  "--method",
+  method,
+  "--url",
+  url,
+  "--resource",
+  ADO_RESOURCE,
+  "--body",
+  JSON.stringify(body),
+];
+
+/** A branch as a ref: `main` is `refs/heads/main`; `refs/pull/7/merge` stays as it is. */
+export const refOf = (branch: string) => (branch.startsWith("refs/") ? branch : `refs/heads/${branch}`);
+
+export interface RunRef {
+  id: number;
+  definitionName: string;
+}
+
+const runName = (run: RunRef) => `${run.definitionName} #${run.id}`;
+
+/** Starts a new run of pipeline `definition` on `branch`, at `commit` when given, else its newest commit. */
+export function runPipeline(
+  project: AdoProject,
+  pipeline: { id: number; name: string },
+  branch: string,
+  commit?: string | null,
+): AzPlan {
+  const ref = refOf(branch.trim());
+  if (!branch.trim() || /\s/.test(ref)) throw new Error(`Not a branch: ${branch}`);
+  const self = { refName: ref, ...(commit ? { version: commit } : {}) };
+  const url = `${projectUrl(project)}/pipelines/${pipeline.id}/runs?api-version=7.1`;
+  const where = ref.replace(/^refs\/heads\//, "");
+  const short = commit?.slice(0, 7);
+  return planOf(
+    adoRest("post", url, { resources: { repositories: { self } } }),
+    short ? tx`Run ${pipeline.name} again on ${where} at ${short}` : tx`Run ${pipeline.name} on ${where}`,
+  );
+}
+
+/** Cancels a run that is queued or in progress; what already deployed stays deployed. */
+export function cancelRun(project: AdoProject, run: RunRef): AzPlan {
+  const url = `${projectUrl(project)}/build/builds/${run.id}?api-version=7.1`;
+  const title = runName(run);
+  return planOf(adoRest("patch", url, { status: "cancelling" }), tx`Cancel ${title}`);
+}
+
+/** Runs a stage of a finished run again: its failed jobs and what depends on them, or all its jobs. */
+export function retryStage(
+  project: AdoProject,
+  run: RunRef,
+  stage: { name: string; identifier: string },
+  allJobs = false,
+): AzPlan {
+  const url = `${projectUrl(project)}/build/builds/${run.id}/stages/${encodeURIComponent(stage.identifier)}?api-version=7.1-preview.1`;
+  return planOf(
+    adoRest("patch", url, { state: "retry", forceRetryAllJobs: allJobs }),
+    allJobs ? tx`Run every job of ${stage.name} in ${runName(run)} again` : tx`Retry ${stage.name} in ${runName(run)}`,
+  );
 }
 
 // Container Registry
