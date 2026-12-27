@@ -6,15 +6,16 @@
 
 use super::blocking;
 use crate::Host;
+use futures::FutureExt;
 use ide_azure::config::{self, AzureConfig};
 use ide_azure::{
     AzActivity, AzAlerts, AzAppDetail, AzBusNamespace, AzClient, AzConfigCompare, AzConfigRevision, AzCost, AzFailure,
-    AzMetricSeries, AzOverview, AzPim, AzPostgresServer, AzRegistry, AzResourceGroup, AzResourceKind, AzSecretMeta,
-    AzStatus, AzTable, AzTrace, activity, alerts, appconfig, apps, auth, cost, keyvault, monitor, pim, postgres,
-    registry, resources, servicebus,
+    AzMetricSeries, AzOverview, AzPim, AzPostgresServer, AzRegistry, AzResourceGroup, AzSecretMeta, AzStatus, AzTable,
+    AzTrace, activity, alerts, appconfig, apps, auth, cost, keyvault, monitor, pim, postgres, registry, resources,
+    servicebus,
 };
 use ide_command::command;
-use ide_core::{CancellationToken, IdeError, IdeResult, RequestId};
+use ide_core::{CancellationToken, IdeResult, RequestId};
 
 /// The project's Azure settings, if it has any.
 async fn settings(host: &Host, window: &str) -> IdeResult<Option<AzureConfig>> {
@@ -23,21 +24,21 @@ async fn settings(host: &Host, window: &str) -> IdeResult<Option<AzureConfig>> {
 }
 
 /// The project's Azure settings and a client for their tenant; fails when there are none.
-async fn load(host: &Host, window: &str) -> IdeResult<(AzureConfig, AzClient)> {
+pub(crate) async fn load(host: &Host, window: &str) -> IdeResult<(AzureConfig, AzClient)> {
     let config = settings(host, window).await?.ok_or_else(config::missing)?;
     let client = AzClient::new(config.tenant.clone());
     Ok((config, client))
 }
 
-/// The Application Insights component of `env`.
-async fn insights(client: &AzClient, config: &AzureConfig, env: &str, cancel: &CancellationToken) -> IdeResult<String> {
-    let env = config.env(env)?;
-    resources::of_kind(client, config, env, AzResourceKind::AppInsights, cancel)
-        .await?
-        .into_iter()
-        .next()
-        .map(|r| r.id)
-        .ok_or_else(|| IdeError::not_found(format!("{} has no Application Insights", env.title())))
+/// Every Application Insights component of `env`: a read about the environment asks each one and
+/// merges the answers.
+pub(crate) async fn insights(
+    client: &AzClient,
+    config: &AzureConfig,
+    env: &str,
+    cancel: &CancellationToken,
+) -> IdeResult<Vec<String>> {
+    ide_azure::insights::components(client, config, config.env(env)?, cancel).await
 }
 
 /// Whether `az` is installed and signed in, the account and its subscriptions.
@@ -65,6 +66,29 @@ pub async fn azure_save_config(host: &Host, window: &str, config: AzureConfig) -
 pub async fn azure_resource_groups(host: &Host, window: &str, subscription: String) -> IdeResult<Vec<AzResourceGroup>> {
     let tenant = settings(host, window).await.ok().flatten().and_then(|c| c.tenant);
     resources::resource_groups(&AzClient::new(tenant), subscription.trim(), &CancellationToken::new()).await
+}
+
+/// The project's environments across the subscriptions `az` can read: the subscriptions named
+/// like the project's folder, their resource groups, and the environment each name suggests.
+#[command(trust = trusted)]
+pub async fn azure_discover(host: &Host, window: &str) -> IdeResult<ide_azure::AzDiscovery> {
+    let root = host.project(window)?.root.clone();
+    let hints: Vec<String> =
+        root.ancestors().take(2).filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned())).collect();
+    let tenant = settings(host, window).await.ok().flatten().and_then(|c| c.tenant);
+    ide_azure::discover::discover(&AzClient::new(tenant), &hints, &CancellationToken::new()).await
+}
+
+/// The VPN connections the system manages, for resources that answer only from the company network.
+#[command(trust = trusted)]
+pub async fn azure_vpns() -> IdeResult<Vec<ide_azure::vpn::AzVpn>> {
+    ide_azure::vpn::vpns().await
+}
+
+/// Starts connecting the system's VPN service `id`; its client may ask the person to sign in.
+#[command(trust = trusted)]
+pub async fn azure_vpn_connect(id: String) -> IdeResult<()> {
+    ide_azure::vpn::connect(&id).await
 }
 
 /// Every environment's resources, container apps and request health; what fails is in that
@@ -114,8 +138,11 @@ pub async fn azure_query(
     let (config, client) = load(host, window).await?;
     let cancel = host.begin_project_read_request(window, request_id);
     let result = async {
-        let component = insights(&client, &config, &env, &cancel).await?;
-        monitor::table(&client, &component, &query, minutes, &cancel).await
+        let components = insights(&client, &config, &env, &cancel).await?;
+        let reads =
+            components.iter().map(|c| monitor::table(&client, c, &query, minutes, &cancel).map(|r| r.map(|t| vec![t])));
+        let tables = ide_azure::client::gather("Application Insights", futures::future::join_all(reads).await)?;
+        IdeResult::<AzTable>::Ok(ide_azure::insights::merge_tables(tables))
     }
     .await;
     host.end_request(request_id);
@@ -127,8 +154,10 @@ pub async fn azure_query(
 pub async fn azure_failures(host: &Host, window: &str, env: String, minutes: u32) -> IdeResult<Vec<AzFailure>> {
     let (config, client) = load(host, window).await?;
     let cancel = CancellationToken::new();
-    let component = insights(&client, &config, &env, &cancel).await?;
-    monitor::failures(&client, &component, minutes, &cancel).await
+    let components = insights(&client, &config, &env, &cancel).await?;
+    let reads = components.iter().map(|c| monitor::failures(&client, c, minutes, &cancel).map(|r| r.map(|f| vec![f])));
+    let lists = ide_azure::client::gather("Application Insights", futures::future::join_all(reads).await)?;
+    Ok(ide_azure::insights::merge_failures(lists))
 }
 
 /// Everything Application Insights recorded for one operation, in time order.
@@ -136,8 +165,11 @@ pub async fn azure_failures(host: &Host, window: &str, env: String, minutes: u32
 pub async fn azure_trace(host: &Host, window: &str, env: String, operation_id: String) -> IdeResult<AzTrace> {
     let (config, client) = load(host, window).await?;
     let cancel = CancellationToken::new();
-    let component = insights(&client, &config, &env, &cancel).await?;
-    monitor::trace(&client, &component, &operation_id, &cancel).await
+    let components = insights(&client, &config, &env, &cancel).await?;
+    let reads =
+        components.iter().map(|c| monitor::trace(&client, c, &operation_id, &cancel).map(|r| r.map(|t| vec![t])));
+    let traces = ide_azure::client::gather("Application Insights", futures::future::join_all(reads).await)?;
+    Ok(ide_azure::insights::merge_traces(operation_id.trim(), traces))
 }
 
 /// Alerts fired on the environments' resources in the last 7 days, and the rules scoped to them.
@@ -227,6 +259,7 @@ ide_command::domain!(
     azure_config_history,
     azure_config_keys,
     azure_cost,
+    azure_discover,
     azure_failures,
     azure_metrics,
     azure_overview,
@@ -240,6 +273,8 @@ ide_command::domain!(
     azure_service_bus,
     azure_status,
     azure_trace,
+    azure_vpn_connect,
+    azure_vpns,
 );
 
 #[cfg(test)]
