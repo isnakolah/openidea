@@ -24,9 +24,14 @@ import { EnvironmentsPage } from "./pages/EnvironmentsPage";
 import { PipelinesPage } from "./pages/PipelinesPage";
 import { PostgresPage } from "./pages/PostgresPage";
 import { RegistryPage } from "./pages/RegistryPage";
+import { RedisPage } from "./resources/RedisPage";
+import { StoragePage } from "./resources/StoragePage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { SystemPage } from "./pages/SystemPage";
 import { TracePage } from "./pages/TracePage";
+import { IncidentBanner } from "./incident/IncidentBanner";
+import { IncidentPage } from "./incident/IncidentPage";
+import { LocalPage } from "./local/LocalPage";
 import {
   AZURE_TABS,
   firing,
@@ -69,6 +74,7 @@ export function AzureView() {
       {phase === "ready" || settingUp ? (
         <>
           <TabsRow ready={phase === "ready"} />
+          {phase === "ready" && <IncidentBanner />}
           <ReadProblem />
           <div className={styles.scroller}>
             <Page route={route} />
@@ -256,6 +262,8 @@ function Page({ route }: { route: AzureRoute }) {
     }
   }
   if (route.page === "trace") return <TracePage route={route} />;
+  if (route.page === "incident") return <IncidentPage route={route} />;
+  if (route.page === "local") return <LocalPage route={route} />;
   switch (route.page) {
     case "app":
       return <AppPage route={route} />;
@@ -267,6 +275,10 @@ function Page({ route }: { route: AzureRoute }) {
       return <PostgresPage route={route} />;
     case "registry":
       return <RegistryPage route={route} />;
+    case "redis":
+      return <RedisPage route={route} />;
+    case "storage":
+      return <StoragePage route={route} />;
   }
 }
 

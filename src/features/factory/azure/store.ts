@@ -43,7 +43,7 @@ export const AZURE_TABS: readonly Exclude<AzureTab, "settings">[] = [
   "cost",
 ];
 
-export type AzurePage = "app" | "config" | "bus" | "postgres" | "registry";
+export type AzurePage = "app" | "config" | "bus" | "postgres" | "registry" | "redis" | "storage";
 
 export interface TabRoute {
   tab: AzureTab;
@@ -62,7 +62,20 @@ export interface TraceRoute {
   operationId: string;
 }
 
-export type AzureRoute = TabRoute | ResourceRoute | TraceRoute;
+/** An incident of the project by its id; `""` lists them. */
+export interface IncidentRoute {
+  page: "incident";
+  id: string;
+}
+
+/** The person's machine beside an environment, with a request of it to replay here. */
+export interface LocalRoute {
+  page: "local";
+  env: string;
+  operationId?: string;
+}
+
+export type AzureRoute = TabRoute | ResourceRoute | TraceRoute | IncidentRoute | LocalRoute;
 
 const TAB_TITLES: Readonly<Record<AzureTab, string>> = {
   system: "System",

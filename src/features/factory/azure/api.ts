@@ -26,6 +26,8 @@ import type {
   AzTable,
   AzTrace,
   AzBusNamespace,
+  AzDiscovery,
+  AzVpn,
   AzureConfig,
   RequestId,
 } from "@/platform/ipc";
@@ -38,6 +40,11 @@ export const azure = {
   saveConfig: (config: AzureConfig): Promise<null> => call(commands.azureSaveConfig(config)),
   resourceGroups: (subscription: string): Promise<AzResourceGroup[]> =>
     call(commands.azureResourceGroups(subscription)),
+  /** The project's environments across the subscriptions `az` can read, named like the project. */
+  discover: (): Promise<AzDiscovery> => call(commands.azureDiscover()),
+  /** The VPN connections the system manages; none on other systems than macOS. */
+  vpns: (): Promise<AzVpn[]> => call(commands.azureVpns()),
+  vpnConnect: (id: string): Promise<null> => call(commands.azureVpnConnect(id)),
   /** Every environment of the config at once: its resources, apps and health. Cancellable. */
   overview: (requestId: RequestId): Promise<AzOverview> => call(commands.azureOverview(requestId)),
   app: (env: string, name: string): Promise<AzAppDetail> => call(commands.azureApp(env, name)),
