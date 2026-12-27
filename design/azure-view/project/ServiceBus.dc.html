@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Service Bus: sbt-fulfilment</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#26282c;color-scheme:dark}
+.ide{--bg-island:#191a1c;--bg-elev:#212326;--bg-hover:#ffffff17;--bg-pressed:#ffffff29;--bg-selected:#2a4371;--border-content:#33353b;--border-strong:#40434a;--border-error:#80383e;--border-warning:#694820;--fg-strong:#dfe1e5;--fg:#d1d3d9;--fg-secondary:#9fa2a8;--fg-muted:#8c8f95;--accent:#3871e1;--link:#71a1fe;--danger:#f57e84;--warning:#d59637;--success:#6db083;--info:#548af7;--mono:"JetBrains Mono",ui-monospace,monospace;font-family:Inter,system-ui,sans-serif;font-size:13px;color:var(--fg)}
+:where(.ide) button{font:inherit;color:inherit;cursor:default}
+:where(.ide) a{color:var(--link);text-decoration:none}
+:where(.ide) a:hover{text-decoration:underline}
+.ide button:focus-visible,.ide a:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.ide svg{display:block;flex:none}
+.mk{flex:none;display:inline-block;width:12px;height:12px}
+.view{display:flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:0;border-radius:6px;background:none;color:var(--fg-secondary)}
+.view:hover{background:var(--bg-hover);text-decoration:none}
+.view[aria-current="page"]{color:var(--fg-strong);background:var(--bg-pressed)}
+.tab{display:flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:0;background:none;color:var(--fg-secondary)}
+.tab:hover{color:var(--fg-strong);text-decoration:none}
+.tab[aria-current="page"]{color:var(--fg-strong);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent)}
+.tab[aria-disabled="true"]{color:#6f737a}
+.badge{min-width:16px;height:16px;box-sizing:border-box;padding:0 4px;border-radius:4px;background:color-mix(in srgb,var(--info) 22%,transparent);color:var(--fg-strong);font-size:11px;line-height:16px;text-align:center;font-weight:400}
+.gbtn{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border:0;border-radius:4px;background:transparent;box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-strong);white-space:nowrap}
+.gbtn:hover{background:color-mix(in srgb,transparent 94%,#dfe1e5)}
+.switch{display:flex;align-items:center;gap:8px;height:28px;padding:0 6px;border:0;border-radius:6px;background:none;color:var(--fg)}
+.switch:hover{background:var(--bg-hover)}
+.jl{position:relative;display:inline;background:none;border:0;border-bottom:1px dotted #4d6fae;border-radius:0;padding:0;font:inherit;color:#71a1fe;text-align:left;cursor:pointer}
+.jl:hover{color:#8db4ff}
+.jl:focus-visible{outline:2px solid #3871e1;outline-offset:2px}
+.pop{display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:5;width:230px;background:#26282c;border:1px solid #40434a;border-radius:8px;padding:8px 10px;box-shadow:0 8px 24px rgba(0,0,0,.45);font-family:Inter,system-ui,sans-serif;font-size:12px;font-weight:400;letter-spacing:0;color:#d1d3d9;line-height:1.45;white-space:normal;text-align:left;pointer-events:none}
+.pop b{display:block;color:#dfe1e5;font-weight:600;margin-bottom:2px}
+.pop.up{top:auto;bottom:calc(100% + 6px)}
+.pop.r{left:auto;right:0}
+.jl:hover .pop,.jl:focus-visible .pop{display:block}
+.crumbs{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--fg-muted)}
+.crumbs a{color:var(--fg-secondary)}
+.seg{display:inline-flex;gap:2px;padding:2px;border-radius:6px;box-shadow:inset 0 0 0 1px var(--border-strong)}
+.seg button{height:22px;padding:0 10px;border:0;border-radius:4px;background:none;color:var(--fg-secondary);font-size:12px}
+.seg button:hover{color:var(--fg-strong)}
+.seg button[aria-pressed="true"]{background:var(--bg-pressed);color:var(--fg-strong)}
+.card{display:flex;flex-direction:column;min-width:0;border:1px solid var(--border-content);border-radius:10px;background:var(--bg-elev);overflow:hidden}
+.ch{display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;border-bottom:1px solid var(--border-content);flex:none;min-width:0}
+.ch h2{margin:0;font-size:13px;font-weight:600;color:var(--fg-strong);white-space:nowrap}
+.ch small{font-size:12px;color:var(--fg-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--border-content);border:1px solid var(--border-content);border-radius:10px;overflow:hidden}
+.kpi{display:flex;flex-direction:column;justify-content:space-between;gap:3px;padding:10px 12px 9px;background:var(--bg-elev);min-width:0}
+.kl{font-size:11px;color:var(--fg-muted)}
+.kv{display:flex;align-items:center;gap:6px;font-size:18px;font-weight:600;color:var(--fg-strong);font-variant-numeric:tabular-nums;line-height:24px;white-space:nowrap}
+.kd{font-size:11px;color:var(--fg-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pbtn{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border:0;border-radius:4px;background:var(--accent);color:#ffffff;font-weight:500;white-space:nowrap}
+.pbtn:hover{background:#4a80ea}
+.pbtn[aria-disabled="true"],.gbtn[aria-disabled="true"]{background:transparent;box-shadow:inset 0 0 0 1px var(--border-content);color:#6f737a}
+.face{flex:none;width:20px;height:20px;box-sizing:border-box;border-radius:4px;border:1px solid rgba(179,174,96,.4);background:rgba(179,174,96,.16);display:inline-flex;align-items:center;justify-content:center}
+.say{display:flex;flex-direction:column;gap:6px;padding:12px 14px;line-height:1.45}
+.say header{display:flex;align-items:center;gap:6px;height:20px}
+.say header b{font-weight:600;color:var(--fg-strong)}
+.say header time,.say header small{font-size:12px;color:var(--fg-muted);white-space:nowrap}
+.say header small{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.say p{margin:0;color:var(--fg-strong)}
+.code{font-family:var(--mono);font-size:12px;line-height:20px;border:1px solid var(--border-content);border-radius:8px;background:var(--bg-island);overflow:hidden;min-width:0}
+.codeHead{display:flex;align-items:center;gap:8px;height:26px;padding:0 10px;border-bottom:1px solid var(--border-content);font-family:Inter,system-ui,sans-serif;font-size:11px;color:var(--fg-muted);white-space:nowrap}
+.cl{display:grid;grid-template-columns:18px 30px minmax(0,1fr);align-items:center;padding-right:10px}
+.cl .n{color:#6f737a;text-align:right;padding-right:10px}
+.cl .t{white-space:pre;overflow:hidden;text-overflow:ellipsis;color:#bcbec4}
+.note{margin:0 10px 4px 48px;padding:2px 8px;border-radius:4px;font-family:Inter,system-ui,sans-serif;font-size:11px;line-height:18px}
+.pick{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;padding:8px 12px;border:0;border-bottom:1px solid var(--border-content);background:transparent;text-align:left;min-width:0}
+.pick:hover{background:var(--bg-hover)}
+.pick[aria-pressed="true"]{background:var(--bg-selected)}
+.tag{flex:none;height:16px;padding:0 5px;border-radius:4px;font-size:11px;line-height:16px;background:var(--bg-pressed);color:var(--fg-secondary);white-space:nowrap}
+.mono{font-family:var(--mono);font-size:12px}
+.muted{color:var(--fg-muted)}
+.sec2{color:var(--fg-secondary)}
+dl.facts{display:grid;grid-template-columns:96px minmax(0,1fr);gap:6px 10px;margin:0;padding:10px 12px;font-size:12px}
+dl.facts dt{color:var(--fg-muted)}
+dl.facts dd{margin:0;color:var(--fg);min-width:0}
+table.grid{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+table.grid th{font-weight:500;color:var(--fg-muted);font-size:11px;text-align:left;padding:0 10px;height:28px;border-bottom:1px solid var(--border-content);white-space:nowrap}
+table.grid td{padding:0 10px;height:30px;border-bottom:1px solid var(--border-content);white-space:nowrap;color:var(--fg)}
+table.grid tr:last-child td{border-bottom:0}
+.masked{display:inline-flex;align-items:center;gap:5px;color:#6f737a;font-style:italic}
+.masked i{width:28px;height:6px;border-radius:3px;background:repeating-linear-gradient(90deg,#4a4d55 0 4px,transparent 4px 6px)}
+table.topo{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+table.topo th{font-weight:500;color:var(--fg-muted);font-size:11px;text-align:right;padding:0 12px;height:28px;border-bottom:1px solid var(--border-content);white-space:nowrap}
+table.topo th:first-child,table.topo td:first-child{text-align:left}
+table.topo td{padding:0 12px;height:30px;border-bottom:1px solid var(--border-content);white-space:nowrap;text-align:right;color:var(--fg)}
+table.topo tr.sub{cursor:default}
+table.topo tr.sub:hover td{background:var(--bg-hover)}
+table.topo tr.sub[data-on="true"] td{background:var(--bg-selected)}
+table.topo tr.top td{color:var(--fg-secondary)}
+.rowbtn{display:inline-flex;align-items:center;gap:7px;border:0;background:none;padding:0;color:var(--fg-strong);font-family:var(--mono);font-size:12px}
+.bars{position:relative;display:flex;align-items:flex-end;gap:2px;height:112px;padding:0 0 0 0;border-bottom:1px solid var(--border-strong)}
+.bars>span{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;height:100%;min-width:0}
+.bars>span:hover i{filter:brightness(1.25)}
+.bars i{display:block;border-radius:2px 2px 0 0}
+.mark{position:absolute;top:-2px;bottom:0;border-left:1px dashed #6f737a}
+.mark b{position:absolute;top:-16px;left:4px;font-size:11px;font-weight:400;color:var(--fg-secondary);white-space:nowrap}
+.dlx{position:absolute;top:2px;width:12px;height:12px;margin-left:-6px}
+.lg{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--fg-secondary)}
+.lg i{width:10px;height:10px;border-radius:2px}
+.dl{display:grid;grid-template-columns:16px 104px minmax(0,1fr) 72px 92px 64px;align-items:center;gap:8px;width:100%;box-sizing:border-box;padding:0 12px;height:34px;border:0;border-bottom:1px solid var(--border-content);background:transparent;text-align:left;font-size:12px;font-variant-numeric:tabular-nums;color:var(--fg)}
+.dl:hover{background:var(--bg-hover)}
+.dl[aria-pressed="true"]{background:var(--bg-selected)}
+.dlh{display:grid;grid-template-columns:16px 104px minmax(0,1fr) 72px 92px 64px;gap:8px;padding:0 12px;height:28px;align-items:center;font-size:11px;color:var(--fg-muted);border-bottom:1px solid var(--border-content)}
+.subhead{display:flex;align-items:center;gap:8px;padding:10px 12px 6px;font-size:11px;color:var(--fg-muted)}
+.empty{display:flex;align-items:center;gap:8px;padding:18px 14px;font-size:12px;color:var(--fg-secondary)}
+</style>
+</helmet>
+<div class="ide" style="box-sizing: border-box; min-height: 1240px; padding: 6px; display: flex; flex-direction: column; background: #26282c">
+<div style="flex: 1; display: flex; flex-direction: column; background: var(--bg-island); border-radius: 10px; overflow: hidden">
+
+<div style="display: flex; align-items: center; gap: 2px; height: 40px; padding: 0 8px; border-bottom: 1px solid var(--border-content); flex: none">
+<nav aria-label="Views" style="display: flex; gap: 2px">
+<a class="view" href="Main.dc.html">Board</a>
+<button class="view">Standup</button>
+<button class="view">Design</button>
+<button class="view">Browser</button>
+<button class="view">Factory</button>
+<a class="view" aria-current="page" href="Azure.dc.html">Azure<i role="img" aria-label="Nonprod: 1 failing" style="width: 6px; height: 6px; border-radius: 50%; background: var(--warning)"></i></a>
+</nav>
+<div style="flex: 1"></div>
+<span style="font-size: 12px; color: var(--fg-muted); padding-right: 6px">3 subscriptions · signed in with az CLI</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px; padding: 0 16px 16px; flex: 1">
+<div style="display: flex; align-items: center; gap: 2px; border-bottom: 1px solid var(--border-content); margin: 0 -16px; padding: 0 12px">
+<nav aria-label="Azure views" style="display: flex; gap: 2px">
+<a class="tab" aria-current="page" href="Azure.dc.html">System</a>
+<a class="tab" href="Environments.dc.html">Environments</a>
+<a class="tab" href="Pipeline.dc.html">Pipelines <span class="badge" title="2 runs wait for you">2</span></a>
+<a class="tab" href="Alerts.dc.html">Alerts <span class="badge" title="4 alerts firing in nonprod">4</span></a>
+<a class="tab" href="Access.dc.html">Access</a>
+<a class="tab" href="Cost.dc.html">Cost</a>
+</nav>
+<div style="flex: 1"></div>
+
+<a class="tab" href="Settings.dc.html" aria-label="Azure settings" title="Azure settings" style="padding: 0 6px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path fill-rule="evenodd" clip-rule="evenodd" d="M3.22655 4.36961C2.92233 4.76924 2.66735 5.20781 2.47037 5.67626L3.30992 7.0943C3.6406 7.65283 3.6406 8.34718 3.30992 8.9057L2.47037 10.3237C2.66736 10.7922 2.92233 11.2308 3.22656 11.6304L4.87261 11.6124C5.52165 11.6053 6.12297 11.9524 6.44133 12.5181L7.24899 13.953C7.49593 13.984 7.74792 14 8.00408 14C8.2602 14 8.51214 13.984 8.75904 13.9531L9.56671 12.5181C9.88507 11.9524 10.4864 11.6053 11.1354 11.6124L12.7816 11.6304C13.0858 11.2308 13.3408 10.7923 13.5377 10.3239L12.6981 8.9057C12.3674 8.34718 12.3674 7.65283 12.6981 7.0943L13.5377 5.67613C13.3408 5.20773 13.0858 4.76921 12.7816 4.36961L11.1354 4.38764C10.4864 4.39475 9.88507 4.04758 9.56671 3.48194L8.75904 2.04693C8.51214 2.01599 8.2602 2 8.00408 2C7.74792 2 7.49594 2.016 7.24899 2.04695L6.44133 3.48194C6.12297 4.04758 5.52165 4.39475 4.87261 4.38764L3.22655 4.36961ZM10.655 8.00001C10.655 9.46412 9.46811 10.651 8.004 10.651C6.5399 10.651 5.353 9.46412 5.353 8.00001C5.353 6.53591 6.5399 5.34902 8.004 5.34902C9.46811 5.34902 10.655 6.53591 10.655 8.00001ZM4.88356 3.3877C5.16752 3.39081 5.4306 3.23892 5.56988 2.99146L6.43817 1.44875C6.54914 1.25159 6.7401 1.1101 6.96387 1.07676C7.30327 1.0262 7.65062 1 8.00408 1C8.3575 1 8.7048 1.02619 9.04414 1.07674C9.26792 1.11007 9.45889 1.25157 9.56986 1.44873L10.4382 2.99146C10.5774 3.23892 10.8405 3.39081 11.1245 3.3877L12.8938 3.36832C13.1196 3.36585 13.3372 3.46012 13.4781 3.63661C13.9099 4.17766 14.2632 4.78416 14.5207 5.43884C14.6034 5.6491 14.5763 5.88489 14.4612 6.07931L13.5586 7.60376C13.4139 7.84811 13.4139 8.15189 13.5586 8.39625L14.4612 9.92069C14.5763 10.1151 14.6034 10.3509 14.5207 10.5612C14.2632 11.2158 13.9099 11.8223 13.4781 12.3634C13.3372 12.5399 13.1196 12.6342 12.8938 12.6317L11.1245 12.6123C10.8405 12.6092 10.5774 12.7611 10.4382 13.0085L9.56986 14.5513C9.45889 14.7484 9.26792 14.8899 9.04414 14.9233C8.7048 14.9738 8.3575 15 8.00408 15C7.65062 15 7.30327 14.9738 6.96387 14.9232C6.7401 14.8899 6.54914 14.7484 6.43817 14.5512L5.56988 13.0085C5.4306 12.7611 5.16752 12.6092 4.88356 12.6123L3.1144 12.6317C2.8886 12.6342 2.67096 12.5399 2.5301 12.3634C2.09822 11.8223 1.74489 11.2158 1.48738 10.561C1.40469 10.3508 1.43184 10.115 1.54695 9.92057L2.44942 8.39625C2.5941 8.15189 2.5941 7.84811 2.44942 7.60376L1.54695 6.07944C1.43184 5.88502 1.40469 5.64924 1.48738 5.43898C1.74489 4.78425 2.09822 4.1777 2.53009 3.63661C2.67096 3.46012 2.8886 3.36585 3.1144 3.36832L4.88356 3.3877ZM9.655 8.00001C9.655 8.91183 8.91582 9.65101 8.004 9.65101C7.09218 9.65101 6.353 8.91183 6.353 8.00001C6.353 7.08819 7.09218 6.34902 8.004 6.34902C8.91582 6.34902 9.655 7.08819 9.655 8.00001Z" fill="#CED0D6"/>
+</svg></a>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; margin-top: -4px">
+<nav aria-label="Breadcrumb" class="crumbs"><a href="Azure.dc.html">System</a><span aria-hidden="true">›</span><a href="Environments.dc.html">{{envName}}</a><span aria-hidden="true">›</span><span aria-current="page" style="color: var(--fg-strong)">Service Bus</span></nav>
+<div style="flex: 1"></div>
+<span class="muted" style="font-size: 12px">Environment</span>
+<div class="seg" role="group" aria-label="Environment"><sc-for list="{{envs}}" as="e" hint-placeholder-count="3"><button type="button" aria-pressed="{{e.on}}" onClick="{{e.pick}}">{{e.label}}</button></sc-for></div>
+</div>
+
+<div style="display: flex; align-items: center; gap: 10px; min-width: 0">
+<span class="mk" role="img" aria-label="{{st.word}}" style="width: 14px; height: 14px; background: {{st.color}}; -webkit-mask: {{st.mask}}; mask: {{st.mask}}"></span>
+<h1 style="margin: 0; font-size: 15px; font-weight: 600; color: var(--fg-strong); white-space: nowrap">Service Bus: sbt-fulfilment</h1>
+<span style="font-size: 12px; color: var(--fg-strong); white-space: nowrap">{{st.word}}</span>
+<span style="font-size: 12px; color: var(--fg-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{stLine}}</span>
+<div style="flex: 1"></div>
+<span class="mono" style="color: var(--fg-strong); white-space: nowrap">{{E.ns}}</span>
+<span style="font-size: 12px; color: var(--fg-muted); white-space: nowrap">Standard tier · East US</span>
+</div>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 452px; gap: 12px; align-items: start">
+
+<section class="card" aria-labelledby="tp">
+<div class="ch"><h2 id="tp">Topics and subscriptions</h2><small>{{E.ns}} · per minute over the last 15 min</small></div>
+<table class="topo">
+<thead><tr><th scope="col">Name</th><th scope="col">Active</th><th scope="col">Dead letters</th><th scope="col">In</th><th scope="col">Completed</th><th scope="col">Oldest</th><th scope="col" style="text-align: left">State</th></tr></thead>
+<tbody>
+<sc-for list="{{topo}}" as="r" hint-placeholder-count="8">
+<sc-if value="{{r.isTopic}}" hint-placeholder-val="{{ false }}">
+<tr class="top"><td><span style="display: inline-flex; align-items: center; gap: 7px; font-family: var(--mono); color: var(--fg-strong); font-weight: 500">{{r.name}}</span> <span class="muted" style="font-size: 11px">topic</span></td><td></td><td></td><td>{{r.inn}}</td><td></td><td></td><td></td></tr>
+</sc-if>
+<sc-if value="{{r.isSub}}" hint-placeholder-val="{{ true }}">
+<tr class="sub" data-on="{{r.on}}"><td style="padding-left: 28px"><button class="rowbtn" type="button" onClick="{{r.pick}}" aria-pressed="{{r.on}}">{{r.name}}</button></td><td>{{r.active}}</td><td style="color: {{r.dlFg}}; font-weight: {{r.dlW}}">{{r.dl}}</td><td>{{r.inn}}</td><td>{{r.out}}</td><td>{{r.oldest}}</td><td style="text-align: left"><span style="display: inline-flex; align-items: center; gap: 6px"><span class="mk" role="img" aria-label="{{r.word}}" style="background: {{r.color}}; -webkit-mask: {{r.mask}}; mask: {{r.mask}}"></span>{{r.word}}</span></td></tr>
+</sc-if>
+</sc-for>
+</tbody>
+</table>
+<div style="display: flex; flex-direction: column; gap: 10px; padding: 26px 12px 10px; border-top: 1px solid var(--border-content)">
+<div style="display: flex; align-items: center; gap: 14px; margin-top: -16px">
+<b style="font-size: 12px; font-weight: 600; color: var(--fg-strong)">Deliveries to {{subName}} per minute</b>
+<span class="lg"><i style="background: #548af7"></i>Completed</span>
+<span class="lg"><i style="background: #f57e84"></i>Failed, retried</span>
+<span class="lg"><span class="mk" role="img" aria-label="Dead letter" style="background: #f57e84; -webkit-mask: {{badMask}}; mask: {{badMask}}"></span>Dead-lettered</span>
+<span style="flex: 1"></span>
+<span class="muted" style="font-size: 11px">{{chartNote}}</span>
+</div>
+<div class="bars" role="img" aria-label="{{chartLabel}}" style="margin-top: 14px">
+<sc-for list="{{bars}}" as="b" hint-placeholder-count="58"><span title="{{b.tip}}"><i style="height: {{b.f}}; background: #f57e84"></i><i style="height: {{b.c}}; background: #548af7"></i></span></sc-for>
+<sc-for list="{{marks}}" as="m" hint-placeholder-count="1"><span class="mark" style="left: {{m.left}}"><b>{{m.t}}</b></span></sc-for>
+<sc-for list="{{dlMarks}}" as="d" hint-placeholder-count="2"><span class="dlx" title="{{d.t}}" style="left: {{d.left}}; background: #f57e84; -webkit-mask: {{d.mask}}; mask: {{d.mask}}"></span></sc-for>
+</div>
+<div style="display: flex; justify-content: space-between; font-size: 11px; color: var(--fg-muted); font-variant-numeric: tabular-nums"><span>10:00</span><span>10:15</span><span>10:30</span><span>10:45</span><span>10:58</span></div>
+</div>
+</section>
+
+<div style="display: flex; flex-direction: column; gap: 12px; min-width: 0">
+<article class="card say" aria-label="Lead, {{lead.at}}" style="padding: 10px 14px 12px">
+<header><span role="img" aria-label="Lead" class="face"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 14.25V2.25" stroke="#beba80" stroke-width="1.5" stroke-linecap="round"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="#beba80" stroke="#beba80" stroke-linejoin="round"></path></svg></span><b>Lead</b><time>{{lead.at}}</time><small>{{lead.side}}</small><span style="flex: 1"></span><button class="jl" type="button" style="font-size: 12px">Open in the Lead’s window<span class="pop r"><b>Opens the Lead’s window</b>This message, with {{subName}} in {{envName}} quoted over the box</span></button></header>
+<p>{{lead.text}}</p>
+</article>
+
+<section class="card" aria-labelledby="ls">
+<div class="ch"><h2 id="ls">Listener in the api</h2><span class="mk" role="img" aria-label="{{ls.word}}" style="background: {{ls.color}}; -webkit-mask: {{ls.mask}}; mask: {{ls.mask}}"></span><small style="color: var(--fg-strong)">{{ls.word}}</small><span style="flex: 1"></span><a href="App.dc.html" class="mono" style="font-size: 12px">{{ls.rev}}</a></div>
+<dl class="facts" style="grid-template-columns: 104px minmax(0, 1fr)">
+<sc-for list="{{ls.facts}}" as="f" hint-placeholder-count="5"><dt>{{f.k}}</dt><dd style="color: {{f.fg}}">{{f.v}}</dd></sc-for>
+</dl>
+<div style="display: flex; gap: 14px; padding: 0 12px 10px; font-size: 12px">
+<sc-if value="{{ls.failing}}" hint-placeholder-val="{{ true }}"><button class="jl" type="button">CertificateExpiryMapper.cs:41<span class="pop up"><b>Opens in the editor</b>The line that throws, with the failing message’s trace in the gutter</span></button></sc-if>
+<button class="jl" type="button">Its logs<span class="pop up"><b>Opens the log stream</b>The listener’s lines from {{ls.rev}}, filtered to sbts-orders</span></button>
+</div>
+</section>
+
+<section class="card" aria-labelledby="nsx">
+<div class="ch"><h2 id="nsx">Namespace and access</h2></div>
+<dl class="facts" style="grid-template-columns: 104px minmax(0, 1fr)">
+<sc-for list="{{nsFacts}}" as="f" hint-placeholder-count="4"><dt>{{f.k}}</dt><dd>{{f.v}}</dd></sc-for>
+</dl>
+</section>
+</div>
+</div>
+
+<section class="card" aria-labelledby="dlh">
+<div class="ch"><h2 id="dlh">Dead letters</h2><small>{{subName}} · {{envName}} · {{dlCount}} · kept until someone replays or removes them</small></div>
+<sc-if value="{{hasDl}}" hint-placeholder-val="{{ true }}">
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 600px">
+<div style="border-right: 1px solid var(--border-content); min-width: 0">
+<div class="dlh"><span></span><span>Message</span><span>Why</span><span>Enqueued</span><span>Dead-lettered</span><span style="text-align: right">Deliveries</span></div>
+<sc-for list="{{dls}}" as="d" hint-placeholder-count="2">
+<button class="dl" type="button" aria-pressed="{{d.on}}" onClick="{{d.pick}}"><span class="mk" role="img" aria-label="{{d.word}}" style="background: {{d.color}}; -webkit-mask: {{d.mask}}; mask: {{d.mask}}"></span><span class="mono" style="color: var(--fg-strong)">{{d.id}}</span><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{d.why}}</span><span class="mono">{{d.enq}}</span><span class="mono">{{d.dead}}</span><span class="mono" style="text-align: right">{{d.count}}</span></button>
+</sc-for>
+<div class="subhead"><span class="mk" role="img" aria-label="To watch" style="width: 10px; height: 10px; background: #d59637; -webkit-mask: {{warnMask}}; mask: {{warnMask}}"></span>Still retrying · 3 · they join the dead letters at 10 deliveries</div>
+<sc-for list="{{retry}}" as="d" hint-placeholder-count="3">
+<button class="dl" type="button" aria-pressed="{{d.on}}" onClick="{{d.pick}}"><span class="mk" role="img" aria-label="{{d.word}}" style="background: {{d.color}}; -webkit-mask: {{d.mask}}; mask: {{d.mask}}"></span><span class="mono" style="color: var(--fg-strong)">{{d.id}}</span><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{d.why}}</span><span class="mono">{{d.enq}}</span><span class="mono" style="color: var(--fg-muted)">{{d.dead}}</span><span class="mono" style="text-align: right">{{d.count}}</span></button>
+</sc-for>
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 12px">
+<div style="display: flex; align-items: center; gap: 10px">
+<button class="pbtn" type="button" aria-disabled="true" aria-describedby="whyoff">Replay 2 after the fix…</button>
+<a href="Config.dc.html" style="font-size: 12px">Restore the Issuer…</a>
+<span style="flex: 1"></span>
+<span class="tag">Asks first</span>
+</div>
+<span id="whyoff" style="font-size: 12px; color: var(--fg-secondary); line-height: 1.45">Waits for the fix: the Issuer still has no value in nonprod, so both would fail again and come back here. It turns on when ORD-812’s fix is live in nonprod or the Issuer has a value.</span>
+<div class="code" role="group" aria-label="What replay will run">
+<div class="codeHead"><span>What it will run, as you, with your Entra sign-in</span><span style="flex: 1"></span><span>no az command replays dead letters, so the IDE uses the Service Bus SDK</span></div>
+<div style="padding: 4px 0">
+<sc-for list="{{opsLines}}" as="ln" hint-placeholder-count="5">
+<div class="cl" style="background: {{ln.bg}}"><span style="display: flex; justify-content: center"><sc-if value="{{ln.flag}}" hint-placeholder-val="{{ false }}"><span class="mk" role="img" aria-label="{{ln.word}}" style="width: 10px; height: 10px; background: {{ln.fc}}; -webkit-mask: {{ln.fm}}; mask: {{ln.fm}}"></span></sc-if></span><span class="n">{{ln.n}}</span><span class="t"><sc-for list="{{ln.toks}}" as="k" hint-placeholder-count="3"><span style="color: {{k.c}}; font-style: {{k.i}}">{{k.t}}</span></sc-for></span></div>
+<sc-if value="{{ln.hasNote}}" hint-placeholder-val="{{ false }}"><div class="note" style="background: {{ln.noteBg}}; color: {{ln.noteFg}}">{{ln.note}}</div></sc-if>
+</sc-for>
+</div>
+</div>
+<span style="display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--fg-muted)"><span class="mk" role="img" aria-label="Checked" style="width: 10px; height: 10px; background: #6db083; -webkit-mask: {{okMask}}; mask: {{okMask}}"></span>Only sbts-orders gets them: ‹sbts-reporting› and ‹sbts-marketplace› skip messages with ReplayFor set · rules checked 10:58</span>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px; padding: 12px; min-width: 0">
+<div style="display: flex; align-items: center; gap: 8px">
+<span class="mk" role="img" aria-label="{{dd.word}}" style="background: {{dd.color}}; -webkit-mask: {{dd.mask}}; mask: {{dd.mask}}"></span>
+<b class="mono" style="color: var(--fg-strong); font-weight: 500">{{dd.id}}</b><span style="color: var(--fg-secondary)">certificate.renewed</span>
+<span style="flex: 1"></span>
+<a href="Journey.dc.html" style="font-size: 12px">Follow its trace</a>
+</div>
+<dl class="facts" style="padding: 0; grid-template-columns: 112px minmax(0, 1fr) 112px minmax(0, 1fr)">
+<sc-for list="{{dd.facts}}" as="f" hint-placeholder-count="8"><dt>{{f.k}}</dt><dd class="{{f.cls}}">{{f.v}}</dd></sc-for>
+</dl>
+<div style="font-size: 12px; color: var(--fg-strong); display: flex; gap: 8px; align-items: baseline"><span class="muted" style="flex: none; width: 112px">Last error</span><span>NullReferenceException at <button class="jl" type="button" style="font-family: var(--mono); font-size: 12px">CertificateExpiryMapper.cs:41<span class="pop"><b>Opens in the editor</b>Line 41, with this message’s trace in the gutter</span></button>, the same as the 500s</span></div>
+<div class="code" role="group" aria-label="Message body, personal data masked">
+<div class="codeHead"><span>Body · application/json · {{dd.size}}</span><span style="flex: 1"></span><span>holder name and email masked by the IDE</span></div>
+<div style="padding: 4px 0">
+<sc-for list="{{dd.bodyLines}}" as="ln" hint-placeholder-count="5">
+<div class="cl" style="background: {{ln.bg}}"><span style="display: flex; justify-content: center"><sc-if value="{{ln.flag}}" hint-placeholder-val="{{ false }}"><span class="mk" role="img" aria-label="{{ln.word}}" style="width: 10px; height: 10px; background: {{ln.fc}}; -webkit-mask: {{ln.fm}}; mask: {{ln.fm}}"></span></sc-if></span><span class="n">{{ln.n}}</span><span class="t"><sc-for list="{{ln.toks}}" as="k" hint-placeholder-count="3"><span style="color: {{k.c}}; font-style: {{k.i}}">{{k.t}}</span></sc-for></span></div>
+<sc-if value="{{ln.hasNote}}" hint-placeholder-val="{{ false }}"><div class="note" style="background: {{ln.noteBg}}; color: {{ln.noteFg}}">{{ln.note}}</div></sc-if>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; align-items: center; gap: 8px">
+<a class="gbtn" href="Journey.dc.html" style="text-decoration: none">Follow its trace</a>
+<button class="gbtn" type="button" title="Opens the Lead’s window with this message quoted, personal data still masked">Ask the Lead about this message</button>
+<button class="gbtn" type="button" title="Copies the body as shown here, with personal data masked">Copy body, masked</button>
+</div>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{noDl}}" hint-placeholder-val="{{ false }}">
+<div class="empty"><span class="mk" role="img" aria-label="Healthy" style="background: #6db083; -webkit-mask: {{okMask}}; mask: {{okMask}}"></span>{{emptyLine}}</div>
+</sc-if>
+</section>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1240}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const MKS = (i) => "url('data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12" fill="none">' + i + '</svg>') + "') center / contain no-repeat";
+    const MK = {
+      ok: MKS('<path fill-rule="evenodd" d="M6 1A5 5 0 1 1 6 11A5 5 0 0 1 6 1ZM3.041 6.745L5.314 9.018L9.057 4.859L7.943 3.855L5.257 6.839L4.102 5.684Z" fill="#000"/>'),
+      bad: MKS('<path d="M3.25 3.25L8.75 8.75M8.75 3.25L3.25 8.75" stroke="#000" stroke-width="2" stroke-linecap="round"/>'),
+      wait: MKS('<path d="M2 8.25L3.25 6.5V4.5A2.75 2.75 0 0 1 8.75 4.5V6.5L10 8.25Z" fill="#000" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/><path d="M4.5 10H7.5A1.5 1.5 0 0 1 4.5 10Z" fill="#000"/>'),
+      warn: MKS('<path fill-rule="evenodd" d="M6 2L10.25 10.25L1.75 10.25ZM5.25 5h1.5v2h-1.5zM5.25 8h1.5v1.5h-1.5z" fill="#000"/><path d="M6 2L10.25 10.25L1.75 10.25Z" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/>'),
+      run: MKS('<circle cx="6" cy="6" r="4.25" stroke="#000" stroke-width="1.5"/><path d="M6 1.75A4.25 4.25 0 0 1 6 10.25Z" fill="#000"/>'),
+      none: MKS('<circle cx="6" cy="6" r="4.25" stroke="#000" stroke-width="1.5"/>')
+    };
+    const MKC = { ok: '#6db083', bad: '#f57e84', wait: '#d59637', warn: '#d59637', run: '#548af7', none: '#8c8f95' };
+    const WORD = { ok: 'Healthy', bad: 'Failing', wait: 'Waits for you', warn: 'To watch', run: 'Deploying', none: 'Not yet' };
+    const mark = (st) => ({ mask: MK[st], color: MKC[st], word: WORD[st] });
+    const SYN = { kw: '#cf8e6d', str: '#6aab73', num: '#2aacb8', fn: '#56a8f5', prop: '#c77dbb', com: '#7a7e85', text: '#bcbec4' };
+    const T = (t, c, i) => ({ t, c: SYN[c], i: i ? 'italic' : 'normal' });
+    const RULES = {
+      sql: [/(--.*$)|('[^']*')|(\$\d+)|\b(SELECT|FROM|WHERE|AND|OR|ORDER|BY|GROUP|DESC|ASC|AS|LIMIT|ALTER|TABLE|ADD|COLUMN|DROP|INDEX|CREATE|ON|NULL|NOT|IS|PRIMARY|KEY|UPDATE|SET|INSERT|INTO|VALUES|interval|timestamptz|uuid|text|bigserial)\b|\b([a-z]+)\.([a-z_]+)\b|\b(now|count)(?=\()|\b(\d+)\b/g,
+        (m) => m[1] ? [T(m[1], 'com', true)] : m[2] ? [T(m[2], 'str')] : m[3] ? [T(m[3], 'num')] : m[4] ? [T(m[4], 'kw')] : m[5] ? [T(m[5], 'text'), T('.', 'text'), T(m[6], 'prop')] : m[7] ? [T(m[7], 'fn')] : [T(m[8], 'num')]],
+      plan: [/(->)|\b(Limit|Sort|Seq Scan|Index Scan|Insert|Update)\b|\b(using|on)\b|^(\s*)([A-Z][A-Za-z ]+:)|\b((?:ix|pk)_[a-z_]+)\b|(\$?\d[\d.,]*)/g,
+        (m) => m[1] ? [T(m[1], 'com')] : m[2] ? [T(m[2], 'fn')] : m[3] ? [T(m[3], 'kw')] : m[5] ? [T(m[4], 'text'), T(m[5], 'prop')] : m[6] ? [T(m[6], 'str')] : [T(m[7], 'num')]],
+      json: [/("(?:[^"\\]|\\.)*")(\s*:)?|\b(null|true|false)\b|(-?\d+(?:\.\d+)?)/g,
+        (m) => m[1] ? (m[2] ? [T(m[1], 'prop'), T(m[2], 'text')] : /masked/.test(m[1]) ? [T(m[1], 'com', true)] : [T(m[1], 'str')]) : m[3] ? [T(m[3], 'kw')] : [T(m[4], 'num')]],
+      cmd: [/(#.*$)|^(\s*[a-z]+)\b|(--[a-z-]+)|(‹[^›]*›)|('[^']*')|(\\$)/g,
+        (m) => m[1] ? [T(m[1], 'com', true)] : m[2] ? [T(m[2], 'fn')] : m[3] ? [T(m[3], 'prop')] : m[4] ? [T(m[4], 'str')] : m[5] ? [T(m[5], 'str')] : [T(m[6], 'com')]]
+    };
+    const paint = (lang, line) => {
+      const rule = RULES[lang];
+      if (!rule) return [T(line, 'text')];
+      const [re, kind] = rule;
+      const out = [];
+      let at = 0, m;
+      re.lastIndex = 0;
+      while ((m = re.exec(line))) {
+        if (m[0] === '') { re.lastIndex++; continue; }
+        if (m.index > at) out.push(T(line.slice(at, m.index), 'text'));
+        out.push(...kind(m, line));
+        at = m.index + m[0].length;
+      }
+      if (at < line.length) out.push(T(line.slice(at), 'text'));
+      return out.length ? out : [T(' ', 'text')];
+    };
+    RULES.ops = [/^([a-z]+)\b|(‹[^›]*›)|('[^']*')|(\$[a-z]+)|(\([^)]*\))|\b(ReplayFor)\b/g,
+      (m) => m[1] ? [T(m[1], 'fn')] : m[2] ? [T(m[2], 'str')] : m[3] ? [T(m[3], 'str')] : m[4] ? [T(m[4], 'prop')] : m[5] ? [T(m[5], 'com', true)] : [T(m[6], 'prop')]];
+    const s = this.state || {};
+    const env = s.env || 'nonprod';
+    const sub = s.sub || 'sbts-orders';
+    const dk = s.dl || '‹5c2e1a07›';
+    const ENV = {
+      dev: { label: 'Dev', ns: '‹sb-orders-d-eus›', rev: 'r-4e1c9', st: 'ok', line: 'Every subscription completes; dev has the Issuer set' },
+      nonprod: { label: 'Nonprod', ns: '‹sb-orders-np-eus›', rev: 'r-0f3a2', st: 'bad', line: 'certificate.renewed fails in the listener since 10:41 · 2 dead letters, 3 retrying' },
+      prod: { label: 'Prod', ns: '‹sb-orders-p-eus›', rev: 'r-‹2b7d0›', st: 'ok', line: 'Every subscription completes · prod runs 2026.12.19.1' }
+    };
+    const E = ENV[env];
+    const bad = env === 'nonprod';
+    const scale = env === 'prod' ? 6 : env === 'dev' ? 0.2 : 1;
+    const n = (v) => Math.round(v * scale).toLocaleString('en-US');
+    const T0 = [
+      ['topic', 'sbt-fulfilment', { inn: n(46) }],
+      ['sub', 'sbts-orders', { active: bad ? '3' : '0', dl: bad ? '2' : '0', inn: n(46), out: bad ? n(43) : n(46), oldest: bad ? '6 min' : '—', st: bad ? 'bad' : 'ok' }],
+      ['sub', '‹sbts-reporting›', { active: '0', dl: '0', inn: n(46), out: n(46), oldest: '—', st: 'ok' }],
+      ['sub', '‹sbts-marketplace›', { active: '0', dl: '0', inn: n(12), out: n(12), oldest: '—', st: 'ok' }],
+      ['topic', '‹sbt-audit›', { inn: n(120) }],
+      ['sub', '‹sbts-audit-archive›', { active: '0', dl: '0', inn: n(120), out: n(120), oldest: '—', st: 'ok' }],
+      ['topic', '‹sbt-notifications›', { inn: n(8) }],
+      ['sub', '‹sbts-mailer›', { active: '1', dl: '0', inn: n(8), out: n(8), oldest: '4 s', st: 'ok' }]
+    ];
+    const topo = T0.map(([kind, name, o]) => ({
+      isTopic: kind === 'topic', isSub: kind === 'sub', name, inn: o.inn || '', active: o.active || '', dl: o.dl || '', out: o.out || '', oldest: o.oldest || '',
+      ...mark(o.st || 'ok'), on: name === sub ? 'true' : 'false', pick: () => this.setState({ sub: name, dl: null }),
+      dlFg: o.dl && o.dl !== '0' ? '#f57e84' : '#d1d3d9', dlW: o.dl && o.dl !== '0' ? '600' : '400'
+    }));
+    const failingSub = bad && sub === 'sbts-orders';
+    const base = sub === '‹sbts-audit-archive›' ? 120 : sub === '‹sbts-marketplace›' ? 12 : sub === '‹sbts-mailer›' ? 8 : 46;
+    const peak = base * 1.25 + 8;
+    const bars = Array.from({ length: 58 }, (_, i) => {
+      const c = Math.max(1, base + Math.round(Math.sin(i * 0.9) * base * 0.08 + Math.cos(i * 0.37) * base * 0.05));
+      const f = failingSub && i >= 41 ? [3, 5, 4, 6, 5, 7, 4, 5, 6, 3, 5, 6, 4, 5, 6, 5, 4][i - 41] : 0;
+      const hh = String(10) + ':' + String(i).padStart(2, '0');
+      return { c: (c / peak * 100).toFixed(1) + '%', f: f ? (f / peak * 100 + 4).toFixed(1) + '%' : '0%', tip: hh + ' · ' + Math.round(c * scale) + ' completed' + (f ? ' · ' + f + ' failed and retried' : '') };
+    });
+    const at = (min) => (min / 58 * 100).toFixed(2) + '%';
+    const marks = env === 'nonprod' ? [{ left: at(41), t: '10:41 r-0f3a2 live' }] : env === 'dev' ? [{ left: at(36), t: '10:36 r-4e1c9 live' }] : [];
+    const dlMarks = failingSub ? [{ left: at(48.7), t: '10:48:40 ‹5c2e1a07› dead-lettered', mask: MK.bad }, { left: at(51.4), t: '10:51:22 ‹9b41d3e2› dead-lettered', mask: MK.bad }] : [];
+
+    const D = [
+      { id: '‹5c2e1a07›', kind: 'dl', enq: '10:42:18', dead: '10:48:40', count: '10 / 10', seq: '‹18,442,031›', size: '412 bytes', cid: '‹c-7f3a91›', sid: '‹s-20431›', exp: '2027-12-28T00:00:00Z', ren: '2026-12-26T10:42:17Z', tp: '‹00-6e1c4b…-01›' },
+      { id: '‹9b41d3e2›', kind: 'dl', enq: '10:45:03', dead: '10:51:22', count: '10 / 10', seq: '‹18,442,377›', size: '408 bytes', cid: '‹c-1b02e4›', sid: '‹s-20877›', exp: '2027-12-30T00:00:00Z', ren: '2026-12-26T10:45:02Z', tp: '‹00-a90f12…-01›' },
+      { id: '‹e07c55a1›', kind: 'retry', enq: '10:52:09', dead: 'not yet', count: '7 / 10', seq: '‹18,442,904›', size: '415 bytes', cid: '‹c-88d1c0›', sid: '‹s-21002›', exp: '2028-01-02T00:00:00Z', ren: '2026-12-26T10:52:08Z', tp: '‹00-3c77e0…-01›' },
+      { id: '‹3fd2b816›', kind: 'retry', enq: '10:55:31', dead: 'not yet', count: '4 / 10', seq: '‹18,443,215›', size: '409 bytes', cid: '‹c-40a9f7›', sid: '‹s-21140›', exp: '2028-01-09T00:00:00Z', ren: '2026-12-26T10:55:30Z', tp: '‹00-d218aa…-01›' },
+      { id: '‹a6619c0d›', kind: 'retry', enq: '10:57:12', dead: 'not yet', count: '2 / 10', seq: '‹18,443,388›', size: '411 bytes', cid: '‹c-c3e512›', sid: '‹s-21171›', exp: '2028-01-15T00:00:00Z', ren: '2026-12-26T10:57:11Z', tp: '‹00-71b9c3…-01›' }
+    ];
+    const row = (d) => ({ ...d, ...mark(d.kind === 'dl' ? 'bad' : 'warn'), why: d.kind === 'dl' ? 'MaxDeliveryCountExceeded · NullReferenceException' : 'Retrying · NullReferenceException', on: d.id === dk ? 'true' : 'false', pick: () => this.setState({ dl: d.id }) });
+    const dls = D.filter((d) => d.kind === 'dl').map(row);
+    const retry = D.filter((d) => d.kind === 'retry').map(row);
+    const d0 = D.find((d) => d.id === dk) || D[0];
+    const body = ['{', '  "type": "certificate.renewed",', '  "certificateId": "' + d0.cid + '",', '  "scopeId": "' + d0.sid + '",', '  "holder": {', '    "name": "•••• masked · PII",', '    "email": "•••• masked · PII"', '  },', '  "expiresAt": "' + d0.exp + '",', '  "renewedAt": "' + d0.ren + '"', '}'];
+    const lines = (lang, arr) => arr.map((t, i) => ({ n: i + 1, toks: paint(lang, t), flag: false, fm: '', fc: '', word: '', bg: 'transparent', hasNote: false, note: '', noteBg: '', noteFg: '' }));
+    const dd = { ...d0, ...mark(d0.kind === 'dl' ? 'bad' : 'warn'), bodyLines: lines('json', body),
+      facts: [['Enqueued', d0.enq], ['Dead-lettered', d0.dead], ['Deliveries', d0.count], ['Reason', d0.kind === 'dl' ? 'MaxDeliveryCountExceeded' : 'Still active'], ['Sequence', d0.seq], ['From', '‹fulfilment-platform›'], ['traceparent', d0.tp], ['Subject', 'certificate.renewed']]
+        .map(([k, v]) => ({ k, v, cls: /‹|:/.test(v) || k === 'Deliveries' ? 'mono' : '' })) };
+    const ops = ['receive  sbts-orders/$deadletterqueue  ‹5c2e1a07› ‹9b41d3e2›  (peek-lock)', "send     sbt-fulfilment  same body and properties, ReplayFor = 'sbts-orders'", 'complete each one in the dead-letter queue after its send succeeds', 'stop     at the first failure and leave the rest where they are'];
+
+    const LEAD = {
+      nonprod: { at: '10:53', side: 'about sbts-orders in nonprod', text: 'Both dead letters are certificate.renewed events. They hit the same NullReferenceException as the 500s, in the listener on r-0f3a2. Nothing is lost: they wait here, and 3 more are retrying. Replay them once the Issuer has a value; I’ll tell you when it does.' },
+      dev: { at: '10:53', side: 'about Service Bus in dev', text: 'Dev’s listener completes certificate.renewed because the Issuer has a value there. Nothing to do.' },
+      prod: { at: '10:53', side: 'about Service Bus in prod', text: 'Prod runs 2026.12.19.1 and has no dead letters. I’m holding the api’s promotion, so the listener change doesn’t reach prod until the fix does.' }
+    };
+    const ls = bad
+      ? { ...mark('bad'), rev: 'ca-orders-np-eus-api · r-0f3a2', failing: true, facts: [['Since 10:41', '61 completed · 5 failed', '#dfe1e5'], ['Fails on', 'certificate.renewed only', '#f57e84'], ['Last good one', '10:40:52 on r-8c1d4', '#d1d3d9'], ['Settings', '4 at a time · prefetch 0 · lock 1 min · 10 deliveries', '#d1d3d9']] }
+      : { ...mark('ok'), rev: 'ca-orders-' + (env === 'dev' ? 'd' : 'p') + '-eus-api · ' + E.rev, failing: false, facts: [['Last 15 min', env === 'dev' ? '139 completed · 0 failed' : '4,140 completed · 0 failed', '#dfe1e5'], ['Settings', '4 at a time · prefetch 0 · lock 1 min · 10 deliveries', '#d1d3d9']] };
+    ls.facts = ls.facts.map(([k, v, fg]) => ({ k, v, fg }));
+    const nsFacts = [['Namespace', E.ns + ' · Standard'], ['Sign-in', 'Microsoft Entra only · SAS keys off'], ['Your access', 'Data Receiver and Data Sender on sbt-fulfilment, through ‹grp-orders-sb-ops›'], ['Changes', 'Replay and remove dead letters; both ask first']].map(([k, v]) => ({ k, v }));
+    const subName = sub;
+    const hasDl = failingSub;
+    return {
+      envName: E.label, E, st: mark(E.st), stLine: E.line, topo, bars, marks, dlMarks, subName,
+      chartNote: failingSub ? '5 messages failed since 10:41 · 2 dead-lettered' : 'No failed deliveries',
+      chartLabel: 'Deliveries to ' + sub + ' per minute from 10:00 to 10:58' + (failingSub ? '; failures start at 10:41 and two messages are dead-lettered at 10:48 and 10:51' : '; no failures'),
+      envs: ['dev', 'nonprod', 'prod'].map((k) => ({ label: ENV[k].label, on: k === env ? 'true' : 'false', pick: () => this.setState({ env: k, sub: 'sbts-orders', dl: null }) })),
+      lead: LEAD[env], ls, nsFacts, dls, retry, dd, opsLines: lines('ops', ops),
+      hasDl, noDl: !hasDl, dlCount: hasDl ? '2' : '0',
+      emptyLine: 'No dead letters in ' + sub + ' in ' + E.label.toLowerCase() + '. Every message was completed.',
+      okMask: MK.ok, badMask: MK.bad, warnMask: MK.warn
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,329 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-26T15:37:42Z"
+ },
+ "title": "Azure view in the factory board",
+ "launch": {
+  "view": "canvas",
+  "page": "live"
+ },
+ "pages": [
+  {
+   "id": "live",
+   "name": "Live in the board"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1100,
+   "title": "Board with the live band",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "live"
+  },
+  "Azure.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 1150,
+   "title": "Azure view: the whole system",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "live"
+  },
+  "Journey.dc.html": {
+   "x": 4560,
+   "y": 0,
+   "w": 1440,
+   "h": 1200,
+   "title": "Follow one request",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "live"
+  },
+  "Map.dc.html": {
+   "x": 0,
+   "y": 9460,
+   "w": 1066,
+   "h": 320,
+   "title": "Component: the system map",
+   "page": "live"
+  },
+  "Signals.dc.html": {
+   "x": 1146,
+   "y": 9460,
+   "w": 1440,
+   "h": 840,
+   "title": "The colour code",
+   "page": "live"
+  },
+  "Ask.dc.html": {
+   "x": 6080,
+   "y": 0,
+   "w": 1440,
+   "h": 820,
+   "title": "Ask the Lead about anything live",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "live"
+  },
+  "Environments.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 1240,
+   "title": "Every environment, live",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "live"
+  },
+  "Delivery.dc.html": {
+   "x": 0,
+   "y": 1780,
+   "w": 1440,
+   "h": 1000,
+   "title": "Ticket › Delivery",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "live"
+  },
+  "Pipeline.dc.html": {
+   "x": 1520,
+   "y": 1780,
+   "w": 1440,
+   "h": 1030,
+   "title": "Azure › Pipelines, native",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "live"
+  },
+  "Access.dc.html": {
+   "x": 3040,
+   "y": 1780,
+   "w": 1440,
+   "h": 1000,
+   "title": "Azure › Access and PIM",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "live"
+  },
+  "Needs.dc.html": {
+   "x": 0,
+   "y": 3340,
+   "w": 1440,
+   "h": 1580,
+   "title": "Everything the Azure view needs",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "live"
+  },
+  "Alerts.dc.html": {
+   "x": 4560,
+   "y": 1780,
+   "w": 1440,
+   "h": 960,
+   "title": "Azure › Alerts",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "live"
+  },
+  "Review.dc.html": {
+   "x": 1520,
+   "y": 3340,
+   "w": 1440,
+   "h": 1180,
+   "title": "The UX review",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "live"
+  },
+  "App.dc.html": {
+   "x": 0,
+   "y": 5400,
+   "w": 1440,
+   "h": 1340,
+   "title": "Resource › Container App",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "live"
+  },
+  "Registry.dc.html": {
+   "x": 1520,
+   "y": 5400,
+   "w": 1440,
+   "h": 1300,
+   "title": "Resource › Registry",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "live"
+  },
+  "Postgres.dc.html": {
+   "x": 3040,
+   "y": 5400,
+   "w": 1440,
+   "h": 1280,
+   "title": "Resource › Postgres certdb",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "live"
+  },
+  "ServiceBus.dc.html": {
+   "x": 4560,
+   "y": 5400,
+   "w": 1440,
+   "h": 1240,
+   "title": "Resource › Service Bus",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "live"
+  },
+  "Config.dc.html": {
+   "x": 6080,
+   "y": 5400,
+   "w": 1440,
+   "h": 1300,
+   "title": "Resource › Config and secrets",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "live"
+  },
+  "Incident.dc.html": {
+   "x": 0,
+   "y": 7220,
+   "w": 1440,
+   "h": 1340,
+   "title": "Azure › Incident mode",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "live"
+  },
+  "Cost.dc.html": {
+   "x": 1520,
+   "y": 7220,
+   "w": 1440,
+   "h": 1760,
+   "title": "Azure › Cost",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "live"
+  },
+  "Local.dc.html": {
+   "x": 3040,
+   "y": 7220,
+   "w": 1440,
+   "h": 1520,
+   "title": "Your machine vs nonprod",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "live"
+  },
+  "Settings.dc.html": {
+   "x": 4560,
+   "y": 7220,
+   "w": 1440,
+   "h": 1140,
+   "title": "Azure settings and first run",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "live"
+  }
+ },
+ "order": [
+  "Needs.dc.html",
+  "Main.dc.html",
+  "Azure.dc.html",
+  "Environments.dc.html",
+  "Journey.dc.html",
+  "Ask.dc.html",
+  "Access.dc.html",
+  "Pipeline.dc.html",
+  "Delivery.dc.html",
+  "Map.dc.html",
+  "Signals.dc.html",
+  "Alerts.dc.html",
+  "Review.dc.html",
+  "App.dc.html",
+  "Registry.dc.html",
+  "Postgres.dc.html",
+  "ServiceBus.dc.html",
+  "Config.dc.html",
+  "Incident.dc.html",
+  "Cost.dc.html",
+  "Local.dc.html",
+  "Settings.dc.html"
+ ],
+ "notes": {
+  "n1": {
+   "x": 0,
+   "y": -300,
+   "text": "The board, live in Azure",
+   "kind": "title1",
+   "maxW": 7520,
+   "page": "live"
+  },
+  "n2": {
+   "x": 0,
+   "y": 9160,
+   "text": "The parts: one map, one colour code",
+   "kind": "title1",
+   "maxW": 2586,
+   "page": "live"
+  },
+  "lsample": {
+   "x": 2666,
+   "y": 9460,
+   "w": 600,
+   "size": "m",
+   "fill": "gray",
+   "page": "live",
+   "text": "Sample data\n\nResource, pipeline, topic and alert names come from the Orders repo. Numbers, revisions, times, tickets and hosts in ‹ › are made up for the design."
+  },
+  "n3": {
+   "x": 0,
+   "y": 1480,
+   "text": "On the ticket: delivery, pipelines, access",
+   "kind": "title1",
+   "maxW": 6000,
+   "page": "live"
+  },
+  "n4": {
+   "x": 0,
+   "y": 3040,
+   "text": "Everything we need, and the UX review",
+   "kind": "title1",
+   "maxW": 4480,
+   "page": "live"
+  },
+  "lcard": {
+   "x": 0,
+   "y": 1130,
+   "w": 1000,
+   "size": "m",
+   "fill": "gray",
+   "page": "live",
+   "text": "The card is the live one, plus one chip\n\nRows, sizes, tokens and marks come from Card.tsx and card.module.css. The only addition is the Azure chip after the pull request number: the IDE's status mark, then the furthest environment the change has reached.\n\n• Merging a PR moves its card to Done by itself, so the chip mostly sits in Done. That is where Azure starts.\n• Clicking the chip shows that ticket in the band below. Clicking the title still opens the ticket, as it does today.\n• With Done closed, the rail counts failing releases and approvals, so nothing hides behind it. Click Collapse Done to see it.\n• Not added: a red edge on a Done card (the live red edge means a check failed) and an extra row. The card stays 87 px tall."
+  },
+  "n5": {
+   "x": 0,
+   "y": 5100,
+   "text": "Each resource, one page",
+   "kind": "title1",
+   "maxW": 7520,
+   "page": "live"
+  },
+  "n6": {
+   "x": 0,
+   "y": 6920,
+   "text": "Running it: incidents, cost, your machine, settings",
+   "kind": "title1",
+   "maxW": 6000,
+   "page": "live"
+  }
+ },
+ "designSystems": []
+}

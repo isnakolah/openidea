@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Every environment, live</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#26282c;color-scheme:dark}
+.ide{--bg-island:#191a1c;--bg-elev:#212326;--bg-hover:#ffffff17;--bg-pressed:#ffffff29;--bg-selected:#2a4371;--border-content:#33353b;--border-strong:#40434a;--border-error:#80383e;--border-warning:#694820;--fg-strong:#dfe1e5;--fg:#d1d3d9;--fg-secondary:#9fa2a8;--fg-muted:#8c8f95;--accent:#3871e1;--link:#71a1fe;--danger:#f57e84;--warning:#d59637;--success:#6db083;--info:#548af7;--mono:"JetBrains Mono",ui-monospace,monospace;font-family:Inter,system-ui,sans-serif;font-size:13px;color:var(--fg)}
+:where(.ide) button{font:inherit;color:inherit;cursor:default}
+:where(.ide) a{color:var(--link);text-decoration:none}
+:where(.ide) a:hover{text-decoration:underline}
+.ide button:focus-visible,.ide a:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.ide svg{display:block;flex:none}
+.mk{flex:none;display:inline-block;width:12px;height:12px}
+.view{display:flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:0;border-radius:6px;background:none;color:var(--fg-secondary)}
+.view:hover{background:var(--bg-hover);text-decoration:none}
+.view[aria-current="page"]{color:var(--fg-strong);background:var(--bg-pressed)}
+.tab{display:flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:0;background:none;color:var(--fg-secondary)}
+.tab:hover{color:var(--fg-strong);text-decoration:none}
+.tab[aria-current="page"]{color:var(--fg-strong);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent)}
+.tab[aria-disabled="true"]{color:#6f737a}
+.badge{min-width:16px;height:16px;box-sizing:border-box;padding:0 4px;border-radius:4px;background:color-mix(in srgb,var(--info) 22%,transparent);color:var(--fg-strong);font-size:11px;line-height:16px;text-align:center;font-weight:400}
+.gbtn{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border:0;border-radius:4px;background:transparent;box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-strong);white-space:nowrap}
+.gbtn:hover{background:color-mix(in srgb,transparent 94%,#dfe1e5)}
+.switch{display:flex;align-items:center;gap:8px;height:28px;padding:0 6px;border:0;border-radius:6px;background:none;color:var(--fg)}
+.switch:hover{background:var(--bg-hover)}
+.env{display:flex;flex-direction:column;min-width:0;border:1px solid var(--border-content);border-radius:10px;background:var(--bg-elev);overflow:hidden}
+.envHead{display:flex;flex-direction:column;gap:3px;padding:12px 14px 11px;border-bottom:1px solid var(--border-content)}
+.envHead h2{margin:0;font-size:15px;font-weight:600;color:var(--fg-strong)}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--border-content);border-bottom:1px solid var(--border-content)}
+.kpi{display:flex;flex-direction:column;gap:2px;padding:9px 12px 8px;background:var(--bg-elev);min-width:0}
+.kl{font-size:11px;color:var(--fg-muted)}
+.kv{display:flex;align-items:center;gap:5px;font-size:18px;font-weight:600;color:var(--fg-strong);font-variant-numeric:tabular-nums;line-height:24px}
+.kd{font-size:11px;color:var(--fg-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sec{display:flex;flex-direction:column;padding:8px 6px 6px}
+.secHead{display:flex;align-items:center;gap:6px;padding:0 8px 4px;font-size:11px;color:var(--fg-muted)}
+.row{display:flex;flex-direction:column;gap:3px;width:100%;box-sizing:border-box;padding:6px 8px;border:0;border-radius:6px;background:transparent;text-align:left;transition:background-color 1.2s}
+.row:hover{background:var(--bg-hover)}
+.rowWrap{position:relative}
+.rowWrap .row{padding-right:32px}
+.open{position:absolute;right:5px;top:4px;width:22px;height:22px;display:flex;align-items:center;justify-content:center;border-radius:4px;color:var(--fg-muted);opacity:0}
+.rowWrap:hover .open,.open:focus-visible{opacity:1}
+.open:hover{background:var(--bg-hover);color:var(--fg-strong);text-decoration:none}
+.leadface{flex:none;width:16px;height:16px;box-sizing:border-box;border-radius:4px;border:1px solid rgba(179,174,96,.4);background:rgba(179,174,96,.16);display:inline-flex;align-items:center;justify-content:center}
+.kind em.lead{background:rgba(179,174,96,.16);color:#beba80}
+.row[aria-pressed="true"]{background:var(--bg-selected)}
+.rowMain{display:flex;align-items:center;gap:7px;min-width:0;width:100%}
+.name{color:var(--fg-strong);font-weight:500;white-space:nowrap}
+.rev{font-family:var(--mono);font-size:11px;color:var(--fg-secondary);white-space:nowrap}
+.ref{font-family:var(--mono);font-size:11px;color:var(--fg-muted);white-space:nowrap}
+.val{margin-left:auto;font-size:12px;color:var(--fg-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;text-align:right}
+.meta{font-size:11px;color:var(--fg-muted);padding-left:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.reps{display:flex;align-items:center;gap:3px;margin-left:auto;flex:none}
+.reps i{width:6px;height:6px;border-radius:2px;background:var(--fg-secondary);transition:background-color 1.2s}
+.reps span{margin-left:4px;font-size:11px;color:var(--fg-muted);font-variant-numeric:tabular-nums}
+.split{display:flex;align-items:center;gap:6px;padding-left:19px;font-size:11px;color:var(--fg-muted)}
+.split b{flex:none;width:72px;height:4px;border-radius:2px;background:var(--danger)}
+.folded{display:flex;align-items:center;gap:7px;padding:6px 8px;font-size:12px;color:var(--fg-muted)}
+.gate{display:flex;flex-direction:column;gap:8px;padding-top:26px;min-width:0}
+.arrow{display:flex;align-items:center;height:12px}
+.arrow i{flex:1;height:2px;background:var(--border-strong)}
+.gname{font-size:11px;color:var(--fg-muted);line-height:1.35}
+.gitem{display:flex;flex-direction:column;gap:3px;padding:8px;border:1px solid var(--border-content);border-radius:8px;background:var(--bg-island);font-size:12px;line-height:1.35}
+.gitem.waits{border-color:var(--border-warning)}
+.gt{display:flex;align-items:center;gap:6px;color:var(--fg-strong);font-weight:500}
+.gm{font-size:11px;color:var(--fg-muted)}
+.fchip{height:24px;padding:0 8px;border:0;border-radius:4px;background:transparent;color:var(--fg-secondary);font-size:12px}
+.fchip:hover{background:var(--bg-hover);color:var(--fg-strong)}
+.fchip[aria-pressed="true"]{background:var(--bg-pressed);color:var(--fg-strong)}
+.ev{display:grid;grid-template-columns:62px 74px minmax(0,1fr) 62px;gap:10px;align-items:center;padding:6px 8px;border-radius:6px;font-size:12px;transition:background-color 1.2s}
+.ev:hover{background:var(--bg-hover)}
+.kind{justify-self:start;display:flex;align-items:center;gap:5px;font-size:11px;color:var(--fg-secondary)}
+.kind em{font-style:normal;padding:0 5px;line-height:16px;border-radius:4px;background:#2b2d30;color:var(--fg-secondary);font-weight:600}
+.item{display:flex;align-items:flex-start;gap:8px;padding:6px 8px;border-radius:6px}
+.item:hover{background:var(--bg-hover)}
+.it{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}
+.it b{font-weight:500;color:var(--fg-strong)}
+.it span{font-size:11px;color:var(--fg-muted)}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(109,176,131,.5)}70%{box-shadow:0 0 0 5px rgba(109,176,131,0)}100%{box-shadow:0 0 0 0 rgba(109,176,131,0)}}
+@media (prefers-reduced-motion: reduce){.row,.ev,.reps i{transition:none}.livedot{animation:none!important}}
+</style>
+</helmet>
+<div class="ide" style="box-sizing: border-box; min-height: 1240px; padding: 6px; display: flex; flex-direction: column; background: #26282c">
+<div style="flex: 1; display: flex; flex-direction: column; background: var(--bg-island); border-radius: 10px; overflow: hidden">
+
+<div style="display: flex; align-items: center; gap: 2px; height: 40px; padding: 0 8px; border-bottom: 1px solid var(--border-content); flex: none">
+<nav aria-label="Views" style="display: flex; gap: 2px">
+<a class="view" href="Main.dc.html">Board</a>
+<button class="view">Standup</button>
+<button class="view">Design</button>
+<button class="view">Browser</button>
+<button class="view">Factory</button>
+<a class="view" aria-current="page" href="Azure.dc.html">Azure<i role="img" aria-label="Nonprod: 1 failing" style="width: 6px; height: 6px; border-radius: 50%; background: var(--warning)"></i></a>
+</nav>
+<div style="flex: 1"></div>
+<span style="font-size: 12px; color: var(--fg-muted); padding-right: 6px">3 subscriptions · signed in with az CLI</span>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 14px; padding: 0 16px 16px; flex: 1">
+
+<div style="display: flex; align-items: center; gap: 2px; border-bottom: 1px solid var(--border-content); margin: 0 -16px; padding: 0 12px">
+<nav aria-label="Azure views" style="display: flex; gap: 2px">
+<a class="tab" href="Azure.dc.html">System</a>
+<a class="tab" aria-current="page" href="Environments.dc.html">Environments</a>
+<a class="tab" href="Pipeline.dc.html">Pipelines <span class="badge" title="2 runs wait for you">2</span></a>
+<a class="tab" href="Alerts.dc.html">Alerts <span class="badge" title="4 alerts firing in nonprod">4</span></a>
+<a class="tab" href="Access.dc.html">Access</a>
+<a class="tab" href="Cost.dc.html">Cost</a>
+</nav>
+<div style="flex: 1"></div>
+<span style="display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--fg-secondary)"><span class="livedot" style="width: 7px; height: 7px; border-radius: 50%; background: {{liveDot}}; animation: {{pulse}}"></span><span style="font-family: var(--mono); color: var(--fg-strong)">{{clock}}</span>{{liveText}}</span>
+<button class="gbtn" onClick="{{togglePause}}" aria-pressed="{{pausedOn}}" style="margin-left: 8px">{{pauseLabel}}</button>
+<button class="switch" onClick="{{toggleQuiet}}" aria-pressed="{{quietOn}}" style="margin-left: 6px"><span aria-hidden="true" style="width: 26px; height: 14px; border-radius: 7px; background: {{qTrack}}; position: relative"><span style="position: absolute; top: 2px; left: {{qKnob}}; width: 10px; height: 10px; border-radius: 50%; background: #dfe1e5"></span></span>Fold what is healthy</button>
+<a class="tab" href="Settings.dc.html" aria-label="Azure settings" title="Azure settings" style="padding: 0 6px; margin-left: 4px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" clip-rule="evenodd" d="M3.22655 4.36961C2.92233 4.76924 2.66735 5.20781 2.47037 5.67626L3.30992 7.0943C3.6406 7.65283 3.6406 8.34718 3.30992 8.9057L2.47037 10.3237C2.66736 10.7922 2.92233 11.2308 3.22656 11.6304L4.87261 11.6124C5.52165 11.6053 6.12297 11.9524 6.44133 12.5181L7.24899 13.953C7.49593 13.984 7.74792 14 8.00408 14C8.2602 14 8.51214 13.984 8.75904 13.9531L9.56671 12.5181C9.88507 11.9524 10.4864 11.6053 11.1354 11.6124L12.7816 11.6304C13.0858 11.2308 13.3408 10.7923 13.5377 10.3239L12.6981 8.9057C12.3674 8.34718 12.3674 7.65283 12.6981 7.0943L13.5377 5.67613C13.3408 5.20773 13.0858 4.76921 12.7816 4.36961L11.1354 4.38764C10.4864 4.39475 9.88507 4.04758 9.56671 3.48194L8.75904 2.04693C8.51214 2.01599 8.2602 2 8.00408 2C7.74792 2 7.49594 2.016 7.24899 2.04695L6.44133 3.48194C6.12297 4.04758 5.52165 4.39475 4.87261 4.38764L3.22655 4.36961ZM10.655 8.00001C10.655 9.46412 9.46811 10.651 8.004 10.651C6.5399 10.651 5.353 9.46412 5.353 8.00001C5.353 6.53591 6.5399 5.34902 8.004 5.34902C9.46811 5.34902 10.655 6.53591 10.655 8.00001ZM4.88356 3.3877C5.16752 3.39081 5.4306 3.23892 5.56988 2.99146L6.43817 1.44875C6.54914 1.25159 6.7401 1.1101 6.96387 1.07676C7.30327 1.0262 7.65062 1 8.00408 1C8.3575 1 8.7048 1.02619 9.04414 1.07674C9.26792 1.11007 9.45889 1.25157 9.56986 1.44873L10.4382 2.99146C10.5774 3.23892 10.8405 3.39081 11.1245 3.3877L12.8938 3.36832C13.1196 3.36585 13.3372 3.46012 13.4781 3.63661C13.9099 4.17766 14.2632 4.78416 14.5207 5.43884C14.6034 5.6491 14.5763 5.88489 14.4612 6.07931L13.5586 7.60376C13.4139 7.84811 13.4139 8.15189 13.5586 8.39625L14.4612 9.92069C14.5763 10.1151 14.6034 10.3509 14.5207 10.5612C14.2632 11.2158 13.9099 11.8223 13.4781 12.3634C13.3372 12.5399 13.1196 12.6342 12.8938 12.6317L11.1245 12.6123C10.8405 12.6092 10.5774 12.7611 10.4382 13.0085L9.56986 14.5513C9.45889 14.7484 9.26792 14.8899 9.04414 14.9233C8.7048 14.9738 8.3575 15 8.00408 15C7.65062 15 7.30327 14.9738 6.96387 14.9232C6.7401 14.8899 6.54914 14.7484 6.43817 14.5512L5.56988 13.0085C5.4306 12.7611 5.16752 12.6092 4.88356 12.6123L3.1144 12.6317C2.8886 12.6342 2.67096 12.5399 2.5301 12.3634C2.09822 11.8223 1.74489 11.2158 1.48738 10.561C1.40469 10.3508 1.43184 10.115 1.54695 9.92057L2.44942 8.39625C2.5941 8.15189 2.5941 7.84811 2.44942 7.60376L1.54695 6.07944C1.43184 5.88502 1.40469 5.64924 1.48738 5.43898C1.74489 4.78425 2.09822 4.1777 2.53009 3.63661C2.67096 3.46012 2.8886 3.36585 3.1144 3.36832L4.88356 3.3877ZM9.655 8.00001C9.655 8.91183 8.91582 9.65101 8.004 9.65101C7.09218 9.65101 6.353 8.91183 6.353 8.00001C6.353 7.08819 7.09218 6.34902 8.004 6.34902C8.91582 6.34902 9.655 7.08819 9.655 8.00001Z" fill="#CED0D6"/></svg></a>
+</div>
+
+<div style="display: flex; align-items: center; gap: 12px">
+<h1 style="margin: 0; font-size: 15px; font-weight: 600; color: var(--fg-strong)">Where every change is, right now</h1>
+<span style="font-size: 12px; color: var(--fg-secondary)">{{summary}}</span>
+<span style="flex: 1"></span>
+<a class="gbtn" href="Local.dc.html" title="Your machine next to dev and nonprod: settings, versions, data and the requests that differ" style="text-decoration: none">Compare with my machine</a>
+</div>
+
+<section aria-label="Environments, in the order changes reach them" style="display: grid; grid-template-columns: minmax(0, 1fr) 148px minmax(0, 1fr) 148px minmax(0, 1fr); gap: 12px; align-items: start">
+<sc-for list="{{path}}" as="p" hint-placeholder-count="5">
+<sc-if value="{{p.isEnv}}" hint-placeholder-val="{{ true }}">
+<article class="env" aria-label="{{p.name}}" style="border-color: {{p.bd}}">
+<header class="envHead" style="background: {{p.headBg}}">
+<span style="display: flex; align-items: center; gap: 8px"><h2>{{p.name}}</h2><span role="img" aria-label="{{p.stateWord}}" class="mk" style="background: {{p.color}}; -webkit-mask: {{p.mask}}; mask: {{p.mask}}"></span><span style="color: var(--fg-strong)">{{p.state}}</span></span>
+<span style="font-size: 12px; color: var(--fg-secondary)">{{p.deployed}}</span>
+<span style="font-family: var(--mono); font-size: 11px; color: var(--fg-muted)">{{p.rg}}</span>
+</header>
+<div class="kpis">
+<sc-for list="{{p.kpis}}" as="k" hint-placeholder-count="3">
+<div class="kpi" title="{{k.tip}}">
+<span class="kl">{{k.label}}</span>
+<span class="kv" style="color: {{k.fg}}"><sc-if value="{{k.hasMark}}" hint-placeholder-val="{{ false }}"><span role="img" aria-label="{{k.word}}" class="mk" style="background: {{k.color}}; -webkit-mask: {{k.mask}}; mask: {{k.mask}}"></span></sc-if>{{k.value}}</span>
+<svg viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true" style="width: 100%; height: 26px"><polyline points="{{k.pts}}" fill="none" stroke="{{k.line}}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"></polyline><circle cx="100" cy="{{k.lastY}}" r="2" fill="{{k.line}}"></circle></svg>
+<span class="kd">{{k.delta}}</span>
+</div>
+</sc-for>
+</div>
+<div class="sec">
+<span class="secHead">Apps</span>
+<sc-for list="{{p.apps}}" as="a" hint-placeholder-count="3">
+<div class="rowWrap">
+<button class="row" onClick="{{a.pick}}" aria-pressed="{{a.on}}" title="{{a.tip}}" style="background: {{a.bg}}">
+<span class="rowMain"><span role="img" aria-label="{{a.word}}" class="mk" style="background: {{a.color}}; -webkit-mask: {{a.mask}}; mask: {{a.mask}}"></span><span class="name">{{a.name}}</span><span class="rev">{{a.rev}}</span><span class="ref">{{a.ticket}}</span><span class="reps" aria-label="{{a.repTip}}"><sc-for list="{{a.reps}}" as="d" hint-placeholder-count="2"><i style="background: {{d.c}}"></i></sc-for><span>{{a.repText}}</span></span></span>
+<span class="meta" style="color: {{a.metaFg}}">{{a.meta}}</span>
+<sc-if value="{{a.hasSplit}}" hint-placeholder-val="{{ false }}"><span class="split"><b></b>100% r-0f3a2 · r-8c1d4 kept at 0%, ready to take it back</span></sc-if>
+</button>
+<a class="open" href="{{a.href}}" aria-label="{{a.openLabel}}" title="{{a.openLabel}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>
+</div>
+</sc-for>
+</div>
+<div class="sec" style="border-top: 1px solid var(--border-content)">
+<span class="secHead">Data and platform</span>
+<sc-for list="{{p.plat}}" as="r" hint-placeholder-count="3">
+<div class="rowWrap">
+<button class="row" onClick="{{r.pick}}" aria-pressed="{{r.on}}" title="{{r.tip}}">
+<span class="rowMain"><span role="img" aria-label="{{r.word}}" class="mk" style="background: {{r.color}}; -webkit-mask: {{r.mask}}; mask: {{r.mask}}"></span><span class="name" style="font-weight: 400">{{r.name}}</span><span class="val" style="color: {{r.fg}}">{{r.value}}</span></span>
+</button>
+<sc-if value="{{r.hasOpen}}" hint-placeholder-val="{{ true }}"><a class="open" href="{{r.href}}" aria-label="{{r.openLabel}}" title="{{r.openLabel}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg></a></sc-if>
+</div>
+</sc-for>
+<sc-if value="{{p.hasFolded}}" hint-placeholder-val="{{ true }}"><span class="folded"><span class="mk" style="background: var(--success); -webkit-mask: {{okMark}}; mask: {{okMark}}"></span>{{p.folded}}</span></sc-if>
+</div>
+</article>
+</sc-if>
+<sc-if value="{{p.isGate}}" hint-placeholder-val="{{ false }}">
+<div class="gate" aria-label="{{p.title}}">
+<span class="arrow" aria-hidden="true"><i></i><svg width="8" height="12" viewBox="0 0 8 12"><path d="M1.5 1.5L6 6L1.5 10.5" stroke="#40434a" stroke-width="2" fill="none" stroke-linecap="round"></path></svg></span>
+<span class="gname">{{p.title}}</span>
+<sc-for list="{{p.items}}" as="g" hint-placeholder-count="2">
+<div class="gitem {{g.cls}}">
+<span class="gt"><span role="img" aria-label="{{g.word}}" class="mk" style="background: {{g.color}}; -webkit-mask: {{g.mask}}; mask: {{g.mask}}"></span>{{g.t}}</span>
+<span class="gm">{{g.m}}</span>
+<sc-if value="{{g.hasBtn}}" hint-placeholder-val="{{ false }}"><button class="gbtn" style="align-self: flex-start; margin-top: 3px" title="{{g.btnTip}}">{{g.btn}}</button></sc-if>
+</div>
+</sc-for>
+</div>
+</sc-if>
+</sc-for>
+</section>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start">
+<section aria-label="What is happening now" style="border: 1px solid var(--border-content); border-radius: 10px; padding: 12px 8px 8px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 8px; padding: 0 6px"><h2 style="margin: 0; font-size: 13px; font-weight: 600; color: var(--fg-strong)">Now</h2><span style="font-size: 12px; color: var(--fg-secondary)">{{feedScope}}</span><sc-if value="{{hasSel}}" hint-placeholder-val="{{ false }}"><button onClick="{{clearSel}}" style="border: 0; background: none; color: var(--link); padding: 0; font-size: 12px">Show all</button></sc-if><span style="flex: 1"></span>
+<div role="group" aria-label="Kinds of events" style="display: flex; gap: 2px"><sc-for list="{{filters}}" as="f" hint-placeholder-count="6"><button class="fchip" onClick="{{f.pick}}" aria-pressed="{{f.on}}">{{f.label}}</button></sc-for></div>
+</div>
+<div role="log" aria-live="polite" aria-label="Events, newest first" style="display: flex; flex-direction: column">
+<sc-for list="{{events}}" as="v" hint-placeholder-count="10">
+<div class="ev" style="background: {{v.bg}}">
+<span style="font-family: var(--mono); font-size: 11px; color: var(--fg-muted)">{{v.time}}</span>
+<span class="kind"><sc-if value="{{v.isLead}}" hint-placeholder-val="{{ false }}"><span role="img" aria-label="Lead" class="leadface"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 14.25V2.25" stroke="#beba80" stroke-width="1.5" stroke-linecap="round"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="#beba80" stroke="#beba80" stroke-linejoin="round"></path></svg></span></sc-if><sc-if value="{{v.hasMark}}" hint-placeholder-val="{{ false }}"><span role="img" aria-label="{{v.word}}" class="mk" style="background: {{v.color}}; -webkit-mask: {{v.mask}}; mask: {{v.mask}}"></span></sc-if><em class="{{v.kcls}}">{{v.kind}}</em></span>
+<span style="color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis" title="{{v.text}}">{{v.text}}</span>
+<span style="font-size: 11px; color: var(--fg-muted); text-align: right">{{v.env}}</span>
+</div>
+</sc-for>
+<sc-if value="{{noEvents}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: var(--fg-muted); padding: 8px">Nothing for this in the last 30 minutes.</span></sc-if>
+</div>
+<span style="font-size: 11px; color: var(--fg-muted); padding: 0 6px">From the Activity log, pipeline runs, alerts, PIM and scale events, as they happen.</span>
+</section>
+
+<section aria-label="Your day" style="border: 1px solid var(--border-content); border-radius: 10px; padding: 12px 8px 8px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: baseline; gap: 8px; padding: 0 6px"><h2 style="margin: 0; font-size: 13px; font-weight: 600; color: var(--fg-strong)">Your day</h2><span style="font-size: 12px; color: var(--fg-secondary)">The Lead went through all three environments at 07:00 and keeps this current.</span></div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 8px">
+<sc-for list="{{day}}" as="d" hint-placeholder-count="4">
+<div style="display: flex; flex-direction: column; min-width: 0">
+<span style="font-size: 11px; color: var(--fg-muted); padding: 0 8px 2px">{{d.title}}</span>
+<sc-for list="{{d.items}}" as="i" hint-placeholder-count="4">
+<div class="item"><span role="img" aria-label="{{i.word}}" class="mk" style="margin-top: 2px; background: {{i.color}}; -webkit-mask: {{i.mask}}; mask: {{i.mask}}"></span><span class="it"><b>{{i.t}}</b><span>{{i.m}}</span></span><sc-if value="{{i.hasGo}}" hint-placeholder-val="{{ false }}"><sc-if value="{{i.isLink}}" hint-placeholder-val="{{ false }}"><a class="gbtn" href="{{i.href}}" title="{{i.where}}" style="text-decoration: none">{{i.go}}</a></sc-if><sc-if value="{{i.isBtn}}" hint-placeholder-val="{{ false }}"><button class="gbtn" title="{{i.where}}">{{i.go}}</button></sc-if></sc-if></div>
+</sc-for>
+</div>
+</sc-for>
+</div>
+</section>
+</div>
+
+<span style="font-size: 11px; color: var(--fg-muted)">Numbers refresh every 2 s from Azure Monitor; names, revisions and states come from Resource Graph. Click a row to see only its events; right-click it to ask the Lead about it. Anything that changes Azure asks first and shows the command.</span>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1240}}'>
+class Component extends DCLogic {
+  componentDidMount() {
+    if (typeof window === 'undefined') return;
+    this.iv = setInterval(() => {
+      const s = this.state || {};
+      if (!s.paused) this.setState({ tick: (s.tick || 0) + 1 });
+    }, 2000);
+  }
+  componentWillUnmount() {
+    if (this.iv) clearInterval(this.iv);
+  }
+  renderVals() {
+    // The IDE's own status marks (src/ui/openidea/status): done, failed, needs you, stuck, progress, to do.
+    const MKS = (i) => "url('data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12" fill="none">' + i + '</svg>') + "') center / contain no-repeat";
+    const MK = {
+      ok: MKS('<path fill-rule="evenodd" d="M6 1A5 5 0 1 1 6 11A5 5 0 0 1 6 1ZM3.041 6.745L5.314 9.018L9.057 4.859L7.943 3.855L5.257 6.839L4.102 5.684Z" fill="#000"/>'),
+      bad: MKS('<path d="M3.25 3.25L8.75 8.75M8.75 3.25L3.25 8.75" stroke="#000" stroke-width="2" stroke-linecap="round"/>'),
+      wait: MKS('<path d="M2 8.25L3.25 6.5V4.5A2.75 2.75 0 0 1 8.75 4.5V6.5L10 8.25Z" fill="#000" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/><path d="M4.5 10H7.5A1.5 1.5 0 0 1 4.5 10Z" fill="#000"/>'),
+      warn: MKS('<path fill-rule="evenodd" d="M6 2L10.25 10.25L1.75 10.25ZM5.25 5h1.5v2h-1.5zM5.25 8h1.5v1.5h-1.5z" fill="#000"/><path d="M6 2L10.25 10.25L1.75 10.25Z" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/>'),
+      run: MKS('<circle cx="6" cy="6" r="4.25" stroke="#000" stroke-width="1.5"/><path d="M6 1.75A4.25 4.25 0 0 1 6 10.25Z" fill="#000"/>'),
+      none: MKS('<circle cx="6" cy="6" r="4.25" stroke="#000" stroke-width="1.5"/>')
+    };
+    const MKC = { ok: '#6db083', bad: '#f57e84', wait: '#d59637', warn: '#d59637', run: '#548af7', none: '#8c8f95' };
+    const WORD = { ok: 'Healthy', bad: 'Failing', wait: 'Waits for you', warn: 'To watch', run: 'Deploying', none: 'Not yet' };
+    const mark = (st) => ({ mask: MK[st], color: MKC[st], word: WORD[st] });
+
+    const s = this.state || {};
+    const tick = s.tick || 0;
+    const paused = !!s.paused;
+    const fold = s.fold !== false;
+    const sel = s.sel || null;
+    const filt = s.filt || 'all';
+    const T0 = 10 * 3600 + 58 * 60;
+    const fmt = (sec) => [Math.floor(sec / 3600), Math.floor(sec / 60) % 60, sec % 60].map((n) => String(n).padStart(2, '0')).join(':');
+    const clock = fmt(T0 + tick * 2);
+
+    // Events that arrive while you look, one every 6 s.
+    const Q = [
+      ['PIPELINE', 'phrase-strings #51958 started · new translations for fe', 'dev', 'fe', 'run'],
+      ['DEPLOY', 'fe r-7a2e1 is live · phrase-strings #51958', 'dev', 'fe', ''],
+      ['SCALE', 'bff scaled 2 → 3 replicas on HTTP load', 'nonprod', 'bff', ''],
+      ['ACCESS', '‹teammate› activated Reader on prod · PIM · 1 h', 'prod', '', ''],
+      ['DATA', 'certdb: autovacuum finished on certificates', 'nonprod', 'pg', ''],
+      ['ALERT', 'HTTP 5xx on the api still firing · 3.0%', 'nonprod', 'api', 'bad']
+    ];
+    const arrived = Math.min(Q.length, Math.floor(tick / 3));
+    const freshAt = (k) => arrived > k && tick - (k + 1) * 3 < 2;
+    const FLASH = '#233558';
+
+    const wave = (base, seed, amp) => base * (1 + (amp || 0.05) * Math.sin((tick + seed) * 1.3) + 0.02 * Math.sin((tick + seed) * 0.7));
+    const fmtReq = (n) => n >= 1000 ? (n / 1000).toFixed(1) + 'k/min' : Math.round(n) + '/min';
+    // 24 points over 2 h; the newest one moves with the clock.
+    const series = (fn, seed) => Array.from({ length: 24 }, (_, i) => fn(i) * (1 + 0.05 * Math.sin((i + seed) * 1.7) + (i === 23 ? 0.04 * Math.sin((tick + seed) * 1.3) : 0)));
+    const pts = (vals, max) => {
+      const top = max || Math.max(...vals) * 1.15;
+      const ys = vals.map((v) => 24 - Math.min(1, v / top) * 21);
+      return { pts: ys.map((y, i) => (i * (100 / 23)).toFixed(1) + ',' + y.toFixed(1)).join(' '), lastY: ys[23].toFixed(1) };
+    };
+    const kpi = (label, value, st, fg, vals, max, line, delta, tip) => ({ label, value, fg, delta, tip, line, hasMark: !!st, ...(st ? mark(st) : { mask: '', color: '', word: '' }), ...pts(vals, max) });
+    const flat = (v) => () => v;
+    const step = (a, b, at) => (i) => (i < at ? a : b);
+
+    const reqDev = wave(38, 1), reqNp = wave(400, 2), reqProd = wave(1900, 3);
+    const errNp = 3.1 + 0.1 * Math.sin(tick * 1.1);
+    const p95Np = 1.9 + 0.08 * Math.sin(tick * 0.9);
+
+    const app = (env, id, name, st, rev, ticket, reps, meta, extra) => {
+      const on = !!sel && sel.env === env && sel.res === id;
+      const x = extra || {};
+      const fresh = !!x.fresh;
+      return {
+        name, rev, ticket, meta, ...mark(st), on: on ? 'true' : 'false',
+        href: 'App.dc.html', openLabel: 'Open ca-orders-' + { dev: 'd', nonprod: 'np', prod: 'p' }[env] + '-eus-' + id,
+        metaFg: st === 'bad' ? '#f57e84' : '#8c8f95',
+        bg: fresh && !on ? FLASH : '',
+        hasSplit: !!x.split,
+        reps: Array.from({ length: reps[1] }, (_, i) => ({ c: i < reps[0] ? (x.newRep && i === reps[1] - 1 ? '#548af7' : '#9fa2a8') : '#40434a' })),
+        repText: reps[0] + '/' + reps[1], repTip: reps[0] + ' of ' + reps[1] + ' replicas running',
+        tip: name + ' in ' + env + ': ' + WORD[st].toLowerCase() + '. ' + rev + (ticket ? ' · ' + ticket : '') + ' · ' + meta,
+        pick: () => this.setState({ sel: on ? null : { env, res: id } })
+      };
+    };
+    const PLAT_OPEN = { pg: ['Postgres.dc.html', 'Open certdb in Postgres'], sb: ['ServiceBus.dc.html', 'Open Service Bus'], appcs: ['Config.dc.html', 'Open App Configuration'], kv: ['Config.dc.html', 'Open Key Vault'], acr: ['Registry.dc.html', 'Open the registry'], cae: ['App.dc.html', 'Open the Container Apps'] };
+    const PLAT_NAMES = { pg: 'Postgres certdb', redis: 'Redis', sb: 'Service Bus', appcs: 'App Configuration', kv: 'Key Vault', acr: 'Registry', cae: 'Container Apps', mon: 'Monitoring' };
+    const platOf = (env, rows) => {
+      const all = rows.map(([id, st, value]) => {
+        const on = !!sel && sel.env === env && sel.res === id;
+        const op = PLAT_OPEN[id];
+        return { id, st, name: PLAT_NAMES[id], value, ...mark(st), hasOpen: !!op, href: op ? op[0] : '', openLabel: op ? op[1] + ' in ' + env : '', fg: st === 'ok' ? '#9fa2a8' : '#d1d3d9', on: on ? 'true' : 'false',
+          tip: PLAT_NAMES[id] + ' in ' + env + ': ' + value, pick: () => this.setState({ sel: on ? null : { env, res: id } }) };
+      });
+      const shown = fold ? all.filter((r) => r.st !== 'ok' || r.on === 'true') : all;
+      const hidden = all.filter((r) => shown.indexOf(r) < 0);
+      return { plat: shown, hasFolded: hidden.length > 0, folded: hidden.length === all.length ? 'All ' + hidden.length + ' healthy' : hidden.length + ' more healthy: ' + hidden.map((r) => r.name.replace(' certdb', '')).join(', ') };
+    };
+
+    const ENV = {
+      dev: {
+        name: 'Dev', st: 'ok', state: 'Healthy', rg: 'rg-orders-containers-dev-eus-001',
+        deployed: 'main @ 4e1c9d0 · last deploy 10:36',
+        kpis: [
+          kpi('Requests', fmtReq(reqDev), '', '#dfe1e5', series(flat(38), 1), 0, '#6f737a', 'steady for 2 h', 'api requests per minute, last 2 h'),
+          kpi('Errors (5xx)', '0%', '', '#dfe1e5', series(flat(0.02), 2), 3.5, '#6f737a', 'none in 2 h', 'Share of api requests that answered 5xx, last 2 h'),
+          kpi('p95', Math.round(wave(210, 4)) + ' ms', '', '#dfe1e5', series(flat(210), 3), 0, '#6f737a', 'steady', 'api p95 response time, last 2 h')],
+        apps: [
+          app('dev', 'fe', 'fe', 'ok', arrived >= 2 ? 'r-7a2e1' : 'r-4e1c9', '', [1, 1], arrived >= 2 ? 'Live just now · phrase-strings #51958' : arrived >= 1 ? 'Deploying r-7a2e1 · phrase-strings #51958' : 'Since 10:36', { fresh: freshAt(0) || freshAt(1) }),
+          app('dev', 'bff', 'bff', 'ok', 'r-3b7e0', 'ORD-799', [1, 1], 'Since 08:08'),
+          app('dev', 'api', 'api', 'ok', 'r-4e1c9', 'ORD-812', [1, 1], 'Since 10:36 · 0 errors')],
+        plat: [['pg', 'ok', 'CPU 12% · 20261226_AddRotation'], ['redis', 'ok', 'Hit rate 95%'], ['sb', 'ok', '0 dead letters'], ['appcs', 'ok', '142 keys, as in the repo'], ['kv', 'ok', '24 secrets'], ['acr', 'ok', 'acrshareddeus · 0 high findings'], ['cae', 'ok', '4% of cores'], ['mon', 'ok', '0.4 GB a day']]
+      },
+      nonprod: {
+        name: 'Nonprod', st: 'bad', state: '1 failing · 4 to watch', rg: 'rg-orders-containers-nonprod-eus-001',
+        deployed: 'main @ 4e1c9d0 · 1 release ahead of prod · last deploy 10:41',
+        kpis: [
+          kpi('Requests', fmtReq(reqNp), '', '#dfe1e5', series(flat(400), 4), 0, '#6f737a', 'steady for 2 h', 'api requests per minute, last 2 h'),
+          kpi('Errors (5xx)', errNp.toFixed(1) + '%', 'bad', '#f57e84', series(step(0.1, 3.1, 16), 5), 3.6, '#f57e84', 'was 0.1% until 10:41', 'Share of api requests that answered 5xx, last 2 h. It jumped when r-0f3a2 went live at 10:41.'),
+          kpi('p95', p95Np.toFixed(1) + ' s', 'warn', '#d59637', series(step(220, 1900, 16), 6), 0, '#d59637', 'was 220 ms until 10:41', 'api p95 response time, last 2 h')],
+        apps: [
+          app('nonprod', 'fe', 'fe', 'ok', 'r-9b210', '', [2, 2], 'Since 23 Dec'),
+          app('nonprod', 'bff', 'bff', 'warn', 'r-5d2c8', 'ORD-799', arrived >= 3 ? [3, 3] : [2, 2], arrived >= 3 ? 'Scaled to 3 just now · its 5xx come from the api' : 'Since 08:20 · its 5xx come from the api', { fresh: freshAt(2), newRep: arrived >= 3 && tick - 9 < 4 }),
+          app('nonprod', 'api', 'api', 'bad', 'r-0f3a2', 'ORD-812', [2, 2], '3.1% answer 500 since 10:41', { split: true, fresh: freshAt(5) })],
+        plat: [['pg', 'warn', '1 query p95 1.6 s · storage 78%'], ['redis', 'ok', 'Hit rate 97%'], ['sb', 'warn', '2 dead letters on sbts-orders'], ['appcs', 'warn', 'Certificates:Issuer empty since 10:37'], ['kv', 'ok', '24 secrets'], ['acr', 'ok', 'acrsharednpeus · 0 high findings'], ['cae', 'ok', '9% of cores'], ['mon', 'ok', '1.9 GB a day']]
+      },
+      prod: {
+        name: 'Prod', st: 'ok', state: 'Healthy · 2 to watch', rg: 'rg-orders-containers-prod-eus-001',
+        deployed: 'Release 2026.12.19.1 · 7 days without an alert',
+        kpis: [
+          kpi('Requests', fmtReq(reqProd), '', '#dfe1e5', series((i) => 1500 + 400 * Math.sin(i / 7), 7), 0, '#6f737a', 'usual for a Saturday', 'api requests per minute, last 2 h'),
+          kpi('Errors (5xx)', '0.1%', '', '#dfe1e5', series(flat(0.1), 8), 3.5, '#6f737a', 'steady', 'Share of api requests that answered 5xx, last 2 h'),
+          kpi('p95', Math.round(wave(340, 9)) + ' ms', '', '#dfe1e5', series(flat(340), 9), 0, '#6f737a', 'steady', 'api p95 response time, last 2 h')],
+        apps: [
+          app('prod', 'fe', 'fe', 'ok', 'r-77ad1', '', [2, 2], 'Release 2026.12.19.1'),
+          app('prod', 'bff', 'bff', 'ok', 'r-77ad1', '', [3, 3], 'Release 2026.12.19.1'),
+          app('prod', 'api', 'api', 'ok', 'r-77ad1', '', [4, 4], 'Scaled 3 → 4 at 10:57 on HTTP load')],
+        plat: [['pg', 'ok', 'CPU 34% · backup 06:12'], ['redis', 'ok', 'Hit rate 98%'], ['sb', 'ok', '0 dead letters'], ['appcs', 'ok', '140 keys, as in the repo'], ['kv', 'warn', 'TLS certificate ends in 19 days'], ['acr', 'warn', '2 high findings in the 19 Dec image'], ['cae', 'ok', '34% of cores'], ['mon', 'ok', '6.2 of 10 GB a day']]
+      }
+    };
+    const envCard = (id) => {
+      const e = ENV[id];
+      const failing = e.st === 'bad';
+      return { isEnv: true, isGate: false, name: e.name, state: e.state, stateWord: WORD[e.st], ...mark(e.st), rg: e.rg, deployed: e.deployed,
+        bd: failing ? '#80383e' : '#33353b', headBg: failing ? '#56272b59' : 'transparent', kpis: e.kpis, apps: e.apps, ...platOf(id, e.plat) };
+    };
+    const gi = (st, t, m, btn, btnTip) => ({ ...mark(st), t, m, cls: st === 'wait' ? 'waits' : '', hasBtn: !!btn, btn: btn || '', btnTip: btnTip || '' });
+    const path = [
+      envCard('dev'),
+      { isEnv: false, isGate: true, title: 'To nonprod: the next run of each pipeline', items: [
+        gi('ok', 'review-db-change', 'Approved by ‹reviewer› 10:39'),
+        gi('ok', 'Nothing waits', 'Dev and nonprod run main @ 4e1c9d0')] },
+      envCard('nonprod'),
+      { isEnv: false, isGate: true, title: 'To prod: approve-promotion', items: [
+        gi('wait', 'bff 2026.12.26.1', 'ORD-799 · waits for you, 2 h 37 min', 'Review…', 'Opens the approval with what goes to prod. It asks before it approves.'),
+        gi('wait', 'api 2026.12.26.4', 'ORD-812 · The Lead is holding it while nonprod fails', 'Why', 'Opens the Lead’s window with this gate quoted over the box'),
+        gi('none', 'check-prod-release', 'Runs after an approval')] },
+      envCard('prod')
+    ];
+
+    const BASE = [
+      ['10:57:52', 'SCALE', 'api scaled 3 → 4 replicas on HTTP load', 'prod', 'api', ''],
+      ['10:57:30', 'PIPELINE', 'pull-request-validation #52011 passed · PR 8843 · ORD-816', 'dev', '', 'ok'],
+      ['10:52:10', 'LEAD', 'Nonprod: the new mapper trims an empty Certificates:Issuer. Holding the api’s promotion to prod', 'nonprod', 'api', ''],
+      ['10:49:03', 'ALERT', 'Event failures fired', 'nonprod', 'sb', 'bad'],
+      ['10:44:12', 'ALERT', 'HTTP 5xx and App errors fired on the api', 'nonprod', 'api', 'bad'],
+      ['10:41:30', 'DEPLOY', 'api r-0f3a2 is live · ORD-812', 'nonprod', 'api', ''],
+      ['10:40:40', 'ACCESS', 'You activated Contributor on nonprod · PIM · 2 h · ORD-812', 'nonprod', '', ''],
+      ['10:40:02', 'DATA', 'Migration 20261226_AddRotation applied to certdb', 'nonprod', 'pg', ''],
+      ['10:37:41', 'CONFIG', 'Certificates:Issuer emptied by deploy-app-configuration #51941 · PR 8837', 'nonprod', 'appcs', 'warn'],
+      ['10:36:10', 'DEPLOY', 'api r-4e1c9 is live · ORD-812', 'dev', 'api', ''],
+      ['09:58:40', 'PIPELINE', 'deploy-integration #51918 failed · ORD-807', 'nonprod', 'kv', 'bad'],
+      ['08:21:00', 'PIPELINE', 'build-deploy-code-bff #51904 waits for approval to prod · ORD-799', 'prod', 'bff', 'wait']
+    ];
+    const live = Q.slice(0, arrived).map((q, k) => [fmt(T0 + (k + 1) * 6), q[0], q[1], q[2], q[3], q[4], freshAt(k)]).reverse();
+    const KIND = { DEPLOY: 'deploy', PIPELINE: 'deploy', CONFIG: 'config', DATA: 'data', SCALE: 'scale', ALERT: 'alert', LEAD: 'lead', ACCESS: 'access' };
+    let evs = live.concat(BASE.map((b) => b.concat([false])));
+    if (sel) evs = evs.filter((v) => v[3] === sel.env && v[4] === sel.res);
+    if (filt !== 'all') evs = evs.filter((v) => KIND[v[1]] === filt);
+    const events = evs.slice(0, 11).map(([time, kind, text, env, res, st, fresh]) => ({
+      time, kind: kind[0] + kind.slice(1).toLowerCase(), text, env, isLead: kind === 'LEAD', kcls: kind === 'LEAD' ? 'lead' : '', hasMark: !!st, ...(st ? mark(st) : { mask: '', color: '', word: '' }), bg: fresh ? FLASH : 'transparent'
+    }));
+    const F = [['all', 'All'], ['deploy', 'Deploys'], ['alert', 'Alerts'], ['config', 'Config'], ['data', 'Data'], ['access', 'Access'], ['scale', 'Scale'], ['lead', 'Lead']];
+    const filters = F.map(([id, label]) => ({ label, on: id === filt ? 'true' : 'false', pick: () => this.setState({ filt: id }) }));
+    const selName = sel ? (PLAT_NAMES[sel.res] || sel.res) + ' in ' + sel.env : 'every environment';
+
+    const I = (st, t, m, go, where, href) => ({ ...mark(st), t, m, go: go || '', where: where || '', hasGo: !!go, isLink: !!href, isBtn: !!go && !href, href: href || '' });
+    const day = [
+      { title: 'Waiting for you · 4', items: [
+        I('bad', '5xx on the api in nonprod', 'ORD-812 · 3.1% of requests since 10:41', 'Follow…', 'Follows a failing request', 'Journey.dc.html'),
+        I('wait', 'Approve bff 2026.12.26.1 to prod', 'ORD-799 · build-deploy-code-bff #51904 · 2 h 37 min', 'Review…', 'Opens the approval; it asks before it approves', 'Pipeline.dc.html'),
+        I('bad', 'deploy-integration failed in nonprod', 'ORD-807 · sp-orders-deploy can’t write role assignments', 'Open run', 'Opens the run in Pipelines', 'Pipeline.dc.html'),
+        I('wait', 'The Reviewer’s draft on PR 8843', 'ORD-816 · 3 comments to pick', 'Review', 'Opens the card on the board', 'Main.dc.html')] },
+      { title: 'Runs out soon', items: [
+        I('warn', 'Your Contributor role on nonprod', 'PIM · ends 12:40, 1 h 42 min left', 'Extend…', 'Asks, then sends the PIM request with ORD-812 as the reason', 'Access.dc.html'),
+        I('warn', 'sp-orders-deploy client secret', 'Service connection · 12 days', 'Rotate…', 'Shows the steps and the commands first'),
+        I('warn', 'TLS certificate in landing-zone-tls-data', 'Key Vault · 19 days · auto-renew is off', 'Look', 'Opens Key Vault: names, versions and dates, never values', 'Config.dc.html'),
+        I('warn', 'certdb storage in nonprod at 78%', 'About 3 weeks at this rate', 'Look', 'Opens certdb in Postgres', 'Postgres.dc.html')] },
+      { title: 'Overnight', items: [
+        I('ok', 'Prod was quiet', '0 alerts, 0 restarts, p95 steady at 340 ms'),
+        I('ok', 'daily-build #51890 passed at 02:00', 'Tests 1 412 · coverage 81%'),
+        I('ok', 'Backups done on all 3 servers', 'Latest 06:12 · restore covers 7 days'),
+        I('ok', 'No Azure incidents in East US', 'Service Health, checked 10:55')] },
+      { title: 'Keeping it clean', items: [
+        I('warn', '2 dead letters in nonprod', 'sbts-orders · replay them after the fix', 'Look', 'Opens Service Bus at the dead letters', 'ServiceBus.dc.html'),
+        I('warn', 'Prod images: 2 high findings', 'The api and bff waiting for prod fix them', 'Why', 'Opens the registry at the Trivy report', 'Registry.dc.html'),
+        I('ok', 'Spend today $159', 'Month $3.9k of a $4.5k budget', 'Cost', 'Opens Cost', 'Cost.dc.html'),
+        I('ok', 'Log ingestion within caps', 'Prod 6.2 of 10 GB a day')] }
+    ];
+
+    return {
+      clock, path, events, filters, day,
+      okMark: MK.ok,
+      summary: 'Nonprod fails since 10:41, and two releases wait at the gate to prod.',
+      liveText: paused ? ' · paused' : ' · live',
+      liveDot: paused ? '#8c8f95' : '#6db083', pulse: paused ? 'none' : 'pulse 2s infinite',
+      pauseLabel: paused ? 'Resume' : 'Pause', pausedOn: paused ? 'true' : 'false',
+      togglePause: () => this.setState({ paused: !paused }),
+      quietOn: fold ? 'true' : 'false', qTrack: fold ? '#3871e1' : '#4a4e56', qKnob: fold ? '14px' : '2px',
+      toggleQuiet: () => this.setState({ fold: !fold }),
+      hasSel: !!sel, clearSel: () => this.setState({ sel: null }),
+      feedScope: selName,
+      noEvents: events.length === 0
+    };
+  }
+}
+</script>
+</body>
+</html>

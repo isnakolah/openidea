@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pipelines, native in the IDE</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#26282c;color-scheme:dark}
+.ide{--bg-island:#191a1c;--bg-elev:#212326;--bg-hover:#ffffff17;--bg-pressed:#ffffff29;--bg-selected:#2a4371;--border-content:#33353b;--border-strong:#40434a;--border-error:#80383e;--border-warning:#694820;--fg-strong:#dfe1e5;--fg:#d1d3d9;--fg-secondary:#9fa2a8;--fg-muted:#8c8f95;--accent:#3871e1;--link:#71a1fe;--danger:#f57e84;--warning:#d59637;--success:#6db083;--info:#548af7;--mono:"JetBrains Mono",ui-monospace,monospace;font-family:Inter,system-ui,sans-serif;font-size:13px;color:var(--fg)}
+:where(.ide) button{font:inherit;color:inherit;cursor:default}
+:where(.ide) a{color:var(--link);text-decoration:none}
+:where(.ide) a:hover{text-decoration:underline}
+.ide button:focus-visible,.ide a:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.ide svg{display:block;flex:none}
+.mk{flex:none;display:inline-block;width:12px;height:12px}
+.view{display:flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:0;border-radius:6px;background:none;color:var(--fg-secondary)}
+.view:hover{background:var(--bg-hover);text-decoration:none}
+.view[aria-current="page"]{color:var(--fg-strong);background:var(--bg-pressed)}
+.tab{display:flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:0;background:none;color:var(--fg-secondary)}
+.tab:hover{color:var(--fg-strong);text-decoration:none}
+.tab[aria-current="page"]{color:var(--fg-strong);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent)}
+.tab[aria-disabled="true"]{color:#6f737a}
+.badge{min-width:16px;height:16px;box-sizing:border-box;padding:0 4px;border-radius:4px;background:color-mix(in srgb,var(--info) 22%,transparent);color:var(--fg-strong);font-size:11px;line-height:16px;text-align:center;font-weight:400}
+.gbtn{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border:0;border-radius:4px;background:transparent;box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-strong);white-space:nowrap}
+.gbtn:hover{background:color-mix(in srgb,transparent 94%,#dfe1e5)}
+.switch{display:flex;align-items:center;gap:8px;height:28px;padding:0 6px;border:0;border-radius:6px;background:none;color:var(--fg)}
+.switch:hover{background:var(--bg-hover)}
+.ide{--bg-feedback-error:#56272b;--bg-feedback-warning:#44321d;--bg-feedback-success:#203b2a;--bg-feedback-info:#233558;--lead:#b3ae60}
+.ide ::placeholder{color:var(--fg-muted)}
+.ide input:focus-visible,.ide textarea:focus-visible,.ide summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.panel{border:1px solid var(--border-content);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.panel h2{margin:0;font-size:13px;font-weight:600;color:var(--fg-strong)}
+.pbtn{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border:0;border-radius:4px;background:var(--accent);color:#ffffff;font-weight:500;white-space:nowrap}
+.pbtn:hover{background:#2f63c8}
+.dbtn{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border:0;border-radius:4px;background:transparent;box-shadow:inset 0 0 0 1px var(--border-error);color:var(--danger);white-space:nowrap}
+.dbtn:hover{background:color-mix(in srgb,var(--danger) 10%,transparent)}
+.gbtn[aria-checked="true"]{background:var(--bg-selected);box-shadow:inset 0 0 0 1px var(--accent)}
+.cmd{margin:0;background:var(--bg-island);border:1px solid var(--border-content);border-radius:6px;padding:8px 10px;font-family:var(--mono);font-size:11px;line-height:1.55;white-space:pre-wrap;word-break:break-all;color:var(--fg-strong)}
+.confirm{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid var(--border-strong);border-radius:8px;background:var(--bg-elev)}
+.face{flex:none;width:20px;height:20px;box-sizing:border-box;border-radius:4px;border:1px solid rgba(179,174,96,.4);background:rgba(179,174,96,.16);display:inline-flex;align-items:center;justify-content:center}
+.say{display:flex;flex-direction:column;gap:6px}
+.say header{display:flex;align-items:center;gap:6px;height:20px}
+.say header b{font-weight:600;color:var(--fg-strong)}
+.say header time,.say header small{font-size:12px;color:var(--fg-muted)}
+.jl{position:relative;display:inline;background:none;border:0;border-bottom:1px dotted #4d6fae;border-radius:0;padding:0;font:inherit;color:var(--link);text-align:left;cursor:pointer}
+.jl:hover{color:#8db4ff}
+.pop{display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:5;width:230px;background:#26282c;border:1px solid var(--border-strong);border-radius:8px;padding:8px 10px;box-shadow:0 8px 24px rgba(0,0,0,.45);font-family:Inter,system-ui,sans-serif;font-size:12px;font-weight:400;letter-spacing:0;color:var(--fg);line-height:1.45;white-space:normal;text-align:left;pointer-events:none}
+.pop b{display:block;color:var(--fg-strong);font-weight:600;margin-bottom:2px}
+.pop.up{top:auto;bottom:calc(100% + 6px)}
+aside .pop{left:auto;right:-8px}
+.jl:hover .pop,.jl:focus-visible .pop{display:block}
+.pl{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;border:0;background:transparent;border-radius:6px;padding:5px 8px;text-align:left;font-size:12px}
+.pl:hover{background:var(--bg-hover)}
+.pl[aria-current="page"]{background:var(--bg-selected)}
+.job{display:flex;align-items:center;gap:7px;width:100%;box-sizing:border-box;border:0;border-radius:6px;padding:5px 7px;text-align:left;font-size:12px;background:transparent}
+.job:hover{background:var(--bg-hover)}
+.job[aria-pressed="true"]{background:var(--bg-selected)}
+.tb{height:24px;padding:0 8px;border:0;border-radius:4px;background:transparent;color:var(--fg-secondary);font-size:12px}
+.tb:hover{background:var(--bg-hover);color:var(--fg-strong)}
+.tb[aria-pressed="true"]{background:var(--bg-pressed);color:var(--fg-strong)}
+.t{width:100%;border-collapse:separate;border-spacing:0;font-size:12px}
+.t th{font-weight:500;color:var(--fg-muted);text-align:left;padding:5px 8px;border-bottom:1px solid var(--border-strong);font-size:11px}
+.t td,.t tbody th{padding:6px 8px;border-bottom:1px solid var(--border-content);text-align:left;font-weight:400}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:none}
+.search{display:flex;align-items:center;gap:6px;height:24px;border:1px solid var(--border-strong);border-radius:4px;padding:0 8px;background:var(--bg-elev)}
+.search input{flex:1;min-width:0;border:0;background:transparent;font:inherit;font-size:12px;color:var(--fg-strong);outline:none}
+.search:focus-within{box-shadow:0 0 0 1px var(--accent);border-color:var(--accent)}
+
+</style>
+</helmet>
+<div class="ide" style="box-sizing: border-box; min-height: 1030px; padding: 6px; display: flex; flex-direction: column; background: #26282c">
+<div style="flex: 1; display: flex; flex-direction: column; background: var(--bg-island); border-radius: 10px; overflow: hidden">
+
+<div style="display: flex; align-items: center; gap: 2px; height: 40px; padding: 0 8px; border-bottom: 1px solid var(--border-content); flex: none">
+<nav aria-label="Views" style="display: flex; gap: 2px">
+<a class="view" href="Main.dc.html">Board</a>
+<button class="view">Standup</button>
+<button class="view">Design</button>
+<button class="view">Browser</button>
+<button class="view">Factory</button>
+<a class="view" aria-current="page" href="Azure.dc.html">Azure<i role="img" aria-label="Nonprod: 1 failing" style="width: 6px; height: 6px; border-radius: 50%; background: var(--warning)"></i></a>
+</nav>
+<div style="flex: 1"></div>
+<span style="font-size: 12px; color: var(--fg-muted); padding-right: 6px">3 subscriptions · signed in with az CLI</span>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px; padding: 0 16px 16px; flex: 1">
+<div style="display: flex; align-items: center; gap: 2px; border-bottom: 1px solid var(--border-content); margin: 0 -16px; padding: 0 12px">
+<nav aria-label="Azure views" style="display: flex; gap: 2px">
+<a class="tab" href="Azure.dc.html">System</a>
+<a class="tab" href="Environments.dc.html">Environments</a>
+<a class="tab" aria-current="page" href="Pipeline.dc.html">Pipelines <span class="badge" title="2 runs wait for you">2</span></a>
+<a class="tab" href="Alerts.dc.html">Alerts <span class="badge" title="4 alerts firing in nonprod">4</span></a>
+<a class="tab" href="Access.dc.html">Access</a>
+<a class="tab" href="Cost.dc.html">Cost</a>
+</nav>
+<div style="flex: 1"></div>
+<span style="font-size: 12px; color: var(--fg-muted); padding-right: 6px">IntegrationOrders · 17 pipelines</span>
+<a class="tab" href="Settings.dc.html" aria-label="Azure settings" title="Azure settings" style="padding: 0 6px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path fill-rule="evenodd" clip-rule="evenodd" d="M3.22655 4.36961C2.92233 4.76924 2.66735 5.20781 2.47037 5.67626L3.30992 7.0943C3.6406 7.65283 3.6406 8.34718 3.30992 8.9057L2.47037 10.3237C2.66736 10.7922 2.92233 11.2308 3.22656 11.6304L4.87261 11.6124C5.52165 11.6053 6.12297 11.9524 6.44133 12.5181L7.24899 13.953C7.49593 13.984 7.74792 14 8.00408 14C8.2602 14 8.51214 13.984 8.75904 13.9531L9.56671 12.5181C9.88507 11.9524 10.4864 11.6053 11.1354 11.6124L12.7816 11.6304C13.0858 11.2308 13.3408 10.7923 13.5377 10.3239L12.6981 8.9057C12.3674 8.34718 12.3674 7.65283 12.6981 7.0943L13.5377 5.67613C13.3408 5.20773 13.0858 4.76921 12.7816 4.36961L11.1354 4.38764C10.4864 4.39475 9.88507 4.04758 9.56671 3.48194L8.75904 2.04693C8.51214 2.01599 8.2602 2 8.00408 2C7.74792 2 7.49594 2.016 7.24899 2.04695L6.44133 3.48194C6.12297 4.04758 5.52165 4.39475 4.87261 4.38764L3.22655 4.36961ZM10.655 8.00001C10.655 9.46412 9.46811 10.651 8.004 10.651C6.5399 10.651 5.353 9.46412 5.353 8.00001C5.353 6.53591 6.5399 5.34902 8.004 5.34902C9.46811 5.34902 10.655 6.53591 10.655 8.00001ZM4.88356 3.3877C5.16752 3.39081 5.4306 3.23892 5.56988 2.99146L6.43817 1.44875C6.54914 1.25159 6.7401 1.1101 6.96387 1.07676C7.30327 1.0262 7.65062 1 8.00408 1C8.3575 1 8.7048 1.02619 9.04414 1.07674C9.26792 1.11007 9.45889 1.25157 9.56986 1.44873L10.4382 2.99146C10.5774 3.23892 10.8405 3.39081 11.1245 3.3877L12.8938 3.36832C13.1196 3.36585 13.3372 3.46012 13.4781 3.63661C13.9099 4.17766 14.2632 4.78416 14.5207 5.43884C14.6034 5.6491 14.5763 5.88489 14.4612 6.07931L13.5586 7.60376C13.4139 7.84811 13.4139 8.15189 13.5586 8.39625L14.4612 9.92069C14.5763 10.1151 14.6034 10.3509 14.5207 10.5612C14.2632 11.2158 13.9099 11.8223 13.4781 12.3634C13.3372 12.5399 13.1196 12.6342 12.8938 12.6317L11.1245 12.6123C10.8405 12.6092 10.5774 12.7611 10.4382 13.0085L9.56986 14.5513C9.45889 14.7484 9.26792 14.8899 9.04414 14.9233C8.7048 14.9738 8.3575 15 8.00408 15C7.65062 15 7.30327 14.9738 6.96387 14.9232C6.7401 14.8899 6.54914 14.7484 6.43817 14.5512L5.56988 13.0085C5.4306 12.7611 5.16752 12.6092 4.88356 12.6123L3.1144 12.6317C2.8886 12.6342 2.67096 12.5399 2.5301 12.3634C2.09822 11.8223 1.74489 11.2158 1.48738 10.561C1.40469 10.3508 1.43184 10.115 1.54695 9.92057L2.44942 8.39625C2.5941 8.15189 2.5941 7.84811 2.44942 7.60376L1.54695 6.07944C1.43184 5.88502 1.40469 5.64924 1.48738 5.43898C1.74489 4.78425 2.09822 4.1777 2.53009 3.63661C2.67096 3.46012 2.8886 3.36585 3.1144 3.36832L4.88356 3.3877ZM9.655 8.00001C9.655 8.91183 8.91582 9.65101 8.004 9.65101C7.09218 9.65101 6.353 8.91183 6.353 8.00001C6.353 7.08819 7.09218 6.34902 8.004 6.34902C8.91582 6.34902 9.655 7.08819 9.655 8.00001Z" fill="#CED0D6"/>
+</svg></a>
+</div>
+
+<div style="display: flex; gap: 12px; align-items: stretch">
+<aside aria-label="Pipelines" class="panel" style="flex: none; width: 272px; padding: 10px; gap: 6px">
+<label class="search"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#8c8f95" stroke-width="1.5" aria-hidden="true"><circle cx="7" cy="7" r="4.5"></circle><path d="m10.5 10.5 3 3"></path></svg><input type="search" aria-label="Filter pipelines" placeholder="Filter pipelines"></label>
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="4">
+<div style="display: flex; flex-direction: column; gap: 1px">
+<span style="font-size: 11px; color: var(--fg-muted); padding: 8px 8px 3px">{{g.title}}</span>
+<sc-for list="{{g.items}}" as="p" hint-placeholder-count="4">
+<button class="pl" aria-current="{{p.cur}}" aria-label="{{p.label}}"><span style="flex: none; width: 12px; height: 12px; background: {{p.ic}}; -webkit-mask: {{p.clip}}; mask: {{p.clip}}"></span><span style="min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: {{p.w}}">{{p.name}}</span><span style="margin-left: auto; flex: none; font-size: 11px; color: {{p.nfg}}">{{p.note}}</span></button>
+</sc-for>
+</div>
+</sc-for>
+</aside>
+
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+<section aria-label="Run" class="panel" style="gap: 12px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+<h1 style="margin: 0; font-size: 15px; font-weight: 600; color: var(--fg-strong)">build-deploy-code-api <span style="font-family: var(--mono); font-weight: 500; color: var(--fg-secondary)">#51938</span></h1>
+<span style="font-size: 12px; color: var(--fg-secondary)">main @ 4e1c9d0 · <button class="jl" type="button">PR 8841<span class="pop"><b>Opens in Pull Requests</b>Merged 10:28 · 2 approvals · 6 files</span></button> · <a href="Delivery.dc.html">ORD-812</a> · Version 2026.12.26.4 · started 10:28 by the merge · 30 min, waits at prod</span>
+<div style="flex: 1"></div>
+<button class="gbtn" title="Asks first and shows the az pipelines command">Run again…</button>
+<button class="gbtn" title="Asks first and shows the az pipelines command">Run pipeline…</button>
+</div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px">
+<sc-for list="{{stages}}" as="st" hint-placeholder-count="4">
+<div style="border: 1px solid {{st.bd}}; border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 2px; background: {{st.bg}}; position: relative">
+<span style="display: flex; align-items: center; gap: 7px; padding: 2px 6px 6px"><span style="flex: none; width: 12px; height: 12px; background: {{st.ic}}; -webkit-mask: {{st.clip}}; mask: {{st.clip}}"></span><b style="font-size: 12px; font-weight: 600">{{st.name}}</b><span style="margin-left: auto; font-size: 11px; color: var(--fg-muted)">{{st.took}}</span></span>
+<sc-for list="{{st.jobs}}" as="j" hint-placeholder-count="4">
+<button class="job" onClick="{{j.pick}}" aria-pressed="{{j.on}}" style="background: {{j.bg}}; box-shadow: {{j.ring}}"><span style="flex: none; width: 12px; height: 12px; background: {{j.ic}}; -webkit-mask: {{j.clip}}; mask: {{j.clip}}"></span><span style="min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{j.name}}</span><span style="margin-left: auto; flex: none; font-size: 11px; color: var(--fg-muted)">{{j.took}}</span></button>
+</sc-for>
+<sc-if value="{{st.hasNote}}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; line-height: 1.4; color: {{st.noteFg}}; padding: 6px 6px 2px">{{st.note}}</span></sc-if>
+<sc-if value="{{st.hasLink}}" hint-placeholder-val="{{ false }}"><a href="{{st.href}}" style="font-size: 11px; padding: 2px 6px">{{st.linkText}}</a></sc-if>
+<span aria-hidden="true" style="position: absolute; right: -17px; top: 18px; width: 16px; border-top: 2px {{st.link}} var(--border-strong); display: {{st.arrow}}"></span>
+</div>
+</sc-for>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, #c77dbb 8%, transparent); font-size: 12px">
+<span aria-hidden="true" style="flex: none; width: 10px; height: 10px; border-radius: 3px; background: #c77dbb"></span>
+<span style="color: var(--fg)">Same minutes, another run: <button class="jl" type="button">deploy-app-configuration #51941<span class="pop"><b>Opens the run</b>From PR 8837 · dev 10:35, nonprod 10:37</span></button> emptied <b style="font-weight: 600">Certificates:Issuer</b> in nonprod at 10:37, 4 minutes before r-0f3a2 went live.</span>
+<div style="flex: 1"></div><a href="Config.dc.html">See the diff</a><a href="Azure.dc.html">The Lead’s read</a>
+</div>
+</section>
+
+<section aria-label="Job" class="panel" style="flex: 1; padding: 10px 14px 14px; gap: 10px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px">
+<div role="group" aria-label="Job views" style="display: flex; gap: 2px"><sc-for list="{{tabs}}" as="tb" hint-placeholder-count="6"><button class="tb" onClick="{{tb.pick}}" aria-pressed="{{tb.on}}">{{tb.label}}</button></sc-for></div>
+<div style="flex: 1"></div>
+<span style="font-size: 12px; color: var(--fg-secondary)">{{job.title}}</span>
+</div>
+
+<sc-if value="{{isLogs}}" hint-placeholder-val="{{ true }}">
+<div style="display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 10px; flex: 1">
+<div style="display: flex; flex-direction: column; gap: 1px">
+<sc-for list="{{job.steps}}" as="sp" hint-placeholder-count="6">
+<div style="display: flex; align-items: center; gap: 7px; padding: 5px 6px; border-radius: 6px; font-size: 12px; background: {{sp.bg}}"><span style="flex: none; width: 12px; height: 12px; background: {{sp.ic}}; -webkit-mask: {{sp.clip}}; mask: {{sp.clip}}"></span><span style="min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{sp.name}}</span><span style="margin-left: auto; flex: none; font-size: 11px; color: var(--fg-muted)">{{sp.took}}</span></div>
+</sc-for>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px; min-width: 0">
+<div style="display: flex; align-items: center; gap: 8px">
+<label class="search" style="flex: 1"><input type="search" aria-label="Find in log" placeholder="Find in log"></label>
+<button class="gbtn" title="Opens the Lead’s window with this log quoted over the message box">Ask the Lead about this log</button>
+<button class="gbtn">Open in an editor tab</button>
+</div>
+<div role="log" aria-label="Job log" style="background: var(--bg-island); border: 1px solid var(--border-content); border-radius: 8px; padding: 8px 0; font-family: var(--mono); font-size: 12px; line-height: 1.7; flex: 1; min-height: 210px">
+<sc-for list="{{job.lines}}" as="ln" hint-placeholder-count="8">
+<div style="display: grid; grid-template-columns: 44px minmax(0, 1fr); background: {{ln.bg}}; box-shadow: {{ln.bar}}"><span style="text-align: right; padding-right: 12px; color: #6f737a; user-select: none">{{ln.n}}</span><span style="white-space: pre-wrap; word-break: break-word; color: {{ln.fg}}; padding-right: 10px">{{ln.t}}</span></div>
+</sc-for>
+</div>
+<sc-if value="{{job.hasNote}}" hint-placeholder-val="{{ false }}"><article class="say" aria-label="Lead, about this job" style="padding: 8px 10px; border-radius: 8px; background: var(--bg-elev)"><header><span class="face" role="img" aria-label="Lead"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 14.25V2.25" stroke="#beba80" stroke-width="1.5" stroke-linecap="round"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="#beba80" stroke="#beba80" stroke-linejoin="round"></path></svg></span><b>Lead</b><time>{{job.noteAt}}</time><small>about this job</small></header><span style="color: var(--fg-strong); line-height: 1.45">{{job.note}}</span><sc-if value="{{job.hasAct}}" hint-placeholder-val="{{ false }}"><span style="display: flex; gap: 8px; align-items: center"><sc-if value="{{job.actBtn}}" hint-placeholder-val="{{ false }}"><button class="gbtn" title="{{job.actWhere}}">{{job.act}}</button></sc-if><sc-if value="{{job.actLink}}" hint-placeholder-val="{{ false }}"><a href="{{job.actHref}}" style="font-size: 12px">{{job.act}}</a></sc-if></span></sc-if></article></sc-if>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isTests}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-wrap: wrap; gap: 18px; font-size: 12px"><span><b style="font-weight: 600">1 412</b> passed</span><span><b style="font-weight: 600">0</b> failed</span><span><b style="font-weight: 600">3</b> skipped</span><span><b style="font-weight: 600">12</b> new in PR 8841</span><span style="color: var(--fg-secondary)">Orders.Api.Tests 1 204 · Orders.Bff.Tests 208</span></div>
+<table class="t">
+<thead><tr><th scope="col" style="width: 62%">New test</th><th scope="col" style="width: 14%">Result</th><th scope="col" style="width: 12%">Took</th><th scope="col" style="width: 12%">Opens in</th></tr></thead>
+<tbody>
+<tr><th scope="row"><button class="jl" type="button" style="font-family: var(--mono); font-size: 11px">CertificateExpiryMapperTests.Maps_rotation_due_date<span class="pop"><b>Opens in the editor</b>At the test, with its last result in the gutter</span></button></th><td style="color: var(--success)">passed</td><td style="color: var(--fg-secondary)">12 ms</td><td style="color: var(--fg-muted)">Editor</td></tr>
+<tr><th scope="row"><button class="jl" type="button" style="font-family: var(--mono); font-size: 11px">CertificateExpiryMapperTests.Maps_issuer_from_options<span class="pop"><b>Opens in the editor</b>At the test, with its last result in the gutter</span></button></th><td style="color: var(--success)">passed</td><td style="color: var(--fg-secondary)">9 ms</td><td style="color: var(--fg-muted)">Editor</td></tr>
+<tr><th scope="row"><button class="jl" type="button" style="font-family: var(--mono); font-size: 11px">CertificateQueriesTests.Lists_expiring_within_days<span class="pop"><b>Opens in the editor</b>At the test, with its last result in the gutter</span></button></th><td style="color: var(--success)">passed</td><td style="color: var(--fg-secondary)">140 ms</td><td style="color: var(--fg-muted)">Editor</td></tr>
+<tr><th scope="row"><button class="jl" type="button" style="font-family: var(--mono); font-size: 11px">RotationEndpointsTests.Schedules_rotation_for_expiring<span class="pop"><b>Opens in the editor</b>At the test, with its last result in the gutter</span></button></th><td style="color: var(--success)">passed</td><td style="color: var(--fg-secondary)">210 ms</td><td style="color: var(--fg-muted)">Editor</td></tr>
+<tr><th scope="row" style="color: var(--fg-secondary)">and 8 more</th><td></td><td></td><td></td></tr>
+</tbody>
+</table>
+<article class="say" aria-label="Lead, about the tests" style="padding: 8px 10px; border-radius: 8px; background: var(--bg-elev)"><header><span class="face" role="img" aria-label="Lead"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 14.25V2.25" stroke="#beba80" stroke-width="1.5" stroke-linecap="round"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="#beba80" stroke="#beba80" stroke-linejoin="round"></path></svg></span><b>Lead</b><time>10:52</time><small>about the tests</small></header><span style="color: var(--fg-strong); line-height: 1.45">No test gives the mapper an empty Issuer. That is the case that fails in nonprod; the Builder’s fix should add it.</span></article>
+</div>
+</sc-if>
+
+<sc-if value="{{isTrivy}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-wrap: wrap; gap: 18px; font-size: 12px"><span><b style="font-weight: 600">0</b> critical</span><span><b style="font-weight: 600">0</b> high</span><span><b style="font-weight: 600">3</b> medium</span><span style="color: var(--fg-secondary)">image orders-api@sha256:9f2c…e01 · base image Dec 24</span></div>
+<table class="t">
+<thead><tr><th scope="col" style="width: 34%">Package</th><th scope="col" style="width: 16%">Severity</th><th scope="col" style="width: 22%">Installed</th><th scope="col" style="width: 28%">Fixed in</th></tr></thead>
+<tbody>
+<tr><th scope="row">libssl3</th><td style="color: var(--warning)">medium</td><td style="color: var(--fg-secondary)">‹version›</td><td style="color: var(--fg-secondary)">next base image</td></tr>
+<tr><th scope="row">zlib1g</th><td style="color: var(--warning)">medium</td><td style="color: var(--fg-secondary)">‹version›</td><td style="color: var(--fg-secondary)">not fixed yet</td></tr>
+<tr><th scope="row">ncurses-base</th><td style="color: var(--warning)">medium</td><td style="color: var(--fg-secondary)">‹version›</td><td style="color: var(--fg-secondary)">not fixed yet</td></tr>
+</tbody>
+</table>
+<span style="font-size: 12px; color: var(--fg-secondary)">Prod still runs the Dec 19 image with 2 high findings; this image fixes both.</span>
+</div>
+</sc-if>
+
+<sc-if value="{{isOther}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.5; color: var(--fg)">
+<span>{{other}}</span>
+</div>
+</sc-if>
+</section>
+</div>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1030}}'>
+class Component extends DCLogic {
+  renderVals() {
+    // The IDE's own status marks (src/ui/openidea/status): done, failed, needs you, stuck, progress, to do, neutral.
+    const MKS = (i) => "url('data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12" fill="none">' + i + '</svg>') + "') center / contain no-repeat";
+    const MK = {
+      ok: MKS('<path fill-rule="evenodd" d="M6 1A5 5 0 1 1 6 11A5 5 0 0 1 6 1ZM3.041 6.745L5.314 9.018L9.057 4.859L7.943 3.855L5.257 6.839L4.102 5.684Z" fill="#000"/>'),
+      bad: MKS('<path d="M3.25 3.25L8.75 8.75M8.75 3.25L3.25 8.75" stroke="#000" stroke-width="2" stroke-linecap="round"/>'),
+      wait: MKS('<path d="M2 8.25L3.25 6.5V4.5A2.75 2.75 0 0 1 8.75 4.5V6.5L10 8.25Z" fill="#000" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/><path d="M4.5 10H7.5A1.5 1.5 0 0 1 4.5 10Z" fill="#000"/>'),
+      warn: MKS('<path fill-rule="evenodd" d="M6 2L10.25 10.25L1.75 10.25ZM5.25 5h1.5v2h-1.5zM5.25 8h1.5v1.5h-1.5z" fill="#000"/><path d="M6 2L10.25 10.25L1.75 10.25Z" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/>'),
+      run: MKS('<circle cx="6" cy="6" r="4.25" stroke="#000" stroke-width="1.5"/><path d="M6 1.75A4.25 4.25 0 0 1 6 10.25Z" fill="#000"/>'),
+      none: MKS('<circle cx="6" cy="6" r="4.25" stroke="#000" stroke-width="1.5"/>'),
+      info: MKS('<circle cx="6" cy="6" r="4.25" stroke="#000" stroke-width="1.5"/><circle cx="6" cy="6" r="1" fill="#000"/>')
+    };
+    const MKC = { ok: '#6db083', bad: '#f57e84', wait: '#d59637', warn: '#d59637', run: '#548af7', none: '#8c8f95', info: '#548af7' };
+    const s = this.state || {};
+    const pick = s.job || 'review';
+    const tab = s.tab || 'logs';
+    const ST = {
+      ok: ['#6db083', '50%', 'none', 'none'],
+      warn: ['#d59637', '0', 'polygon(50% 0, 100% 100%, 0 100%)', 'none'],
+      bad: ['#f57e84', '0', 'polygon(50% 0, 100% 50%, 50% 100%, 0 50%)', 'none'],
+      wait: ['transparent', '50%', 'none', 'inset 0 0 0 2px #d59637'],
+      run: ['transparent', '50%', 'none', 'inset 0 0 0 2px #548af7'],
+      none: ['transparent', '50%', 'none', 'inset 0 0 0 1.5px #40434a']
+    };
+    for (const k in ST) { ST[k][0] = MKC[k]; ST[k][2] = MK[k]; }
+    const sh = (st) => ({ ic: ST[st][0], rad: ST[st][1], clip: ST[st][2], hollow: ST[st][3] });
+    const G = [
+      ['Delivery', [['build-deploy-code-api', 'bad', 'nonprod red', true], ['build-deploy-code-bff', 'wait', '#51904 · 2 h 37 min'], ['build-deploy-code-fe', 'ok', '']]],
+      ['Checks', [['pull-request-validation', 'ok', 'PR 8843'], ['pull-request-validation-frontend', 'ok', ''], ['daily-build', 'ok', '02:00'], ['phrase-strings', 'ok', '']]],
+      ['Infrastructure', [['deploy-integration', 'bad', '#51918 · Key Vault'], ['deploy-app-configuration', 'warn', '#51941 · 1 empty key'], ['deploy-alerts', 'ok', ''], ['deploy-dashboards', 'ok', ''], ['deploy-postgres', 'ok', ''], ['deploy-redis', 'ok', ''], ['deploy-service-principal-role-assignments', 'ok', '']]],
+      ['Operations', [['service-bus-dead-letters', 'wait', '2 waiting'], ['revert-db-migration', 'none', 'manual']]]
+    ];
+    const groups = G.map(([title, items]) => ({ title, items: items.map(([name, st, note, cur]) => ({ name, note, ...sh(st), cur: cur ? 'page' : 'false', bg: cur ? '#2a4371' : 'transparent', w: cur ? 600 : 400, nfg: st === 'bad' ? '#f57e84' : st === 'wait' || st === 'warn' ? '#d59637' : '#8c8f95', label: name + (note ? ', ' + note : '') + ', ' + ({ ok: 'healthy', bad: 'failing', wait: 'waits for you', warn: 'to watch', run: 'running', none: 'not yet' })[st] })) }));
+    const S = [
+      ['Build', 'ok', '5 m 12 s', [['build', 'Restore and build', 'ok', '1 m 20 s'], ['test', 'Tests and coverage', 'ok', '2 m 25 s'], ['sonar', 'SonarCloud analysis', 'ok', '40 s'], ['trivy', 'Trivy scan and push', 'ok', '47 s']], '', null],
+      ['Dev', 'ok', '2 m 48 s', [['ddigest', 'Read image digest', 'ok', '8 s'], ['ddeploy', 'Deploy revision r-4e1c9', 'ok', '1 m 42 s'], ['dsmoke', 'Smoke tests', 'ok', '58 s']], 'Live 10:36 · 0 errors since.', ['r-4e1c9 in dev', 'App.dc.html']],
+      ['Nonprod', 'ok', '5 m', [['npromote', 'Promote image by digest', 'ok', '22 s'], ['plan', 'db-migrations: plan', 'ok', '10:38'], ['review', 'review-db-change', 'ok', '10:39'], ['apply', 'db-migrations: apply', 'ok', '10:40'], ['ndeploy', 'Deploy revision r-0f3a2', 'ok', '1 m 10 s']], 'Deployed fine at 10:41. Failing after: 3.1% answer 500, 3 alerts firing.', ['r-0f3a2 in nonprod', 'App.dc.html']],
+      ['Prod', 'wait', 'waiting', [['approve', 'approve-promotion', 'wait', 'you'], ['check', 'check-prod-release', 'none', ''], ['ppromote', 'Promote image by digest', 'none', ''], ['pdeploy', 'Deploy to prod', 'none', '']], 'You or ‹approver› can approve. The Lead is holding it until nonprod is fixed.', ['Why the Lead holds it', 'Azure.dc.html']]
+    ];
+    const stages = S.map(([name, st, took, jobs, note, lk], i) => ({
+      name, took, ...sh(st), hasNote: !!note, note, hasLink: !!lk, linkText: lk ? lk[0] : '', href: lk ? lk[1] : '', noteFg: i === 2 ? '#f57e84' : i === 1 ? '#9fa2a8' : '#d59637',
+      bd: i === 2 ? '#80383e' : st === 'wait' ? '#694820' : '#33353b', bg: i === 2 ? 'color-mix(in srgb, #f57e84 7%, transparent)' : '#191a1c',
+      arrow: i < 3 ? 'block' : 'none', link: i >= 2 ? 'dashed' : 'solid',
+      jobs: jobs.map(([id, jn, js, jt]) => ({ name: jn, took: jt, ...sh(js), on: id === pick ? 'true' : 'false', bg: id === pick ? '#2a4371' : 'transparent', ring: 'none', pick: () => this.setState({ job: id, tab: 'logs' }) }))
+    }));
+    const LOGS = {
+      review: { title: 'Nonprod › review-db-change · approved 10:39', steps: [['Print the migration plan', 'ok', '3 s'], ['Wait for a person', 'ok', '1 m 48 s'], ['Record the approval', 'ok', '1 s']],
+        lines: [['##[section]Starting: review-db-change', 's'], ['Migration plan for certdb (nonprod): 20261226_AddRotation', ''], ['  ALTER TABLE certificates ADD rotation_due_at timestamptz NULL;', 'c'], ['  CREATE INDEX ix_certificates_rotation_due_at ON certificates (rotation_due_at);', 'c'], ['  DROP INDEX ix_certificates_expires_at;', 'w'], ['Waiting for a person to read the SQL above…', ''], ['Approved by ‹reviewer› at 10:39:12 · comment: "looks fine"', 'ok'], ['##[section]Finishing: review-db-change', 's']],
+        note: 'The DROP INDEX on line 5 is why listing certificates got 40 times slower in nonprod. Nobody commented on it. It causes no failures, so I left it out of the 500s; the Builder can put the index back with the Issuer fix.', noteAt: '10:52', act: 'Add it to the Builder’s fix', actWhere: 'Adds this to the task the Builder gets for ORD-812', btn: true },
+      ndeploy: { title: 'Nonprod › Deploy revision r-0f3a2 · 1 m 10 s', steps: [['Sign in with the service connection', 'ok', '6 s'], ['az containerapp update', 'ok', '58 s'], ['Move traffic', 'ok', '6 s']],
+        lines: [['##[section]Starting: Deploy revision r-0f3a2', 's'], ['az containerapp update -n ca-orders-np-eus-api -g rg-orders-containers-nonprod-eus-001 --image acrsharednpeus.azurecr.io/orders-api@sha256:9f2c…e01 --revision-suffix r-0f3a2', 'c'], ['Provisioning revision ca-orders-np-eus-api--r-0f3a2 …', ''], ['Revision ca-orders-np-eus-api--r-0f3a2 is running, 2 of 2 replicas', 'ok'], ['Traffic: r-0f3a2 100%, r-8c1d4 0%', ''], ['##[section]Finishing: Deploy revision r-0f3a2', 's']],
+        note: 'The deploy itself was clean. The 500s started as soon as list requests reached the empty Issuer.', noteAt: '10:52', act: 'Open revision r-0f3a2', href: 'App.dc.html' },
+      test: { title: 'Build › Tests and coverage · 2 m 25 s', steps: [['dotnet test', 'ok', '2 m 1 s'], ['Publish test results', 'ok', '9 s'], ['Publish code coverage', 'ok', '15 s']],
+        lines: [['##[section]Starting: Tests and coverage', 's'], ['dotnet test Orders.sln -c Release --collect "XPlat Code Coverage" --logger trx', 'c'], ['Passed!  - Failed: 0, Passed: 1 204, Skipped: 3, Total: 1 207 - Orders.Api.Tests.dll', 'ok'], ['Passed!  - Failed: 0, Passed:   208, Skipped: 0, Total:   208 - Orders.Bff.Tests.dll', 'ok'], ['Publishing test results: 2 files', ''], ['Coverage: 81.2% of lines, 74.0% of branches', ''], ['##[section]Finishing: Tests and coverage', 's']],
+        note: 'All passed. None of them sets Certificates:Issuer to empty, so the nonprod failure could not show here.', noteAt: '10:52' },
+      approve: { title: 'Prod › approve-promotion · waiting since 10:42', steps: [['Wait for approval', 'wait', '16 min']],
+        lines: [['##[section]Starting: approve-promotion', 's'], ['Waiting for approval from you or ‹approver›', 'w'], ['Instructions: promote 2026.12.26.4 (sha256:9f2c…e01) to prod after nonprod is healthy for 30 minutes.', '']],
+        note: 'I’m holding this one: nonprod has failed since 10:41. Approving here is the same as on the ticket: it asks first, shows the command and records your name.', noteAt: '10:52', act: 'Open ORD-812’s delivery', href: 'Delivery.dc.html' }
+    };
+    const generic = (name) => ({ title: name, steps: [['Run', 'ok', '']], lines: [['##[section]Starting: ' + name, 's'], ['…', ''], ['##[section]Finishing: ' + name, 's']], note: '' });
+    const jobName = S.flatMap((x) => x[3]).find((j) => j[0] === pick);
+    const lg = LOGS[pick] || generic(jobName ? jobName[1] : pick);
+    const FG = { s: '#8c8f95', c: '#71a1fe', w: '#d59637', ok: '#6db083', '': '#d1d3d9' };
+    const job = {
+      title: lg.title, note: lg.note, hasNote: !!lg.note, noteAt: lg.noteAt || '', act: lg.act || '', hasAct: !!lg.act, actBtn: !!lg.btn, actLink: !!lg.href, actHref: lg.href || '', actWhere: lg.actWhere || '',
+      steps: lg.steps.map(([name, st, took], i) => ({ name, took, ...sh(st), bg: i === lg.steps.length - 1 && pick === 'approve' ? 'color-mix(in srgb, #d59637 10%, transparent)' : 'transparent' })),
+      lines: lg.lines.map(([t, k], i) => ({ n: i + 1, t, fg: FG[k], bg: k === 'w' ? 'color-mix(in srgb, #d59637 10%, transparent)' : 'transparent', bar: k === 'w' ? 'inset 2px 0 0 #d59637' : 'none' }))
+    };
+    const TABS = [['logs', 'Logs'], ['tests', 'Tests · 1 412'], ['coverage', 'Coverage · 81.2%'], ['sonar', 'SonarCloud'], ['trivy', 'Trivy · 0 high'], ['artifacts', 'Artifacts · 2']];
+    const tabs = TABS.map(([id, label]) => ({ label, on: id === tab ? 'true' : 'false', pick: () => this.setState({ tab: id }) }));
+    const OTHER = {
+      coverage: '81.2% of lines and 74.0% of branches, up 0.4 from main. New code: 88%. Lowest in this PR: CertificateExpiryMapper at 64%, the class that fails in nonprod. Each file opens in the editor with covered lines in the gutter.',
+      sonar: 'Quality gate passed on new code. 0 bugs, 0 vulnerabilities, 1 code smell (a method with 6 parameters in RotationScheduler). Findings open in the editor at their line.',
+      artifacts: 'orders-api image, pushed as sha256:9f2c…e01 to acrshareddeus and promoted by digest to acrsharednpeus (see Registry). Test results (2 trx files) and the coverage report open here; nothing is downloaded to a browser.'
+    };
+    return {
+      groups, stages, job, tabs,
+      isLogs: tab === 'logs', isTests: tab === 'tests', isTrivy: tab === 'trivy', isOther: !!OTHER[tab], other: OTHER[tab] || ''
+    };
+  }
+}
+</script>
+</body>
+</html>

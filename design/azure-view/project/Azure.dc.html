@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Azure view of the whole Orders system</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#26282c;color-scheme:dark}
+.ide{--bg-island:#191a1c;--bg-elev:#212326;--bg-hover:#ffffff17;--bg-pressed:#ffffff29;--bg-selected:#2a4371;--border-content:#33353b;--border-strong:#40434a;--border-error:#80383e;--border-warning:#694820;--fg-strong:#dfe1e5;--fg:#d1d3d9;--fg-secondary:#9fa2a8;--fg-muted:#8c8f95;--accent:#3871e1;--link:#71a1fe;--danger:#f57e84;--warning:#d59637;--success:#6db083;--info:#548af7;--mono:"JetBrains Mono",ui-monospace,monospace;font-family:Inter,system-ui,sans-serif;font-size:13px;color:var(--fg)}
+:where(.ide) button{font:inherit;color:inherit;cursor:default}
+:where(.ide) a{color:var(--link);text-decoration:none}
+:where(.ide) a:hover{text-decoration:underline}
+.ide button:focus-visible,.ide a:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.ide svg{display:block;flex:none}
+.mk{flex:none;display:inline-block;width:12px;height:12px}
+.view{display:flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:0;border-radius:6px;background:none;color:var(--fg-secondary)}
+.view:hover{background:var(--bg-hover);text-decoration:none}
+.view[aria-current="page"]{color:var(--fg-strong);background:var(--bg-pressed)}
+.tab{display:flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:0;background:none;color:var(--fg-secondary)}
+.tab:hover{color:var(--fg-strong);text-decoration:none}
+.tab[aria-current="page"]{color:var(--fg-strong);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent)}
+.tab[aria-disabled="true"]{color:#6f737a}
+.badge{min-width:16px;height:16px;box-sizing:border-box;padding:0 4px;border-radius:4px;background:color-mix(in srgb,var(--info) 22%,transparent);color:var(--fg-strong);font-size:11px;line-height:16px;text-align:center;font-weight:400}
+.gbtn{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border:0;border-radius:4px;background:transparent;box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-strong);white-space:nowrap}
+.gbtn:hover{background:color-mix(in srgb,transparent 94%,#dfe1e5)}
+.switch{display:flex;align-items:center;gap:8px;height:28px;padding:0 6px;border:0;border-radius:6px;background:none;color:var(--fg)}
+.switch:hover{background:var(--bg-hover)}
+.mono{font-family:var(--mono)}
+.ibtn{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border:0;border-radius:4px;background:transparent}
+.ibtn:hover{background:var(--bg-hover)}
+.pbtn{display:flex;align-items:center;height:24px;padding:0 10px;border:0;border-radius:4px;background:var(--accent);color:#ffffff;font-size:12px;font-weight:500;text-align:left}
+.pbtn:hover{filter:brightness(1.1)}
+.gbtn{font-size:12px}
+.search{display:flex;align-items:center;gap:6px;width:300px;height:24px;box-sizing:border-box;padding:0 8px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--border-strong);background:var(--bg-elev)}
+.search input{flex:1;min-width:0;border:0;background:transparent;color:var(--fg-strong);font:inherit;font-size:12px;outline:none}
+.search:focus-within{box-shadow:inset 0 0 0 2px var(--accent)}
+::placeholder{color:var(--fg-muted)}
+.pill{display:flex;align-items:center;gap:8px;height:30px;padding:0 10px;border-radius:6px;border:1px solid var(--border-content);background:transparent;color:var(--fg-secondary);font-size:12px}
+.pill:hover{background:var(--bg-hover)}
+.pill[aria-pressed="true"]{border-color:var(--accent);background:var(--bg-selected);color:var(--fg-strong)}
+.envchip{font-size:11px;font-weight:600;letter-spacing:0.08em;padding:1px 7px;border-radius:4px}
+.panel{display:flex;flex-direction:column;gap:8px;min-width:0;padding:10px 12px 12px;border:1px solid var(--border-content);border-radius:10px;background:var(--bg-island)}
+.panel h2,.sec h2{margin:0;font-size:13px;font-weight:600;color:var(--fg-strong)}
+.kpi{display:flex;flex-direction:column;gap:2px;min-width:0;padding:8px 10px;border-radius:8px;background:var(--bg-elev);color:var(--fg);text-decoration:none}
+.kpi:hover{background:color-mix(in srgb,var(--bg-elev) 88%,#ffffff);text-decoration:none}
+.need{display:flex;gap:10px;padding:8px;border-radius:8px;color:var(--fg-strong);min-width:0}
+.need:hover{background:var(--bg-hover);text-decoration:none}
+.t{width:100%;border-collapse:separate;border-spacing:0;font-size:12px}
+.t th{font-weight:500;color:var(--fg-muted);text-align:left;padding:5px 6px;border-bottom:1px solid var(--border-content);font-size:11px}
+.t td{padding:6px;border-bottom:1px solid var(--border-content);vertical-align:middle}
+.t tbody th{font-size:12px;font-weight:500;color:var(--fg-strong);border-bottom:1px solid var(--border-content);padding:6px}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:none}
+.t a{color:var(--fg-strong)}
+.t a:hover{color:var(--link)}
+.rw{position:absolute;top:2px;width:18px;height:18px;margin-left:-9px;display:flex;align-items:center;justify-content:center;border:0;border-radius:4px;background:transparent;padding:0}
+.rw:hover{background:var(--bg-hover)}
+.hop{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 6px;border:0;border-radius:4px;background:transparent;color:var(--fg-secondary);font:inherit;font-size:12px}
+.hop:hover{background:var(--bg-hover);color:var(--fg-strong)}
+.scrub{-webkit-appearance:none;appearance:none;position:absolute;left:0;right:0;bottom:0;width:100%;height:36px;margin:0;background:transparent;cursor:pointer}
+.scrub::-webkit-slider-runnable-track{height:36px;background:transparent}
+.scrub::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:2px;height:36px;background:var(--fg-strong);border-radius:1px}
+.scrub::-moz-range-track{height:36px;background:transparent}
+.scrub::-moz-range-thumb{width:2px;height:36px;border:0;border-radius:1px;background:var(--fg-strong)}
+.scrub:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.scrub:hover::-webkit-slider-thumb{width:3px}
+input[type=range]{accent-color:var(--accent)}
+.jl{position:relative;display:inline;background:none;border:0;border-bottom:1px dotted #4d6fae;border-radius:0;padding:0;font:inherit;color:var(--link);text-align:left}
+.jl:hover{text-decoration:none;border-bottom-style:solid}
+.pop{display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:5;width:230px;background:#26282c;border:1px solid var(--border-strong);border-radius:8px;padding:8px 10px;box-shadow:0 8px 24px rgba(0,0,0,.45);font-family:Inter,system-ui,sans-serif;font-size:12px;font-weight:400;letter-spacing:0;color:var(--fg);line-height:1.45;white-space:normal;text-align:left;pointer-events:none}
+.pop b{display:block;color:var(--fg-strong);font-weight:600;margin-bottom:2px}
+.pop.up{top:auto;bottom:calc(100% + 6px)}
+aside .pop{left:auto;right:-8px}
+.jl:hover .pop,.jl:focus-visible .pop{display:block}
+.say{display:flex;flex-direction:column;gap:6px;color:var(--fg-strong)}
+.say header{display:flex;align-items:center;gap:6px;height:20px}
+.say header b{font-weight:600;color:var(--fg-strong)}
+.say header time{font-size:12px;color:var(--fg-muted)}
+.kql{margin:0;background:var(--bg-elev);border-radius:8px;padding:8px 10px;font-family:var(--mono);font-size:11px;line-height:1.6;white-space:pre-wrap;color:#bcbec4}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(109,176,131,.5)}70%{box-shadow:0 0 0 5px rgba(109,176,131,0)}100%{box-shadow:0 0 0 0 rgba(109,176,131,0)}}
+@media (prefers-reduced-motion: reduce){.livedot{animation:none!important}}
+</style>
+</helmet>
+<div class="ide" style="box-sizing: border-box; min-height: 1150px; padding: 6px; display: flex; gap: 6px; background: #26282c">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--bg-island); border-radius: 10px; overflow: hidden">
+
+<div style="display: flex; align-items: center; gap: 2px; height: 40px; padding: 0 8px; border-bottom: 1px solid var(--border-content); flex: none">
+<nav aria-label="Views" style="display: flex; gap: 2px">
+<a class="view" href="Main.dc.html">Board</a>
+<button class="view">Standup</button>
+<button class="view">Design</button>
+<button class="view">Browser</button>
+<button class="view">Factory</button>
+<a class="view" aria-current="page" href="Azure.dc.html">Azure<i role="img" aria-label="Nonprod: 1 failing" style="width: 6px; height: 6px; border-radius: 50%; background: var(--warning)"></i></a>
+</nav>
+<div style="flex: 1"></div>
+<span style="font-size: 12px; color: var(--fg-muted); padding-right: 6px">3 subscriptions · signed in with az CLI</span>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 14px; padding: 0 16px 16px; flex: 1">
+
+<div style="display: flex; align-items: center; gap: 2px; border-bottom: 1px solid var(--border-content); margin: 0 -16px; padding: 0 12px">
+<nav aria-label="Azure views" style="display: flex; gap: 2px">
+<a class="tab" aria-current="page" href="Azure.dc.html">System</a>
+<a class="tab" href="Environments.dc.html">Environments</a>
+<a class="tab" href="Pipeline.dc.html">Pipelines <span class="badge" title="2 runs wait for you">2</span></a>
+<a class="tab" href="Alerts.dc.html">Alerts <span class="badge" title="4 alerts firing in nonprod">4</span></a>
+<a class="tab" href="Access.dc.html">Access</a>
+<a class="tab" href="Cost.dc.html">Cost</a>
+</nav>
+<div style="flex: 1"></div>
+<label class="search"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#8c8f95" stroke-width="1.5" aria-hidden="true"><circle cx="7" cy="7" r="4.5"></circle><path d="m10.5 10.5 3 3"></path></svg><input type="search" aria-label="Search Azure" placeholder="Search resources, trace ids, tickets, log text"><kbd style="font-family: var(--mono); font-size: 11px; color: var(--fg-muted)">⌘K</kbd></label>
+<span style="display: inline-flex; align-items: center; gap: 7px; margin-left: 12px; font-size: 12px; color: var(--fg-secondary)"><span class="livedot" style="width: 7px; height: 7px; border-radius: 50%; background: {{liveDot}}; animation: {{pulse}}"></span><span class="mono" style="color: var(--fg-strong)">{{clock}}</span>{{liveText}}</span>
+<button class="gbtn" onClick="{{togglePause}}" aria-pressed="{{pausedOn}}" title="Stops the clock and the moving requests on the map" style="margin: 0 4px 0 8px">{{pauseLabel}}</button>
+<a class="tab" href="Settings.dc.html" aria-label="Azure settings" title="Azure settings" style="padding: 0 6px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" clip-rule="evenodd" d="M3.22655 4.36961C2.92233 4.76924 2.66735 5.20781 2.47037 5.67626L3.30992 7.0943C3.6406 7.65283 3.6406 8.34718 3.30992 8.9057L2.47037 10.3237C2.66736 10.7922 2.92233 11.2308 3.22656 11.6304L4.87261 11.6124C5.52165 11.6053 6.12297 11.9524 6.44133 12.5181L7.24899 13.953C7.49593 13.984 7.74792 14 8.00408 14C8.2602 14 8.51214 13.984 8.75904 13.9531L9.56671 12.5181C9.88507 11.9524 10.4864 11.6053 11.1354 11.6124L12.7816 11.6304C13.0858 11.2308 13.3408 10.7923 13.5377 10.3239L12.6981 8.9057C12.3674 8.34718 12.3674 7.65283 12.6981 7.0943L13.5377 5.67613C13.3408 5.20773 13.0858 4.76921 12.7816 4.36961L11.1354 4.38764C10.4864 4.39475 9.88507 4.04758 9.56671 3.48194L8.75904 2.04693C8.51214 2.01599 8.2602 2 8.00408 2C7.74792 2 7.49594 2.016 7.24899 2.04695L6.44133 3.48194C6.12297 4.04758 5.52165 4.39475 4.87261 4.38764L3.22655 4.36961ZM10.655 8.00001C10.655 9.46412 9.46811 10.651 8.004 10.651C6.5399 10.651 5.353 9.46412 5.353 8.00001C5.353 6.53591 6.5399 5.34902 8.004 5.34902C9.46811 5.34902 10.655 6.53591 10.655 8.00001ZM4.88356 3.3877C5.16752 3.39081 5.4306 3.23892 5.56988 2.99146L6.43817 1.44875C6.54914 1.25159 6.7401 1.1101 6.96387 1.07676C7.30327 1.0262 7.65062 1 8.00408 1C8.3575 1 8.7048 1.02619 9.04414 1.07674C9.26792 1.11007 9.45889 1.25157 9.56986 1.44873L10.4382 2.99146C10.5774 3.23892 10.8405 3.39081 11.1245 3.3877L12.8938 3.36832C13.1196 3.36585 13.3372 3.46012 13.4781 3.63661C13.9099 4.17766 14.2632 4.78416 14.5207 5.43884C14.6034 5.6491 14.5763 5.88489 14.4612 6.07931L13.5586 7.60376C13.4139 7.84811 13.4139 8.15189 13.5586 8.39625L14.4612 9.92069C14.5763 10.1151 14.6034 10.3509 14.5207 10.5612C14.2632 11.2158 13.9099 11.8223 13.4781 12.3634C13.3372 12.5399 13.1196 12.6342 12.8938 12.6317L11.1245 12.6123C10.8405 12.6092 10.5774 12.7611 10.4382 13.0085L9.56986 14.5513C9.45889 14.7484 9.26792 14.8899 9.04414 14.9233C8.7048 14.9738 8.3575 15 8.00408 15C7.65062 15 7.30327 14.9738 6.96387 14.9232C6.7401 14.8899 6.54914 14.7484 6.43817 14.5512L5.56988 13.0085C5.4306 12.7611 5.16752 12.6092 4.88356 12.6123L3.1144 12.6317C2.8886 12.6342 2.67096 12.5399 2.5301 12.3634C2.09822 11.8223 1.74489 11.2158 1.48738 10.561C1.40469 10.3508 1.43184 10.115 1.54695 9.92057L2.44942 8.39625C2.5941 8.15189 2.5941 7.84811 2.44942 7.60376L1.54695 6.07944C1.43184 5.88502 1.40469 5.64924 1.48738 5.43898C1.74489 4.78425 2.09822 4.1777 2.53009 3.63661C2.67096 3.46012 2.8886 3.36585 3.1144 3.36832L4.88356 3.3877ZM9.655 8.00001C9.655 8.91183 8.91582 9.65101 8.004 9.65101C7.09218 9.65101 6.353 8.91183 6.353 8.00001C6.353 7.08819 7.09218 6.34902 8.004 6.34902C8.91582 6.34902 9.655 7.08819 9.655 8.00001Z" fill="#CED0D6"/></svg></a>
+</div>
+
+<div style="display: flex; align-items: center; gap: 12px; min-height: 32px">
+<div style="flex: 1 1 auto; display: flex; flex-direction: column; gap: 1px; min-width: 0">
+<h1 style="margin: 0; font-size: 15px; font-weight: 600; color: var(--fg-strong)">{{headline}}</h1>
+<span style="font-size: 12px; color: {{subColor}}">{{sub}}</span>
+</div>
+<div role="group" aria-label="Environment" style="flex: none; display: flex; gap: 6px">
+<sc-for list="{{envs}}" as="e" hint-placeholder-count="3">
+<button class="pill" onClick="{{e.pick}}" aria-pressed="{{e.on}}" aria-label="{{e.aria}}"><span class="envchip" style="background: {{e.cbg}}; color: {{e.cfg}}; border: 1px solid {{e.cbd}}">{{e.label}}</span><span class="mk" aria-hidden="true" style="background: {{e.icon}}; -webkit-mask: {{e.clip}}; mask: {{e.clip}}"></span>{{e.sum}}</button>
+</sc-for>
+</div>
+</div>
+
+<section aria-label="System map" style="overflow-x: auto"><dc-import name="Map" env="{{env}}" mode="{{mode}}" focus="" paused="{{pausedOn}}" hint-size="1066px,320px"></dc-import></section>
+
+<section aria-label="Rewind" style="display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; gap: 10px"><span style="font-size: 12px; font-weight: 600; color: var(--fg-strong)">Rewind</span><span style="font-size: 12px; color: var(--fg-secondary); min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis">The higher the graph, the more happened. Drag along it, or click a mark to jump.</span><span style="margin-left: auto; flex: none; display: flex; align-items: center; gap: 2px"><button class="hop" onClick="{{prevBusy}}" aria-label="{{prevLabel}}" title="{{prevLabel}}"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>Earlier</button><button class="hop" onClick="{{nextBusy}}" aria-label="{{nextLabel}}" title="{{nextLabel}}">Later<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg></button><span class="mono" style="margin-left: 8px; font-size: 12px; font-weight: 500; color: {{timeColor}}">{{timeLabel}}</span></span></div>
+<div style="position: relative; height: 50px">
+<svg width="100%" height="36" viewBox="0 0 1000 36" preserveAspectRatio="none" aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; display: block"><path d="{{actPath}}" fill="var(--fg-muted)" fill-opacity="0.32"></path><path d="{{errPath}}" fill="var(--danger)" fill-opacity="0.55"></path><rect x="0" y="33" width="1000" height="3" fill="var(--border-content)"></rect><rect x="0" y="33" width="{{playX}}" height="3" fill="var(--accent)"></rect></svg>
+<input class="scrub" type="range" min="0" max="100" value="{{t}}" onInput="{{scrub}}" onChange="{{scrub}}" aria-label="Time, from 09:00 to now. The graph shows how much happened" aria-valuetext="{{timeLabel}}">
+<sc-for list="{{marks}}" as="m" hint-placeholder-count="5">
+<button class="rw" onClick="{{m.jump}}" aria-label="{{m.aria}}" title="{{m.aria}}" style="left: {{m.left}}; top: 0; z-index: 1"><span aria-hidden="true" style="width: 12px; height: 12px; border-radius: {{m.radius}}; background: {{m.color}}; -webkit-mask: {{m.mask}}; mask: {{m.mask}}"></span></button>
+</sc-for>
+</div>
+<div style="display: flex; justify-content: space-between; font-size: 11px; color: var(--fg-muted)"><span>09:00</span><span>09:30</span><span>10:00</span><span>10:30</span><span>Now 10:58</span></div>
+</section>
+
+<section aria-label="Signals at this time" style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px">
+<sc-for list="{{kpis}}" as="k" hint-placeholder-count="6">
+<a class="kpi" href="{{k.href}}" aria-label="{{k.tip}}" title="{{k.tip}}">
+<span style="font-size: 11px; color: var(--fg-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{k.label}}</span>
+<span style="display: flex; align-items: center; gap: 6px"><span class="mk" aria-hidden="true" style="background: {{k.ic}}; -webkit-mask: {{k.clip}}; mask: {{k.clip}}"></span><span style="font-size: 15px; font-weight: 600; color: var(--fg-strong); font-variant-numeric: tabular-nums; white-space: nowrap">{{k.v}}</span><svg width="56" height="18" viewBox="0 0 56 18" aria-hidden="true" style="margin-left: auto"><polyline points="{{k.pts}}" fill="none" stroke="{{k.line}}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></polyline></svg></span>
+<span style="font-size: 11px; color: var(--fg-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{k.d}}</span>
+</a>
+</sc-for>
+</section>
+
+<section class="sec" aria-label="Waiting for you" style="display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: baseline; gap: 8px"><h2>Waiting for you · 4</h2><span style="font-size: 12px; color: var(--fg-muted)">what hurts first comes first</span></div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 0 -8px">
+<sc-for list="{{needs}}" as="n" hint-placeholder-count="4">
+<a class="need" href="{{n.href}}"><span class="mk" role="img" aria-label="{{n.word}}" style="margin-top: 3px; background: {{n.color}}; -webkit-mask: {{n.mask}}; mask: {{n.mask}}"></span><span style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-weight: 500">{{n.title}}</span><span style="font-size: 12px; color: var(--fg-secondary)">{{n.sub}}</span></span></a>
+</sc-for>
+</div>
+</section>
+
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start">
+<section class="panel" aria-label="Pipelines">
+<div style="display: flex; align-items: baseline; gap: 8px"><h2>Pipelines</h2><span style="font-size: 12px; color: var(--fg-muted)">latest run per environment</span><a href="Pipeline.dc.html" style="margin-left: auto; font-size: 12px">All pipelines</a></div>
+<table class="t">
+<thead><tr><th scope="col">Pipeline</th><th scope="col" style="width: 48px">Dev</th><th scope="col" style="width: 56px">Nonprod</th><th scope="col" style="width: 44px">Prod</th></tr></thead>
+<tbody>
+<sc-for list="{{pipes}}" as="r" hint-placeholder-count="6">
+<tr><th scope="row"><a href="{{r.href}}">{{r.name}}</a></th><sc-for list="{{r.cells}}" as="c" hint-placeholder-count="3"><td><span class="mk" role="img" aria-label="{{c.aria}}" title="{{c.aria}}" style="background: {{c.color}}; -webkit-mask: {{c.mask}}; mask: {{c.mask}}"></span></td></sc-for></tr>
+</sc-for>
+</tbody>
+</table>
+<span style="font-size: 11px; color: var(--fg-muted)">Also healthy: deploy-alerts, deploy-dashboards, deploy-postgres, deploy-redis, revert-db-migration, daily-build</span>
+</section>
+
+<section class="panel" aria-label="Alerts">
+<div style="display: flex; align-items: baseline; gap: 8px"><h2>Alerts</h2><span style="font-size: 12px; color: var(--fg-muted)">the 7 rules in infra/alerts</span><a href="Alerts.dc.html" style="margin-left: auto; font-size: 12px">All alerts</a></div>
+<table class="t">
+<thead><tr><th scope="col">Rule</th><th scope="col" style="width: 50px">Dev</th><th scope="col" style="width: 64px">Nonprod</th><th scope="col" style="width: 50px">Prod</th></tr></thead>
+<tbody>
+<sc-for list="{{alerts}}" as="r" hint-placeholder-count="7">
+<tr><th scope="row"><a href="Alerts.dc.html">{{r.name}}</a></th><sc-for list="{{r.cells}}" as="c" hint-placeholder-count="3"><td title="{{c.aria}}" style="color: {{c.fg}}; font-weight: {{c.weight}}; white-space: nowrap"><sc-if value="{{c.firing}}" hint-placeholder-val="{{ false }}"><span class="mk" aria-hidden="true" style="margin-right: 4px; vertical-align: -1px; background: var(--danger); -webkit-mask: {{c.mask}}; mask: {{c.mask}}"></span></sc-if>{{c.word}}</td></sc-for></tr>
+</sc-for>
+</tbody>
+</table>
+<div style="display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: 12px; border-top: 1px solid var(--border-content); padding-top: 8px"><span style="color: var(--fg-secondary)">4 alerts from 3 rules in nonprod, one cause: the empty Issuer.</span><a href="Incident.dc.html" style="margin-left: auto; white-space: nowrap">Start an incident…</a></div>
+</section>
+
+<section class="panel" aria-label="Query the logs">
+<div style="display: flex; align-items: baseline; gap: 8px"><h2>Query the logs</h2><span class="mono" style="font-size: 11px; color: var(--fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{law}}</span></div>
+<label class="search" style="width: auto; height: 28px"><input type="text" aria-label="What to find, in words or KQL" value="5xx share per api revision, last 2 hours"></label>
+<pre class="kql"><span style="color: #56a8f5">AppRequests</span>
+| <span style="color: #cf8e6d">where</span> AppRoleName == <span style="color: #6aab73">"api"</span>
+| <span style="color: #cf8e6d">summarize</span> failed = countif(toint(ResultCode) &gt;= <span style="color: #2aacb8">500</span>),
+    total = count() <span style="color: #cf8e6d">by</span> AppVersion, bin(TimeGenerated, <span style="color: #2aacb8">10m</span>)</pre>
+<svg width="100%" height="56" viewBox="0 0 300 56" preserveAspectRatio="none" role="img" aria-label="5xx share: r-8c1d4 near 0.1% until 10:41, then r-0f3a2 near 3.1%"><line x1="0" y1="52" x2="300" y2="52" stroke="#33353b"></line><polyline points="0,51 60,50 120,51 180,51 248,51" fill="none" stroke="#8c8f95" stroke-width="2"></polyline><polyline points="248,51 256,16 280,14 300,15" fill="none" stroke="#f57e84" stroke-width="2"></polyline></svg>
+<div style="display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; font-size: 11px; color: var(--fg-secondary)"><span style="display: inline-flex; align-items: center; gap: 5px"><i aria-hidden="true" style="width: 10px; height: 2px; background: #8c8f95"></i><span class="mono">r-8c1d4</span> 0.1%</span><span style="display: inline-flex; align-items: center; gap: 5px"><i aria-hidden="true" style="width: 10px; height: 2px; background: var(--danger)"></i><span class="mono">r-0f3a2</span> 3.1%</span><button class="gbtn" style="margin-left: auto" title="Asks first and shows the az monitor scheduled-query create command">Make an alert…</button></div>
+</section>
+</div>
+
+</div>
+</div>
+<aside aria-label="Lead" style="flex: none; width: 320px; min-height: 0; background: var(--bg-island); border-radius: 10px; display: flex; flex-direction: column; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 8px 0 12px; border-bottom: 1px solid var(--border-content); flex: none">
+<i aria-hidden="true" style="width: 6px; height: 6px; border-radius: 50%; background: var(--success)"></i><b style="font-weight: 600; color: var(--fg-strong)">Lead</b><small style="font-size: 12px; color: var(--fg-muted)" title="One conversation for the whole board. It stays as it is when you change tab, task or worktree">the whole board</small>
+<span style="flex: 1"></span>
+<button class="ibtn" aria-label="Pause the Factory" title="Pause the Factory"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5.5 3.5V12.5M10.5 3.5V12.5" stroke="#9fa2a8" stroke-width="1.5" stroke-linecap="round"></path></svg></button>
+</div>
+<div role="log" aria-label="Messages" style="flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 14px; padding: 12px 12px 10px; overflow: auto; font-size: 13px; line-height: 1.45">
+<div role="separator" aria-label="Today" style="display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--fg-muted)"><span style="flex: 1; height: 1px; background: var(--border-content)"></span>Today, 26 Dec<span style="flex: 1; height: 1px; background: var(--border-content)"></span></div>
+<article class="say" aria-label="Lead, 08:22">
+<header><span aria-hidden="true" style="flex: none; width: 20px; height: 20px; box-sizing: border-box; border-radius: 4px; border: 1px solid #b3ae6066; background: #b3ae6029; display: inline-flex; align-items: center; justify-content: center"><svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M4 14.25V2.25" stroke="#beba80" stroke-width="1.5" stroke-linecap="round"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="#beba80" stroke="#beba80" stroke-linejoin="round"></path></svg></span><b>Lead</b><time>08:22</time><small style="font-size: 12px; color: var(--fg-muted)">about ORD-799</small></header>
+<span>bff 2026.12.26.1 is live in nonprod as <span class="mono">r-5d2c8</span> and its checks passed. Its promotion to prod <a href="Pipeline.dc.html">waits for your approval</a>.</span>
+</article>
+<article class="say" aria-label="Lead, 09:59">
+<header><span aria-hidden="true" style="flex: none; width: 20px; height: 20px; box-sizing: border-box; border-radius: 4px; border: 1px solid #b3ae6066; background: #b3ae6029; display: inline-flex; align-items: center; justify-content: center"><svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M4 14.25V2.25" stroke="#beba80" stroke-width="1.5" stroke-linecap="round"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="#beba80" stroke="#beba80" stroke-linejoin="round"></path></svg></span><b>Lead</b><time>09:59</time><small style="font-size: 12px; color: var(--fg-muted)">about ORD-807</small></header>
+<span>deploy-integration <a href="Pipeline.dc.html">#51918</a> failed in nonprod: sp-orders-deploy may not assign roles on <a href="Config.dc.html">Key Vault</a>. Granting that needs a person, so it is in Waiting for you.</span>
+</article>
+<article class="say" aria-label="Lead, 10:31">
+<header><span aria-hidden="true" style="flex: none; width: 20px; height: 20px; box-sizing: border-box; border-radius: 4px; border: 1px solid #b3ae6066; background: #b3ae6029; display: inline-flex; align-items: center; justify-content: center"><svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M4 14.25V2.25" stroke="#beba80" stroke-width="1.5" stroke-linecap="round"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="#beba80" stroke="#beba80" stroke-linejoin="round"></path></svg></span><b>Lead</b><time>10:31</time><small style="font-size: 12px; color: var(--fg-muted)">about ORD-812</small></header>
+<span>ORD-812 merged and moved to Done. I’m watching its release in dev and nonprod.</span>
+</article>
+<article class="say" aria-label="Lead, 10:52">
+<header><span aria-hidden="true" style="flex: none; width: 20px; height: 20px; box-sizing: border-box; border-radius: 4px; border: 1px solid #b3ae6066; background: #b3ae6029; display: inline-flex; align-items: center; justify-content: center"><svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M4 14.25V2.25" stroke="#beba80" stroke-width="1.5" stroke-linecap="round"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="#beba80" stroke="#beba80" stroke-linejoin="round"></path></svg></span><b>Lead</b><time>10:52</time><small style="font-size: 12px; color: var(--fg-muted)">about ORD-812 in nonprod</small></header>
+<span>Nonprod went red after ORD-812’s release. 500s on the api went from 0.1% to 3.1% when <a href="App.dc.html" class="mono">r-0f3a2</a> went live at 10:41.</span>
+<span><b style="font-weight: 600">Most likely:</b> the new mapper trims <a class="jl" href="Config.dc.html">Certificates:Issuer<span class="pop"><b>Opens Config and secrets</b>Nonprod App Configuration: the key, its value and its history</span></a>, and nonprod has had no value for it since 10:37.</span>
+<ul style="margin: 0; padding: 0 0 0 2px; list-style: none; display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--fg)">
+<li>· 212 of 212 failures throw at <button class="jl" type="button">CertificateExpiryMapper.cs:41<span class="pop"><b>Opens in the editor</b>The line that trims the Issuer, with the trace beside it</span></button></li>
+<li>· <a class="jl" href="Pipeline.dc.html">deploy-app-configuration #51941<span class="pop"><b>Opens the pipeline run</b>Run #51941: the App Configuration diff it applied, from PR 8837</span></a> emptied it at 10:37, from PR 8837</li>
+<li>· Dev runs the same build with the Issuer set: <button class="jl" type="button" onClick="{{toDev}}">0 errors<span class="pop"><b>Shows dev on this map</b>Same image digest; the Issuer has a value</span></button></li>
+</ul>
+<span style="font-size: 12px; color: var(--fg-secondary)">Not the cause: migration 20261226_AddRotation makes the <a href="Postgres.dc.html">certificates list 40× slower</a>, but nothing fails there. The <a href="ServiceBus.dc.html">2 dead letters</a> are the same NullReference. I’m holding the api’s promotion to prod until it’s fixed.</span>
+<div style="display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg-elev)">
+<span style="font-size: 12px; color: var(--fg-strong); font-weight: 500">What should happen?</span>
+<button class="pbtn">Send the fix to the Builder</button>
+<span style="display: flex; flex-wrap: wrap; gap: 6px"><button class="gbtn" style="justify-content: flex-start" title="Asks first and shows the az appconfig kv set command">Restore the Issuer…</button><button class="gbtn" style="justify-content: flex-start" title="Asks first and shows the az containerapp ingress traffic set command">Roll back to r-8c1d4…</button></span>
+<a href="Local.dc.html" style="font-size: 12px">Try it on my machine with nonprod’s config first</a>
+<span style="font-size: 11px; color: var(--fg-muted)">Restore and Roll back change Azure: they ask first and show the command.</span>
+</div>
+<span style="font-size: 11px; color: var(--fg-muted)">Read from <button class="jl" type="button" style="font-size: 11px">5 sources<span class="pop up"><b>What the Lead read</b>AppRequests and AppExceptions in appi-orders-np-eus, App Configuration history, the Activity log, runs #51938 and #51941</span></button> in 6 s. Secret values are never read.</span>
+</article>
+</div>
+<div style="padding: 8px; border-top: 1px solid var(--border-content); flex: none">
+<label style="display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--border-strong); border-radius: 8px; padding: 8px 10px; background: var(--bg-elev)"><textarea rows="2" aria-label="Message the Lead" placeholder="Message the Lead" style="resize: none; border: 0; background: transparent; color: var(--fg-strong); font: inherit; font-size: 13px; padding: 0; outline: none"></textarea><span style="font-size: 11px; color: var(--fg-muted)">It sees the page you are on: Azure › System, {{env}}</span></label>
+</div>
+</aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1150}}'>
+class Component extends DCLogic {
+  componentDidMount() {
+    if (typeof window === 'undefined') return;
+    this.iv = setInterval(() => {
+      const s = this.state || {};
+      if (!s.paused) this.setState({ tick: (s.tick || 0) + 1 });
+    }, 2000);
+  }
+  componentWillUnmount() {
+    if (this.iv) clearInterval(this.iv);
+  }
+  renderVals() {
+    // The IDE's own status marks (src/ui/openidea/status): done, failed, needs you, stuck, progress, to do.
+    const MKS = (i) => "url('data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12" fill="none">' + i + '</svg>') + "') center / contain no-repeat";
+    const MK = {
+      ok: MKS('<path fill-rule="evenodd" d="M6 1A5 5 0 1 1 6 11A5 5 0 0 1 6 1ZM3.041 6.745L5.314 9.018L9.057 4.859L7.943 3.855L5.257 6.839L4.102 5.684Z" fill="#000"/>'),
+      bad: MKS('<path d="M3.25 3.25L8.75 8.75M8.75 3.25L3.25 8.75" stroke="#000" stroke-width="2" stroke-linecap="round"/>'),
+      wait: MKS('<path d="M2 8.25L3.25 6.5V4.5A2.75 2.75 0 0 1 8.75 4.5V6.5L10 8.25Z" fill="#000" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/><path d="M4.5 10H7.5A1.5 1.5 0 0 1 4.5 10Z" fill="#000"/>'),
+      warn: MKS('<path fill-rule="evenodd" d="M6 2L10.25 10.25L1.75 10.25ZM5.25 5h1.5v2h-1.5zM5.25 8h1.5v1.5h-1.5z" fill="#000"/><path d="M6 2L10.25 10.25L1.75 10.25Z" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/>'),
+      run: MKS('<circle cx="6" cy="6" r="4.25" stroke="#000" stroke-width="1.5"/><path d="M6 1.75A4.25 4.25 0 0 1 6 10.25Z" fill="#000"/>'),
+      none: MKS('<circle cx="6" cy="6" r="4.25" stroke="#000" stroke-width="1.5"/>')
+    };
+    const MKC = { ok: 'var(--success)', bad: 'var(--danger)', wait: 'var(--warning)', warn: 'var(--warning)', run: 'var(--info)', none: 'var(--fg-muted)' };
+    const WORD = { ok: 'Healthy', bad: 'Failing', wait: 'Waits for you', warn: 'To watch', run: 'Deploying', none: 'Not yet' };
+    const LINE = { ok: '#6f737a', warn: '#d59637', bad: '#f57e84' };
+    const s = this.state || {};
+    const env = s.env || 'nonprod';
+    const paused = !!s.paused;
+    const tick = s.tick || 0;
+    const T0 = 10 * 3600 + 58 * 60;
+    const fmt = (sec) => [Math.floor(sec / 3600), Math.floor(sec / 60) % 60, sec % 60].map((n) => String(n).padStart(2, '0')).join(':');
+    const t = s.t == null ? 100 : s.t;
+    // 09:00 → 10:58 is 118 minutes; r-0f3a2 went live at 10:41, 85.6% along.
+    const pctOf = (h, m) => ((h * 60 + m - 540) / 118) * 100;
+    const before = env === 'nonprod' && t < pctOf(10, 41);
+    const minutes = 9 * 60 + Math.round((t / 100) * 118);
+    const hh = String(Math.floor(minutes / 60)).padStart(2, '0');
+    const mm = String(minutes % 60).padStart(2, '0');
+
+    const E = {
+      dev: ['DEV', '#191a1c', '#dfe1e5', '#5a5e66', 'ok', '9 of 9 healthy', 'log-orders-dev-eus-001'],
+      nonprod: ['NONPROD', '#3a3d44', '#dfe1e5', '#4a4e56', 'bad', '1 failing · 4 to watch', 'log-orders-nonprod-eus-001'],
+      prod: ['PROD', '#e6e8ec', '#17181a', '#e6e8ec', 'ok', '9 of 9 healthy', 'log-orders-prod-eus-001']
+    };
+    const envs = ['dev', 'nonprod', 'prod'].map((id) => {
+      const e = E[id];
+      return {
+        label: e[0], cbg: e[1], cfg: e[2], cbd: e[3], sum: e[5], on: id === env ? 'true' : 'false',
+        icon: MKC[e[4]], clip: MK[e[4]], aria: e[0].charAt(0) + e[0].slice(1).toLowerCase() + ': ' + WORD[e[4]] + ', ' + e[5],
+        pick: () => this.setState({ env: id })
+      };
+    });
+
+    const H = {
+      dev: ['Dev is healthy', 'main @ 4e1c9d0 on every service · api r-4e1c9 live since 10:36', 'var(--fg-secondary)'],
+      nonprod: before
+        ? ['Nonprod at ' + hh + ':' + mm + ': healthy', 'api r-8c1d4 · nothing firing yet', 'var(--success)']
+        : ['Nonprod: the api is failing', '3.1% of api requests answer 500 since r-0f3a2 went live at 10:41 · about 212 so far', 'var(--danger)'],
+      prod: ['Prod is healthy', 'api 2026.12.19.1 (ORD-790) · 7 days without an alert · bff 2026.12.26.1 (ORD-799) waits for your approval', 'var(--fg-secondary)']
+    }[env];
+
+    // Rewind marks: what changed nonprod this morning.
+    const SQ = 'none';
+    const marks = [
+      [9, 58, 'bad', '50%', '09:58 · deploy-integration #51918 failed (ORD-807)'],
+      [10, 37, 'cfg', '3px', '10:37 · deploy-app-configuration #51941 emptied Certificates:Issuer'],
+      [10, 41, 'dep', '50%', '10:41 · api r-0f3a2 live, after migration 20261226_AddRotation'],
+      [10, 44, 'alert', '0', '10:44 · HTTP 5xx and App errors fire'],
+      [10, 49, 'alert', '0', '10:49 · Event failures fires']
+    ].map(([h, m, kind, radius, what]) => {
+      const p = pctOf(h, m);
+      return {
+        left: p.toFixed(1) + '%', radius,
+        color: kind === 'cfg' ? '#c77dbb' : kind === 'dep' ? 'var(--accent)' : 'var(--danger)',
+        mask: kind === 'bad' ? MK.bad : kind === 'alert' ? MK.wait : SQ,
+        aria: what + '. Jump here',
+        jump: () => this.setState({ env: 'nonprod', t: Math.min(100, p + 0.9) })
+      };
+    });
+
+    // Activity graph, 2-minute buckets: requests as the grey hill, 5xx as the red part on top.
+    const N = 59;
+    const at = (i) => (i / N) * 100;
+    const near = (i, h, m, w) => Math.exp(-Math.pow((at(i) - pctOf(h, m)) / w, 2));
+    const act = Array.from({ length: N + 1 }, (_, i) =>
+      Math.min(1, 0.2 + 0.05 * Math.sin(i * 1.7) + 0.04 * Math.sin(i * 0.6) + 0.42 * near(i, 9, 58, 2.2) + 0.3 * near(i, 10, 37, 1.6) + (at(i) >= pctOf(10, 41) ? 0.55 : 0)));
+    const err = act.map((v, i) => (at(i) >= pctOf(10, 41) ? v * 0.62 : 0.32 * near(i, 9, 58, 1.6)));
+    const area = (vals) => 'M0,36 ' + vals.map((v, i) => 'L' + (at(i) * 10).toFixed(1) + ',' + (36 - v * 32).toFixed(1)).join(' ') + ' L1000,36 Z';
+    // Busy stretches: where Earlier and Later jump to.
+    const stretches = [
+      [9, 55, 10, 2, 9, 58, '09:55 to 10:02: deploy-integration #51918 failed'],
+      [10, 36, 10, 39, 10, 37, '10:36 to 10:39: Certificates:Issuer emptied in App Configuration'],
+      [10, 40, 10, 58, 10, 41, '10:40 to now: api r-0f3a2 live, 3.1% of requests answer 500']
+    ];
+    const stops = stretches.map(([, , , , h, m]) => Math.min(100, pctOf(h, m) + 0.9));
+    const nextStop = stops.find((p) => p > t + 0.5);
+    const prevStop = [...stops].reverse().find((p) => p < t - 0.5);
+    const clockAt = (p) => { const x = 540 + Math.round((p / 100) * 118); return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); };
+
+    const FLAT = '0,9 8,10 16,9 24,8 32,9 40,10 48,9 56,9';
+    const SPIKE = '0,16 8,16 16,16 24,16 32,16 40,16 44,4 50,3 56,4';
+    const LOW = '0,16 8,16 16,15 24,16 32,16 40,16 48,15 56,16';
+    const STEP = '0,16 8,16 16,16 24,16 32,16 40,16 46,16 47,7 56,7';
+    const RISE = '0,16 8,15 16,13 24,12 32,10 40,9 48,7 56,6';
+    const HREF = ['App.dc.html', 'Journey.dc.html', 'Postgres.dc.html', 'ServiceBus.dc.html', 'App.dc.html', 'Cost.dc.html'];
+    const K = {
+      dev: [['Requests · api', '60/min', 'ok', 'steady', FLAT], ['5xx · api', '0.0%', 'ok', 'none in 24 h', LOW], ['p95 · api', '180 ms', 'ok', 'normal', FLAT], ['Dead letters', '0', 'ok', 'all topics', LOW], ['Replicas', '3 of 3', 'ok', 'api 1 · bff 1 · fe 1', FLAT], ['Spend today', '$9', 'ok', 'on budget', RISE]],
+      nonprod: before
+        ? [['Requests · api', '400/min', 'ok', 'steady', FLAT], ['5xx · api', '0.1%', 'ok', 'normal', LOW], ['p95 · api', '220 ms', 'ok', 'normal', FLAT], ['Dead letters', '0', 'ok', 'all topics', LOW], ['Replicas', '6 of 6', 'ok', 'api 2 · bff 2 · fe 2', FLAT], ['Spend today', '$31', 'ok', 'so far', RISE]]
+        : [['Requests · api', '400/min', 'ok', 'steady', FLAT], ['5xx · api', '3.1%', 'bad', 'was 0.1% before 10:41', SPIKE], ['p95 · api', '1.9 s', 'warn', 'was 220 ms · full scan in certdb', SPIKE], ['Dead letters', '2', 'warn', 'sbt-fulfilment', STEP], ['Replicas', '6 of 6', 'ok', 'api 2 · bff 2 · fe 2', FLAT], ['Spend today', '$38', 'ok', 'on budget', RISE]],
+      prod: [['Requests · api', '2.4k/min', 'ok', 'steady', FLAT], ['5xx · api', '0.02%', 'ok', 'normal', LOW], ['p95 · api', '240 ms', 'ok', 'normal', FLAT], ['Dead letters', '0', 'ok', 'all topics', LOW], ['Replicas', '8 of 8', 'ok', 'api 3 · bff 3 · fe 2', FLAT], ['Spend today', '$112', 'ok', 'on budget', RISE]]
+    }[env];
+    const kpis = K.map(([label, v, st, d, pts], i) => ({
+      label, v, d, pts, href: HREF[i], ic: MKC[st], clip: MK[st], line: LINE[st],
+      tip: label + ': ' + v + ', ' + WORD[st] + ', ' + d + ' (last 2 h)'
+    }));
+
+    // Waiting for you: always the same four, in this order.
+    const needs = [
+      ['bad', 'HTTP 5xx on api · nonprod', 'Firing since 10:44 · ORD-812 · follow a failing request', 'Journey.dc.html'],
+      ['wait', 'Approve bff to prod', 'build-deploy-code-bff #51904 · ORD-799 · waits 2 h 37 min', 'Pipeline.dc.html'],
+      ['bad', 'deploy-integration failed · nonprod', '#51918 · sp-orders-deploy has no role on Key Vault · ORD-807', 'Pipeline.dc.html'],
+      ['wait', 'Reviewer’s draft PR 8843', '3 comments wait for you · ORD-816', 'Main.dc.html']
+    ].map(([st, title, sub, href]) => ({ title, sub, href, word: WORD[st], color: MKC[st], mask: MK[st] }));
+
+    const cell = (st, detail) => ({ color: MKC[st], mask: MK[st], aria: WORD[st] + ': ' + detail });
+    const pipes = [
+      ['build-deploy-code-api', 'Pipeline.dc.html', [cell('ok', '#51938 · r-4e1c9 live 10:36'), cell('bad', '#51938 · r-0f3a2 live 10:41, 500s since'), cell('none', 'the Lead is holding the promotion')]],
+      ['build-deploy-code-bff', 'Pipeline.dc.html', [cell('ok', '#51904 · deployed 08:05'), cell('ok', '#51904 · r-5d2c8 live 08:20'), cell('wait', 'approve-promotion asked at 08:21')]],
+      ['build-deploy-code-fe', 'Pipeline.dc.html', [cell('ok', 'r-4e1c9'), cell('ok', 'r-9b210'), cell('ok', 'r-77ad1')]],
+      ['deploy-app-configuration', 'Config.dc.html', [cell('ok', 'applied'), cell('warn', '#51941 emptied Certificates:Issuer at 10:37'), cell('ok', 'applied')]],
+      ['deploy-integration', 'Pipeline.dc.html', [cell('ok', 'applied'), cell('bad', '#51918 failed 09:58 · no role on Key Vault'), cell('none', 'not run')]],
+      ['service-bus-dead-letters', 'ServiceBus.dc.html', [cell('none', 'nothing to replay'), cell('warn', '2 dead letters · replay after the fix'), cell('none', 'nothing to replay')]]
+    ].map(([name, href, cells]) => ({ name, href, cells }));
+
+    const A = { firing: ['Firing', 'var(--danger)', '600'], quiet: ['Quiet', 'var(--fg-muted)', '400'], off: ['Off', 'var(--fg-muted)', '400'] };
+    const ENVW = ['dev', 'nonprod', 'prod'];
+    const alerts = [
+      ['HTTP 5xx', ['quiet', 'firing', 'quiet'], 'since 10:44 on api and bff'],
+      ['App errors', ['quiet', 'firing', 'quiet'], 'since 10:44'],
+      ['Event failures', ['quiet', 'firing', 'quiet'], 'since 10:49'],
+      ['App silent', ['quiet', 'quiet', 'quiet'], ''],
+      ['Event pipeline silent', ['off', 'off', 'quiet'], ''],
+      ['Started without App Configuration', ['quiet', 'quiet', 'quiet'], ''],
+      ['Slow responses', ['quiet', 'quiet', 'quiet'], '']
+    ].map(([name, st, since]) => ({
+      name,
+      cells: st.map((x, i) => ({ word: A[x][0], fg: A[x][1], weight: A[x][2], firing: x === 'firing', mask: MK.bad, aria: name + ' in ' + ENVW[i] + ': ' + A[x][0] + (x === 'firing' && since ? ', ' + since : '') }))
+    }));
+
+    return {
+      envs, env, mode: before ? 'before' : 'live', t, marks, kpis, needs, pipes, alerts,
+      actPath: area(act), errPath: area(err), playX: (t * 10).toFixed(1),
+      nextLabel: nextStop == null ? 'No later activity: you are at now' : 'Later activity, at ' + clockAt(nextStop),
+      prevLabel: prevStop == null ? 'No earlier activity since 09:00' : 'Earlier activity, at ' + clockAt(prevStop),
+      nextBusy: () => this.setState({ env: 'nonprod', t: nextStop == null ? 100 : nextStop }),
+      prevBusy: () => this.setState({ env: 'nonprod', t: prevStop == null ? 0 : prevStop }),
+      headline: H[0], sub: H[1], subColor: H[2], law: E[env][6],
+      timeLabel: t >= 98 ? 'Now · 10:58' : hh + ':' + mm + (before ? ' · before r-0f3a2' : ''),
+      timeColor: before ? 'var(--success)' : 'var(--fg-strong)',
+      scrub: (ev) => this.setState({ t: Number(ev.target.value) }),
+      toDev: () => this.setState({ env: 'dev' }),
+      clock: fmt(T0 + tick * 2),
+      liveText: paused ? ' · paused' : ' · live',
+      liveDot: paused ? 'var(--fg-muted)' : 'var(--success)', pulse: paused ? 'none' : 'pulse 2s infinite',
+      pauseLabel: paused ? 'Resume' : 'Pause', pausedOn: paused ? 'true' : 'false',
+      togglePause: () => this.setState({ paused: !paused })
+    };
+  }
+}
+</script>
+</body>
+</html>

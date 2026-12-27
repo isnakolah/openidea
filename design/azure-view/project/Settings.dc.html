@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Azure settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#26282c;color-scheme:dark}
+.ide{--bg-island:#191a1c;--bg-elev:#212326;--bg-hover:#ffffff17;--bg-pressed:#ffffff29;--bg-selected:#2a4371;--border-content:#33353b;--border-strong:#40434a;--border-error:#80383e;--border-warning:#694820;--fg-strong:#dfe1e5;--fg:#d1d3d9;--fg-secondary:#9fa2a8;--fg-muted:#8c8f95;--accent:#3871e1;--link:#71a1fe;--danger:#f57e84;--warning:#d59637;--success:#6db083;--info:#548af7;--mono:"JetBrains Mono",ui-monospace,monospace;font-family:Inter,system-ui,sans-serif;font-size:13px;color:var(--fg)}
+:where(.ide) button{font:inherit;color:inherit;cursor:default}
+:where(.ide) a{color:var(--link);text-decoration:none}
+:where(.ide) a:hover{text-decoration:underline}
+.ide button:focus-visible,.ide a:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.ide svg{display:block;flex:none}
+.mk{flex:none;display:inline-block;width:12px;height:12px}
+.view{display:flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:0;border-radius:6px;background:none;color:var(--fg-secondary)}
+.view:hover{background:var(--bg-hover);text-decoration:none}
+.view[aria-current="page"]{color:var(--fg-strong);background:var(--bg-pressed)}
+.tab{display:flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:0;background:none;color:var(--fg-secondary)}
+.tab:hover{color:var(--fg-strong);text-decoration:none}
+.tab[aria-current="page"]{color:var(--fg-strong);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent)}
+.tab[aria-disabled="true"]{color:#6f737a}
+.badge{min-width:16px;height:16px;box-sizing:border-box;padding:0 4px;border-radius:4px;background:color-mix(in srgb,var(--info) 22%,transparent);color:var(--fg-strong);font-size:11px;line-height:16px;text-align:center;font-weight:400}
+.gbtn{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border:0;border-radius:4px;background:transparent;box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-strong);white-space:nowrap}
+.gbtn:hover{background:color-mix(in srgb,transparent 94%,#dfe1e5)}
+.switch{display:flex;align-items:center;gap:8px;height:28px;padding:0 6px;border:0;border-radius:6px;background:none;color:var(--fg)}
+.switch:hover{background:var(--bg-hover)}
+.jl{position:relative;display:inline;background:none;border:0;border-bottom:1px dotted #4d6fae;border-radius:0;padding:0;font:inherit;color:var(--link);text-align:left;cursor:pointer}
+.jl:hover{color:#8db4ff}
+.jl:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.pop{display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:5;width:230px;background:#26282c;border:1px solid var(--border-strong);border-radius:8px;padding:8px 10px;box-shadow:0 8px 24px rgba(0,0,0,.45);font-family:Inter,system-ui,sans-serif;font-size:12px;font-weight:400;color:var(--fg);line-height:1.45;white-space:normal;text-align:left;pointer-events:none}
+.pop b{display:block;color:var(--fg-strong);font-weight:600;margin-bottom:2px}
+.pop.up{top:auto;bottom:calc(100% + 6px)}
+.pop.r{left:auto;right:0}
+.jl:hover .pop,.jl:focus-visible .pop{display:block}
+.mono{font-family:var(--mono)}
+.muted{color:var(--fg-muted)}
+.sec{color:var(--fg-secondary)}
+.seg{display:inline-flex;gap:2px;padding:2px;border-radius:6px;box-shadow:inset 0 0 0 1px var(--border-strong)}
+.segb{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 9px;border:0;border-radius:4px;background:none;color:var(--fg-secondary);font-size:12px;white-space:nowrap}
+.segb:hover{background:var(--bg-hover)}
+.segb[aria-pressed="true"],.segb[aria-checked="true"]{background:var(--bg-pressed);color:var(--fg-strong);font-weight:500}
+.card{display:flex;flex-direction:column;min-width:0;border:1px solid var(--border-content);border-radius:10px;background:var(--bg-elev);overflow:hidden}
+.cardHead{display:flex;align-items:center;gap:8px;height:38px;box-sizing:border-box;padding:0 14px;border-bottom:1px solid var(--border-content)}
+.cardHead h2{margin:0;font-size:13px;font-weight:600;color:var(--fg-strong);white-space:nowrap}
+.tk{font-family:var(--mono);font-size:11px;color:#c77dbb}
+.fields{display:flex;flex-direction:column;padding:4px 0}
+.field{display:grid;grid-template-columns:128px minmax(0,1fr);gap:4px 12px;align-items:start;padding:7px 14px}
+.field>.fl{display:flex;flex-direction:column;gap:1px;padding-top:3px;font-size:12px;color:var(--fg)}
+.field>.fl .tk{font-size:10.5px}
+.fc{display:flex;flex-direction:column;gap:5px;min-width:0;font-size:12px}
+.help{font-size:11px;color:var(--fg-muted);line-height:1.4}
+.inp{box-sizing:border-box;height:24px;padding:0 8px;border:0;border-radius:4px;background:var(--bg-island);box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-strong);font:inherit;font-size:12px;min-width:0}
+.inp:focus-visible{outline:2px solid var(--accent);outline-offset:-1px}
+.cb{display:flex;align-items:center;gap:8px;min-height:22px;padding:0;border:0;background:none;color:var(--fg);font-size:12px;text-align:left}
+.box{flex:none;width:14px;height:14px;box-sizing:border-box;border-radius:3px;box-shadow:inset 0 0 0 1px #5a5d63;display:inline-flex;align-items:center;justify-content:center}
+.cb[aria-checked="true"] .box{background:var(--accent);box-shadow:none}
+.cb[aria-checked="false"] .box svg{visibility:hidden}
+.cb[aria-disabled="true"]{color:var(--fg-secondary)}
+.cb[aria-disabled="true"] .box{opacity:.55}
+.sw{display:inline-flex;align-items:center;gap:8px;height:22px;padding:0;border:0;background:none;color:var(--fg);font-size:12px}
+.track{width:26px;height:14px;border-radius:7px;position:relative;flex:none}
+.knob{position:absolute;top:2px;width:10px;height:10px;border-radius:50%;background:#dfe1e5}
+.rgrow{display:grid;grid-template-columns:62px minmax(0,1fr) 86px;gap:8px;align-items:center;height:26px;font-size:12px}
+.lrow{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:8px;align-items:start;padding:7px 14px;border-top:1px solid var(--border-content);font-size:12px}
+.lrow:first-child{border-top:0}
+.lock{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 7px;border-radius:4px;background:#ffffff0d;color:var(--fg-secondary);font-size:11px;white-space:nowrap}
+.code{margin:0;padding:8px 0;background:var(--bg-island);font-family:var(--mono);font-size:12px;line-height:19px;color:#bcbec4;overflow:hidden}
+.cl{display:grid;grid-template-columns:30px 3px minmax(0,1fr);white-space:pre}
+.cl i{font-style:normal;text-align:right;padding-right:8px;color:#4b5059;font-size:11px}
+.pbtn{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border:0;border-radius:4px;background:var(--accent);color:#fff;font-weight:500;white-space:nowrap}
+.pbtn:hover{background:#4a80ea}
+.step{display:flex;align-items:center;justify-content:center;flex:none;width:18px;height:18px;border-radius:50%;font-size:11px;font-weight:600}
+</style>
+</helmet>
+<div class="ide" style="box-sizing: border-box; min-height: 1140px; padding: 6px; display: flex; flex-direction: column; background: #26282c">
+<div style="flex: 1; display: flex; flex-direction: column; background: var(--bg-island); border-radius: 10px; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 2px; height: 40px; padding: 0 8px; border-bottom: 1px solid var(--border-content); flex: none">
+<nav aria-label="Views" style="display: flex; gap: 2px">
+<a class="view" href="Main.dc.html">Board</a>
+<button class="view">Standup</button>
+<button class="view">Design</button>
+<button class="view">Browser</button>
+<button class="view">Factory</button>
+<a class="view" aria-current="page" href="Azure.dc.html">Azure<i role="img" aria-label="Nonprod: 1 failing" style="width: 6px; height: 6px; border-radius: 50%; background: var(--warning)"></i></a>
+</nav>
+<div style="flex: 1"></div>
+<span style="font-size: 12px; color: var(--fg-muted); padding-right: 6px">3 subscriptions · signed in with az CLI</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px; padding: 0 16px 16px; flex: 1">
+
+<div style="display: flex; align-items: center; gap: 2px; border-bottom: 1px solid var(--border-content); margin: 0 -16px; padding: 0 12px">
+<nav aria-label="Azure views" style="display: flex; gap: 2px">
+<a class="tab" href="Azure.dc.html">System</a>
+<a class="tab" href="Environments.dc.html">Environments</a>
+<a class="tab" href="Pipeline.dc.html">Pipelines <span class="badge" title="2 runs wait for you">2</span></a>
+<a class="tab" href="Alerts.dc.html">Alerts <span class="badge" title="4 alerts firing in nonprod">4</span></a>
+<a class="tab" href="Access.dc.html">Access</a>
+<a class="tab" href="Cost.dc.html">Cost</a>
+</nav>
+<div style="flex: 1"></div>
+<a class="tab" aria-current="page" href="Settings.dc.html" aria-label="Azure settings" title="Azure settings" style="padding: 0 6px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path fill-rule="evenodd" clip-rule="evenodd" d="M3.22655 4.36961C2.92233 4.76924 2.66735 5.20781 2.47037 5.67626L3.30992 7.0943C3.6406 7.65283 3.6406 8.34718 3.30992 8.9057L2.47037 10.3237C2.66736 10.7922 2.92233 11.2308 3.22656 11.6304L4.87261 11.6124C5.52165 11.6053 6.12297 11.9524 6.44133 12.5181L7.24899 13.953C7.49593 13.984 7.74792 14 8.00408 14C8.2602 14 8.51214 13.984 8.75904 13.9531L9.56671 12.5181C9.88507 11.9524 10.4864 11.6053 11.1354 11.6124L12.7816 11.6304C13.0858 11.2308 13.3408 10.7923 13.5377 10.3239L12.6981 8.9057C12.3674 8.34718 12.3674 7.65283 12.6981 7.0943L13.5377 5.67613C13.3408 5.20773 13.0858 4.76921 12.7816 4.36961L11.1354 4.38764C10.4864 4.39475 9.88507 4.04758 9.56671 3.48194L8.75904 2.04693C8.51214 2.01599 8.2602 2 8.00408 2C7.74792 2 7.49594 2.016 7.24899 2.04695L6.44133 3.48194C6.12297 4.04758 5.52165 4.39475 4.87261 4.38764L3.22655 4.36961ZM10.655 8.00001C10.655 9.46412 9.46811 10.651 8.004 10.651C6.5399 10.651 5.353 9.46412 5.353 8.00001C5.353 6.53591 6.5399 5.34902 8.004 5.34902C9.46811 5.34902 10.655 6.53591 10.655 8.00001ZM4.88356 3.3877C5.16752 3.39081 5.4306 3.23892 5.56988 2.99146L6.43817 1.44875C6.54914 1.25159 6.7401 1.1101 6.96387 1.07676C7.30327 1.0262 7.65062 1 8.00408 1C8.3575 1 8.7048 1.02619 9.04414 1.07674C9.26792 1.11007 9.45889 1.25157 9.56986 1.44873L10.4382 2.99146C10.5774 3.23892 10.8405 3.39081 11.1245 3.3877L12.8938 3.36832C13.1196 3.36585 13.3372 3.46012 13.4781 3.63661C13.9099 4.17766 14.2632 4.78416 14.5207 5.43884C14.6034 5.6491 14.5763 5.88489 14.4612 6.07931L13.5586 7.60376C13.4139 7.84811 13.4139 8.15189 13.5586 8.39625L14.4612 9.92069C14.5763 10.1151 14.6034 10.3509 14.5207 10.5612C14.2632 11.2158 13.9099 11.8223 13.4781 12.3634C13.3372 12.5399 13.1196 12.6342 12.8938 12.6317L11.1245 12.6123C10.8405 12.6092 10.5774 12.7611 10.4382 13.0085L9.56986 14.5513C9.45889 14.7484 9.26792 14.8899 9.04414 14.9233C8.7048 14.9738 8.3575 15 8.00408 15C7.65062 15 7.30327 14.9738 6.96387 14.9232C6.7401 14.8899 6.54914 14.7484 6.43817 14.5512L5.56988 13.0085C5.4306 12.7611 5.16752 12.6092 4.88356 12.6123L3.1144 12.6317C2.8886 12.6342 2.67096 12.5399 2.5301 12.3634C2.09822 11.8223 1.74489 11.2158 1.48738 10.561C1.40469 10.3508 1.43184 10.115 1.54695 9.92057L2.44942 8.39625C2.5941 8.15189 2.5941 7.84811 2.44942 7.60376L1.54695 6.07944C1.43184 5.88502 1.40469 5.64924 1.48738 5.43898C1.74489 4.78425 2.09822 4.1777 2.53009 3.63661C2.67096 3.46012 2.8886 3.36585 3.1144 3.36832L4.88356 3.3877ZM9.655 8.00001C9.655 8.91183 8.91582 9.65101 8.004 9.65101C7.09218 9.65101 6.353 8.91183 6.353 8.00001C6.353 7.08819 7.09218 6.34902 8.004 6.34902C8.91582 6.34902 9.655 7.08819 9.655 8.00001Z" fill="#CED0D6"/>
+</svg></a>
+</div>
+
+<div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+<h1 style="margin: 0; font-size: 15px; font-weight: 600; color: var(--fg-strong)">Azure settings</h1>
+<span style="font-size: 12px; color: var(--fg-secondary)">This page is the <button class="jl" type="button" style="font-family: var(--mono); font-size: 12px">workflow.toml [azure]<span class="pop"><b>Opens in the editor</b>workflow.toml at the [azure] section. Edits there show here, and the other way round.</span></button> section of this project. The Workflow loader checks it and refuses keys it does not know.</span>
+<div style="flex: 1"></div>
+<div role="group" aria-label="Show the page as" class="seg">
+<sc-for list="{{modes}}" as="m" hint-placeholder-count="2"><button type="button" class="segb" aria-pressed="{{m.on}}" onClick="{{m.pick}}">{{m.label}}</button></sc-for>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 436px; gap: 14px; align-items: start">
+
+<div style="display: flex; flex-direction: column; gap: 14px; min-width: 0">
+<sc-if value="{{connected}}" hint-placeholder-val="{{ true }}">
+<section class="card" aria-label="Connection">
+<div class="cardHead"><h2>Connection</h2><span class="tk">subscriptions</span><div style="flex: 1"></div><span style="display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--fg-secondary)"><span class="mk" role="img" aria-label="Healthy" style="background: #6db083; -webkit-mask: {{mk.ok}}; mask: {{mk.ok}}"></span>Connected</span></div>
+<div class="fields">
+<div class="field"><span class="fl">Signed in</span><span class="fc"><span style="color: var(--fg-strong)">‹you› with the az CLI · tenant ‹tenant name›</span><span class="help">The IDE asks the az CLI for tokens and never stores them. They renew by themselves.</span><span style="display: flex; gap: 6px"><button type="button" class="gbtn">Sign in again</button><button type="button" class="gbtn">Use another account…</button></span></span></div>
+<div class="field"><span class="fl">Subscriptions<span class="muted" style="font-size: 11px">3 of 5 found</span></span><span class="fc">
+<sc-for list="{{subs}}" as="b" hint-placeholder-count="5"><button type="button" class="cb" role="checkbox" aria-checked="{{b.on}}" onClick="{{b.pick}}"><span class="box"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true"><path d="M2 5.25L4.1 7.25L8 2.75" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></span><span class="mono" style="color: {{b.fg}}">{{b.name}}</span><span class="muted">{{b.note}}</span></button></sc-for>
+</span></div>
+<div class="field" style="background: #44321d55; border-top: 1px solid var(--border-warning); border-bottom: 1px solid var(--border-warning)"><span class="fl" style="flex-direction: row; align-items: center; gap: 6px"><span class="mk" role="img" aria-label="To watch" style="background: #d59637; -webkit-mask: {{mk.warn}}; mask: {{mk.warn}}"></span>Postgres sign-in</span><span class="fc"><span style="color: var(--fg-strong)">certdb only takes Entra sign-in. The <button class="jl" type="button">Database tool window<span class="pop"><b>Opens the Database tool window</b>Its connections sign in with a user and password today</span></button> signs in with a user and password only.</span><span class="help">Until it gets Entra token sign-in, the Postgres page shows metrics and slow queries from Azure, but cannot open certdb itself.</span></span></div>
+</div>
+</section>
+
+<section class="card" aria-label="Systems and environments">
+<div class="cardHead"><h2>Systems and environments</h2><span class="tk">find_by · environments</span></div>
+<div class="fields">
+<div class="field"><span class="fl">Find resources by</span><span class="fc"><span role="radiogroup" aria-label="Find resources by" class="seg" style="align-self: flex-start"><sc-for list="{{findBy}}" as="f" hint-placeholder-count="2"><button type="button" class="segb" role="radio" aria-checked="{{f.on}}" onClick="{{f.pick}}">{{f.label}}</button></sc-for></span><span class="help">{{findHelp}}</span></span></div>
+<div class="field"><span class="fl">Orders<span class="muted" style="font-size: 11px">in promotion order</span></span><span class="fc">
+<sc-for list="{{rgs}}" as="r" hint-placeholder-count="3"><span class="rgrow"><span style="display: inline-flex; align-items: center; gap: 5px; color: var(--fg-strong)"><span class="mk" role="img" aria-label="Healthy" style="width: 10px; height: 10px; background: #6db083; -webkit-mask: {{r.mask}}; mask: {{r.mask}}"></span>{{r.env}}</span><input class="inp mono" aria-label="{{r.aria}}" value="{{r.value}}"><span class="muted" style="font-size: 11px; text-align: right">{{r.found}}</span></span></sc-for>
+<span class="help">Shared and read only: landing-zone-tls-data, the landing zone’s Key Vault for TLS.</span>
+</span></div>
+</div>
+</section>
+
+<section class="card" aria-label="Azure DevOps">
+<div class="cardHead"><h2>Azure DevOps</h2><span class="tk">devops</span></div>
+<div class="fields">
+<div class="field"><label class="fl" for="ado-org">Organization</label><span class="fc"><input id="ado-org" class="inp mono" value="‹org›"></span></div>
+<div class="field"><label class="fl" for="ado-project">Project</label><span class="fc"><input id="ado-project" class="inp mono" value="IntegrationOrders"><span class="help">17 pipelines found. Signs in with the same az login.</span></span></div>
+<div class="field"><span class="fl">Gates you approve here</span><span class="fc">
+<sc-for list="{{gates}}" as="g" hint-placeholder-count="3"><button type="button" class="cb" role="checkbox" aria-checked="{{g.on}}" onClick="{{g.pick}}"><span class="box"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true"><path d="M2 5.25L4.1 7.25L8 2.75" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></span><span class="mono">{{g.name}}</span><span class="muted">{{g.note}}</span></button></sc-for>
+</span></div>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{firstRun}}" hint-placeholder-val="{{ false }}">
+<section class="card" aria-label="Set up Azure for this project">
+<div class="cardHead"><h2>Set up Azure for this project</h2><div style="flex: 1"></div><span class="muted" style="font-size: 12px">workflow.toml has no [azure] section yet</span></div>
+<div style="display: flex; flex-direction: column">
+<div class="lrow" style="grid-template-columns: 18px minmax(0, 1fr)"><span class="step" style="background: #203b2a; color: #8fcca3">1</span><span style="display: flex; flex-direction: column; gap: 4px"><b style="font-weight: 600; color: var(--fg-strong)">Sign in with az</b><span class="sec">Runs <code class="mono" style="color: #bcbec4">az login</code> in the IDE’s terminal. Done: ‹you› · tenant ‹tenant name›.</span></span></div>
+<div class="lrow" style="grid-template-columns: 18px minmax(0, 1fr)"><span class="step" style="background: var(--accent); color: #fff">2</span><span style="display: flex; flex-direction: column; gap: 4px"><b style="font-weight: 600; color: var(--fg-strong)">Pick subscriptions</b><span class="sec">5 found for ‹you›. Pick the ones this project runs in.</span>
+<sc-for list="{{subs}}" as="b" hint-placeholder-count="5"><button type="button" class="cb" role="checkbox" aria-checked="{{b.on}}" onClick="{{b.pick}}"><span class="box"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true"><path d="M2 5.25L4.1 7.25L8 2.75" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></span><span class="mono" style="color: {{b.fg}}">{{b.name}}</span><span class="muted">{{b.note}}</span></button></sc-for>
+</span></div>
+<div class="lrow" style="grid-template-columns: 18px minmax(0, 1fr)"><span class="step" style="background: #ffffff14; color: var(--fg-secondary)">3</span><span style="display: flex; flex-direction: column; gap: 6px"><b style="font-weight: 600; color: var(--fg-strong)">Find the resources</b>
+<span role="radiogroup" aria-label="Find resources by" class="seg" style="align-self: flex-start"><sc-for list="{{findBy}}" as="f" hint-placeholder-count="2"><button type="button" class="segb" role="radio" aria-checked="{{f.on}}" onClick="{{f.pick}}">{{f.label}}</button></sc-for></span>
+<span class="sec">{{findHelp}}</span>
+<span style="display: flex; flex-direction: column; gap: 2px; padding: 7px 9px; border-radius: 6px; background: var(--bg-island)">
+<sc-for list="{{found}}" as="x" hint-placeholder-count="3"><span style="display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; gap: 8px; font-size: 12px"><span style="color: var(--fg-strong)">{{x.env}}</span><span class="mono sec" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{x.rg}}</span><span class="muted">{{x.n}}</span></span></sc-for>
+</span>
+<span class="help">9 Container Apps, 3 Postgres servers, 3 Service Bus namespaces, 3 App Configuration stores, 3 Key Vaults, 2 registries and their monitoring.</span>
+</span></div>
+<div style="display: flex; align-items: center; gap: 8px; padding: 10px 14px 12px; border-top: 1px solid var(--border-content)"><button type="button" class="pbtn">Write [azure] to workflow.toml</button><span class="help">Shows the change in the editor first. You can change the rest later.</span></div>
+</div>
+</section>
+</sc-if>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 14px; min-width: 0">
+<section class="card" aria-label="PIM">
+<div class="cardHead"><h2>PIM</h2><span class="tk">pim</span><div style="flex: 1"></div><a href="Access.dc.html" style="font-size: 12px">6 eligible roles in Access</a></div>
+<div class="fields">
+<div class="field"><span class="fl">Activate for<span class="tk">default_duration</span></span><span class="fc"><span role="radiogroup" aria-label="Default duration" class="seg" style="align-self: flex-start"><sc-for list="{{durs}}" as="u" hint-placeholder-count="4"><button type="button" class="segb" role="radio" aria-checked="{{u.on}}" onClick="{{u.pick}}">{{u.label}}</button></sc-for></span><span class="help">Each role still has its own limit. Contributor on nonprod allows up to 8 h.</span></span></div>
+<div class="field"><label class="fl" for="pim-reason">Reason<span class="tk">reason</span></label><span class="fc"><input id="pim-reason" class="inp mono" value="{ticket} · {action}"><span class="help">From the task you are on: <span class="mono" style="color: var(--fg)">ORD-812 · Restore Certificates:Issuer</span></span></span></div>
+<div class="field"><span class="fl">Before a role ends</span><span class="fc"><button type="button" class="sw" role="switch" aria-checked="{{remindOn}}" onClick="{{toggleRemind}}"><span class="track" aria-hidden="true" style="background: {{remindTrack}}"><span class="knob" style="left: {{remindKnob}}"></span></span>Remind me 10 min before, with Extend</button></span></div>
+</div>
+</section>
+
+<section class="card" aria-label="What the Lead may do">
+<div class="cardHead"><h2>What the Lead may do</h2><span class="tk">lead</span></div>
+<div style="display: flex; flex-direction: column">
+<sc-for list="{{lead}}" as="l" hint-placeholder-count="4">
+<div class="lrow">
+<span class="mk" role="img" aria-label="{{l.word}}" style="margin-top: 2px; background: {{l.color}}; -webkit-mask: {{l.mask}}; mask: {{l.mask}}"></span>
+<span style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="color: var(--fg-strong); font-weight: 500">{{l.what}}</span><span class="help" style="font-size: 12px; color: var(--fg-secondary)">{{l.detail}}</span></span>
+<span class="lock" title="{{l.why}}"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true"><rect x="2.5" y="5.25" width="7" height="5" rx="1" stroke="#9fa2a8" stroke-width="1.3"></rect><path d="M4 5.25V3.75a2 2 0 0 1 4 0v1.5" stroke="#9fa2a8" stroke-width="1.3"></path></svg>{{l.rule}}</span>
+</div>
+</sc-for>
+</div>
+</section>
+
+<section class="card" aria-label="Notifications">
+<div class="cardHead"><h2>Notifications</h2><span class="tk">notify</span></div>
+<div class="fields">
+<div class="field"><span class="fl">Tell me about</span><span class="fc"><span style="display: flex; flex-wrap: wrap; gap: 4px 14px"><sc-for list="{{levels}}" as="v" hint-placeholder-count="3"><button type="button" class="cb" role="checkbox" aria-checked="{{v.on}}" onClick="{{v.pick}}"><span class="box"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true"><path d="M2 5.25L4.1 7.25L8 2.75" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></span><span class="mk" aria-hidden="true" style="background: {{v.color}}; -webkit-mask: {{v.mask}}; mask: {{v.mask}}"></span>{{v.word}}</button></sc-for></span><span class="help">On the board, in the Azure pill and as IDE notifications. Nothing goes to the system tray.</span></span></div>
+<div class="field"><span class="fl">From</span><span class="fc"><span style="display: flex; gap: 14px"><sc-for list="{{nenvs}}" as="v" hint-placeholder-count="3"><button type="button" class="cb" role="checkbox" aria-checked="{{v.on}}" onClick="{{v.pick}}"><span class="box"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true"><path d="M2 5.25L4.1 7.25L8 2.75" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></span>{{v.name}}</button></sc-for></span></span></div>
+<div class="field"><span class="fl">Quiet hours<span class="tk">quiet_hours</span></span><span class="fc"><span style="display: flex; align-items: center; gap: 6px"><button type="button" class="sw" role="switch" aria-checked="{{quietOn}}" onClick="{{toggleQuiet}}" aria-label="Quiet hours"><span class="track" aria-hidden="true" style="background: {{quietTrack}}"><span class="knob" style="left: {{quietKnob}}"></span></span></button><input class="inp mono" aria-label="Quiet from" value="19:00" style="width: 58px"><span class="muted">to</span><input class="inp mono" aria-label="Quiet until" value="08:00" style="width: 58px"></span><span class="help">Prod alerts that fail still come through.</span></span></div>
+</div>
+</section>
+
+
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 14px; min-width: 0">
+<section class="card" aria-label="workflow.toml [azure]">
+<div class="cardHead" style="gap: 6px"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 1.75h5.5L13 5.25v9H4z" stroke="#9fa2a8" stroke-width="1.2" stroke-linejoin="round"></path><path d="M9.25 1.75v3.75H13" stroke="#9fa2a8" stroke-width="1.2" stroke-linejoin="round"></path></svg><button class="jl" type="button" style="font-family: var(--mono); font-size: 12px">workflow.toml<span class="pop"><b>Opens in the editor</b>At the [azure] section, line 41</span></button><span class="mono muted" style="font-size: 12px">[azure]</span><div style="flex: 1"></div><span style="display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--fg-secondary)"><span class="mk" role="img" aria-label="{{val.word}}" style="background: {{val.color}}; -webkit-mask: {{val.mask}}; mask: {{val.mask}}"></span>{{val.text}}</span></div>
+<div class="code" role="img" aria-label="The [azure] section of workflow.toml, as this page writes it">
+<sc-for list="{{toml}}" as="l" hint-placeholder-count="30"><div class="cl" style="background: {{l.bg}}"><i>{{l.n}}</i><span style="background: {{l.bar}}"></span><span style="padding-left: 8px"><sc-for list="{{l.toks}}" as="t" hint-placeholder-count="4"><span style="color: {{t.c}}">{{t.t}}</span></sc-for></span></div></sc-for>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px; padding: 9px 14px 11px; border-top: 1px solid var(--border-content); font-size: 12px; color: var(--fg-secondary)">
+<span>{{saved}}</span>
+<span class="help">A key the loader does not know stops the project from loading its workflow, with the line and the key named in the Problems tool window.</span>
+</div>
+</section>
+<section class="card" aria-label="Live and refresh">
+<div class="cardHead"><h2>Live and refresh</h2><span class="tk">live</span></div>
+<div class="fields">
+<div class="field"><span class="fl">While a page is open<span class="tk">interval</span></span><span class="fc"><span role="radiogroup" aria-label="Live update rate" class="seg" style="align-self: flex-start"><sc-for list="{{rates}}" as="u" hint-placeholder-count="3"><button type="button" class="segb" role="radio" aria-checked="{{u.on}}" onClick="{{u.pick}}">{{u.label}}</button></sc-for></span></span></div>
+<div class="field"><span class="fl">In the background<span class="tk">background</span></span><span class="fc"><span role="radiogroup" aria-label="Background refresh" class="seg" style="align-self: flex-start"><sc-for list="{{bgs}}" as="u" hint-placeholder-count="3"><button type="button" class="segb" role="radio" aria-checked="{{u.on}}" onClick="{{u.pick}}">{{u.label}}</button></sc-for></span><span class="help">Keeps the cards’ Azure chips and the pill up to date.</span></span></div>
+<div class="field"><span class="fl">Local parity with<span class="tk">local_parity</span></span><span class="fc"><span role="radiogroup" aria-label="Environment Local parity compares with" class="seg" style="align-self: flex-start"><sc-for list="{{parity}}" as="u" hint-placeholder-count="3"><button type="button" class="segb" role="radio" aria-checked="{{u.on}}" onClick="{{u.pick}}">{{u.label}}</button></sc-for></span><span class="help">Your machine is compared with this one on <a href="Local.dc.html">Local parity</a>.</span></span></div>
+</div>
+</section>
+</div>
+
+</div>
+
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1140}}'>
+class Component extends DCLogic {
+  renderVals() {
+    // The IDE's own status marks (src/ui/openidea/status): done, failed, needs you, stuck, progress, to do.
+    const MKS = (i) => "url('data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12" fill="none">' + i + '</svg>') + "') center / contain no-repeat";
+    const MK = {
+      ok: MKS('<path fill-rule="evenodd" d="M6 1A5 5 0 1 1 6 11A5 5 0 0 1 6 1ZM3.041 6.745L5.314 9.018L9.057 4.859L7.943 3.855L5.257 6.839L4.102 5.684Z" fill="#000"/>'),
+      bad: MKS('<path d="M3.25 3.25L8.75 8.75M8.75 3.25L3.25 8.75" stroke="#000" stroke-width="2" stroke-linecap="round"/>'),
+      wait: MKS('<path d="M2 8.25L3.25 6.5V4.5A2.75 2.75 0 0 1 8.75 4.5V6.5L10 8.25Z" fill="#000" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/><path d="M4.5 10H7.5A1.5 1.5 0 0 1 4.5 10Z" fill="#000"/>'),
+      warn: MKS('<path fill-rule="evenodd" d="M6 2L10.25 10.25L1.75 10.25ZM5.25 5h1.5v2h-1.5zM5.25 8h1.5v1.5h-1.5z" fill="#000"/><path d="M6 2L10.25 10.25L1.75 10.25Z" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/>'),
+      run: MKS('<circle cx="6" cy="6" r="4.25" stroke="#000" stroke-width="1.5"/><path d="M6 1.75A4.25 4.25 0 0 1 6 10.25Z" fill="#000"/>'),
+      none: MKS('<circle cx="6" cy="6" r="4.25" stroke="#000" stroke-width="1.5"/>')
+    };
+    const MKC = { ok: '#6db083', bad: '#f57e84', wait: '#d59637', warn: '#d59637', run: '#548af7', none: '#8c8f95' };
+    const WORD = { ok: 'Healthy', bad: 'Failing', wait: 'Waits for you', warn: 'To watch', run: 'Deploying', none: 'Not yet' };
+    const mark = (st) => ({ mask: MK[st], color: MKC[st], word: WORD[st] });
+
+    const s = this.state || {};
+    const first = s.mode === 'first';
+    const set = (k, v) => () => this.setState({ [k]: v });
+    const flip = (k, dflt) => () => this.setState({ [k]: !((this.state || {})[k] === undefined ? dflt : (this.state || {})[k]) });
+    const get = (k, dflt) => (s[k] === undefined ? dflt : s[k]);
+
+    const modes = [['connected', 'Connected'], ['first', 'First run']].map(([id, label]) => ({ label, on: (first ? 'first' : 'connected') === id ? 'true' : 'false', pick: set('mode', id) }));
+
+    const SUBS = [
+      ['dev', '‹dev subscription›', 'dev', true],
+      ['np', '‹nonprod subscription›', 'nonprod', true],
+      ['p', '‹prod subscription›', 'prod', true],
+      ['lz', '‹landing zone connectivity›', 'not this project', false],
+      ['sbx', '‹sandbox›', 'yours', false]
+    ];
+    const subOn = (id, d) => get('sub_' + id, d);
+    const subs = SUBS.map(([id, name, note, d]) => ({ name, note, on: subOn(id, d) ? 'true' : 'false', fg: subOn(id, d) ? '#dfe1e5' : '#9fa2a8', pick: flip('sub_' + id, d) }));
+    const pickedSubs = SUBS.filter(([id, , , d]) => subOn(id, d)).map(([, name]) => name);
+
+    const find = get('find', 'rg');
+    const findBy = [['rg', 'Resource groups'], ['tags', 'Tags']].map(([id, label]) => ({ label, on: find === id ? 'true' : 'false', pick: set('find', id) }));
+    const findHelp = find === 'rg'
+      ? 'One resource group per environment. New resources in them show up by themselves.'
+      : 'Every resource tagged system = orders, with env = dev, nonprod or prod. Works across resource groups.';
+    const ENVS = ['dev', 'nonprod', 'prod'];
+    const rgs = ENVS.map((e) => ({ env: e, aria: 'Resource group for ' + e, value: find === 'rg' ? 'rg-orders-containers-' + e + '-eus-001' : 'env = ' + e, found: '14 resources', mask: MK.ok }));
+    const found = ENVS.map((e) => ({ env: e, rg: find === 'rg' ? 'rg-orders-containers-' + e + '-eus-001' : 'system = orders, env = ' + e, n: '14 resources' }));
+
+    const GATES = [['approve-promotion', 'to prod', true], ['review-db-change', 'migrations', true], ['check-prod-release', 'the release check', false]];
+    const gates = GATES.map(([name, note, d]) => ({ name, note, on: get('gate_' + name, d) ? 'true' : 'false', pick: flip('gate_' + name, d) }));
+    const pickedGates = GATES.filter(([name, , d]) => get('gate_' + name, d)).map(([name]) => name);
+
+    const dur = get('dur', '2h');
+    const durs = ['1h', '2h', '4h', '8h'].map((d) => ({ label: d.replace('h', ' h'), on: dur === d ? 'true' : 'false', pick: set('dur', d) }));
+    const remind = get('remind', true);
+
+    const lead = [
+      ['ok', 'Reads live data by itself', 'Metrics, logs, traces, alerts, runs, and config that is not secret.', 'Allowed', 'Read only, so nothing changes'],
+      ['wait', 'Changes ask you first', 'Gates, config keys, traffic and rollbacks, dead letters, alert silences. You see the exact az or Azure DevOps command, and it runs as you.', 'Always asks', 'Changes never run without you'],
+      ['wait', 'PIM asks you too', 'It may ask you to activate a role, with the ticket key as the reason. It never activates one itself.', 'Always asks', 'Roles are yours'],
+      ['bad', 'Never reads secrets', 'Key Vault values, connection strings and tokens: never read, shown, copied or sent to an agent.', 'Never', 'Fixed by the IDE; no setting changes it']
+    ].map(([st, what, detail, rule, why]) => ({ ...mark(st), word: rule, what, detail, rule, why }));
+
+    const LV = [['bad', true], ['wait', true], ['warn', false]];
+    const levels = LV.map(([st, d]) => ({ ...mark(st), on: get('lv_' + st, d) ? 'true' : 'false', pick: flip('lv_' + st, d) }));
+    const pickedLevels = LV.filter(([st, d]) => get('lv_' + st, d)).map(([st]) => ({ bad: 'failing', wait: 'waits', warn: 'to_watch' })[st]);
+    const NE = [['dev', false], ['nonprod', true], ['prod', true]];
+    const nenvs = NE.map(([e, d]) => ({ name: e[0].toUpperCase() + e.slice(1), on: get('ne_' + e, d) ? 'true' : 'false', pick: flip('ne_' + e, d) }));
+    const pickedNe = NE.filter(([e, d]) => get('ne_' + e, d)).map(([e]) => e);
+    const quiet = get('quiet', true);
+
+    const rate = get('rate', '2s');
+    const rates = ['2s', '5s', '30s'].map((r) => ({ label: 'every ' + r.replace('s', ' s'), on: rate === r ? 'true' : 'false', pick: set('rate', r) }));
+    const bg = get('bg', '5m');
+    const bgs = [['1m', 'every 1 min'], ['5m', 'every 5 min'], ['off', 'off']].map(([id, label]) => ({ label, on: bg === id ? 'true' : 'false', pick: set('bg', id) }));
+    const par = get('par', 'nonprod');
+    const parity = ENVS.map((e) => ({ label: e[0].toUpperCase() + e.slice(1), on: par === e ? 'true' : 'false', pick: set('par', e) }));
+
+    const sw = (on) => ({ track: on ? '#3871e1' : '#4e5157', knob: on ? '14px' : '2px' });
+
+    // workflow.toml [azure], as this page writes it. Lines that differ from what is saved get a blue bar.
+    const KW = '#cf8e6d', KEY = '#c77dbb', STR = '#6aab73', NUM = '#2aacb8', CM = '#7a7e85', FG = '#bcbec4';
+    const q = (v) => '"' + v + '"';
+    const arr = (xs) => '[' + xs.map(q).join(', ') + ']';
+    const L = [];
+    const head = (t) => L.push({ k: t, toks: [[t, KW]] });
+    const kv = (k, v, c, dflt, comment) => L.push({ k, v, dflt, toks: [[k, KEY], [' = ', FG], [v, c]].concat(comment ? [['  # ' + comment, CM]] : []) });
+    const blank = () => L.push({ toks: [['', FG]] });
+    head('[azure]');
+    kv('subscriptions', arr(pickedSubs), STR, arr(['‹dev subscription›', '‹nonprod subscription›', '‹prod subscription›']));
+    kv('find_by', q(find === 'rg' ? 'resource_groups' : 'tags'), STR, q('resource_groups'));
+    kv('promotion', arr(ENVS), STR, arr(ENVS));
+    blank();
+    head('[azure.environments]');
+    ENVS.forEach((e) => kv(e, find === 'rg' ? q('rg-orders-containers-' + e + '-eus-001') : '{ system = "orders", env = "' + e + '" }', STR, q('rg-orders-containers-' + e + '-eus-001')));
+    blank();
+    head('[azure.devops]');
+    kv('organization', q('‹org›'), STR, q('‹org›'));
+    kv('project', q('IntegrationOrders'), STR, q('IntegrationOrders'));
+    kv('approve_in_ide', arr(pickedGates), STR, arr(['approve-promotion', 'review-db-change']));
+    blank();
+    head('[azure.pim]');
+    kv('default_duration', q(dur), STR, q('2h'));
+    kv('reason', q('{ticket} · {action}'), STR, q('{ticket} · {action}'));
+    kv('remind_before_end', remind ? q('10m') : 'false', remind ? STR : KW, q('10m'));
+    blank();
+    head('[azure.lead]');
+    kv('read', 'true', KW, 'true');
+    kv('changes', q('ask'), STR, q('ask'), 'the only value');
+    blank();
+    head('[azure.notify]');
+    kv('levels', arr(pickedLevels), STR, arr(['failing', 'waits']));
+    kv('environments', arr(pickedNe), STR, arr(['nonprod', 'prod']));
+    kv('quiet_hours', quiet ? q('19:00-08:00') : 'false', quiet ? STR : KW, q('19:00-08:00'));
+    blank();
+    head('[azure.live]');
+    kv('interval', q(rate), STR, q('2s'));
+    kv('background', q(bg), STR, q('5m'));
+    kv('local_parity', q(par), STR, q('nonprod'));
+    const changed = L.filter((l) => l.dflt !== undefined && l.v !== l.dflt).length;
+    const toml = L.map((l, i) => {
+      const isNew = first;
+      const diff = !first && l.dflt !== undefined && l.v !== l.dflt;
+      return {
+        n: String(41 + i),
+        toks: l.toks.map(([t, c]) => ({ t, c })),
+        bg: isNew ? '#203b2a40' : diff ? '#23355880' : 'transparent',
+        bar: isNew ? '#6db083' : diff ? '#548af7' : 'transparent'
+      };
+    });
+    const pickedNone = pickedSubs.length === 0;
+    const val = first
+      ? { ...mark('none'), word: 'New', text: 'New section, not written yet' }
+      : pickedNone
+        ? { ...mark('bad'), text: 'subscriptions is empty: the loader refuses it' }
+        : { ...mark('ok'), text: 'The loader accepts it' };
+    const saved = pickedNone && !first
+      ? 'Not saved: the loader needs at least one subscription.'
+      : first
+      ? 'Write [azure] to workflow.toml adds these ' + L.length + ' lines after [workflow]. Nothing is written until you do.'
+      : changed
+        ? 'Saved to workflow.toml just now · ' + changed + (changed === 1 ? ' line differs' : ' lines differ') + ' from the copy on main. It goes into your next commit.'
+        : 'Same as main @ 4e1c9d0. Every change here is saved to the file at once.';
+
+    const rs = sw(remind), qs = sw(quiet);
+    return {
+      modes, connected: !first, firstRun: first, mk: MK,
+      subs, findBy, findHelp, rgs, found, gates, durs,
+      remindOn: remind ? 'true' : 'false', remindTrack: rs.track, remindKnob: rs.knob, toggleRemind: flip('remind', true),
+      lead, levels, nenvs,
+      quietOn: quiet ? 'true' : 'false', quietTrack: qs.track, quietKnob: qs.knob, toggleQuiet: flip('quiet', true),
+      rates, bgs, parity, toml, val, saved
+    };
+  }
+}
+</script>
+</body>
+</html>

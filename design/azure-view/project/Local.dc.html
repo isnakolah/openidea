@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Your machine vs nonprod</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#26282c;color-scheme:dark}
+.ide{--bg-island:#191a1c;--bg-elev:#212326;--bg-hover:#ffffff17;--bg-pressed:#ffffff29;--bg-selected:#2a4371;--border-content:#33353b;--border-strong:#40434a;--border-error:#80383e;--border-warning:#694820;--fg-strong:#dfe1e5;--fg:#d1d3d9;--fg-secondary:#9fa2a8;--fg-muted:#8c8f95;--accent:#3871e1;--link:#71a1fe;--danger:#f57e84;--warning:#d59637;--success:#6db083;--info:#548af7;--mono:"JetBrains Mono",ui-monospace,monospace;font-family:Inter,system-ui,sans-serif;font-size:13px;color:var(--fg)}
+:where(.ide) button{font:inherit;color:inherit;cursor:default}
+:where(.ide) a{color:var(--link);text-decoration:none}
+:where(.ide) a:hover{text-decoration:underline}
+.ide button:focus-visible,.ide a:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.ide svg{display:block;flex:none}
+.mk{flex:none;display:inline-block;width:12px;height:12px}
+.view{display:flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:0;border-radius:6px;background:none;color:var(--fg-secondary)}
+.view:hover{background:var(--bg-hover);text-decoration:none}
+.view[aria-current="page"]{color:var(--fg-strong);background:var(--bg-pressed)}
+.tab{display:flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:0;background:none;color:var(--fg-secondary)}
+.tab:hover{color:var(--fg-strong);text-decoration:none}
+.tab[aria-current="page"]{color:var(--fg-strong);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent)}
+.tab[aria-disabled="true"]{color:#6f737a}
+.badge{min-width:16px;height:16px;box-sizing:border-box;padding:0 4px;border-radius:4px;background:color-mix(in srgb,var(--info) 22%,transparent);color:var(--fg-strong);font-size:11px;line-height:16px;text-align:center;font-weight:400}
+.gbtn{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border:0;border-radius:4px;background:transparent;box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-strong);white-space:nowrap}
+.gbtn:hover{background:color-mix(in srgb,transparent 94%,#dfe1e5)}
+.switch{display:flex;align-items:center;gap:8px;height:28px;padding:0 6px;border:0;border-radius:6px;background:none;color:var(--fg)}
+.switch:hover{background:var(--bg-hover)}
+.jl{position:relative;display:inline;background:none;border:0;border-bottom:1px dotted #4d6fae;border-radius:0;padding:0;font:inherit;color:var(--link);text-align:left}
+.jl:hover{text-decoration:none;border-bottom-style:solid}
+.pop{display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:5;width:230px;background:#26282c;border:1px solid var(--border-strong);border-radius:8px;padding:8px 10px;box-shadow:0 8px 24px rgba(0,0,0,.45);font-family:Inter,system-ui,sans-serif;font-size:12px;font-weight:400;letter-spacing:0;color:var(--fg);line-height:1.45;white-space:normal;text-align:left;pointer-events:none}
+.pop b{display:block;color:var(--fg-strong);font-weight:600;margin-bottom:2px}
+.pop.up{top:auto;bottom:calc(100% + 6px)}
+.jl:hover .pop,.jl:focus-visible .pop{display:block}
+
+.panel{display:flex;flex-direction:column;gap:8px;min-width:0;border:1px solid var(--border-content);border-radius:10px;background:var(--bg-elev);padding:12px 14px}
+.phead{display:flex;align-items:baseline;gap:8px;min-height:24px;flex-wrap:wrap}
+.phead h2{margin:0;font-size:13px;font-weight:600;color:var(--fg-strong)}
+.psub{font-size:12px;color:var(--fg-muted)}
+.mono{font-family:var(--mono);font-size:12px}
+.crumb{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--fg-secondary)}
+.crumb [aria-hidden]{color:var(--fg-muted)}
+.res{display:flex;flex-direction:column;gap:3px;min-width:0;padding:8px 10px;border:1px solid var(--border-content);border-radius:8px;background:var(--bg-island)}
+.res b{font-weight:600;color:var(--fg-strong)}
+.rtop{display:flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap;overflow:hidden}
+.rsub{font-size:11px;color:var(--fg-muted);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.src{display:flex;align-items:flex-start;gap:8px;font-size:12px;color:var(--fg)}
+.dhead{display:grid;grid-template-columns:150px minmax(0,1fr) minmax(0,1fr) 220px;gap:12px;padding:6px 10px;font-size:11px;font-weight:500;color:var(--fg-muted);border-bottom:1px solid var(--border-content)}
+.ditem{border-bottom:1px solid #2b2d30;font-size:12px}
+.ditem:last-child{border-bottom:0}
+.drow{display:grid;grid-template-columns:150px minmax(0,1fr) minmax(0,1fr) 220px;gap:12px;width:100%;padding:9px 10px;border:0;background:none;text-align:left;color:var(--fg);border-radius:6px}
+.drow:hover{background:var(--bg-hover)}
+.drow[aria-expanded="true"]{background:color-mix(in srgb,#2a4371 40%,transparent)}
+.dname{font-weight:600;color:var(--fg-strong);font-family:var(--mono);font-size:12px}
+.dval{color:var(--fg);line-height:1.45}
+.deff{display:flex;align-items:flex-start;gap:6px;line-height:1.45}
+.deff .mk{margin-top:2px}
+.dmore{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:2px 10px 10px 172px;font-size:12px}
+.ask{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border:1px solid var(--border-strong);border-radius:8px;background:#1e1f22;width:100%;box-sizing:border-box}
+.cmd{font-family:var(--mono);font-size:11.5px;color:#bcbec4;white-space:pre-wrap;word-break:break-all;line-height:1.5}
+.pbtn{display:inline-flex;align-items:center;justify-content:center;height:24px;padding:0 10px;border:0;border-radius:4px;background:#3871e1;color:#ffffff;font-weight:500;white-space:nowrap}
+.pbtn:hover{background:#4a80ea}
+.say{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:10px;background:var(--bg-elev);border:1px solid var(--border-content)}
+.say header{display:flex;align-items:center;gap:6px;height:20px}
+.say header b{font-weight:600;color:var(--fg-strong)}
+.say header time,.say header small{font-size:12px;color:var(--fg-muted)}
+.cmp{display:grid;grid-template-columns:230px minmax(0,1fr) minmax(0,1fr);border:1px solid var(--border-content);border-radius:8px;overflow:hidden}
+.cmp > div{padding:8px 12px;border-top:1px solid #2b2d30;min-width:0;display:flex;align-items:flex-start;gap:7px;font-size:12px;line-height:1.45}
+.cmp .hd{border-top:0;background:var(--bg-island);font-size:11px;color:var(--fg-muted);font-weight:500}
+.cmp .step{color:var(--fg-secondary);font-family:var(--mono);font-size:12px}
+.cmp .mk{margin-top:2px}
+.big{display:flex;align-items:baseline;gap:8px}
+.big b{font-size:22px;line-height:26px;font-weight:600;font-variant-numeric:tabular-nums}
+.banner{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:8px;font-size:13px;color:var(--fg-strong)}
+.log{font-family:var(--mono);font-size:12px;line-height:1.6;background:var(--bg-island);border:1px solid var(--border-content);border-radius:8px;padding:8px 12px;overflow:hidden}
+.log div{display:grid;grid-template-columns:96px 40px 64px minmax(0,1fr);gap:10px;white-space:nowrap}
+.log div span:last-child{white-space:normal}
+.chk{display:flex;align-items:flex-start;gap:8px;font-size:12px;color:var(--fg)}
+.chk i{flex:none;width:12px;height:12px;margin-top:2px}
+@media (prefers-reduced-motion: reduce){.drow{transition:none}}
+
+</style>
+</helmet>
+<div class="ide" style="box-sizing: border-box; min-height: 1520px; padding: 6px; display: flex; flex-direction: column; background: #26282c">
+<div style="flex: 1; display: flex; flex-direction: column; background: var(--bg-island); border-radius: 10px; overflow: hidden">
+
+<div style="display: flex; align-items: center; gap: 2px; height: 40px; padding: 0 8px; border-bottom: 1px solid var(--border-content); flex: none">
+<nav aria-label="Views" style="display: flex; gap: 2px">
+<a class="view" href="Main.dc.html">Board</a>
+<button class="view">Standup</button>
+<button class="view">Design</button>
+<button class="view">Browser</button>
+<button class="view">Factory</button>
+<a class="view" aria-current="page" href="Azure.dc.html">Azure<i role="img" aria-label="Nonprod: 1 failing" style="width: 6px; height: 6px; border-radius: 50%; background: var(--warning)"></i></a>
+</nav>
+<div style="flex: 1"></div>
+<span style="font-size: 12px; color: var(--fg-muted); padding-right: 6px">3 subscriptions · signed in with az CLI</span>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 14px; padding: 0 16px 16px; flex: 1">
+<div style="display: flex; align-items: center; gap: 2px; border-bottom: 1px solid var(--border-content); margin: 0 -16px; padding: 0 12px">
+<nav aria-label="Azure views" style="display: flex; gap: 2px">
+<a class="tab" href="Azure.dc.html">System</a>
+<a class="tab" aria-current="page" href="Environments.dc.html">Environments</a>
+<a class="tab" href="Pipeline.dc.html">Pipelines <span class="badge" title="2 runs wait for you">2</span></a>
+<a class="tab" href="Alerts.dc.html">Alerts <span class="badge" title="4 alerts firing in nonprod">4</span></a>
+<a class="tab" href="Access.dc.html">Access</a>
+<a class="tab" href="Cost.dc.html">Cost</a>
+</nav>
+<div style="flex: 1"></div>
+<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--fg-secondary); margin-right: 6px"><span class="mk" role="img" aria-label="{{ah.word}}" style="background: {{ah.color}}; -webkit-mask: {{ah.mask}}; mask: {{ah.mask}}"></span>Aspire {{ahWord}}</span>
+<a class="tab" href="Settings.dc.html" aria-label="Azure settings" title="Azure settings" style="padding: 0 6px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
+<path fill-rule="evenodd" clip-rule="evenodd" d="M3.22655 4.36961C2.92233 4.76924 2.66735 5.20781 2.47037 5.67626L3.30992 7.0943C3.6406 7.65283 3.6406 8.34718 3.30992 8.9057L2.47037 10.3237C2.66736 10.7922 2.92233 11.2308 3.22656 11.6304L4.87261 11.6124C5.52165 11.6053 6.12297 11.9524 6.44133 12.5181L7.24899 13.953C7.49593 13.984 7.74792 14 8.00408 14C8.2602 14 8.51214 13.984 8.75904 13.9531L9.56671 12.5181C9.88507 11.9524 10.4864 11.6053 11.1354 11.6124L12.7816 11.6304C13.0858 11.2308 13.3408 10.7923 13.5377 10.3239L12.6981 8.9057C12.3674 8.34718 12.3674 7.65283 12.6981 7.0943L13.5377 5.67613C13.3408 5.20773 13.0858 4.76921 12.7816 4.36961L11.1354 4.38764C10.4864 4.39475 9.88507 4.04758 9.56671 3.48194L8.75904 2.04693C8.51214 2.01599 8.2602 2 8.00408 2C7.74792 2 7.49594 2.016 7.24899 2.04695L6.44133 3.48194C6.12297 4.04758 5.52165 4.39475 4.87261 4.38764L3.22655 4.36961ZM10.655 8.00001C10.655 9.46412 9.46811 10.651 8.004 10.651C6.5399 10.651 5.353 9.46412 5.353 8.00001C5.353 6.53591 6.5399 5.34902 8.004 5.34902C9.46811 5.34902 10.655 6.53591 10.655 8.00001ZM4.88356 3.3877C5.16752 3.39081 5.4306 3.23892 5.56988 2.99146L6.43817 1.44875C6.54914 1.25159 6.7401 1.1101 6.96387 1.07676C7.30327 1.0262 7.65062 1 8.00408 1C8.3575 1 8.7048 1.02619 9.04414 1.07674C9.26792 1.11007 9.45889 1.25157 9.56986 1.44873L10.4382 2.99146C10.5774 3.23892 10.8405 3.39081 11.1245 3.3877L12.8938 3.36832C13.1196 3.36585 13.3372 3.46012 13.4781 3.63661C13.9099 4.17766 14.2632 4.78416 14.5207 5.43884C14.6034 5.6491 14.5763 5.88489 14.4612 6.07931L13.5586 7.60376C13.4139 7.84811 13.4139 8.15189 13.5586 8.39625L14.4612 9.92069C14.5763 10.1151 14.6034 10.3509 14.5207 10.5612C14.2632 11.2158 13.9099 11.8223 13.4781 12.3634C13.3372 12.5399 13.1196 12.6342 12.8938 12.6317L11.1245 12.6123C10.8405 12.6092 10.5774 12.7611 10.4382 13.0085L9.56986 14.5513C9.45889 14.7484 9.26792 14.8899 9.04414 14.9233C8.7048 14.9738 8.3575 15 8.00408 15C7.65062 15 7.30327 14.9738 6.96387 14.9232C6.7401 14.8899 6.54914 14.7484 6.43817 14.5512L5.56988 13.0085C5.4306 12.7611 5.16752 12.6092 4.88356 12.6123L3.1144 12.6317C2.8886 12.6342 2.67096 12.5399 2.5301 12.3634C2.09822 11.8223 1.74489 11.2158 1.48738 10.561C1.40469 10.3508 1.43184 10.115 1.54695 9.92057L2.44942 8.39625C2.5941 8.15189 2.5941 7.84811 2.44942 7.60376L1.54695 6.07944C1.43184 5.88502 1.40469 5.64924 1.48738 5.43898C1.74489 4.78425 2.09822 4.1777 2.53009 3.63661C2.67096 3.46012 2.8886 3.36585 3.1144 3.36832L4.88356 3.3877ZM9.655 8.00001C9.655 8.91183 8.91582 9.65101 8.004 9.65101C7.09218 9.65101 6.353 8.91183 6.353 8.00001C6.353 7.08819 7.09218 6.34902 8.004 6.34902C8.91582 6.34902 9.655 7.08819 9.655 8.00001Z" fill="#CED0D6"/>
+</svg></a>
+</div>
+
+<div style="display: flex; align-items: center; gap: 12px">
+<nav class="crumb" aria-label="Breadcrumb"><a href="Environments.dc.html">Environments</a><span aria-hidden="true">›</span><span style="color: var(--fg)">Your machine vs nonprod</span></nav>
+<span style="flex: 1"></span>
+<a class="gbtn" href="Journey.dc.html" style="text-decoration: none">Back to request <span class="mono" style="font-size: 12px">4bf92f35…0e4736</span></a>
+</div>
+
+<div style="display: flex; align-items: baseline; gap: 12px; margin-top: -4px">
+<h1 style="margin: 0; font-size: 15px; font-weight: 600; color: var(--fg-strong)">Your machine vs nonprod</h1>
+<span style="font-size: 12px; color: var(--fg-secondary)">{{summary}}</span>
+</div>
+
+<section class="panel" aria-label="Aspire on your machine">
+<div class="phead"><h2>Aspire on your machine</h2><span class="psub">Orders.AppHost · launch profile <span class="mono" style="font-size: 12px">nonprod-config</span> · {{runLine}}</span><span style="flex: 1"></span>
+<button class="jl" type="button" style="font-size: 12px">Aspire dashboard · localhost:65122<span class="pop" style="left: auto; right: 0"><b>Opens in the IDE’s Aspire tool window</b>Resources, console logs, traces and metrics for this run. Not the system browser.</span></button>
+<button class="gbtn" onClick="{{toggleRun}}" style="margin-left: 8px">{{runBtn}}</button>
+<button class="gbtn" onClick="{{restartApi}}">Restart api</button>
+</div>
+<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; align-items: stretch">
+<sc-for list="{{resources}}" as="r" hint-placeholder-count="5">
+<div class="res">
+<span class="rtop"><span class="mk" role="img" title="{{r.word}}" aria-label="{{r.word}}" style="background: {{r.color}}; -webkit-mask: {{r.mask}}; mask: {{r.mask}}"></span><b>{{r.name}}</b><span style="color: var(--fg-muted); font-size: 11px">{{r.kind}} · {{r.word}}</span></span>
+<span class="rsub" title="{{r.sub}}">{{r.sub}}</span>
+<span style="font-size: 11px; color: var(--fg-secondary)">{{r.note}}</span>
+</div>
+</sc-for>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px">
+<span class="src"><span class="mk" aria-hidden="true" style="margin-top: 2px; background: #c77dbb; border-radius: 3px; width: 10px; height: 10px; margin-left: 1px"></span><span><a href="Config.dc.html">App Configuration</a> <span class="mono" style="font-size: 11px; color: var(--fg-muted)">‹appcs-orders-np-eus›</span> · label nonprod · 42 keys, read live</span></span>
+<span class="src"><span class="mk" aria-hidden="true" style="margin-top: 2px; background: #c77dbb; border-radius: 3px; width: 10px; height: 10px; margin-left: 1px"></span><span><a href="Config.dc.html">Key Vault</a> <span class="mono" style="font-size: 11px; color: var(--fg-muted)">‹kv-orders-np-eus›</span> · 6 references, resolved with your az login</span></span>
+<span style="font-size: 11px; color: var(--fg-muted)">Values stay inside the api process: never shown here, logged, or sent to an agent.</span>
+</div>
+</section>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 390px; gap: 12px; align-items: start">
+<section class="panel" aria-label="What differs">
+<div class="phead"><h2>What differs</h2><span class="psub">your machine and nonprod, for the api</span></div>
+<div class="dhead" aria-hidden="true"><span>What</span><span>Your machine · Aspire</span><span>Nonprod · api r-0f3a2</span><span>What it means</span></div>
+<div role="list" aria-label="Differences between your machine and nonprod">
+<sc-for list="{{diffs}}" as="d" hint-placeholder-count="6">
+<div role="listitem" class="ditem">
+<button class="drow" aria-expanded="{{d.open}}" onClick="{{d.pick}}"><span class="dname">{{d.what}}</span><span class="dval">{{d.local}}</span><span class="dval">{{d.np}}</span><span class="deff"><span class="mk" role="img" aria-label="{{d.word}}" style="background: {{d.color}}; -webkit-mask: {{d.mask}}; mask: {{d.mask}}"></span><span style="color: {{d.effColor}}">{{d.eff}}</span></span></button>
+<sc-if value="{{d.isOpen}}" hint-placeholder-val="{{ false }}">
+<div class="dmore">
+<sc-for list="{{d.acts}}" as="a" hint-placeholder-count="2">
+<sc-if value="{{a.isBtn}}" hint-placeholder-val="{{ false }}"><button class="gbtn" onClick="{{a.go}}" aria-expanded="{{a.expanded}}">{{a.label}}</button></sc-if>
+<sc-if value="{{a.isHref}}" hint-placeholder-val="{{ true }}"><a href="{{a.href}}">{{a.label}}</a></sc-if>
+<sc-if value="{{a.isPop}}" hint-placeholder-val="{{ false }}"><button class="jl" type="button">{{a.label}}<span class="pop up"><b>{{a.popT}}</b>{{a.popD}}</span></button></sc-if>
+</sc-for>
+<sc-if value="{{d.asking}}" hint-placeholder-val="{{ false }}">
+<div class="ask" role="group" aria-label="Confirm the change">
+<span style="font-size: 12px; color: var(--fg-strong); font-weight: 500">This changes nonprod, as you:</span>
+<span class="cmd">az appconfig kv set --name ‹appcs-orders-np-eus› --key Certificates:Issuer --label nonprod --value "‹the value it had at 10:36›" --yes</span>
+<span style="font-size: 12px; color: var(--fg-secondary)">The api picks it up at its next refresh, within 30 s. No restart. Shows in the value history as yours, with ORD-812 as the reason.</span>
+<span style="display: flex; gap: 6px"><button class="pbtn" onClick="{{d.run}}">Run it</button><button class="gbtn" onClick="{{d.cancel}}">Cancel</button></span>
+</div>
+</sc-if>
+<sc-if value="{{d.done}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: var(--fg-secondary)">You restored it at 10:58. Nonprod should stop failing within 30 s: watch it on <a href="Azure.dc.html">System</a>.</span></sc-if>
+</div>
+</sc-if>
+</div>
+</sc-for>
+</div>
+</section>
+
+<div style="display: flex; flex-direction: column; gap: 12px; min-width: 0">
+<article class="say" aria-label="Lead, 10:57">
+<header><span role="img" aria-label="Lead" style="flex: none; width: 20px; height: 20px; box-sizing: border-box; border-radius: 4px; border: 1px solid rgba(179,174,96,.4); background: rgba(179,174,96,.16); display: inline-flex; align-items: center; justify-content: center"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 14.25V2.25" stroke="#beba80" stroke-width="1.5" stroke-linecap="round"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="#beba80" stroke="#beba80" stroke-linejoin="round"></path></svg></span><b>Lead</b><time>10:57</time><small>about ORD-812 on your machine</small></header>
+<span style="color: var(--fg-strong); font-size: 13px; line-height: 1.5">Same commit as r-0f3a2, so the code isn’t what differs: the Issuer is. Your AppHost sets it; nonprod has had none since 10:37. Turn on “Use nonprod’s Issuer” below and your machine fails the same way at line 41.</span>
+<span style="color: var(--fg-strong); font-size: 13px; line-height: 1.5">Restoring the Issuer stops the 500s now. The mapper should also cope with an empty one, so I’d send the Builder this repro too.</span>
+<span style="font-size: 12px"><button class="jl" type="button">Open in the Lead’s window<span class="pop up" style="left: auto; right: 0"><b>Opens the Lead’s window</b>The one conversation for the whole board, with this message quoted</span></button></span>
+</article>
+
+<section class="panel" aria-label="Hand it on">
+<div class="phead"><h2>Hand it on</h2><span class="psub">ORD-812 · Rotate certificates before expiry</span></div>
+<sc-if value="{{canSend}}" hint-placeholder-val="{{ true }}">
+<button class="pbtn" onClick="{{send}}" style="height: 28px">Send to the Builder</button>
+</sc-if>
+<sc-if value="{{sent}}" hint-placeholder-val="{{ false }}">
+<span style="display: flex; align-items: flex-start; gap: 8px; font-size: 12px; color: var(--fg)"><span class="mk" role="img" aria-label="{{okm.word}}" style="background: {{okm.color}}; -webkit-mask: {{okm.mask}}; mask: {{okm.mask}}"></span><span>Sent to the Builder on ORD-812 at 10:58. It starts with a failing test for an empty Issuer. <button class="jl" type="button">Open its session<span class="pop up" style="left: auto; right: 0"><b>Opens the Builder’s session</b>On ORD-812, with this repro attached</span></button></span></span>
+</sc-if>
+<span style="font-size: 11px; color: var(--fg-muted)">What goes with it</span>
+<span class="chk"><i style="background: {{goes1c}}; -webkit-mask: {{goes1m}}; mask: {{goes1m}}" role="img" aria-label="{{goes1w}}"></i><span>The repro: an empty Issuer gives a 500 at CertificateExpiryMapper.cs:41 {{goes1s}}</span></span>
+<span class="chk"><i style="background: #6db083; -webkit-mask: {{okMask}}; mask: {{okMask}}" role="img" aria-label="Included"></i><span>This difference table, and the nonprod trace 4bf92f35…0e4736</span></span>
+<span class="chk"><i style="background: #6db083; -webkit-mask: {{okMask}}; mask: {{okMask}}" role="img" aria-label="Included"></i><span>The request as curl, without the token</span></span>
+<span class="chk"><i style="background: #8c8f95; -webkit-mask: {{noneMask}}; mask: {{noneMask}}" role="img" aria-label="Not included"></i><span>No setting values, tokens or secrets</span></span>
+<span style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 12px; margin-top: 2px">
+<button class="jl" type="button">Open CertificateExpiryMapper.cs:41<span class="pop up"><b>Opens in the editor</b>Line 41, where the Issuer is trimmed, with this trace beside it</span></button>
+<a href="Journey.dc.html">The nonprod trace</a>
+</span>
+</section>
+</div>
+</div>
+
+<section class="panel" aria-label="Replay the request here">
+<div class="phead"><h2>Replay request <span class="mono" style="font-size: 13px">4bf92f35…0e4736</span> here</h2><span class="psub">flow step 3 · sent by the Tester to nonprod at 10:46:12</span><span style="flex: 1"></span>
+<button class="switch" onClick="{{toggleEmpty}}" aria-pressed="{{emptyOn}}"><span aria-hidden="true" style="width: 26px; height: 14px; border-radius: 7px; background: {{eTrack}}; position: relative"><span style="position: absolute; top: 2px; left: {{eKnob}}; width: 10px; height: 10px; border-radius: 50%; background: #dfe1e5"></span></span>Use nonprod’s Issuer (empty)</button>
+<button class="gbtn" onClick="{{again}}" style="margin-left: 6px">Send again</button>
+<button class="gbtn" title="Copies the request as curl, without the Authorization header">Copy as curl</button>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--fg-secondary); flex-wrap: wrap">
+<span class="mono" style="color: var(--fg-strong)">GET /api/v1/certificates?expiringWithin=30</span><span>· X-OrganizationId ‹org›</span><span>· locally through bff, then api, like the original</span><span>· sent as your local dev user; the Tester’s token is not copied</span>
+</div>
+<div class="banner" style="background: {{bannerBg}}; box-shadow: inset 3px 0 0 {{bannerEdge}}"><span class="mk" role="img" aria-label="{{bn.word}}" style="background: {{bn.color}}; -webkit-mask: {{bn.mask}}; mask: {{bn.mask}}"></span><span>{{bannerText}}</span></div>
+<div class="cmp" role="group" aria-label="The same request on your machine and in nonprod">
+<div class="hd">Step</div><div class="hd">Your machine · {{sentAt}}</div><div class="hd">Nonprod · 10:46:12</div>
+<sc-for list="{{steps}}" as="s" hint-placeholder-count="5">
+<div class="step">{{s.step}}</div>
+<div><span class="mk" role="img" aria-label="{{s.l_word}}" style="background: {{s.l_color}}; -webkit-mask: {{s.l_mask}}; mask: {{s.l_mask}}"></span><span style="display: flex; flex-direction: column; gap: 1px"><span style="color: var(--fg-strong); font-weight: {{s.lw}}">{{s.lt}}</span><span style="color: var(--fg-muted)">{{s.ld}}</span></span></div>
+<div><span class="mk" role="img" aria-label="{{s.n_word}}" style="background: {{s.n_color}}; -webkit-mask: {{s.n_mask}}; mask: {{s.n_mask}}"></span><span style="display: flex; flex-direction: column; gap: 1px"><span style="color: var(--fg-strong); font-weight: {{s.nw}}">{{s.nt}}</span><span style="color: var(--fg-muted)">{{s.nd}}</span></span></div>
+</sc-for>
+</div>
+<span style="font-size: 11px; color: var(--fg-muted)">Faster on your machine because the index nonprod lost in 20261226_AddRotation is still in your local certdb. That is the slowness, not the 500.</span>
+</section>
+
+<section class="panel" aria-label="api console">
+<div class="phead"><h2>api console</h2><span class="psub">from Aspire, last lines</span><span style="flex: 1"></span><button class="jl" type="button" style="font-size: 12px">All console logs<span class="pop up" style="left: auto; right: 0"><b>Opens in the Aspire tool window</b>Console logs for api, bff, fe, postgres and servicebus</span></button></div>
+<div class="log" role="log" aria-label="api console">
+<sc-for list="{{logs}}" as="l" hint-placeholder-count="7">
+<div><span style="color: #6f737a">{{l.t}}</span><span style="color: {{l.lc}}">{{l.lv}}</span><span style="color: #9fa2a8">{{l.src}}</span><span style="color: {{l.mc}}">{{l.m}}</span></div>
+</sc-for>
+</div>
+</section>
+
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1520}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const MKS = (i) => "url('data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12" fill="none">' + i + '</svg>') + "') center / contain no-repeat";
+    const MK = {
+      ok: MKS('<path fill-rule="evenodd" d="M6 1A5 5 0 1 1 6 11A5 5 0 0 1 6 1ZM3.041 6.745L5.314 9.018L9.057 4.859L7.943 3.855L5.257 6.839L4.102 5.684Z" fill="#000"/>'),
+      bad: MKS('<path d="M3.25 3.25L8.75 8.75M8.75 3.25L3.25 8.75" stroke="#000" stroke-width="2" stroke-linecap="round"/>'),
+      wait: MKS('<path d="M2 8.25L3.25 6.5V4.5A2.75 2.75 0 0 1 8.75 4.5V6.5L10 8.25Z" fill="#000" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/><path d="M4.5 10H7.5A1.5 1.5 0 0 1 4.5 10Z" fill="#000"/>'),
+      warn: MKS('<path fill-rule="evenodd" d="M6 2L10.25 10.25L1.75 10.25ZM5.25 5h1.5v2h-1.5zM5.25 8h1.5v1.5h-1.5z" fill="#000"/><path d="M6 2L10.25 10.25L1.75 10.25Z" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/>'),
+      run: MKS('<circle cx="6" cy="6" r="4.25" stroke="#000" stroke-width="1.5"/><path d="M6 1.75A4.25 4.25 0 0 1 6 10.25Z" fill="#000"/>'),
+      none: MKS('<circle cx="6" cy="6" r="4.25" stroke="#000" stroke-width="1.5"/>')
+    };
+    const MKC = { ok: '#6db083', bad: '#f57e84', wait: '#d59637', warn: '#d59637', run: '#548af7', none: '#8c8f95' };
+    const WORD = { ok: 'Healthy', bad: 'Failing', wait: 'Waits for you', warn: 'To watch', run: 'Deploying', none: 'Not yet' };
+    const mark = (st) => ({ mask: MK[st], color: MKC[st], word: WORD[st] });
+    const s = this.state || {};
+    const empty = !!s.empty;
+    const sel = s.sel === undefined ? 'issuer' : s.sel;
+    const asking = !!s.ask;
+    const restored = !!s.restored;
+    const sent = !!s.sent;
+    const stopped = !!s.stopped;
+    const n = s.n || 0;
+    const set = (o) => this.setState(o);
+    const ah = stopped ? mark('none') : mark('ok');
+    const RES = [
+      ['api', 'project', 'http://localhost:‹5080›', empty ? 'Restarted 10:58 without the Issuer' : s.restarted ? 'Restarted by you at 10:58' : 'Issuer set by the AppHost', 'ok', 'Running'],
+      ['bff', 'project', 'http://localhost:‹5090›', 'Proxies to the local api', 'ok', 'Running'],
+      ['fe', 'project', 'http://localhost:‹4200›', 'Same commit as nonprod', 'ok', 'Running'],
+      ['postgres', 'container', 'postgres:16 · certdb', 'Index still there', 'ok', 'Running'],
+      ['servicebus', 'emulator', 'sbt-fulfilment / sbts-orders', 'Events stay local', 'ok', 'Running']
+    ];
+    const resources = RES.map(([name, kind, sub, note, st, state]) => {
+      const m = stopped ? mark('none') : mark(st);
+      return { name, kind, sub, note: stopped ? 'Stopped by you' : note, ...m, word: stopped ? 'Stopped' : state };
+    });
+    const pop = (label, popT, popD) => ({ label, isPop: true, isHref: false, isBtn: false, popT, popD, href: '', go: () => {}, expanded: 'false' });
+    const href = (label, h) => ({ label, isPop: false, isHref: true, isBtn: false, href: h, popT: '', popD: '', go: () => {}, expanded: 'false' });
+    const btn = (label, go, expanded) => ({ label, isPop: false, isHref: false, isBtn: true, href: '', popT: '', popD: '', go, expanded: expanded ? 'true' : 'false' });
+    const D = [
+      { id: 'code', what: 'Code', local: 'main @ 4e1c9d0, nothing uncommitted', np: 'r-0f3a2, built from 4e1c9d0 by #51938', st: 'ok', eff: 'Same commit, so the code is not what differs',
+        acts: [pop('Open commit 4e1c9d0', 'Opens in the Git log', 'PR 8841, merged at 10:28'), href('Run #51938', 'Pipeline.dc.html')] },
+      { id: 'issuer', what: 'Certificates:Issuer',
+        local: empty ? 'No value for this run: nonprod’s, by your choice below' : 'Set by the AppHost as Certificates__Issuer, which wins over App Configuration',
+        np: restored ? 'Restored by you at 10:58 · was empty from 10:37' : 'No value since 10:37 · deploy-app-configuration #51941, from PR 8837',
+        st: restored ? 'ok' : 'bad', eff: restored ? 'Nonprod has a value again' : empty ? 'Reproduced: the same 500 on your machine' : 'Explains the 500: the new mapper trims it at CertificateExpiryMapper.cs:41',
+        acts: [btn(empty ? 'Use the AppHost’s value again' : 'Try it with nonprod’s value', () => set({ empty: !empty })), restored ? null : btn('Restore it in nonprod…', () => set({ ask: !asking }), asking), href('Value history', 'Config.dc.html')].filter(Boolean) },
+      { id: 'keys', what: 'Other keys', local: '41 keys, read live from App Configuration, label nonprod', np: 'The same 41 keys', st: 'ok', eff: 'Same values',
+        acts: [href('Open App Configuration', 'Config.dc.html')] },
+      { id: 'kv', what: 'Key Vault references', local: '6, resolved with your az login', np: '6, resolved with the api’s managed identity', st: 'ok', eff: 'Same names and versions. Values are never shown',
+        acts: [href('Open Key Vault', 'Config.dc.html')] },
+      { id: 'db', what: 'Database', local: 'Postgres container in Aspire · certdb · 20261226_AddRotation applied · ‹ix_certificates_expires_at› present', np: 'certdb · 20261226_AddRotation applied at 10:40 · that index was dropped', st: 'warn', eff: 'Lists are 40× slower in nonprod. Not the 500',
+        acts: [href('Open certdb', 'Postgres.dc.html'), pop('Compare the two schemas', 'Opens a schema diff', 'Local certdb and nonprod certdb, side by side in the Database tool window')] },
+      { id: 'bus', what: 'Service Bus', local: 'Emulator in Aspire · sbt-fulfilment / sbts-orders', np: 'sbt-fulfilment · 2 dead letters, both this NullReference', st: 'none', eff: 'Events stay on your machine; nothing reaches nonprod',
+        acts: [href('Open the dead letters', 'ServiceBus.dc.html')] }
+    ];
+    const EFFC = { ok: '#9fa2a8', bad: '#dfe1e5', warn: '#d1d3d9', none: '#9fa2a8' };
+    const WORDS = { ok: 'Same', bad: 'Explains the failure', warn: 'Differs', none: 'Local only' };
+    const diffs = D.map((d) => ({
+      ...d, ...mark(d.st), word: WORDS[d.st], effColor: EFFC[d.st], open: sel === d.id ? 'true' : 'false', isOpen: sel === d.id,
+      pick: () => set({ sel: sel === d.id ? '' : d.id, ask: false }),
+      asking: d.id === 'issuer' && asking && !restored, done: d.id === 'issuer' && restored,
+      run: () => set({ ask: false, restored: true }), cancel: () => set({ ask: false })
+    }));
+    const fails = empty;
+    const sentAt = empty ? '10:58:' + String(9 + n * 7).padStart(2, '0') : n ? '10:58:' + String(10 + n * 7).padStart(2, '0') : '10:57:40';
+    const M = (k) => { const x = mark(k); return { mask: x.mask, color: x.color, word: x.word }; };
+    const step = (stp, lk, lt, ld, nk, nt, nd, bold) => { const l = M(lk), m = M(nk); return { step: stp, l_mask: l.mask, l_color: l.color, l_word: l.word, n_mask: m.mask, n_color: m.color, n_word: m.word, lt, ld, nt, nd, lw: bold ? 600 : 400, nw: bold ? 600 : 400 }; };
+    const steps = stopped ? [step('Result', 'none', 'Not sent', 'Start Aspire to replay it', 'bad', '500 Internal Server Error', '1.92 s', true)] : [
+      fails ? step('Result', 'bad', '500 Internal Server Error', '0.12 s · reproduced', 'bad', '500 Internal Server Error', '1.92 s', true)
+            : step('Result', 'ok', '200 OK', '0.19 s · ‹37› certificates', 'bad', '500 Internal Server Error', '1.92 s', true),
+      step('bff · proxy', 'ok', 'Proxied to the local api', '4 ms', 'warn', 'Passed the api’s 500 on', 'no error of its own', false),
+      fails ? step('api · Options: Certificates', 'warn', 'Issuer has no value', 'nonprod’s value, by your choice', 'warn', 'Issuer has no value', 'since 10:37', false)
+            : step('api · Options: Certificates', 'ok', 'Issuer has a value', 'set by the AppHost', 'warn', 'Issuer has no value', 'since 10:37', false),
+      step('api · SELECT certificates', 'ok', '11 ms · index seek', 'local certdb', 'warn', '1.61 s · full scan', 'the index was dropped', false),
+      fails ? step('api · CertificateExpiryMapper', 'bad', 'NullReferenceException', 'at CertificateExpiryMapper.cs:41', 'bad', 'NullReferenceException', 'at CertificateExpiryMapper.cs:41', false)
+            : step('api · CertificateExpiryMapper', 'ok', 'Mapped ‹37› certificates', 'no error', 'bad', 'NullReferenceException', 'at CertificateExpiryMapper.cs:41', false)
+    ];
+    const bn = stopped ? M('none') : fails ? M('bad') : M('ok');
+    const bannerText = stopped ? 'Aspire is stopped. Start it to replay the request here.'
+      : fails ? 'Reproduced on your machine: with nonprod’s empty Issuer, the same NullReferenceException at CertificateExpiryMapper.cs:41.'
+      : 'Works on your machine because the AppHost sets the Issuer. Turn on “Use nonprod’s Issuer” to see the 500 here.';
+    const L = (t, lv, src, m) => ({ t, lv, src, m, lc: lv === 'fail' ? '#f57e84' : lv === 'warn' ? '#d59637' : '#6f737a', mc: lv === 'fail' ? '#f57e84' : '#bcbec4' });
+    const logs = stopped ? [L('10:58:02.004', 'info', 'Aspire', 'Stopped api, bff, fe, postgres and servicebus'), L('10:58:02.010', 'info', 'Aspire', 'The postgres volume is kept: certdb stays as it is')] : [
+      L('10:55:02.118', 'info', 'Aspire', 'Started api at http://localhost:‹5080›, launch profile nonprod-config'),
+      L('10:55:02.940', 'info', 'Config', 'App Configuration: 42 keys from label nonprod. 1 set by the AppHost wins: Certificates:Issuer'),
+      L('10:55:03.210', 'info', 'Config', 'Key Vault: 6 references resolved with AzureCliCredential (values not logged)'),
+      L('10:55:03.402', 'info', 'Db', 'certdb on the postgres container: 20261226_AddRotation is the latest migration'),
+      L('10:55:03.511', 'info', 'Bus', 'Listening on sbt-fulfilment / sbts-orders (emulator)')
+    ].concat(empty ? [
+      L('10:58:05.010', 'info', 'Aspire', 'Restarted api without Certificates__Issuer, as you asked'),
+      L('10:58:06.122', 'warn', 'Config', 'App Configuration: 42 keys from label nonprod. Certificates:Issuer has no value'),
+      L(sentAt + '.871', 'fail', 'api', 'System.NullReferenceException: Object reference not set to an instance of an object.'),
+      L(sentAt + '.871', 'fail', 'api', '   at Orders.Api.Certificates.CertificateExpiryMapper.Map(…) in CertificateExpiryMapper.cs:line 41'),
+      L(sentAt + '.874', 'info', 'api', 'GET /api/v1/certificates?expiringWithin=30 responded 500 in 118 ms')
+    ] : [
+      L(sentAt + '.233', 'info', 'api', 'GET /api/v1/certificates?expiringWithin=30 responded 200 in 186 ms')
+    ]);
+    const nDiff = restored ? 0 : 1;
+    return {
+      ah: { ...ah }, ahWord: stopped ? 'stopped' : 'running',
+      summary: 'Same commit · ' + (restored ? 'nonprod’s Issuer is back' : '1 difference explains the 500') + ' · 2 more to know',
+      runLine: stopped ? 'stopped at 10:58' : 'running since 10:55',
+      runBtn: stopped ? 'Start' : 'Stop', toggleRun: () => set({ stopped: !stopped }),
+      restartApi: () => set({ restarted: true }),
+      resources, diffs,
+      canSend: !sent, sent, send: () => set({ sent: true }),
+      okm: M('ok'), okMask: MK.ok, noneMask: MK.none,
+      goes1c: empty ? MKC.ok : MKC.none, goes1m: empty ? MK.ok : MK.none, goes1w: empty ? 'Included' : 'Not yet',
+      goes1s: empty ? '(reproduced at ' + sentAt + ')' : '(turn on “Use nonprod’s Issuer” to reproduce it first)',
+      emptyOn: empty ? 'true' : 'false', eTrack: empty ? '#3871e1' : '#4e5157', eKnob: empty ? '14px' : '2px',
+      toggleEmpty: () => set({ empty: !empty, n: 0 }), again: () => { if (!stopped) set({ n: n + 1 }); },
+      bn, bannerText, bannerBg: stopped ? '#2b2d30' : fails ? '#56272b' : '#203b2a', bannerEdge: bn.color,
+      sentAt, steps, logs, nDiff
+    };
+  }
+}
+</script>
+</body>
+</html>

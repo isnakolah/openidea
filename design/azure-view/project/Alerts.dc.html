@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Alerts: what is firing, the rules, and who hears about it</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#26282c;color-scheme:dark}
+.ide{--bg-island:#191a1c;--bg-elev:#212326;--bg-hover:#ffffff17;--bg-pressed:#ffffff29;--bg-selected:#2a4371;--border-content:#33353b;--border-strong:#40434a;--border-error:#80383e;--border-warning:#694820;--fg-strong:#dfe1e5;--fg:#d1d3d9;--fg-secondary:#9fa2a8;--fg-muted:#8c8f95;--accent:#3871e1;--link:#71a1fe;--danger:#f57e84;--warning:#d59637;--success:#6db083;--info:#548af7;--mono:"JetBrains Mono",ui-monospace,monospace;font-family:Inter,system-ui,sans-serif;font-size:13px;color:var(--fg)}
+:where(.ide) button{font:inherit;color:inherit;cursor:default}
+:where(.ide) a{color:var(--link);text-decoration:none}
+:where(.ide) a:hover{text-decoration:underline}
+.ide button:focus-visible,.ide a:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.ide svg{display:block;flex:none}
+.mk{flex:none;display:inline-block;width:12px;height:12px}
+.view{display:flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:0;border-radius:6px;background:none;color:var(--fg-secondary)}
+.view:hover{background:var(--bg-hover);text-decoration:none}
+.view[aria-current="page"]{color:var(--fg-strong);background:var(--bg-pressed)}
+.tab{display:flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:0;background:none;color:var(--fg-secondary)}
+.tab:hover{color:var(--fg-strong);text-decoration:none}
+.tab[aria-current="page"]{color:var(--fg-strong);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent)}
+.tab[aria-disabled="true"]{color:#6f737a}
+.badge{min-width:16px;height:16px;box-sizing:border-box;padding:0 4px;border-radius:4px;background:color-mix(in srgb,var(--info) 22%,transparent);color:var(--fg-strong);font-size:11px;line-height:16px;text-align:center;font-weight:400}
+.gbtn{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border:0;border-radius:4px;background:transparent;box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-strong);white-space:nowrap}
+.gbtn:hover{background:color-mix(in srgb,transparent 94%,#dfe1e5)}
+.switch{display:flex;align-items:center;gap:8px;height:28px;padding:0 6px;border:0;border-radius:6px;background:none;color:var(--fg)}
+.switch:hover{background:var(--bg-hover)}
+.ide{--bg-feedback-error:#56272b;--bg-feedback-warning:#44321d;--bg-feedback-success:#203b2a;--bg-feedback-info:#233558;--lead:#b3ae60}
+.ide ::placeholder{color:var(--fg-muted)}
+.ide input:focus-visible,.ide textarea:focus-visible,.ide summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.panel{border:1px solid var(--border-content);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.panel h2{margin:0;font-size:13px;font-weight:600;color:var(--fg-strong)}
+.pbtn{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border:0;border-radius:4px;background:var(--accent);color:#ffffff;font-weight:500;white-space:nowrap}
+.pbtn:hover{background:#2f63c8}
+.dbtn{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border:0;border-radius:4px;background:transparent;box-shadow:inset 0 0 0 1px var(--border-error);color:var(--danger);white-space:nowrap}
+.dbtn:hover{background:color-mix(in srgb,var(--danger) 10%,transparent)}
+.gbtn[aria-checked="true"]{background:var(--bg-selected);box-shadow:inset 0 0 0 1px var(--accent)}
+.cmd{margin:0;background:var(--bg-island);border:1px solid var(--border-content);border-radius:6px;padding:8px 10px;font-family:var(--mono);font-size:11px;line-height:1.55;white-space:pre-wrap;word-break:break-all;color:var(--fg-strong)}
+.confirm{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid var(--border-strong);border-radius:8px;background:var(--bg-elev)}
+.face{flex:none;width:20px;height:20px;box-sizing:border-box;border-radius:4px;border:1px solid rgba(179,174,96,.4);background:rgba(179,174,96,.16);display:inline-flex;align-items:center;justify-content:center}
+.say{display:flex;flex-direction:column;gap:6px}
+.say header{display:flex;align-items:center;gap:6px;height:20px}
+.say header b{font-weight:600;color:var(--fg-strong)}
+.say header time,.say header small{font-size:12px;color:var(--fg-muted)}
+.jl{position:relative;display:inline;background:none;border:0;border-bottom:1px dotted #4d6fae;border-radius:0;padding:0;font:inherit;color:var(--link);text-align:left;cursor:pointer}
+.jl:hover{color:#8db4ff}
+.pop{display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:5;width:230px;background:#26282c;border:1px solid var(--border-strong);border-radius:8px;padding:8px 10px;box-shadow:0 8px 24px rgba(0,0,0,.45);font-family:Inter,system-ui,sans-serif;font-size:12px;font-weight:400;letter-spacing:0;color:var(--fg);line-height:1.45;white-space:normal;text-align:left;pointer-events:none}
+.pop b{display:block;color:var(--fg-strong);font-weight:600;margin-bottom:2px}
+.pop.up{top:auto;bottom:calc(100% + 6px)}
+aside .pop{left:auto;right:-8px}
+.jl:hover .pop,.jl:focus-visible .pop{display:block}
+.rule{display:grid;grid-template-columns:minmax(0,1fr) 84px 110px 70px 70px 70px 250px;gap:10px;align-items:center;width:100%;box-sizing:border-box;border:0;border-radius:6px;padding:7px 8px;text-align:left;font-size:12px;background:transparent}
+.rule:hover{background:var(--bg-hover)}
+.rule[aria-pressed="true"]{background:var(--bg-selected)}
+.ec{height:24px;padding:0 8px;border:0;border-radius:4px;background:transparent;color:var(--fg-secondary);font-size:12px}
+.ec:hover{background:var(--bg-hover);color:var(--fg-strong)}
+.ec[aria-pressed="true"]{background:var(--bg-pressed);color:var(--fg-strong)}
+.kick{font-size:11px;color:var(--fg-muted);margin-bottom:-6px}
+
+</style>
+</helmet>
+<div class="ide" style="box-sizing: border-box; min-height: 960px; padding: 6px; display: flex; flex-direction: column; background: #26282c">
+<div style="flex: 1; display: flex; flex-direction: column; background: var(--bg-island); border-radius: 10px; overflow: hidden">
+
+<div style="display: flex; align-items: center; gap: 2px; height: 40px; padding: 0 8px; border-bottom: 1px solid var(--border-content); flex: none">
+<nav aria-label="Views" style="display: flex; gap: 2px">
+<a class="view" href="Main.dc.html">Board</a>
+<button class="view">Standup</button>
+<button class="view">Design</button>
+<button class="view">Browser</button>
+<button class="view">Factory</button>
+<a class="view" aria-current="page" href="Azure.dc.html">Azure<i role="img" aria-label="Nonprod: 1 failing" style="width: 6px; height: 6px; border-radius: 50%; background: var(--warning)"></i></a>
+</nav>
+<div style="flex: 1"></div>
+<span style="font-size: 12px; color: var(--fg-muted); padding-right: 6px">3 subscriptions · signed in with az CLI</span>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px; padding: 0 16px 16px; flex: 1">
+<div style="display: flex; align-items: center; gap: 2px; border-bottom: 1px solid var(--border-content); margin: 0 -16px; padding: 0 12px">
+<nav aria-label="Azure views" style="display: flex; gap: 2px">
+<a class="tab" href="Azure.dc.html">System</a>
+<a class="tab" href="Environments.dc.html">Environments</a>
+<a class="tab" href="Pipeline.dc.html">Pipelines <span class="badge" title="2 runs wait for you">2</span></a>
+<a class="tab" aria-current="page" href="Alerts.dc.html">Alerts <span class="badge" title="4 alerts firing in nonprod">4</span></a>
+<a class="tab" href="Access.dc.html">Access</a>
+<a class="tab" href="Cost.dc.html">Cost</a>
+</nav>
+<div style="flex: 1"></div>
+<span style="font-size: 12px; color: var(--fg-muted); padding-right: 6px">infra/alerts · 7 rules × 3 environments</span>
+<a class="tab" href="Settings.dc.html" aria-label="Azure settings" title="Azure settings" style="padding: 0 6px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path fill-rule="evenodd" clip-rule="evenodd" d="M3.22655 4.36961C2.92233 4.76924 2.66735 5.20781 2.47037 5.67626L3.30992 7.0943C3.6406 7.65283 3.6406 8.34718 3.30992 8.9057L2.47037 10.3237C2.66736 10.7922 2.92233 11.2308 3.22656 11.6304L4.87261 11.6124C5.52165 11.6053 6.12297 11.9524 6.44133 12.5181L7.24899 13.953C7.49593 13.984 7.74792 14 8.00408 14C8.2602 14 8.51214 13.984 8.75904 13.9531L9.56671 12.5181C9.88507 11.9524 10.4864 11.6053 11.1354 11.6124L12.7816 11.6304C13.0858 11.2308 13.3408 10.7923 13.5377 10.3239L12.6981 8.9057C12.3674 8.34718 12.3674 7.65283 12.6981 7.0943L13.5377 5.67613C13.3408 5.20773 13.0858 4.76921 12.7816 4.36961L11.1354 4.38764C10.4864 4.39475 9.88507 4.04758 9.56671 3.48194L8.75904 2.04693C8.51214 2.01599 8.2602 2 8.00408 2C7.74792 2 7.49594 2.016 7.24899 2.04695L6.44133 3.48194C6.12297 4.04758 5.52165 4.39475 4.87261 4.38764L3.22655 4.36961ZM10.655 8.00001C10.655 9.46412 9.46811 10.651 8.004 10.651C6.5399 10.651 5.353 9.46412 5.353 8.00001C5.353 6.53591 6.5399 5.34902 8.004 5.34902C9.46811 5.34902 10.655 6.53591 10.655 8.00001ZM4.88356 3.3877C5.16752 3.39081 5.4306 3.23892 5.56988 2.99146L6.43817 1.44875C6.54914 1.25159 6.7401 1.1101 6.96387 1.07676C7.30327 1.0262 7.65062 1 8.00408 1C8.3575 1 8.7048 1.02619 9.04414 1.07674C9.26792 1.11007 9.45889 1.25157 9.56986 1.44873L10.4382 2.99146C10.5774 3.23892 10.8405 3.39081 11.1245 3.3877L12.8938 3.36832C13.1196 3.36585 13.3372 3.46012 13.4781 3.63661C13.9099 4.17766 14.2632 4.78416 14.5207 5.43884C14.6034 5.6491 14.5763 5.88489 14.4612 6.07931L13.5586 7.60376C13.4139 7.84811 13.4139 8.15189 13.5586 8.39625L14.4612 9.92069C14.5763 10.1151 14.6034 10.3509 14.5207 10.5612C14.2632 11.2158 13.9099 11.8223 13.4781 12.3634C13.3372 12.5399 13.1196 12.6342 12.8938 12.6317L11.1245 12.6123C10.8405 12.6092 10.5774 12.7611 10.4382 13.0085L9.56986 14.5513C9.45889 14.7484 9.26792 14.8899 9.04414 14.9233C8.7048 14.9738 8.3575 15 8.00408 15C7.65062 15 7.30327 14.9738 6.96387 14.9232C6.7401 14.8899 6.54914 14.7484 6.43817 14.5512L5.56988 13.0085C5.4306 12.7611 5.16752 12.6092 4.88356 12.6123L3.1144 12.6317C2.8886 12.6342 2.67096 12.5399 2.5301 12.3634C2.09822 11.8223 1.74489 11.2158 1.48738 10.561C1.40469 10.3508 1.43184 10.115 1.54695 9.92057L2.44942 8.39625C2.5941 8.15189 2.5941 7.84811 2.44942 7.60376L1.54695 6.07944C1.43184 5.88502 1.40469 5.64924 1.48738 5.43898C1.74489 4.78425 2.09822 4.1777 2.53009 3.63661C2.67096 3.46012 2.8886 3.36585 3.1144 3.36832L4.88356 3.3877ZM9.655 8.00001C9.655 8.91183 8.91582 9.65101 8.004 9.65101C7.09218 9.65101 6.353 8.91183 6.353 8.00001C6.353 7.08819 7.09218 6.34902 8.004 6.34902C8.91582 6.34902 9.655 7.08819 9.655 8.00001Z" fill="#CED0D6"/>
+</svg></a>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: stretch">
+<div style="flex: 999 1 980px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+
+<section class="panel" aria-label="Firing now" style="gap: 10px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px"><h1 style="margin: 0; font-size: 15px; font-weight: 600; color: var(--fg-strong)">Firing now: 4 in nonprod</h1><span style="font-size: 12px; color: var(--fg-secondary)">3 rules, 4 firings, one cause · prod and dev are quiet</span><div style="flex: 1"></div><button class="gbtn" onClick="{{silenceAll}}">Silence all 4 for 1 h…</button><a class="pbtn" href="Incident.dc.html" style="text-decoration: none" title="Opens incident mode for nonprod: one timeline, the Lead, who is on it">Start an incident</a></div>
+<article class="say" aria-label="Lead, 10:52" style="padding: 10px 12px; border-radius: 8px; background: var(--bg-elev)">
+<header><span class="face" role="img" aria-label="Lead"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 14.25V2.25" stroke="#beba80" stroke-width="1.5" stroke-linecap="round"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="#beba80" stroke="#beba80" stroke-linejoin="round"></path></svg></span><b>Lead</b><time>10:52</time><small>about the 4 firings</small></header>
+<span style="color: var(--fg-strong); line-height: 1.45">One cause for all four. They share one trace: the NullReferenceException at <button class="jl" type="button">CertificateExpiryMapper.cs:41<span class="pop"><b>Opens in the editor</b>The line, with the failing trace beside it</span></button>, since r-0f3a2 went live at 10:41. Nonprod has had no value for Certificates:Issuer since 10:37. Fix it or roll back once, and all four resolve.</span>
+<span style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 12px"><a href="Azure.dc.html">Open in the Lead’s window</a><a href="Journey.dc.html">Follow a failing request</a><a href="Config.dc.html">Certificates:Issuer history</a></span>
+</article>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px">
+<sc-for list="{{firing}}" as="f" hint-placeholder-count="4">
+<div style="border: 1px solid var(--border-error); background: color-mix(in srgb, var(--danger) 7%, transparent); border-radius: 8px; padding: 9px 10px; display: flex; flex-direction: column; gap: 5px; min-width: 0">
+<span style="display: flex; align-items: center; gap: 7px"><span style="flex: none; width: 12px; height: 12px; background: var(--danger); -webkit-mask: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M3.25%203.25L8.75%208.75M8.75%203.25L3.25%208.75%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat; mask: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M3.25%203.25L8.75%208.75M8.75%203.25L3.25%208.75%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat"></span><b style="font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{f.rule}}</b><span style="margin-left: auto; flex: none; font-family: var(--mono); font-size: 11px; color: var(--fg-muted)">{{f.since}}</span></span>
+<span style="font-size: 12px; color: var(--fg-secondary)">{{f.dim}}</span>
+<svg width="100%" height="34" viewBox="0 0 200 34" preserveAspectRatio="none" role="img" aria-label="{{f.chartLabel}}"><line x1="0" y1="{{f.thY}}" x2="200" y2="{{f.thY}}" stroke="#8c8f95" stroke-width="1" stroke-dasharray="3 3"></line><polyline points="{{f.pts}}" fill="none" stroke="#f57e84" stroke-width="2" stroke-linejoin="round"></polyline></svg>
+<span style="font-size: 12px"><b style="font-weight: 600">{{f.value}}</b> <span style="color: var(--fg-secondary)">{{f.vs}}</span></span>
+<span style="display: flex; align-items: center; gap: 8px"><button class="gbtn" aria-label="{{f.ackLabel}}">Acknowledge</button><a href="{{f.href}}" style="font-size: 12px">{{f.link}}</a></span>
+</div>
+</sc-for>
+</div>
+</section>
+
+<section class="panel" aria-label="Rules" style="gap: 4px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-bottom: 4px"><h2>Rules</h2><span style="font-size: 12px; color: var(--fg-muted)">every 5 minutes on log-orders-*-eus-001 · severity 1 · the team’s mail group hears when a rule fires and when it resolves</span>
+<div style="flex: 1"></div><span style="font-size: 11px; color: var(--fg-muted)">30 days of</span>
+<div role="group" aria-label="History for" style="display: flex; gap: 4px"><sc-for list="{{envs}}" as="e" hint-placeholder-count="3"><button class="ec" onClick="{{e.pick}}" aria-pressed="{{e.on}}" style="background: {{e.bg}}; color: {{e.fg}}; border-color: {{e.bd}}">{{e.l}}</button></sc-for></div></div>
+<div style="display: grid; grid-template-columns: minmax(0,1fr) 84px 110px 70px 70px 70px 250px; gap: 10px; padding: 0 8px 4px; font-size: 11px; color: var(--fg-muted)"><span>Rule</span><span>Window</span><span>Fires at</span><span>Dev</span><span>Nonprod</span><span>Prod</span><span>Fired, last 30 days · {{histEnv}}</span></div>
+<sc-for list="{{rules}}" as="r" hint-placeholder-count="7">
+<button class="rule" onClick="{{r.pick}}" aria-pressed="{{r.on}}" style="background: {{r.bg}}; box-shadow: {{r.ring}}">
+<span style="display: flex; flex-direction: column; gap: 1px; min-width: 0"><span style="font-weight: 500">{{r.name}}</span><span style="font-size: 11px; color: var(--fg-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.what}}</span></span>
+<span style="color: var(--fg-secondary)">{{r.window}}</span><span style="color: var(--fg-secondary)">{{r.at}}</span>
+<sc-for list="{{r.envs}}" as="x" hint-placeholder-count="3"><span style="display: flex; align-items: center; gap: 5px; font-size: 12px; color: {{x.fg}}"><span style="flex: none; width: 12px; height: 12px; background: {{x.ic}}; -webkit-mask: {{x.clip}}; mask: {{x.clip}}"></span>{{x.t}}</span></sc-for>
+<span role="img" aria-label="{{r.histLabel}}" style="display: flex; gap: 2px"><sc-for list="{{r.days}}" as="d" hint-placeholder-count="30"><span style="width: 6px; height: 14px; border-radius: 1px; background: {{d.bg}}; box-shadow: {{d.ring}}"></span></sc-for></span>
+</button>
+</sc-for>
+<article class="say" aria-label="Lead, 10:53" style="margin-top: 6px; padding: 10px 12px; border: 1px dashed var(--border-strong); border-radius: 8px">
+<header><span class="face" role="img" aria-label="Lead"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 14.25V2.25" stroke="#beba80" stroke-width="1.5" stroke-linecap="round"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="#beba80" stroke="#beba80" stroke-linejoin="round"></path></svg></span><b>Lead</b><time>10:53</time><small>a gap in the rules</small></header>
+<span style="color: var(--fg-strong); line-height: 1.45">No rule noticed the slow list requests. p95 on GET /certificates went from 220 ms to 1.9 s after the migration dropped an index; the latency rule only fires above 5 s for a whole app.</span>
+<span style="display: flex; align-items: center; gap: 8px"><button class="gbtn" title="Adds a task for the Builder on ORD-812: a per-endpoint p95 rule in infra/alerts/main.tf">Ask the Builder to draft a rule…</button><a href="Azure.dc.html" style="font-size: 12px">Open in the Lead’s window</a></span>
+</article>
+</section>
+</div>
+
+<aside aria-label="Rule" class="panel" style="flex: 1 1 380px; min-width: 340px; padding: 14px; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 3px"><span style="font-size: 12px; color: var(--fg-muted)">Rule · nonprod</span><h2 style="font-size: 15px">{{d.name}}</h2><span style="font-family: var(--mono); font-size: 11px; color: var(--fg-secondary); word-break: break-all">{{d.id}}</span></div>
+<span style="font-size: 12px; line-height: 1.5; color: var(--fg)">{{d.desc}}</span>
+<span class="kick">Query, simplified</span>
+<pre class="cmd" aria-label="KQL query" style="word-break: normal; color: var(--fg)">{{d.kql}}</pre>
+<div style="display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 5px 8px; font-size: 12px; line-height: 1.4">
+<span style="color: var(--fg-muted)">Fires at</span><span>{{d.at}}</span>
+<span style="color: var(--fg-muted)">Split by</span><span>{{d.split}}</span>
+<span style="color: var(--fg-muted)">Notifies</span><span>ag-orders-nonprod · the team’s mail group</span>
+<span style="color: var(--fg-muted)">Defined in</span><span><button class="jl" type="button">{{d.file}}<span class="pop up"><b>Opens in the editor</b>The rule in infra/alerts; changes deploy with deploy-alerts</span></button> · deploys with deploy-alerts</span>
+<span style="color: var(--fg-muted)">Now</span><span style="color: {{d.nowFg}}">{{d.now}}</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 11px; color: var(--fg-muted)">Last firings</span>
+<sc-for list="{{d.last}}" as="l" hint-placeholder-count="3"><span style="display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; font-size: 12px"><span style="font-family: var(--mono); font-size: 11px; color: var(--fg-muted)">{{l.t}}</span><span>{{l.m}}</span></span></sc-for>
+</div>
+<sc-if value="{{confirm}}" hint-placeholder-val="{{ false }}">
+<div class="confirm" role="group" aria-label="Confirm">
+<b style="font-weight: 600">{{c.title}}</b>
+<span style="font-size: 12px; line-height: 1.45; color: var(--fg)">{{c.what}}</span>
+<pre class="cmd" aria-label="The command it runs">{{c.cmd}}</pre>
+<span style="font-size: 12px; color: var(--fg-secondary)">Undo: delete the processing rule. Needs Contributor on the nonprod group: <a href="Access.dc.html">active until 12:40</a>.</span>
+<span style="display: flex; gap: 6px"><button class="pbtn">Silence</button><button class="gbtn" onClick="{{closeConfirm}}">Cancel</button><span style="margin-left: auto; align-self: center; font-size: 11px; color: var(--fg-muted)">runs in the Terminal tool window</span></span>
+</div>
+</sc-if>
+<sc-if value="{{d.firing}}" hint-placeholder-val="{{ true }}"><div style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--danger) 7%, transparent); font-size: 12px"><span style="flex: 1; color: var(--fg)">Firing with 3 others, one cause.</span><a href="Incident.dc.html">Start an incident</a></div></sc-if>
+<div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto">
+<button class="gbtn" onClick="{{silenceOne}}">Silence…</button><button class="gbtn">Send a test alert…</button><button class="gbtn" title="Opens the query in the Logs tool window, on nonprod">Run the query in Logs</button><button class="gbtn" title="Opens infra/alerts/main.tf at this rule">Edit the rule</button>
+</div>
+</aside>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  renderVals() {
+    // The IDE's own status marks (src/ui/openidea/status): done, failed, needs you, stuck, progress, to do, neutral.
+    const MKS = (i) => "url('data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12" fill="none">' + i + '</svg>') + "') center / contain no-repeat";
+    const MK = {
+      ok: MKS('<path fill-rule="evenodd" d="M6 1A5 5 0 1 1 6 11A5 5 0 0 1 6 1ZM3.041 6.745L5.314 9.018L9.057 4.859L7.943 3.855L5.257 6.839L4.102 5.684Z" fill="#000"/>'),
+      bad: MKS('<path d="M3.25 3.25L8.75 8.75M8.75 3.25L3.25 8.75" stroke="#000" stroke-width="2" stroke-linecap="round"/>'),
+      wait: MKS('<path d="M2 8.25L3.25 6.5V4.5A2.75 2.75 0 0 1 8.75 4.5V6.5L10 8.25Z" fill="#000" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/><path d="M4.5 10H7.5A1.5 1.5 0 0 1 4.5 10Z" fill="#000"/>'),
+      warn: MKS('<path fill-rule="evenodd" d="M6 2L10.25 10.25L1.75 10.25ZM5.25 5h1.5v2h-1.5zM5.25 8h1.5v1.5h-1.5z" fill="#000"/><path d="M6 2L10.25 10.25L1.75 10.25Z" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/>'),
+      run: MKS('<circle cx="6" cy="6" r="4.25" stroke="#000" stroke-width="1.5"/><path d="M6 1.75A4.25 4.25 0 0 1 6 10.25Z" fill="#000"/>'),
+      none: MKS('<circle cx="6" cy="6" r="4.25" stroke="#000" stroke-width="1.5"/>'),
+      info: MKS('<circle cx="6" cy="6" r="4.25" stroke="#000" stroke-width="1.5"/><circle cx="6" cy="6" r="1" fill="#000"/>')
+    };
+    const MKC = { ok: '#6db083', bad: '#f57e84', wait: '#d59637', warn: '#d59637', run: '#548af7', none: '#8c8f95', info: '#548af7' };
+    const s = this.state || {};
+    const pick = s.rule || 'http_5xx';
+    const env = s.env || 'nonprod';
+    const confirm = s.confirm || null;
+    const SH = {
+      firing: ['#f57e84', '0', 'polygon(50% 0, 100% 50%, 50% 100%, 0 50%)', 'none', '#f57e84', 'firing'],
+      quiet: ['#6db083', '50%', 'none', 'none', '#9fa2a8', 'quiet'],
+      off: ['transparent', '50%', 'none', 'inset 0 0 0 1.5px #40434a', '#8c8f95', 'off']
+    };
+    const AM = { firing: 'bad', quiet: 'ok', off: 'none' };
+    for (const k in SH) { SH[k][0] = MKC[AM[k]]; SH[k][2] = MK[AM[k]]; }
+    const R = [
+      ['app_silent', 'App silent', 'The API or the BFF sends no telemetry at all', '15 min', 'no telemetry', ['quiet', 'quiet', 'quiet'], { prod: [], nonprod: [], dev: [] }, 'role (api, bff)', 'main.tf:90'],
+      ['http_5xx', 'HTTP 5xx', 'One container answers requests with 5xx', '1 h', '10 or more', ['quiet', 'firing', 'quiet'], { nonprod: [14, 29], prod: [], dev: [] }, 'container (api, bff)', 'main.tf:142'],
+      ['app_errors', 'App errors', 'Our own code in the API or the BFF logs an error', '15 min', '1 or more', ['quiet', 'firing', 'quiet'], { nonprod: [3, 29], prod: [18], dev: [22] }, 'role (api, bff)', 'main.tf'],
+      ['event_failures', 'Event failures', 'The Service Bus listener logs a failure that needs a person', '15 min', '1 or more', ['quiet', 'firing', 'quiet'], { nonprod: [29], prod: [], dev: [] }, 'listener event id', 'main.tf:248'],
+      ['event_pipeline_silent', 'Event pipeline silent', 'No event from a watched topic for longer than its limit (prod only)', '6 h · 2 days', 'no event', ['off', 'off', 'quiet'], { prod: [28], nonprod: [], dev: [] }, 'topic', 'main.tf:195'],
+      ['app_configuration', 'Started without App Configuration', 'The API or the BFF starts without Azure App Configuration', '15 min', '1 or more', ['quiet', 'quiet', 'quiet'], { prod: [], nonprod: [9], dev: [] }, 'role (api, bff)', 'main.tf'],
+      ['latency', 'Slow responses', 'P95 response time of the API or the BFF is too long', '1 h', 'p95 over 5 s, 20+ requests', ['quiet', 'quiet', 'quiet'], { prod: [], nonprod: [], dev: [] }, 'role (api, bff)', 'main.tf']
+    ];
+    const ENVS = ['dev', 'nonprod', 'prod'];
+    const rules = R.map(([id, name, what, window, at, st, hist]) => {
+      const on = id === pick;
+      const days = hist[env] || [];
+      return {
+        name, what, window, at, on: on ? 'true' : 'false', bg: on ? '#2a4371' : 'transparent', ring: on ? 'inset 0 0 0 1px #3871e1' : 'none',
+        envs: st.map((x) => ({ t: SH[x][5], ic: SH[x][0], rad: SH[x][1], clip: SH[x][2], hollow: SH[x][3], fg: SH[x][4] })),
+        days: Array.from({ length: 30 }, (_, i) => ({ bg: days.includes(i) ? '#f57e84' : 'transparent', ring: days.includes(i) ? 'none' : 'inset 0 0 0 1px #33353b' })),
+        histLabel: days.length ? 'Fired on ' + days.length + ' of the last 30 days in ' + env : 'Did not fire in the last 30 days in ' + env,
+        pick: () => this.setState({ rule: id, confirm: null })
+      };
+    });
+    const envs = ENVS.map((e) => ({ l: e, on: e === env ? 'true' : 'false', bg: e === env ? '#2a4371' : 'transparent', fg: e === env ? '#dfe1e5' : '#9fa2a8', bd: e === env ? '#3871e1' : '#40434a', pick: () => this.setState({ env: e }) }));
+    const P = (arr) => arr.map((y, i) => (i * 200 / (arr.length - 1)).toFixed(0) + ',' + y).join(' ');
+    const firing = [
+      { rule: 'HTTP 5xx', dim: 'container api · r-0f3a2', since: '10:44', value: '212', vs: 'since 10:41 · fires at 10 an hour', ackLabel: 'Acknowledge HTTP 5xx on api', pts: P([32, 32, 31, 32, 32, 22, 12, 6, 4, 3]), thY: 24, chartLabel: '5xx per hour rose above the threshold of 10 at 10:44', link: 'Follow a request', href: 'Journey.dc.html' },
+      { rule: 'HTTP 5xx', dim: 'container bff · follows the api', since: '10:44', value: '212', vs: 'each one passes on an api 5xx', ackLabel: 'Acknowledge HTTP 5xx on bff', pts: P([32, 32, 32, 32, 32, 22, 12, 6, 4, 3]), thY: 24, chartLabel: 'bff 5xx follow the api', link: 'Why both fire', href: 'Azure.dc.html' },
+      { rule: 'App errors', dim: 'role api · NullReferenceException', since: '10:44', value: '188', vs: 'in the last 15 min · fires at 1', ackLabel: 'Acknowledge App errors', pts: P([32, 32, 32, 32, 32, 30, 14, 5, 4, 4]), thY: 30, chartLabel: 'errors per 15 minutes rose from 0 at 10:44', link: 'Open the line', href: 'Journey.dc.html' },
+      { rule: 'Event failures', dim: 'listener · sbts-orders', since: '10:49', value: '2', vs: 'in the last 15 min · fires at 1', ackLabel: 'Acknowledge Event failures', pts: P([32, 32, 32, 32, 32, 32, 32, 26, 20, 20]), thY: 30, chartLabel: 'listener failures rose to 2 at 10:49', link: '2 dead letters', href: 'ServiceBus.dc.html' }
+    ];
+    const D = {
+      http_5xx: { name: 'HTTP 5xx', id: 'alert-orders-http-5xx-nonprod', desc: 'One container answered at least 10 requests with 5xx in 1 hour. A BFF 5xx often follows an API 5xx, so both can fire for one fault.', kql: 'AppRequests\n| where AppRoleName in ("api", "bff")\n| where toint(ResultCode) >= 500\n| summarize failed = count() by role = AppRoleName', at: '10 or more in 1 hour, per container', split: 'container', file: 'infra/alerts/main.tf:142', now: 'firing for api and bff since 10:44', nowFg: '#f57e84', last: [{ t: 'Today 10:44', m: 'api and bff · r-0f3a2' }, { t: 'Dec 12 14:02', m: 'api · Postgres failover, 20 min' }] },
+      app_errors: { name: 'App errors', id: 'alert-orders-app-errors-nonprod', desc: 'Our own code in the API or the BFF logged an error in the last 15 minutes. Errors from libraries are not counted.', kql: 'AppExceptions\n| where AppRoleName in ("api", "bff")\n| summarize errors = count() by role = AppRoleName', at: '1 or more in 15 minutes', split: 'role', file: 'infra/alerts/main.tf', now: 'firing for api since 10:44', nowFg: '#f57e84', last: [{ t: 'Today 10:44', m: 'NullReferenceException at CertificateExpiryMapper.cs:41' }, { t: 'Nov 29 09:10', m: 'Timeout calling Redis, 1 error' }] },
+      event_failures: { name: 'Event failures', id: 'alert-orders-event-failures-nonprod', desc: 'The Service Bus listener in the API logged a warning or an error that needs a person. Planned retries (12025) are not counted.', kql: 'AppTraces\n| where AppRoleName == "api"\n| where EventId between (12000 .. 12099) and EventId != 12025\n| summarize failures = count() by EventId', at: '1 or more in 15 minutes', split: 'listener event id', file: 'infra/alerts/main.tf:248', now: 'firing since 10:49', nowFg: '#f57e84', last: [{ t: 'Today 10:49', m: '2 events hit the NullReference, now 2 dead letters' }] },
+      app_silent: { name: 'App silent', id: 'alert-orders-app-silent-nonprod', desc: 'No replica of the API or the BFF sent telemetry for 15 minutes. Every replica is down, or none can reach Application Insights.', kql: 'AppRequests\n| summarize seen = count() by role = AppRoleName', at: 'no telemetry at all in 15 minutes', split: 'role', file: 'infra/alerts/main.tf:90', now: 'quiet', nowFg: '#9fa2a8', last: [{ t: 'never', m: 'in the last 30 days' }] },
+      event_pipeline_silent: { name: 'Event pipeline silent', id: 'alert-orders-event-pipeline-silent-prod', desc: 'The API processed no event from a watched topic for longer than its limit: sbt-organizations 6 hours, sbt-fulfilment 2 days. Off in dev and nonprod, where weekends are quiet.', kql: 'AppTraces\n| where AppRoleName == "api" and EventId == 12010\n| summarize last = max(TimeGenerated) by topic', at: 'no event past the topic’s limit', split: 'topic', file: 'infra/alerts/main.tf:195', now: 'off here · quiet in prod', nowFg: '#9fa2a8', last: [{ t: 'Dec 25 (prod)', m: 'sbt-organizations, resolved after 9 h' }] },
+      app_configuration: { name: 'Started without App Configuration', id: 'alert-orders-app-configuration-nonprod', desc: 'The API or the BFF started without Azure App Configuration and runs on its built-in defaults.', kql: 'AppTraces\n| where Message has "App Configuration unavailable"\n| summarize starts = count() by role = AppRoleName', at: '1 or more in 15 minutes', split: 'role', file: 'infra/alerts/main.tf', now: 'quiet · the 10:41 start read it fine', nowFg: '#9fa2a8', last: [{ t: 'Dec 17 08:30', m: 'bff · network rule change, 12 min' }] },
+      latency: { name: 'Slow responses', id: 'alert-orders-latency-nonprod', desc: 'The P95 response time of the API or the BFF was longer than 5000 ms over 20 or more requests in 1 hour.', kql: 'AppRequests\n| where AppRoleName in ("api", "bff")\n| summarize p95 = percentile(DurationMs, 95), n = count() by role = AppRoleName', at: 'p95 over 5000 ms, 20 or more requests', split: 'role', file: 'infra/alerts/main.tf', now: 'quiet · api p95 is 1.9 s, below 5 s', nowFg: '#d59637', last: [{ t: 'never', m: 'in the last 30 days' }] }
+    };
+    const d = { ...D[pick], firing: ['http_5xx', 'app_errors', 'event_failures'].includes(pick) };
+    const RG = 'rg-orders-containers-nonprod-eus-001';
+    const scope = (rid) => '/subscriptions/‹nonprod subscription›/resourceGroups/' + RG + '/providers/Microsoft.Insights/scheduledQueryRules/' + rid;
+    const C = {
+      one: { title: 'Silence ' + d.name + ' in nonprod for 1 hour?', what: 'The rule keeps running and shows here; the team’s mail group hears nothing until 11:58.', cmd: 'az monitor alert-processing-rule create -n silence-' + pick.replace(/_/g, '-') + '-np -g ' + RG + ' \\\n  --rule-type RemoveAllActionGroups --scopes ' + scope(d.id) + ' \\\n  --schedule-start-datetime "2026-12-26 10:58:00" --schedule-end-datetime "2026-12-26 11:58:00"' },
+      all: { title: 'Silence all 4 firings in nonprod for 1 hour?', what: 'HTTP 5xx, App errors and Event failures keep running and show here; the team’s mail group hears nothing until 11:58.', cmd: 'az monitor alert-processing-rule create -n silence-ord-812-np -g ' + RG + ' \\\n  --rule-type RemoveAllActionGroups \\\n  --scopes ' + scope('alert-orders-http-5xx-nonprod') + ' ' + scope('alert-orders-app-errors-nonprod') + ' ' + scope('alert-orders-event-failures-nonprod') + ' \\\n  --schedule-start-datetime "2026-12-26 10:58:00" --schedule-end-datetime "2026-12-26 11:58:00"' }
+    };
+    return {
+      rules, envs, firing, d, histEnv: env,
+      confirm: !!confirm, c: confirm ? C[confirm] : C.one,
+      silenceOne: () => this.setState({ confirm: 'one' }),
+      silenceAll: () => this.setState({ confirm: 'all' }),
+      closeConfirm: () => this.setState({ confirm: null })
+    };
+  }
+}
+</script>
+</body>
+</html>
