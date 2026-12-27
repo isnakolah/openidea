@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A ticket's delivery: runs, gates, quality and where it runs</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#26282c;color-scheme:dark}
+.ide{--bg-island:#191a1c;--bg-elev:#212326;--bg-hover:#ffffff17;--bg-pressed:#ffffff29;--bg-selected:#2a4371;--border-content:#33353b;--border-strong:#40434a;--border-error:#80383e;--border-warning:#694820;--fg-strong:#dfe1e5;--fg:#d1d3d9;--fg-secondary:#9fa2a8;--fg-muted:#8c8f95;--accent:#3871e1;--link:#71a1fe;--danger:#f57e84;--warning:#d59637;--success:#6db083;--info:#548af7;--mono:"JetBrains Mono",ui-monospace,monospace;font-family:Inter,system-ui,sans-serif;font-size:13px;color:var(--fg)}
+:where(.ide) button{font:inherit;color:inherit;cursor:default}
+:where(.ide) a{color:var(--link);text-decoration:none}
+:where(.ide) a:hover{text-decoration:underline}
+.ide button:focus-visible,.ide a:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.ide svg{display:block;flex:none}
+.mk{flex:none;display:inline-block;width:12px;height:12px}
+.view{display:flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:0;border-radius:6px;background:none;color:var(--fg-secondary)}
+.view:hover{background:var(--bg-hover);text-decoration:none}
+.view[aria-current="page"]{color:var(--fg-strong);background:var(--bg-pressed)}
+.tab{display:flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:0;background:none;color:var(--fg-secondary)}
+.tab:hover{color:var(--fg-strong);text-decoration:none}
+.tab[aria-current="page"]{color:var(--fg-strong);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent)}
+.tab[aria-disabled="true"]{color:#6f737a}
+.badge{min-width:16px;height:16px;box-sizing:border-box;padding:0 4px;border-radius:4px;background:color-mix(in srgb,var(--info) 22%,transparent);color:var(--fg-strong);font-size:11px;line-height:16px;text-align:center;font-weight:400}
+.gbtn{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border:0;border-radius:4px;background:transparent;box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-strong);white-space:nowrap}
+.gbtn:hover{background:color-mix(in srgb,transparent 94%,#dfe1e5)}
+.switch{display:flex;align-items:center;gap:8px;height:28px;padding:0 6px;border:0;border-radius:6px;background:none;color:var(--fg)}
+.switch:hover{background:var(--bg-hover)}
+.ide{--bg-feedback-error:#56272b;--bg-feedback-warning:#44321d;--bg-feedback-success:#203b2a;--bg-feedback-info:#233558;--lead:#b3ae60}
+.ide ::placeholder{color:var(--fg-muted)}
+.ide input:focus-visible,.ide textarea:focus-visible,.ide summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.panel{border:1px solid var(--border-content);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.panel h2{margin:0;font-size:13px;font-weight:600;color:var(--fg-strong)}
+.pbtn{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border:0;border-radius:4px;background:var(--accent);color:#ffffff;font-weight:500;white-space:nowrap}
+.pbtn:hover{background:#2f63c8}
+.dbtn{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border:0;border-radius:4px;background:transparent;box-shadow:inset 0 0 0 1px var(--border-error);color:var(--danger);white-space:nowrap}
+.dbtn:hover{background:color-mix(in srgb,var(--danger) 10%,transparent)}
+.gbtn[aria-checked="true"]{background:var(--bg-selected);box-shadow:inset 0 0 0 1px var(--accent)}
+.cmd{margin:0;background:var(--bg-island);border:1px solid var(--border-content);border-radius:6px;padding:8px 10px;font-family:var(--mono);font-size:11px;line-height:1.55;white-space:pre-wrap;word-break:break-all;color:var(--fg-strong)}
+.confirm{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid var(--border-strong);border-radius:8px;background:var(--bg-elev)}
+.face{flex:none;width:20px;height:20px;box-sizing:border-box;border-radius:4px;border:1px solid rgba(179,174,96,.4);background:rgba(179,174,96,.16);display:inline-flex;align-items:center;justify-content:center}
+.say{display:flex;flex-direction:column;gap:6px}
+.say header{display:flex;align-items:center;gap:6px;height:20px}
+.say header b{font-weight:600;color:var(--fg-strong)}
+.say header time,.say header small{font-size:12px;color:var(--fg-muted)}
+.jl{position:relative;display:inline;background:none;border:0;border-bottom:1px dotted #4d6fae;border-radius:0;padding:0;font:inherit;color:var(--link);text-align:left;cursor:pointer}
+.jl:hover{color:#8db4ff}
+.pop{display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:5;width:230px;background:#26282c;border:1px solid var(--border-strong);border-radius:8px;padding:8px 10px;box-shadow:0 8px 24px rgba(0,0,0,.45);font-family:Inter,system-ui,sans-serif;font-size:12px;font-weight:400;letter-spacing:0;color:var(--fg);line-height:1.45;white-space:normal;text-align:left;pointer-events:none}
+.pop b{display:block;color:var(--fg-strong);font-weight:600;margin-bottom:2px}
+.pop.up{top:auto;bottom:calc(100% + 6px)}
+aside .pop{left:auto;right:-8px}
+.jl:hover .pop,.jl:focus-visible .pop{display:block}
+.stage{border:1px solid var(--border-content);background:transparent;border-radius:10px;padding:10px 12px;text-align:left;display:flex;flex-direction:column;gap:4px;min-width:0}
+.stage:hover{border-color:var(--border-strong);background:var(--bg-hover)}
+.run:hover td,.run:hover th{background:var(--bg-hover)}
+.t{width:100%;border-collapse:separate;border-spacing:0;font-size:12px}
+.t th{font-weight:500;color:var(--fg-muted);text-align:left;padding:5px 8px;border-bottom:1px solid var(--border-strong);font-size:11px}
+.t td,.t tbody th{padding:7px 8px;border-bottom:1px solid var(--border-content);vertical-align:middle;text-align:left;font-weight:400}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:none}
+.wr{display:grid;grid-template-columns:104px minmax(0,1fr);gap:8px;padding:6px 4px;border-radius:6px;font-size:12px;line-height:1.4}
+.wr:hover{background:var(--bg-hover)}
+.q{border:0;background:var(--bg-elev);border-radius:8px;padding:10px 12px;text-align:left;display:flex;flex-direction:column;gap:3px;color:var(--fg-strong)}
+.q:hover{text-decoration:none;box-shadow:inset 0 0 0 1px var(--border-strong)}
+.azchip{display:inline-flex;align-items:center;gap:4px;font-family:var(--mono);font-size:11px;color:var(--fg-secondary)}
+.hev{display:grid;grid-template-columns:40px 66px minmax(0,1fr);gap:6px;align-items:center;font-size:12px;padding:3px 4px;border-radius:6px}
+.hev:hover{background:var(--bg-hover)}
+.hev em{justify-self:start;font-style:normal;font-size:11px;font-weight:600;padding:0 5px;line-height:16px;border-radius:4px;background:var(--bg-hover);color:var(--fg-secondary)}
+
+</style>
+</helmet>
+<div class="ide" style="box-sizing: border-box; min-height: 1000px; padding: 6px; display: flex; flex-direction: column; background: #26282c">
+<div style="flex: 1; display: flex; flex-direction: column; background: var(--bg-island); border-radius: 10px; overflow: hidden">
+
+<div style="display: flex; align-items: center; gap: 2px; height: 40px; padding: 0 8px; border-bottom: 1px solid var(--border-content); flex: none">
+<nav aria-label="Views" style="display: flex; gap: 2px">
+<a class="view" aria-current="page" href="Main.dc.html">Board</a>
+<button class="view">Standup</button>
+<button class="view">Design</button>
+<button class="view">Browser</button>
+<button class="view">Factory</button>
+<a class="view" href="Azure.dc.html">Azure<i role="img" aria-label="Nonprod: 1 failing" style="width: 6px; height: 6px; border-radius: 50%; background: var(--warning)"></i></a>
+</nav>
+<div style="flex: 1"></div>
+<span style="font-size: 12px; color: var(--fg-muted); padding-right: 6px">3 subscriptions · signed in with az CLI</span>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px; padding: 0 16px 16px; flex: 1">
+
+<section aria-label="ORD-812" style="display: flex; flex-direction: column; gap: 6px; margin: 0 -16px; padding: 12px 16px 0; border-bottom: 1px solid var(--border-content)">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+<span style="font-family: var(--mono); font-size: 12px; color: var(--fg-secondary)">ORD-812</span>
+<h1 style="margin: 0; font-size: 15px; font-weight: 600; color: var(--fg-strong)">Rotate certificates before expiry</h1>
+<span style="display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--fg-secondary)"><span class="mk" style="background: var(--success); -webkit-mask: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M6%201A5%205%200%201%201%206%2011A5%205%200%200%201%206%201ZM3.041%206.745L5.314%209.018L9.057%204.859L7.943%203.855L5.257%206.839L4.102%205.684Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat; mask: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M6%201A5%205%200%201%201%206%2011A5%205%200%200%201%206%201ZM3.041%206.745L5.314%209.018L9.057%204.859L7.943%203.855L5.257%206.839L4.102%205.684Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat"></span>Done</span>
+<span class="azchip" title="Furthest environment: nonprod, failing since 10:41"><span class="mk" style="background: var(--danger); -webkit-mask: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M3.25%203.25L8.75%208.75M8.75%203.25L3.25%208.75%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat; mask: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M3.25%203.25L8.75%208.75M8.75%203.25L3.25%208.75%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat"></span>nonprod</span>
+<div style="flex: 1"></div>
+<span style="font-size: 12px; color: var(--fg-muted)">Version 2026.12.26.4 ·</span>
+<button class="jl" type="button" style="font-size: 12px">PR 8841<span class="pop" style="left: auto; right: 0"><b>Opens in Pull Requests</b>Merged 10:28 · 2 approvals · 6 files</span></button>
+</div>
+<nav aria-label="Task views" style="display: flex; flex-wrap: wrap; gap: 2px; margin-left: -10px">
+<button class="tab">Overview</button><button class="tab">Changes <span style="color: var(--fg-muted)">6</span></button><button class="tab">Checks <span class="mk" role="img" aria-label="1 failing" style="background: var(--danger); -webkit-mask: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M3.25%203.25L8.75%208.75M8.75%203.25L3.25%208.75%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat; mask: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M3.25%203.25L8.75%208.75M8.75%203.25L3.25%208.75%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat"></span><span style="color: var(--fg-muted)">1</span></button><button class="tab">Flows <span style="color: var(--fg-muted)">3</span></button>
+<button class="tab" aria-current="page">Delivery <span class="mk" role="img" aria-label="Failing in nonprod" style="background: var(--danger); -webkit-mask: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M3.25%203.25L8.75%208.75M8.75%203.25L3.25%208.75%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat; mask: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M3.25%203.25L8.75%208.75M8.75%203.25L3.25%208.75%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat"></span></button>
+<button class="tab">Usage</button>
+</nav>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: stretch">
+<div style="flex: 999 1 960px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+
+<section class="panel" aria-label="Where it runs" style="gap: 12px">
+<div style="display: flex; align-items: baseline; gap: 10px"><h2>Where it runs</h2><span style="font-size: 12px; color: var(--fg-secondary)">From the merge on: one image, promoted by digest. Pick a stage.</span></div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; position: relative">
+<sc-for list="{{stages}}" as="st" hint-placeholder-count="5">
+<button class="stage" onClick="{{st.pick}}" aria-pressed="{{st.on}}" style="background: {{st.bg}}; border-color: {{st.bd}}; box-shadow: {{st.ring}}; position: relative">
+<span style="display: flex; align-items: center; gap: 7px"><span style="flex: none; width: 12px; height: 12px; background: {{st.ic}}; -webkit-mask: {{st.clip}}; mask: {{st.clip}}"></span><span style="font-size: 12px; font-weight: 600; color: var(--fg-strong)">{{st.label}}</span><span style="margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--fg-muted)">{{st.at}}</span></span>
+<span style="font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: {{st.fg}}">{{st.main}}</span>
+<span style="font-size: 11px; color: var(--fg-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{st.meta}}</span>
+<span aria-hidden="true" style="position: absolute; right: -19px; top: 50%; width: 18px; height: 0; border-top: 2px {{st.link}} var(--border-strong); display: {{st.arrow}}"></span>
+</button>
+</sc-for>
+</div>
+<div style="background: var(--bg-elev); border-radius: 10px; padding: 12px 14px; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; font-weight: 600">{{d.title}}</span>
+<sc-for list="{{d.facts}}" as="f" hint-placeholder-count="4">
+<div style="display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; font-size: 12px; line-height: 1.4"><span style="color: var(--fg-muted)">{{f.k}}</span><span>{{f.v}}</span></div>
+</sc-for>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 11px; color: var(--fg-muted)">{{d.listTitle}}</span>
+<sc-for list="{{d.list}}" as="l" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 8px; font-size: 12px"><span style="flex: none; width: 12px; height: 12px; background: {{l.ic}}; -webkit-mask: {{l.clip}}; mask: {{l.clip}}"></span><span style="min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{l.t}}</span><span style="margin-left: auto; font-size: 11px; color: var(--fg-muted); white-space: nowrap">{{l.m}}</span></div>
+</sc-for>
+<div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px">
+<sc-for list="{{d.actions}}" as="a" hint-placeholder-count="2"><sc-if value="{{a.isLink}}" hint-placeholder-val="{{ true }}"><a class="gbtn" href="{{a.href}}" title="{{a.where}}" style="text-decoration: none">{{a.t}}</a></sc-if><sc-if value="{{a.isBtn}}" hint-placeholder-val="{{ false }}"><button class="gbtn" title="{{a.where}}">{{a.t}}</button></sc-if></sc-for>
+</div>
+</div>
+</div>
+</section>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px">
+<section class="panel" aria-label="Gates">
+<div style="display: flex; align-items: baseline; gap: 8px"><h2>Gates</h2><span style="font-size: 12px; color: var(--fg-muted)">what a person or a check must pass</span></div>
+<div style="display: flex; gap: 10px; padding: 6px 4px"><span style="flex: none; margin-top: 4px; width: 12px; height: 12px; background: var(--success); -webkit-mask: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M6%201A5%205%200%201%201%206%2011A5%205%200%200%201%206%201ZM3.041%206.745L5.314%209.018L9.057%204.859L7.943%203.855L5.257%206.839L4.102%205.684Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat; mask: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M6%201A5%205%200%201%201%206%2011A5%205%200%200%201%206%201ZM3.041%206.745L5.314%209.018L9.057%204.859L7.943%203.855L5.257%206.839L4.102%205.684Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat"></span><span style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-weight: 500">SQL review · review-db-change</span><span style="font-size: 12px; color: var(--fg-secondary)">Migration 20261226_AddRotation · approved by ‹reviewer› at 10:39 · <button class="jl" type="button" style="font-size: 12px">Read the SQL<span class="pop"><b>Opens in the editor</b>The migration and the SQL the plan step printed</span></button></span></span></div>
+<div style="display: flex; gap: 10px; padding: 8px 4px; border-radius: 8px; background: {{gateBg}}"><span style="flex: none; margin-top: 4px; width: 12px; height: 12px; background: var(--warning); -webkit-mask: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M2%208.25L3.25%206.5V4.5A2.75%202.75%200%200%201%208.75%204.5V6.5L10%208.25Z%22%20fill%3D%22%23000%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M4.5%2010H7.5A1.5%201.5%200%200%201%204.5%2010Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat; mask: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M2%208.25L3.25%206.5V4.5A2.75%202.75%200%200%201%208.75%204.5V6.5L10%208.25Z%22%20fill%3D%22%23000%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M4.5%2010H7.5A1.5%201.5%200%200%201%204.5%2010Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat"></span><span style="display: flex; flex-direction: column; gap: 5px; min-width: 0; flex: 1"><span style="font-weight: 500">Promote to prod · approve-promotion</span><span style="font-size: 12px; color: var(--fg-secondary); line-height: 1.4">You and ‹approver› can approve. <a href="Azure.dc.html">The Lead is holding it</a>: nonprod has failed since 10:41.</span>
+<sc-if value="{{confirm}}" hint-placeholder-val="{{ false }}"><span class="confirm" role="group" aria-label="Confirm approval"><span style="font-size: 12px; line-height: 1.45; color: var(--fg)">Approve run #51938 to prod while nonprod fails? It ships the empty-Issuer failure to prod. The approval is recorded under your name in Azure DevOps.</span><pre class="cmd" aria-label="The command it runs">{{approveCmd}}</pre><span style="display: flex; gap: 6px"><button class="dbtn">Approve anyway</button><button class="gbtn" onClick="{{toggleConfirm}}">Cancel</button></span></span></sc-if>
+<sc-if value="{{noConfirm}}" hint-placeholder-val="{{ true }}"><span style="display: flex; gap: 6px"><button class="gbtn" onClick="{{toggleConfirm}}" aria-expanded="false">Approve…</button><button class="gbtn" title="Asks for a note, then rejects in Azure DevOps">Reject with a note…</button></span></sc-if>
+</span></div>
+<div style="display: flex; gap: 10px; padding: 6px 4px"><span style="flex: none; margin-top: 4px; width: 12px; height: 12px; background: var(--fg-muted); -webkit-mask: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Ccircle%20cx%3D%226%22%20cy%3D%226%22%20r%3D%224.25%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat; mask: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Ccircle%20cx%3D%226%22%20cy%3D%226%22%20r%3D%224.25%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat"></span><span style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 500">Release check · check-prod-release</span><span style="font-size: 12px; color: var(--fg-secondary)">Runs after the approval: version, image digest, change window</span></span></div>
+</section>
+
+<section class="panel" aria-label="Quality">
+<div style="display: flex; align-items: baseline; gap: 8px"><h2>Quality</h2><span style="font-size: 12px; color: var(--fg-muted)">from run #51938, image sha256:9f2c…e01</span></div>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px">
+<a class="q" href="Pipeline.dc.html"><span style="font-size: 11px; color: var(--fg-secondary)">Tests</span><span style="display: flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; background: var(--success); -webkit-mask: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M6%201A5%205%200%201%201%206%2011A5%205%200%200%201%206%201ZM3.041%206.745L5.314%209.018L9.057%204.859L7.943%203.855L5.257%206.839L4.102%205.684Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat; mask: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M6%201A5%205%200%201%201%206%2011A5%205%200%200%201%206%201ZM3.041%206.745L5.314%209.018L9.057%204.859L7.943%203.855L5.257%206.839L4.102%205.684Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat"></span><b style="font-size: 15px; font-weight: 600">1 412 passed</b></span><span style="font-size: 11px; color: var(--fg-muted)">12 new · 3 skipped · 0 failed</span></a>
+<a class="q" href="Pipeline.dc.html"><span style="font-size: 11px; color: var(--fg-secondary)">Coverage</span><span style="display: flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; background: var(--success); -webkit-mask: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M6%201A5%205%200%201%201%206%2011A5%205%200%200%201%206%201ZM3.041%206.745L5.314%209.018L9.057%204.859L7.943%203.855L5.257%206.839L4.102%205.684Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat; mask: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M6%201A5%205%200%201%201%206%2011A5%205%200%200%201%206%201ZM3.041%206.745L5.314%209.018L9.057%204.859L7.943%203.855L5.257%206.839L4.102%205.684Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat"></span><b style="font-size: 15px; font-weight: 600">81.2%</b><span style="font-size: 12px; color: var(--fg-secondary)">+0.4</span></span><span style="font-size: 11px; color: var(--fg-muted)">new code 88% · mapper 64%</span></a>
+<a class="q" href="Pipeline.dc.html"><span style="font-size: 11px; color: var(--fg-secondary)">SonarCloud</span><span style="display: flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; background: var(--success); -webkit-mask: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M6%201A5%205%200%201%201%206%2011A5%205%200%200%201%206%201ZM3.041%206.745L5.314%209.018L9.057%204.859L7.943%203.855L5.257%206.839L4.102%205.684Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat; mask: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M6%201A5%205%200%201%201%206%2011A5%205%200%200%201%206%201ZM3.041%206.745L5.314%209.018L9.057%204.859L7.943%203.855L5.257%206.839L4.102%205.684Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat"></span><b style="font-size: 15px; font-weight: 600">Gate passed</b></span><span style="font-size: 11px; color: var(--fg-muted)">1 new code smell · 0 bugs</span></a>
+<a class="q" href="Pipeline.dc.html"><span style="font-size: 11px; color: var(--fg-secondary)">Trivy</span><span style="display: flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; background: var(--success); -webkit-mask: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M6%201A5%205%200%201%201%206%2011A5%205%200%200%201%206%201ZM3.041%206.745L5.314%209.018L9.057%204.859L7.943%203.855L5.257%206.839L4.102%205.684Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat; mask: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M6%201A5%205%200%201%201%206%2011A5%205%200%200%201%206%201ZM3.041%206.745L5.314%209.018L9.057%204.859L7.943%203.855L5.257%206.839L4.102%205.684Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat"></span><b style="font-size: 15px; font-weight: 600">0 high</b></span><span style="font-size: 11px; color: var(--fg-muted)">0 critical · 3 medium</span></a>
+</div>
+<span style="font-size: 12px; color: var(--fg-secondary); line-height: 1.4">All green, and still failing in nonprod: no test sets Certificates:Issuer to empty. The mapper's coverage is 64%.</span>
+</section>
+</div>
+
+<section class="panel" aria-label="Runs for this ticket" style="gap: 6px">
+<div style="display: flex; align-items: baseline; gap: 8px"><h2>Runs for this ticket</h2><span style="font-size: 12px; color: var(--fg-muted)">its branches and PRs, plus runs that touched what it uses</span></div>
+<table class="t">
+<thead><tr><th scope="col" style="width: 9%">Run</th><th scope="col" style="width: 27%">Pipeline</th><th scope="col" style="width: 25%">From</th><th scope="col" style="width: 20%">Stages</th><th scope="col" style="width: 9%">Took</th><th scope="col" style="width: 10%">When</th></tr></thead>
+<tbody>
+<sc-for list="{{runs}}" as="r" hint-placeholder-count="4">
+<tr class="run"><th scope="row"><a href="{{r.href}}" style="font-family: var(--mono); font-size: 12px">#{{r.id}}</a></th><td><span style="display: flex; align-items: center; gap: 7px"><span style="flex: none; width: 12px; height: 12px; background: {{r.ic}}; -webkit-mask: {{r.clip}}; mask: {{r.clip}}"></span>{{r.pipe}}</span></td><td style="color: var(--fg-secondary)">{{r.from}}</td><td><span style="display: flex; gap: 3px"><sc-for list="{{r.segs}}" as="g" hint-placeholder-count="4"><span title="{{g.tip}}" style="font-size: 11px; font-weight: 600; min-width: 18px; padding: 0 3px; box-sizing: border-box; text-align: center; line-height: 16px; border-radius: 4px; background: {{g.bg}}; color: {{g.fg}}; border: 1px {{g.ln}} {{g.bd}}">{{g.l}}</span></sc-for></span></td><td style="color: var(--fg-secondary)">{{r.took}}</td><td style="color: var(--fg-secondary); font-family: var(--mono); font-size: 12px">{{r.when}}</td></tr>
+</sc-for>
+</tbody>
+</table>
+</section>
+</div>
+
+<aside aria-label="Details" class="panel" style="flex: 1 1 360px; min-width: 320px; padding: 14px; gap: 14px">
+<article class="say" aria-label="Lead, 10:52" style="padding: 10px 12px; border-radius: 8px; background: var(--bg-elev)">
+<header><span class="face" role="img" aria-label="Lead"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 14.25V2.25" stroke="#beba80" stroke-width="1.5" stroke-linecap="round"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="#beba80" stroke="#beba80" stroke-linejoin="round"></path></svg></span><b>Lead</b><time>10:52</time><small>about ORD-812 in nonprod</small></header>
+<span style="color: var(--fg-strong); line-height: 1.45">Fix first, then promote. The new mapper trims Certificates:Issuer, which nonprod has had empty since 10:37 (<a href="Config.dc.html">#51941, from PR 8837</a>). I’m holding the api’s promotion to prod.</span>
+<span style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><button class="pbtn" title="Gives the Builder this ticket, the trace and the Issuer history">Send the fix to the Builder</button><a href="Azure.dc.html" style="font-size: 12px">Open in the Lead’s window</a></span>
+</article>
+<section aria-label="Where the work is" style="display: flex; flex-direction: column; gap: 1px">
+<h2 style="margin: 0 0 6px">Where the work is</h2>
+<sc-for list="{{work}}" as="w" hint-placeholder-count="10">
+<div class="wr"><span style="color: var(--fg-muted); display: flex; align-items: center; gap: 5px">{{w.k}}<sc-if value="{{w.isNew}}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; color: var(--link)">new</span></sc-if></span><span style="display: flex; align-items: center; gap: 6px; min-width: 0"><sc-if value="{{w.hasIc}}" hint-placeholder-val="{{ false }}"><span style="flex: none; width: 12px; height: 12px; background: {{w.ic}}; -webkit-mask: {{w.clip}}; mask: {{w.clip}}"></span></sc-if><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{w.v}}</span><span style="margin-left: auto; flex: none; font-size: 11px; color: var(--fg-muted)">{{w.dest}}</span></span></div>
+</sc-for>
+</section>
+<section aria-label="What happened today" style="display: flex; flex-direction: column; gap: 1px"><h2 style="margin: 0 0 6px">What happened, today</h2>
+<sc-for list="{{happened}}" as="h" hint-placeholder-count="12"><div class="hev"><span style="font-family: var(--mono); font-size: 11px; color: var(--fg-muted)">{{h.t}}</span><em style="color: {{h.kfg}}">{{h.k}}</em><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--fg)">{{h.m}}</span></div></sc-for>
+</section>
+<span style="margin-top: auto; font-size: 11px; color: var(--fg-muted); line-height: 1.45">Every row opens inside OpenIDEA: the PR in Pull Requests, runs and logs in Pipelines, revisions and config in the Azure view.</span>
+</aside>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    // The IDE's own status marks (src/ui/openidea/status): done, failed, needs you, stuck, progress, to do, neutral.
+    const MKS = (i) => "url('data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12" fill="none">' + i + '</svg>') + "') center / contain no-repeat";
+    const MK = {
+      ok: MKS('<path fill-rule="evenodd" d="M6 1A5 5 0 1 1 6 11A5 5 0 0 1 6 1ZM3.041 6.745L5.314 9.018L9.057 4.859L7.943 3.855L5.257 6.839L4.102 5.684Z" fill="#000"/>'),
+      bad: MKS('<path d="M3.25 3.25L8.75 8.75M8.75 3.25L3.25 8.75" stroke="#000" stroke-width="2" stroke-linecap="round"/>'),
+      wait: MKS('<path d="M2 8.25L3.25 6.5V4.5A2.75 2.75 0 0 1 8.75 4.5V6.5L10 8.25Z" fill="#000" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/><path d="M4.5 10H7.5A1.5 1.5 0 0 1 4.5 10Z" fill="#000"/>'),
+      warn: MKS('<path fill-rule="evenodd" d="M6 2L10.25 10.25L1.75 10.25ZM5.25 5h1.5v2h-1.5zM5.25 8h1.5v1.5h-1.5z" fill="#000"/><path d="M6 2L10.25 10.25L1.75 10.25Z" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/>'),
+      run: MKS('<circle cx="6" cy="6" r="4.25" stroke="#000" stroke-width="1.5"/><path d="M6 1.75A4.25 4.25 0 0 1 6 10.25Z" fill="#000"/>'),
+      none: MKS('<circle cx="6" cy="6" r="4.25" stroke="#000" stroke-width="1.5"/>'),
+      info: MKS('<circle cx="6" cy="6" r="4.25" stroke="#000" stroke-width="1.5"/><circle cx="6" cy="6" r="1" fill="#000"/>')
+    };
+    const MKC = { ok: '#6db083', bad: '#f57e84', wait: '#d59637', warn: '#d59637', run: '#548af7', none: '#8c8f95', info: '#548af7' };
+    const s = this.state || {};
+    const pick = s.stage || 'nonprod';
+    const confirm = !!s.confirm;
+    const ST = {
+      ok: ['#6db083', '50%', 'none', 'none'],
+      warn: ['#d59637', '0', 'polygon(50% 0, 100% 100%, 0 100%)', 'none'],
+      bad: ['#f57e84', '0', 'polygon(50% 0, 100% 50%, 50% 100%, 0 50%)', 'none'],
+      wait: ['transparent', '50%', 'none', 'inset 0 0 0 2px #d59637'],
+      run: ['transparent', '50%', 'none', 'inset 0 0 0 2px #548af7'],
+      none: ['transparent', '50%', 'none', 'inset 0 0 0 1.5px #40434a']
+    };
+    for (const k in ST) { ST[k][0] = MKC[k]; ST[k][2] = MK[k]; }
+    const sh = (st) => ({ ic: ST[st][0], rad: ST[st][1], clip: ST[st][2], hollow: ST[st][3] });
+    const S = [
+      ['merged', 'Merged', 'ok', '10:28', 'PR 8841 · main @ 4e1c9d0', 'Version 2026.12.26.4 · run #51938'],
+      ['dev', 'Dev', 'ok', '10:36', 'r-4e1c9 · healthy', '0 errors · smoke passed'],
+      ['nonprod', 'Nonprod', 'bad', '10:41', 'r-0f3a2 · failing', '3.1% answer 500 · 3 alerts firing'],
+      ['prod', 'Prod', 'wait', '', 'Not yet · the Lead holds it', 'waits for a fix, then your approval']
+    ];
+    const stages = S.map(([id, label, st, at, main, meta], i) => {
+      const on = id === pick;
+      return { label, at, main, meta, ...sh(st), on: on ? 'true' : 'false', fg: st === 'bad' ? '#f57e84' : '#dfe1e5',
+        bg: on ? '#233558' : st === 'bad' ? 'color-mix(in srgb, #f57e84 7%, transparent)' : '#191a1c', bd: on ? '#3871e1' : st === 'bad' ? '#80383e' : '#33353b', ring: on ? '0 0 0 3px #233558' : 'none',
+        arrow: i < S.length - 1 ? 'block' : 'none', link: i >= 2 ? 'dashed' : 'solid', pick: () => this.setState({ stage: id }) };
+    });
+    const L = (st, t, m) => ({ ...sh(st), t, m });
+    const A = (t, where, href) => ({ t, where, href: href || '', isLink: !!href, isBtn: !href });
+    const D = {
+      merged: { title: 'Merged at 10:28: PR 8841', facts: [['Commit', '4e1c9d0 on main, the merge of PR 8841'], ['Version', '2026.12.26.4'], ['Image', 'sha256:9f2c…e01, built by run #51938 into acrshareddeus'], ['Before it', 'PR validation #51929 passed · Tester round 2 passed locally at 10:12']], listTitle: 'Checked before the merge', list: [L('ok', 'Tests · 1 412 passed, 12 new', '#51929'), L('ok', 'SonarCloud gate', '#51929'), L('ok', 'Flows · certificates.http, rotation.http', 'local'), L('ok', '2 approvals', 'PR 8841')], actions: [A('Open the run', 'Opens #51938 in Pipelines', 'Pipeline.dc.html'), A('Open PR 8841', 'Opens in Pull Requests')] },
+      dev: { title: 'Dev: healthy since 10:36', facts: [['Revision', 'r-4e1c9, 100% of traffic'], ['Issuer', 'has a value'], ['Errors', '0 since deploy'], ['Smoke', 'passed at 10:36']], listTitle: 'Apps in dev', list: [L('ok', 'api · r-4e1c9', '1/1'), L('ok', 'bff', '1/1'), L('ok', 'fe', '1/1')], actions: [A('Open dev in Environments', 'Every app in dev, live', 'Environments.dc.html'), A('Open r-4e1c9', 'The Container App page', 'App.dc.html')] },
+      nonprod: { title: 'Nonprod: failing since 10:41', facts: [['Revision', 'r-0f3a2, 100% of traffic · r-8c1d4 kept with 0%'], ['Image', 'sha256:9f2c…e01, promoted by digest to acrsharednpeus'], ['Migration', '20261226_AddRotation, applied 10:40 after the SQL review'], ['Health', '3.1% answer 500, about 212 since 10:41 · HTTP 5xx and App errors since 10:44']], listTitle: 'Steps of the stage', list: [L('ok', 'Promote image by digest', '22 s'), L('ok', 'db-migrations: plan, review, apply', '10:38–10:40'), L('ok', 'Deploy revision r-0f3a2', '10:41'), L('bad', 'Health after deploy', 'failing')], actions: [A('Why it is red', 'The Lead’s 10:52 message, in its window', 'Azure.dc.html'), A('Follow a failing request', 'Opens the trace of one failing request', 'Journey.dc.html'), A('Roll back to r-8c1d4…', 'Asks first and shows the az containerapp command')] },
+      prod: { title: 'Prod: waiting', facts: [['Runs now', 'Release 2026.12.19.1'], ['Needs', 'nonprod healthy for 30 minutes, then approve-promotion'], ['Approvers', 'you and ‹approver›'], ['Then', 'check-prod-release, promote by digest, deploy']], listTitle: 'Before it can go', list: [L('bad', 'Nonprod healthy for 30 min', 'failing'), L('wait', 'Approval', 'you or ‹approver›'), L('none', 'check-prod-release', 'after approval')], actions: [A('Open prod in Environments', 'Every app in prod, live', 'Environments.dc.html')] }
+    };
+    const dd = D[pick];
+    const SEG = {
+      ok: ['#203b2a', '#6db083', 'solid', '#203b2a'], bad: ['#56272b', '#f57e84', 'solid', '#56272b'], run: ['#233558', '#71a1fe', 'solid', '#233558'],
+      wait: ['transparent', '#d59637', 'solid', '#d59637'], none: ['transparent', '#8c8f95', 'dashed', '#40434a'], warn: ['#44321d', '#d59637', 'solid', '#44321d']
+    };
+    const seg = (l, st, tip) => ({ l, tip, bg: SEG[st][0], fg: SEG[st][1], ln: SEG[st][2], bd: SEG[st][3] });
+    const runs = [
+      { id: '51938', href: 'Pipeline.dc.html', ...sh('bad'), pipe: 'build-deploy-code-api', from: 'main @ 4e1c9d0 · PR 8841', segs: [seg('B', 'ok', 'Build passed'), seg('D', 'ok', 'Dev deployed 10:36'), seg('N', 'bad', 'Nonprod deployed 10:41, failing after'), seg('P', 'wait', 'Prod waits for approval; the Lead holds it')], took: '30 min', when: '10:28' },
+      { id: '51941', href: 'Config.dc.html', ...sh('warn'), pipe: 'deploy-app-configuration', from: 'PR 8837 · not this ticket, sets a key it reads', segs: [seg('D', 'ok', 'Dev applied 10:35'), seg('N', 'warn', 'Nonprod applied 10:37: Certificates:Issuer is empty'), seg('P', 'none', 'Prod not run')], took: '3 min', when: '10:35' },
+      { id: '51929', href: 'Pipeline.dc.html', ...sh('ok'), pipe: 'pull-request-validation', from: 'PR 8841', segs: [seg('Build', 'ok', 'Build passed'), seg('Test', 'ok', 'Tests passed'), seg('Sonar', 'ok', 'Gate passed')], took: '7 min', when: '09:58' }
+    ];
+    const W = (k, v, dest, st, isNew) => ({ k, v, dest, isNew: !!isNew, hasIc: !!st, ...(st ? sh(st) : sh('none')) });
+    const work = [
+      W('Repository', 'IntegrationOrders', 'Project'),
+      W('Branch', 'feature/ORD-812-rotation · merged 10:28', 'Git Log'),
+      W('Changes', '6 files · +412 −38', 'Changes'),
+      W('Checks', '1 failing · flow step 3', 'Checks', 'bad'),
+      W('Pull request', 'PR 8841 · merged · 2 approvals', 'Pull Requests', 'ok'),
+      W('Pipeline', '#51938 · nonprod failing after deploy', 'Pipelines', 'bad', true),
+      W('Deployed', 'dev 10:36 · nonprod 10:41 · prod not yet', 'Azure view', 'bad', true),
+      W('Gates', '1 waiting: promote to prod · held by the Lead', 'Pipelines', 'wait', true),
+      W('Quality', '1 412 tests · 81% · Sonar passed · Trivy 0 high', 'Pipelines', 'ok', true),
+      W('Next', 'Send the fix to the Builder · the Lead’s pick', 'Lead', 'wait', true)
+    ];
+    const LEAD = '#b3ae60', MUTE = '#9fa2a8', BADC = '#f57e84';
+    const happened = [
+      ['09:58', 'PIPELINE', 'PR 8841 validation #51929 passed'], ['10:28', 'CODE', 'PR 8841 merged · moved to Done by itself'], ['10:33', 'PIPELINE', '#51938 built image sha256:9f2c…e01'],
+      ['10:36', 'DEPLOY', 'Dev r-4e1c9 live, healthy'], ['10:37', 'CONFIG', '#51941 emptied Certificates:Issuer in nonprod'], ['10:39', 'DATABASE', 'SQL review approved by ‹reviewer›'],
+      ['10:40', 'ACCESS', 'You activated Contributor on nonprod, until 12:40'], ['10:41', 'DEPLOY', 'Nonprod r-0f3a2 live, 100% of traffic'], ['10:44', 'ALERT', 'HTTP 5xx and App errors fired in nonprod'],
+      ['10:46', 'CODE', 'Tester: flow step 3 got a 500 in nonprod'], ['10:49', 'ALERT', 'Event failures fired · 2 dead letters'], ['10:52', 'LEAD', 'The Lead: the empty Issuer is the cause · holding prod']
+    ].map(([t, k, m]) => ({ t, k, m, kfg: k === 'LEAD' ? LEAD : k === 'ALERT' ? BADC : MUTE }));
+    const approveCmd = 'az rest --method patch \\\n  --resource 499b84ac-1321-427f-aa17-267ca6975798 \\\n  --url "https://dev.azure.com/‹org›/IntegrationOrders/_apis/pipelines/approvals?api-version=7.1" \\\n  --body \'[{"approvalId":"‹approve-promotion, run 51938›","status":"approved","comment":"ORD-812"}]\'';
+    return {
+      stages, d: { ...dd, facts: dd.facts.map(([k, v]) => ({ k, v })) }, runs, work, confirm, noConfirm: !confirm, happened, approveCmd,
+      gateBg: confirm ? '#233558' : 'transparent',
+      toggleConfirm: () => this.setState({ confirm: !confirm })
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,8 +1,9 @@
 /**
  * The PostgreSQL flexible servers of an environment: the chosen server's facts (version, size,
  * high availability, backups, how one signs in), its databases, and the last hour of CPU, memory,
- * connections and storage from Azure Monitor. A database the Database tool window has a data
- * source for opens there; nothing here writes to the server.
+ * connections, storage and IOPS from Azure Monitor, and its slow queries from Query Store. A
+ * database the Database tool window has a data source for opens there; nothing here writes to the
+ * server except, after asking, the `az` command that turns Query Store on.
  */
 import clsx from "clsx";
 import { tx, useTx } from "@/platform/i18n";
@@ -13,14 +14,26 @@ import { askLeadAbout } from "../../board/leadAsk";
 import { clock } from "../../shared/format";
 import { azure } from "../api";
 import { Kpi } from "../parts/Kpi";
-import { Mark, stateWord } from "../parts/Mark";
+import { Mark, azStateWord } from "../parts/Mark";
+import { PgInsights } from "../resources/postgres";
 import { go, type ResourceRoute } from "../store";
 import { count, timeOf } from "./numbers";
-import { Card, Facts, Nothing, PageHead, ReadState, TopRow, useEnvLabel, useRead, type Read } from "./ResourceFrame";
+import {
+  Card,
+  Facts,
+  Nothing,
+  PageHead,
+  ReadState,
+  TopRow,
+  useEnvLabel,
+  useIsProd,
+  useRead,
+  type Read,
+} from "./ResourceFrame";
 import { lastValue, levelState, seriesNamed, seriesValues, serverState, sourceFor } from "./resourceModel";
 import styles from "./PostgresPage.module.css";
 
-const METRICS = ["cpu_percent", "memory_percent", "active_connections", "storage_percent"];
+const METRICS = ["cpu_percent", "memory_percent", "active_connections", "storage_percent", "iops"];
 const WINDOW_MINUTES = 60;
 const POINT_MINUTES = 5;
 
@@ -28,6 +41,7 @@ export function PostgresPage({ route }: { route: ResourceRoute }) {
   const tx = useTx();
   const { env } = route;
   const label = useEnvLabel(env);
+  const prod = useIsProd(env);
   const read = useRead(() => azure.postgres(env), `postgres:${env}`);
   const servers = read.value;
   const server = servers ? (route.name ? servers.find((s) => s.name === route.name) : servers[0]) : undefined;
@@ -64,7 +78,7 @@ export function PostgresPage({ route }: { route: ResourceRoute }) {
         title={server ? tx`PostgreSQL: ${server.name}` : tx("PostgreSQL")}
         line={
           server &&
-          [state && stateWord(state), tx`PostgreSQL ${server.version} · Flexible Server · ${server.sku}`]
+          [state && azStateWord(state), tx`PostgreSQL ${server.version} · Flexible Server · ${server.sku}`]
             .filter(Boolean)
             .join(" · ")
         }
@@ -103,6 +117,7 @@ export function PostgresPage({ route }: { route: ResourceRoute }) {
           ) : (
             <>
               <Health read={metrics} />
+              <PgInsights key={server.id} env={env} server={server} prod={prod} />
               <div className={styles.columns}>
                 <Databases server={server} sources={sources.value} />
                 <ServerFacts server={server} />
@@ -151,6 +166,9 @@ function Health({ read }: { read: Read<AzMetricSeries[]> }) {
           const memory = seriesNamed(all, "memory_percent");
           const connections = seriesNamed(all, "active_connections");
           const storage = seriesNamed(all, "storage_percent");
+          const iops = seriesNamed(all, "iops");
+          const iopsValues = seriesValues(iops, "average");
+          const iopsNow = lastValue(iopsValues);
           const cpuValues = seriesValues(cpu, "average");
           const memoryValues = seriesValues(memory, "average");
           const connectionValues = seriesValues(connections, "maximum");
@@ -201,6 +219,18 @@ function Health({ read }: { read: Read<AzMetricSeries[]> }) {
                 points={storageValues}
                 zero
                 pointText={(i) => tx`${timeAt(storage, i)} · ${pct(storageValues[i] ?? null)}`}
+              />
+              <Kpi
+                label={tx("IOPS")}
+                value={iopsNow === null ? "–" : count(Math.round(iopsNow))}
+                detail={tx("average, now")}
+                points={iopsValues}
+                zero
+                pointText={(i) => {
+                  const time = timeAt(iops, i);
+                  const value = count(Math.round(iopsValues[i] ?? 0));
+                  return tx`${time} · ${value} IOPS`;
+                }}
               />
             </div>
           );

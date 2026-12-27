@@ -81,8 +81,12 @@ export const commands = {
 	adoPrVote: (repo: string | null, id: number, vote: number) => typedError<null, IdeError>(__TAURI_INVOKE("ado_pr_vote", { repo, id, vote })),
 	/**  The work items linked to the pull request. */
 	adoPrWorkItems: (repo: string | null, id: number) => typedError<AdoWorkItem[], IdeError>(__TAURI_INVOKE("ado_pr_work_items", { repo, id })),
+	/**  The earlier attempts of a run's stages and jobs that were run again. */
+	adoRunAttempts: (org: string, project: string, runId: number) => typedError<AdoAttempt[], IdeError>(__TAURI_INVOKE("ado_run_attempts", { org, project, runId })),
 	/**  The last 20,000 lines of one log of a run. */
 	adoRunLog: (org: string, project: string, runId: number, logId: number) => typedError<string[], IdeError>(__TAURI_INVOKE("ado_run_log", { org, project, runId, logId })),
+	/**  Lines of one log of a run, from 1: `start_line..=end_line`, or the last page without a start. */
+	adoRunLogPage: (org: string, project: string, runId: number, logId: number, startLine: number | null, endLine: number | null) => typedError<AdoLogPage, IdeError>(__TAURI_INVOKE("ado_run_log_page", { org, project, runId, logId, startLine, endLine })),
 	/**  The stages, jobs, tasks and checkpoints of a run. */
 	adoRunTimeline: (org: string, project: string, runId: number) => typedError<AdoTimelineRecord[], IdeError>(__TAURI_INVOKE("ado_run_timeline", { org, project, runId })),
 	/**
@@ -90,6 +94,8 @@ export const commands = {
 	 *  pipeline `definition` when given.
 	 */
 	adoRuns: (org: string, project: string, top: number, branch: string | null, definition: number | null) => typedError<AdoRun[], IdeError>(__TAURI_INVOKE("ado_runs", { org, project, top, branch, definition })),
+	/**  The project's service connections: their kind, subscription and identity; never a secret. */
+	adoServiceConnections: (org: string, project: string) => typedError<AdoServiceConnection[], IdeError>(__TAURI_INVOKE("ado_service_connections", { org, project })),
 	/**  Checks `pat` against `org` (who it signs in as) and saves it in the OS credential store. */
 	adoSetPat: (org: string, pat: string) => typedError<AdoIdentity, IdeError>(__TAURI_INVOKE("ado_set_pat", { org, pat })),
 	adoThreadCreate: (repo: string | null, id: number, thread: AdoNewThread) => typedError<AdoThread, IdeError>(__TAURI_INVOKE("ado_thread_create", { repo, id, thread })),
@@ -818,12 +824,48 @@ export const commands = {
 	assemblyProbe: (path: string) => typedError<boolean, IdeError>(__TAURI_INVOKE("assembly_probe", { path })),
 	/**  The types of the assembly at `path`. Cancel with `cancel_request(request)`. */
 	assemblyTypes: (request: RequestId, path: string) => typedError<AssemblyType[], IdeError>(__TAURI_INVOKE("assembly_types", { request, path })),
+	/**
+	 *  Role assignments given and removed and PIM activations in the project's subscriptions over the
+	 *  last `days`, newest first.
+	 */
+	azureAccessAudit: (days: number) => typedError<AzAccessAudit, IdeError>(__TAURI_INVOKE("azure_access_audit", { days })),
+	/**
+	 *  The signed-in user's eligible and active PIM roles at every scope of the project, also those
+	 *  that come through a group.
+	 */
+	azureAccessRoles: () => typedError<AzAccessRoles, IdeError>(__TAURI_INVOKE("azure_access_roles")),
 	/**  Who changed what in the environment in the last `hours`, newest first. */
 	azureActivity: (env: string, hours: number) => typedError<AzActivity[], IdeError>(__TAURI_INVOKE("azure_activity", { env, hours })),
+	/**
+	 *  One alert rule in full: its condition, scopes, action groups (names only) and the firings of
+	 *  the last 30 days.
+	 */
+	azureAlertRule: (ruleId: string) => typedError<AzAlertRuleDetail, IdeError>(__TAURI_INVOKE("azure_alert_rule", { ruleId })),
 	/**  Alerts fired on the environments' resources in the last 7 days, and the rules scoped to them. */
 	azureAlerts: () => typedError<AzAlerts, IdeError>(__TAURI_INVOKE("azure_alerts")),
 	/**  A container app in full. Environment variables come with their name and source only. */
 	azureApp: (env: string, name: string) => typedError<AzAppDetail, IdeError>(__TAURI_INVOKE("azure_app", { env, name })),
+	/**
+	 *  The next batch of a container app's console and system logs from its environment's Log
+	 *  Analytics workspace: the newest lines of the last 30 minutes without `since`, else the lines
+	 *  that arrived after that cursor. Optionally of one revision and replica.
+	 */
+	azureAppLogs: (env: string, name: string, since: string | null, revision: string | null, replica: string | null) => typedError<AzLogBatch, IdeError>(__TAURI_INVOKE("azure_app_logs", { env, name, since, revision, replica })),
+	/**
+	 *  The first `max` dead letters of a queue or subscription (at most 50), each locked for a moment
+	 *  and unlocked again. Bodies and property values come only with `bodies`.
+	 */
+	azureBusDeadLetters: (entity: AzBusEntity, max: number, bodies: boolean) => typedError<AzDeadLetters, IdeError>(__TAURI_INVOKE("azure_bus_dead_letters", { entity, max, bodies })),
+	/**
+	 *  Sends a copy of one dead letter to its queue, or to its subscription's topic, and completes the
+	 *  dead letter once the copy was accepted. A write: the UI calls it only after the person confirmed.
+	 */
+	azureBusReplay: (entity: AzBusEntity, sequenceNumber: number) => typedError<AzReplayResult, IdeError>(__TAURI_INVOKE("azure_bus_replay", { entity, sequenceNumber })),
+	/**
+	 *  The Service Bus messages the environment's apps sent, received and processed over the last
+	 *  `minutes`, as every Application Insights component of the environment recorded them.
+	 */
+	azureBusTraffic: (env: string, minutes: number) => typedError<AzBusTraffic, IdeError>(__TAURI_INVOKE("azure_bus_traffic", { env, minutes })),
 	/**  The project's `.openidea/azure.toml`; `None` when it has none. */
 	azureConfig: () => typedError<{
 	version: number,
@@ -847,8 +889,49 @@ export const commands = {
 	azureConfigKeys: (envs: string[]) => typedError<AzConfigCompare, IdeError>(__TAURI_INVOKE("azure_config_keys", { envs })),
 	/**  Cost of the month so far for the environment's resource groups (`None`: every environment's). */
 	azureCost: (env: string | null) => typedError<AzCost, IdeError>(__TAURI_INVOKE("azure_cost", { env })),
+	/**
+	 *  This month and last month's cost of the environment's resource groups (`None`: every
+	 *  environment's) by day, resource and service, what moved, the forecast and the budgets. Kept for
+	 *  30 minutes; `refresh` reads again what is older than 5 minutes. When Cost Management refuses,
+	 *  the last reading comes back marked `stale`.
+	 */
+	azureCostReport: (env: string | null, refresh: boolean) => typedError<AzCostReport, IdeError>(__TAURI_INVOKE("azure_cost_report", { env, refresh })),
+	/**
+	 *  The project's environments across the subscriptions `az` can read: the subscriptions named
+	 *  like the project's folder, their resource groups, and the environment each name suggests.
+	 */
+	azureDiscover: () => typedError<AzDiscovery, IdeError>(__TAURI_INVOKE("azure_discover")),
 	/**  The environment's failed requests over the last `minutes`, the most frequent first. */
 	azureFailures: (env: string, minutes: number) => typedError<AzFailure[], IdeError>(__TAURI_INVOKE("azure_failures", { env, minutes })),
+	/**  The managed identities the environments' container apps run as, with their role assignments. */
+	azureIdentities: () => typedError<AzIdentities, IdeError>(__TAURI_INVOKE("azure_identities")),
+	/**
+	 *  Unused public IPs and disks, empty App Service plans, and each app role's requests of the last
+	 *  7 days. Kept for 30 minutes; `refresh` reads again what is older than 5 minutes.
+	 */
+	azureIdle: (refresh: boolean) => typedError<AzIdleReport, IdeError>(__TAURI_INVOKE("azure_idle", { refresh })),
+	/**
+	 *  The App Configuration key-values written in the environment since `since` (RFC 3339), newest
+	 *  first. Values that look secret are masked.
+	 */
+	azureIncidentConfigChanges: (env: string, since: string) => typedError<AzConfigChanges, IdeError>(__TAURI_INVOKE("azure_incident_config_changes", { env, since })),
+	/**  The project's incidents, the newest first. */
+	azureIncidentList: () => typedError<IncidentList, IdeError>(__TAURI_INVOKE("azure_incident_list")),
+	/**  One incident of the project. */
+	azureIncidentRead: (id: string) => typedError<Incident, IdeError>(__TAURI_INVOKE("azure_incident_read", { id })),
+	/**  Starts an incident and writes `.openidea/incidents/<id>.json`. */
+	azureIncidentStart: (seed: IncidentSeed) => typedError<Incident, IdeError>(__TAURI_INVOKE("azure_incident_start", { seed })),
+	/**  Writes a changed incident over its file and returns it as written. */
+	azureIncidentUpdate: (incident: Incident) => typedError<Incident, IdeError>(__TAURI_INVOKE("azure_incident_update", { incident })),
+	/**  Writes an incident's write-up (`.openidea/incidents/<id>.md`) and returns its path. */
+	azureIncidentWriteUp: (id: string, markdown: string) => typedError<string, IdeError>(__TAURI_INVOKE("azure_incident_write_up", { id, markdown })),
+	/**  Which of `urls` answer on this machine; a URL of another host never does. */
+	azureLocalProbe: (urls: string[]) => typedError<AzLocalProbe[], IdeError>(__TAURI_INVOKE("azure_local_probe", { urls })),
+	/**
+	 *  What the project runs locally: its .NET projects, launch profiles, settings files and the
+	 *  resources of its Aspire AppHost. Values that look secret are masked.
+	 */
+	azureLocalSetup: () => typedError<AzLocalSetup, IdeError>(__TAURI_INVOKE("azure_local_setup")),
 	/**  Metrics of a resource over the last `minutes`, one point per `interval_minutes`. */
 	azureMetrics: (resourceId: string, metrics: string[], minutes: number, intervalMinutes: number, filter: string | null) => typedError<AzMetricSeries[], IdeError>(__TAURI_INVOKE("azure_metrics", { resourceId, metrics, minutes, intervalMinutes, filter })),
 	/**
@@ -858,24 +941,75 @@ export const commands = {
 	azureOverview: (requestId: RequestId) => typedError<AzOverview, IdeError>(__TAURI_INVOKE("azure_overview", { requestId })),
 	/**  The signed-in user's eligible and active Privileged Identity Management roles. */
 	azurePim: () => typedError<AzPim, IdeError>(__TAURI_INVOKE("azure_pim")),
+	/**  Activates the user's membership (`accessId` `member`) or ownership of a group for `hours`. */
+	azurePimGroupActivate: (groupId: string, accessId: string, hours: number, justification: string) => typedError<AzPimGroupDone, IdeError>(__TAURI_INVOKE("azure_pim_group_activate", { groupId, accessId, hours, justification })),
+	/**  Ends an activated membership or ownership of a group before its time. */
+	azurePimGroupDeactivate: (groupId: string, accessId: string, justification: string | null) => typedError<AzPimGroupDone, IdeError>(__TAURI_INVOKE("azure_pim_group_deactivate", { groupId, accessId, justification })),
+	/**
+	 *  The user's eligible and active PIM for Groups memberships; `signedIn: false` until they
+	 *  signed in for it.
+	 */
+	azurePimGroups: () => typedError<AzPimGroups, IdeError>(__TAURI_INVOKE("azure_pim_groups")),
+	/**
+	 *  Signs in for PIM for Groups in the web browser; ends when the browser came back, or with
+	 *  `cancel_request`. Returns the account signed in with.
+	 */
+	azurePimGroupsSignIn: (requestId: RequestId) => typedError<string, IdeError>(__TAURI_INVOKE("azure_pim_groups_sign_in", { requestId })),
+	/**  Forgets the sign-in for PIM for Groups, also in the OS credential store. */
+	azurePimGroupsSignOut: () => typedError<null, IdeError>(__TAURI_INVOKE("azure_pim_groups_sign_out")),
 	/**  The environment's PostgreSQL flexible servers and their databases. */
 	azurePostgres: (env: string) => typedError<AzPostgresServer[], IdeError>(__TAURI_INVOKE("azure_postgres", { env })),
+	/**
+	 *  A PostgreSQL server's slowest queries and logged errors over the last day, from the workspace
+	 *  its diagnostic settings send them to; or what to turn on. Kept 10 minutes unless `refresh`.
+	 */
+	azurePostgresInsights: (env: string, server: string, refresh: boolean) => typedError<AzPgInsights, IdeError>(__TAURI_INVOKE("azure_postgres_insights", { env, server, refresh })),
 	/**  Runs a Kusto query on the environment's Application Insights over the last `minutes`. */
 	azureQuery: (env: string, query: string, minutes: number, requestId: RequestId) => typedError<AzTable, IdeError>(__TAURI_INVOKE("azure_query", { env, query, minutes, requestId })),
+	/**  A Redis cache of the environment: its SKU, version and how it is reached. Never a key. */
+	azureRedis: (env: string, name: string) => typedError<AzRedis, IdeError>(__TAURI_INVOKE("azure_redis", { env, name })),
 	/**  A container registry of the project's subscriptions, its repositories and their newest tags. */
 	azureRegistry: (name: string) => typedError<AzRegistry, IdeError>(__TAURI_INVOKE("azure_registry", { name })),
+	/**  The artifacts attached to an image (SBOMs, signatures). */
+	azureRegistryReferrers: (name: string, repository: string, digest: string) => typedError<AzReferrer[], IdeError>(__TAURI_INVOKE("azure_registry_referrers", { name, repository, digest })),
+	/**  A page of a registry's repositories, after `last`. */
+	azureRegistryRepositories: (name: string, last: string | null) => typedError<AzRepositoryPage, IdeError>(__TAURI_INVOKE("azure_registry_repositories", { name, last })),
+	/**  What Microsoft Defender for Cloud found in the registry's images. Kept 15 minutes unless `refresh`. */
+	azureRegistryScans: (name: string, refresh: boolean) => typedError<AzImageScans, IdeError>(__TAURI_INVOKE("azure_registry_scans", { name, refresh })),
+	/**  A page of a repository's tags, newest first, after the tag `last`. */
+	azureRegistryTags: (name: string, repository: string, last: string | null) => typedError<AzTagPage, IdeError>(__TAURI_INVOKE("azure_registry_tags", { name, repository, last })),
+	/**
+	 *  The request that started an operation of the environment, to send it again locally: its
+	 *  method and URL, never a header that carries a credential.
+	 */
+	azureReplayRequest: (env: string, operationId: string) => typedError<AzReplayRequest, IdeError>(__TAURI_INVOKE("azure_replay_request", { env, operationId })),
 	/**  The resource groups of a subscription, with the environment each name suggests. */
 	azureResourceGroups: (subscription: string) => typedError<AzResourceGroup[], IdeError>(__TAURI_INVOKE("azure_resource_groups", { subscription })),
 	/**  Checks and writes the project's `.openidea/azure.toml`. */
 	azureSaveConfig: (config: AzureConfig) => typedError<null, IdeError>(__TAURI_INVOKE("azure_save_config", { config })),
+	/**  Checks the queries (a name each, unique, not empty) and writes them over the project's file. */
+	azureSaveQueries: (queries: AzSavedQuery[]) => typedError<null, IdeError>(__TAURI_INVOKE("azure_save_queries", { queries })),
+	/**  The project's saved queries; none when it has no `.openidea/azure-queries.json`. */
+	azureSavedQueries: () => typedError<AzSavedQuery[], IdeError>(__TAURI_INVOKE("azure_saved_queries")),
 	/**  The properties of the environment's Key Vault secrets; never a value. */
 	azureSecrets: (env: string) => typedError<AzSecretMeta[], IdeError>(__TAURI_INVOKE("azure_secrets", { env })),
 	/**  The environment's Service Bus topics, subscriptions and queues with their message counts. */
 	azureServiceBus: (env: string) => typedError<AzBusNamespace[], IdeError>(__TAURI_INVOKE("azure_service_bus", { env })),
+	/**  The alert processing rules of the environments' subscriptions: silences and their schedules. */
+	azureSilences: () => typedError<AzSilences, IdeError>(__TAURI_INVOKE("azure_silences")),
 	/**  Whether `az` is installed and signed in, the account and its subscriptions. */
 	azureStatus: () => typedError<AzStatus, IdeError>(__TAURI_INVOKE("azure_status")),
+	/**
+	 *  A storage account of the environment and the names of its containers, queues, tables and
+	 *  file shares. Never a blob or a message.
+	 */
+	azureStorage: (env: string, name: string) => typedError<AzStorage, IdeError>(__TAURI_INVOKE("azure_storage", { env, name })),
 	/**  Everything Application Insights recorded for one operation, in time order. */
 	azureTrace: (env: string, operationId: string) => typedError<AzTrace, IdeError>(__TAURI_INVOKE("azure_trace", { env, operationId })),
+	/**  Starts connecting the system's VPN service `id`; its client may ask the person to sign in. */
+	azureVpnConnect: (id: string) => typedError<null, IdeError>(__TAURI_INVOKE("azure_vpn_connect", { id })),
+	/**  The VPN connections the system manages, for resources that answer only from the company network. */
+	azureVpns: () => typedError<AzVpn[], IdeError>(__TAURI_INVOKE("azure_vpns")),
 	/**  Lets Claude open `site` in this project: for this session, or `always` (kept with the project). */
 	browserAllowSite: (site: string, always: boolean) => typedError<null, IdeError>(__TAURI_INVOKE("browser_allow_site", { site, always })),
 	/**  The sites Claude may always open in this project. */
@@ -5306,6 +5440,24 @@ export type AdoApproval = {
 	approvers: string[],
 };
 
+/**  An earlier attempt of a stage or job that was run again. */
+export type AdoAttempt = {
+	/**  The record of the latest attempt, in the run's timeline. */
+	recordId: string,
+	kind: AdoRecordKind,
+	name: string,
+	/**  The latest attempt's number. */
+	current: number,
+	/**  This earlier attempt's number. */
+	attempt: number,
+	timelineId: string,
+	/**
+	 *  The earlier attempt's record first, then everything under it; empty when its timeline could
+	 *  not be read.
+	 */
+	records: AdoTimelineRecord[],
+};
+
 /**  Where the credential of a request came from. */
 export type AdoAuthSource = 
 /**  `AZURE_DEVOPS_EXT_PAT`. */
@@ -5401,6 +5553,17 @@ export type AdoLineRange = {
 	col: number,
 	endLine: number,
 	endCol: number,
+};
+
+/**  Some lines of a log. */
+export type AdoLogPage = {
+	/**  The number of the first line, from 1. */
+	firstLine: number,
+	lines: string[],
+	/**  How many lines the log has; when `counted` is false, only what was read. */
+	totalLines: number,
+	/**  Azure DevOps said how long the log is (it does not while a step still writes it). */
+	counted: boolean,
 };
 
 /**  A new pull request from a branch. */
@@ -5568,6 +5731,27 @@ export type AdoRun = {
 export type AdoRunResult = "succeeded" | "partiallySucceeded" | "failed" | "canceled" | "none";
 
 export type AdoRunStatus = "notStarted" | "inProgress" | "completed" | "cancelling" | "postponed" | "none";
+
+/**  A service connection. */
+export type AdoServiceConnection = {
+	id: string,
+	name: string,
+	/**  `azurerm`, `dockerregistry`, `github`, `generic`… */
+	kind: string,
+	/**  `WorkloadIdentityFederation`, `ServicePrincipal`, `ManagedServiceIdentity`… */
+	scheme: string,
+	description: string | null,
+	ready: boolean,
+	shared: boolean,
+	subscriptionId: string | null,
+	subscriptionName: string | null,
+	/**  `Subscription`, `ManagementGroup` or `AzureMLWorkspace`. */
+	scopeLevel: string | null,
+	/**  The application (client) id of the service principal it signs in as. */
+	principalId: string | null,
+	tenantId: string | null,
+	createdBy: string | null,
+};
 
 /**  A status another service posted on the pull request (a quality gate, a scan). */
 export type AdoStatusCheck = {
@@ -9580,6 +9764,44 @@ export type Avd = {
 	serial: string | null,
 };
 
+export type AzAccessAudit = {
+	events: AzAccessEvent[],
+	days: number,
+	/**  More events than were returned. */
+	more: boolean,
+	errors: string[],
+};
+
+/**  One change to access. */
+export type AzAccessEvent = {
+	at: string,
+	/**  Who did it, as the activity log names them. */
+	caller: string,
+	/**  `grant`, `remove`, `activate`, `eligible` or `other`. */
+	action: string,
+	operation: string,
+	status: string,
+	scope: string,
+	scopeName: string,
+	environment: string | null,
+	roleName: string | null,
+	/**  To whom: a known identity's name, else the principal id. */
+	principal: string | null,
+	principalType: string | null,
+	/**  It went through Privileged Identity Management. */
+	throughPim: boolean,
+};
+
+/**  The signed-in user's PIM roles at every scope of the project. */
+export type AzAccessRoles = {
+	eligible: AzRole[],
+	active: AzRole[],
+	/**  Roles on scopes outside the project's subscriptions, not listed. */
+	outsideEligible: number,
+	outsideActive: number,
+	errors: string[],
+};
+
 /**  The account `az` is signed in with and its current subscription. */
 export type AzAccount = {
 	user: string,
@@ -9613,6 +9835,41 @@ export type AzAlertRule = {
 	/**  ISO 8601 durations, such as `PT5M`. */
 	frequency: string | null,
 	window: string | null,
+};
+
+/**  An alert rule in full. */
+export type AzAlertRuleDetail = {
+	id: string,
+	name: string,
+	/**  `log`, `metric`, `activity` or `smart` (smart detection, such as failure anomalies). */
+	kind: string,
+	enabled: boolean,
+	severity: string,
+	description: string | null,
+	/**  The query of a log search rule. */
+	query: string | null,
+	/**  What makes it fire, one line per criterion: "Count > 10, split by role". */
+	condition: string[],
+	scopes: AzScopeRef[],
+	frequency: string | null,
+	window: string | null,
+	/**  It resolves by itself when the condition no longer holds. */
+	autoMitigate: boolean | null,
+	/**  The names of the action groups it notifies; never their receivers. */
+	actionGroups: string[],
+	environment: string | null,
+	/**  The newest firings of the last 30 days. */
+	firings: AzRuleFiring[],
+	/**  How many times it fired in the last 30 days (also past the ones listed). */
+	fired30d: number,
+	/**  `Microsoft.Insights/scheduledQueryRules`: what a copy of it is created as. */
+	resourceType: string,
+	apiVersion: string,
+	/**
+	 *  The rule as a JSON body to create a copy with (location, kind, tags, properties), without
+	 *  what Azure fills in; `None` when the rule cannot be copied.
+	 */
+	template: string | null,
 };
 
 export type AzAlertRuleKind = "metric" | "log" | "activity";
@@ -9650,6 +9907,59 @@ export type AzAppSummary = {
 	revisions: AzRevision[],
 };
 
+/**  A budget; who it notifies is never read. */
+export type AzBudget = {
+	id: string,
+	name: string,
+	scope: string,
+	environment: string | null,
+	amount: number | null,
+	/**  `Monthly`, `Quarterly`, `Annually`… */
+	timeGrain: string,
+	currentSpend: number | null,
+	forecastSpend: number | null,
+	currency: string,
+	thresholds: AzBudgetThreshold[],
+};
+
+export type AzBudgetThreshold = {
+	/**  A percentage of the amount. */
+	threshold: number | null,
+	/**  `actual` or `forecasted`. */
+	kind: string,
+	enabled: boolean,
+};
+
+/**  A queue, or a subscription of a topic, of a namespace. */
+export type AzBusEntity = {
+	namespace: string,
+	/**  The topic of a subscription; `None` for a queue. */
+	topic: string | null,
+	/**  The queue's or the subscription's name. */
+	name: string,
+};
+
+/**  Messages of one entity and operation, as one app recorded them. */
+export type AzBusFlow = {
+	/**  The namespace's name (`sbns-shared-d-eus`); empty when the target does not say. */
+	namespace: string,
+	/**  The queue or topic. */
+	entity: string,
+	subscription: string | null,
+	/**  `send`, `receive`, `process` or `other`. */
+	operation: string,
+	/**  As recorded: `ServiceBusSender.Send`, `ServiceBusProcessor.ProcessMessage`… */
+	name: string,
+	role: string,
+	count: number,
+	failed: number,
+	avgMs: number | null,
+	p95Ms: number | null,
+	lastAt: string,
+	sampleOperationId: string | null,
+	failedOperationId: string | null,
+};
+
 export type AzBusNamespace = {
 	id: string,
 	name: string,
@@ -9666,6 +9976,13 @@ export type AzBusSubscription = {
 	scheduled: number,
 	status: string,
 	accessedAt: string | null,
+};
+
+export type AzBusTraffic = {
+	minutes: number,
+	/**  The busiest first. */
+	flows: AzBusFlow[],
+	readAt: string,
 };
 
 export type AzColumn = {
@@ -9685,6 +10002,26 @@ export type AzConfigCell = {
 	contentType: string | null,
 	lastModified: string | null,
 	locked: boolean,
+};
+
+/**  A key-value written in App Configuration. */
+export type AzConfigChange = {
+	at: string,
+	key: string,
+	label: string | null,
+	/**  `None` when masked, a Key Vault reference, or deleted. */
+	value: string | null,
+	masked: boolean,
+	keyVaultRef: string | null,
+};
+
+export type AzConfigChanges = {
+	/**  Newest first. */
+	changes: AzConfigChange[],
+	/**  There were more than were read or returned. */
+	more: boolean,
+	/**  The environment has an App Configuration store. */
+	hasStore: boolean,
 };
 
 /**  App Configuration keys side by side across environments. */
@@ -9712,7 +10049,7 @@ export type AzConfigRevision = {
 /**  Cost of the month so far, from Cost Management (actual cost). */
 export type AzCost = {
 	currency: string,
-	monthToDate: number,
+	monthToDate: number | null,
 	/**  The month's total projected from the daily average of the complete days so far. */
 	forecast: number | null,
 	/**  By day (`YYYY-MM-DD`), oldest first. */
@@ -9728,12 +10065,110 @@ export type AzCostItem = {
 	id: string,
 	/**  `other` for a service. */
 	kind: AzResourceKind,
-	amount: number,
+	amount: number | null,
+};
+
+/**  What cost more or less this month than on the same days of last month. */
+export type AzCostMove = {
+	name: string,
+	/**  The resource id, or the service name. */
+	id: string,
+	kind: AzResourceKind,
+	/**  `resource` or `service`. */
+	dimension: string,
+	/**  This month, up to the last complete day. */
+	now: number | null,
+	/**  The same days of last month. */
+	before: number | null,
+	delta: number | null,
 };
 
 export type AzCostPoint = {
 	date: string,
-	amount: number,
+	amount: number | null,
+};
+
+/**  The Cost page's reading. */
+export type AzCostReport = {
+	currency: string,
+	monthToDate: number | null,
+	/**
+	 *  This month's total: actual cost of the complete days, then each remaining day at the
+	 *  average of its weekday over the last four weeks.
+	 */
+	forecast: number | null,
+	/**  The complete days the forecast learnt from. */
+	forecastDays: number,
+	/**  This month by day (`YYYY-MM-DD`), oldest first, without gaps. */
+	daily: AzCostPoint[],
+	/**  Last month by day. */
+	lastMonthDaily: AzCostPoint[],
+	lastMonthTotal: number | null,
+	/**  Last month up to the same day of the month as this month's last complete day. */
+	lastMonthSameDays: number | null,
+	/**  The last day with booked cost this month. */
+	through: string | null,
+	byResource: AzCostItem[],
+	resourcesRest: AzCostRest,
+	byService: AzCostItem[],
+	/**  The biggest increases, then the biggest decreases, by resource and by service. */
+	moved: AzCostMove[],
+	budgets: AzBudget[],
+	/**  When the oldest part of this was read from Cost Management. */
+	fetchedAt: string,
+	/**  Cost Management refused to answer and this is an earlier reading. */
+	stale: boolean,
+	errors: string[],
+};
+
+/**  The resources that are not listed by name. */
+export type AzCostRest = {
+	count: number,
+	amount: number | null,
+};
+
+/**
+ *  One dead letter. Its body and property values are only read when asked for: they may hold
+ *  personal data.
+ */
+export type AzDeadLetter = {
+	sequenceNumber: number,
+	messageId: string,
+	enqueuedAt: string | null,
+	deliveryCount: number,
+	/**  Why it was dead-lettered (`MaxDeliveryCountExceeded`, or what the app said). */
+	reason: string | null,
+	description: string | null,
+	label: string | null,
+	correlationId: string | null,
+	contentType: string | null,
+	/**  The body's size in bytes. */
+	size: number,
+	/**  The body as text, cut at 64 KiB; only when bodies were asked for. */
+	body: string | null,
+	bodyCut: boolean,
+	/**  The application properties' names. */
+	propertyNames: string[],
+	/**  Their values; only when bodies were asked for. */
+	properties: AzKv[],
+};
+
+export type AzDeadLetters = {
+	entity: AzBusEntity,
+	/**  The first dead letters, oldest first. */
+	messages: AzDeadLetter[],
+	/**  There are more than were read. */
+	more: boolean,
+	readAt: string,
+};
+
+/**  What was found: a configuration to start from, and the subscriptions it came from. */
+export type AzDiscovery = {
+	/**  The name part the subscriptions share with the project, such as `orders`. */
+	word: string | null,
+	config: AzureConfig | null,
+	/**  The subscriptions the environments are in, by id with their names. */
+	subscriptions: AzSubscription[],
 };
 
 /**
@@ -9751,6 +10186,15 @@ export type AzEnvOverview = {
 	/**  From the environment's Application Insights; `None` when it has none. */
 	health: AzHealth | null,
 	errors: string[],
+};
+
+/**  The requests of one environment's roles over the last 7 days. */
+export type AzEnvRequests = {
+	environment: string,
+	/**  They were read: the environment has Application Insights and it answered. */
+	read: boolean,
+	roles: AzRoleCount[],
+	error: string | null,
 };
 
 /**  Where an environment variable's value comes from; the value itself is never read. */
@@ -9777,6 +10221,16 @@ export type AzFailure = {
 	problemCount: number,
 };
 
+export type AzFinding = {
+	/**  A CVE id, or Defender's id. */
+	id: string,
+	title: string,
+	/**  `critical`, `high`, `medium` or `low`. */
+	severity: string,
+	package: string | null,
+	fixedIn: string | null,
+};
+
 export type AzFiredAlert = {
 	id: string,
 	name: string,
@@ -9798,7 +10252,7 @@ export type AzHealth = {
 	windowMinutes: number,
 	requests: number,
 	failed: number,
-	p95Ms: number,
+	p95Ms: number | null,
 	/**  One point a minute for the last 30 minutes, oldest first. */
 	perMinute: AzHealthPoint[],
 	/**  By cloud role name (usually the app's name), busiest first. */
@@ -9809,7 +10263,77 @@ export type AzHealthPoint = {
 	t: string,
 	requests: number,
 	failed: number,
-	p95Ms: number,
+	p95Ms: number | null,
+};
+
+export type AzIdentities = {
+	identities: AzIdentity[],
+	/**  What could not be read; roles in subscriptions this sign-in cannot read are missing. */
+	errors: string[],
+};
+
+/**  A managed identity a container app runs as. */
+export type AzIdentity = {
+	/**  The identity's resource id; an app's id for its system-assigned identity. */
+	id: string,
+	name: string,
+	/**  `systemAssigned` or `userAssigned`. */
+	kind: string,
+	principalId: string,
+	clientId: string | null,
+	environment: string | null,
+	/**  The container apps that run as it. */
+	usedBy: string[],
+	roles: AzRoleAssignment[],
+};
+
+export type AzIdle = {
+	id: string,
+	name: string,
+	environment: string,
+	resourceGroup: string,
+	reason: AzIdleReason,
+};
+
+/**  Why a resource looks idle. */
+export type AzIdleReason = 
+/**  A public IP address no network interface, load balancer or gateway uses. */
+{ kind: "unusedPublicIp"; sku: string | null } | 
+/**  A managed disk attached to no machine. */
+{ kind: "unattachedDisk"; sizeGb: number; sku: string | null } | 
+/**  An App Service plan without an app. */
+{ kind: "emptyPlan"; sku: string | null };
+
+export type AzIdleReport = {
+	findings: AzIdle[],
+	requests: AzEnvRequests[],
+	fetchedAt: string,
+	errors: string[],
+};
+
+/**  What Defender found in one image. */
+export type AzImageScan = {
+	repository: string,
+	digest: string,
+	critical: number,
+	high: number,
+	medium: number,
+	low: number,
+	/**  The worst first, at most 10. */
+	findings: AzFinding[],
+	scannedAt: string | null,
+};
+
+export type AzImageScans = {
+	registry: string,
+	/**
+	 *  Images with findings, the worst first. Images without findings are not listed: Defender
+	 *  only reports what is to fix.
+	 */
+	images: AzImageScan[],
+	/**  More findings exist than were read. */
+	more: boolean,
+	readAt: string,
 };
 
 export type AzIngress = {
@@ -9823,6 +10347,60 @@ export type AzKv = {
 	key: string,
 	value: string,
 };
+
+export type AzLocalProbe = {
+	url: string,
+	/**  Something accepts connections at its host and port. */
+	answers: boolean,
+};
+
+export type AzLocalSetup = {
+	projects: LocalProject[],
+	/**  The AppHost's resources, when the project has an Aspire AppHost. */
+	aspire: LocalAspire | null,
+	/**  The search stopped at a limit: some projects or settings may be missing. */
+	truncated: boolean,
+};
+
+/**  One batch of the stream. */
+export type AzLogBatch = {
+	setup: AzLogSetup,
+	/**  Oldest first. */
+	lines: AzLogLine[],
+	/**  Pass back as `since` for the next batch; `None` until a line arrived. */
+	cursor: string | null,
+	/**  More lines arrived than one batch holds: the next batch continues. */
+	more: boolean,
+};
+
+/**  One log line. */
+export type AzLogLine = {
+	at: string,
+	source: AzLogSource,
+	revision: string,
+	replica: string,
+	container: string,
+	/**  `stdout` or `stderr` for console lines. */
+	stream: string,
+	/**  `error`, `warn` or `info` for system lines; empty for console lines (their text says it). */
+	level: string,
+	message: string,
+};
+
+/**  Whether the app's logs can be read, and where from. */
+export type AzLogSetup = { kind: "ready"; 
+/**  The workspace id the lines come from. */
+workspace: string; 
+/**  The tables read, of [`TABLES`]. */
+tables: string[] } | 
+/**  The environment keeps no logs in a workspace this sign-in can read, or none yet. */
+{ kind: "notSetUp"; reason: string };
+
+export type AzLogSource = 
+/**  What the app's containers wrote to stdout and stderr. */
+"console" | 
+/**  What Container Apps itself said about the app: revisions, replicas, probes, scaling. */
+"system";
 
 export type AzMetricPoint = {
 	t: string,
@@ -9841,17 +10419,120 @@ export type AzMetricSeries = {
 	points: AzMetricPoint[],
 };
 
+/**  Names of one kind, at most 500, and whether there are more. */
+export type AzNames = {
+	names: string[],
+	more: boolean,
+	/**  Why they could not be listed. */
+	error: string | null,
+};
+
 export type AzOverview = {
 	/**  In promotion order. */
 	environments: AzEnvOverview[],
 	fetchedAt: string,
 };
 
+export type AzPgInsights = {
+	serverId: string,
+	setup: AzPgSetup,
+	/**  `pg_qs.query_capture_mode`: `none` means Query Store captures nothing. */
+	captureMode: string | null,
+	hours: number,
+	/**  The slowest by total time first. */
+	slow: AzSlowQuery[],
+	/**  Errors and slow statements the server logged, newest first. */
+	logs: AzPgLogLine[],
+	/**  Parts that could not be read. */
+	problems: string[],
+	readAt: string,
+};
+
+export type AzPgLogLine = {
+	at: string,
+	level: string,
+	message: string,
+};
+
+/**  Whether the server sends what this page reads to a workspace. */
+export type AzPgSetup = { kind: "sent"; 
+/**  The workspace's ARM id. */
+workspace: string; 
+/**  The diagnostic setting's name. */
+setting: string; 
+/**  Resource-specific tables (`PGSQLQueryStoreRuntime`), else `AzureDiagnostics`. */
+dedicated: boolean; queryStore: boolean; serverLogs: boolean } | 
+/**  No diagnostic setting sends Query Store or server logs to a workspace. */
+{ kind: "notSent"; 
+/**  The environment's workspaces one could send to, for the command that turns it on. */
+workspaces: AzWorkspaceRef[] };
+
 /**  The signed-in user's Privileged Identity Management roles. */
 export type AzPim = {
 	eligible: AzRole[],
 	/**  Activated and permanently assigned roles. */
 	active: AzRole[],
+};
+
+/**  A group membership or ownership the user may activate. */
+export type AzPimGroup = {
+	id: string,
+	groupId: string,
+	/**  The group's display name, else its id. */
+	groupName: string,
+	/**  `member` or `owner`. */
+	accessId: string,
+	/**  The config's environment the group's name names. */
+	environment: string | null,
+	prod: boolean,
+	/**  `direct`, or `group` when eligible through another group. */
+	memberType: string,
+	/**  `None` when the eligibility does not end. */
+	eligibleUntil: string | null,
+};
+
+/**  A group membership or ownership the user has now. */
+export type AzPimGroupActive = {
+	id: string,
+	groupId: string,
+	groupName: string,
+	accessId: string,
+	environment: string | null,
+	prod: boolean,
+	startAt: string | null,
+	/**  `None` when it does not end. */
+	endAt: string | null,
+	/**  `activated` through PIM, or `assigned`. */
+	assignmentType: string,
+	memberType: string,
+};
+
+/**  What Graph said to a request to activate or deactivate. */
+export type AzPimGroupDone = {
+	/**  Graph's status of the request: `Provisioned`, `PendingApproval`, `Granted`… */
+	status: string,
+	/**  An approver must agree first. */
+	pendingApproval: boolean,
+	/**
+	 *  Azure CLI tokens name the user's groups when they are issued: they take the change only
+	 *  after `az login` and a few minutes.
+	 */
+	signInAgain: boolean,
+};
+
+/**
+ *  The signed-in user's PIM for Groups memberships. Without a sign-in, `signed_in` is false and
+ *  there is no error.
+ */
+export type AzPimGroups = {
+	signedIn: boolean,
+	/**  The user principal name signed in with. */
+	account: string | null,
+	/**  The user's object id: the `principalId` of a request. */
+	principalId: string | null,
+	eligible: AzPimGroup[],
+	active: AzPimGroupActive[],
+	error: string | null,
 };
 
 /**  An Azure Database for PostgreSQL flexible server. */
@@ -9880,11 +10561,65 @@ export type AzQueue = {
 	status: string,
 };
 
+export type AzRedis = {
+	id: string,
+	name: string,
+	location: string,
+	/**  `Basic`, `Standard`, `Premium`, or an Enterprise SKU. */
+	sku: string,
+	/**  `C` or `P` and a size, as `C1`. */
+	size: string,
+	enterprise: boolean,
+	version: string,
+	state: string,
+	host: string,
+	sslPort: number | null,
+	nonSslPort: boolean,
+	minTls: string | null,
+	publicNetwork: string | null,
+	shards: number | null,
+	replicas: number | null,
+};
+
+/**  An artifact attached to an image: an SBOM, a signature, a scan report. */
+export type AzReferrer = {
+	artifactType: string,
+	digest: string,
+	size: number,
+	/**  It is a software bill of materials (SPDX or CycloneDX). */
+	sbom: boolean,
+	created: string | null,
+};
+
 export type AzRegistry = {
 	name: string,
 	loginServer: string,
 	sku: string,
 	repositories: AzRepository[],
+};
+
+/**  The outermost request of an operation, as Application Insights recorded it. */
+export type AzReplayRequest = {
+	operationId: string,
+	timestamp: string,
+	/**  `GET /api/v1/certificates`. */
+	name: string,
+	method: string,
+	/**  With credentials in the query replaced by `***`. */
+	url: string,
+	role: string,
+	resultCode: string | null,
+	durationMs: number | null,
+	/**  Custom dimensions without anything that looks secret. */
+	dimensions: AzKv[],
+};
+
+export type AzReplayResult = {
+	sequenceNumber: number,
+	/**  The queue or topic the copy was sent to. */
+	sentTo: string,
+	/**  The dead letter was completed (removed) after the copy was accepted. */
+	completed: boolean,
 };
 
 export type AzReplica = {
@@ -9905,6 +10640,12 @@ export type AzRepository = {
 	name: string,
 	/**  Newest first. */
 	tags: AzTag[],
+};
+
+export type AzRepositoryPage = {
+	names: string[],
+	/**  Pass back as `last` for the next page; `None` on the last page. */
+	next: string | null,
 };
 
 export type AzResource = {
@@ -9961,11 +10702,52 @@ export type AzRole = {
 	memberType: string,
 };
 
+/**  One role assignment: a role on a scope. */
+export type AzRoleAssignment = {
+	id: string,
+	roleName: string,
+	roleDefinitionId: string,
+	scope: string,
+	scopeName: string,
+	/**  `root`, `managementGroup`, `subscription`, `resourceGroup` or `resource`. */
+	scopeLevel: string,
+	environment: string | null,
+};
+
+export type AzRoleCount = {
+	/**  `cloud_RoleName` as Application Insights recorded it. */
+	role: string,
+	requests: number,
+};
+
 export type AzRoleHealth = {
 	role: string,
 	requests: number,
 	failed: number,
-	p95Ms: number,
+	p95Ms: number | null,
+};
+
+/**  One time a rule fired. */
+export type AzRuleFiring = {
+	id: string,
+	startedAt: string,
+	resolvedAt: string | null,
+	/**  `fired` or `resolved`. */
+	condition: string,
+	/**  `new`, `acknowledged` or `closed`. */
+	state: string,
+	target: string,
+	severity: string,
+};
+
+/**  A Kusto query the project keeps, to run again on an environment's Application Insights. */
+export type AzSavedQuery = {
+	name: string,
+	query: string,
+	/**  The window it looks at, in minutes. */
+	minutes: number,
+	/**  The environment it was saved on; any when `None`. */
+	env: string | null,
 };
 
 export type AzScale = {
@@ -9980,6 +10762,16 @@ export type AzScaleRule = {
 	kind: string,
 	/**  Without entries whose key looks secret. */
 	metadata: AzKv[],
+};
+
+/**  A scope of a rule, with what the view knows of it. */
+export type AzScopeRef = {
+	id: string,
+	name: string,
+	kind: AzResourceKind,
+	/**  `microsoft.operationalinsights/workspaces`; empty for a subscription or resource group. */
+	type: string,
+	environment: string | null,
 };
 
 /**  A Key Vault secret's properties; its value is never read. */
@@ -10001,6 +10793,64 @@ export type AzSecretRef = {
 	identity: string | null,
 };
 
+/**
+ *  An alert processing rule: during its schedule it removes (or adds) action groups of the alerts
+ *  in its scopes that match its conditions.
+ */
+export type AzSilence = {
+	id: string,
+	name: string,
+	subscription: string,
+	resourceGroup: string,
+	/**  `RemoveAllActionGroups` (a silence) or `AddActionGroups`. */
+	action: string,
+	enabled: boolean,
+	scopes: string[],
+	conditions: AzSilenceCondition[],
+	/**  When it starts and ends, RFC 3339 when its time zone is UTC; as Azure wrote it otherwise. */
+	startsAt: string | null,
+	endsAt: string | null,
+	timeZone: string | null,
+	/**  It repeats (daily, weekly…) within its dates. */
+	recurring: boolean,
+	description: string | null,
+	createdBy: string | null,
+	createdAt: string | null,
+	/**  The environment its scopes are in; `None` when they span several or none. */
+	environment: string | null,
+};
+
+export type AzSilenceCondition = {
+	field: string,
+	operator: string,
+	values: string[],
+};
+
+/**  The processing rules of the environments' subscriptions that concern them. */
+export type AzSilences = {
+	rules: AzSilence[],
+	/**  More rules than [`MAX_SILENCES`] were found. */
+	more: boolean,
+	/**  Subscriptions that could not be read, with why. */
+	errors: string[],
+};
+
+/**  One query's numbers over the window, as Query Store aggregates them. */
+export type AzSlowQuery = {
+	queryId: string,
+	/**  The normalized text, when the server emits it (`pg_qs.emit_query_text`). */
+	text: string | null,
+	/**  `select`, `update`… */
+	kind: string,
+	database: string,
+	calls: number,
+	totalMs: number | null,
+	meanMs: number | null,
+	maxMs: number | null,
+	rows: number,
+	lastAt: string,
+};
+
 export type AzSpan = {
 	id: string,
 	parentId: string | null,
@@ -10009,8 +10859,8 @@ export type AzSpan = {
 	role: string,
 	target: string | null,
 	/**  Since the operation's first item. */
-	startMs: number,
-	durationMs: number,
+	startMs: number | null,
+	durationMs: number | null,
 	success: boolean | null,
 	resultCode: string | null,
 	detail: string | null,
@@ -10021,6 +10871,28 @@ export type AzSpanKind = "request" | "dependency" | "exception" | "trace";
 
 /**  Whether `az` is installed and signed in. */
 export type AzStatus = { kind: "missing" } | { kind: "notSignedIn"; message: string } | { kind: "signedIn"; account: AzAccount; subscriptions: AzSubscription[] };
+
+export type AzStorage = {
+	id: string,
+	name: string,
+	location: string,
+	/**  `StorageV2`, `BlobStorage`… */
+	kind: string,
+	/**  `Standard_LRS`… */
+	sku: string,
+	accessTier: string | null,
+	state: string,
+	httpsOnly: boolean,
+	minTls: string | null,
+	publicBlobAccess: boolean | null,
+	sharedKeyAccess: boolean | null,
+	publicNetwork: string | null,
+	hierarchicalNamespace: boolean,
+	containers: AzNames,
+	queues: AzNames,
+	tables: AzNames,
+	shares: AzNames,
+};
 
 export type AzSubscription = {
 	id: string,
@@ -10042,6 +10914,13 @@ export type AzTag = {
 	updatedTime: string,
 };
 
+export type AzTagPage = {
+	repository: string,
+	/**  Newest first. */
+	tags: AzTag[],
+	next: string | null,
+};
+
 export type AzTopic = {
 	name: string,
 	subscriptions: AzBusSubscription[],
@@ -10052,6 +10931,21 @@ export type AzTrace = {
 	operationId: string,
 	startedAt: string,
 	spans: AzSpan[],
+};
+
+export type AzVpn = {
+	/**  The system's id of the service; what [`connect`] takes. */
+	id: string,
+	/**  As the system names it; `scutil` may cut a long name short. */
+	name: string,
+	/**  `Connected`, `Disconnected`, `Connecting`, `Disconnecting`… */
+	status: string,
+	connected: boolean,
+};
+
+export type AzWorkspaceRef = {
+	id: string,
+	name: string,
 };
 
 export type AzureConfig = {
@@ -10083,6 +10977,11 @@ export type AzurePim = {
 	defaultHours: number,
 	/**  The justification; `{ticket}` and `{action}` are filled in. */
 	reason: string,
+	/**
+	 *  The public client the sign-in for PIM for Groups uses, when not Microsoft Graph Command
+	 *  Line Tools ([`crate::pimgroups::DEFAULT_CLIENT_ID`]).
+	 */
+	clientId?: string | null,
 };
 
 /**
@@ -19485,6 +20384,84 @@ export type ImportedRunConfig_Serialize = {
 
 export type ImportsOnPaste = "ask" | "always" | "never";
 
+/**  An incident: what is broken, since when, who leads, and what was done about it. */
+export type Incident = {
+	version: number,
+	/**  The file's name without `.json`: `20261226-1055-nonprod-api-5xx`. */
+	id: string,
+	title: string,
+	/**  The environment it happens in, by its name in `azure.toml`. */
+	env: string,
+	/**  The container app it is about (its cloud role name), when it is about one. */
+	app?: string | null,
+	/**  `Sev0` to `Sev4`, as Azure Monitor says it. */
+	severity?: string | null,
+	/**  The fired alert it was started from. */
+	alertId?: string | null,
+	startedAt: string,
+	/**  The Azure CLI account that started it. */
+	startedBy?: string | null,
+	/**  Who leads: `person` (whoever directs the board) or a team role (`lead`, `builder`…). */
+	lead: string,
+	resolvedAt?: string | null,
+	/**  The log: what people wrote, oldest first. */
+	notes?: IncidentNote[],
+	actions?: IncidentAction[],
+	holds?: IncidentHold[],
+	updatedAt: string,
+};
+
+/**  Something to do, with the one who does it. */
+export type IncidentAction = {
+	id: string,
+	title: string,
+	detail?: string | null,
+	/**  `person` or a team role. */
+	owner: string,
+	createdAt: string,
+	doneAt?: string | null,
+};
+
+/**
+ *  Something the factory holds while the incident is open ("deploys to prod"). Azure DevOps
+ *  settings stay as they are: the hold is a wait on the board.
+ */
+export type IncidentHold = {
+	id: string,
+	what: string,
+	/**  The environment it holds, when it holds one. */
+	env?: string | null,
+	/**  `person` or a team role. */
+	by: string,
+	since: string,
+	releasedAt?: string | null,
+};
+
+/**  The project's incidents, the newest first. */
+export type IncidentList = {
+	incidents: Incident[],
+	/**  How many there are on disk; more than `incidents` when older ones were left out. */
+	total: number,
+};
+
+export type IncidentNote = {
+	id: string,
+	at: string,
+	/**  `person` or a team role. */
+	who: string,
+	text: string,
+};
+
+/**  What an incident starts from: an alert, or a person's words. */
+export type IncidentSeed = {
+	title: string,
+	env: string,
+	app?: string | null,
+	severity?: string | null,
+	alertId?: string | null,
+	startedBy?: string | null,
+};
+
 export type IncomingRefsReport = {
 	branches: UnfetchedBranch[],
 	errors: IncomingRemoteError[],
@@ -21590,6 +22567,19 @@ export type LoadedUse = {
 	builtin: boolean,
 };
 
+export type LocalAspire = {
+	/**  The AppHost project's name. */
+	project: string,
+	resources: LocalResource[],
+	/**  Variables the AppHost sets on a resource (`WithEnvironment`), by name only. */
+	environment: LocalAspireEnv[],
+};
+
+export type LocalAspireEnv = {
+	resource: string,
+	key: string,
+};
+
 /**  Settings › System Settings › Caches: where the local data lives. */
 export type LocalDataInfo = {
 	/**  The directory in use by this run. */
@@ -21607,10 +22597,53 @@ export type LocalKind = "var" | "parameter" | "function" | "type" | "import" | "
 /**  Plain `@local.definition` or a kind without a better mapping. */
 "other";
 
+/**  A launch profile of `Properties/launchSettings.json`. */
+export type LocalProfile = {
+	name: string,
+	/**  Its `applicationUrl`s. */
+	urls: string[],
+	environment: LocalSetting[],
+};
+
+export type LocalProject = {
+	/**  The project file's name without its extension: `Orders.Api`. */
+	name: string,
+	/**  The project file, relative to the project's root, with `/`. */
+	path: string,
+	/**  The short name that says what it is (`api`, `bff`), to match an app of Azure. */
+	role: string,
+	/**  It uses the web SDK: it serves HTTP. */
+	web: boolean,
+	aspireHost: boolean,
+	profiles: LocalProfile[],
+	/**  From its `appsettings*.json`; `source` names the file. */
+	settings: LocalSetting[],
+};
+
+export type LocalResource = {
+	name: string,
+	/**
+	 *  `project`, `container`, `postgres`, `database`, `redis`, `serviceBus`, `storage`,
+	 *  `keyVault`, `appConfiguration`, `appInsights`, `connectionString` or `other`.
+	 */
+	kind: string,
+	/**  The image of a container, the project path of a project. */
+	detail: string | null,
+};
+
 /**  Per-project, per-machine CPU / memory limit override persisted locally by OpenIDEA. */
 export type LocalResourceOverride = {
 	cpus: number | null,
 	memoryBytes: number | null,
+};
+
+export type LocalSetting = {
+	/**  With `:` between sections, as .NET configuration reads it. */
+	key: string,
+	/**  `None` when masked or not a plain value. */
+	value: string | null,
+	masked: boolean,
+	source: string,
 };
 
 /**  A variable / parameter / nested function defined in a function-level scope. */

@@ -86,13 +86,14 @@
 /* The keys, side by side */
 
 .scroll {
-  overflow-x: auto;
+  min-width: 0;
+  overflow-x: hidden;
 }
 
 .table {
   display: flex;
   flex-direction: column;
-  min-width: max-content;
+  min-width: 0;
 }
 
 .row {
@@ -197,6 +198,29 @@
   font-size: var(--fs-tiny);
 }
 
+.flagOn,
+.flagOff {
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+
+.flagOn {
+  color: var(--success);
+}
+
+.flagOff {
+  color: var(--fg-secondary);
+}
+
+.none {
+  color: var(--fg-muted);
+}
+
+.headNote {
+  color: var(--fg-muted);
+  font-weight: normal;
+}
+
 /* The chosen key */
 
 .detail {
@@ -260,12 +284,12 @@
 .vaultTable {
   display: flex;
   flex-direction: column;
-  min-width: 640px;
+  min-width: 0;
 }
 
 .vaultRow {
   display: grid;
-  grid-template-columns: 40px minmax(140px, 1.4fr) minmax(100px, 1fr) minmax(80px, 0.8fr) minmax(120px, 1fr) 80px;
+  grid-template-columns: 40px minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1fr) 80px;
   gap: var(--space-2);
   align-items: center;
   min-height: 30px;
@@ -307,4 +331,13 @@
   .columns {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* A cell clips its text rather than widen the table. */
+.row,
+.vaultRow > * {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

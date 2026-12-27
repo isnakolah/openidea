@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Follow one test request through Azure</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#26282c;color-scheme:dark}
+.ide{--bg-island:#191a1c;--bg-elev:#212326;--bg-hover:#ffffff17;--bg-pressed:#ffffff29;--bg-selected:#2a4371;--border-content:#33353b;--border-strong:#40434a;--border-error:#80383e;--border-warning:#694820;--fg-strong:#dfe1e5;--fg:#d1d3d9;--fg-secondary:#9fa2a8;--fg-muted:#8c8f95;--accent:#3871e1;--link:#71a1fe;--danger:#f57e84;--warning:#d59637;--success:#6db083;--info:#548af7;--lead:#b3ae60;--mono:"JetBrains Mono",ui-monospace,monospace;font-family:Inter,system-ui,sans-serif;font-size:13px;color:var(--fg)}
+:where(.ide) button{font:inherit;color:inherit;cursor:default}
+:where(.ide) a{color:var(--link);text-decoration:none}
+:where(.ide) a:hover{text-decoration:underline}
+.ide button:focus-visible,.ide a:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.ide svg{display:block;flex:none}
+.mk{flex:none;display:inline-block;width:12px;height:12px}
+.view{display:flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:0;border-radius:6px;background:none;color:var(--fg-secondary)}
+.view:hover{background:var(--bg-hover);text-decoration:none}
+.view[aria-current="page"]{color:var(--fg-strong);background:var(--bg-pressed)}
+.pbtn{display:inline-flex;align-items:center;height:28px;padding:0 12px;border:0;border-radius:4px;background:var(--accent);color:#ffffff;font-weight:500;white-space:nowrap}
+.gbtn{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border:0;border-radius:4px;background:transparent;box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-strong);white-space:nowrap}
+.gbtn.s{height:24px;padding:0 10px}
+.gbtn:hover{background:color-mix(in srgb,transparent 94%,#dfe1e5)}
+.switch{display:flex;align-items:center;gap:8px;height:28px;padding:0 8px;border:0;border-radius:6px;background:none;color:var(--fg)}
+.switch:hover{background:var(--bg-hover)}
+.jl{position:relative;display:inline;background:none;border:0;border-bottom:1px dotted #4d6fae;border-radius:0;padding:0;font:inherit;color:var(--link);text-align:left}
+a.jl:hover,.jl:hover{color:#8db4ff;text-decoration:none}
+.pop{display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:5;width:260px;background:#2b2d30;border:1px solid var(--border-strong);border-radius:8px;padding:8px 10px;box-shadow:0 8px 24px rgba(0,0,0,.45);font-family:Inter,system-ui,sans-serif;font-size:12px;font-weight:400;color:var(--fg);line-height:1.45;white-space:normal;text-align:left;pointer-events:none}
+.pop b{display:block;color:var(--fg-strong);font-weight:600;margin-bottom:2px}
+.pop i{display:block;font-style:normal;color:var(--fg-muted);margin-top:3px}
+.pop.r{left:auto;right:0}
+.jl:hover .pop,.jl:focus-visible .pop{display:block}
+.card{border:1px solid var(--border-content);border-radius:10px}
+.hop{display:flex;flex-direction:column;gap:2px;min-width:0;padding:7px 10px;border:1px solid var(--border-content);border-radius:8px;background:var(--bg-elev);text-align:left}
+.hop:hover{border-color:var(--border-strong)}
+.hop[aria-pressed="true"]{background:var(--bg-selected);border-color:#3d5a94}
+.hop b{display:flex;align-items:center;gap:6px;font-weight:600;color:var(--fg-strong);white-space:nowrap}
+.hop span{font-size:11px;color:var(--fg-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hop.gone{border-style:dashed;background:none}
+.to{display:flex;align-items:center;flex:none;width:28px}
+.to i{flex:1;height:2px;background:var(--border-strong)}
+.wrow{display:grid;grid-template-columns:290px minmax(0,1fr) 330px 76px;gap:14px;align-items:center;width:100%;box-sizing:border-box;padding:0 10px;height:38px;border:0;border-radius:6px;background:transparent;text-align:left}
+.wrow:hover{background:var(--bg-hover)}
+.wrow[aria-pressed="true"]{background:var(--bg-selected)}
+.lane{position:relative;height:100%;background:repeating-linear-gradient(90deg,#2b2d30 0,#2b2d30 1px,transparent 1px,transparent 26.0417%)}
+.tree{display:flex;align-items:center;gap:7px;min-width:0}
+.svc{flex:none;font-family:var(--mono);font-size:11px;color:var(--fg-muted);width:30px}
+.swatch{flex:none;width:8px;height:8px;border-radius:2px}
+.said{font-size:12px;color:var(--fg-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.took{display:flex;flex-direction:column;align-items:flex-end;font-size:12px;font-variant-numeric:tabular-nums;line-height:1.25}
+.code{font-family:var(--mono);font-size:12px;line-height:20px;border:1px solid var(--border-content);border-radius:8px;background:var(--bg-island);overflow:hidden}
+.cl{display:grid;grid-template-columns:18px 34px minmax(0,1fr);align-items:center;padding-right:10px}
+.cl .n{color:#6f737a;text-align:right;padding-right:12px}
+.cl .t{white-space:pre;overflow:hidden;text-overflow:ellipsis;color:#bcbec4}
+.log{font-family:var(--mono);font-size:12px;line-height:22px;border:1px solid var(--border-content);border-radius:8px;background:#1e1f22;padding:8px 12px}
+.log div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.legend{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--fg-secondary)}
+</style>
+</helmet>
+<div class="ide" style="box-sizing: border-box; min-height: 1200px; padding: 6px; display: flex; flex-direction: column; background: #26282c">
+<div style="flex: 1; display: flex; flex-direction: column; background: var(--bg-island); border-radius: 10px">
+
+<div style="display: flex; align-items: center; gap: 2px; height: 40px; padding: 0 8px; border-bottom: 1px solid var(--border-content); flex: none">
+<nav aria-label="Views" style="display: flex; gap: 2px">
+<a class="view" href="Main.dc.html">Board</a>
+<button class="view">Standup</button>
+<button class="view">Design</button>
+<button class="view">Browser</button>
+<button class="view">Factory</button>
+<a class="view" aria-current="page" href="Azure.dc.html">Azure<i role="img" aria-label="Nonprod: 1 failing" style="width: 6px; height: 6px; border-radius: 50%; background: var(--warning)"></i></a>
+</nav>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 14px; padding: 0 16px 16px; flex: 1">
+
+<div style="display: flex; align-items: center; gap: 8px; height: 36px; margin: 0 -16px; padding: 0 16px; border-bottom: 1px solid var(--border-content); font-size: 12px; color: var(--fg-muted)">
+<nav aria-label="Where this is" style="display: flex; align-items: center; gap: 6px"><a href="Azure.dc.html">Azure</a><span aria-hidden="true">›</span><a href="Environments.dc.html">Nonprod</a><span aria-hidden="true">›</span><a href="App.dc.html">api</a><span aria-hidden="true">›</span><span style="color: var(--fg)">Request <span style="font-family: var(--mono)">4bf92f35…0e4736</span></span></nav>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 14px; border-bottom: 1px dotted #4d6fae"></span>Dotted links open inside OpenIDEA; hover one to see where</span>
+<a href="Main.dc.html" style="margin-left: 12px">Back to the board</a>
+</div>
+
+<header style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 12px">
+<span style="flex: none; padding: 0 6px; line-height: 20px; border-radius: 4px; background: #56272b; color: var(--danger); font-weight: 600; font-size: 12px">500</span>
+<h1 style="margin: 0; font-size: 16px; font-weight: 500; font-family: var(--mono); color: var(--fg-strong); white-space: nowrap"><button class="jl" type="button">GET /api/v1/certificates<span class="pop"><b>Opens in Endpoints</b>Orders.Api › Certificates, at CertificatesEndpoints.cs:22<i>Called by 2 flows and 3 tests</i></span></button><span style="color: var(--fg-secondary)">?expiringWithin=30</span></h1>
+<span style="flex: 1"></span>
+<button class="switch" onClick="{{toggle}}" aria-pressed="{{cmpOn}}"><span aria-hidden="true" style="width: 26px; height: 14px; border-radius: 7px; background: {{knobTrack}}; position: relative"><span style="position: absolute; top: 2px; left: {{knobLeft}}; width: 10px; height: 10px; border-radius: 50%; background: #dfe1e5"></span></span>Compare with r-8c1d4, the last good revision</button>
+<button class="gbtn" title="Sends flow step 3 to nonprod again, with a new traceparent">Send it again</button>
+<a class="gbtn" href="Local.dc.html" title="Runs the api on your machine with nonprod’s settings and sends this request to it" style="text-decoration: none">Run it on my machine</a>
+<button class="gbtn">Copy as curl</button>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; font-size: 12px; color: var(--fg-secondary)">
+<span><b style="font-weight: 500; color: var(--fg-strong)">1.92 s</b> · nonprod · 26 Dec 10:46:12</span>
+<span>Sent by <button class="jl" type="button">the Tester<span class="pop"><b>Opens the agent session</b>The Tester's release check on ORD-812, at the step that sent this request</span></button> for <a class="jl" href="Main.dc.html">ORD-812<span class="pop"><b>Opens the card</b>ORD-812 · Done · Rotate certificates before expiry<i>Merged 10:28 · failing in nonprod</i></span></a></span>
+<span>From <button class="jl" type="button">Flows › certificates.http, step 3<span class="pop"><b>Opens API Flows</b>certificates.http with step 3 selected, and this run's request and response</span></button></span>
+<span>Built from <button class="jl" type="button">PR 8841<span class="pop"><b>Opens in Azure DevOps Pull Requests</b>IntegrationOrders · merged 10:28 · 6 files</span></button> as <a class="jl" href="App.dc.html">r-0f3a2<span class="pop"><b>Opens the Container App</b>ca-orders-np-eus-api · revisions, replicas, traffic, console logs</span></a></span>
+<span>Found in <a class="jl" href="Azure.dc.html">appi-orders-np-eus<span class="pop r"><b>Opens in the Azure view</b>Application Insights for nonprod, at this operation</span></a> 4 s after it was sent</span>
+</div>
+</header>
+
+<section aria-label="The Lead, 10:52, about this request" style="display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 10px 14px 11px 12px; border: 1px solid var(--border-content); border-radius: 10px; background: var(--bg-elev)">
+<article style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
+<header style="display: flex; align-items: center; gap: 6px; height: 20px"><span role="img" aria-label="Lead" style="flex: none; width: 20px; height: 20px; box-sizing: border-box; border-radius: 4px; border: 1px solid rgba(179,174,96,.4); background: rgba(179,174,96,.16); display: inline-flex; align-items: center; justify-content: center"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 14.25V2.25" stroke="#beba80" stroke-width="1.5" stroke-linecap="round"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="#beba80" stroke="#beba80" stroke-linejoin="round"></path></svg></span><b style="font-weight: 600; color: var(--fg-strong)">Lead</b><time style="font-size: 12px; color: var(--fg-muted)">10:52</time><small style="font-size: 12px; color: var(--fg-muted)">about this request</small></header>
+<span style="padding-left: 26px; font-size: 13px; line-height: 1.5; color: var(--fg-strong)">It failed at <button class="jl" type="button" style="font-family: var(--mono); font-size: 12px">CertificateExpiryMapper.cs:41<span class="pop"><b>Opens in the editor</b>Line 41, with this trace in the gutter</span></button>: the new mapper trims <a class="jl" href="Config.dc.html">Certificates:Issuer<span class="pop"><b>Opens App Configuration</b>nonprod · the key, its value and history<i>Secret values are never shown</i></span></a>, which has had no value in nonprod since 10:37. The slow query is a second, separate problem: the migration dropped its index.</span>
+<span style="padding-left: 26px; font-size: 12px; color: var(--fg-muted)">Read from this trace, the logs, App Configuration history, the migration and PR 8841 · <button class="jl" type="button">Open in the Lead’s window<span class="pop"><b>Opens the Lead’s window</b>This message, with the request quoted over the box, so you can ask about it</span></button></span>
+</article>
+<div style="display: flex; gap: 6px">
+<button class="pbtn">Hand to the Builder with this trace</button>
+<button class="gbtn" title="Asks first and shows the az appconfig command">Restore the Issuer…</button>
+<button class="gbtn" title="Asks first and shows the az containerapp command">Roll back to r-8c1d4…</button>
+</div>
+</section>
+
+<section aria-label="Where it went" style="display: flex; align-items: center; gap: 0">
+<sc-for list="{{chain}}" as="h" hint-placeholder-count="3">
+<button class="hop" onClick="{{h.pick}}" aria-pressed="{{h.on}}" style="width: 176px"><b><span role="img" aria-label="{{h.word}}" class="mk" style="background: {{h.color}}; -webkit-mask: {{h.mask}}; mask: {{h.mask}}"></span>{{h.name}}</b><span>{{h.sub}}</span></button>
+<span class="to" aria-hidden="true"><i></i><svg width="7" height="10" viewBox="0 0 7 10"><path d="M1.5 1.5L5.5 5L1.5 8.5" stroke="#40434a" stroke-width="2" fill="none" stroke-linecap="round"></path></svg></span>
+</sc-for>
+<div style="display: grid; grid-template-columns: repeat(2, 196px); gap: 6px">
+<sc-for list="{{deps}}" as="h" hint-placeholder-count="4">
+<button class="hop {{h.cls}}" onClick="{{h.pick}}" aria-pressed="{{h.on}}" style="padding: 4px 10px"><b style="font-size: 12px"><span role="img" aria-label="{{h.word}}" class="mk" style="background: {{h.color}}; -webkit-mask: {{h.mask}}; mask: {{h.mask}}"></span>{{h.name}}<span style="margin-left: auto; font-weight: 400">{{h.sub}}</span></b></button>
+</sc-for>
+</div>
+<span style="flex: 1"></span>
+<span style="font-size: 12px; color: var(--fg-muted); max-width: 200px; line-height: 1.45">The api answered 500 before it reached Service Bus, so no event went out.</span>
+</section>
+
+<section aria-label="Every step" class="card" style="padding: 10px 6px 8px; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 16px; padding: 0 10px 8px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600; color: var(--fg-strong)">Every step</h2>
+<span class="legend"><span class="swatch" style="background: #6f737a"></span>Test</span>
+<span class="legend"><span class="swatch" style="background: #3871e1"></span>Our code</span>
+<span class="legend"><span class="swatch" style="background: #2aa395"></span>Data store</span>
+<span class="legend"><span class="swatch" style="background: #c77dbb"></span>Config</span>
+<sc-if value="{{cmp}}" hint-placeholder-val="{{ false }}"><span class="legend"><span class="swatch" style="background: #5a5e66; height: 4px"></span>r-8c1d4 at 10:12, 0.22 s in all</span></sc-if>
+<span style="flex: 1"></span>
+<span class="legend"><span style="width: 0; height: 12px; border-left: 1px dashed var(--danger)"></span>Exception at 1.76 s</span>
+</div>
+<div class="wrow" style="height: 22px; font-size: 11px; color: var(--fg-muted)" aria-hidden="true">
+<span>Step</span>
+<span style="position: relative; height: 100%"><span style="position: absolute; left: 0">0</span><span style="position: absolute; left: 26.04%; transform: translateX(-50%)">0.5 s</span><span style="position: absolute; left: 52.08%; transform: translateX(-50%)">1 s</span><span style="position: absolute; left: 78.13%; transform: translateX(-50%)">1.5 s</span><span style="position: absolute; right: 0">1.92 s</span></span>
+<span>What happened</span>
+<span style="text-align: right">Took</span>
+</div>
+<sc-for list="{{spans}}" as="sp" hint-placeholder-count="8">
+<button class="wrow" onClick="{{sp.pick}}" aria-pressed="{{sp.on}}" title="{{sp.tip}}">
+<span class="tree" style="padding-left: {{sp.indent}}"><span class="svc">{{sp.svc}}</span><span style="color: {{sp.fg}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{sp.name}}</span></span>
+<span class="lane">
+<span style="position: absolute; top: 0; bottom: 0; left: 91.67%; border-left: 1px dashed #80383e"></span>
+<sc-if value="{{sp.isBar}}" hint-placeholder-val="{{ true }}"><span style="position: absolute; top: {{sp.top}}; left: {{sp.left}}; width: {{sp.width}}; min-width: 3px; height: 10px; border-radius: 3px; background: {{sp.color}}"></span></sc-if>
+<sc-if value="{{sp.isPoint}}" hint-placeholder-val="{{ false }}"><span class="mk" style="position: absolute; top: 13px; left: calc({{sp.left}} - 6px); background: var(--danger); -webkit-mask: {{badMark}}; mask: {{badMark}}"></span></sc-if>
+<sc-if value="{{sp.isGone}}" hint-placeholder-val="{{ false }}"><span style="position: absolute; top: 18px; left: 91.67%; right: 0; border-top: 1px dashed #5a5e66"></span></sc-if>
+<sc-if value="{{sp.ghost}}" hint-placeholder-val="{{ false }}"><span style="position: absolute; top: 26px; left: {{sp.gleft}}; width: {{sp.gwidth}}; min-width: 3px; height: 4px; border-radius: 2px; background: #5a5e66"></span></sc-if>
+</span>
+<span class="said" style="color: {{sp.saidFg}}">{{sp.said}}</span>
+<span class="took"><span style="display: flex; align-items: center; gap: 5px; color: {{sp.tookFg}}"><sc-if value="{{sp.hasMark}}" hint-placeholder-val="{{ false }}"><span class="mk" style="background: {{sp.color2}}; -webkit-mask: {{sp.mask}}; mask: {{sp.mask}}"></span></sc-if>{{sp.took}}</span><sc-if value="{{sp.ghost}}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; color: var(--fg-muted)">was {{sp.was}}</span></sc-if></span>
+</button>
+</sc-for>
+</section>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 12px; align-items: start">
+<section aria-label="The selected step" class="card" style="padding: 14px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: flex-start; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1">
+<span style="font-size: 11px; color: var(--fg-muted)">{{d.kicker}}</span>
+<span style="display: flex; align-items: center; gap: 8px"><span role="img" aria-label="{{d.word}}" class="mk" style="background: {{d.color}}; -webkit-mask: {{d.mask}}; mask: {{d.mask}}"></span><h2 style="margin: 0; font-size: 15px; font-weight: 600; color: var(--fg-strong)">{{d.title}}</h2></span>
+<span style="color: var(--fg)">{{d.verdict}}</span>
+</div>
+<span style="display: flex; gap: 6px; flex: none"><sc-if value="{{d.hasRes}}" hint-placeholder-val="{{ true }}"><a class="gbtn s" href="{{d.resHref}}" title="{{d.resIn}}" style="text-decoration: none">{{d.resLabel}}</a></sc-if><button class="gbtn s" title="{{d.fileIn}}">Open {{d.file}}</button></span>
+</div>
+<div class="code" role="group" aria-label="{{d.codeLabel}}">
+<div style="display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 10px; border-bottom: 1px solid var(--border-content); font-family: Inter, system-ui, sans-serif; font-size: 11px; color: var(--fg-muted)">{{d.codeLabel}}</div>
+<div style="padding: 4px 0">
+<sc-for list="{{d.lines}}" as="ln" hint-placeholder-count="5">
+<div class="cl" style="background: {{ln.bg}}"><span style="display: flex; justify-content: center"><sc-if value="{{ln.flag}}" hint-placeholder-val="{{ false }}"><span class="mk" style="width: 10px; height: 10px; background: {{ln.fc}}; -webkit-mask: {{ln.fm}}; mask: {{ln.fm}}"></span></sc-if></span><span class="n">{{ln.n}}</span><span class="t"><sc-for list="{{ln.toks}}" as="k" hint-placeholder-count="3"><span style="color: {{k.c}}; font-style: {{k.i}}">{{k.t}}</span></sc-for></span></div>
+<sc-if value="{{ln.hasNote}}" hint-placeholder-val="{{ false }}"><div style="margin: 0 10px 4px 52px; padding: 2px 8px; border-radius: 4px; background: #56272b; color: #f57e84; font-family: Inter, system-ui, sans-serif; font-size: 11px; line-height: 18px">{{ln.note}}</div></sc-if>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 5px">
+<sc-for list="{{d.facts}}" as="f" hint-placeholder-count="3">
+<div style="display: grid; grid-template-columns: 128px 1fr; gap: 10px; font-size: 12px; line-height: 1.45"><span style="color: var(--fg-muted)">{{f.k}}</span><span>{{f.a}}<sc-if value="{{f.isBtn}}" hint-placeholder-val="{{ false }}"><button class="jl" type="button">{{f.l}}<span class="pop"><b>{{f.where}}</b>{{f.what}}</span></button></sc-if><sc-if value="{{f.isA}}" hint-placeholder-val="{{ false }}"><a class="jl" href="{{f.href}}">{{f.l}}<span class="pop"><b>{{f.where}}</b>{{f.what}}</span></a></sc-if>{{f.b}}</span></div>
+</sc-for>
+</div>
+<div style="font-size: 12px; line-height: 1.5; color: var(--fg-secondary)"><b style="font-weight: 600; color: var(--fg-strong)">Why it matters.</b> {{d.why}}</div>
+</section>
+
+<section aria-label="Logs for this request" class="card" style="padding: 14px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 10px"><h2 style="margin: 0; font-size: 13px; font-weight: 600; color: var(--fg-strong)">Logs for this request</h2><span style="font-size: 12px; color: var(--fg-muted)">bff and api, by operation_Id</span><span style="flex: 1"></span><button class="jl" type="button" style="font-size: 12px">Open in Ask the logs<span class="pop r"><b>Opens in the Azure view</b>Ask the logs, filtered to operation_Id 4bf92f35…<i>AppTraces, AppExceptions, AppRequests</i></span></button></div>
+<div class="log">
+<div><span style="color: #6f737a">10:46:12.104</span> <span style="color: #9fa2a8">bff</span> Proxying <button class="jl" type="button" style="font-family: inherit">GET /api/v1/certificates<span class="pop"><b>Opens in Endpoints</b>The bff route that proxies to the api</span></button> to the api</div>
+<div><span style="color: #6f737a">10:46:12.151</span> <span style="color: #9fa2a8">api</span> Listing certificates expiring within 30 days for ‹org›</div>
+<div><span style="color: #6f737a">10:46:13.762</span> <span style="color: #9fa2a8">api</span> <span style="color: #d59637">WARN</span> Slow query 1 610 ms (limit 500 ms): <a class="jl" href="Postgres.dc.html" style="font-family: inherit">certificates by expires_at<span class="pop r"><b>Opens Postgres</b>certdb on nonprod, with this query and its plan</span></a></div>
+<div style="background: #56272b66; margin: 0 -12px; padding: 0 12px"><span style="color: #6f737a">10:46:13.860</span> <span style="color: #9fa2a8">api</span> <span style="color: #f57e84">ERROR</span> NullReferenceException at CertificateExpiryMapper.Map (<button class="jl" type="button" style="font-family: inherit">CertificateExpiryMapper.cs:41<span class="pop r"><b>Opens in the editor</b>Line 41, with this trace in the gutter</span></button>)</div>
+<div><span style="color: #6f737a">10:46:13.871</span> <span style="color: #9fa2a8">bff</span> <span style="color: #f57e84">ERROR</span> The api answered 500 for GET /certificates</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--fg-secondary); line-height: 1.45">
+<span style="display: flex; gap: 8px"><span class="mk" style="margin-top: 2px; background: var(--danger); -webkit-mask: {{badMark}}; mask: {{badMark}}"></span>The same exception 212 times since 10:41, all on r-0f3a2, none on r-8c1d4.</span>
+<span style="display: flex; gap: 8px"><span class="mk" style="margin-top: 2px; background: var(--warning); -webkit-mask: {{warnMark}}; mask: {{warnMark}}"></span>The bff logs no error of its own: its 500 is the api’s, passed on.</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px">
+<button class="gbtn s">Copy traceparent</button>
+<button class="gbtn s">Open the KQL</button>
+</div>
+</section>
+</div>
+
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1200}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const MKS = (i) => "url('data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12" fill="none">' + i + '</svg>') + "') center / contain no-repeat";
+    const MK = {
+      ok: MKS('<path fill-rule="evenodd" d="M6 1A5 5 0 1 1 6 11A5 5 0 0 1 6 1ZM3.041 6.745L5.314 9.018L9.057 4.859L7.943 3.855L5.257 6.839L4.102 5.684Z" fill="#000"/>'),
+      bad: MKS('<path d="M3.25 3.25L8.75 8.75M8.75 3.25L3.25 8.75" stroke="#000" stroke-width="2" stroke-linecap="round"/>'),
+      warn: MKS('<path fill-rule="evenodd" d="M6 2L10.25 10.25L1.75 10.25ZM5.25 5h1.5v2h-1.5zM5.25 8h1.5v1.5h-1.5z" fill="#000"/><path d="M6 2L10.25 10.25L1.75 10.25Z" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/>'),
+      none: MKS('<circle cx="6" cy="6" r="4.25" stroke="#000" stroke-width="1.5"/>')
+    };
+    const MKC = { ok: '#6db083', bad: '#f57e84', warn: '#d59637', none: '#8c8f95' };
+    const WORD = { ok: 'Healthy', bad: 'Failed', warn: 'To watch', none: 'Not reached' };
+    const mark = (st) => ({ mask: MK[st], color: MKC[st], color2: MKC[st], word: WORD[st] });
+    const s = this.state || {};
+    const cmp = !!s.cmp;
+    const pick = s.pick || 'err';
+    const TOTAL = 1920;
+    const KIND = { test: '#6f737a', code: '#3871e1', store: '#2aa395', config: '#c77dbb' };
+    // id, service, name, depth, start ms, end ms, kind, state, took, was, ghost start, ghost end, what happened
+    const S = [
+      ['test', 'test', 'Flow step 3 sends it', 0, 0, 1920, 'test', 'bad', '1.92 s', '0.22 s', 0, 220, 'Expected 200, got 500'],
+      ['bff', 'bff', 'GET /api/v1/certificates', 1, 10, 1910, 'code', 'warn', '1.90 s', '0.21 s', 5, 215, 'Passed the api’s 500 on; no error of its own'],
+      ['redis', 'bff', 'Redis GET session', 2, 20, 23, 'store', 'ok', '3 ms', '3 ms', 10, 13, 'Session found'],
+      ['api', 'api', 'GET /certificates', 2, 50, 1900, 'code', 'bad', '1.85 s', '0.19 s', 30, 200, 'Answered 500'],
+      ['cfg', 'api', 'Options: Certificates', 3, 60, 98, 'config', 'warn', '38 ms', '35 ms', 35, 70, 'Certificates:Issuer came back with no value'],
+      ['sql', 'api', 'SELECT certificates · certdb', 3, 110, 1720, 'store', 'warn', '1.61 s', '40 ms', 75, 115, 'Full scan: its index was dropped · 40× slower'],
+      ['err', 'api', 'NullReferenceException', 3, 1760, 1760, 'code', 'bad', 'at 1.76 s', 'none', 0, 0, 'Trimmed the missing Issuer at CertificateExpiryMapper.cs:41'],
+      ['bus', 'api', 'Event to sbt-fulfilment', 3, 0, 0, 'code', 'none', 'not sent', 'sent', 190, 193, 'Never reached; r-8c1d4 sends scope.confirmed here']
+    ];
+    const pct = (ms) => (ms / TOTAL * 100).toFixed(2) + '%';
+    const spans = S.map(([id, svc, name, depth, a, b, kind, st, took, was, ga, gb, said]) => {
+      const on = id === pick;
+      const point = id === 'err', gone = id === 'bus';
+      return {
+        svc, name, took, was, said, on: on ? 'true' : 'false', ...mark(st),
+        hasMark: st !== 'ok', isBar: !point && !gone, isPoint: point, isGone: gone,
+        left: pct(a), width: pct(b - a), top: cmp ? '8px' : '14px', color: KIND[kind],
+        ghost: cmp && !point, gleft: pct(ga), gwidth: pct(gb - ga),
+        indent: depth * 16 + 'px',
+        fg: st === 'none' ? '#8c8f95' : '#dfe1e5',
+        saidFg: st === 'bad' ? '#d1d3d9' : st === 'none' ? '#8c8f95' : '#9fa2a8',
+        tookFg: st === 'bad' ? '#f57e84' : st === 'warn' ? '#d59637' : st === 'none' ? '#8c8f95' : '#d1d3d9',
+        tip: name + ': ' + took + '. ' + said,
+        pick: () => this.setState({ pick: id })
+      };
+    });
+    const hop = (id, name, sub, st, cls) => ({ name, sub, cls: cls || '', ...mark(st), on: id === pick ? 'true' : 'false', pick: () => this.setState({ pick: id }) });
+    const chain = [
+      hop('test', 'Tester', 'Flow step 3 · expected 200', 'bad'),
+      hop('bff', 'bff', 'r-5d2c8 · 1.90 s · passed it on', 'warn'),
+      hop('api', 'api', 'r-0f3a2 · 1.85 s · answered 500', 'bad')
+    ];
+    const deps = [
+      hop('redis', 'Redis', '3 ms', 'ok'),
+      hop('cfg', 'App Configuration', 'no Issuer', 'warn'),
+      hop('sql', 'Postgres certdb', '1.61 s', 'warn'),
+      hop('bus', 'Service Bus', 'not reached', 'none', 'gone')
+    ];
+    const C = (n, t, extra) => Object.assign({ n: String(n), t, flag: false, hasNote: false, note: '', bg: 'transparent', fg: '#d1d3d9', fm: '', fc: '' }, extra || {});
+    const D = {
+      err: { lang: 'cs', kicker: 'api · replica r-0f3a2-7d9c · exception', title: 'NullReferenceException', verdict: 'This is what turned the request into a 500.', st: 'bad',
+        file: 'CertificateExpiryMapper.cs:41', fileIn: 'Opens the file at line 41 in the editor, with this trace in the gutter', codeLabel: 'source/Api/Certificates/CertificateExpiryMapper.cs · main @ 4e1c9d0',
+        code: [C(38, 'public CertificateExpiry Map(Certificate c)'), C(39, '{'), C(40, '    var days = _options.RotationDays;'),
+          C(41, '    var issuer = _options.Issuer.Trim();', { flag: true, fm: MK.bad, fc: '#f57e84', bg: '#56272b80', fg: '#dfe1e5', hasNote: true, note: 'NullReferenceException · 212 times since 10:41 · added by PR 8841' }),
+          C(42, '    return new CertificateExpiry(c.Id, issuer, c.ExpiresAt.AddDays(-days));'), C(43, '}')],
+        facts: [['Reads', 'Certificates:Issuer from App Configuration'], ['In nonprod', 'no value since 10:37, set by deploy-app-configuration #51941 from PR 8837'], ['In dev and prod', 'set'], ['Started with', 'r-0f3a2 at 10:41; r-8c1d4 had no mapper']],
+        why: 'The code from PR 8841 trims the Issuer without a check, and nonprod lost its Issuer 4 minutes before the release. Either fix alone stops the 500s.' },
+      sql: { lang: 'sql', kicker: 'api → Postgres certdb · query', title: 'SELECT certificates', verdict: '1.61 s here; 40 ms on r-8c1d4.', st: 'warn',
+        file: 'CertificateQueries.cs:88', fileIn: 'Opens the query in the editor', codeLabel: 'source/Api/Certificates/CertificateQueries.cs · the SQL it sends',
+        code: [C(88, 'SELECT c.id, c.scope_id, c.expires_at'), C(89, 'FROM certificates c'), C(90, 'WHERE c.organization_id = $1'), C(91, '  AND c.expires_at < $2', { flag: true, fm: MK.warn, fc: '#d59637', bg: '#44321d80', hasNote: false }), C(92, 'ORDER BY c.expires_at')],
+        facts: [['Plan now', 'Seq Scan on certificates, about 182 000 rows'], ['Plan before', 'Index Scan using ix_certificates_expires_at'], ['Why', 'dropped by migration 20261226_AddRotation'], ['Calls since 10:41', '1 240 · p95 1.6 s']],
+        why: 'The migration in PR 8841 dropped the index this query needs. It does not cause the 500, but every certificate list got 40 times slower.' },
+      api: { lang: 'kv', kicker: 'Container App ca-orders-np-eus-api', title: 'GET /certificates', verdict: 'Answered 500 after 1.85 s.', st: 'bad',
+        file: 'CertificatesEndpoints.cs:22', fileIn: 'Opens the endpoint in the editor', codeLabel: 'Request telemetry',
+        code: [C('', 'operation_Id   4bf92f3577b34da6a3ce929d0e0e4736'), C('', 'AppVersion     r-0f3a2'), C('', 'replica        r-0f3a2-7d9c'), C('', 'ResultCode     500')],
+        facts: [['Traffic', 'r-0f3a2 100% · r-8c1d4 0%'], ['Replicas', '2 of 2 up, no restarts'], ['CPU, memory', '48% · 61%']],
+        why: 'Every 500 in nonprod comes from r-0f3a2. Rolling back to r-8c1d4 stops them within a minute while the fix is made.' },
+      bff: { lang: 'kv', kicker: 'Container App ca-orders-np-eus-bff', title: 'GET /api/v1/certificates', verdict: 'Passed the api’s 500 on.', st: 'warn',
+        file: 'CertificatesProxy.cs:31', fileIn: 'Opens the proxy in the editor', codeLabel: 'Request telemetry',
+        code: [C('', 'operation_Id   4bf92f3577b34da6a3ce929d0e0e4736'), C('', 'AppVersion     r-5d2c8'), C('', 'ResultCode     500')],
+        facts: [['Own errors', 'none · every 5xx here follows an api 5xx'], ['Session', 'Redis, 3 ms']],
+        why: 'The bff is fine. Its HTTP 5xx alert fires with the api’s for one fault, as the alert rule says.' },
+      test: { lang: 'http', kicker: 'Tester · Flows › certificates.http', title: 'Flow step 3', verdict: 'Expected 200, got 500.', st: 'bad',
+        file: 'certificates.http:24', fileIn: 'Opens the flow file at step 3', codeLabel: 'flows/certificates.http · step 3',
+        code: [C(24, 'GET {{host}}/api/v1/certificates?expiringWithin=30'), C(25, 'X-OrganizationId: {{organizationId}}'), C(26, ''), C(27, '> status == 200', { flag: true, fm: MK.bad, fc: '#f57e84', bg: '#56272b80', hasNote: true, note: 'Got 500 after 1.92 s' })],
+        facts: [['Check', 'the release check on ORD-812, after the merge'], ['Ran against', 'nonprod, revision label ord-812']],
+        why: 'The IDE added the traceparent when it sent the step, so this page could find the request in Application Insights.' },
+      redis: { lang: 'redis', kicker: 'bff → Redis', title: 'GET session', verdict: '3 ms, found.', st: 'ok', file: 'RedisServiceCollectionExtensions.cs:18', fileIn: 'Opens the file', codeLabel: 'Command',
+        code: [C('', 'GET __Host-session:‹hidden›')], facts: [['Hit rate', '97% in nonprod']], why: 'Healthy and fast. Not part of the problem.' },
+      cfg: { lang: 'cfg', kicker: 'api → App Configuration', title: 'Options: Certificates', verdict: '38 ms · Certificates:Issuer came back with no value.', st: 'warn', file: 'Program.cs:44', fileIn: 'Opens where the options are bound', codeLabel: 'Values it read · nonprod',
+        code: [C('', 'Certificates:RotationDays = 14'), C('', 'Certificates:Issuer       = (no value)', { flag: true, fm: MK.warn, fc: '#d59637', bg: '#44321d80' })],
+        facts: [['Changed', '10:37 by deploy-app-configuration #51941'], ['From', 'PR 8837, not ORD-812']],
+        why: 'The read worked; the value it returned is the problem.' },
+      bus: { lang: 'kv', kicker: 'api → Service Bus', title: 'No event sent', verdict: 'The request failed before the outbox step.', st: 'none', file: 'OutboxRelay.cs:57', fileIn: 'Opens the outbox relay', codeLabel: 'Expected',
+        code: [C('', 'topic     sbt-fulfilment'), C('', 'message   scope.confirmed')], facts: [['On r-8c1d4', 'one scope.confirmed per request']],
+        why: 'Downstream systems missed this event. The 2 dead letters on sbt-fulfilment come from the same mapper.' }
+    };
+    const RES = {
+      err: ['Open the api', 'App.dc.html', 'ca-orders-np-eus-api · revisions, traffic, replicas, logs'],
+      api: ['Open the api', 'App.dc.html', 'ca-orders-np-eus-api · revisions, traffic, replicas, logs'],
+      sql: ['Open certdb', 'Postgres.dc.html', 'Postgres in nonprod · this query, its plan, the migration'],
+      cfg: ['Open App Configuration', 'Config.dc.html', 'nonprod · Certificates:Issuer and its history'],
+      bus: ['Open Service Bus', 'ServiceBus.dc.html', 'sbt-fulfilment · subscriptions and the 2 dead letters']
+    };
+    const LINKS = {
+      'Certificates:Issuer': ['Opens App Configuration', 'nonprod · the key, its value and history, never secret values', 'Config.dc.html'],
+      'deploy-app-configuration #51941': ['Opens the pipeline run', 'Run #51941 · the App Configuration diff it applied', 'Pipeline.dc.html'],
+      'r-0f3a2': ['Opens the Container App', 'ca-orders-np-eus-api · revisions, replicas, traffic', 'App.dc.html'],
+      'migration 20261226_AddRotation': ['Opens in the editor', 'Migrations/20261226_AddRotation.cs · the DropIndex line'],
+      'ix_certificates_expires_at': ['Opens Postgres', 'certdb on nonprod · the index and its table', 'Postgres.dc.html'],
+      'Redis': ['Opens in the Azure view', 'Redis in nonprod · hit rate, memory, keys by prefix'],
+      'ORD-812': ['Opens the card', 'ORD-812 · Done · failing in nonprod', 'Main.dc.html'],
+      'PR 8837': ['Opens in Azure DevOps Pull Requests', 'The change that emptied the Issuer']
+    };
+    const link = (k, v) => {
+      const hit = Object.keys(LINKS).find((n) => v.includes(n));
+      if (!hit) return { k, a: v, b: '', l: '', isBtn: false, isA: false };
+      const i = v.indexOf(hit);
+      const href = LINKS[hit][2] || '';
+      return { k, a: v.slice(0, i), l: hit, b: v.slice(i + hit.length), isBtn: !href, isA: !!href, href, where: LINKS[hit][0], what: LINKS[hit][1] };
+    };
+    // Syntax colours of the IDE's dark theme (--syn-* in src/styles/tokens.css).
+    const SYN = { kw: '#cf8e6d', str: '#6aab73', num: '#2aacb8', fn: '#56a8f5', prop: '#c77dbb', com: '#7a7e85', text: '#bcbec4' };
+    const T = (t, c, i) => ({ t, c: SYN[c], i: i ? 'italic' : 'normal' });
+    const RULES = {
+      cs: [/("(?:[^"\\]|\\.)*")|\b(public|private|var|return|new|class|readonly|static|void|if|null)\b|\b(\d+)\b|\.([A-Z][A-Za-z]*)\b(?!\s*\()|\b(_[a-z][A-Za-z]*)\b|\b([A-Z][A-Za-z]*)(?=\()/g,
+        (m, line) => m[1] ? [T(m[1], 'str')] : m[2] ? [T(m[2], 'kw')] : m[3] ? [T(m[3], 'num')] : m[4] ? [T('.', 'text'), T(m[4], 'prop')] : m[5] ? [T(m[5], 'prop')] : [T(m[6], /^\s*public\b/.test(line) ? 'fn' : 'text')]],
+      sql: [/\b(SELECT|FROM|WHERE|AND|OR|ORDER|BY|JOIN|ON|AS|LIMIT)\b|(\$\d+)|\b([a-z]+)\.([a-z_]+)\b|('[^']*')|\b(\d+)\b/g,
+        (m) => m[1] ? [T(m[1], 'kw')] : m[2] ? [T(m[2], 'num')] : m[3] ? [T(m[3], 'text'), T('.', 'text'), T(m[4], 'prop')] : m[5] ? [T(m[5], 'str')] : [T(m[6], 'num')]],
+      http: [/^(GET|POST|PUT|PATCH|DELETE)\b|(\{\{[A-Za-z]+\}\})|^([A-Za-z-]+)(?=:)|^(>)|\b(\d+)\b/g,
+        (m) => m[1] ? [T(m[1], 'kw')] : m[2] ? [T(m[2], 'prop')] : m[3] ? [T(m[3], 'kw')] : m[4] ? [T(m[4], 'kw')] : [T(m[5], 'num')]],
+      kv: [/^([A-Za-z_]+)|\b(r-[0-9a-f]{5}(?:-[0-9a-z]{4})?)\b|\b([0-9a-f]{32})\b|\b(\d+)\b|\b([a-z]+(?:[-.][a-z]+)+)\b/g,
+        (m) => m[1] ? [T(m[1], 'prop')] : m[2] ? [T(m[2], 'str')] : m[3] ? [T(m[3], 'str')] : m[4] ? [T(m[4], 'num')] : [T(m[5], 'str')]],
+      cfg: [/^([A-Za-z]+:[A-Za-z]+)|(\(no value\))|\b(\d+)\b/g,
+        (m) => m[1] ? [T(m[1], 'prop')] : m[2] ? [T(m[2], 'com', true)] : [T(m[3], 'num')]],
+      redis: [/^(GET|SET|DEL)\b|(‹[^›]*›)/g,
+        (m) => m[1] ? [T(m[1], 'kw')] : [T(m[2], 'com', true)]]
+    };
+    const paint = (lang, line) => {
+      const rule = RULES[lang];
+      if (!rule) return [T(line, 'text')];
+      const [re, kind] = rule;
+      const out = [];
+      let at = 0, m;
+      re.lastIndex = 0;
+      while ((m = re.exec(line))) {
+        if (m[0] === '') { re.lastIndex++; continue; }
+        if (m.index > at) out.push(T(line.slice(at, m.index), 'text'));
+        out.push(...kind(m, line));
+        at = m.index + m[0].length;
+      }
+      if (at < line.length) out.push(T(line.slice(at), 'text'));
+      return out;
+    };
+    const dd = D[pick] || D.err;
+    return {
+      spans, chain, deps, cmp, cmpOn: cmp ? 'true' : 'false',
+      knobTrack: cmp ? '#3871e1' : '#4a4e56', knobLeft: cmp ? '14px' : '2px',
+      toggle: () => this.setState({ cmp: !cmp }),
+      badMark: MK.bad, warnMark: MK.warn,
+      d: { ...dd, ...mark(dd.st), ...(RES[pick] ? { hasRes: true, resLabel: RES[pick][0], resHref: RES[pick][1], resIn: RES[pick][2] } : { hasRes: false, resLabel: '', resHref: '', resIn: '' }), facts: dd.facts.map(([k, v]) => link(k, v)), lines: dd.code.map((ln) => ({ ...ln, toks: paint(dd.lang, ln.t) })) }
+    };
+  }
+}
+</script>
+</body>
+</html>

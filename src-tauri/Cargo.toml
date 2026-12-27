@@ -40,6 +40,7 @@ tracing-subscriber.workspace = true
 jiff.workspace = true
 dirs.workspace = true
 
+ide-azure.workspace = true
 ide-core.workspace = true
 ide-cli.workspace = true
 dunce.workspace = true

@@ -12,6 +12,7 @@ import styles from "./parts.module.css";
 /** Where `route` leads, as a tooltip says it. */
 export function opensText(route: AzureRoute): string {
   if ("tab" in route) return tx`Opens ${tabTitle(route.tab)} in the Azure view`;
+  if (route.page === "incident") return route.id ? tx("Opens the incident") : tx("Opens the incidents");
   const { env } = route;
   switch (route.page) {
     case "app":
@@ -26,8 +27,14 @@ export function opensText(route: AzureRoute): string {
       return tx`Opens PostgreSQL in ${env}`;
     case "registry":
       return route.name ? tx`Opens the registry ${route.name}` : tx`Opens the registries of ${env}`;
+    case "redis":
+      return route.name ? tx`Opens the Redis cache ${route.name}` : tx`Opens Redis in ${env}`;
+    case "storage":
+      return route.name ? tx`Opens the storage account ${route.name}` : tx`Opens Storage in ${env}`;
     case "trace":
       return tx`Opens the trace of ${route.operationId} in ${env}`;
+    case "local":
+      return tx`Opens your machine beside ${env}`;
   }
 }
 

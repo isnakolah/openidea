@@ -1,19 +1,24 @@
 /**
- * Access: the person's roles in Privileged Identity Management. What is active and the time left
- * on it, what they can activate, and a request filled in with the ticket they work on. Activate…,
- * Extend… and Deactivate… show the exact request first and run it in the terminal.
+ * Access: the person's roles in Privileged Identity Management at every scope of the project
+ * (subscriptions, resource groups, resources, also through a group). What is active and the time
+ * left on it, what they can activate, and a request filled in with the ticket they work on.
+ * Activate…, Extend… and Deactivate… show the exact request first and run it in the terminal.
+ * Below: the environments' managed identities, the service connections, and who changed access.
  */
 import clsx from "clsx";
 import { useState } from "react";
 import { tx as txNow, useTx } from "@/platform/i18n";
 import type { AzRole } from "@/platform/ipc";
 import { Button, Input, SegmentedControl } from "@/ui";
-import { useFactory } from "../../store";
 import { clock, duration, useNow, when } from "../../shared/format";
-import { ticketOf } from "../../shared/ticketSummary";
+import { FILTER_FROM, FilterBox, ShowMore, filtered, useListFilter, usePaged } from "../band/ListTools";
+import { AccessAudit, Identities, ServiceConnections, levelWord } from "../ops/AccessParts";
+import { ActiveGroupCards, GroupsPanel } from "../ops/PimGroups";
+import { ops } from "../ops/api";
 import { askFirst } from "../parts/Confirm";
 import { Mark } from "../parts/Mark";
-import { pimActivate, pimDeactivate, pimExtend, pimReason } from "../plans";
+import { Problem } from "../parts/Problem";
+import { pimActivate, pimDeactivate, pimExtend } from "../plans";
 import { refreshWaits, tabTitle, useAzure } from "../store";
 import {
   activeOf,
@@ -25,17 +30,17 @@ import {
   withEligibility,
   type RoleKind,
 } from "./access";
+import { reasonFor, useTicket } from "./accessReason";
 import { leftUntil, timeOf } from "./numbers";
 import { ReadingNow } from "./ReadState";
+import { useAzureRead } from "./useAzureRead";
 import { ENDING_SOON_MS } from "./waiting";
 import sections from "./sections.module.css";
+import opsStyles from "../ops/ops.module.css";
 import styles from "./AccessPage.module.css";
 
 /** How long after a request ran in the terminal the roles are read again. */
 const READ_AGAIN_MS = 15_000;
-
-/** What `pim.reason` says when the settings say nothing. */
-const DEFAULT_REASON = "{ticket} · {action}";
 
 const KIND_WORDS: Readonly<Record<RoleKind, string>> = {
   pim: "PIM",
@@ -51,54 +56,62 @@ interface Picked {
   mode: Mode;
 }
 
-/** The Jira key of the task open or selected on the board, if it has one. */
-function useTicket(): string | null {
-  return useFactory((s) => {
-    const id = s.openTask ?? s.selected;
-    if (id === null || !s.factory) return null;
-    const card = s.factory.cards.find((c) => c.id === id) ?? s.factory.setAside.find((c) => c.id === id);
-    return card ? ticketOf(card) : null;
-  });
-}
+/** Rows of the eligible roles shown before "Show more". */
+const ROLE_STEP = 25;
 
-/** The justification of a request, by the settings' `pim.reason`. */
-const reasonFor = (template: string | undefined, ticket: string | null, action: string) =>
-  pimReason(template || DEFAULT_REASON, ticket, action);
-
-const readAgainLater = () => setTimeout(() => void refreshWaits(), READ_AGAIN_MS);
+const readAgainLater = (also?: () => void) =>
+  setTimeout(() => {
+    void refreshWaits();
+    also?.();
+  }, READ_AGAIN_MS);
 
 export function AccessPage() {
   const tx = useTx();
   const pim = useAzure((s) => s.pim);
+  // Every scope of the project; the store's subscription-wide reading until this one is in.
+  const scoped = useAzureRead("access.roles", () => ops.accessRoles(), 60_000);
   const [picked, setPicked] = useState<Picked | null>(null);
-  if (pim.value === null)
-    return pim.error ? (
+  const roles = scoped.value ?? pim.value;
+  if (roles === null)
+    return pim.error && (scoped.error || !scoped.busy) ? (
       <section className={styles.page} aria-label={tabTitle("access")}>
-        <div className={sections.state} role="status">
-          <span className={sections.stateError}>{tx`Access could not be read: ${pim.error}`}</span>
-          <Button size="small" disabled={pim.busy} onClick={() => void refreshWaits()}>
-            Try Again
-          </Button>
-        </div>
+        <Problem error={pim.error} onRetry={() => void refreshWaits()} busy={pim.busy} />
       </section>
     ) : (
       <section className={styles.page} aria-label={tabTitle("access")}>
         <ReadingNow text={tx("Reading your roles…")} />
       </section>
     );
-  const { eligible, active } = pim.value;
+  const { eligible, active } = roles;
+  const outside = scoped.value ? scoped.value.outsideEligible + scoped.value.outsideActive : 0;
+  const again = scoped.retry;
   return (
     <section className={styles.page} aria-label={tabTitle("access")}>
       <header className={sections.head}>
         <div className={sections.headText}>
           <h1 className={sections.title}>{tx("What you can do right now")}</h1>
-          <span className={sections.sub}>{tx("Active roles, and the time left on each")}</span>
+          <span className={sections.sub}>
+            {tx("Active roles, and the time left on each")}
+            {outside > 0 && <> · {tx`${outside} more outside the project's subscriptions`}</>}
+          </span>
         </div>
       </header>
-      {pim.error && <p className={sections.stale}>{tx`Shown as last read; reading it again failed: ${pim.error}`}</p>}
+      {pim.error && !scoped.value && (
+        <p className={sections.stale}>{tx`Shown as last read; reading it again failed: ${pim.error}`}</p>
+      )}
+      {scoped.value?.errors.map((e) => (
+        <p key={e} className={sections.stale}>
+          {e}
+        </p>
+      ))}
       <div className={styles.layout}>
         <div className={styles.main}>
-          <Active roles={active} eligible={eligible} onExtend={(role) => setPicked({ role, mode: "extend" })} />
+          <Active
+            roles={active}
+            eligible={eligible}
+            again={again}
+            onExtend={(role) => setPicked({ role, mode: "extend" })}
+          />
           <Eligible
             roles={eligible}
             active={active}
@@ -107,9 +120,15 @@ export function AccessPage() {
               setPicked({ role: mode === "extend" ? withEligibility(role, eligible) : role, mode })
             }
           />
+          <GroupsPanel />
         </div>
         {picked ? (
-          <Request key={`${picked.mode} ${picked.role.id}`} picked={picked} onClose={() => setPicked(null)} />
+          <Request
+            key={`${picked.mode} ${picked.role.id}`}
+            picked={picked}
+            again={again}
+            onClose={() => setPicked(null)}
+          />
         ) : (
           <aside className={clsx(sections.panel, styles.request)} aria-label={tx("Activate a role")}>
             <h2 className={sections.panelTitle}>{tx("Activate a role")}</h2>
@@ -121,6 +140,9 @@ export function AccessPage() {
           </aside>
         )}
       </div>
+      <Identities />
+      <ServiceConnections />
+      <AccessAudit />
     </section>
   );
 }
@@ -129,10 +151,12 @@ export function AccessPage() {
 function Active({
   roles,
   eligible,
+  again,
   onExtend,
 }: {
   roles: readonly AzRole[];
   eligible: readonly AzRole[];
+  again: () => void;
   onExtend: (role: AzRole) => void;
 }) {
   const tx = useTx();
@@ -145,7 +169,7 @@ function Active({
       requestName: crypto.randomUUID(),
       justification: reasonFor(template, ticket, txNow`Deactivate ${role.roleName}`),
     });
-    if (await askFirst(plan, { prod: scopeIsProd(role.scope, config) })) readAgainLater();
+    if (await askFirst(plan, { prod: scopeIsProd(role.scope, config) })) readAgainLater(again);
   };
   return (
     <section className={sections.panel} aria-label={tx("Active now")}>
@@ -173,10 +197,15 @@ function Active({
               <article key={role.id} className={clsx(styles.card, soon && styles.cardSoon)} aria-label={role.roleName}>
                 <span className={styles.cardHead}>
                   <Mark state={soon ? "watch" : "healthy"} iconOnly />
-                  <b className={styles.roleName}>{role.roleName}</b>
-                  <span className={styles.kind}>{tx(KIND_WORDS[kind])}</span>
+                  <b className={styles.roleName} title={role.roleName}>
+                    {role.roleName}
+                  </b>
+                  {/* A group's role says so below, where there is room. */}
+                  {!(kind === "group" && end === null) && <span className={styles.kind}>{tx(KIND_WORDS[kind])}</span>}
                 </span>
-                <span className={styles.scope}>{role.scopeName}</span>
+                <span className={styles.scope} title={role.scope}>
+                  {role.scopeName} · {levelWord(role.scope)}
+                </span>
                 <span className={styles.timeRow}>
                   <span
                     className={styles.track}
@@ -208,6 +237,7 @@ function Active({
       ) : (
         <p className={sections.empty}>{tx("No role is active.")}</p>
       )}
+      <ActiveGroupCards />
     </section>
   );
 }
@@ -226,13 +256,28 @@ function Eligible({
 }) {
   const tx = useTx();
   const now = useNow(30_000);
+  const [filter, setFilter] = useListFilter("access.eligible");
+  const [count, more] = usePaged(ROLE_STEP, filter);
+  const shown = filtered(
+    roles,
+    filter,
+    (r) => `${r.roleName} ${r.scopeName} ${levelWord(r.scope)} ${r.memberType}`,
+  ).sort((a, b) => a.roleName.localeCompare(b.roleName) || a.scopeName.localeCompare(b.scopeName));
   return (
     <section className={sections.panel} aria-label={tx("Roles you can activate")}>
       <div className={sections.panelHead}>
         <h2 className={sections.panelTitle}>{tx("Roles you can activate")}</h2>
         <span className={sections.panelSub}>{tx("Privileged Identity Management, Azure resources")}</span>
+        {roles.length >= FILTER_FROM && (
+          <span className={sections.panelEnd}>
+            <FilterBox value={filter} onChange={setFilter} label={tx("Filter roles or scopes")} />
+          </span>
+        )}
       </div>
-      {roles.length ? (
+      {filter && roles.length > 0 && !shown.length && (
+        <p className={sections.empty}>{tx`No role matches “${filter}”.`}</p>
+      )}
+      {shown.length ? (
         <div className={sections.tableScroll}>
           <table className={sections.table}>
             <thead>
@@ -246,60 +291,78 @@ function Eligible({
               </tr>
             </thead>
             <tbody>
-              {[...roles]
-                .sort((a, b) => a.roleName.localeCompare(b.roleName) || a.scopeName.localeCompare(b.scopeName))
-                .map((role) => {
-                  const on = activeOf(role, active);
-                  const left = on ? leftUntil(on.endAt, now) : null;
-                  const selected = picked?.role.id === role.id || (!!on && picked?.role.id === on.id);
-                  return (
-                    <tr key={role.id} className={selected ? styles.selected : undefined}>
-                      <th scope="row">{role.roleName}</th>
-                      <td className={styles.scopeCell}>{role.scopeName}</td>
-                      <td>
-                        {on ? (
-                          <Mark
-                            state="healthy"
-                            label={left === null ? tx("Active") : tx`Active · ${duration(left)} left`}
-                            tip={null}
-                            look="quiet"
-                          />
-                        ) : (
-                          <span className={styles.none}>–</span>
-                        )}
-                      </td>
-                      <td className={sections.number}>
-                        {on ? (
-                          on.endAt && (
-                            <Button size="small" onClick={() => onPick(on, "extend")}>
-                              Extend…
-                            </Button>
-                          )
-                        ) : (
-                          <Button
-                            size="small"
-                            aria-label={tx`Activate ${role.roleName} on ${role.scopeName}`}
-                            onClick={() => onPick(role, "activate")}
-                          >
-                            Activate…
+              {shown.slice(0, count).map((role) => {
+                const on = activeOf(role, active);
+                const left = on ? leftUntil(on.endAt, now) : null;
+                const selected = picked?.role.id === role.id || (!!on && picked?.role.id === on.id);
+                return (
+                  <tr key={role.id} className={selected ? styles.selected : undefined}>
+                    <th scope="row">{role.roleName}</th>
+                    <td className={clsx(styles.scopeCell, sections.fill)} title={role.scope}>
+                      <span className={sections.clip}>
+                        {role.scopeName}
+                        <span className={opsStyles.muted}>
+                          {" · "}
+                          {levelWord(role.scope)}
+                          {role.memberType.toLowerCase() === "group" && <> · {tx("through a group")}</>}
+                        </span>
+                      </span>
+                    </td>
+                    <td>
+                      {on ? (
+                        <Mark
+                          state="healthy"
+                          label={left === null ? tx("Active") : tx`Active · ${duration(left)} left`}
+                          tip={null}
+                          look="quiet"
+                        />
+                      ) : (
+                        <span className={styles.none}>–</span>
+                      )}
+                    </td>
+                    <td className={sections.number}>
+                      {on ? (
+                        on.endAt && (
+                          <Button size="small" onClick={() => onPick(on, "extend")}>
+                            Extend…
                           </Button>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
+                        )
+                      ) : (
+                        <Button
+                          size="small"
+                          aria-label={tx`Activate ${role.roleName} on ${role.scopeName}`}
+                          onClick={() => onPick(role, "activate")}
+                        >
+                          Activate…
+                        </Button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
       ) : (
-        <p className={sections.empty}>{tx("You have no eligible role in Privileged Identity Management.")}</p>
+        !filter && (
+          <p className={sections.empty}>{tx("You have no eligible role in Privileged Identity Management.")}</p>
+        )
       )}
+      <ShowMore left={shown.length - count} step={ROLE_STEP} onMore={more} />
     </section>
   );
 }
 
 /** The request for one role: how long, why, and the button that shows it before it runs. */
-function Request({ picked: { role, mode }, onClose }: { picked: Picked; onClose: () => void }) {
+function Request({
+  picked: { role, mode },
+  again,
+  onClose,
+}: {
+  picked: Picked;
+  again: () => void;
+  onClose: () => void;
+}) {
   const tx = useTx();
   const now = useNow(30_000);
   const config = useAzure((s) => s.config);
@@ -320,7 +383,7 @@ function Request({ picked: { role, mode }, onClose }: { picked: Picked; onClose:
     const time = { requestName: crypto.randomUUID(), hours, justification: reason.trim() };
     const plan = mode === "activate" ? pimActivate(role, time) : pimExtend(role, time);
     if (await askFirst(plan, { prod })) {
-      readAgainLater();
+      readAgainLater(again);
       onClose();
     }
   };
@@ -330,7 +393,9 @@ function Request({ picked: { role, mode }, onClose }: { picked: Picked; onClose:
       <div className={styles.requestHead}>
         <span className={styles.kicker}>{title}</span>
         <h2 className={styles.requestRole}>{role.roleName}</h2>
-        <span className={styles.scope}>{role.scopeName}</span>
+        <span className={styles.scope} title={role.scope}>
+          {role.scopeName} · {levelWord(role.scope)}
+        </span>
       </div>
       <div className={styles.field}>
         <span className={styles.fieldLabel}>{tx("For how long")}</span>

@@ -1,0 +1,357 @@
+/* The band's sections and the System page's map, rewind, Your day and query panel. */
+
+.say {
+  margin: 0;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  line-height: 1.4;
+}
+
+.sayDanger {
+  color: var(--danger);
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.grow {
+  flex: 1;
+}
+
+.filter {
+  width: 220px;
+  max-width: 100%;
+}
+
+.more {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.moreLeft {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+
+/* The band's section row, the content and the "Right now" aside. */
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 3px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-popup);
+  background: none;
+  color: var(--fg-secondary);
+  font: inherit;
+  font-size: var(--fs-small);
+  cursor: pointer;
+}
+
+.tab:hover {
+  background: var(--bg-hover);
+}
+
+.tab[aria-pressed="true"] {
+  border-color: var(--border-content);
+  background: var(--bg-selected);
+  color: var(--fg-strong);
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.tabCount {
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(200px, 280px);
+  gap: var(--space-3);
+  align-items: start;
+  min-height: 0;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-popup);
+  box-shadow: inset 0 0 0 1px var(--border-content);
+  font-size: var(--fs-small);
+}
+
+.asideTitle {
+  margin: 0;
+  color: var(--fg-strong);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.fact {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1-5);
+  color: var(--fg);
+  line-height: 1.4;
+}
+
+.factText {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+}
+
+/* The map in a scroller, its legend under it. */
+
+.mapScroll {
+  max-width: 100%;
+  padding-bottom: 4px;
+}
+
+.fit {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+}
+
+.fitInner {
+  transform-origin: top left;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.swatchMine,
+.swatchAsync {
+  display: inline-block;
+  width: 14px;
+  height: 0;
+  border-top: 2px solid var(--accent);
+}
+
+.swatchAsync {
+  border-top: 2px dashed var(--border-strong);
+}
+
+/* Tables: requests, config. */
+
+.tableWrap {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+.table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.table th {
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--border-content);
+  color: var(--fg-muted);
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 3px 8px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border-content);
+  color: var(--fg);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  vertical-align: top;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--fs-tiny);
+}
+
+.muted {
+  color: var(--fg-muted);
+}
+
+.bad {
+  color: var(--danger);
+}
+
+.warn {
+  color: var(--warning);
+}
+
+.good {
+  color: var(--success);
+}
+
+.mine {
+  background: var(--accent-soft);
+}
+
+/* What it changed: a time, a kind and what happened. */
+
+.changes {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.change {
+  display: grid;
+  grid-template-columns: 64px 80px minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: baseline;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--border-content);
+  font-size: var(--fs-small);
+}
+
+.changeTime {
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-tiny);
+}
+
+.kind {
+  justify-self: start;
+  padding: 0 6px;
+  border-radius: var(--radius-popup);
+  background: var(--bg-control);
+  color: var(--fg-secondary);
+  font-size: var(--fs-tiny);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.changeText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.changeTitle,
+.changeDetail {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.changeTitle {
+  color: var(--fg-strong);
+}
+
+.changeDetail {
+  color: var(--fg-secondary);
+}
+
+/* Test it here: a place per environment. */
+
+.places {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.place {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: 8px 10px;
+  border-radius: var(--radius-popup);
+  box-shadow: inset 0 0 0 1px var(--border-content);
+  font-size: var(--fs-small);
+}
+
+.placeHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 6px 8px;
+  border: 1px solid var(--border-feedback-warning);
+  border-radius: var(--radius-popup);
+  background: var(--bg-feedback-warning);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.listRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  font-size: var(--fs-small);
+}
+
+.listRow > span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

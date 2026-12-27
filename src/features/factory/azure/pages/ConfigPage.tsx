@@ -13,7 +13,7 @@ import { askLeadAbout } from "../../board/leadAsk";
 import { clockOrDay, day, useNow, when } from "../../shared/format";
 import { azure } from "../api";
 import { askFirst } from "../parts/Confirm";
-import { Mark, stateWord } from "../parts/Mark";
+import { Mark, azStateWord } from "../parts/Mark";
 import { configRestore, configSet, type ConfigTarget } from "../plans";
 import { envLabel as labelOf, envOverview, go, useAzure, type ResourceRoute } from "../store";
 import { count, timeOf } from "./numbers";
@@ -32,6 +32,8 @@ import {
 import {
   armParts,
   daysLeft,
+  emptyColumns,
+  flagName,
   keyDiff,
   looksSecret,
   resourcesOf,
@@ -74,7 +76,8 @@ export function ConfigPage({ route }: { route: ResourceRoute }) {
   const vaults = useMemo(() => [...new Set((secrets.value ?? []).map((s) => s.vault))], [secrets.value]);
   const now = useNow(60_000);
 
-  const diffs = rows ? rows.map((r) => keyDiff(r.cells)) : [];
+  const empty = rows ? emptyColumns(rows) : new Set<string>();
+  const diffs = rows ? rows.map((r) => keyDiff(r.cells, empty)) : [];
   const differ = diffs.filter((d) => d === "differs").length;
   const missing = diffs.filter((d) => d === "missing").length;
   const watching = (secrets.value ?? []).filter((s) => secretState(s, now) !== "healthy").length;
@@ -133,6 +136,9 @@ export function ConfigPage({ route }: { route: ResourceRoute }) {
   );
 }
 
+/** A filter box shows above this many keys. */
+const KEY_FILTER_FROM = 15;
+
 function AppConfiguration({
   read,
   env,
@@ -149,16 +155,24 @@ function AppConfiguration({
   const tx = useTx();
   const config = useAzure((s) => s.config);
   const [filter, setFilter] = useState<Filter>("all");
+  const [text, setText] = useState("");
   const rows = read.value?.keys ?? [];
   const envs = read.value?.envs ?? envNames;
   const counted: Record<Filter, number> = { all: rows.length, differs: 0, missing: 0 };
   const diffOf = new Map<AzConfigKeyRow, KeyDiff>();
+  const empty = emptyColumns(rows);
   for (const row of rows) {
-    const diff = keyDiff(row.cells);
+    const diff = keyDiff(row.cells, empty);
     diffOf.set(row, diff);
     if (diff !== "same") counted[diff]++;
   }
-  const shown = rows.filter((r) => filter === "all" || diffOf.get(r) === filter);
+  const typed = text.trim();
+  const needle = typed.toLowerCase();
+  const shown = rows.filter(
+    (r) =>
+      (filter === "all" || diffOf.get(r) === filter) &&
+      (!needle || r.key.toLowerCase().includes(needle) || (r.label ?? "").toLowerCase().includes(needle)),
+  );
   const at = envs.indexOf(env);
   const headOf = (name: string) => {
     const found = config?.environments.find((e) => e.name === name);
@@ -171,6 +185,14 @@ function AppConfiguration({
       className={styles.keysCard}
       actions={
         <>
+          {rows.length > KEY_FILTER_FROM && (
+            <Input
+              value={text}
+              placeholder={tx("Filter keys")}
+              aria-label={tx("Filter keys")}
+              onChange={(e) => setText(e.target.value)}
+            />
+          )}
           <div role="group" aria-label={tx("Show keys")} className={styles.chips}>
             {FILTERS.map((f) => (
               <button
@@ -193,7 +215,13 @@ function AppConfiguration({
           rows.length === 0 ? (
             <Nothing>{tx("App Configuration has no keys in these environments.")}</Nothing>
           ) : shown.length === 0 ? (
-            <Nothing>{filter === "differs" ? tx("No key differs.") : tx("No key is missing anywhere.")}</Nothing>
+            <Nothing>
+              {needle
+                ? tx`No key matches ${typed}.`
+                : filter === "differs"
+                  ? tx("No key differs.")
+                  : tx("No key is missing anywhere.")}
+            </Nothing>
           ) : (
             <div className={styles.scroll}>
               <div
@@ -202,18 +230,27 @@ function AppConfiguration({
                 className={styles.table}
                 style={
                   {
-                    "--columns": `minmax(160px, 1.4fr) minmax(48px, 0.5fr) repeat(${envs.length}, minmax(96px, 1fr)) 72px`,
+                    "--columns": `minmax(0, 1.4fr) minmax(0, 0.5fr) repeat(${envs.length}, minmax(0, 1fr)) 72px`,
                   } as CSSProperties
                 }
               >
                 <div role="row" className={clsx(styles.row, styles.headRow)}>
                   <span role="columnheader">{tx("Key")}</span>
                   <span role="columnheader">{tx("Label")}</span>
-                  {envs.map((name) => (
-                    <span role="columnheader" key={name} className={clsx(name === env && styles.here)}>
-                      {headOf(name)}
-                    </span>
-                  ))}
+                  {envs.map((name) => {
+                    const none = empty.has(name);
+                    return (
+                      <span
+                        role="columnheader"
+                        key={name}
+                        className={clsx(name === env && styles.here)}
+                        {...(none ? tooltipAttrs(tx`${headOf(name)} has no keys in App Configuration.`) : {})}
+                      >
+                        {headOf(name)}
+                        {none && <span className={styles.headNote}> · {tx("no keys")}</span>}
+                      </span>
+                    );
+                  })}
                   <span role="columnheader">{tx("Changed")}</span>
                 </div>
                 {shown.map((row) => {
@@ -221,6 +258,7 @@ function AppConfiguration({
                   const mine = at >= 0 ? row.cells[at] : undefined;
                   const changed = timeOf(mine?.lastModified);
                   const on = selected === row;
+                  const flag = flagName(row.key);
                   return (
                     <div role="row" key={rowId(row)} className={styles.row} data-selected={on || undefined}>
                       <span role="cell" className={styles.keyCell}>
@@ -236,8 +274,9 @@ function AppConfiguration({
                           onClick={() => onPick(row)}
                           {...tooltipAttrs(row.key, undefined, true)}
                         >
-                          {row.key}
+                          {flag ?? row.key}
                         </button>
+                        {flag && <Pill tone="quiet">{tx("flag")}</Pill>}
                       </span>
                       <span role="cell" className={styles.muted}>
                         {row.label ?? ""}
@@ -248,7 +287,7 @@ function AppConfiguration({
                           key={c.env}
                           className={clsx(styles.cell, diff === "differs" && styles.differs)}
                         >
-                          <Value cell={c} />
+                          {empty.has(c.env) ? <span className={styles.none}>–</span> : <Value cell={c} />}
                         </span>
                       ))}
                       <span role="cell" className={styles.muted}>
@@ -297,6 +336,12 @@ function ValueText({ shown }: { shown: ShownValue }) {
       return (
         <span className={styles.vault} {...tooltipAttrs(shown.uri, undefined, true)}>
           {tx`Key Vault · ${shown.secret}`}
+        </span>
+      );
+    case "flag":
+      return (
+        <span className={shown.on ? styles.flagOn : styles.flagOff} {...tooltipAttrs(shown.text, undefined, true)}>
+          {shown.on ? tx("On") : tx("Off")}
         </span>
       );
     case "value":
@@ -348,6 +393,7 @@ function KeyDetail({
       const found = envs?.find((e) => e.name === c.env);
       const name = found ? labelOf(found) : c.env;
       const shown = shownValue(c);
+      const flag = shown.kind === "flag" && (shown.on ? tx("on") : tx("off"));
       const said =
         shown.kind === "missing"
           ? tx("missing")
@@ -355,7 +401,9 @@ function KeyDetail({
             ? tx("masked, its value is not read")
             : shown.kind === "vault"
               ? tx`a Key Vault reference to ${shown.uri}`
-              : JSON.stringify(shown.text);
+              : shown.kind === "flag"
+                ? tx`feature flag ${flag}: ${shown.text}`
+                : JSON.stringify(shown.text);
       return `${name}: ${said}`;
     });
     askLeadAbout({
@@ -532,7 +580,7 @@ function KeyVault({ read, now }: { read: Read<AzSecretMeta[]>; now: number }) {
                   return (
                     <div role="row" key={`${s.vault}/${s.name}`} className={styles.vaultRow}>
                       <span role="cell">
-                        <Mark state={state} iconOnly tip={s.enabled ? stateWord(state) : tx("Disabled")} />
+                        <Mark state={state} iconOnly tip={s.enabled ? azStateWord(state) : tx("Disabled")} />
                       </span>
                       <span role="cell" className={styles.mono}>
                         {s.name}

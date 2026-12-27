@@ -13,6 +13,7 @@ import { registerOverlay } from "@/workbench/contributions";
 import { openWorkView, registerWorkView } from "../board/workViews";
 import { startDelivery } from "./deliveryStore";
 import { registerDeliveryView } from "./deliveryView";
+import { startIncidents } from "./incident/store";
 import { ConfirmHost } from "./parts/Confirm";
 import { azureNews, go, refreshAll, startAzureStore, togglePause, useAzure } from "./store";
 import { provideAzureWaits } from "./waits";
@@ -50,6 +51,7 @@ export function activateAzure(): () => void {
   const disposers = [
     startAzureStore(),
     startDelivery(),
+    startIncidents(),
     useAzure.subscribe(follow),
     useProjectWorkflow.subscribe(follow),
     provideAzureWaits(),

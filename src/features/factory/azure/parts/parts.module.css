@@ -330,3 +330,58 @@
   gap: var(--space-1-5);
   margin-top: 2px;
 }
+
+/* A read that failed, with the way out */
+
+.problem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2) var(--space-3);
+  padding: 10px 12px;
+  font-size: var(--fs-small);
+}
+
+.problemIcon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--warning);
+}
+
+.problemBody {
+  display: flex;
+  flex: 1 1 280px;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+
+.problemTitle {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+
+.problemLine {
+  color: var(--fg-secondary);
+}
+
+.problemDetail {
+  margin-top: var(--space-1);
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-tiny);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.problemActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+
+.problemNote {
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+}

@@ -53,6 +53,10 @@ export function routeOfResource(env: string, resource: Pick<AzResource, "kind" |
       return { page: "postgres", env, name: resource.name };
     case "registry":
       return { page: "registry", env, name: resource.name };
+    case "redis":
+      return { page: "redis", env, name: resource.name };
+    case "storage":
+      return { page: "storage", env, name: resource.name };
     default:
       return null;
   }

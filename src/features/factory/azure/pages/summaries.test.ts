@@ -109,7 +109,7 @@ describe("envHeadline", () => {
   });
 
   it("says what runs under the headline", () => {
-    expect(envSubline(env())).toBe("1 of 1 healthy · 400/min · 0.04% 5xx · p95 200 ms · rg-np");
+    expect(envSubline(env())).toBe("1 of 1 healthy · 400/min · 0.04% 5xx · p95 200 ms · 1 resource group");
   });
 });
 

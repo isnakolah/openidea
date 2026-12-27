@@ -260,3 +260,26 @@ button.wrow:focus-visible {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* The steps folded away in a busy operation. */
+.moreSteps {
+  align-self: flex-start;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-size: var(--fs-small);
+  cursor: pointer;
+}
+
+.moreSteps:hover {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+
+.moreSteps:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}

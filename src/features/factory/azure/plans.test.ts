@@ -5,6 +5,7 @@ import {
   alertAcknowledge,
   alertClose,
   approve,
+  cancelRun,
   commandLine,
   configRestore,
   configSet,
@@ -14,7 +15,10 @@ import {
   pimExtend,
   pimReason,
   quoteArg,
+  refOf,
   reject,
+  retryStage,
+  runPipeline,
   revisionRestart,
   trafficSet,
   type PimRole,
@@ -253,6 +257,49 @@ describe("Azure DevOps approvals", () => {
       { approvalId: "ap-2", status: "rejected", comment: "" },
     ]);
     expect(reject(project, { id: "ap-2", pipelineName: null, stageName: null }).summary).toBe("Reject ap-2");
+  });
+});
+
+describe("Azure DevOps runs", () => {
+  const project = { org: "Contoso", project: "Integration Orders" };
+  const base = "https://dev.azure.com/Contoso/Integration%20Orders/_apis";
+  const run = { id: 4211, definitionName: "build-deploy-code-bff" };
+
+  it("starts a pipeline on a branch, or again on the commit of a run", () => {
+    const fresh = runPipeline(project, { id: 37, name: "build-deploy-code-bff" }, "main");
+    expect(fresh.args.slice(0, 5)).toEqual([
+      "rest",
+      "--method",
+      "post",
+      "--url",
+      `${base}/pipelines/37/runs?api-version=7.1`,
+    ]);
+    expect(bodyOf(fresh.args)).toEqual({ resources: { repositories: { self: { refName: "refs/heads/main" } } } });
+    expect(fresh.summary).toBe("Run build-deploy-code-bff on main");
+    const again = runPipeline(project, { id: 37, name: "bff" }, "feature/ORD-1", "abcdef1234567");
+    expect(bodyOf(again.args)).toEqual({
+      resources: { repositories: { self: { refName: "refs/heads/feature/ORD-1", version: "abcdef1234567" } } },
+    });
+    expect(again.summary).toBe("Run bff again on feature/ORD-1 at abcdef1");
+    expect(() => runPipeline(project, { id: 1, name: "x" }, " ")).toThrow();
+    expect(refOf("refs/pull/7/merge")).toBe("refs/pull/7/merge");
+  });
+
+  it("cancels a run and retries a stage", () => {
+    const cancel = cancelRun(project, run);
+    expect(cancel.args[4]).toBe(`${base}/build/builds/4211?api-version=7.1`);
+    expect(bodyOf(cancel.args)).toEqual({ status: "cancelling" });
+    expect(cancel.summary).toBe("Cancel build-deploy-code-bff #4211");
+    const retry = retryStage(project, run, { name: "Deploy prod", identifier: "deploy_prod" });
+    expect(retry.args[2]).toBe("patch");
+    expect(retry.args[4]).toBe(`${base}/build/builds/4211/stages/deploy_prod?api-version=7.1-preview.1`);
+    expect(retry.args[6]).toBe(ADO_RESOURCE);
+    expect(bodyOf(retry.args)).toEqual({ state: "retry", forceRetryAllJobs: false });
+    expect(retry.summary).toBe("Retry Deploy prod in build-deploy-code-bff #4211");
+    expect(bodyOf(retryStage(project, run, { name: "Build", identifier: "Build" }, true).args)).toEqual({
+      state: "retry",
+      forceRetryAllJobs: true,
+    });
   });
 });
 

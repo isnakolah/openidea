@@ -4,7 +4,8 @@
  */
 import type { ReactNode } from "react";
 import { useTx } from "@/platform/i18n";
-import { Button, Spinner } from "@/ui";
+import { Spinner } from "@/ui";
+import { Problem } from "../parts/Problem";
 import type { Reading } from "../store";
 import styles from "./sections.module.css";
 
@@ -23,15 +24,7 @@ export function ReadState<T>({ reading, retry, isEmpty, empty, children }: ReadS
   const tx = useTx();
   const { value, error, busy } = reading;
   if (value === null) {
-    if (error)
-      return (
-        <div className={styles.state} role="status">
-          <span className={styles.stateError}>{tx`Could not be read: ${error}`}</span>
-          <Button size="small" disabled={busy} onClick={retry}>
-            Try Again
-          </Button>
-        </div>
-      );
+    if (error) return <Problem error={error} onRetry={retry} busy={busy} />;
     return <ReadingNow />;
   }
   return (

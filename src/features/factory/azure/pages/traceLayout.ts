@@ -29,7 +29,7 @@ export interface Waterfall {
 /** A bar is never thinner than this, in percent, so that a 1 ms call still shows. */
 export const MIN_BAR = 0.6;
 
-const isPoint = (span: AzSpan) => span.kind === "exception" || span.kind === "trace" || !(span.durationMs > 0);
+const isPoint = (span: AzSpan) => span.kind === "exception" || span.kind === "trace" || !((span.durationMs ?? 0) > 0);
 
 /** Marks at 1, 2 or 5 times a power of ten, about `count` of them over `totalMs`. */
 export function ticksOf(totalMs: number, count = 4): number[] {
@@ -44,22 +44,25 @@ export function ticksOf(totalMs: number, count = 4): number[] {
 
 /** The rows of `spans`: callers before what they called, each level in time order. */
 export function waterfall(spans: readonly AzSpan[]): Waterfall {
-  const totalMs = Math.max(1, ...spans.map((s) => s.startMs + (isPoint(s) ? 0 : Math.max(0, s.durationMs))));
+  const totalMs = Math.max(
+    1,
+    ...spans.map((s) => (s.startMs ?? 0) + (isPoint(s) ? 0 : Math.max(0, s.durationMs ?? 0))),
+  );
   const ids = new Set(spans.map((s) => s.id));
   const children = new Map<string | null, AzSpan[]>();
   for (const span of spans) {
     const parent = span.parentId && span.parentId !== span.id && ids.has(span.parentId) ? span.parentId : null;
     children.set(parent, [...(children.get(parent) ?? []), span]);
   }
-  for (const list of children.values()) list.sort((a, b) => a.startMs - b.startMs);
+  for (const list of children.values()) list.sort((a, b) => (a.startMs ?? 0) - (b.startMs ?? 0));
   const rows: WaterfallRow[] = [];
   const seen = new Set<AzSpan>();
   const visit = (span: AzSpan, depth: number) => {
     if (seen.has(span)) return;
     seen.add(span);
     const point = isPoint(span);
-    const left = Math.min(100, Math.max(0, (span.startMs / totalMs) * 100));
-    const width = point ? 0 : Math.min(100 - left, Math.max(MIN_BAR, (span.durationMs / totalMs) * 100));
+    const left = Math.min(100, Math.max(0, ((span.startMs ?? 0) / totalMs) * 100));
+    const width = point ? 0 : Math.min(100 - left, Math.max(MIN_BAR, ((span.durationMs ?? 0) / totalMs) * 100));
     rows.push({ span, depth, left, width, point });
     for (const child of children.get(span.id) ?? []) visit(child, depth + 1);
   };
@@ -105,7 +108,7 @@ export function traceSummary(trace: AzTrace, envLabel: string): string {
   const said: string[] = [];
   const root = rootRequest(trace);
   if (root) {
-    const took = latency(root.durationMs);
+    const took = latency(root.durationMs ?? 0);
     said.push(
       root.resultCode
         ? tx`${root.name} answered ${root.resultCode} in ${took} on ${root.role} in ${envLabel}, at ${root.timestamp}.`
@@ -122,12 +125,12 @@ export function traceSummary(trace: AzTrace, envLabel: string): string {
   const calls = trace.spans.filter((s) => s.kind === "dependency");
   for (const call of calls.filter(spanFailed).slice(0, 3))
     said.push(
-      tx`The call ${call.name} to ${call.target ?? call.role} failed with ${call.resultCode ?? "?"} after ${latency(call.durationMs)}.`,
+      tx`The call ${call.name} to ${call.target ?? call.role} failed with ${call.resultCode ?? "?"} after ${latency(call.durationMs ?? 0)}.`,
     );
-  const slowest = [...calls].sort((a, b) => b.durationMs - a.durationMs)[0];
+  const slowest = [...calls].sort((a, b) => (b.durationMs ?? 0) - (a.durationMs ?? 0))[0];
   if (slowest && !spanFailed(slowest))
     said.push(
-      tx`The slowest call was ${slowest.name} to ${slowest.target ?? slowest.role}: ${latency(slowest.durationMs)}.`,
+      tx`The slowest call was ${slowest.name} to ${slowest.target ?? slowest.role}: ${latency(slowest.durationMs ?? 0)}.`,
     );
   said.push(tx`Operation id: ${trace.operationId}`);
   return said.join("\n");

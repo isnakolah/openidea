@@ -62,6 +62,7 @@ pub fn suggest_env(group: &str) -> Option<String> {
 
 /// Environments and the name parts that suggest them, the most specific first.
 const ENV_WORDS: &[(&str, &[&str])] = &[
+    ("nonprod", &["nonprod", "np", "nprd", "nonprd", "nonproduction"]),
     ("prod", &["prod", "prd", "production", "live", "prod01"]),
     ("staging", &["staging", "stage", "stg"]),
     ("uat", &["uat", "acc", "acceptance", "preprod"]),

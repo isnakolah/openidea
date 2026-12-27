@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Access: PIM roles, identities and service connections</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#26282c;color-scheme:dark}
+.ide{--bg-island:#191a1c;--bg-elev:#212326;--bg-hover:#ffffff17;--bg-pressed:#ffffff29;--bg-selected:#2a4371;--border-content:#33353b;--border-strong:#40434a;--border-error:#80383e;--border-warning:#694820;--fg-strong:#dfe1e5;--fg:#d1d3d9;--fg-secondary:#9fa2a8;--fg-muted:#8c8f95;--accent:#3871e1;--link:#71a1fe;--danger:#f57e84;--warning:#d59637;--success:#6db083;--info:#548af7;--mono:"JetBrains Mono",ui-monospace,monospace;font-family:Inter,system-ui,sans-serif;font-size:13px;color:var(--fg)}
+:where(.ide) button{font:inherit;color:inherit;cursor:default}
+:where(.ide) a{color:var(--link);text-decoration:none}
+:where(.ide) a:hover{text-decoration:underline}
+.ide button:focus-visible,.ide a:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.ide svg{display:block;flex:none}
+.mk{flex:none;display:inline-block;width:12px;height:12px}
+.view{display:flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:0;border-radius:6px;background:none;color:var(--fg-secondary)}
+.view:hover{background:var(--bg-hover);text-decoration:none}
+.view[aria-current="page"]{color:var(--fg-strong);background:var(--bg-pressed)}
+.tab{display:flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:0;background:none;color:var(--fg-secondary)}
+.tab:hover{color:var(--fg-strong);text-decoration:none}
+.tab[aria-current="page"]{color:var(--fg-strong);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent)}
+.tab[aria-disabled="true"]{color:#6f737a}
+.badge{min-width:16px;height:16px;box-sizing:border-box;padding:0 4px;border-radius:4px;background:color-mix(in srgb,var(--info) 22%,transparent);color:var(--fg-strong);font-size:11px;line-height:16px;text-align:center;font-weight:400}
+.gbtn{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border:0;border-radius:4px;background:transparent;box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-strong);white-space:nowrap}
+.gbtn:hover{background:color-mix(in srgb,transparent 94%,#dfe1e5)}
+.switch{display:flex;align-items:center;gap:8px;height:28px;padding:0 6px;border:0;border-radius:6px;background:none;color:var(--fg)}
+.switch:hover{background:var(--bg-hover)}
+.ide{--bg-feedback-error:#56272b;--bg-feedback-warning:#44321d;--bg-feedback-success:#203b2a;--bg-feedback-info:#233558;--lead:#b3ae60}
+.ide ::placeholder{color:var(--fg-muted)}
+.ide input:focus-visible,.ide textarea:focus-visible,.ide summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.panel{border:1px solid var(--border-content);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.panel h2{margin:0;font-size:13px;font-weight:600;color:var(--fg-strong)}
+.pbtn{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border:0;border-radius:4px;background:var(--accent);color:#ffffff;font-weight:500;white-space:nowrap}
+.pbtn:hover{background:#2f63c8}
+.dbtn{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border:0;border-radius:4px;background:transparent;box-shadow:inset 0 0 0 1px var(--border-error);color:var(--danger);white-space:nowrap}
+.dbtn:hover{background:color-mix(in srgb,var(--danger) 10%,transparent)}
+.gbtn[aria-checked="true"]{background:var(--bg-selected);box-shadow:inset 0 0 0 1px var(--accent)}
+.cmd{margin:0;background:var(--bg-island);border:1px solid var(--border-content);border-radius:6px;padding:8px 10px;font-family:var(--mono);font-size:11px;line-height:1.55;white-space:pre-wrap;word-break:break-all;color:var(--fg-strong)}
+.confirm{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid var(--border-strong);border-radius:8px;background:var(--bg-elev)}
+.face{flex:none;width:20px;height:20px;box-sizing:border-box;border-radius:4px;border:1px solid rgba(179,174,96,.4);background:rgba(179,174,96,.16);display:inline-flex;align-items:center;justify-content:center}
+.say{display:flex;flex-direction:column;gap:6px}
+.say header{display:flex;align-items:center;gap:6px;height:20px}
+.say header b{font-weight:600;color:var(--fg-strong)}
+.say header time,.say header small{font-size:12px;color:var(--fg-muted)}
+.jl{position:relative;display:inline;background:none;border:0;border-bottom:1px dotted #4d6fae;border-radius:0;padding:0;font:inherit;color:var(--link);text-align:left;cursor:pointer}
+.jl:hover{color:#8db4ff}
+.pop{display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:5;width:230px;background:#26282c;border:1px solid var(--border-strong);border-radius:8px;padding:8px 10px;box-shadow:0 8px 24px rgba(0,0,0,.45);font-family:Inter,system-ui,sans-serif;font-size:12px;font-weight:400;letter-spacing:0;color:var(--fg);line-height:1.45;white-space:normal;text-align:left;pointer-events:none}
+.pop b{display:block;color:var(--fg-strong);font-weight:600;margin-bottom:2px}
+.pop.up{top:auto;bottom:calc(100% + 6px)}
+aside .pop{left:auto;right:-8px}
+.jl:hover .pop,.jl:focus-visible .pop{display:block}
+.t{width:100%;border-collapse:separate;border-spacing:0;font-size:12px}
+.t th{font-weight:500;color:var(--fg-muted);text-align:left;padding:5px 8px;border-bottom:1px solid var(--border-strong);font-size:11px}
+.t td,.t tbody th{padding:7px 8px;border-bottom:1px solid var(--border-content);text-align:left;font-weight:400;vertical-align:middle}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:none}
+.t tbody tr[aria-selected="true"] th,.t tbody tr[aria-selected="true"] td{background:var(--bg-selected)}
+.gbtn:disabled{opacity:.55}
+
+</style>
+</helmet>
+<div class="ide" style="box-sizing: border-box; min-height: 1000px; padding: 6px; display: flex; flex-direction: column; background: #26282c">
+<div style="flex: 1; display: flex; flex-direction: column; background: var(--bg-island); border-radius: 10px; overflow: hidden">
+
+<div style="display: flex; align-items: center; gap: 2px; height: 40px; padding: 0 8px; border-bottom: 1px solid var(--border-content); flex: none">
+<nav aria-label="Views" style="display: flex; gap: 2px">
+<a class="view" href="Main.dc.html">Board</a>
+<button class="view">Standup</button>
+<button class="view">Design</button>
+<button class="view">Browser</button>
+<button class="view">Factory</button>
+<a class="view" aria-current="page" href="Azure.dc.html">Azure<i role="img" aria-label="Nonprod: 1 failing" style="width: 6px; height: 6px; border-radius: 50%; background: var(--warning)"></i></a>
+</nav>
+<div style="flex: 1"></div>
+<span style="font-size: 12px; color: var(--fg-muted); padding-right: 6px">3 subscriptions · signed in with az CLI</span>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px; padding: 0 16px 16px; flex: 1">
+<div style="display: flex; align-items: center; gap: 2px; border-bottom: 1px solid var(--border-content); margin: 0 -16px; padding: 0 12px">
+<nav aria-label="Azure views" style="display: flex; gap: 2px">
+<a class="tab" href="Azure.dc.html">System</a>
+<a class="tab" href="Environments.dc.html">Environments</a>
+<a class="tab" href="Pipeline.dc.html">Pipelines <span class="badge" title="2 runs wait for you">2</span></a>
+<a class="tab" href="Alerts.dc.html">Alerts <span class="badge" title="4 alerts firing in nonprod">4</span></a>
+<a class="tab" aria-current="page" href="Access.dc.html">Access</a>
+<a class="tab" href="Cost.dc.html">Cost</a>
+</nav>
+<div style="flex: 1"></div>
+<span style="font-size: 12px; color: var(--fg-muted); padding-right: 6px">Signed in as you · az CLI · Entra ID</span>
+<a class="tab" href="Settings.dc.html" aria-label="Azure settings" title="Azure settings" style="padding: 0 6px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path fill-rule="evenodd" clip-rule="evenodd" d="M3.22655 4.36961C2.92233 4.76924 2.66735 5.20781 2.47037 5.67626L3.30992 7.0943C3.6406 7.65283 3.6406 8.34718 3.30992 8.9057L2.47037 10.3237C2.66736 10.7922 2.92233 11.2308 3.22656 11.6304L4.87261 11.6124C5.52165 11.6053 6.12297 11.9524 6.44133 12.5181L7.24899 13.953C7.49593 13.984 7.74792 14 8.00408 14C8.2602 14 8.51214 13.984 8.75904 13.9531L9.56671 12.5181C9.88507 11.9524 10.4864 11.6053 11.1354 11.6124L12.7816 11.6304C13.0858 11.2308 13.3408 10.7923 13.5377 10.3239L12.6981 8.9057C12.3674 8.34718 12.3674 7.65283 12.6981 7.0943L13.5377 5.67613C13.3408 5.20773 13.0858 4.76921 12.7816 4.36961L11.1354 4.38764C10.4864 4.39475 9.88507 4.04758 9.56671 3.48194L8.75904 2.04693C8.51214 2.01599 8.2602 2 8.00408 2C7.74792 2 7.49594 2.016 7.24899 2.04695L6.44133 3.48194C6.12297 4.04758 5.52165 4.39475 4.87261 4.38764L3.22655 4.36961ZM10.655 8.00001C10.655 9.46412 9.46811 10.651 8.004 10.651C6.5399 10.651 5.353 9.46412 5.353 8.00001C5.353 6.53591 6.5399 5.34902 8.004 5.34902C9.46811 5.34902 10.655 6.53591 10.655 8.00001ZM4.88356 3.3877C5.16752 3.39081 5.4306 3.23892 5.56988 2.99146L6.43817 1.44875C6.54914 1.25159 6.7401 1.1101 6.96387 1.07676C7.30327 1.0262 7.65062 1 8.00408 1C8.3575 1 8.7048 1.02619 9.04414 1.07674C9.26792 1.11007 9.45889 1.25157 9.56986 1.44873L10.4382 2.99146C10.5774 3.23892 10.8405 3.39081 11.1245 3.3877L12.8938 3.36832C13.1196 3.36585 13.3372 3.46012 13.4781 3.63661C13.9099 4.17766 14.2632 4.78416 14.5207 5.43884C14.6034 5.6491 14.5763 5.88489 14.4612 6.07931L13.5586 7.60376C13.4139 7.84811 13.4139 8.15189 13.5586 8.39625L14.4612 9.92069C14.5763 10.1151 14.6034 10.3509 14.5207 10.5612C14.2632 11.2158 13.9099 11.8223 13.4781 12.3634C13.3372 12.5399 13.1196 12.6342 12.8938 12.6317L11.1245 12.6123C10.8405 12.6092 10.5774 12.7611 10.4382 13.0085L9.56986 14.5513C9.45889 14.7484 9.26792 14.8899 9.04414 14.9233C8.7048 14.9738 8.3575 15 8.00408 15C7.65062 15 7.30327 14.9738 6.96387 14.9232C6.7401 14.8899 6.54914 14.7484 6.43817 14.5512L5.56988 13.0085C5.4306 12.7611 5.16752 12.6092 4.88356 12.6123L3.1144 12.6317C2.8886 12.6342 2.67096 12.5399 2.5301 12.3634C2.09822 11.8223 1.74489 11.2158 1.48738 10.561C1.40469 10.3508 1.43184 10.115 1.54695 9.92057L2.44942 8.39625C2.5941 8.15189 2.5941 7.84811 2.44942 7.60376L1.54695 6.07944C1.43184 5.88502 1.40469 5.64924 1.48738 5.43898C1.74489 4.78425 2.09822 4.1777 2.53009 3.63661C2.67096 3.46012 2.8886 3.36585 3.1144 3.36832L4.88356 3.3877ZM9.655 8.00001C9.655 8.91183 8.91582 9.65101 8.004 9.65101C7.09218 9.65101 6.353 8.91183 6.353 8.00001C6.353 7.08819 7.09218 6.34902 8.004 6.34902C8.91582 6.34902 9.655 7.08819 9.655 8.00001Z" fill="#CED0D6"/>
+</svg></a>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: stretch">
+<div style="flex: 999 1 940px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+
+<section class="panel" aria-label="Active now">
+<div style="display: flex; align-items: baseline; gap: 10px"><h1 style="margin: 0; font-size: 15px; font-weight: 600; color: var(--fg-strong)">What you can do right now</h1><span style="font-size: 12px; color: var(--fg-secondary)">Active roles, and the time left on each</span></div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px">
+<sc-for list="{{active}}" as="a" hint-placeholder-count="3">
+<div style="background: var(--bg-elev); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 5px; box-shadow: {{a.ring}}">
+<span style="display: flex; align-items: center; gap: 8px"><span style="flex: none; width: 12px; height: 12px; background: {{a.ic}}; -webkit-mask: {{a.clip}}; mask: {{a.clip}}"></span><b style="font-weight: 600">{{a.role}}</b><span style="margin-left: auto; font-size: 11px; font-weight: 600; color: {{a.kfg}}">{{a.kind}}</span></span>
+<span style="font-size: 12px; color: var(--fg-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{a.scope}}</span>
+<span style="display: flex; align-items: center; gap: 8px"><span style="flex: 1; height: 4px; border-radius: 2px; background: var(--border-content); overflow: hidden"><span style="display: block; height: 100%; width: {{a.left}}; background: {{a.bar}}"></span></span><span style="font-size: 12px; font-variant-numeric: tabular-nums; color: var(--fg-strong)">{{a.time}}</span></span>
+<span style="font-size: 11px; color: var(--fg-muted)">{{a.why}}</span>
+<sc-if value="{{a.canExtend}}" hint-placeholder-val="{{ false }}"><span style="display: flex; gap: 6px; margin-top: 2px"><button class="gbtn" onClick="{{a.extend}}">Extend…</button><button class="gbtn" onClick="{{a.deact}}" aria-expanded="{{a.deactOpen}}">Deactivate…</button></span></sc-if>
+<sc-if value="{{a.canActivate}}" hint-placeholder-val="{{ false }}"><span style="display: flex; gap: 6px; margin-top: 2px"><button class="gbtn" onClick="{{a.again}}">Activate again…</button></span></sc-if>
+</div>
+</sc-for>
+</div>
+<sc-if value="{{deactAsk}}" hint-placeholder-val="{{ false }}">
+<div class="confirm" role="group" aria-label="Deactivate Contributor on nonprod">
+<b style="font-weight: 600; color: var(--fg-strong)">Deactivate Contributor on rg-orders-containers-nonprod-eus-001 now?</b>
+<span style="font-size: 12px; line-height: 1.45; color: var(--fg)">You lose write access to the nonprod resource group at once, 1 h 42 min early. Nothing you started stops. Rolling back the api, restoring the Issuer or silencing an alert will open this page again to activate it.</span>
+<pre class="cmd" aria-label="The command it runs">{{deactCmd}}</pre>
+<span style="display: flex; align-items: center; gap: 6px"><button class="dbtn" onClick="{{deactYes}}">Deactivate</button><button class="gbtn" onClick="{{deactNo}}">Cancel</button><span style="margin-left: auto; font-size: 11px; color: var(--fg-muted)">recorded in Entra ID with the reason “ORD-812: done”</span></span>
+</div>
+</sc-if>
+<sc-if value="{{deactDone}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; background: var(--bg-elev); font-size: 12px"><span class="mk" style="background: var(--success); -webkit-mask: {{okClip}}; mask: {{okClip}}"></span>Deactivated at 10:58. Contributor on nonprod is no longer active; activate it again from its card when you need it.<div style="flex: 1"></div><button class="gbtn" onClick="{{deactNo}}">Undo: activate again…</button></div>
+</sc-if>
+</section>
+
+<section class="panel" aria-label="Eligible roles" style="gap: 6px">
+<div style="display: flex; align-items: baseline; gap: 10px"><h2>Roles you can activate</h2><span style="font-size: 12px; color: var(--fg-secondary)">PIM · Entra ID and Azure resources</span></div>
+<table class="t">
+<thead><tr><th scope="col" style="width: 24%">Role</th><th scope="col" style="width: 26%">Scope</th><th scope="col" style="width: 12%">Up to</th><th scope="col" style="width: 16%">Approval</th><th scope="col" style="width: 12%">Last used</th><th scope="col" style="width: 10%"><span class="sr">Action</span></th></tr></thead>
+<tbody>
+<sc-for list="{{eligible}}" as="e" hint-placeholder-count="6">
+<tr aria-selected="{{e.sel}}"><th scope="row"><span style="display: flex; align-items: center; gap: 6px">{{e.role}}<sc-if value="{{e.suggest}}" hint-placeholder-val="{{ false }}"><span class="badge" title="The Lead suggests it for ORD-812">for ORD-812</span></sc-if></span></th><td style="color: var(--fg-secondary); font-family: {{e.font}}; font-size: 12px">{{e.scope}}</td><td style="color: var(--fg-secondary)">{{e.max}}</td><td style="color: {{e.afg}}">{{e.approval}}</td><td style="color: var(--fg-secondary)">{{e.last}}</td><td style="text-align: right"><button class="gbtn" onClick="{{e.pick}}" disabled="{{e.disabled}}" aria-label="{{e.ctaLabel}}">{{e.cta}}</button></td></tr>
+</sc-for>
+</tbody>
+</table>
+</section>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 12px">
+<section class="panel" aria-label="Identities and service connections" style="gap: 6px">
+<div style="display: flex; align-items: baseline; gap: 10px"><h2>What the apps and pipelines run as</h2></div>
+<sc-for list="{{idents}}" as="i" hint-placeholder-count="5">
+<div style="display: flex; gap: 10px; padding: 6px 4px; border-radius: 6px; background: {{i.bg}}"><span style="flex: none; margin-top: 4px; width: 12px; height: 12px; background: {{i.ic}}; -webkit-mask: {{i.clip}}; mask: {{i.clip}}"></span><span style="display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1"><span style="display: flex; gap: 8px; align-items: baseline"><span style="font-weight: 500; font-family: var(--mono); font-size: 12px">{{i.name}}</span><span style="font-size: 11px; color: var(--fg-muted)">{{i.kind}}</span></span><span style="font-size: 12px; color: var(--fg-secondary); line-height: 1.4">{{i.roles}}</span><sc-if value="{{i.hasIssue}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: {{i.ifg}}; line-height: 1.4">{{i.issue}}</span></sc-if><sc-if value="{{i.hasIssue2}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: var(--warning); line-height: 1.4">{{i.issue2}} <button class="jl" type="button">Rotate…<span class="pop up"><b>Asks before each step</b>New secret in Entra ID, update the service connection, revoke the old one. The secret is never shown.</span></button></span></sc-if></span><sc-if value="{{i.hasCta}}" hint-placeholder-val="{{ false }}"><button class="gbtn" title="{{i.where}}" style="align-self: center">{{i.cta}}</button></sc-if></div>
+</sc-for>
+</section>
+
+<section class="panel" aria-label="Recent access" style="gap: 4px">
+<div style="display: flex; align-items: baseline; gap: 10px"><h2>Who has had access today</h2></div>
+<sc-for list="{{audit}}" as="u" hint-placeholder-count="7">
+<div style="display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px; padding: 4px; font-size: 12px; line-height: 1.4"><span style="font-family: var(--mono); font-size: 11px; color: var(--fg-muted)">{{u.t}}</span><span><span style="color: var(--fg-strong)">{{u.what}}</span><span style="display: block; font-size: 11px; color: var(--fg-muted)">{{u.m}}</span></span></div>
+</sc-for>
+</section>
+</div>
+</div>
+
+<aside aria-label="Activate a role" class="panel" style="flex: 1 1 380px; min-width: 340px; padding: 14px; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 3px"><span style="font-size: 12px; color: var(--fg-muted)">{{p.kicker}}</span><h2 style="font-size: 15px">{{p.role}}</h2><span style="font-size: 12px; color: var(--fg-secondary)">{{p.scope}}</span></div>
+<div style="background: var(--bg-elev); border-radius: 8px; padding: 10px 12px; font-size: 12px; line-height: 1.45"><b style="font-weight: 600">Why now.</b> {{p.why}}</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 11px; color: var(--fg-secondary)">For how long</span>
+<div role="radiogroup" aria-label="Duration" style="display: flex; gap: 6px">
+<sc-for list="{{durs}}" as="d" hint-placeholder-count="4"><button class="gbtn" role="radio" aria-checked="{{d.on}}" onClick="{{d.pick}}">{{d.l}}</button></sc-for>
+</div>
+</div>
+<label style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 11px; color: var(--fg-secondary)">Reason, sent with the request</span><textarea rows="3" style="resize: none; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--bg-elev); color: var(--fg-strong); font: inherit; font-size: 12px; line-height: 1.45; padding: 8px 10px">{{p.reason}}</textarea></label>
+<div style="display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 5px 8px; font-size: 12px; line-height: 1.4"><span style="color: var(--fg-muted)">Ticket</span><span><a href="{{p.ticketHref}}">{{p.ticket}}</a> · written into the request</span><span style="color: var(--fg-muted)">Approval</span><span>{{p.approval}}</span><span style="color: var(--fg-muted)">Ends</span><span>{{endsAt}}, with a warning 10 minutes before</span></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 11px; color: var(--fg-secondary)">The request it sends</span><pre class="cmd" aria-label="The request it sends" style="color: var(--fg)">{{p.cmd}}</pre></div>
+<sc-if value="{{sent}}" hint-placeholder-val="{{ false }}"><div role="status" style="display: flex; gap: 8px; align-items: center; border-radius: 8px; padding: 8px 10px; background: var(--bg-feedback-success); font-size: 12px"><span style="width: 12px; height: 12px; background: var(--success); -webkit-mask: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M6%201A5%205%200%201%201%206%2011A5%205%200%200%201%206%201ZM3.041%206.745L5.314%209.018L9.057%204.859L7.943%203.855L5.257%206.839L4.102%205.684Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat; mask: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M6%201A5%205%200%201%201%206%2011A5%205%200%200%201%206%201ZM3.041%206.745L5.314%209.018L9.057%204.859L7.943%203.855L5.257%206.839L4.102%205.684Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat"></span>{{p.done}}</div></sc-if>
+<div style="display: flex; gap: 6px; margin-top: auto"><button class="pbtn" onClick="{{send}}">{{p.cta}}</button><button class="gbtn" onClick="{{reset}}">Cancel</button></div>
+<span style="font-size: 11px; color: var(--fg-muted); line-height: 1.45">Any change in the IDE that needs a role you don't have active opens this panel first, filled in for that change.</span>
+</aside>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    // The IDE's own status marks (src/ui/openidea/status): done, failed, needs you, stuck, progress, to do, neutral.
+    const MKS = (i) => "url('data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12" fill="none">' + i + '</svg>') + "') center / contain no-repeat";
+    const MK = {
+      ok: MKS('<path fill-rule="evenodd" d="M6 1A5 5 0 1 1 6 11A5 5 0 0 1 6 1ZM3.041 6.745L5.314 9.018L9.057 4.859L7.943 3.855L5.257 6.839L4.102 5.684Z" fill="#000"/>'),
+      bad: MKS('<path d="M3.25 3.25L8.75 8.75M8.75 3.25L3.25 8.75" stroke="#000" stroke-width="2" stroke-linecap="round"/>'),
+      wait: MKS('<path d="M2 8.25L3.25 6.5V4.5A2.75 2.75 0 0 1 8.75 4.5V6.5L10 8.25Z" fill="#000" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/><path d="M4.5 10H7.5A1.5 1.5 0 0 1 4.5 10Z" fill="#000"/>'),
+      warn: MKS('<path fill-rule="evenodd" d="M6 2L10.25 10.25L1.75 10.25ZM5.25 5h1.5v2h-1.5zM5.25 8h1.5v1.5h-1.5z" fill="#000"/><path d="M6 2L10.25 10.25L1.75 10.25Z" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/>'),
+      run: MKS('<circle cx="6" cy="6" r="4.25" stroke="#000" stroke-width="1.5"/><path d="M6 1.75A4.25 4.25 0 0 1 6 10.25Z" fill="#000"/>'),
+      none: MKS('<circle cx="6" cy="6" r="4.25" stroke="#000" stroke-width="1.5"/>'),
+      info: MKS('<circle cx="6" cy="6" r="4.25" stroke="#000" stroke-width="1.5"/><circle cx="6" cy="6" r="1" fill="#000"/>')
+    };
+    const MKC = { ok: '#6db083', bad: '#f57e84', wait: '#d59637', warn: '#d59637', run: '#548af7', none: '#8c8f95', info: '#548af7' };
+    const s = this.state || {};
+    const pick = s.pick || 'npc';
+    const dur = s.dur || '2h';
+    const sent = !!s.sent;
+    const deact = s.deact || null;
+    const SH = {
+      ok: ['#6db083', '50%', 'none'], warn: ['#d59637', '0', 'polygon(50% 0, 100% 100%, 0 100%)'], bad: ['#f57e84', '0', 'polygon(50% 0, 100% 50%, 50% 100%, 0 50%)'], info: ['#548af7', '50%', 'none'], none: ['#8c8f95', '50%', 'none']
+    };
+    for (const k in SH) { SH[k][0] = MKC[k]; SH[k][2] = MK[k]; }
+    const sh = (st) => ({ ic: SH[st][0], rad: SH[st][1], clip: SH[st][2] });
+    const active = [
+      deact === 'done'
+        ? { role: 'Contributor', scope: 'rg-orders-containers-nonprod-eus-001 · nonprod', kind: 'PIM', kfg: '#8c8f95', ...sh('none'), left: '0%', bar: '#40434a', time: 'ended 10:58', why: 'Deactivated by you · was active from 10:40 for ORD-812', canExtend: false, canActivate: true, deactOpen: 'false', ring: 'none', extend: () => {}, deact: () => {}, again: () => this.setState({ pick: 'npc', deact: null, sent: false }) }
+        : { role: 'Contributor', scope: 'rg-orders-containers-nonprod-eus-001 · nonprod', kind: 'PIM', kfg: '#71a1fe', ...sh('info'), left: '85%', bar: '#548af7', time: '1 h 42 min', why: 'Activated 10:40 for ORD-812 · ends 12:40', canExtend: true, canActivate: false, deactOpen: deact === 'ask' ? 'true' : 'false', ring: pick === 'extend' ? 'inset 0 0 0 1px #3871e1' : 'none', extend: () => this.setState({ pick: 'extend', sent: false, deact: null }), deact: () => this.setState({ deact: 'ask' }), again: () => {} },
+      { role: 'Reader', scope: 'Orders subscriptions · all three', kind: 'PERMANENT', kfg: '#8c8f95', ...sh('ok'), left: '100%', bar: '#40434a', time: 'always', why: 'Lets the Azure view read everything', canExtend: false, canActivate: false, deactOpen: 'false', ring: 'none', extend: () => {}, deact: () => {}, again: () => {} },
+      { role: 'Log Analytics Reader', scope: 'log-orders-*-eus-001', kind: 'GROUP', kfg: '#8c8f95', ...sh('ok'), left: '100%', bar: '#40434a', time: 'always', why: 'From the orders-engineers group · KQL and traces', canExtend: false, canActivate: false, deactOpen: 'false', ring: 'none', extend: () => {}, deact: () => {}, again: () => {} }
+    ];
+    const E = [
+      ['npc', 'Contributor', 'rg-orders-containers-nonprod-eus-001', '8 h', 'none', deact === 'done' ? 'today 10:40' : 'active until 12:40', true, false],
+      ['pc', 'Contributor', 'rg-orders-containers-prod-eus-001', '4 h', '‹approver›', 'Dec 19 release', false, false],
+      ['kvo', 'Key Vault Secrets Officer', 'landing-zone-tls-data', '2 h', '‹approver›', 'Nov 30', false, false],
+      ['appcs', 'App Configuration Data Owner', 'appcs-orders-np-eus-001', '4 h', 'none', 'never', true, false],
+      ['sbo', 'Azure Service Bus Data Owner', 'sb-orders-np', '4 h', 'none', 'Dec 12', false, false],
+      ['uaa', 'User Access Administrator', 'Orders nonprod subscription', '1 h', '2 people', 'never', false, false]
+    ];
+    const eligible = E.map(([id, role, scope, max, appr, last, suggest]) => {
+      const isActive = id === 'npc' && deact !== 'done';
+      return { role, scope, max, approval: appr === 'none' ? 'none needed' : appr, afg: appr === 'none' ? '#9fa2a8' : '#d59637', last, suggest: suggest && !isActive, font: scope.indexOf('-') > 0 && scope.indexOf(' ') < 0 ? "var(--mono)" : 'inherit',
+        cta: isActive ? 'Active' : appr === 'none' ? 'Activate…' : 'Request…', disabled: isActive ? 'true' : undefined,
+        sel: id === pick ? 'true' : 'false', ctaLabel: (isActive ? 'Active: ' : '') + role + ' on ' + scope, pick: () => this.setState({ pick: id, sent: false }) };
+    });
+    const P = {
+      extend: { kicker: 'Extend an active role', role: 'Contributor', scope: 'rg-orders-containers-nonprod-eus-001 · nonprod resource group', why: 'If you roll back the nonprod api to r-8c1d4 while the Builder fixes the mapper, shifting traffic needs this role, and it ends at 12:40.', reason: 'ORD-812: keep access to roll back ca-orders-np-eus-api to r-8c1d4 and watch it until the Builder’s fix lands.', approval: 'none needed', type: 'SelfExtend', cta: 'Extend', done: 'Extended. Contributor on nonprod now ends later; the timer above moved.' },
+      npc: { kicker: 'Already active', role: 'Contributor', scope: 'rg-orders-containers-nonprod-eus-001 · nonprod resource group', why: 'You activated this at 10:40 for ORD-812; it ends at 12:40. Extend it if the fix takes longer, or deactivate it from its card when you are done.', reason: 'ORD-812: roll back the nonprod api after the 5xx alert.', approval: 'none needed', type: 'SelfExtend', cta: 'Extend', done: 'Extended.' },
+      appcs: { kicker: 'Activate a role', role: 'App Configuration Data Owner', scope: 'appcs-orders-np-eus-001 · nonprod', why: 'Restoring Certificates:Issuer stops the 500s without a rollback. Writing a key needs this role; you have never used it.', reason: 'ORD-812: restore Certificates:Issuer in nonprod to its value before 10:37; deploy-app-configuration #51941 (from PR 8837) emptied it.', approval: 'none needed', type: 'SelfActivate', cta: 'Activate', done: 'Active. You can now restore the Issuer; the change still asks first.' },
+      pc: { kicker: 'Request a role', role: 'Contributor', scope: 'rg-orders-containers-prod-eus-001 · prod resource group', why: 'Nothing on ORD-812 needs prod access now. Prod deploys go through approve-promotion, which needs no role.', reason: 'ORD-812: ', approval: '‹approver› must approve; you get a balloon when they do', type: 'SelfActivate', cta: 'Send the request', done: 'Request sent to ‹approver›. You will see it in Needs you when it is approved.' },
+      kvo: { kicker: 'Request a role', role: 'Key Vault Secrets Officer', scope: 'landing-zone-tls-data · central services', why: 'The TLS certificate in this vault ends in 19 days and auto-renew is off. Renewing it needs this role.', reason: 'Renew the TLS certificate in landing-zone-tls-data before it ends on Jan 14.', approval: '‹approver› must approve', type: 'SelfActivate', cta: 'Send the request', done: 'Request sent to ‹approver›.' },
+      sbo: { kicker: 'Activate a role', role: 'Azure Service Bus Data Owner', scope: 'sb-orders-np · nonprod', why: 'Reading dead-letter bodies needs data access. Replaying them goes through the service-bus-dead-letters pipeline instead, which needs no role.', reason: 'ORD-812: read the 2 dead letters on sbts-orders.', approval: 'none needed', type: 'SelfActivate', cta: 'Activate', done: 'Active.' },
+      uaa: { kicker: 'Request a role', role: 'User Access Administrator', scope: 'Orders nonprod subscription', why: 'Fixing ORD-807 means giving sp-orders-deploy a role on the nonprod Key Vault. Better done in code on ORD-807, applied by the deploy-service-principal-role-assignments pipeline.', reason: 'ORD-807: ', approval: '2 people must approve', type: 'SelfActivate', cta: 'Send the request', done: 'Request sent.' }
+    };
+    const p0 = P[pick];
+    const TK = { kvo: ['New Task…', 'Main.dc.html'], uaa: ['ORD-807', 'Main.dc.html'] };
+    const tk = TK[pick] || ['ORD-812', 'Delivery.dc.html'];
+    const D = [['1h', '1 h', 60], ['2h', '2 h', 120], ['4h', '4 h', 240], ['8h', '8 h', 480]];
+    const durs = D.map(([id, l]) => ({ l, on: id === dur ? 'true' : 'false', bg: id === dur ? '#233558' : '#191a1c', bd: id === dur ? '#3871e1' : '#40434a', fg: id === dur ? '#dfe1e5' : '#9fa2a8', pick: () => this.setState({ dur: id }) }));
+    const mins = D.find((d) => d[0] === dur)[2];
+    const end = (pick === 'npc' || pick === 'extend' ? 12 * 60 + 40 : 10 * 60 + 58) + mins;
+    const endsAt = (pick === 'npc' || pick === 'extend' ? 'at ' : 'about ') + String(Math.floor(end / 60) % 24).padStart(2, '0') + ':' + String(end % 60).padStart(2, '0');
+    const cmd = 'az rest --method put \\\n  --url "https://management.azure.com/‹scope›/providers/Microsoft.Authorization/roleAssignmentScheduleRequests/‹new guid›?api-version=2020-10-01" \\\n  --body \'{"properties":{"principalId":"‹you›","roleDefinitionId":"‹' + p0.role + '›","requestType":"' + p0.type + '","justification":"' + p0.reason.replace(/"/g, '') + '","scheduleInfo":{"expiration":{"type":"AfterDuration","duration":"PT' + (mins / 60) + 'H"}}}}\'';
+    const deactCmd = 'az rest --method put \\\n  --url "https://management.azure.com/subscriptions/‹nonprod subscription›/resourceGroups/rg-orders-containers-nonprod-eus-001/providers/Microsoft.Authorization/roleAssignmentScheduleRequests/‹new guid›?api-version=2020-10-01" \\\n  --body \'{"properties":{"principalId":"‹you›","roleDefinitionId":"‹Contributor›","requestType":"SelfDeactivate","justification":"ORD-812: done"}}\'';
+    const idents = [
+      { name: 'id-orders-np-api', kind: 'managed identity · api', ...sh('warn'), roles: 'App Configuration Data Reader · Service Bus Data Sender · AcrPull', hasIssue2: false, issue2: '', hasIssue: true, issue: 'No Key Vault Secrets User on the nonprod vault yet: ORD-807 adds it, but its run failed (see sp-orders-deploy).', ifg: '#d59637', hasCta: false, cta: '', where: '', bg: 'transparent' },
+      { name: 'sp-orders-deploy', kind: 'service connection · all pipelines', ...sh('bad'), roles: 'Contributor on the 3 resource groups · AcrPush', hasIssue: true, issue: 'May not grant roles on the nonprod Key Vault: deploy-integration #51918 was refused at 09:58 while giving the api its role (ORD-807).', ifg: '#f57e84', hasIssue2: true, issue2: 'Client secret ends in 12 days (Jan 7).', hasCta: true, cta: 'Fix in code…', where: 'Opens the role assignment on ORD-807; the deploy-service-principal-role-assignments pipeline applies it', bg: 'color-mix(in srgb, #f57e84 7%, transparent)' },
+      { name: 'id-orders-np-integration', kind: 'managed identity · integration', ...sh('ok'), roles: 'App Configuration Data Reader · Service Bus Data Receiver', hasIssue: false, issue: '', ifg: '', hasIssue2: false, issue2: '', hasCta: false, cta: '', where: '', bg: 'transparent' },
+      { name: 'id-orders-p-api', kind: 'managed identity · prod api', ...sh('ok'), roles: 'Same roles as nonprod, scoped to prod', hasIssue2: false, issue2: '', hasIssue: false, issue: '', ifg: '', hasCta: false, cta: '', where: '', bg: 'transparent' }
+    ];
+    const audit = [
+      { t: '10:57', what: '‹teammate› activated Reader on prod', m: 'PIM · 2 h · "check prod after the nonprod alert"' },
+      { t: '10:40', what: 'You activated Contributor on nonprod', m: 'PIM · 2 h, until 12:40 · ORD-812' },
+      { t: '10:37', what: 'sp-orders-deploy wrote App Configuration', m: 'deploy-app-configuration #51941 · from PR 8837 · emptied Certificates:Issuer' },
+      { t: '09:58', what: 'sp-orders-deploy was refused by Key Vault', m: '403 on the nonprod vault · deploy-integration #51918 · ORD-807' },
+      { t: '08:12', what: '‹approver› approved a Contributor request on prod', m: 'For ‹teammate› · 1 h · ended 09:12' }
+    ];
+    return {
+      active, eligible, idents, audit, durs, endsAt, sent,
+      p: { ...p0, cmd, ticket: tk[0], ticketHref: tk[1] },
+      deactAsk: deact === 'ask', deactDone: deact === 'done', deactCmd, okClip: MK.ok,
+      deactYes: () => this.setState({ deact: 'done' }),
+      deactNo: () => this.setState({ deact: null }),
+      send: () => this.setState({ sent: true }),
+      reset: () => this.setState({ sent: false })
+    };
+  }
+}
+</script>
+</body>
+</html>

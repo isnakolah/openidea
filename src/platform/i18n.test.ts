@@ -334,6 +334,11 @@ describe("catalogs", () => {
   const OWN_SCRIPT = new Set(["zh", "ko"]);
   /** Product names intentionally kept as written in every locale. */
   const SAME_AS_ENGLISH = new Set([
+    // Azure and .NET names the Azure view keeps in English.
+    "AppHost",
+    "Data Lake",
+    "IOPS",
+    "SBOM",
     // The product name (Open In › OpenIDEA).
     "OpenIDEA",
     // The Emmet abbreviation engine, whose name its settings page keeps.

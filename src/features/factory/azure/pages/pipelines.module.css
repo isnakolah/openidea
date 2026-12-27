@@ -314,3 +314,17 @@
   border: 1px solid var(--border-content);
   border-radius: var(--radius-popup);
 }
+
+.stageRetry {
+  flex: none;
+}
+
+/* Running a stage that succeeded again is there when the stage is pointed at or reached by keyboard. */
+.stageRetry[data-quiet] {
+  opacity: 0;
+}
+
+.stage:hover .stageRetry,
+.stage:focus-within .stageRetry {
+  opacity: 1;
+}

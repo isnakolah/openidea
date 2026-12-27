@@ -5,6 +5,8 @@ import {
   armParts,
   daysLeft,
   deadLetterState,
+  emptyColumns,
+  flagName,
   imageRuns,
   keyDiff,
   lastValue,
@@ -139,6 +141,11 @@ describe("App Configuration", () => {
     expect(keyDiff([cell(), cell({ env: "prod" })])).toBe("same");
     expect(keyDiff([cell(), cell({ env: "prod", value: "y" })])).toBe("differs");
     expect(keyDiff([cell(), cell({ env: "prod", present: false, value: null })])).toBe("missing");
+    const gone = cell({ env: "prod", present: false, value: null });
+    expect(emptyColumns([{ cells: [cell(), gone] }, { cells: [cell({ value: "y" }), gone] }])).toEqual(
+      new Set(["prod"]),
+    );
+    expect(keyDiff([cell(), gone], new Set(["prod"]))).toBe("same");
   });
 
   it("counts masked values as equal and compares Key Vault references by secret", () => {
@@ -158,6 +165,17 @@ describe("App Configuration", () => {
     });
     expect(shownValue({ masked: false, value: "on", keyVaultRef: null })).toEqual({ kind: "value", text: "on" });
     expect(vaultSecretName("not a uri")).toBe("not a uri");
+  });
+
+  it("reads a feature flag as its name and on or off", () => {
+    const type = "application/vnd.microsoft.appconfig.ff+json;charset=utf-8";
+    const json = '{"id":"IsApiOn","enabled":true,"conditions":{}}';
+    expect(flagName(".appconfig.featureflag/IsApiOn")).toBe("IsApiOn");
+    expect(flagName("Api:Url")).toBeNull();
+    expect(shownValue(cell({ value: json, contentType: type }))).toEqual({ kind: "flag", on: true, text: json });
+    expect(shownValue(cell({ value: '{"enabled":false}', contentType: type }))).toMatchObject({ on: false });
+    expect(shownValue(cell({ value: "not json", contentType: type }))).toEqual({ kind: "value", text: "not json" });
+    expect(shownValue(cell({ value: json }))).toEqual({ kind: "value", text: json });
   });
 
   it("knows a secret-looking key as the host does", () => {

@@ -1,27 +1,29 @@
 /**
- * Cost: the month so far and its forecast, what each day cost, and what costs the most, by service
- * and by resource. Of all environments or of one. Read only.
+ * Cost: the month so far and its weekday-aware forecast, against last month, what each day cost,
+ * what costs the most by service and by resource (the top, then the rest), what moved, the
+ * budgets, and what looks idle. Of all environments or of one. Read only. Cost Management answers
+ * slowly and counts the questions: it is read when the page opens and when asked, the host keeps
+ * each answer for 30 minutes and shows the last one, with its age, when Cost Management is busy.
  */
 import clsx from "clsx";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { tx as txNow, useTx } from "@/platform/i18n";
-import type { AzCost } from "@/platform/ipc";
+import type { AzCostReport } from "@/platform/ipc";
 import { Button, SegmentedControl } from "@/ui";
-import { day, useNow } from "../../shared/format";
-import { azure } from "../api";
+import { age, day, useNow } from "../../shared/format";
+import { ops } from "../ops/api";
+import { Budgets, Idle, WhatMoved } from "../ops/CostParts";
+import { vsLastMonth } from "../ops/costModel";
 import { InLink } from "../parts/InLink";
 import { Kpi } from "../parts/Kpi";
 import { envLabel, tabTitle, useAzure } from "../store";
 import { costChart, costShares, dayMs, isoDay, type CostShare } from "./costBars";
-import { money, percent } from "./numbers";
+import { money, percent, timeOf } from "./numbers";
 import { ReadState } from "./ReadState";
 import { findResource, kindLabel, resourceName, routeOfResource } from "./resourceRoutes";
 import { useAzureRead } from "./useAzureRead";
 import sections from "./sections.module.css";
 import styles from "./CostPage.module.css";
-
-/** Cost Management is slow and counted: read again every quarter of an hour at most. */
-const COST_EVERY_MS = 15 * 60_000;
 
 /** A list shows this many before Show All. */
 const SHORT_LIST = 10;
@@ -38,7 +40,19 @@ export function CostPage() {
   const tx = useTx();
   const config = useAzure((s) => s.config);
   const [env, setEnv] = useState(ALL);
-  const cost = useAzureRead(`cost ${env}`, () => azure.cost(env === ALL ? null : env), COST_EVERY_MS);
+  const refresh = useRef(false);
+  const cost = useAzureRead(`cost report ${env}`, () => {
+    const again = refresh.current;
+    refresh.current = false;
+    return ops.costReport(env === ALL ? null : env, again);
+  });
+  const readAgain = () => {
+    refresh.current = true;
+    cost.retry();
+  };
+  const now = useNow(60_000);
+  const fetched = timeOf(cost.value?.fetchedAt);
+  const ago = fetched === null ? null : age(now - fetched);
   const envs = config?.environments ?? [];
   const options = [
     { value: ALL, label: tx("All environments") },
@@ -56,8 +70,21 @@ export function CostPage() {
         {envs.length > 1 && (
           <SegmentedControl aria-label="Environment" value={env} options={options} onChange={setEnv} />
         )}
+        <Button size="small" variant="ghost" icon="refresh" disabled={cost.busy} onClick={readAgain}>
+          Read Again
+        </Button>
       </header>
-      <ReadState reading={cost} retry={cost.retry}>
+      {cost.value?.stale && ago !== null && (
+        <p className={sections.stale}>
+          {tx`Cost Management is busy; this is what it answered ${ago} ago. Read Again in a few minutes.`}
+        </p>
+      )}
+      {cost.value?.errors.map((e) => (
+        <p key={e} className={sections.stale}>
+          {e}
+        </p>
+      ))}
+      <ReadState reading={cost} retry={readAgain}>
         {(c) => (
           <>
             <Figures cost={c} />
@@ -66,44 +93,62 @@ export function CostPage() {
               <ByService cost={c} />
               <ByResource cost={c} />
             </div>
+            <WhatMoved report={c} />
+            <Budgets report={c} />
             <p className={sections.foot}>
               {tx(
                 "From Cost Management: actual cost of this month, by day. Today is not over, and Azure books some cost a day or two late.",
               )}
+              {ago !== null && <> {tx`Read ${ago} ago.`}</>}
             </p>
           </>
         )}
       </ReadState>
+      <Idle env={env === ALL ? null : env} />
     </section>
   );
 }
 
 /** "$3,912 so far this month · forecast $4,480". */
-function summary(c: AzCost): string {
-  const so = money(c.monthToDate, c.currency);
+function summary(c: AzCostReport): string {
+  const so = money(c.monthToDate ?? 0, c.currency);
   return c.forecast !== null
     ? txNow`${so} so far this month · forecast ${money(c.forecast, c.currency)}`
     : txNow`${so} so far this month`;
 }
 
 /** The month in a few numbers. */
-function Figures({ cost: c }: { cost: AzCost }) {
+function Figures({ cost: c }: { cost: AzCostReport }) {
   const tx = useTx();
   const now = useNow(3_600_000);
   const chart = costChart(c.daily, isoDay(now));
   const complete = c.daily.filter((p) => p.date.slice(0, 10) !== isoDay(now));
   const last = complete.at(-1);
+  const change = vsLastMonth(c, isoDay(now));
+  const before = money(c.lastMonthSameDays ?? 0, c.currency);
   return (
     <section className={styles.figures} aria-label={tx("This month")}>
       <Kpi
         label={tx("Month to date")}
-        value={money(c.monthToDate, c.currency)}
+        value={money(c.monthToDate ?? 0, c.currency)}
         detail={c.daily.length === 1 ? tx("1 day so far") : tx`${c.daily.length} days so far`}
       />
       <Kpi
         label={tx("Forecast")}
         value={c.forecast !== null ? money(c.forecast, c.currency) : "–"}
-        detail={c.forecast !== null ? tx("the whole month, at the daily average") : tx("Not enough days yet")}
+        detail={
+          c.forecast !== null
+            ? c.forecastDays > 0
+              ? tx`the whole month, by weekday, from ${c.forecastDays} days`
+              : tx("the whole month, by weekday")
+            : tx("Not enough days yet")
+        }
+      />
+      <Kpi
+        label={tx("Against last month")}
+        value={change === null ? "–" : `${change > 0 ? "+" : change < 0 ? "−" : ""}${percent(Math.abs(change))}`}
+        state={change !== null && change > 0.2 ? "watch" : undefined}
+        detail={change === null ? tx("Nothing to compare yet") : tx`the same days cost ${before} then`}
       />
       <Kpi
         label={tx("Daily average")}
@@ -112,7 +157,7 @@ function Figures({ cost: c }: { cost: AzCost }) {
       />
       <Kpi
         label={tx("Last complete day")}
-        value={last ? money(last.amount, c.currency) : "–"}
+        value={last ? money(last.amount ?? 0, c.currency) : "–"}
         detail={last ? dayText(last.date) : tx("None yet")}
       />
     </section>
@@ -120,7 +165,7 @@ function Figures({ cost: c }: { cost: AzCost }) {
 }
 
 /** One bar per day on one axis from 0, today striped; a tooltip on each, and the same as a table. */
-function Daily({ cost: c }: { cost: AzCost }) {
+function Daily({ cost: c }: { cost: AzCostReport }) {
   const tx = useTx();
   const now = useNow(3_600_000);
   const [table, setTable] = useState(false);
@@ -241,7 +286,7 @@ function Daily({ cost: c }: { cost: AzCost }) {
 }
 
 /** What each service cost, the most first, with its share of the month. */
-function ByService({ cost: c }: { cost: AzCost }) {
+function ByService({ cost: c }: { cost: AzCostReport }) {
   const tx = useTx();
   const [all, setAll] = useState(false);
   const shares = costShares(c.byService);
@@ -278,12 +323,22 @@ function ByService({ cost: c }: { cost: AzCost }) {
 }
 
 /** What each resource cost, the most first; a resource the view has a page for links to it. */
-function ByResource({ cost: c }: { cost: AzCost }) {
+function ByResource({ cost: c }: { cost: AzCostReport }) {
   const tx = useTx();
   const [all, setAll] = useState(false);
   const envs = useAzure((s) => s.overview.value?.environments ?? null);
-  const shares = costShares(c.byResource);
+  // A share of the whole month: the host sends the top resources and sums up the rest.
+  const month = c.monthToDate ?? 0;
+  const shares = costShares(c.byResource).map((s) => ({
+    ...s,
+    share: month > 0 ? Math.max(0, s.amount) / month : 0,
+  }));
   const shown = all ? shares : shares.slice(0, SHORT_LIST);
+  const hidden = shares.slice(shown.length);
+  const rest = {
+    count: c.resourcesRest.count + hidden.length,
+    amount: (c.resourcesRest.amount ?? 0) + hidden.reduce((sum, s) => sum + s.amount, 0),
+  };
   return (
     <section className={sections.panel} aria-label={tx("By resource")}>
       <div className={sections.panelHead}>
@@ -311,6 +366,16 @@ function ByResource({ cost: c }: { cost: AzCost }) {
               {shown.map((s) => (
                 <ResourceRow key={s.id || s.name} share={s} currency={c.currency} envs={envs} />
               ))}
+              {rest.count > 0 && (
+                <tr>
+                  <th scope="row" className={styles.resourceName}>
+                    {rest.count === 1 ? tx("One other resource") : tx`The other ${rest.count} resources`}
+                  </th>
+                  <td>–</td>
+                  <td className={sections.number}>{money(rest.amount, c.currency)}</td>
+                  <td className={sections.number}>{percent(month > 0 ? Math.max(0, rest.amount) / month : 0)}</td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>

@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The UX review</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#26282c;color-scheme:dark}
+a{color:#71a1fe;text-decoration:none}a:hover{color:#8db4ff;text-decoration:underline}
+button{font:inherit;cursor:pointer;color:inherit}
+button:focus-visible,a:focus-visible{outline:2px solid #3871e1;outline-offset:2px}
+.fchip{border:1px solid #3a3d43;background:transparent;border-radius:6px;padding:4px 10px;font-size:12.5px;color:#9fa2a8;display:inline-flex;align-items:center;gap:7px}
+.fchip:hover{color:#dfe1e5;border-color:#4a4e56}
+.it{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:8px;align-items:start;padding:5px 4px;border-radius:6px;font-size:12.5px;line-height:1.4}
+.it:hover{background:#212326}
+.row{display:grid;grid-template-columns:12px minmax(0,1.05fr) minmax(0,1.25fr) minmax(0,.8fr);gap:12px;align-items:start;padding:8px 6px;border-radius:6px;font-size:12.5px;line-height:1.45}
+.row:hover{background:#212326}
+.bl{display:flex;flex-wrap:wrap;gap:4px 8px;font-size:11.5px}
+.path{display:grid;grid-template-columns:minmax(0,1fr) 14px minmax(0,1fr);gap:8px;align-items:center;padding:6px 6px;border-radius:6px;font-size:12.5px}
+.path:hover{background:#212326}
+.colh{font-size:11px;color:#8c8f95;text-transform:none}
+</style>
+</helmet>
+<div style="box-sizing: border-box; min-height: 1180px; padding: 6px; display: flex; flex-direction: column; gap: 6px; font-family: Inter, system-ui, sans-serif; color: #dfe1e5; font-size: 13px; background: #26282c">
+
+<section style="background: #191a1c; border-radius: 10px; padding: 14px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 3px; margin-right: 12px"><h1 style="margin: 0; font-size: 18px; font-weight: 600">The UX review</h1><span style="font-size: 12.5px; color: #9fa2a8">Every board looked at as one product: what was wrong, what changed, what is still open. {{summary}}</span></div>
+<div style="flex: 1"></div>
+<div role="group" aria-label="Show" style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{filters}}" as="f" hint-placeholder-count="5"><button class="fchip" onClick="{{f.pick}}" aria-pressed="{{f.on}}" style="background: {{f.bg}}; color: {{f.fg}}; border-color: {{f.bd}}"><span aria-hidden="true" style="width: 12px; height: 12px; flex: none; background: {{f.ic}}; -webkit-mask: {{f.clip}}; mask: {{f.clip}}; display: {{f.dot}}"></span>{{f.label}}<span style="color: #8c8f95">{{f.n}}</span></button></sc-for>
+</div>
+</section>
+
+<div style="display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); gap: 6px; align-items: start">
+<div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="5">
+<section aria-label="{{g.title}}" style="background: #191a1c; border-radius: 10px; padding: 12px 12px 8px; display: flex; flex-direction: column">
+<div style="display: flex; align-items: baseline; gap: 8px; padding: 0 6px 4px"><h2 style="margin: 0; font-size: 14px; font-weight: 600">{{g.title}}</h2><span style="font-size: 12px; color: #8c8f95">{{g.sub}}</span></div>
+<sc-if value="{{g.hasRows}}" hint-placeholder-val="{{ true }}">
+<div class="row" aria-hidden="true" style="padding-top: 2px; padding-bottom: 2px"><span></span><span class="colh">What was wrong</span><span class="colh">What it is now</span><span class="colh">Where</span></div>
+</sc-if>
+<sc-for list="{{g.rows}}" as="r" hint-placeholder-count="3">
+<div class="row"><span role="img" aria-label="{{r.word}}" title="{{r.word}}" style="margin-top: 3px; width: 12px; height: 12px; background: {{r.ic}}; -webkit-mask: {{r.clip}}; mask: {{r.clip}}"></span><span style="color: #dfe1e5">{{r.was}}</span><span style="color: #d1d3d9">{{r.now}}</span><span class="bl"><sc-for list="{{r.where}}" as="w" hint-placeholder-count="2"><a href="{{w.href}}">{{w.t}}</a></sc-for></span></div>
+</sc-for>
+<sc-if value="{{g.empty}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: #8c8f95; padding: 4px 6px">Nothing in this filter.</span></sc-if>
+</section>
+</sc-for>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<section aria-label="Where every click goes" style="background: #191a1c; border-radius: 10px; padding: 12px 12px 8px; display: flex; flex-direction: column">
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 0 6px 6px"><h2 style="margin: 0; font-size: 14px; font-weight: 600">Where every click goes</h2><span style="font-size: 12px; color: #8c8f95">Nothing opens the browser. Each path below is a link on a board.</span></div>
+<sc-for list="{{paths}}" as="p" hint-placeholder-count="10">
+<div class="path"><a href="{{p.fromHref}}" style="color: #dfe1e5">{{p.from}}</a><svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-label="opens"><path d="M3 8H12.5M9 4.5L12.5 8L9 11.5" stroke="#8c8f95" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg><a href="{{p.toHref}}">{{p.to}}</a></div>
+</sc-for>
+</section>
+<section aria-label="Checks before it is built" style="background: #191a1c; border-radius: 10px; padding: 12px 12px 10px; display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 0 4px 6px"><h2 style="margin: 0; font-size: 14px; font-weight: 600">Checks before it is built</h2><span style="font-size: 12px; color: #8c8f95">From the contributor guide, for every screen here</span></div>
+<sc-for list="{{checks}}" as="c" hint-placeholder-count="6">
+<div class="it"><span role="img" aria-label="{{c.word}}" style="margin-top: 3px; width: 12px; height: 12px; background: {{c.ic}}; -webkit-mask: {{c.clip}}; mask: {{c.clip}}"></span><span style="min-width: 0"><span style="color: #dfe1e5">{{c.t}}</span><span style="display: block; font-size: 11.5px; color: #8c8f95">{{c.d}}</span></span><span></span></div>
+</sc-for>
+</section>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const s = this.state || {};
+    const filt = s.filt || 'all';
+    const MKS = (i) => "url('data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12" fill="none">' + i + '</svg>') + "') center / contain no-repeat";
+    const MK = {
+      ok: MKS('<path fill-rule="evenodd" d="M6 1A5 5 0 1 1 6 11A5 5 0 0 1 6 1ZM3.041 6.745L5.314 9.018L9.057 4.859L7.943 3.855L5.257 6.839L4.102 5.684Z" fill="#000"/>'),
+      run: MKS('<circle cx="6" cy="6" r="4.25" stroke="#000" stroke-width="1.5"/><path d="M6 1.75A4.25 4.25 0 0 1 6 10.25Z" fill="#000"/>'),
+      wait: MKS('<path d="M2 8.25L3.25 6.5V4.5A2.75 2.75 0 0 1 8.75 4.5V6.5L10 8.25Z" fill="#000" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/><path d="M4.5 10H7.5A1.5 1.5 0 0 1 4.5 10Z" fill="#000"/>'),
+      info: MKS('<circle cx="6" cy="6" r="4.25" stroke="#000" stroke-width="1.5"/><circle cx="6" cy="6" r="1.75" fill="#000"/>')
+    };
+    // color, mask, word
+    const ST = { fixed: ['#6db083', MK.ok, 'Fixed'], build: ['#548af7', MK.run, 'To build'], open: ['#d59637', MK.wait, 'Waits for you'], rule: ['#9fa2a8', MK.info, 'Rule'] };
+    const B = {
+      Main: 'Main.dc.html', System: 'Azure.dc.html', Environments: 'Environments.dc.html', Journey: 'Journey.dc.html', Ask: 'Ask.dc.html',
+      Delivery: 'Delivery.dc.html', Pipelines: 'Pipeline.dc.html', Access: 'Access.dc.html', Alerts: 'Alerts.dc.html', Cost: 'Cost.dc.html',
+      App: 'App.dc.html', Postgres: 'Postgres.dc.html', 'Service Bus': 'ServiceBus.dc.html', Config: 'Config.dc.html', Registry: 'Registry.dc.html',
+      Incident: 'Incident.dc.html', Local: 'Local.dc.html', Settings: 'Settings.dc.html', Map: 'Map.dc.html', 'Colour code': 'Signals.dc.html', Needs: 'Needs.dc.html'
+    };
+    const r = (st, was, now, where) => ({ st, was, now, where: where.map((t) => ({ t, href: B[t] })) });
+    const GROUPS = [
+      { title: 'One voice', sub: 'who speaks on these pages', rows: [
+        r('fixed', 'A separate “Claude’s read” panel spoke beside the Lead, with its own name and colour', 'The Lead’s window, the same on every page. Asking about a thing opens it with the thing quoted', ['System', 'Journey', 'Environments', 'Ask', 'Main', 'Incident'])
+      ] },
+      { title: 'Looks like the IDE', sub: 'the live factory is the reference', rows: [
+        r('fixed', 'The card was a redraw, not the card that is live', 'Rebuilt from Card.tsx and card.module.css. The only addition is the Azure chip after the PR', ['Main']),
+        r('fixed', 'Made-up shapes for state: diamonds, rings, polygons', 'The IDE’s status marks with a word: Healthy, Failing, Waits for you, To watch, Deploying, Not yet', ['Colour code', 'Map', 'System']),
+        r('fixed', 'Each page had its own header, and some tabs went nowhere', 'One work bar and one Azure tabs row on every page. Cost is live, settings sit behind the gear', ['System', 'Environments', 'Pipelines', 'Alerts', 'Access', 'Cost']),
+        r('fixed', 'Code, SQL and plans in plain grey text', 'Editor syntax colours in code views, SQL, HTTP and query plans', ['Journey', 'Postgres']),
+        r('fixed', 'Explainer tiles on the Ask board', 'Removed. The board shows the menu on a live thing and the hand-off to the Lead', ['Ask']),
+        r('fixed', 'Big empty areas below the content', 'Every board is as tall as what it holds', ['System', 'Environments', 'Journey'])
+      ] },
+      { title: 'One story', sub: 'the same facts everywhere, at 10:58', rows: [
+        r('fixed', 'Counts disagreed: 41 vs 212 failures, 3 vs 2 dead letters, different run numbers', 'One story: PR 8841, runs #51938 and #51941, about 212 failures, 2 dead letters', ['System', 'Delivery', 'Pipelines', 'Alerts', 'Service Bus']),
+        r('fixed', 'Needs you listed different things on different pages', 'The same 4, in the same order, wherever it shows', ['System', 'Environments', 'Main']),
+        r('fixed', 'Delivery began with a Build stage that says nothing after merge', 'Stages start at Merged, where the card already is', ['Delivery'])
+      ] },
+      { title: 'Safe changes', sub: 'looking is free, changing asks', rows: [
+        r('fixed', 'PIM could be activated but not ended', 'Deactivate… with a confirm that shows the exact command', ['Access']),
+        r('fixed', 'Restore and roll back looked like ordinary buttons', 'They end in “…”, ask first and show the exact az command', ['System', 'App', 'Config', 'Incident']),
+        r('rule', 'Secret values on screen', 'Names, versions and who changed them. Never a value, never copied, never sent to an agent', ['Config', 'App', 'Local']),
+        r('rule', 'Fixing data straight in the database', 'No DDL from the IDE: a migration goes to the Builder on the ticket', ['Postgres'])
+      ] },
+      { title: 'Calm and live', sub: 'moving things can stop', rows: [
+        r('fixed', 'The map moved all the time', 'Pause stops it, and reduced motion is respected', ['System', 'Map']),
+        r('fixed', 'Links went to the browser', 'Every link opens a part of OpenIDEA. A dotted link says where in a popover', ['System', 'Journey', 'Config'])
+      ] },
+      { title: 'Still open', sub: 'before or while building', rows: [
+        r('open', 'Islands Light has not been checked', 'Dark comes first. Every board needs a light pass before it is built', ['Needs']),
+        r('open', 'Changes to prod', 'Asking may not be enough: a second person or a change window?', ['Environments', 'Settings']),
+        r('open', 'How often to refresh', 'Metrics every few seconds cost little; Log Analytics queries cost more', ['Settings']),
+        r('build', 'Narrow windows', 'The band at a small window size, and the Lead’s window docked at its narrowest', ['Main', 'System']),
+        r('build', 'Keyboard', 'Shift+F10 opens the menu on any live thing; focus goes back to it when the Lead’s window closes', ['Ask']),
+        r('build', 'Long translated strings', 'Tabs, chips and stage names in zh must not break the rows', ['Environments', 'Delivery'])
+      ] }
+    ];
+    const all = GROUPS.flatMap((g) => g.rows);
+    const groups = GROUPS.map((g) => {
+      const rows = g.rows.filter((x) => filt === 'all' || x.st === filt).map((x) => ({ was: x.was, now: x.now, where: x.where, word: ST[x.st][2], ic: ST[x.st][0], clip: ST[x.st][1] }));
+      return { title: g.title, sub: g.sub, rows, hasRows: rows.length > 0, empty: rows.length === 0 };
+    });
+    const count = (k) => all.filter((x) => x.st === k).length;
+    const F = [['all', 'Everything', null], ['fixed', 'Fixed', 'fixed'], ['build', 'To build', 'build'], ['open', 'Waits for you', 'open'], ['rule', 'Rules', 'rule']];
+    const filters = F.map(([id, label, st]) => ({
+      label, n: id === 'all' ? all.length : count(id), on: id === filt ? 'true' : 'false',
+      bg: id === filt ? '#2a4371' : 'transparent', fg: id === filt ? '#dfe1e5' : '#9fa2a8', bd: id === filt ? '#3d5a94' : '#3a3d43',
+      dot: st ? 'inline-block' : 'none', ic: st ? ST[st][0] : 'transparent', clip: st ? ST[st][1] : 'none',
+      pick: () => this.setState({ filt: id })
+    }));
+    const P = (from, fromB, to, toB) => ({ from, fromHref: B[fromB], to, toHref: B[toB] });
+    const paths = [
+      P('The Azure chip on a card', 'Main', 'That ticket in the band', 'Main'),
+      P('A stage in the band', 'Main', 'Azure › Environments', 'Environments'),
+      P('A failing request', 'Main', 'Follow one request', 'Journey'),
+      P('A node on the map', 'System', 'Its page: api, Postgres, Service Bus…', 'App'),
+      P('A firing alert', 'Alerts', 'Incident mode', 'Incident'),
+      P('A hop in the trace', 'Journey', 'Its resource page', 'Postgres'),
+      P('Run it on my machine', 'Journey', 'Your machine vs nonprod', 'Local'),
+      P('Right-click anything live', 'Ask', 'Act on it, or ask the Lead', 'Ask'),
+      P('A gate that waits', 'Environments', 'The approval in Pipelines', 'Pipelines'),
+      P('A config or secret name', 'App', 'Config and secrets', 'Config'),
+      P('A digest', 'App', 'Registry', 'Registry'),
+      P('The PIM role', 'System', 'Azure › Access', 'Access'),
+      P('The gear', 'System', 'Azure settings', 'Settings')
+    ];
+    const C = (st, t, d) => ({ t, d, word: ST[st][2], ic: ST[st][0], clip: ST[st][1] });
+    const checks = [
+      C('build', 'Islands Light and Islands Dark', 'Each screen in both themes; tokens only, no hex in components'),
+      C('build', 'Small window and narrow tool windows', 'The band, the Lead’s window and the tabs row at their narrowest'),
+      C('build', 'Keyboard and focus', 'Everything works from the keyboard; focus lands somewhere sensible'),
+      C('build', 'Icon buttons', 'An aria-label and a tooltip on each'),
+      C('build', 'Text catalog', 'Every string in en.json and zh.json'),
+      C('open', 'A maintainer’s decision', 'A new work view changes navigation: label it needs-decision first')
+    ];
+    return { groups, filters, paths, checks, summary: count('fixed') + ' fixed, ' + count('build') + ' to build, ' + count('open') + ' wait for you, ' + count('rule') + ' rules.' };
+  }
+}
+</script>
+</body>
+</html>

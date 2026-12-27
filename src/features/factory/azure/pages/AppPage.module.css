@@ -156,7 +156,7 @@
 
 .replica {
   display: grid;
-  grid-template-columns: 14px minmax(0, 1fr) auto;
+  grid-template-columns: 14px minmax(0, 1fr) auto auto;
   gap: var(--space-2);
   align-items: center;
   padding: 7px 12px;

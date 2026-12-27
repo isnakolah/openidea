@@ -18,7 +18,7 @@ import { ApprovalRow } from "./parts/Approval";
 import { EnvChip, envTone } from "./parts/EnvSwitch";
 import { InLink } from "./parts/InLink";
 import { LeadNote } from "./parts/LeadNote";
-import { Mark, runState, stateWord } from "./parts/Mark";
+import { Mark, runState, azStateWord } from "./parts/Mark";
 import { pickEnv, useAzure, waitingApprovals } from "./store";
 import { jobsOf, msOf, recordState, shortCommit, took } from "./timeline";
 import styles from "./delivery.module.css";
@@ -134,10 +134,10 @@ function Where({ detail, pr, mergeCommit, delivery, busy }: BodyProps) {
             >
               <span className={styles.stageHead}>
                 <EnvChip label={e.label} tone={envTone(i, e.prod)} />
-                <Mark state={e.state} iconOnly size={12} label={stateWord(e.state)} />
+                <Mark state={e.state} iconOnly size={12} label={azStateWord(e.state)} />
                 {at !== null && <time className={styles.time}>{clockOrDay(at)}</time>}
               </span>
-              <span className={styles.stageMain}>{stateWord(e.state)}</span>
+              <span className={styles.stageMain}>{azStateWord(e.state)}</span>
               <span className={styles.stageMeta}>
                 {e.run ? `${e.run.definitionName} #${e.run.id}` : tx("No run deploys it here yet")}
               </span>
@@ -224,7 +224,7 @@ function EnvDetail({ env, delivery }: { env: EnvDelivery; delivery: Delivery }) 
                 const time = took(job.startedAt, job.finishedAt, now);
                 return (
                   <li key={job.id}>
-                    <Mark state={state} iconOnly size={12} label={stateWord(state)} />
+                    <Mark state={state} iconOnly size={12} label={azStateWord(state)} />
                     <span className={styles.jobName}>{job.name}</span>
                     {time && <span className={styles.took}>{time}</span>}
                   </li>
@@ -379,7 +379,7 @@ function Runs({ pr, delivery }: { pr: number; delivery: Delivery }) {
                 </th>
                 <td>
                   <span className={styles.cell}>
-                    <Mark state={state} iconOnly size={12} label={stateWord(state)} />
+                    <Mark state={state} iconOnly size={12} label={azStateWord(state)} />
                     <span className={styles.clip}>{run.definitionName}</span>
                   </span>
                 </td>
@@ -392,7 +392,7 @@ function Runs({ pr, delivery }: { pr: number; delivery: Delivery }) {
                         state={s.state}
                         iconOnly
                         size={12}
-                        label={tx`${s.record.name}: ${stateWord(s.state)}`}
+                        label={tx`${s.record.name}: ${azStateWord(s.state)}`}
                       />
                     ))}
                   </span>

@@ -6,10 +6,13 @@ use crate::auth::{self, Resource};
 use futures::StreamExt;
 use ide_core::error::ErrorKind;
 use ide_core::{CancellationToken, IdeError, IdeResult};
+use parking_lot::Mutex;
 use reqwest::{Method, Url};
 use serde_json::Value;
+use std::collections::HashMap;
 use std::future::Future;
-use std::time::Duration;
+use std::sync::{Arc, LazyLock};
+use std::time::{Duration, Instant};
 
 pub const ARM: &str = "https://management.azure.com";
 const TIMEOUT: Duration = Duration::from_secs(30);
@@ -20,6 +23,20 @@ const MAX_PAGES: usize = 50;
 /// How many requests run at once.
 pub const CONCURRENCY: usize = 8;
 const JSON: &str = "application/json";
+/// How long a GET answer is reused: pages and the band that refresh together share one request.
+const FRESH_FOR: Duration = Duration::from_secs(15);
+/// The longest wait a throttled request honours before it is tried once more.
+const MAX_RETRY_AFTER: Duration = Duration::from_secs(20);
+/// Requests to Azure in flight at once, across every view: keeps refreshes under Azure's limits.
+const IN_FLIGHT: usize = 12;
+
+type Key = (Resource, Option<String>, String);
+
+/// Recent GET answers, by resource, tenant and URL.
+static FRESH: LazyLock<Mutex<HashMap<Key, (Instant, Value)>>> = LazyLock::new(Default::default);
+/// One request per key at a time: a second caller waits and then takes the first one's answer.
+static FLIGHTS: LazyLock<Mutex<HashMap<Key, Arc<tokio::sync::Mutex<()>>>>> = LazyLock::new(Default::default);
+static SLOTS: LazyLock<tokio::sync::Semaphore> = LazyLock::new(|| tokio::sync::Semaphore::new(IN_FLIGHT));
 
 /// Requests with `az` tokens, in one tenant (else `az`'s current one).
 #[derive(Clone, Debug, Default)]
@@ -36,6 +53,8 @@ enum Payload {
 struct Reply {
     status: u16,
     body: String,
+    /// `Retry-After` of a throttled answer.
+    retry_after: Option<Duration>,
 }
 
 impl AzClient {
@@ -47,9 +66,29 @@ impl AzClient {
         self.tenant.as_deref()
     }
 
-    /// GETs JSON from `resource` with an `az` token.
+    /// GETs JSON from `resource` with an `az` token. An answer younger than [`FRESH_FOR`] is reused,
+    /// and callers asking for the same URL at once share one request.
     pub async fn get(&self, resource: Resource, url: Url, cancel: &CancellationToken) -> IdeResult<Value> {
-        self.send(resource, Method::GET, url, None, TIMEOUT, cancel).await
+        let key: Key = (resource, self.tenant.clone(), url.to_string());
+        if let Some(v) = fresh(&key) {
+            return Ok(v);
+        }
+        let flight = FLIGHTS.lock().entry(key.clone()).or_default().clone();
+        let _turn = tokio::select! {
+            g = flight.lock() => g,
+            () = cancel.cancelled() => return Err(IdeError::cancelled()),
+        };
+        if let Some(v) = fresh(&key) {
+            return Ok(v);
+        }
+        let result = self.send(resource, Method::GET, url, None, TIMEOUT, cancel).await;
+        if let Ok(v) = &result {
+            let mut cache = FRESH.lock();
+            cache.retain(|_, (at, _)| at.elapsed() < FRESH_FOR);
+            cache.insert(key.clone(), (Instant::now(), v.clone()));
+        }
+        FLIGHTS.lock().remove(&key);
+        result
     }
 
     /// POSTs a JSON query to `resource` and returns the JSON answer.
@@ -124,6 +163,17 @@ impl AzClient {
             // A token revoked before it expired: ask `az` once more.
             auth::forget(resource, self.tenant()).await;
             let token = auth::token(resource, self.tenant(), cancel).await?;
+            reply =
+                request(method.clone(), url.clone(), Some(&token), accept, payload.as_ref(), timeout, cancel).await?;
+        }
+        if let Some(wait) = throttled(&reply) {
+            // Azure asked to slow down: wait as long as it says, once, then try again.
+            tracing::info!("{} is limiting requests; trying again in {} s", resource.service(), wait.as_secs());
+            tokio::select! {
+                () = tokio::time::sleep(wait) => {}
+                () = cancel.cancelled() => return Err(IdeError::cancelled()),
+            }
+            let token = auth::token(resource, self.tenant(), cancel).await?;
             reply = request(method, url, Some(&token), accept, payload.as_ref(), timeout, cancel).await?;
         }
         decode(resource.service(), reply)
@@ -151,6 +201,87 @@ impl AzClient {
         let body = Payload::Form(encode_pairs(form));
         decode(service, request(Method::POST, url, None, JSON, Some(&body), TIMEOUT, cancel).await?)
     }
+}
+
+/// An answer as it came, headers included, for data planes that answer in headers (Service Bus).
+#[derive(Clone, Debug, Default)]
+pub struct RawReply {
+    pub status: u16,
+    pub headers: Vec<(String, String)>,
+    pub body: Vec<u8>,
+}
+
+impl RawReply {
+    /// The first header named `name`, in any case.
+    pub fn header(&self, name: &str) -> Option<&str> {
+        self.headers.iter().find(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str())
+    }
+
+    /// The error for an answer that is not a success.
+    pub fn error(&self, service: &str) -> IdeError {
+        error_for(service, self.status, &String::from_utf8_lossy(&self.body))
+    }
+}
+
+impl AzClient {
+    /// Sends one request to a data plane with an `az` token and returns the answer as it came. Not
+    /// cached and not retried, except once with a new token after a 401: the caller decides what a
+    /// status means.
+    pub async fn raw(
+        &self,
+        resource: Resource,
+        method: Method,
+        url: Url,
+        headers: &[(&str, String)],
+        body: Option<Vec<u8>>,
+        cancel: &CancellationToken,
+    ) -> IdeResult<RawReply> {
+        let token = auth::token(resource, self.tenant(), cancel).await?;
+        let reply = raw_request(method.clone(), url.clone(), &token, headers, body.clone(), cancel).await?;
+        if reply.status != 401 {
+            return Ok(reply);
+        }
+        auth::forget(resource, self.tenant()).await;
+        let token = auth::token(resource, self.tenant(), cancel).await?;
+        raw_request(method, url, &token, headers, body, cancel).await
+    }
+}
+
+async fn raw_request(
+    method: Method,
+    url: Url,
+    bearer: &str,
+    headers: &[(&str, String)],
+    body: Option<Vec<u8>>,
+    cancel: &CancellationToken,
+) -> IdeResult<RawReply> {
+    let http = ide_http::client::shared()?;
+    let _slot = tokio::select! {
+        s = SLOTS.acquire() => s.map_err(|_| IdeError::cancelled())?,
+        () = cancel.cancelled() => return Err(IdeError::cancelled()),
+    };
+    let mut builder = http.request(method, url).header("Authorization", format!("Bearer {bearer}")).timeout(TIMEOUT);
+    for (name, value) in headers {
+        builder = builder.header(*name, value.as_str());
+    }
+    if let Some(body) = body {
+        builder = builder.body(body);
+    }
+    let response = tokio::select! {
+        r = builder.send() => r.map_err(transport)?,
+        () = cancel.cancelled() => return Err(IdeError::cancelled()),
+    };
+    let status = response.status().as_u16();
+    let headers = response
+        .headers()
+        .iter()
+        .filter_map(|(k, v)| v.to_str().ok().map(|v| (k.as_str().to_owned(), v.to_owned())))
+        .collect();
+    let body = tokio::select! {
+        b = response.bytes() => b.map_err(transport)?.to_vec(),
+        () = cancel.cancelled() => return Err(IdeError::cancelled()),
+    };
+    Ok(RawReply { status, headers, body })
 }
 
 /// `https://management.azure.com{path}?api-version={version}&{query}`.
@@ -221,6 +352,10 @@ async fn request(
     cancel: &CancellationToken,
 ) -> IdeResult<Reply> {
     let http = ide_http::client::shared()?;
+    let _slot = tokio::select! {
+        s = SLOTS.acquire() => s.map_err(|_| IdeError::cancelled())?,
+        () = cancel.cancelled() => return Err(IdeError::cancelled()),
+    };
     let mut builder = http.request(method, url).header("Accept", accept).timeout(timeout);
     if let Some(token) = bearer {
         builder = builder.header("Authorization", format!("Bearer {token}"));
@@ -237,11 +372,36 @@ async fn request(
         () = cancel.cancelled() => return Err(IdeError::cancelled()),
     };
     let status = response.status().as_u16();
+    let retry_after = response
+        .headers()
+        .get("retry-after")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.trim().parse::<u64>().ok())
+        .map(Duration::from_secs);
     let body = tokio::select! {
         b = response.text() => b.map_err(transport)?,
         () = cancel.cancelled() => return Err(IdeError::cancelled()),
     };
-    Ok(Reply { status, body })
+    Ok(Reply { status, body, retry_after })
+}
+
+/// Drops the GET answers kept for [`FRESH_FOR`]: after a change they would hide.
+pub fn forget_answers() {
+    FRESH.lock().clear();
+}
+
+/// A GET answer still fresh enough to reuse.
+fn fresh(key: &Key) -> Option<Value> {
+    FRESH.lock().get(key).filter(|(at, _)| at.elapsed() < FRESH_FOR).map(|(_, v)| v.clone())
+}
+
+/// How long to wait before trying a throttled request again; `None` when it was not throttled.
+fn throttled(reply: &Reply) -> Option<Duration> {
+    match reply.status {
+        429 => Some(reply.retry_after.unwrap_or(Duration::from_secs(5)).min(MAX_RETRY_AFTER)),
+        503 => reply.retry_after.map(|d| d.min(MAX_RETRY_AFTER)),
+        _ => None,
+    }
 }
 
 fn transport(e: reqwest::Error) -> IdeError {
@@ -294,10 +454,12 @@ pub fn error_for(service: &str, status: u16, body: &str) -> IdeError {
 /// registry's `errors[0].message`.
 fn server_message(body: &str) -> Option<String> {
     let v: Value = serde_json::from_str(body).ok()?;
+    // Only the first line: Key Vault and others go on with the caller's ids and the assignment
+    // they looked for, which mean nothing in the IDE.
     let at = |ptr: &str| {
         v.pointer(ptr)
             .and_then(Value::as_str)
-            .map(|m| m.trim().trim_end_matches('.').to_owned())
+            .map(|m| m.lines().next().unwrap_or_default().trim().trim_end_matches('.').to_owned())
             .filter(|m| !m.is_empty())
     };
     if let Some(outer) = at("/error/message") {

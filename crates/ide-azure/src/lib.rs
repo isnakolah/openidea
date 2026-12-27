@@ -6,26 +6,44 @@
 //! after the user confirms. Secret values are never read: Key Vault is listed by properties,
 //! container app variables by name and source, and App Configuration masks what looks secret.
 
+pub mod access;
+pub mod acr;
 pub mod activity;
+pub mod alerting;
 pub mod alerts;
 pub mod appconfig;
+pub mod applogs;
 pub mod apps;
 pub mod auth;
+pub mod busdata;
 pub mod client;
 pub mod config;
 pub mod cost;
+pub mod datastores;
+pub mod discover;
+pub mod idle;
+pub mod incident;
+pub mod insights;
 mod json;
 pub mod keyvault;
+pub mod local;
+pub mod loganalytics;
 pub mod model;
 pub mod monitor;
+pub mod pgstats;
 pub mod pim;
+pub mod pimgroups;
 pub mod postgres;
+pub mod queries;
 pub mod registry;
 pub mod resources;
 pub mod servicebus;
+pub mod spend;
+pub mod vpn;
 
 pub use client::AzClient;
 pub use config::{AzureConfig, AzureEnvironment, AzurePim};
+pub use discover::AzDiscovery;
 pub use model::*;
 
 /// `t` without its fraction of a second.

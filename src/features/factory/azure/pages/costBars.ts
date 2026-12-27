@@ -49,8 +49,8 @@ export interface CostChart {
 /** Bars of `daily` on one axis from 0, today marked as not complete. */
 export function costChart(daily: readonly AzCostPoint[], today: string): CostChart {
   const complete = daily.filter((p) => p.date.slice(0, 10) !== today);
-  const average = complete.length ? complete.reduce((sum, p) => sum + p.amount, 0) / complete.length : null;
-  const ticks = niceTicks(Math.max(0, ...daily.map((p) => p.amount), average ?? 0));
+  const average = complete.length ? complete.reduce((sum, p) => sum + (p.amount ?? 0), 0) / complete.length : null;
+  const ticks = niceTicks(Math.max(0, ...daily.map((p) => p.amount ?? 0), average ?? 0));
   const top = ticks.at(-1)!;
   const last = daily.length - 1;
   const bars = daily.map((p, i): CostBar => {
@@ -58,9 +58,9 @@ export function costChart(daily: readonly AzCostPoint[], today: string): CostCha
     return {
       date: p.date.slice(0, 10),
       day,
-      amount: p.amount,
+      amount: p.amount ?? 0,
       partial: p.date.slice(0, 10) === today,
-      height: top > 0 ? Math.max(0, p.amount) / top : 0,
+      height: top > 0 ? Math.max(0, p.amount ?? 0) / top : 0,
       labelled: i === 0 || i === last || day % 5 === 0,
     };
   });
@@ -80,15 +80,15 @@ export interface CostShare {
 
 /** The items, most expensive first, with their share of the whole and against the largest. */
 export function costShares(items: readonly AzCostItem[]): CostShare[] {
-  const sorted = [...items].sort((a, b) => b.amount - a.amount);
-  const total = sorted.reduce((sum, i) => sum + Math.max(0, i.amount), 0);
+  const sorted = [...items].sort((a, b) => (b.amount ?? 0) - (a.amount ?? 0));
+  const total = sorted.reduce((sum, i) => sum + Math.max(0, i.amount ?? 0), 0);
   const largest = Math.max(0, sorted[0]?.amount ?? 0);
   return sorted.map((i) => ({
     name: i.name,
     id: i.id,
     kind: i.kind,
-    amount: i.amount,
-    share: total > 0 ? Math.max(0, i.amount) / total : 0,
-    length: largest > 0 ? Math.max(0, i.amount) / largest : 0,
+    amount: i.amount ?? 0,
+    share: total > 0 ? Math.max(0, i.amount ?? 0) / total : 0,
+    length: largest > 0 ? Math.max(0, i.amount ?? 0) / largest : 0,
   }));
 }

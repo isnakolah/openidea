@@ -61,11 +61,15 @@ pub struct AzurePim {
     pub default_hours: u32,
     /// The justification; `{ticket}` and `{action}` are filled in.
     pub reason: String,
+    /// The public client the sign-in for PIM for Groups uses, when not Microsoft Graph Command
+    /// Line Tools ([`crate::pimgroups::DEFAULT_CLIENT_ID`]).
+    #[serde(default)]
+    pub client_id: Option<String>,
 }
 
 impl Default for AzurePim {
     fn default() -> Self {
-        Self { default_hours: DEFAULT_PIM_HOURS, reason: DEFAULT_PIM_REASON.to_owned() }
+        Self { default_hours: DEFAULT_PIM_HOURS, reason: DEFAULT_PIM_REASON.to_owned(), client_id: None }
     }
 }
 
@@ -167,12 +171,14 @@ struct FileEnvironment {
 struct FilePim {
     default_hours: u32,
     reason: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    client_id: Option<String>,
 }
 
 impl Default for FilePim {
     fn default() -> Self {
         let pim = AzurePim::default();
-        Self { default_hours: pim.default_hours, reason: pim.reason }
+        Self { default_hours: pim.default_hours, reason: pim.reason, client_id: None }
     }
 }
 
@@ -198,7 +204,7 @@ impl From<File> for AzureConfig {
                 })
                 .collect(),
             registries: f.registries,
-            pim: AzurePim { default_hours: f.pim.default_hours, reason: f.pim.reason },
+            pim: AzurePim { default_hours: f.pim.default_hours, reason: f.pim.reason, client_id: f.pim.client_id },
             refresh_seconds: f.refresh_seconds,
         }
     }
@@ -224,7 +230,11 @@ impl From<&AzureConfig> for File {
                     prod: e.prod,
                 })
                 .collect(),
-            pim: FilePim { default_hours: c.pim.default_hours, reason: c.pim.reason.clone() },
+            pim: FilePim {
+                default_hours: c.pim.default_hours,
+                reason: c.pim.reason.clone(),
+                client_id: blank_none(&c.pim.client_id),
+            },
         }
     }
 }
@@ -253,8 +263,17 @@ pub fn load(root: &Path) -> IdeResult<Option<AzureConfig>> {
     }
 }
 
-/// Checks `config` and writes it to the project at `root`, replacing the file in one step.
+/// Checks `config` and writes it to the project at `root`, replacing the file in one step. The
+/// settings page does not edit `pim.client_id`: a config without one keeps the file's.
 pub fn save(root: &Path, config: &AzureConfig) -> IdeResult<()> {
+    let kept;
+    let config = match (&config.pim.client_id, load(root).ok().flatten()) {
+        (None, Some(AzureConfig { pim: AzurePim { client_id: Some(id), .. }, .. })) => {
+            kept = AzureConfig { pim: AzurePim { client_id: Some(id), ..config.pim.clone() }, ..config.clone() };
+            &kept
+        }
+        _ => config,
+    };
     let text = to_text(config)?;
     let path = root.join(FILE);
     if let Some(dir) = path.parent() {
@@ -302,6 +321,11 @@ pub fn validate(c: &AzureConfig) -> IdeResult<()> {
     }
     if !(1..=24).contains(&c.pim.default_hours) {
         return bad(format!("pim.default_hours must be from 1 to 24 (it is {})", c.pim.default_hours));
+    }
+    if let Some(id) = c.pim.client_id.as_deref().map(str::trim).filter(|id| !id.is_empty())
+        && !is_guid(id)
+    {
+        return bad(format!("pim.client_id \"{id}\" is not an application (client) id"));
     }
     for r in &c.registries {
         if r.trim().is_empty() || !r.trim().chars().all(|ch| ch.is_ascii_alphanumeric()) {
@@ -384,7 +408,7 @@ reason = "{ticket}: {action}"
         assert_eq!(c.environments[0].title(), "Development");
         assert_eq!(c.environments[1].title(), "prod");
         assert!(c.environments[1].prod);
-        assert_eq!(c.pim, AzurePim { default_hours: 4, reason: "{ticket}: {action}".into() });
+        assert_eq!(c.pim, AzurePim { default_hours: 4, reason: "{ticket}: {action}".into(), client_id: None });
     }
 
     #[test]
@@ -462,6 +486,22 @@ reason = "{ticket}: {action}"
         assert_eq!(c.subscriptions(), [SUB, "00000000-0000-0000-0000-000000000002"]);
         assert_eq!(c.env("PROD").unwrap().name, "prod");
         assert_eq!(c.env("qa").unwrap_err().kind, ErrorKind::NotFound);
+    }
+
+    #[test]
+    fn reads_and_keeps_the_pim_client_id() {
+        let client = "11111111-2222-3333-4444-555555555555";
+        let c = parse(&format!("{FULL}client_id = \"{client}\"\n")).unwrap();
+        assert_eq!(c.pim.client_id.as_deref(), Some(client));
+        assert_eq!(parse(&to_text(&c).unwrap()).unwrap(), c);
+        assert!(!to_text(&config()).unwrap().contains("client_id"));
+        let bad = parse(&format!("{FULL}client_id = \"graph tools\"\n")).unwrap_err();
+        assert_eq!(bad.kind, ErrorKind::InvalidInput);
+        // The settings page sends no client id: saving keeps the file's.
+        let dir = tempfile::tempdir().unwrap();
+        save(dir.path(), &c).unwrap();
+        save(dir.path(), &config()).unwrap();
+        assert_eq!(load(dir.path()).unwrap().unwrap().pim.client_id.as_deref(), Some(client));
     }
 
     #[test]

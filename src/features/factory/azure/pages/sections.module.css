@@ -164,11 +164,6 @@ button.row:focus-visible {
   font-size: var(--fs-small);
 }
 
-.stateError {
-  color: var(--danger);
-  overflow-wrap: anywhere;
-}
-
 .empty {
   margin: 0;
   padding: 4px 0;
@@ -224,7 +219,29 @@ button.row:focus-visible {
   white-space: nowrap;
 }
 
+/* A table never scrolls sideways: its one `.fill` column takes what is left and clips its text. */
 .tableScroll {
   max-width: 100%;
-  overflow-x: auto;
+  overflow-x: hidden;
+}
+
+.table .fill {
+  width: 100%;
+  max-width: 0;
+  white-space: nowrap;
+}
+
+/* Beside a `.fill` column the others keep to one line; the fill gives way. */
+.table:has(.fill) td,
+.table:has(.fill) th {
+  white-space: nowrap;
+}
+
+.clip {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

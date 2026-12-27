@@ -8,7 +8,12 @@ pub mod android_preview;
 pub mod android_resources;
 pub mod assembly;
 pub mod azure;
+pub mod azure_band;
 pub mod azure_devops;
+pub mod azure_incident;
+pub mod azure_ops;
+pub mod azure_pim;
+pub mod azure_resources;
 pub mod bdd;
 pub mod build;
 pub mod bytes;
@@ -108,7 +113,12 @@ ide_command::domains!(
     android_preview: crate::ops::android_preview,
     assembly: crate::ops::assembly,
     azure: crate::ops::azure,
+    azure_band: crate::ops::azure_band,
     azure_devops: crate::ops::azure_devops,
+    azure_incident: crate::ops::azure_incident,
+    azure_ops: crate::ops::azure_ops,
+    azure_pim: crate::ops::azure_pim,
+    azure_resources: crate::ops::azure_resources,
     bdd: crate::ops::bdd,
     build: crate::ops::build,
     bytes: crate::ops::bytes,
