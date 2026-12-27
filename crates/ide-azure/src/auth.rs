@@ -24,6 +24,8 @@ pub enum Resource {
     AppInsights,
     AppConfig,
     KeyVault,
+    LogAnalytics,
+    ServiceBus,
 }
 
 impl Resource {
@@ -34,6 +36,8 @@ impl Resource {
             Self::AppInsights => "https://api.applicationinsights.io",
             Self::AppConfig => "https://azconfig.io",
             Self::KeyVault => "https://vault.azure.net",
+            Self::LogAnalytics => "https://api.loganalytics.io",
+            Self::ServiceBus => "https://servicebus.azure.net",
         }
     }
 
@@ -54,14 +58,17 @@ impl Resource {
             Self::AppInsights => "Application Insights",
             Self::AppConfig => "App Configuration",
             Self::KeyVault => "Key Vault",
+            Self::LogAnalytics => "Log Analytics",
+            Self::ServiceBus => "Service Bus",
         }
     }
 }
 
 type Slot = Arc<tokio::sync::Mutex<Option<AzToken>>>;
 
-static TOKENS: LazyLock<parking_lot::Mutex<HashMap<(Resource, Option<String>), Slot>>> =
-    LazyLock::new(Default::default);
+/// A token's resource and tenant.
+type TokenKey = (Resource, Option<String>);
+static TOKENS: LazyLock<parking_lot::Mutex<HashMap<TokenKey, Slot>>> = LazyLock::new(Default::default);
 
 fn slot(resource: Resource, tenant: Option<&str>) -> Slot {
     TOKENS.lock().entry((resource, tenant.map(str::to_owned))).or_default().clone()
@@ -93,6 +100,11 @@ pub async fn token(resource: Resource, tenant: Option<&str>, cancel: &Cancellati
     let token = fresh.token.clone();
     *cached = Some(fresh);
     Ok(token)
+}
+
+/// Drops every cached token: after a group membership changed, which tokens name.
+pub fn forget_all() {
+    TOKENS.lock().clear();
 }
 
 /// Drops the cached token (the service rejected it).
