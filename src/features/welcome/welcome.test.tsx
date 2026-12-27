@@ -316,23 +316,19 @@ describe("Welcome › Projects", () => {
     }
   });
 
-  it("shows how to start on the first day, with the field ready", async () => {
+  it("gives the list the whole window on the first day, and New Project opens on what to build", async () => {
     recent = [];
-    const said: unknown[] = [];
+    const asked: unknown[] = [];
     const dispose = registerActions([
-      { id: "factory.setup.new", title: "New Factory Project", run: (c) => void said.push(c.arg) },
+      { id: "file.newProject", title: "New Project…", run: (c) => void asked.push(c.arg) },
     ]);
     try {
       await renderWelcome();
-      expect(screen.getByRole("heading", { name: "Start your first project" })).toBeTruthy();
       expect(screen.getByText(/Projects you open show up here/)).toBeTruthy();
       expect(screen.getByLabelText(FIELD)).toHaveFocus();
-      const wish = screen.getByLabelText("Say what you want built");
-      fireEvent.keyDown(wish, { key: "Enter" });
-      expect(said).toEqual([]);
-      fireEvent.change(wish, { target: { value: "A page that lists open orders " } });
-      fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-      expect(said).toEqual([{ idea: "A page that lists open orders" }]);
+      expect(screen.queryByRole("region", { name: "Details" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "New Project" }));
+      expect(asked).toEqual([{ kind: "factory" }]);
     } finally {
       act(() => dispose());
     }
@@ -363,7 +359,7 @@ describe("Welcome › Projects", () => {
     }
   });
 
-  it("shows the form of New Project beside the list, filled with what is typed; Enter presses its button", async () => {
+  it("shows the clone form beside the list; a sentence goes on in New Project", async () => {
     const went = vi.fn();
     function Form() {
       const { text, heading } = usePaneHost();
@@ -378,7 +374,7 @@ describe("Welcome › Projects", () => {
     }
     const run = vi.fn();
     const disposers = [
-      registerActions(["vcs.clone", "factory.setup.new"].map((id) => ({ id, title: id, run }))),
+      registerActions(["vcs.clone", "factory.setup.new"].map((id) => ({ id, title: id, run: (c) => run(id, c.arg) }))),
       ...["factory", "repository.url"].map((id, order) =>
         registerProjectKind({ id, group: "", label: id, icon: "branch", order, component: Form }),
       ),
@@ -392,11 +388,15 @@ describe("Welcome › Projects", () => {
       expect(details.getByRole("heading", { name: "Clone Repository" })).toBeTruthy();
       // There is nothing to cancel on a page.
       expect(details.queryByRole("button", { name: "Cancel" })).toBeNull();
-      fireEvent.change(field, { target: { value: "A page that lists open orders" } });
-      expect(details.getByText("New Factory Project: A page that lists open orders")).toBeTruthy();
       fireEvent.keyDown(field, { key: "Enter" });
-      expect(went).toHaveBeenCalledExactlyOnceWith("A page that lists open orders");
-      expect(run).not.toHaveBeenCalled();
+      expect(went).toHaveBeenCalledExactlyOnceWith("https://example.test/orders/api.git");
+      fireEvent.change(field, { target: { value: "A page that lists open orders" } });
+      // Not built here: what to build is said in New Project.
+      expect(details.queryByText(/Own title|New Factory Project: /)).toBeNull();
+      expect(details.getByRole("heading", { name: "New Factory Project" })).toBeTruthy();
+      fireEvent.keyDown(field, { key: "Enter" });
+      expect(run).toHaveBeenCalledExactlyOnceWith("factory.setup.new", { idea: "A page that lists open orders" });
+      expect(went).toHaveBeenCalledOnce();
     } finally {
       act(() => disposers.forEach((off) => off()));
     }

@@ -14,7 +14,8 @@ async function closeProject(page: Page) {
 test("Welcome shows the highlighted project beside the list, and the list alone in a narrow window", async ({
   workbench: page,
 }) => {
-  await page.setViewportSize({ width: 900, height: 700 });
+  // The Welcome window's own size (`welcome_window.rs`).
+  await page.setViewportSize({ width: 800, height: 650 });
   await closeProject(page);
   const projects = page.getByRole("region", { name: "Projects", exact: true });
   const search = projects.getByRole("textbox", { name: FIELD });
@@ -25,6 +26,8 @@ test("Welcome shows the highlighted project beside the list, and the list alone 
   await expect(front.getByRole("button", { name: "Open", exact: true })).toBeInViewport({ ratio: 1 });
   for (const name of ["New Project", "Open…", "Clone Repository", "Remote Development", "More Actions"])
     await expect(projects.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
+  for (const region of [projects, front])
+    await expect.poll(() => region.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
 
   await search.press("ArrowDown");
   const second = list.getByRole("option").nth(1);

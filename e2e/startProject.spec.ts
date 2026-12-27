@@ -123,20 +123,30 @@ test("a project that is not trusted shows its question and takes no answer on We
   await expect(question.getByRole("button", { name: "Keep them" })).toHaveCount(0);
 });
 
-test("a sentence typed on Welcome is in the form beside it, and a template opens chosen", async ({
+test("New Project on Welcome opens on what to build, and a sentence typed there goes into it", async ({
   workbench: page,
 }) => {
   const { field, details } = await welcome(page, { projects: 0 });
-  await details.getByRole("button", { name: "Vite" }).click();
+  // With no project yet the list has the window to itself: New Project is the way to start one.
+  await expect(details).toHaveCount(0);
+  await page.getByRole("button", { name: "New Project", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "New Project" });
-  await expect(dialog.getByRole("option", { name: "Vite" })).toHaveAttribute("aria-selected", "true");
+  const kinds = dialog.getByRole("listbox", { name: "Generators" });
+  await expect(kinds.getByRole("option", { name: "Say what you want built" })).toHaveAttribute("aria-selected", "true");
+  await expect(dialog.getByRole("textbox", { name: "What do you want built?" })).toBeFocused();
+  // The templates Welcome used to show are in its list, once each.
+  await expect(kinds.getByRole("option", { name: "Vite" })).toHaveCount(1);
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(dialog).toBeHidden();
 
   await field.fill("A page that lists open orders");
-  await expect(details.locator("textarea")).toHaveValue("A page that lists open orders");
-  await expect(details.getByRole("textbox", { name: "Name:" })).toHaveValue("lists-open-page");
-  await expect(details.getByRole("button", { name: "Continue" })).toBeEnabled();
+  await expect(details.getByRole("heading", { name: "New Factory Project" })).toBeVisible();
+  await field.press("Enter");
+  await expect(kinds.getByRole("option", { name: "Say what you want built" })).toHaveAttribute("aria-selected", "true");
+  await expect(dialog.getByRole("textbox", { name: "What do you want built?" })).toHaveValue(
+    "A page that lists open orders",
+  );
+  await expect(dialog.getByRole("textbox", { name: "Name:" })).toHaveValue("lists-open-page");
 });
 
 test("the project dropdown filters while typing and hands an address to New Project", async ({ workbench: page }) => {
@@ -163,7 +173,7 @@ test("Clone, Remote Development and New Factory Project open New Project on thei
   for (const [action, kind] of [
     ["vcs.clone", "Repository URL"],
     ["remote.connect", "SSH"],
-    ["factory.setup.new", "Factory Project"],
+    ["factory.setup.new", "Say what you want built"],
   ]) {
     await page.evaluate(async (id) => {
       const path = "/src/platform/actions.ts";
