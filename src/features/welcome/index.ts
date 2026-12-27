@@ -15,6 +15,7 @@ import { projectsRunAnything } from "./runAnything";
 import { reopenLastProject, trackSession } from "./session";
 import { WelcomeTools } from "./WelcomeTools";
 import { WelcomeView } from "./WelcomeView";
+import { syncWelcomeWindowSize } from "./windowSize";
 
 export function activate(): () => void {
   const disposers = [
@@ -44,6 +45,6 @@ export function activate(): () => void {
       },
     ]),
   ];
-  void reopenLastProject();
+  disposers.push(syncWelcomeWindowSize(reopenLastProject()));
   return () => disposers.reverse().forEach((d) => d());
 }

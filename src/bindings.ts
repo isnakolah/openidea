@@ -5171,6 +5171,11 @@ export const commands = {
 	/**  Height of the web title bar in native logical pixels (CSS height × IDE zoom). */
 	windowSetTitlebarHeight: (height: number | null) => typedError<null, IdeError>(__TAURI_INVOKE("window_set_titlebar_height", { height })),
 	/**
+	 *  Whether this window shows the Welcome screen: it then takes the Welcome window's own, smaller
+	 *  size, and gets its project size back when it opens something (IDEA's Welcome frame).
+	 */
+	windowSetWelcome: (welcome: boolean) => typedError<null, IdeError>(__TAURI_INVOKE("window_set_welcome", { welcome })),
+	/**
 	 *  Starts the system's dictation in this window's focused text field (macOS Dictation, Windows
 	 *  voice typing). Unavailable on other systems.
 	 */

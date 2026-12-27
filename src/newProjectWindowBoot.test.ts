@@ -26,7 +26,7 @@ describe("bootNewProjectWindow", () => {
   it("offers what a project can start from, in the order of the list", () => {
     bootNewProjectWindow("main");
     expect(projectKindList(useProjectKinds.getState().kinds).map((k) => `${k.group}: ${k.label}`)).toEqual([
-      "Software Factory: Factory Project",
+      "Software Factory: Say what you want built",
       "Repository: Repository URL",
       "Repository: GitHub",
       "Repository: Subversion",

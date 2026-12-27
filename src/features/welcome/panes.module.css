@@ -1,4 +1,4 @@
-/* The right side of Welcome: the front page, what the field offers, and starting a project. */
+/* The right side of Welcome: the front page and what the field offers. */
 .head {
   flex: none;
   display: flex;
@@ -68,10 +68,6 @@
 .body > * {
   flex: none;
 }
-/* Where the form of a typed sentence has its heading. */
-.body.start {
-  padding: 24px 28px;
-}
 .grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -92,8 +88,7 @@
   gap: var(--space-2);
   min-height: 28px;
 }
-.sectionHead h3,
-.label {
+.sectionHead h3 {
   margin: 0;
   color: var(--fg-strong);
   font-size: var(--fs-ui);
@@ -131,8 +126,7 @@
   background: var(--bg-tree-hover);
 }
 .item:focus-visible,
-.link:focus-visible,
-.template:focus-visible {
+.link:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: -1px;
 }
@@ -354,85 +348,4 @@
   min-width: 0;
   color: var(--fg-muted);
   font-size: var(--fs-small);
-}
-
-.label {
-  display: block;
-  margin-bottom: var(--space-2);
-}
-.wish {
-  display: block;
-  box-sizing: border-box;
-  width: 100%;
-  height: 64px;
-  padding: var(--space-2);
-  border: 0;
-  border-radius: var(--radius-control);
-  background: var(--bg-field);
-  box-shadow: inset 0 0 0 1px var(--border-button);
-  color: var(--fg);
-  font: inherit;
-  resize: none;
-}
-.wish::placeholder {
-  color: var(--fg-muted);
-}
-.wish:focus {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -1px;
-}
-.wishBox {
-  position: relative;
-}
-/* In the corner of the text, so nothing below moves when it appears. */
-.wishBox > button {
-  position: absolute;
-  inset-block-end: var(--space-2);
-  inset-inline-end: var(--space-2);
-}
-.wishBox:has(> button) > .wish {
-  padding-inline-end: 116px;
-}
-.templates {
-  display: grid;
-  /* Twelve tiles: every row is full. */
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-2);
-  margin-bottom: var(--space-2);
-}
-@container welcome-pane (max-width: 600px) {
-  .templates {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-@container welcome-pane (max-width: 420px) {
-  .templates {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-.template {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  height: 40px;
-  padding: 0 var(--space-3);
-  border: 0;
-  border-radius: var(--radius-toolbar-button);
-  background: none;
-  box-shadow: inset 0 0 0 1px var(--border-button);
-  color: var(--fg);
-  font: inherit;
-  cursor: default;
-}
-.template:hover:not(:disabled) {
-  background: var(--bg-tree-hover);
-}
-.template > svg {
-  flex: none;
-}
-.bring {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
 }

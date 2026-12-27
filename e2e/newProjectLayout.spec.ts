@@ -132,11 +132,11 @@ test("New Project goes through its kinds by keyboard, keeps the name, and asks b
   );
   const dialog = page.getByRole("dialog", { name: "New Project" });
   const kinds = dialog.getByRole("listbox", { name: "Generators" });
-  await expect(kinds.getByRole("option", { name: "Factory Project" })).toHaveAttribute("aria-selected", "true");
+  await expect(kinds.getByRole("option", { name: "Say what you want built" })).toHaveAttribute("aria-selected", "true");
   await expect(dialog.locator("textarea:visible")).toHaveValue("A page that lists open orders");
   await dialog.getByRole("textbox", { name: "Name:" }).fill("orders-page");
 
-  await kinds.getByRole("option", { name: "Factory Project" }).focus();
+  await kinds.getByRole("option", { name: "Say what you want built" }).focus();
   await page.keyboard.press("ArrowDown");
   await expect(kinds.getByRole("option", { name: "Repository URL" })).toBeFocused();
   await expect(dialog.getByRole("textbox", { name: "Name:" })).toHaveValue("orders-page");

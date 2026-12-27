@@ -1,10 +1,13 @@
-/** What was typed is no project of the list: the form of what it would become, or what would be done with it. */
+/**
+ * What was typed is no project of the list: the clone form of an address, or what would be done with it. A
+ * sentence goes on in New Project, on "Say what you want built".
+ */
 import type { RefObject } from "react";
 import { Button, Icon, T } from "@/ui";
 import { useTx } from "@/platform/i18n";
 import { TEAM_BUILDS, type Offer, type OfferId } from "./field";
 import { executeAction } from "@/platform/actions";
-import { FACTORY_KIND, requestedKind, useProjectKinds } from "@/workbench/contributions";
+import { requestedKind, useProjectKinds } from "@/workbench/contributions";
 import { KindPane, type EmbeddedPane } from "@/workbench/newProject/holders";
 import { runOffer } from "./offer";
 import styles from "./panes.module.css";
@@ -22,11 +25,8 @@ const BUTTON: Record<OfferId, string> = {
   file: "Open",
 };
 
-/** What the form of New Project is filled with, for an offer that has one. */
-function wishOf({ id, arg }: Offer): string | null {
-  if (id === "clone" && typeof arg === "string") return arg;
-  return id === "factory" ? ((arg as { idea?: string } | undefined)?.idea ?? null) : null;
-}
+/** The address the clone form is filled with. */
+const addressOf = ({ id, arg }: Offer): string | null => (id === "clone" && typeof arg === "string" ? arg : null);
 const showKind = (kind: string) => void executeAction("file.newProject", { kind });
 
 /** `form` gets the form while one is shown: Enter in the field presses its button. `onDone`: it is done, or given up. */
@@ -41,9 +41,8 @@ export function OfferPane({
 }) {
   const tx = useTx();
   const kinds = useProjectKinds((s) => s.kinds);
-  const text = wishOf(offer);
-  const id =
-    text === null ? null : requestedKind({ text, ...(offer.id === "factory" && { kind: FACTORY_KIND }) }, kinds);
+  const text = addressOf(offer);
+  const id = text === null ? null : requestedKind({ text }, kinds);
   const kind = id === null ? undefined : kinds.get(id);
   if (kind && text !== null)
     return (

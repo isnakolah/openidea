@@ -1472,7 +1472,7 @@ pub fn target_window(app: &AppHandle) -> Option<WebviewWindow> {
     sorted_labels(windows.keys().map(String::as_str)).first().and_then(|l| windows.get(l)).cloned()
 }
 
-fn window_config(app: &AppHandle) -> IdeResult<WindowConfig> {
+pub(crate) fn window_config(app: &AppHandle) -> IdeResult<WindowConfig> {
     app.config()
         .app
         .windows
@@ -1816,13 +1816,26 @@ fn create_window_for(
     }
     // Cascade from the window the user is looking at; window-state overrides
     // this with the remembered geometry when it has one for the label.
-    if let Some(anchor) = target_window(app)
+    let anchor = target_window(app);
+    if let Some(anchor) = &anchor
         && let (Ok(pos), Ok(scale)) = (anchor.outer_position(), anchor.scale_factor())
     {
         let pos = pos.to_logical::<f64>(scale);
         config.x = Some(pos.x + CASCADE);
         config.y = Some(pos.y + CASCADE);
         config.center = false;
+    }
+    // Nothing to open: the window shows the Welcome screen, at the Welcome window's size.
+    #[cfg(not(target_os = "linux"))]
+    let welcome = launch == Launch::default();
+    #[cfg(not(target_os = "linux"))]
+    let standalone = tab_target.is_none() && !hidden_restore && !background;
+    #[cfg(not(target_os = "linux"))]
+    let placed = standalone && crate::welcome_window::places_new(app, &label, welcome);
+    // Placed before it shows (Windows shows a new window only once its page has loaded).
+    #[cfg(target_os = "macos")]
+    if placed {
+        config.visible = false;
     }
     app.state::<WindowsState>().set_launch(&label, launch);
     if tab_target.is_some() || hidden_restore {
@@ -1843,6 +1856,12 @@ fn create_window_for(
         let _ = app.run_on_main_thread(move || JOINING_GROUP.lock().retain(|l| *l != joined));
     }
     let window = window?;
+    #[cfg(not(target_os = "linux"))]
+    if placed {
+        crate::welcome_window::created(app, &window, welcome, anchor.as_ref());
+    } else if !standalone && !welcome {
+        crate::welcome_window::joins_group(app, window.label());
+    }
     if background {
         // Never shown on its own: without the frame it was made for, there is nowhere for it to be.
         let joined = match &tab_target {
@@ -3516,7 +3535,7 @@ pub(super) fn place_over_parent(window: &WebviewWindow, parent: &WebviewWindow) 
     Ok(())
 }
 
-fn fit_bounds(
+pub(crate) fn fit_bounds(
     parent: (f64, f64, f64, f64),
     size: (f64, f64),
     min_size: (f64, f64),

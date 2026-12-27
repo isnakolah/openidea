@@ -1,7 +1,7 @@
 import { create } from "zustand";
 
-/** What Welcome shows beside the list: the highlighted project, how to start one, or a page of its title bar. */
-export type WelcomePage = "projects" | "start" | "customize" | "plugins";
+/** What Welcome shows beside the list: the highlighted project, or a page of its title bar. */
+export type WelcomePage = "projects" | "customize" | "plugins";
 
 export const useWelcome = create<{ page: WelcomePage }>(() => ({ page: "projects" }));
 
