@@ -54,6 +54,7 @@ mod titlebar;
 mod tray;
 mod updates;
 mod web_server;
+mod welcome_window;
 #[cfg(target_os = "macos")]
 mod wheel_speed;
 #[cfg(any(windows, test))]
@@ -376,6 +377,8 @@ pub fn run() {
             }
             #[cfg(target_os = "linux")]
             linux_window_state::save_before_close(window.app_handle());
+            #[cfg(not(target_os = "linux"))]
+            welcome_window::close_requested(window);
             if let Some(w) = window.try_state::<WindowsState>() {
                 w.close_requested(window.label());
             }
@@ -411,6 +414,8 @@ pub fn run() {
                 state.plugins.forget_client(window.label());
             }
             window_zoom::forget(window.label());
+            #[cfg(not(target_os = "linux"))]
+            welcome_window::forget(window.label());
             if let Some(browser) = window.try_state::<browser::BrowserState>() {
                 browser::native::close_window(window.app_handle(), browser.remove_window(window.label()));
             }

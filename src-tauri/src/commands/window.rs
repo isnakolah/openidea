@@ -143,6 +143,16 @@ pub async fn window_new(app: AppHandle) -> IdeResult<String> {
     windows::create_window(&app, None).map(|w| w.label().to_owned())
 }
 
+/// Whether this window shows the Welcome screen: it then takes the Welcome window's own, smaller
+/// size, and gets its project size back when it opens something (IDEA's Welcome frame).
+#[desktop_command(trust = always)]
+#[tauri::command]
+#[specta::specta]
+pub async fn window_set_welcome(app: AppHandle, window: WebviewWindow, welcome: bool) -> IdeResult<()> {
+    crate::welcome_window::set(&app, &window, welcome);
+    Ok(())
+}
+
 /// Opens this window's Settings window on `page` (or focuses it and navigates);
 /// `new_projects` edits the global layer only ("Settings for New Projects").
 /// `background` (`#rrggbb`) paints a new window until its page has loaded.
@@ -1448,6 +1458,7 @@ ide_command::desktop_domain!(
     window_ready_to_close,
     window_request_attention,
     window_set_smooth_scrolling,
+    window_set_welcome,
     window_set_titlebar_height,
     window_start_dictation,
     window_take_launch,
