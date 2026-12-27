@@ -27,7 +27,7 @@ const WORDS: Readonly<Record<AzState, string>> = {
 };
 
 /** The state's word, translated. */
-export const stateWord = (state: AzState): string => tx(WORDS[state]);
+export const azStateWord = (state: AzState): string => tx(WORDS[state]);
 
 interface MarkProps extends Omit<StatusMarkProps, "kind" | "label"> {
   state: AzState;
@@ -39,7 +39,7 @@ interface MarkProps extends Omit<StatusMarkProps, "kind" | "label"> {
 export function Mark({ state, label, ...rest }: MarkProps) {
   // The word follows the language.
   useTx();
-  return <StatusMark kind={STATE_KINDS[state]} label={label ?? stateWord(state)} {...rest} />;
+  return <StatusMark kind={STATE_KINDS[state]} label={label ?? azStateWord(state)} {...rest} />;
 }
 
 /** Worst first: what the person has to see before anything else. */
@@ -64,7 +64,7 @@ export function healthState(health: AzHealth | null | undefined): AzState {
   if (health.requests === 0) return "healthy";
   const share = health.failed / health.requests;
   if (share >= FAILING_SHARE) return "failing";
-  if (share >= WATCH_SHARE || health.p95Ms >= SLOW_P95_MS) return "watch";
+  if (share >= WATCH_SHARE || (health.p95Ms ?? 0) >= SLOW_P95_MS) return "watch";
   return "healthy";
 }
 

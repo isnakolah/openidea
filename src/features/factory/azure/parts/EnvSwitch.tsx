@@ -7,7 +7,7 @@ import { useTx } from "@/platform/i18n";
 import type { AzEnvOverview } from "@/platform/ipc";
 import { tooltipAttrs } from "@/ui";
 import { envLabel } from "../store";
-import { appState, countsLine, envState, Mark, stateWord, type AzState } from "./Mark";
+import { appState, countsLine, envState, Mark, azStateWord, type AzState } from "./Mark";
 import styles from "./parts.module.css";
 
 /** `local`: the person's own machine, before the first environment. */
@@ -54,7 +54,7 @@ export function EnvSwitch({ envs, value, onChange, compact, className }: EnvSwit
   return (
     <div role="group" aria-label={tx("Environment")} className={clsx(styles.envSwitch, className)}>
       {envs.map((env, i) => {
-        const word = env.state ? stateWord(env.state) : null;
+        const word = env.state ? azStateWord(env.state) : null;
         const name = word
           ? env.summary
             ? tx`${env.label}: ${word}, ${env.summary}`

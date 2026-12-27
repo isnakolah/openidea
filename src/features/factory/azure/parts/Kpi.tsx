@@ -7,7 +7,7 @@ import clsx from "clsx";
 import { useState } from "react";
 import { useTx } from "@/platform/i18n";
 import { tooltipAttrs } from "@/ui";
-import { Mark, stateWord, type AzState } from "./Mark";
+import { Mark, azStateWord, type AzState } from "./Mark";
 import { Sparkline, type SparkTone } from "./Sparkline";
 import styles from "./parts.module.css";
 
@@ -34,7 +34,7 @@ const TONES: Partial<Record<AzState, SparkTone>> = { failing: "danger", watch: "
 export function Kpi({ label, value, state, detail, points, zero, pointText, opens, onOpen }: KpiProps) {
   const tx = useTx();
   const [hover, setHover] = useState<number | null>(null);
-  const word = state ? stateWord(state) : null;
+  const word = state ? azStateWord(state) : null;
   const name = [tx`${label}: ${value}`, word, detail].filter(Boolean).join(", ");
   const body = (
     <>
