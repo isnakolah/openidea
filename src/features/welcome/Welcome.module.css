@@ -13,6 +13,11 @@
   flex-direction: column;
   padding: var(--space-1) var(--space-2) 10px 10px;
 }
+.sideAlone {
+  flex: 1;
+  width: auto;
+  padding-right: 10px;
+}
 .search.search {
   flex: none;
   height: 36px;

@@ -1,4 +1,7 @@
-/** The welcome window: one field and the projects on the left, the highlighted project's front page on the right. */
+/**
+ * The welcome window: one field and the projects on the left, the highlighted project's front page on the right.
+ * New Project opens its own window, which is the one place to start a project.
+ */
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import clsx from "clsx";
 import { executeAction, useActions } from "@/platform/actions";
@@ -11,7 +14,7 @@ import { projectKey } from "@/platform/projectList";
 import { useRemoteProgress } from "@/platform/remote";
 import { stageLabel, useConnectDialog } from "@/features/remote-dev/model";
 import { Button, Icon, IconButton, isPopupOpen, Menu, ProgressBar, Spinner, T, type MenuItem } from "@/ui";
-import { useFactorySource, useSettingsPages } from "@/workbench/contributions";
+import { FACTORY_KIND, useFactorySource, useSettingsPages } from "@/workbench/contributions";
 import { ErrorBoundary, Slot } from "@/workbench/ErrorBoundary";
 import type { EmbeddedPane } from "@/workbench/newProject/holders";
 import { CustomizePage } from "./CustomizePage";
@@ -21,7 +24,6 @@ import { OfferPane } from "./OfferPane";
 import { ProjectField, ProjectRows } from "./ProjectRows";
 import { loadRecent, openRecent, useRecent } from "./recent";
 import { cancelReopen, useSession } from "./session";
-import { StartPane } from "./StartPane";
 import { useProjectList } from "./useProjectList";
 import styles from "./Welcome.module.css";
 import { PLUGINS_PAGE, showPage, useWelcome } from "./welcomeStore";
@@ -99,7 +101,7 @@ function Reopening({ location }: { location: string }) {
 }
 
 /** New Project and Open in words, Clone and Remote as icons, the rest under More. */
-function ListActions({ onNew }: { onNew: () => void }) {
+function ListActions() {
   const tx = useTx();
   const actions = useActions((s) => s.actions);
   const opening = useProject((s) => s.opening);
@@ -129,7 +131,13 @@ function ListActions({ onNew }: { onNew: () => void }) {
   return (
     <div className={styles.listActions} role="group" aria-label={tx("Project actions")}>
       {actions.has("file.newProject") && (
-        <Button icon="plus" className={styles.wide} disabled={opening} onClick={onNew}>
+        <Button
+          icon="plus"
+          className={styles.wide}
+          disabled={opening}
+          // Starts on "Say what you want built" where there is one, else on the templates.
+          onClick={() => void executeAction("file.newProject", { kind: FACTORY_KIND })}
+        >
           <span className={styles.cut}>
             <T>New Project</T>
           </span>
@@ -231,15 +239,16 @@ function Projects({ dropping }: { dropping: boolean }) {
     last.current = page;
   }, [page]);
 
-  const alone = narrow && (page === "projects" || page === "start");
-  const newProject = () => {
-    if (narrow) void executeAction("file.newProject");
-    else showPage(page === "start" ? "projects" : "start");
-  };
+  // Narrow, or with nothing to show beside it yet: the list has the window to itself.
+  const alone = page === "projects" && (narrow || (none && !query));
   return (
     <div className={styles.welcome}>
       {!(narrow && !alone) && (
-        <section aria-label={tx("Projects")} className={styles.side} aria-busy={opening || undefined}>
+        <section
+          aria-label={tx("Projects")}
+          className={clsx(styles.side, alone && styles.sideAlone)}
+          aria-busy={opening || undefined}
+        >
           <ProjectField ref={field} list={list} autoFocus={!isPopupOpen()} className={styles.search} />
           {loaded && (
             <ProjectRows
@@ -254,7 +263,7 @@ function Projects({ dropping }: { dropping: boolean }) {
               }
             />
           )}
-          <ListActions onNew={newProject} />
+          <ListActions />
         </section>
       )}
       {!alone && (
@@ -271,15 +280,11 @@ function Projects({ dropping }: { dropping: boolean }) {
                 </ErrorBoundary>
               </div>
             </Page>
-          ) : page === "start" && !query ? (
-            <StartPane first={none} />
           ) : current?.kind === "project" ? (
             <FrontPage key={current.key} entry={current} />
           ) : current?.kind === "offer" ? (
             <OfferPane offer={current.offer} form={form} onDone={() => list.setQuery("")} />
-          ) : (
-            none && !query && <StartPane first />
-          )}
+          ) : null}
         </section>
       )}
       {dropping && (
