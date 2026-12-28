@@ -1,5 +1,5 @@
 /** What each step of a design shows, in the Design view of the Work tab. */
-import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import clsx from "clsx";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
@@ -24,7 +24,7 @@ import { DifferenceList, Differences } from "./Differences";
 import { MakeTask } from "./MakeTask";
 import { spotOf } from "./model";
 import { DocumentPicture, FramePicture, KeptPicture } from "./Picture";
-import { approveTip, standingOf, whyNot } from "./standing";
+import { approvingNow, blockedBy, sayBlocked, standingOf } from "./standing";
 import { change, newCommentDraft, sayWhyOff, showState, useDesign } from "./state";
 import { StateSwitch } from "./StateSwitch";
 import { StateWord, ThreadActions, ThreadMessages } from "./Thread";
@@ -497,10 +497,11 @@ export function ChosenStage({
 }) {
   const tx = useTx();
   const [making, setMaking] = useState(false);
+  const wanted = useMemo(() => ({ groups: [], pages: [page.id] }), [page.id]);
   const make = useRef<HTMLButtonElement>(null);
-  // Approve is off while several are being approved.
-  useDesign((s) => s.approving);
-  const why = whyNot(book, page);
+  // Approve is off while something is being approved.
+  const why = useDesign((s) => s.approving) ? approvingNow() : undefined;
+  const blocked = blockedBy(book, page);
   const [placing, setPlacing] = useState(false);
   const [at, setAt] = useState<Point | null>(null);
   const spot = useRef<HTMLButtonElement>(null);
@@ -608,15 +609,19 @@ export function ChosenStage({
                 aria-haspopup="dialog"
                 aria-expanded={making}
                 aria-disabled={why !== undefined || undefined}
-                aria-description={why ?? approveTip()}
+                aria-description={why}
                 icon="check"
-                onClick={() => (why === undefined ? setMaking((open) => !open) : sayWhyOff(why))}
-                {...tooltipAttrs(why ?? approveTip(), undefined, true)}
+                onClick={() => {
+                  if (why !== undefined) sayWhyOff(why);
+                  else if (blocked) sayBlocked(page, blocked);
+                  else setMaking((open) => !open);
+                }}
+                {...tooltipAttrs(why, undefined, true)}
               >
                 Approve
               </Button>
             )}
-            {making && <MakeTask page={page} anchor={make} onClose={() => setMaking(false)} />}
+            {making && <MakeTask book={book} wanted={wanted} anchor={make} onClose={() => setMaking(false)} />}
             <Button
               ref={add}
               icon="toolwindow-comments"

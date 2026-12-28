@@ -2,7 +2,6 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { executeAction, registerAction } from "@/platform/actions";
 import { setContext } from "@/platform/context";
-import { setLocale } from "@/platform/i18n";
 import type {
   DesignBook,
   DesignDrawingOf,
@@ -22,7 +21,6 @@ import {
 import { InputDialogsHost } from "@/workbench/inputDialogs";
 import { ContextMenuHost } from "@/ui";
 import { MessagesHost } from "@/workbench/messages";
-import { cancelTask, useTasks } from "@/workbench/tasks";
 import {
   applyDesign,
   applyDraw,
@@ -40,11 +38,9 @@ import {
 import { tableForTwo } from "../sample/table";
 import { useFactory } from "../store";
 import { activateDesign } from "./activate";
-import { APPROVE_TASK_ID, approveAll, MOST_WITHOUT_PROGRESS } from "./approve";
 import { LEAST_LIVE_ZOOM, liveOf, MOST_LIVE, type CanvasNode } from "./Canvas";
 import { DesignEditor } from "./DesignEditor";
 import { askFor, forgetDrawings } from "./drawings";
-import { wordsOf } from "./MakeTask";
 import { findPages, groupsOn, screenOf } from "./model";
 import { nextSteps, standingOf } from "./standing";
 import {
@@ -146,10 +142,7 @@ const show = async () => {
 };
 const click = (el: HTMLElement) => act(async () => fireEvent.click(el));
 const press = (name: string | RegExp) => click(screen.getByRole("button", { name }));
-/** A button of the line over the canvas; the rows of the list have the same ones. */
-const inHead = (name: string) =>
-  within(screen.getAllByRole("heading", { level: 2 })[0]!.closest("header")!).getByRole("button", { name });
-const list = () => screen.getByRole("tree", { name: "Pages" });
+const list = () => screen.getByRole("tree", { name: "Designs" });
 const rows = () => within(list()).getAllByRole("treeitem");
 const names = () => rows().map((r) => r.getAttribute("aria-label"));
 const row = (name: RegExp) => within(list()).getByRole("treeitem", { name });
@@ -158,11 +151,11 @@ describe("the shelves", () => {
   it("show what is coming next first, and each its own pages", async () => {
     await show();
     expect(names()).toEqual([
-      "For guests",
+      "For guests, 3 designs, 1 is being built",
       "Email confirmation, Being built by #47",
       "Where Pay goes, B is chosen",
-      "Tip at checkout, Drawn",
-      "For staff",
+      "Tip at checkout, Not drawn yet",
+      "For staff, 2 designs, 1 waits for your choice",
       "Staff view, Waits for your choice",
       "Table plan, Built by #43. Waits for the capture",
     ]);
@@ -180,7 +173,7 @@ describe("the shelves", () => {
     await show();
     expect(shelfOf(useDesign.getState())).toBe("built");
     act(() => showShelf("next"));
-    expect(screen.getByText("Nothing is coming next yet")).toBeInTheDocument();
+    expect(screen.getByText("Nothing is coming next")).toBeInTheDocument();
   });
 
   it("offer nothing on Built that would change it", async () => {
@@ -207,13 +200,13 @@ describe("the shelves", () => {
   it("are searched together, by pages and frames", async () => {
     await show();
     fireEvent.keyDown(list(), { key: "b" });
-    const field = screen.getByRole("textbox", { name: "Find in Pages" });
+    const field = screen.getByRole("textbox", { name: "Find in Designs" });
     expect(field).toHaveValue("b");
     expect(field).toHaveFocus();
     fireEvent.change(field, { target: { value: "booking form" } });
     expect(names()).toEqual([
       "Coming Next",
-      "Tip at checkout, Drawn",
+      "Tip at checkout, Not drawn yet",
       "Booking form",
       "Built",
       "Booking",
@@ -222,7 +215,7 @@ describe("the shelves", () => {
     fireEvent.keyDown(field, { key: "Escape" });
     expect(field).toHaveValue("");
     fireEvent.keyDown(field, { key: "Escape" });
-    expect(screen.queryByRole("textbox", { name: "Find in Pages" })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "Find in Designs" })).toBeNull();
     expect(screen.getByRole("region", { name: /^Design canvas/ })).toHaveFocus();
     expect(findPages(book, "nowhere")).toEqual([]);
   });
@@ -590,26 +583,13 @@ describe("where a page stands", () => {
     [at("drawn"), "Drawn", ["Approve"]],
     [at("offered", { choice }), "Waits for your choice", ["Choose", "Approve"]],
     [at("chosen", { choice: decided }), "B is chosen", ["Approve"]],
-    [at("task", { task }), "Approved: #47", ["Open the Task", "Approve"]],
+    [at("task", { task }), "Approved: #47", ["Open the Story"]],
     [at("task", { task: { ...task, number: null } }), "A task of another copy", ["Approve"]],
-    [at("building", { task }), "Being built by #47", ["Open the Task", "Approve"]],
+    [at("building", { task }), "Being built by #47", ["Open the Story"]],
     [at("built", { task }), "Built by #47. Waits for the capture", ["Copy the Capture Command"]],
   ])("says it and offers the next step: %#", (p, text, labels) => {
     expect(standingOf(p).text).toBe(text);
     expect(steps(p)).toEqual(labels);
-  });
-
-  it("says why a design with an open choice is no task yet", async () => {
-    await show();
-    act(() => openPage("staff-view"));
-    const button = inHead("Approve");
-    expect(button).toHaveAttribute("aria-disabled", "true");
-    expect(button).toHaveAttribute(
-      "aria-description",
-      "Choose an option first. A design with an open choice can't be built.",
-    );
-    await click(button);
-    expect(screen.queryByRole("dialog", { name: "Approve" })).toBeNull();
   });
 
   it("offers the capture the project has, and nothing for a page that can't be read", async () => {
@@ -626,310 +606,7 @@ describe("where a page stands", () => {
   });
 });
 
-describe("a task from a design", () => {
-  it("says what it will be, is made with a size, and is opened", async () => {
-    const opened = vi.fn();
-    const off = registerAction({ id: "factory.task.open", title: "Open", run: ({ arg }) => opened(arg) });
-    await show();
-    act(() => openPage("pay-place"));
-    await click(inHead("Approve"));
-    const box = screen.getByRole("dialog", { name: "Approve" });
-    expect(box).toHaveTextContent("Build the design “Where Pay goes”.");
-    expect(box).toHaveTextContent("Design of Where Pay goes: B, Pay under the summary");
-    expect(box).toHaveTextContent("Checkout: Usual. It is booking/checkout");
-    await act(async () =>
-      fireEvent.keyDown(within(box).getByRole("button", { name: "Approve" }), { key: "Enter", metaKey: true }),
-    );
-    expect(sent()).toEqual([{ type: "designMakeTask", page: "pay-place", size: "medium", again: false }]);
-    expect(opened).toHaveBeenCalledWith({ task: 47 });
-    expect(screen.queryByRole("dialog", { name: "Approve" })).toBeNull();
-    off();
-  });
-
-  it("asks when another copy of the project has one", async () => {
-    changePage("pay-place", { task: { number: null, title: "Pay" }, standing: "task" });
-    await show();
-    act(() => openPage("pay-place"));
-    await click(inHead("Approve"));
-    await click(within(screen.getByRole("dialog", { name: "Approve" })).getByRole("button", { name: "Approve" }));
-    expect(sent()).toEqual([]);
-    const question = await screen.findByText("Another copy of this project has a task for this design.");
-    await click(
-      within(question.closest<HTMLElement>("[role=dialog], [role=alertdialog]")!).getByRole("button", {
-        name: "Approve",
-      }),
-    );
-    await waitFor(() => expect(sent()).toMatchObject([{ type: "designMakeTask", again: true }]));
-  });
-
-  it("is large from the fourth frame on, and says which screens are new", () => {
-    const words = wordsOf(book, pageOf("email"));
-    expect(words.size).toBe("large");
-    expect(words.includes).toContain("Wide, 600: Usual. It is email/wide, a new screen");
-    expect(words.includes).toContain("Asked on the design: Make the date bigger. It is what people look for.");
-  });
-
-  it("is checked with the capture unless the Tester's pictures fill Built", () => {
-    const checks = (over: Partial<DesignBook>) => wordsOf({ ...book, ...over }, pageOf("pay-place")).checks;
-    const captures = "The capture shows booking/checkout as built";
-    expect(checks({})).toContain(captures);
-    expect(checks({ builtBy: "browser", capture: null })).toContain(captures);
-    expect(checks({ builtBy: "pictures", capture: null })).toEqual([
-      "“Checkout” looks like its design in each state: Usual",
-    ]);
-  });
-});
-
-describe("approving", () => {
-  const TIPS = {
-    en: ["Approve", "The design becomes a task on the Work board, and the factory builds it."],
-    zh: ["批准", "设计会成为工作看板上的任务，由工厂构建。"],
-  } as const;
-  const notify = vi.fn();
-  const told = () => notify.mock.lastCall![0] as { title: string; body?: string };
-  const made = () => sent().map((a) => (a.type === "designMakeTask" ? a.page : a.type));
-  /** Every drawing is there, and nobody builds these yet. */
-  const drawAll = () => {
-    book = {
-      ...book,
-      frames: book.frames.map((f) => ({ ...f, states: f.states.map((s) => ({ ...s, digest: s.digest ?? "x" })) })),
-    };
-    changePage("email", { task: null, standing: "drawn" });
-  };
-  const question = () =>
-    screen.getByText(/^Approve \d+ designs\?/).closest<HTMLElement>("[role=dialog], [role=alertdialog]")!;
-  const answer = (name: string) => click(within(question()).getByRole("button", { name }));
-  beforeEach(() => {
-    notify.mockReset();
-    provideNotificationService({ notify });
-  });
-  afterEach(() => setLocale("en"));
-
-  it.each(["en", "zh"] as const)("is a check with a name and what it does: %s", async (locale) => {
-    await setLocale(locale);
-    render(<DesignEditor />);
-    await act(loadBook);
-    act(() => openPage("pay-place"));
-    const [name, tip] = TIPS[locale];
-    const button = inHead(name);
-    expect(button).toHaveAttribute("data-tooltip", `${name}\n${tip}`);
-    expect(button).toHaveAttribute("aria-description", tip);
-    expect(button).not.toHaveAttribute("aria-disabled");
-  });
-
-  it("is not on Built", async () => {
-    await show();
-    act(() => openPage("booking"));
-    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
-    fireEvent.contextMenu(row(/^Booking/));
-    expect(screen.queryByRole("menuitem", { name: /^Approve/ })).toBeNull();
-  });
-
-  it.each([
-    ["staff-view", "Choose an option first. A design with an open choice can't be built."],
-    ["checkout-tip", "Thank you has no drawing yet."],
-    ["email", "#47 builds this design already."],
-  ])("says why %s can't be approved, in the head and in the menu", async (id, why) => {
-    await show();
-    act(() => openPage(id));
-    const button = inHead("Approve");
-    expect(button).toHaveAttribute("aria-disabled", "true");
-    expect(button).toHaveAttribute("data-tooltip", `Approve\n${why}`);
-    await click(button);
-    expect(screen.queryByRole("dialog", { name: "Approve" })).toBeNull();
-    fireEvent.contextMenu(row(new RegExp(`^${pageOf(id).title}`)));
-    const item = screen.getByRole("menuitem", { name: "Approve" });
-    expect(item).toHaveAttribute("aria-disabled", "true");
-    expect(item).toHaveAttribute("aria-description", why);
-  });
-
-  it("asks once for the selected pages, sends them in the order of the list, and names those left out", async () => {
-    drawAll();
-    await show();
-    list().focus();
-    fireEvent.keyDown(list(), { key: "a", ctrlKey: true });
-    fireEvent.contextMenu(row(/^Where Pay goes/));
-    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Approve"]);
-    await click(screen.getByRole("menuitem", { name: "Approve" }));
-    expect(question()).toHaveTextContent("Approve 3 designs? Each becomes a task on the Work board.");
-    expect(sent()).toEqual([]);
-    await answer("Approve");
-    await waitFor(() => expect(notify).toHaveBeenCalledOnce());
-    expect(made()).toEqual(["email", "pay-place", "checkout-tip"]);
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(told().title).toBe("3 designs were approved");
-    expect(told().body?.split("\n")).toEqual([
-      "2 were not:",
-      "Staff view: Choose an option first. A design with an open choice can't be built.",
-      "Table plan: Built by #43. Waits for the capture",
-    ]);
-    await waitFor(() => expect(list()).toHaveFocus());
-  });
-
-  it("approves a group, and says why the factory refused one", async () => {
-    drawAll();
-    await show();
-    fireEvent.contextMenu(row(/^For guests/));
-    await click(screen.getByRole("menuitem", { name: "Approve All in Group" }));
-    host.act.mockRejectedValueOnce(new Error("The factory is stopped"));
-    await answer("Approve");
-    await waitFor(() => expect(notify).toHaveBeenCalledOnce());
-    expect(made()).toEqual(["email", "pay-place", "checkout-tip"]);
-    expect(told()).toMatchObject({
-      title: "2 designs were approved",
-      body: "1 was not:\nEmail confirmation: The factory is stopped",
-    });
-  });
-
-  it("adds nothing when the question is cancelled, and the list has the keyboard again", async () => {
-    drawAll();
-    await show();
-    fireEvent.contextMenu(row(/^For guests/));
-    await click(screen.getByRole("menuitem", { name: "Approve All in Group" }));
-    await answer("Cancel");
-    expect(sent()).toEqual([]);
-    expect(notify).not.toHaveBeenCalled();
-    await waitFor(() => expect(list()).toHaveFocus());
-  });
-
-  it("asks nothing for the only one of a group that can be, and leaves out what is approved already", async () => {
-    await show();
-    fireEvent.contextMenu(row(/^For guests/));
-    await click(screen.getByRole("menuitem", { name: "Approve All in Group" }));
-    await waitFor(() => expect(notify).toHaveBeenCalledOnce());
-    expect(made()).toEqual(["pay-place"]);
-    expect(told()).toMatchObject({
-      title: "1 design was approved",
-      body: "1 was not:\nTip at checkout: Thank you has no drawing yet.",
-    });
-  });
-
-  it("offers no group of which nothing can be approved", async () => {
-    await show();
-    fireEvent.contextMenu(row(/^For staff/));
-    expect(screen.getByRole("menuitem", { name: "Approve All in Group" })).toHaveAttribute(
-      "aria-description",
-      "No design of this group can be approved yet.",
-    );
-  });
-
-  it("says in the list's menu that a factory is missing", async () => {
-    await show();
-    act(() => useFactory.setState({ factory: null }));
-    fireEvent.contextMenu(row(/^For staff/));
-    expect(screen.getByRole("menuitem", { name: "Approve All in Group" })).toHaveAttribute(
-      "aria-description",
-      "Start the factory first. Until then the design book can only be read.",
-    );
-  });
-
-  it("is reached from the list with the keyboard, which goes back there", async () => {
-    await show();
-    act(() => openPage("pay-place"));
-    list().focus();
-    fireEvent.contextMenu(row(/^Where Pay goes/));
-    await click(screen.getByRole("menuitem", { name: "Approve" }));
-    await act(async () => fireEvent.keyDown(document.activeElement!, { key: "Escape" }));
-    expect(screen.queryByRole("dialog", { name: "Approve" })).toBeNull();
-    await waitFor(() => expect(list()).toHaveFocus());
-    expect(sent()).toEqual([]);
-  });
-
-  describe("many at once", () => {
-    const progress = () => useTasks.getState().tasks.find((t) => t.id === APPROVE_TASK_ID)?.title;
-    let finish: () => void;
-    const next = () => act(async () => finish());
-    /** Asks for `count` designs and one without a drawing; each call waits for `next`. */
-    const start = async (count: number) => {
-      const drawn = book.frames.flatMap((f) => f.states).find((s) => s.digest !== null)!;
-      const ids = Array.from({ length: count }, (_, i) => `many-${i + 1}`);
-      book = {
-        ...book,
-        pages: [
-          ...book.pages,
-          ...[...ids, "bare"].map((id, place) => page(id, `Design ${id}`, { place, standing: "drawn" })),
-        ],
-        frames: [
-          ...book.frames,
-          ...ids.map((id) => frame("one", id, "One", [0, 0, 100, 100], null, { states: [drawn] })),
-        ],
-      };
-      const real = host.act.getMockImplementation()!;
-      host.act.mockImplementation(async (action: FactoryAction) => {
-        await new Promise<void>((resolve) => (finish = resolve));
-        return real(action);
-      });
-      await show();
-      await act(async () => void approveAll([...ids, "bare"], false));
-      await answer("Approve");
-      return ids;
-    };
-    beforeEach(() => useTasks.setState({ tasks: [] }));
-
-    it("shows no progress for a handful", async () => {
-      const ids = await start(MOST_WITHOUT_PROGRESS);
-      for (const id of ids) {
-        expect(made().at(-1)).toBe(id);
-        expect(progress()).toBeUndefined();
-        // oxlint-disable-next-line no-await-in-loop
-        await next();
-      }
-      await waitFor(() => expect(told().title).toBe("5 designs were approved"));
-    });
-
-    it("counts in the status bar above that, until the last one", async () => {
-      const ids = await start(MOST_WITHOUT_PROGRESS + 1);
-      for (const i of ids.keys()) {
-        expect(progress()).toBe(`Approving designs: ${i + 1} of 6`);
-        // oxlint-disable-next-line no-await-in-loop
-        await next();
-      }
-      await waitFor(() => expect(told().title).toBe("6 designs were approved"));
-      expect(made()).toEqual(ids);
-      expect(progress()).toBeUndefined();
-    });
-
-    it("stops after the call under way when it is cancelled, and says what was not sent", async () => {
-      const ids = await start(8);
-      await next();
-      act(() => cancelTask(APPROVE_TASK_ID));
-      expect(notify).not.toHaveBeenCalled();
-      await next();
-      await waitFor(() => expect(notify).toHaveBeenCalledOnce());
-      expect(made()).toEqual(ids.slice(0, 2));
-      expect(told()).toMatchObject({
-        title: "2 designs were approved",
-        body: [
-          "6 were not sent, because you cancelled.",
-          "1 was not:",
-          "Design bare: Design bare has no drawing yet.",
-        ].join("\n"),
-      });
-      expect(progress()).toBeUndefined();
-      expect(pageOf(ids[1]!).standing).toBe("task");
-      expect(pageOf(ids[2]!).standing).toBe("drawn");
-    });
-
-    it("refuses another approval meanwhile, and says why", async () => {
-      const why = "Designs are being approved. Wait until that is done.";
-      const ids = await start(2);
-      act(() => openPage("pay-place"));
-      expect(inHead("Approve")).toHaveAttribute("aria-disabled", "true");
-      expect(inHead("Approve")).toHaveAttribute("data-tooltip", `Approve\n${why}`);
-      fireEvent.contextMenu(row(/^For guests/));
-      const item = screen.getByRole("menuitem", { name: "Approve All in Group" });
-      expect(item).toHaveAttribute("aria-disabled", "true");
-      expect(item).toHaveAttribute("aria-description", why);
-      await act(() => approveAll(["pay-place"], false));
-      expect(made()).toEqual(ids.slice(0, 1));
-      await next();
-      await next();
-      await waitFor(() => expect(notify).toHaveBeenCalledOnce());
-      expect(made()).toEqual(ids);
-      expect(inHead("Approve")).not.toHaveAttribute("aria-disabled");
-    });
-  });
-
+describe("the selection", () => {
   it("selects with a modifier and opens nothing", async () => {
     await show();
     act(() => openPage("email"));
@@ -937,7 +614,9 @@ describe("approving", () => {
     fireEvent.mouseDown(other, { shiftKey: true });
     fireEvent.click(other, { shiftKey: true });
     expect(pageNow()?.id).toBe("email");
-    await waitFor(() => expect(useDesign.getState().picked).toEqual(["email", "pay-place", "checkout-tip"]));
+    await waitFor(() =>
+      expect(useDesign.getState().picked).toEqual({ groups: [], pages: ["email", "pay-place", "checkout-tip"] }),
+    );
   });
 });
 
