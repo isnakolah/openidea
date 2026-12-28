@@ -1,5 +1,5 @@
 /** The Book view: every design the project has, with its versions, its parts and where it is used. */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import clsx from "clsx";
 import { t, useTx } from "@/platform/i18n";
 import type { DesignBook, DesignEntry, DesignFrame, DesignKind, DesignVersion } from "@/platform/ipc";
@@ -28,7 +28,7 @@ import {
 } from "./model";
 import { EntryPicture, fontOf, FrameTop, KeptPicture, useEntryValue } from "./Picture";
 import { change, openEntry, openFrame, openOnCanvas, openPage, useDesign, writeAt } from "./state";
-import { EntryState, Nothing, PlaceLink, TokenGroups, TokenPicture } from "./Tokens";
+import { EntryState, LeftOut, Nothing, PlaceLink, TokenGroups, TokenPicture } from "./Tokens";
 import styles from "./Book.module.css";
 
 /** "375 px · 2 comments". */
@@ -256,10 +256,14 @@ export function BookView({ book, query }: { book: DesignBook; query: string }) {
         {(found || kind === "screen") && <BuiltScreens book={book} width={width} only={screens} />}
         {(kind === "screen" && onBuilt.size > 0 && !found ? kinds.filter((g) => g.entries.length) : kinds).map((g) =>
           g.entries.length > 0 && (g.kind === "type" || g.kind === "spacing") ? (
-            <TokenGroups key={g.kind} book={book} kind={g.kind} entries={g.entries} />
+            <Fragment key={g.kind}>
+              {!found && <LeftOut book={book} kind={g.kind} />}
+              <TokenGroups book={book} kind={g.kind} entries={g.entries} />
+            </Fragment>
           ) : (
             <section key={g.kind} aria-label={tx(kindOf(g.kind).title)}>
               <h3>{tx(kindOf(g.kind).title)}</h3>
+              {!found && <LeftOut book={book} kind={g.kind} />}
               {g.entries.length ? (
                 <div className={styles.grid}>
                   {(g.kind === "colour" ? inFileOrder(g.entries, book.tokenLines) : g.entries).map((e) => (

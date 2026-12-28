@@ -25565,5 +25565,7 @@
   "This project has no colour tokens.": "此项目没有颜色变量。",
   "This project has no typography tokens.": "此项目没有排版变量。",
   "This project has no spacing tokens.": "此项目没有间距变量。",
-  "Open {path}": "打开 {path}"
+  "Open {path}": "打开 {path}",
+  "{shown} of {total}, the ones the code uses most.": "显示 {shown} 个，共 {total} 个，为代码中最常用的。",
+  "{count} left out by the privacy scan.": "隐私扫描排除了 {count} 个。"
 }

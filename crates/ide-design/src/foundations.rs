@@ -473,7 +473,7 @@ fn find(root: &Path, cancel: &CancellationToken) -> IdeResult<Vec<Found>> {
 
 /// Reads the tokens of the project in `code` into the book of `root`, which is the same folder except when
 /// a copy of the book is compared. Only the files of the colours, type and spacing are written, and
-/// `book.json` when it does not say yet that they were read.
+/// `book.json` when what it says of the reading is not so any more.
 pub fn fill(root: &Path, code: &Path, cancel: &CancellationToken) -> IdeResult<DesignFoundations> {
     let read =
         files::read(root)?.ok_or_else(|| IdeError::not_found(format!("There is no design book here ({FOLDER})")))?;
@@ -492,6 +492,10 @@ pub fn fill(root: &Path, code: &Path, cancel: &CancellationToken) -> IdeResult<D
         .map(|(line, _)| line as usize - 1)
         .collect();
     out.withheld = stopped.len() as u32;
+    let mut short = MOST.map(|(kind, _)| {
+        let withheld = stopped.iter().filter(|at| found[**at].token.kind == kind).count() as u32;
+        DesignFoundationsLeft { kind, left: 0, withheld }
+    });
     let mut at = 0..;
     found.retain(|_| at.next().is_none_or(|at| !stopped.contains(&at)));
 
@@ -504,7 +508,7 @@ pub fn fill(root: &Path, code: &Path, cancel: &CancellationToken) -> IdeResult<D
     });
 
     let mut chosen: Vec<Found> = Vec::new();
-    for (kind, most) in MOST {
+    for ((kind, most), short) in MOST.into_iter().zip(&mut short) {
         let (mut of_kind, rest): (Vec<Found>, Vec<Found>) = found.into_iter().partition(|f| f.token.kind == kind);
         found = rest;
         // One in the book gives way only to one used half as often again: the list must not change with
@@ -513,7 +517,8 @@ pub fn fill(root: &Path, code: &Path, cancel: &CancellationToken) -> IdeResult<D
             book.entries.iter().any(|e| is_ours(e) && e.state != DesignState::Retired && is_of(e, &f.token))
         };
         of_kind.sort_by_cached_key(|f| Reverse(f.uses * if there(f) { 3 } else { 2 }));
-        out.left += of_kind.len().saturating_sub(most) as u32;
+        short.left = of_kind.len().saturating_sub(most) as u32;
+        out.left += short.left;
         of_kind.truncate(most);
         chosen.extend(of_kind);
     }
@@ -565,6 +570,7 @@ pub fn fill(root: &Path, code: &Path, cancel: &CancellationToken) -> IdeResult<D
     });
 
     book.foundations_read = true;
+    book.foundations_left = short.into_iter().filter(|s| s.left + s.withheld > 0).collect();
     let mut last = files::book_files(&book)?.0;
     let entries =
         ENTRIES.iter().filter(|(_, kind)| is_foundation(*kind)).map(|(stem, _)| format!("entries/{stem}.json"));

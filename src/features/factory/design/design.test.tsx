@@ -497,6 +497,17 @@ describe("the project's own tokens", () => {
     expect(screen.getByRole("region", { name: "Families" })).toBeTruthy();
   });
 
+  it("says how many the project has over those shown, and nothing when these are all", async () => {
+    book = { ...withTokens(), foundationsLeft: [{ kind: "type", left: 30, withheld: 2 }] };
+    useDesign.setState({ view: "book", kind: "type" });
+    await show();
+    expect(screen.getByText("7 of 37, the ones the code uses most.")).toBeTruthy();
+    expect(screen.getByText("2 left out by the privacy scan.")).toBeTruthy();
+    act(() => useDesign.setState({ kind: "spacing" }));
+    expect(screen.getByRole("region", { name: "Corners" })).toBeTruthy();
+    expect(screen.queryByText(/the ones the code uses most/)).toBeNull();
+  });
+
   it("says that a project has none once it was read", async () => {
     book = { ...book, foundationsRead: true, entries: book.entries.filter((e) => e.kind !== "spacing") };
     useDesign.setState({ view: "book", kind: "spacing" });
