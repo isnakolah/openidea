@@ -1,0 +1,41 @@
+{
+  "title": "A feature of 48 designs",
+  "group": "design-view",
+  "place": 40,
+  "ownStyles": true,
+  "frames": [
+    {
+      "id": "big-canvas",
+      "title": "On the canvas",
+      "caption": "All 48 in one look, as they lie to each other; comments and zoom are the ones he has. Costs: names only under the pointer and in the list.",
+      "x": 0,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "option": "A",
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "big-wall",
+      "title": "As a wall of cards",
+      "caption": "Every name can be read. Costs: about 10 at a time, all sizes look alike, no comments in place, and a second way to look at the same designs.",
+      "x": 0,
+      "y": 948,
+      "width": 1400,
+      "height": 828,
+      "option": "B",
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ],
+  "choice": {
+    "question": "How are 48 designs seen at a go?",
+    "options": [
+      { "letter": "A", "title": "On the canvas", "tradeoff": "All 48 in one look, with comments and zoom. Names only under the pointer and in the list." },
+      { "letter": "B", "title": "As a wall of cards", "tradeoff": "Every name can be read. About 10 at a time, and a second way to look at the same designs." }
+    ]
+  }
+}
