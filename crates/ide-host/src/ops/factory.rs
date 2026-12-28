@@ -19,11 +19,11 @@ use ide_command::command;
 use ide_core::{IdeError, IdeResult, IpcPath, RequestId};
 use ide_coverage::CoverageSuite;
 use ide_factory::{
-    Actor, CleanupReceipt, ConnectionEvidence, DesignScheme, DesignScreen, DesignVersion, Factory, FactoryAction,
-    FactoryHost, FactoryKind, FactoryPaths, FactoryReceipt, FactoryRequest, FactorySnapshot, FirstCommitFile, Health,
-    HostKind, MemoryHit, MemoryQuery, Network, OwnCommitDone, OwnCommitPlan, Proof, RepositoryId, RepositorySource,
-    Retro, Setup, SetupCommand, SetupEdit, SetupLook, SetupStart, Skill, Standup, StandupRange, StartUndo, State,
-    TaskCommentsRead, TaskDetail, TriedCommand, secrets,
+    Actor, CleanupReceipt, ConnectionEvidence, DesignApproveRequest, DesignApproved, DesignScheme, DesignScreen,
+    DesignTakenBack, DesignVersion, Factory, FactoryAction, FactoryHost, FactoryKind, FactoryPaths, FactoryReceipt,
+    FactoryRequest, FactorySnapshot, FirstCommitFile, Health, HostKind, MemoryHit, MemoryQuery, Network, OwnCommitDone,
+    OwnCommitPlan, Proof, RepositoryId, RepositorySource, Retro, Setup, SetupCommand, SetupEdit, SetupLook, SetupStart,
+    Skill, Standup, StandupRange, StartUndo, State, TaskCommentsRead, TaskDetail, TriedCommand, secrets,
 };
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -534,6 +534,11 @@ async fn shown_designs(host: &Arc<Host>, window: &str) -> IdeResult<(Option<desi
     Ok((source, paths))
 }
 
+/// The window's factory, when it has one, for what also works before it is started.
+async fn may_have(host: &Arc<Host>, window: &str) -> IdeResult<(Option<Factory>, FactoryPaths)> {
+    Ok((host.factory.of(host, window).await?, host.factory.paths(host, window)?))
+}
+
 fn no_designs() -> IdeError {
     IdeError::not_found("The project has no design book")
 }
@@ -568,6 +573,43 @@ pub async fn factory_design_difference(host: &Arc<Host>, window: &str, spot: Str
 pub async fn factory_design_draw(host: &Arc<Host>, window: &str, draw: DesignDrawRequest) -> IdeResult<FactoryReceipt> {
     let (factory, paths) = designs(host, window).await?;
     design::drawn(&factory, &paths, draw).await
+}
+
+/// Who wants the designs of a group and why, in one sentence. Empty takes it away.
+#[command(trust = trusted)]
+pub async fn factory_design_story(host: &Arc<Host>, window: &str, group: String, story: String) -> IdeResult<()> {
+    let (factory, paths) = may_have(host, window).await?;
+    design::set_story(factory.as_ref(), &paths, group, story).await?;
+    if factory.is_none() {
+        host.factory.tell_without(host, &paths.root);
+    }
+    Ok(())
+}
+
+/// Makes designs user stories, all of them or none. Before the factory starts they are kept for it.
+#[command(trust = trusted)]
+pub async fn factory_design_approve(
+    host: &Arc<Host>,
+    window: &str,
+    request: DesignApproveRequest,
+) -> IdeResult<DesignApproved> {
+    let (factory, paths) = may_have(host, window).await?;
+    let approved = design::approve(factory.as_ref(), &paths, request).await?;
+    if factory.is_none() {
+        host.factory.tell_without(host, &paths.root);
+    }
+    Ok(approved)
+}
+
+/// Takes the story of an approval off the board, while nobody has begun it.
+#[command(trust = trusted)]
+pub async fn factory_design_take_back(host: &Arc<Host>, window: &str, approval: String) -> IdeResult<DesignTakenBack> {
+    let (factory, paths) = may_have(host, window).await?;
+    let taken = design::take_back(factory.as_ref(), &paths, approval).await?;
+    if factory.is_none() {
+        host.factory.tell_without(host, &paths.root);
+    }
+    Ok(taken)
 }
 
 /// Asks the windows of this project to draw screens of the product as it is now, or to look for new ones.
@@ -968,6 +1010,9 @@ ide_command::domain!(
     factory_design_versions,
     factory_design_difference,
     factory_design_draw,
+    factory_design_story,
+    factory_design_approve,
+    factory_design_take_back,
     factory_design_capture,
     factory_design_capture_claim,
     factory_design_capture_put,

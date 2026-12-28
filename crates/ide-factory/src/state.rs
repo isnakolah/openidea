@@ -633,6 +633,37 @@ pub struct DesignLocal {
     pub firsts: BTreeMap<String, String>,
     /// Every listed screen was captured once.
     pub captured: bool,
+    /// What was approved, oldest first. One that was taken back stays, with its task set aside.
+    pub stories: Vec<DesignStory>,
+}
+
+/// Designs that were approved together.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DesignStory {
+    /// Given by whoever approved, so that one approval makes its story once.
+    pub approval: String,
+    pub task: u32,
+    /// As it was then.
+    pub feature: Option<StoryFeature>,
+    /// Named after its one design, and not after the feature.
+    pub by_design: bool,
+    pub by: String,
+    pub at_ms: f64,
+    pub size: Option<TaskSize>,
+    pub designs: Vec<StoryPage>,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StoryPage {
+    pub page: String,
+    /// As it was then.
+    pub title: String,
+    pub screens: u32,
+    /// The story, or the sub-task that builds it.
+    pub task: u32,
+    /// The acceptance line in that task.
+    pub check: String,
 }
 
 /// The project's record.
@@ -881,6 +912,8 @@ impl TaskRecord {
                 brief: None,
                 part_of: None,
                 parts: None,
+                kind: None,
+                designs: None,
             },
             goal: String::new(),
             includes: Vec::new(),

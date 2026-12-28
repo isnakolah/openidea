@@ -1,7 +1,7 @@
 //! Where the pages of Coming Next stand, and when one of them leaves.
 
 use super::task::{is_elsewhere, own_task, wanted};
-use super::{day, note, take_page};
+use super::{day, note, stories, take_page};
 use crate::change::Change;
 use crate::model::*;
 use crate::state::State;
@@ -17,6 +17,8 @@ pub fn shown(state: &State) -> DesignBook {
         // Of a task that was set aside the page says nothing: it is as before it.
         page.task = page.task.take().filter(|_| own.is_some() || elsewhere).map(|t| DesignTask { number: own, ..t });
         page.built = state.design_local.built.get(&page.id).cloned();
+        page.approval = stories::approval(state, page);
+        page.differences = stories::differences(state, page);
     }
     book
 }
@@ -42,14 +44,14 @@ type Arrival = (String, u32, Vec<(String, String)>);
 
 /// Takes the pages off Coming Next whose task is done and whose frames are on the Built shelf, and answers
 /// their ids. Call it when the files were read and after a landing. A page stays while one of its states
-/// is not there, or is there as it was before.
+/// is not there, or is there as it was before, and while a difference is left open: the person looks at it.
 pub fn arrived(change: &mut Change<'_>) -> Vec<String> {
     let state = &*change.state;
     let arrivals: Vec<Arrival> = {
         let book = &state.design;
         let built = Built::of(book);
         let next = book.pages.iter().filter(|p| p.shelf == DesignShelf::Next && p.problem.is_none());
-        next.filter(|p| standing(state, p) == DesignStanding::Built)
+        next.filter(|p| standing(state, p) == DesignStanding::Built && stories::differences(state, p) == 0)
             .filter_map(|p| Some((p.id.clone(), own_task(state, p)?, built.became(&wanted(book, p))?)))
             .collect()
     };

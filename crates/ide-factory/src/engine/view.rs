@@ -243,6 +243,8 @@ fn card(state: &State, task: &TaskRecord) -> TaskCard {
         line: line(state, task),
         waits_in: waits_in(task),
         brief: task.brief.as_ref().map(|b| b.state),
+        kind: design::kind(state, task),
+        designs: design::on_card(state, task.card.id),
         ..task.card.clone()
     };
     if let Some(mirror) = &mut card.mirror {
@@ -589,6 +591,7 @@ pub fn task(state: &State, id: u32) -> IdeResult<TaskDetail> {
         brief: task.brief.clone(),
         parts: task.parts.clone(),
         left: task.left.clone(),
+        story: design::of_task(state, id),
         messages,
     })
 }

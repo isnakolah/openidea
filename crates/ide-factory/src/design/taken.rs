@@ -109,6 +109,13 @@ pub fn join_files(change: &mut Change<'_>, read: Read) -> Vec<String> {
     take_files(change, read);
     let local = &mut change.state.design_local;
     let book = &mut change.state.design;
+    for g in &mut book.groups {
+        let Some(mine) = mine.groups.iter().find(|m| m.id == g.id) else { continue };
+        g.story = g.story.take().or_else(|| mine.story.clone());
+        let more: Vec<DesignRow> =
+            mine.parts.iter().filter(|p| !g.parts.iter().any(|there| there.id == p.id)).cloned().collect();
+        g.parts.extend(more);
+    }
     let groups: BTreeSet<String> = book.groups.iter().map(|g| g.id.clone()).collect();
     book.groups.extend(mine.groups.iter().filter(|g| !groups.contains(&g.id)).cloned());
 
@@ -190,6 +197,9 @@ pub fn join_files(change: &mut Change<'_>, read: Read) -> Vec<String> {
         }
         if let Some(built) = local.built.remove(old) {
             local.built.insert(new.clone(), built);
+        }
+        for design in local.stories.iter_mut().flat_map(|s| &mut s.designs).filter(|d| d.page == *old) {
+            design.page.clone_from(new);
         }
     }
     for (old, new) in frames.iter().filter(|(old, new)| old != new) {

@@ -346,25 +346,19 @@ fn the_card_says_what_to_build_and_how_it_is_checked() {
     let id = made_task(&mut s, &p);
     let task = &s.tasks[&id];
     assert_eq!((task.card.title.as_str(), task.card.size), ("Tips by card", TaskSize::Medium));
-    assert_eq!(task.goal, "Build the design “Tips by card”.\nGuests tip before they pay.");
+    assert_eq!(task.goal, "Build “Tips by card” as drawn.");
     assert_eq!(
         task.includes,
         [
             "Design of Tips by card: B, Its own step",
             "Keep the total in sight",
             "Bar: Usual, Empty. It is orders/list",
+            "Guests tip before they pay.",
             "Tip b: Usual. It is tips-by-card/tip-b, a new screen",
             "Asked on the design: Round to whole cents",
         ]
     );
-    assert_eq!(
-        task.checks.iter().map(|k| k.text.as_str()).collect::<Vec<_>>(),
-        [
-            "“Bar” looks like its design in each state: Usual, Empty",
-            "“Tip b” looks like its design in each state: Usual",
-            "The capture shows orders/list, tips-by-card/tip-b as built",
-        ]
-    );
+    assert_eq!(texts(&s, id), ["“Tips by card” looks as drawn"]);
     assert_eq!(task.person_judges, ["That it looks as designed"]);
     assert_eq!(last_line(&s), format!("You approved Tips by card: #{id}"));
 }
@@ -380,11 +374,7 @@ fn many_frames_are_a_large_task_and_a_size_that_is_given_counts() {
     let id = made_task(&mut s, &p);
     let task = &s.tasks[&id];
     assert_eq!((task.card.size, task.includes[0].as_str()), (TaskSize::Large, "Design of Menu"));
-    assert!(task.checks.iter().all(|k| !k.text.contains("capture")), "a person looks at pictures");
-    set_aside(&mut s, id);
-    s.design.built_by = DesignBuiltBy::Browser;
-    let id = made_task(&mut s, &p);
-    assert!(s.tasks[&id].checks.iter().any(|k| k.text.starts_with("The capture shows menu/one, ")));
+    assert_eq!(task.checks.len(), 1, "one line for the design, whoever draws Built");
     set_aside(&mut s, id);
     let small = FactoryAction::DesignMakeTask { page: p.clone(), size: Some(TaskSize::Small), again: false };
     act(&mut s, &Actor::Person, small).unwrap();
@@ -400,6 +390,10 @@ fn the_leads_task_of_a_design_can_be_taken_back() {
     let task = s.design_local.tasks[&p];
     let change = s.changes.last().unwrap();
     assert_eq!((change.why.as_str(), change.task), ("Its design is ready.", Some(task)));
+}
+
+fn texts(s: &State, task: u32) -> Vec<&str> {
+    s.tasks[&task].checks.iter().map(|k| k.text.as_str()).collect()
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -554,7 +548,7 @@ fn a_page_that_is_removed_leaves_as_dropped() {
 #[test]
 fn pages_are_named_grouped_and_ordered() {
     let mut s = state();
-    let group = |id: &str, title: &str| DesignGroup { id: id.into(), title: title.into() };
+    let group = |id: &str, title: &str| DesignGroup { id: id.into(), title: title.into(), ..DesignGroup::default() };
     let groups = vec![group("", "The shop"), group("", "Kitchen")];
     act(&mut s, &Actor::Person, FactoryAction::DesignGroups { groups }).unwrap();
     let ids: Vec<&str> = s.design.groups.iter().map(|g| g.id.as_str()).collect();
@@ -1430,3 +1424,5 @@ fn a_frame_whose_place_is_taken_is_not_put_back() {
     assert!(refused(&mut s, &Actor::Person, put_back(&p, "two")).contains("has its place on the page now"));
     assert!(refused(&mut s, &Actor::Person, put_back(&p, "never")).contains("not kept any more"));
 }
+
+mod stories;

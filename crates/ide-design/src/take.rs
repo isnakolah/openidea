@@ -817,6 +817,7 @@ impl Taking<'_> {
         let mut now = there.clone().unwrap_or(DesignPage { place: last, ..DesignPage::default() });
         if there.is_some_and(|there| there.group != group) {
             now.place = last;
+            now.part = None;
         }
         now.id.clone_from(&page.id);
         now.shelf = self.shelf;
@@ -1006,7 +1007,7 @@ impl Taking<'_> {
         }
         let wanted = id.filter(|id| is_id(id)).cloned().unwrap_or_else(|| slug(title, "group"));
         let id = free(&wanted, |id| self.book.groups.iter().any(|g| g.id == id));
-        self.book.groups.push(DesignGroup { id: id.clone(), title: title.clone() });
+        self.book.groups.push(DesignGroup { id: id.clone(), title: title.clone(), ..DesignGroup::default() });
         Some(id)
     }
 

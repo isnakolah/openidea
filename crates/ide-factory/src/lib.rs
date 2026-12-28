@@ -48,6 +48,6 @@ pub use factory::{DESIGN_FILES, Factory, FactoryPaths, KeptRecord};
 pub use model::*;
 pub use network::*;
 pub use state::{
-    Actor, DesignLocal, DesignPicture, DesignRemoved, Effect, EffectKind, EffectOutcome, KeptOverview, SheetMove,
-    State, TaskRecord,
+    Actor, DesignLocal, DesignPicture, DesignRemoved, DesignStory, Effect, EffectKind, EffectOutcome, KeptOverview,
+    SheetMove, State, StoryPage, TaskRecord,
 };

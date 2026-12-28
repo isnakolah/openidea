@@ -7,7 +7,9 @@
 mod arrange;
 mod text;
 
-pub use arrange::{Arranged, BecomesInput, CaptionInput, EntryInput, PageInput, RowInput, StateInput, arrange};
+pub use arrange::{
+    Arranged, BecomesInput, CaptionInput, EntryInput, PageInput, RowInput, StateInput, arrange, one_line,
+};
 pub use text::{ReadInput, brief_text, list_text, page_text, plan_text, read_text};
 
 use crate::compose::page_css;

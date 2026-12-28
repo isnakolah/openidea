@@ -727,12 +727,12 @@ fn list(built_by: Option<DesignBuiltBy>) -> Vec<Tool> {
         ),
         tool(
             "design_read",
-            "Reads the design book in parts. Nothing, or `query`: its pages. `at` a page: its frames, choice, comments. `at` \
+            "The design book in parts. Nothing, or `query`: its pages. `at` a page: its frames, choice, comments. `at` \
              page/frame[/state]: its outline, or one of `part`, `text`, `find`, `diff`, `whole`.",
             false,
             json!({
-                "query": word(), "at": word(), "part": text("A selector"), "text": text("Text of one element"),
-                "find": text("Text; answers selectors"), "diff": flag("Against the built screen"),
+                "query": word(), "at": word(), "part": text("A selector"), "text": text("Of one element"),
+                "find": text("Text; answers selectors"), "diff": flag("Against what is built"),
                 "whole": flag("Costs a lot"), "styles": text("A class"),
                 "brief": flag("What to build: your task, or `task`"), "task": { "type": "integer" }
             }),
@@ -741,8 +741,8 @@ fn list(built_by: Option<DesignBuiltBy>) -> Vec<Tool> {
         tool(
             "design_draw",
             "Lead, Designer: draws on Coming Next. One of: `copy` page/frame[/state] to `page`; `at` page/frame/state \
-             with `edits`, all or none, and `as` for a new state; `new` from `html` or `parts`. An edit: one place, `at` \
-             (selector) or `text` (occurs once), and one of `replace`, `inside`, `before`, `after` (markup or a part), \
+             with `edits`, all or none, and `as`, a new state's title; `new` from `html` or `parts`. An edit: `at` \
+             (selector) or `text` (once), and one of `replace`, `inside`, `before`, `after` (markup or a part), \
              `remove`: true, `to` (new text), `add`/`drop` (classes), `attribute` with `value`. A part: \
              {from: \"page/frame/state\", part: \"selector\"}.",
             true,
@@ -751,20 +751,21 @@ fn list(built_by: Option<DesignBuiltBy>) -> Vec<Tool> {
                 "page": text("Id, or title of a new one"), "states": text("all"),
                 "title": word(), "option": letter(),
                 "edits": { "type": "array", "items": { "type": "object" } },
-                "css": text("Rules for new__ classes"), "as": text("Its title"),
+                "css": text("Rules for new__ classes"), "as": word(),
                 "width": { "type": "integer" }, "height": { "type": "integer" }, "html": word(),
                 "parts": { "type": "array", "items": { "type": ["string", "object"] } },
-                "box": text("Classes around the parts"), "becomes": text("Built page/frame"),
+                "box": text("Classes around them"), "becomes": text("Built page/frame"),
                 "state": text("First state's title")
             }),
             &[],
         ),
         tool(
             "design_page",
-            "Lead, Designer: arranges a page of Coming Next. Without `page`, `title` makes one.",
+            "Lead, Designer: arranges a page of Coming Next. No `page`: `title` makes one.",
             true,
             json!({
-                "page": word(), "title": word(), "group": word(),
+                "page": word(), "title": word(), "group": word(), "part": word(),
+                "story": text("Who wants it, and why"),
                 "row": object("{title, frames: [frame]}"), "caption": object("{frame, text}"),
                 "rename_state": object("{state: frame/state, title}"), "becomes": object("{frame, screen: page/frame}"),
                 "entry": object("{frame, name, kind: component or screen}"),
@@ -774,7 +775,7 @@ fn list(built_by: Option<DesignBuiltBy>) -> Vec<Tool> {
         ),
         tool(
             "design_comment",
-            "Comments on a page or frame, or answers one (`reply_to` its id). `x`, `y`: 0 to 1 of the frame.",
+            "Comments on a page or frame, or answers (`reply_to` its id). `x`, `y`: 0 to 1 of the frame.",
             true,
             json!({
                 "text": word(), "page": word(), "frame": word(), "state": word(),
@@ -784,7 +785,7 @@ fn list(built_by: Option<DesignBuiltBy>) -> Vec<Tool> {
         ),
         tool(
             "design_offer",
-            "Lead, Designer: offers options drawn on a page, with your `pick`.",
+            "Lead, Designer: offers options on a page, with your `pick`.",
             true,
             json!({
                 "page": word(), "question": word(),
@@ -804,7 +805,7 @@ fn list(built_by: Option<DesignBuiltBy>) -> Vec<Tool> {
         ),
         tool(
             "design_compare",
-            "Tester, Designer, Lead: compares what was built with its design and answers what differs.",
+            "Tester, Designer, Lead: says how what was built differs from its design.",
             true,
             json!({
                 "page": word(), "picture": text("Screenshot's proof id, without a capture"),
@@ -3798,6 +3799,7 @@ mod tests {
         }
         for asked in [
             json!({ "title": "Refunds", "group": "Orders" }),
+            json!({ "page": "a", "part": "Browse", "story": "As a guest, I want to look." }),
             json!({ "page": "a", "row": { "title": "Empty", "frames": ["b"] } }),
             json!({ "page": "a", "row": { "title": "Empty" } }),
             json!({ "page": "a", "caption": { "frame": "b", "text": "Why" } }),

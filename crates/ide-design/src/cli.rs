@@ -26,7 +26,7 @@ usage: {name} <command> [options]
   new --page P --title T --size 980x40 --parts <file or -> [--box <classes>] [--css <file>]
        [--becomes page/frame] [--state T] [--option A]
        parts: a list of markup and {\"from\": \"page/frame\", \"part\": \".a__b\"}
-  page [<id>] [--title T] [--group G] [--row T --frames a,b] [--caption TEXT --frame f]
+  page [<id>] [--title T] [--group G] [--story TEXT] [--part T] [--row T --frames a,b] [--caption TEXT --frame f]
        [--becomes page/frame --frame f] [--rename-state f/s --to T] [--entry NAME --frame f [--kind screen]]
        [--remove [f | f/s]]
   show <spot> [--out <file>]         one whole document to look at
@@ -351,7 +351,14 @@ fn listed(text: &str) -> Vec<String> {
 
 fn page_input(args: &mut Args) -> IdeResult<PageInput> {
     let page = if args.plain.is_empty() { None } else { Some(args.plain.remove(0)) };
-    let mut asked = PageInput { page, title: args.take("title"), group: args.take("group"), ..PageInput::default() };
+    let mut asked = PageInput {
+        page,
+        title: args.take("title"),
+        group: args.take("group"),
+        story: args.take("story"),
+        part: args.take("part"),
+        ..PageInput::default()
+    };
     if let Some(title) = args.take("row") {
         asked.row = Some(RowInput { title, frames: args.take("frames").map(|f| listed(&f)).unwrap_or_default() });
     }
