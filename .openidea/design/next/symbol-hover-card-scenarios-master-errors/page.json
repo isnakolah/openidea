@@ -1,0 +1,24 @@
+{
+  "title": "Error states",
+  "group": "hover-card",
+  "place": 20,
+  "ownStyles": true,
+  "rows": [
+    { "id": "master-hover-card-one-component-every-hover", "title": "Master hover card — one component, every hover" }
+  ],
+  "frames": [
+    {
+      "id": "master-errors",
+      "title": "Error states",
+      "caption": "The two cases that are not built: a line an agent changed, and why there is no information.",
+      "row": "master-hover-card-one-component-every-hover",
+      "x": 0,
+      "y": 0,
+      "width": 1360,
+      "height": 340,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

@@ -9,7 +9,8 @@
     { "id": "tools", "title": "Tool Windows" },
     { "id": "editors", "title": "Editor" },
     { "id": "popups", "title": "Popups and Menus" },
-    { "id": "agent-workbench", "title": "Agent workbench" }
+    { "id": "agent-workbench", "title": "Agent workbench" },
+    { "id": "hover-card", "title": "Hover card" }
   ],
   "built": "command",
   "capture": "pnpm design:capture --only {frames}",
