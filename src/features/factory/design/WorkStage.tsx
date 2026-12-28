@@ -25,7 +25,7 @@ import { MakeTask } from "./MakeTask";
 import { spotOf } from "./model";
 import { DocumentPicture, FramePicture, KeptPicture } from "./Picture";
 import { approveTip, standingOf, whyNot } from "./standing";
-import { change, newCommentDraft, showState, useDesign } from "./state";
+import { change, newCommentDraft, sayWhyOff, showState, useDesign } from "./state";
 import { StateSwitch } from "./StateSwitch";
 import { StateWord, ThreadActions, ThreadMessages } from "./Thread";
 import type { Point, Size } from "./viewport";
@@ -610,7 +610,7 @@ export function ChosenStage({
                 aria-disabled={why !== undefined || undefined}
                 aria-description={why ?? approveTip()}
                 icon="check"
-                onClick={() => why === undefined && setMaking((open) => !open)}
+                onClick={() => (why === undefined ? setMaking((open) => !open) : sayWhyOff(why))}
                 {...tooltipAttrs(why ?? approveTip(), undefined, true)}
               >
                 Approve

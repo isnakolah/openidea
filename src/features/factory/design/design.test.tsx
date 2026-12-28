@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setContext } from "@/platform/context";
 import type { DesignBook, DesignDrawingOf, FactoryAction, FactoryReceipt } from "@/platform/ipc";
 import { provideNotificationService } from "@/workbench/contributions";
 import { orders } from "../sample/board";
@@ -78,6 +79,29 @@ describe("without a factory", () => {
     await act(() => addPaths(["/work/orders/tip.png"]));
     expect(notify).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ level: "info", title: "The design book was not changed", body: why }),
+    );
+    expect(sent()).toEqual([]);
+  });
+
+  it("says why at a press on what is off, and leads to Work while the project is set up", async () => {
+    const notify = vi.fn();
+    provideNotificationService({ notify } as never);
+    await show();
+    act(() => openPage("checkout-tip"));
+    const why = "Start the factory first. Until then the design book can only be read.";
+    for (const approve of screen.getAllByRole("button", { name: "Approve" })) {
+      notify.mockClear();
+      fireEvent.click(approve);
+      expect(notify).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ title: "The design book was not changed", body: why }),
+      );
+      expect(notify.mock.calls[0]![0]).not.toHaveProperty("actions");
+    }
+    setContext("factorySetup", true);
+    await act(async () => fireEvent.click(screen.getAllByRole("button", { name: "Approve" })[0]!));
+    setContext("factorySetup", false);
+    expect(notify).toHaveBeenLastCalledWith(
+      expect.objectContaining({ actions: [expect.objectContaining({ label: "Open the Board" })] }),
     );
     expect(sent()).toEqual([]);
   });

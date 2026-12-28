@@ -10,7 +10,7 @@ import { useFactory } from "../store";
 import { BuiltBy } from "./BuiltBy";
 import { LeftOut } from "./LeftOut";
 import { nameOfScreen } from "./model";
-import { capture, loadBook, onlyToRead, shownPage, useDesign } from "./state";
+import { capture, loadBook, onlyToRead, sayWhyOff, shownPage, useDesign } from "./state";
 import styles from "./Filling.module.css";
 
 /** Marks the button that takes the keyboard when a line under the bar goes. The cut drops what has `data-capture`. */
@@ -44,7 +44,7 @@ function CaptureButton({ book, primary }: { book: DesignBook; primary?: boolean 
       // Pressed, it keeps the keyboard and says why it does nothing, which a disabled one can't.
       aria-disabled={why !== undefined || undefined}
       aria-description={why}
-      onClick={() => why === undefined && void capture()}
+      onClick={() => (why === undefined ? void capture() : sayWhyOff(why))}
       {...{ [CAPTURE]: "" }}
       {...tooltipAttrs(why ?? tx("Capture"), undefined, true)}
     >

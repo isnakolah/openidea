@@ -813,6 +813,16 @@ describe("approving", () => {
     );
   });
 
+  it("says in the list's menu that a factory is missing", async () => {
+    await show();
+    act(() => useFactory.setState({ factory: null }));
+    fireEvent.contextMenu(row(/^For staff/));
+    expect(screen.getByRole("menuitem", { name: "Approve All in Group" })).toHaveAttribute(
+      "aria-description",
+      "Start the factory first. Until then the design book can only be read.",
+    );
+  });
+
   it("is reached from the list with the keyboard, which goes back there", async () => {
     await show();
     act(() => openPage("pay-place"));

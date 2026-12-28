@@ -441,6 +441,20 @@ describe("the chosen one", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
+  it("says why at a press on Approve that is off", async () => {
+    await show("chosen");
+    act(() => useDesign.setState({ book: changePage({ task: null, standing: "chosen" }), approving: true }));
+    expect(button("Approve")).toHaveAttribute("aria-disabled", "true");
+    await press("Approve");
+    expect(notify).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        title: "The design book was not changed",
+        body: "Designs are being approved. Wait until that is done.",
+      }),
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("asks the Lead for a change of it", async () => {
     await show("chosen");
     await press("Ask for a Change");

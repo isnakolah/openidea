@@ -6,7 +6,7 @@ import { copyText, type IconName, type StatusKind } from "@/ui";
 import { withNames } from "../shared/names";
 import type { Tone } from "../shared/ui";
 import { framesOn, isToChoose, lettersOf, screenOf } from "./model";
-import { capture, onlyToRead, openPage, useDesign } from "./state";
+import { capture, onlyToRead, openPage, sayWhyOff, useDesign } from "./state";
 
 export interface Standing {
   text: string;
@@ -65,6 +65,10 @@ export interface NextStep {
    */
   run: (from: HTMLElement | null, toList?: boolean) => void;
 }
+
+/** A step that is off says why. */
+export const pressStep = ({ why, run }: NextStep, from: HTMLElement) =>
+  why === undefined ? run(from) : sayWhyOff(why);
 
 /** What approving does. */
 export const approveTip = () => tx("The design becomes a task on the Work board, and the factory builds it.");
