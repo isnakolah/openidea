@@ -1,0 +1,20 @@
+[
+  { "id": "agent-chat-line-height", "name": "agent-chat-line-height", "state": "inUse", "value": "1.4", "path": "src/styles/tokens.css", "made": "capture" },
+  { "id": "agent-chat-line-height-phone", "name": "agent-chat-line-height-phone", "state": "inUse", "value": "1.55", "path": "src/styles/tokens.css", "made": "capture" },
+  { "id": "font-keys", "name": "font-keys", "state": "inUse", "value": "-apple-system, BlinkMacSystemFont, \"Segoe UI Symbol\", system-ui, sans-serif", "path": "src/styles/tokens.css", "made": "capture" },
+  { "id": "font-mono", "name": "font-mono", "state": "inUse", "value": "\"JetBrains Mono\", \"JetBrains Mono Variable\", ui-monospace, Menlo, monospace", "path": "src/styles/tokens.css", "made": "capture" },
+  { "id": "font-reading-serif", "name": "font-reading-serif", "state": "inUse", "value": "\"Source Serif 4\", Georgia, serif", "path": "src/styles/tokens.css", "made": "capture" },
+  { "id": "font-ui", "name": "font-ui", "state": "inUse", "value": "\"Inter Variable\", Inter, system-ui, -apple-system, sans-serif, sans-serif", "path": "src/styles/tokens.css", "made": "capture" },
+  { "id": "fs-chrome", "name": "fs-chrome", "state": "inUse", "value": "13px", "path": "src/styles/tokens.css", "made": "capture" },
+  { "id": "fs-code", "name": "fs-code", "state": "inUse", "value": "13px", "path": "src/styles/tokens.css", "made": "capture" },
+  { "id": "fs-input-large", "name": "fs-input-large", "state": "inUse", "value": "15px", "path": "src/styles/tokens.css", "made": "capture" },
+  { "id": "fs-small", "name": "fs-small", "state": "inUse", "value": "12px", "path": "src/styles/tokens.css", "made": "capture" },
+  { "id": "fs-stripe-label", "name": "fs-stripe-label", "state": "inUse", "value": "11px", "path": "src/styles/tokens.css", "made": "capture" },
+  { "id": "fs-tiny", "name": "fs-tiny", "state": "inUse", "value": "11px", "path": "src/styles/tokens.css", "made": "capture" },
+  { "id": "fs-ui", "name": "fs-ui", "state": "inUse", "value": "13px", "path": "src/styles/tokens.css", "made": "capture" },
+  { "id": "fw-code", "name": "fw-code", "state": "inUse", "value": "400", "path": "src/styles/tokens.css", "made": "capture" },
+  { "id": "fw-code-bold", "name": "fw-code-bold", "state": "inUse", "value": "700", "path": "src/styles/tokens.css", "made": "capture" },
+  { "id": "lh-code", "name": "lh-code", "state": "inUse", "value": "22px", "path": "src/styles/tokens.css", "made": "capture" },
+  { "id": "matched-brace-weight", "name": "matched-brace-weight", "state": "inUse", "value": "700", "path": "src/styles/tokens.css", "made": "capture" },
+  { "id": "ui-system-fonts", "name": "ui-system-fonts", "state": "inUse", "value": "system-ui, -apple-system, sans-serif", "path": "src/styles/tokens.css", "made": "capture" }
+]
