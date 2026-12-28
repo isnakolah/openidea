@@ -29,6 +29,7 @@ pub mod reviewing;
 pub mod rules;
 #[cfg(test)]
 pub(crate) mod scenarios;
+pub mod sources;
 mod standup;
 mod start;
 mod talk;

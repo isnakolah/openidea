@@ -1,6 +1,7 @@
 import { act as reactAct, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { registerActions } from "@/platform/actions";
+import { setContext } from "@/platform/context";
 import type { FactoryAction, FactorySnapshot, MemoryHit, PullRequest, Skill } from "@/platform/ipc";
 import { provideNotificationService, type NotificationService } from "@/workbench/contributions";
 import { setNow } from "../shared/format";
@@ -31,6 +32,7 @@ import { exchangeOf, MemoryPopup } from "./Memory";
 import { ManageOverlays } from "./Overlays";
 import { RetroSection } from "./Retro";
 import { marked, queryOf, since, useSearch, wordsOf } from "./search";
+import { sourceActions } from "./sourceActions";
 import { SourcesView } from "./Sources";
 import { TurnOffButton } from "./TurnOff";
 import { filesOf } from "./parts";
@@ -51,6 +53,7 @@ const client = vi.hoisted(() => ({
   cleanupPreview: vi.fn(),
   editDiff: vi.fn(),
   refreshSources: vi.fn(),
+  leaveOutSource: vi.fn(),
   turnOff: vi.fn(),
 }));
 vi.mock("../client", () => ({ factoryClient: () => client }));
@@ -358,6 +361,38 @@ describe("sources", () => {
     expect(settings).toHaveBeenCalledWith("vcs.jira");
     await press("Read All Now");
     expect(client.refreshSources).toHaveBeenCalledWith(null);
+    off();
+  });
+
+  it("leaves a tracker out, and reads it when it is taken back", async () => {
+    const off = registerActions(sourceActions);
+    setContext("projectOpen", true);
+    const commits = { ...source, id: "commits", title: "Commits", changes: [] };
+    const left = { ...source, state: "skipped" as const, detail: "You left it out", changes: [] };
+    client.leaveOutSource.mockResolvedValue(undefined);
+    client.refreshSources.mockResolvedValue(undefined);
+
+    const factory = tableForTwo({ sources: [source, commits] });
+    show(factory);
+    const { rerender } = render(<SourcesView factory={factory} />);
+    expect(screen.queryByRole("button", { name: "Leave Out Commits" })).toBeNull();
+    await press("Leave Out GitHub");
+    expect(client.leaveOutSource).toHaveBeenCalledExactlyOnceWith("github", true);
+    expect(client.refreshSources).not.toHaveBeenCalled();
+
+    const without = tableForTwo({ sources: [left, commits] });
+    show(without);
+    rerender(<SourcesView factory={without} />);
+    expect(screen.getByText("You left it out")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Read GitHub Now" })).toBeNull();
+    await press("Read GitHub Again");
+    expect(client.leaveOutSource).toHaveBeenLastCalledWith("github", false);
+    expect(client.refreshSources).toHaveBeenCalledExactlyOnceWith("github");
+
+    client.leaveOutSource.mockRejectedValue(new Error("atlas is out of reach"));
+    await press("Read GitHub Again");
+    expect(screen.getByRole("alert").textContent).toBe("atlas is out of reach");
+    setContext("projectOpen", false);
     off();
   });
 

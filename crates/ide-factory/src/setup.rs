@@ -28,8 +28,8 @@ const MOST_QUESTIONS: usize = 3;
 pub const FIRST_QUESTION: &str = "first";
 /// Before the id of a correction that says what the person took off a card.
 const APART: &str = "apart:";
-/// 1: cards say whose they are.
-const EDITION: u32 = 1;
+/// 1: cards say whose they are. 2: tickets say why they are the person's.
+const EDITION: u32 = 2;
 
 /// What the review needs from the rest of the factory.
 pub struct Rules<'a> {
@@ -156,8 +156,7 @@ impl Review {
                 .map(|(id, _)| {
                     let mut s = waiting(id);
                     if start.sources.as_ref().is_some_and(|only| !only.iter().any(|o| o == id)) {
-                        s.state = SourceState::Skipped;
-                        s.detail = LEFT_OUT.into();
+                        leave_out(&mut s);
                     }
                     s
                 })
@@ -473,6 +472,7 @@ impl Review {
                 | SetupEdit::Unsure { .. }
                 | SetupEdit::Propose { .. }
                 | SetupEdit::Skip { .. }
+                | SetupEdit::BringBack { .. }
                 | SetupEdit::AddSource { .. }
                 | SetupEdit::Whose { .. }
                 | SetupEdit::First { .. }
@@ -689,10 +689,14 @@ impl Review {
                 }
                 self.planned.clear();
                 if let Some(s) = self.source(source) {
-                    s.state = SourceState::Skipped;
-                    s.detail = LEFT_OUT.into();
-                    s.read = 0;
-                    s.total = None;
+                    leave_out(s);
+                }
+            }
+            SetupEdit::BringBack { source } => {
+                known(self.setup.sources.iter().any(|s| s.id == *source), "source", source)?;
+                self.planned.clear();
+                if let Some(s) = self.source(source) {
+                    bring_back(s);
                 }
             }
             SetupEdit::SetDesign { by, capture } => {
@@ -925,6 +929,7 @@ fn names_its_target(edit: &SetupEdit) -> bool {
         | SetupEdit::SetPlan { .. }
         | SetupEdit::SetKind { .. }
         | SetupEdit::Skip { .. }
+        | SetupEdit::BringBack { .. }
         | SetupEdit::Unsure { .. }
         | SetupEdit::Propose { .. } => false,
     }
@@ -999,7 +1004,7 @@ fn target(edit: &SetupEdit) -> (u8, String) {
         SetupEdit::SetDelegation { .. } => (6, ""),
         SetupEdit::SetPlan { .. } => (7, ""),
         SetupEdit::SetKind { .. } => (8, ""),
-        SetupEdit::Skip { source } => (9, source.as_str()),
+        SetupEdit::Skip { source } | SetupEdit::BringBack { source } => (9, source.as_str()),
         SetupEdit::AddSource { path } => (10, path.as_str()),
         SetupEdit::Whose { task, .. } => (12, task.as_str()),
         SetupEdit::First { task } => (13, task.as_str()),

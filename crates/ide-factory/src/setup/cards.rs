@@ -225,11 +225,12 @@ fn ticket_id(t: &TicketFact) -> String {
     format!("ticket:{}:{}", t.provider, t.label)
 }
 
-/// Issues become cards; a pull request joins the issue it names.
+/// Issues become cards; a pull request joins the issue it names. Those of other people don't, also
+/// when they are finished.
 fn tickets(e: &Evidence) -> Vec<Draft> {
     let mut drafts: Vec<Draft> = Vec::new();
     let mut at: HashMap<&str, usize> = HashMap::new();
-    for (n, t) in e.tickets.iter().enumerate().filter(|(_, t)| t.merged.is_none()) {
+    for (n, t) in e.tickets.iter().enumerate().filter(|(_, t)| t.merged.is_none() && t.is_related()) {
         // Closed without being done: nothing to show, unless a commit names it (then it is asked).
         let worked = e.commits.iter().any(|c| c.refs.contains(&t.label));
         if !t.open && !t.done && !worked {
@@ -240,7 +241,7 @@ fn tickets(e: &Evidence) -> Vec<Draft> {
         at.insert(&t.label, drafts.len());
         drafts.push(draft);
     }
-    for (n, t) in e.tickets.iter().enumerate().filter(|(_, t)| t.merged.is_some()) {
+    for (n, t) in e.tickets.iter().enumerate().filter(|(_, t)| t.merged.is_some() && t.is_related()) {
         let in_title = refs(&t.title);
         let named = t.refs.iter().chain(&in_title).find_map(|r| at.get(r.as_str()).copied());
         // `ORD-806-refund-report` is the branch of ORD-806.

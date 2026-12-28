@@ -65,7 +65,7 @@ const ROWS: MapRow[] = [
   row({
     part: "dep",
     caller: API,
-    target: "psql-orders-np.postgres.database.azure.com | certdb",
+    target: "psql-orders-np.postgres.database.azure.com | ordersdb",
     type: "postgresql",
     calls: 1500,
   }),
@@ -86,10 +86,10 @@ describe("classifyTarget", () => {
       key: "serviceBus:sbns-x",
       detail: "sbt-a",
     });
-    expect(classifyTarget("psql-x.postgres.database.azure.com | certdb", "postgresql")).toMatchObject({
+    expect(classifyTarget("psql-x.postgres.database.azure.com | ordersdb", "postgresql")).toMatchObject({
       kind: "postgres",
       name: "psql-x",
-      detail: "certdb",
+      detail: "ordersdb",
     });
     expect(classifyTarget("appcs-x.azconfig.io", "HTTP").kind).toBe("appConfiguration");
     expect(classifyTarget("kv-x.vault.azure.net", "HTTP").kind).toBe("keyVault");
@@ -199,6 +199,6 @@ describe("isNoise", () => {
     expect(isNoise("eastus-8.in.applicationinsights.azure.com", "HTTP")).toBe(true);
     expect(isNoise("10.112.54.13:8502", "redis")).toBe(true);
     expect(isNoise("kvordersdeveus001.vault.azure.net", "HTTP")).toBe(false);
-    expect(isNoise("psql-x.postgres.database.azure.com | certdb", "postgresql")).toBe(false);
+    expect(isNoise("psql-x.postgres.database.azure.com | ordersdb", "postgresql")).toBe(false);
   });
 });

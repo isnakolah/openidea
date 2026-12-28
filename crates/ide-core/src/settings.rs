@@ -1461,6 +1461,11 @@ pub struct GeneralSettings {
     pub open_project_in: String,
     /// macOS: Next / Previous Window skip windows on other desktops (Spaces).
     pub cycle_windows_on_current_desktop: bool,
+    /// macOS: keep the computer from going to sleep on its own: `never` | `whileWorking` (agents or
+    /// tasks are running) | `always` (OpenIDEA is open).
+    pub keep_awake: String,
+    /// macOS: also with the lid closed. Needs the sudo rule that turning it on installs.
+    pub keep_awake_lid_closed: bool,
     /// What closing a remote development window does with its backend: `ask` | `keep` | `stop`.
     pub close_remote_window: String,
     /// Initial folder of the Open / Clone dialogs; empty = the OS default.
@@ -1507,6 +1512,8 @@ impl Default for GeneralSettings {
             close_tabs_with_window: false,
             open_project_in: "ask".into(),
             cycle_windows_on_current_desktop: false,
+            keep_awake: "never".into(),
+            keep_awake_lid_closed: false,
             close_remote_window: "ask".into(),
             default_project_directory: String::new(),
             save_on_idle: false,
@@ -3152,6 +3159,15 @@ mod tests {
         );
         let round: Settings = serde_json::from_value(serde_json::to_value(&parsed).unwrap()).unwrap();
         assert_eq!(round.quick_lists, parsed.quick_lists);
+    }
+
+    #[test]
+    fn keep_awake_is_never_in_settings_written_before_it() {
+        let old: Settings = serde_json::from_str(r#"{"general":{"confirmExit":false}}"#).unwrap();
+        assert_eq!(old.general.keep_awake, "never");
+        assert!(!old.general.keep_awake_lid_closed);
+        let set: Settings = serde_json::from_str(r#"{"general":{"keepAwake":"whileWorking"}}"#).unwrap();
+        assert_eq!(set.general.keep_awake, "whileWorking");
     }
 
     #[test]

@@ -38,6 +38,7 @@ import { mentionsOf } from "../shared/mentions";
 import { reopened } from "../manage/health/spent";
 import type { RepositoryAction, RepositoryId, WithRepositories } from "../shared/repositoryTypes";
 import { cardOfTicket } from "../shared/ticketSummary";
+import { TRACKERS } from "../shared/trackers";
 import { columnOf } from "../task/ticketModel";
 import { waits } from "../design/work";
 import { comment, keepAnswer, onComment } from "./comments";
@@ -50,6 +51,7 @@ import { lookedAt, onRepositories, preparation, prepared, triedIn, waitsIn } fro
 import { followed, reviewed } from "./review";
 import { everyModelOf } from "./models";
 import { currentScene, type Scene } from "./scene";
+import { leftOut } from "./setup";
 import { applyStandup, standupOf } from "./standup";
 import { card, decision, message } from "./table";
 
@@ -1110,6 +1112,13 @@ function edited(setup: Setup, edit: SetupEdit): Setup {
       const talk = (setup.talk ?? []).map((l) => (l.id === edit.line ? { ...l, answered: true } : l));
       return { ...setup, talk: [...talk, spoken("You", edit.text)] };
     }
+    case "skip":
+    case "bringBack": {
+      const out = edit.type === "skip";
+      const sources = setup.sources.map((s) => (s.id === edit.source ? leftOut(s, out) : s));
+      const stays = ({ tracker }: { tracker: string }) => !out || tracker !== TRACKERS[edit.source];
+      return { ...setup, sources, facts: facts && { ...facts, tickets: facts.tickets.filter(stays) } };
+    }
     case "setLimits":
       return { ...setup, limits: edit.limits };
     case "setTeam":
@@ -1567,6 +1576,15 @@ const own: FactoryClient = {
   readFile: async (path) =>
     (docBackend() as { files?: Map<string, string> }).files?.get(path) ?? missing(`file ${path}`),
   restorePreview: async () => currentScene()?.restore ?? missing("version"),
+  leaveOutSource: async (source, out) => {
+    const scene = currentScene();
+    const factory = scene?.factory;
+    if (!factory) return missing("factory");
+    // Reading it again is the next step; here it has been read before.
+    const back = (s: Source): Source => ({ ...leftOut(s, false), state: "done", lastMs: now() });
+    const sources = factory.sources.map((s) => (s.id !== source ? s : out ? leftOut(s, true) : back(s)));
+    scene.factory = { ...factory, sources, revision: factory.revision + 1 };
+  },
   refreshSources: async (source) => {
     const scene = currentScene();
     const factory = scene?.factory;

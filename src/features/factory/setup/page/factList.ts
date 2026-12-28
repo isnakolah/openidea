@@ -3,6 +3,7 @@ import { t, tx } from "@/platform/i18n";
 import type { Delegation, LeftFolder, Limits, Setup, SetupFacts, SetupLook, TriedCommand } from "@/platform/ipc";
 import { dollars } from "../../shared/format";
 import { worded } from "../../shared/hostWords";
+import { isLeftOut, LEFT_OUT, TRACKERS } from "../../shared/trackers";
 import type { FactId } from "../store";
 import { capital, firstOf, listed, nameOfPath, seconds } from "./names";
 
@@ -149,8 +150,6 @@ function followSaid(follows: SetupFacts["follows"], read: boolean): Said {
   return { value, rest: more.length ? listed(more) : undefined };
 }
 
-const TRACKERS: Readonly<Record<string, string>> = { jira: "Jira", azure: "Azure DevOps", github: "GitHub" };
-
 function ticketsSaid(setup: Setup, look: SetupLook | null): Said {
   const counts = setup.facts?.tickets ?? [];
   const live = setup.reading ? setup.sources.find((s) => s.state === "reading" && TRACKERS[s.id]) : undefined;
@@ -161,12 +160,18 @@ function ticketsSaid(setup: Setup, look: SetupLook | null): Said {
       mark: "busy",
     };
   const main = counts.find((c) => c.read > 0);
-  if (main) return { value: tx`${main.tracker}, ${main.mine} of ${main.total ?? main.read} for you` };
+  if (main) {
+    const { tracker, mine, total } = main;
+    // Without a total only the person's own were asked for, so there is nothing to compare with.
+    return { value: total === null ? tx`${tracker}, ${mine} for you` : tx`${tracker}, ${mine} of ${total} for you` };
+  }
   if (counts.length) return { value: listed(counts.map((c) => c.tracker)) };
   if (!isRead(setup, TICKETS_READ)) return { value: null };
   // A tracker the project names and nobody is signed in to.
   const shut = setup.sources.find((s) => s.state === "notSignedIn" && look?.trackers.includes(TRACKERS[s.id] ?? ""));
   if (shut) return { value: TRACKERS[shut.id]!, meta: tx("not signed in"), mark: "wrong" };
+  const out = setup.sources.filter((s) => TRACKERS[s.id] && isLeftOut(s));
+  if (out.length) return { value: listed(out.map((s) => TRACKERS[s.id]!)), meta: worded(LEFT_OUT) };
   return { value: tx("No tracker is connected") };
 }
 

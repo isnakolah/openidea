@@ -494,6 +494,7 @@ it("answers every call, or says what the scene does not have", async () => {
     readFile: () => c.readFile("none.ts"),
     restorePreview: () => c.restorePreview(1),
     refreshSources: () => c.refreshSources(null),
+    leaveOutSource: () => c.leaveOutSource("github", true),
     cleanupPreview: () => c.cleanupPreview(),
     editDiff: () => c.editDiff("none"),
     keepRunning: () => c.keepRunning(),

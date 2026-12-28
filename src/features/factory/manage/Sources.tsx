@@ -1,6 +1,6 @@
 /** The trackers and histories the factory reads: when each was read last, and what changed there. */
 import { useState, type ReactNode } from "react";
-import { executeAction } from "@/platform/actions";
+import { executeAction, executeActionOrThrow } from "@/platform/actions";
 import { t, useTx } from "@/platform/i18n";
 import type { BriefLine, FactorySnapshot, Message, Source, SourceState } from "@/platform/ipc";
 import { Button, EmptyState, Icon, IconButton, Select, T } from "@/ui";
@@ -9,10 +9,12 @@ import { clock, clockOrDay, when } from "../shared/format";
 import { worded, wordedAll } from "../shared/hostWords";
 import { nameOf, taskTitle, withNames } from "../shared/names";
 import { TaskStatus } from "../shared/TaskStatus";
+import { isLeftOut, TRACKERS as NAMES } from "../shared/trackers";
 import { act, refreshFactory, useFactory } from "../store";
 import { registerSection } from "./FactoryView";
 import { Facts, GridTable, Problem } from "./parts";
 import { Cell, Entry, keepFocus, OfFactory, RecordHead, useOpened } from "./records";
+import { BRING_BACK, LEAVE_OUT } from "./sourceActions";
 import styles from "./manage.module.css";
 import own from "./records.module.css";
 
@@ -59,10 +61,13 @@ const WORDS: Record<SourceState, string> = {
 /** Read once, while the factory was set up. */
 const ONCE = ["worktrees", "checks", "sessions", "agent"];
 
-const canReadAgain = ({ id, state }: Source) => !ONCE.includes(id) && state !== "notSignedIn";
+const canReadAgain = (source: Source) =>
+  !ONCE.includes(source.id) && source.state !== "notSignedIn" && !isLeftOut(source);
 
 /** Stands for every source at once; no source has this id. */
 const ALL = "";
+/** Stands for none: one is being left out. */
+const LEAVING = "leaving";
 
 /** What a reading brought, by the lists before and after it: the host does not say. */
 function broughtBy(before: Source | undefined, after: Source): number {
@@ -81,14 +86,17 @@ interface RowProps {
   open: boolean;
   onToggle: () => void;
   onRead: () => Promise<void>;
+  onLeaveOut: (out: boolean) => Promise<void>;
 }
 
-function Row({ source, factory, brought, asked, busy, open, onToggle, onRead }: RowProps) {
+function Row({ source, factory, brought, asked, busy, open, onToggle, onRead, onLeaveOut }: RowProps) {
   const tx = useTx();
   const { id, state, lastMs, changes } = source;
   const title = tx(source.title);
   const page = SIGN_IN[id];
   const again = canReadAgain(source);
+  const name = NAMES[id];
+  const out = isLeftOut(source);
   const reading = state === "reading" || asked;
   const read = state === "done" && lastMs !== null;
   const failed = state === "failed";
@@ -125,6 +133,18 @@ function Row({ source, factory, brought, asked, busy, open, onToggle, onRead }: 
           </Cell>
           <Cell end tone={failed ? "danger" : "muted"} tooltip={last}>
             {reading ? t("factory.reading") : read ? clockOrDay(lastMs) : tx(WORDS[state])}
+          </Cell>
+          <Cell act>
+            {name && (
+              <IconButton
+                icon={out ? "eye" : "hide"}
+                size="small"
+                title={out ? tx`Read ${name} Again` : tx`Leave Out ${name}`}
+                data-tooltip-focus=""
+                aria-disabled={busy || reading || undefined}
+                onClick={(e) => !busy && !reading && void keepFocus(e.currentTarget, () => onLeaveOut(!out))}
+              />
+            )}
           </Cell>
           <Cell act>
             {again && (
@@ -234,7 +254,10 @@ export function SourcesView({ factory, page = false }: { factory: FactorySnapsho
   const { opened, toggle } = useOpened<string>();
   const busy = asked !== null;
   const missing = TRACKERS.filter(
-    (t) => !factory.sources.some((s) => s.id === t.id && s.state !== "notSignedIn" && s.state !== "skipped"),
+    (t) =>
+      !factory.sources.some(
+        (s) => s.id === t.id && ((s.state !== "notSignedIn" && s.state !== "skipped") || isLeftOut(s)),
+      ),
   );
   const read = async (source: string | null) => {
     const before = new Map(factory.sources.map((s) => [s.id, s]));
@@ -251,6 +274,19 @@ export function SourcesView({ factory, page = false }: { factory: FactorySnapsho
         .filter((s) => s.lastMs !== null && s.lastMs !== before.get(s.id)?.lastMs)
         .map((s) => [s.id, broughtBy(before.get(s.id), s)] as const);
       setBrought((b) => ({ ...b, ...Object.fromEntries(counts) }));
+      setAsked(null);
+    }
+  };
+  const leaveOut = async (source: string, out: boolean) => {
+    // Bringing it back reads it.
+    setAsked(out ? LEAVING : source);
+    try {
+      await executeActionOrThrow(out ? LEAVE_OUT : BRING_BACK, { source });
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      await refreshFactory();
+    } finally {
       setAsked(null);
     }
   };
@@ -285,7 +321,7 @@ export function SourcesView({ factory, page = false }: { factory: FactorySnapsho
         <GridTable
           label={t("factory.sources")}
           className={own.sources}
-          columns="150px minmax(0, 1fr) 100px 80px 24px 20px"
+          columns="150px minmax(0, 1fr) 100px 80px 24px 24px 20px"
           head={[
             "Source",
             "What it reads",
@@ -293,6 +329,7 @@ export function SourcesView({ factory, page = false }: { factory: FactorySnapsho
             <span key="read" data-end="">
               {t("factory.source.read")}
             </span>,
+            "",
             "",
             "",
           ]}
@@ -308,6 +345,7 @@ export function SourcesView({ factory, page = false }: { factory: FactorySnapsho
               open={opened.has(s.id)}
               onToggle={() => toggle(s.id)}
               onRead={() => read(s.id)}
+              onLeaveOut={(out) => leaveOut(s.id, out)}
             />
           ))}
         </GridTable>

@@ -1980,6 +1980,25 @@ mod ownership_tests {
         assert!(told);
     }
 
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_run_is_work_until_it_ends() {
+        let orders = Orders::new();
+        assert!(!orders.host.work_in_progress().any());
+        let run = orders.run(api(), None).await.unwrap();
+        assert!(orders.host.work_in_progress().runs);
+        run_stop(&orders.host, "main", run.id).unwrap();
+        orders.ended(run.id).await;
+        tokio::time::timeout(Duration::from_secs(20), async {
+            // What the run started may outlive it for a moment.
+            while orders.host.work_in_progress().any() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("no work is left");
+    }
+
     /// The repository `name` beside the project, with a worktree in the folder beside it.
     #[cfg(unix)]
     fn beside(orders: &Orders, name: &str) -> (PathBuf, PathBuf) {

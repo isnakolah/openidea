@@ -80,6 +80,8 @@ Settings › Appearance & Behavior › System Settings, unless noted.
 | `reopenLastProject`            | `true`         | **Reopen projects on startup**.                                                                                                                                                                                            |
 | `openProjectIn`                | `"ask"`        | Where **Open…** puts a project while another is open: `ask`, `new` (new window), `same` (current window) or `tab` (merge every opened project as a tab in an existing project window).                                     |
 | `cycleWindowsOnCurrentDesktop` | `false`        | macOS: **Switch only between windows on the current desktop**. **Next Project Window** and **Previous Project Window** skip minimized windows and windows on other desktops; a full-screen window is a desktop of its own. |
+| `keepAwake`                    | `"never"`      | macOS: **Keep the computer awake**: `never`, `whileWorking` (while agents or tasks are running) or `always` (OpenIDEA is open). The display may still turn off.                                                            |
+| `keepAwakeLidClosed`           | `false`        | macOS: **Also with the lid closed**. Turn it on in Settings, which installs what it needs.                                                                                                                                 |
 | `closeRemoteWindow`            | `"ask"`        | What closing a remote development window does with its backend: `ask`, `keep` (keep it running) or `stop`. Set by **Don't ask again** in that dialog, or in **Remote Development**.                                        |
 | `defaultProjectDirectory`      | `""`           | Starting folder of the Open and Clone dialogs; empty uses the OS default.                                                                                                                                                  |
 | `saveOnIdle` / `idleSeconds`   | `false` / `15` | **Save files if the IDE is idle for** the given number of seconds.                                                                                                                                                         |
@@ -93,6 +95,24 @@ Settings › Appearance & Behavior › System Settings, unless noted.
 | `dateFormat.pattern`           | `"dd.MM.yyyy"` | Date pattern with `dd`, `MM`, `MMM`, `yy`, `yyyy`.                                                                                                                                                                         |
 | `dateFormat.use24Hour`         | `true`         | 24-hour time.                                                                                                                                                                                                              |
 | `dateFormat.pretty`            | `true`         | "Today", "Yesterday", "5 min ago" (in lists with time, in the annotate gutter as the day alone).                                                                                                                           |
+
+With `keepAwake` set to **While agents or tasks are running**, a program left running from Run, such as a development server, keeps the computer awake until it is stopped. An agent waiting for your answer and a command started in the terminal do not.
+
+On battery, OpenIDEA stops keeping the computer awake at 20% and starts again above 25% or when the power is connected. The status bar shows whether the computer is kept awake, and whether that holds with the lid closed.
+
+**Also with the lid closed** switches the sleep of the whole system off for as long as the computer is kept awake, and restores it afterwards. If the lid is closed then, the computer goes to sleep. Do not carry the computer in a bag while this is on: it can get hot.
+
+macOS allows this only to an administrator, so turning it on asks for your password once. It installs this rule, which lets your user run these three commands, and no others, without a password:
+
+```text /etc/sudoers.d/openidea-keep-awake
+<your user name> ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1, /bin/rm -f /etc/sudoers.d/openidea-keep-awake
+```
+
+Turning the option off removes the rule. To remove it by hand:
+
+```bash
+sudo pmset -a disablesleep 0; sudo rm -f /etc/sudoers.d/openidea-keep-awake
+```
 
 ### `[appearance]`
 

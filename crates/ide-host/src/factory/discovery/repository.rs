@@ -59,7 +59,7 @@ pub(crate) async fn create(host: &Arc<Host>, window: &str, files: Vec<String>, m
             r.facts().git = GitState::Ready;
             for id in [source::COMMITS, source::WORKTREES] {
                 // There was nothing to read, and now there is.
-                if let Some(s) = r.source(id).filter(|s| s.state == SourceState::Skipped && s.detail != LEFT_OUT) {
+                if let Some(s) = r.source(id).filter(|s| s.state == SourceState::Skipped && !is_left_out(s)) {
                     s.state = SourceState::Waiting;
                     s.detail = String::new();
                 }

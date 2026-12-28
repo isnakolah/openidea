@@ -36,6 +36,7 @@ pub mod window_group;
 pub mod workspace;
 pub mod wsl;
 
+use crate::keep_awake;
 use crate::mobile;
 use crate::remote_dev;
 use crate::remote_iroh;
@@ -208,6 +209,7 @@ fn catalogue() -> (tauri_specta::Commands<tauri::Wry>, Vec<Command>) {
         desktop hotkeys;
         desktop http;
         desktop input_method;
+        desktop keep_awake;
         desktop mobile;
         desktop notification;
         desktop perf;

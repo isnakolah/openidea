@@ -794,6 +794,19 @@ pub async fn factory_refresh_sources(host: &Arc<Host>, window: &str, source: Opt
     host.factory.discovery().refresh_source(host, window, &paths, &factory, source.as_deref()).await
 }
 
+/// Leaves a tracker out of the factory, so that nothing is asked of it and its cards leave the board,
+/// or takes it back. Work that was begun stays either way.
+#[command(trust = trusted)]
+pub async fn factory_leave_out_source(host: &Arc<Host>, window: &str, source: String, out: bool) -> IdeResult<()> {
+    let paths = host.factory.paths(host, window)?;
+    let factory = host.factory.required(host, window).await?;
+    host.factory.discovery().leave_out_source(&factory, source, out).await?;
+    if !out {
+        host.factory.read_outside(&paths.root);
+    }
+    Ok(())
+}
+
 /// Lets the factory go on in the background after this app has quit, and says where. An error
 /// means that it can't, and that it stops with the app.
 #[command(trust = trusted)]
@@ -960,6 +973,7 @@ ide_command::domain!(
     factory_coverage,
     factory_restore_preview,
     factory_refresh_sources,
+    factory_leave_out_source,
     factory_keep_running,
     factory_turn_off,
     factory_kept,

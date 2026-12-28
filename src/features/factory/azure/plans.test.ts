@@ -237,7 +237,7 @@ describe("alerts", () => {
 
 describe("Azure DevOps approvals", () => {
   const project = { org: "Contoso", project: "Integration Orders" };
-  const approval = { id: "ap-1", pipelineName: "build-deploy-code-bff", stageName: "prod" };
+  const approval = { id: "ap-1", pipelineName: "build-deploy-bff", stageName: "prod" };
 
   it("approves and rejects with a token for Azure DevOps", () => {
     const yes = approve(project, approval, "ORD-799");
@@ -252,7 +252,7 @@ describe("Azure DevOps approvals", () => {
       "--body",
       '[{"approvalId":"ap-1","status":"approved","comment":"ORD-799"}]',
     ]);
-    expect(yes.summary).toBe("Approve build-deploy-code-bff · prod");
+    expect(yes.summary).toBe("Approve build-deploy-bff · prod");
     expect(bodyOf(reject(project, { id: "ap-2", pipelineName: null, stageName: null }).args)).toEqual([
       { approvalId: "ap-2", status: "rejected", comment: "" },
     ]);
@@ -263,10 +263,10 @@ describe("Azure DevOps approvals", () => {
 describe("Azure DevOps runs", () => {
   const project = { org: "Contoso", project: "Integration Orders" };
   const base = "https://dev.azure.com/Contoso/Integration%20Orders/_apis";
-  const run = { id: 4211, definitionName: "build-deploy-code-bff" };
+  const run = { id: 4211, definitionName: "build-deploy-bff" };
 
   it("starts a pipeline on a branch, or again on the commit of a run", () => {
-    const fresh = runPipeline(project, { id: 37, name: "build-deploy-code-bff" }, "main");
+    const fresh = runPipeline(project, { id: 37, name: "build-deploy-bff" }, "main");
     expect(fresh.args.slice(0, 5)).toEqual([
       "rest",
       "--method",
@@ -275,7 +275,7 @@ describe("Azure DevOps runs", () => {
       `${base}/pipelines/37/runs?api-version=7.1`,
     ]);
     expect(bodyOf(fresh.args)).toEqual({ resources: { repositories: { self: { refName: "refs/heads/main" } } } });
-    expect(fresh.summary).toBe("Run build-deploy-code-bff on main");
+    expect(fresh.summary).toBe("Run build-deploy-bff on main");
     const again = runPipeline(project, { id: 37, name: "bff" }, "feature/ORD-1", "abcdef1234567");
     expect(bodyOf(again.args)).toEqual({
       resources: { repositories: { self: { refName: "refs/heads/feature/ORD-1", version: "abcdef1234567" } } },
@@ -289,13 +289,13 @@ describe("Azure DevOps runs", () => {
     const cancel = cancelRun(project, run);
     expect(cancel.args[4]).toBe(`${base}/build/builds/4211?api-version=7.1`);
     expect(bodyOf(cancel.args)).toEqual({ status: "cancelling" });
-    expect(cancel.summary).toBe("Cancel build-deploy-code-bff #4211");
+    expect(cancel.summary).toBe("Cancel build-deploy-bff #4211");
     const retry = retryStage(project, run, { name: "Deploy prod", identifier: "deploy_prod" });
     expect(retry.args[2]).toBe("patch");
     expect(retry.args[4]).toBe(`${base}/build/builds/4211/stages/deploy_prod?api-version=7.1-preview.1`);
     expect(retry.args[6]).toBe(ADO_RESOURCE);
     expect(bodyOf(retry.args)).toEqual({ state: "retry", forceRetryAllJobs: false });
-    expect(retry.summary).toBe("Retry Deploy prod in build-deploy-code-bff #4211");
+    expect(retry.summary).toBe("Retry Deploy prod in build-deploy-bff #4211");
     expect(bodyOf(retryStage(project, run, { name: "Build", identifier: "Build" }, true).args)).toEqual({
       state: "retry",
       forceRetryAllJobs: true,

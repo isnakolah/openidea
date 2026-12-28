@@ -115,6 +115,27 @@
   container-type: normal;
 }
 
+/* The factory is paused, while the Lead's line is not on screen to say so */
+
+.paused {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-0-5);
+  padding-inline-start: 8px;
+}
+
+.paused small + small {
+  max-width: 200px;
+}
+
+/* The reason stays in the tooltip. */
+@container work (max-width: 760px) {
+  .paused small + small {
+    display: none;
+  }
+}
+
 /* The board's own controls */
 
 .tools {

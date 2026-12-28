@@ -1,4 +1,5 @@
 use super::*;
+use ide_factory::setup::Tie;
 use ide_factory::{Correction, FoundState, FoundWhose, GitState, Setup, TryState};
 use std::process::Command;
 
@@ -210,6 +211,7 @@ fn a_ticket_that_disagrees_with_git_is_shown_with_both_sides() {
         title: "Booking form".into(),
         state: "Open".into(),
         open: true,
+        ties: vec![Tie::Author],
         created_ms: 1.0,
         updated_ms: now_ms(),
         ..Default::default()
@@ -385,6 +387,49 @@ fn a_review_that_was_left_reads_the_project_again_but_not_what_was_left_out() {
 }
 
 #[test]
+fn a_tracker_left_out_in_setup_is_not_read_until_it_is_brought_back() {
+    let repo = Repo::new();
+    let d = discovery();
+    let open = opened(&d, &repo);
+    let edit = |e: SetupEdit| d.edit(&repo.paths(), open.setup().unwrap().revision, e).unwrap();
+    for id in [source::GITHUB, source::JIRA, source::AZURE] {
+        assert!(open.wanted(id));
+        edit(SetupEdit::Skip { source: id.into() });
+        assert!(!open.wanted(id), "{id}");
+        edit(SetupEdit::BringBack { source: id.into() });
+        assert!(open.wanted(id), "{id}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_tracker_left_out_of_a_running_factory_is_never_asked() {
+    let (repo, setup) = with_workflow(None);
+    let host = hosted(&repo);
+    let (d, paths) = (discovery(), repo.paths());
+    let factory = Factory::activate(paths.clone(), setup).await.unwrap();
+    let sources = async || factory.read(|s| s.sources.clone()).await.unwrap();
+    for id in [source::GITHUB, source::JIRA, source::AZURE] {
+        d.leave_out_source(&factory, id.into(), true).await.unwrap();
+        let before = sources().await;
+        assert!(leaves_out(&before, id));
+        let refused = d.refresh_source(&host, "main", &paths, &factory, Some(id)).await.unwrap_err();
+        assert_eq!((refused.kind, refused.message.as_str()), (ErrorKind::Unavailable, LEFT_OUT));
+        assert_eq!(sources().await, before);
+    }
+    // Reading everything passes them over.
+    d.refresh(&host, "main", &paths, &factory).await.unwrap();
+    let after = sources().await;
+    assert!([source::GITHUB, source::JIRA, source::AZURE].iter().all(|id| leaves_out(&after, id)));
+
+    d.leave_out_source(&factory, source::GITHUB.into(), false).await.unwrap();
+    let github = sources().await.into_iter().find(|s| s.id == source::GITHUB).unwrap();
+    assert_eq!(github.state, SourceState::Waiting);
+    assert!(d.leave_out_source(&factory, source::COMMITS.into(), true).await.is_err());
+    factory.close().await.unwrap();
+    host.close_project("main");
+}
+
+#[test]
 fn what_could_not_be_used_is_read_once_it_is_there() {
     let repo = Repo::new();
     let d = discovery();
@@ -541,6 +586,7 @@ fn the_team_gets_cards_only_when_everything_is_read() {
         state: "To Do".into(),
         open: true,
         mine,
+        ties: vec![if mine { Tie::Assigned } else { Tie::Following }],
         assignee: Some(assignee.into()),
         created_ms: 1.0,
         updated_ms: now_ms(),
@@ -562,7 +608,7 @@ fn the_team_gets_cards_only_when_everything_is_read() {
     assert_eq!(whose("ORD-733"), Some(FoundWhose::Team));
     assert_ne!(whose("ORD-806"), Some(FoundWhose::Team), "somebody else has it");
     let counts = &setup.facts.as_ref().unwrap().tickets[0];
-    assert_eq!((counts.mine, counts.others, counts.total), (1, 30, Some(31)));
+    assert_eq!((counts.mine, counts.others, counts.total), (2, 29, Some(31)));
     assert!(setup.talk.iter().any(|l| l.text.starts_with("I would start with ORD-733.")), "{:?}", setup.talk);
 }
 

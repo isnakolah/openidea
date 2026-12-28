@@ -23,6 +23,9 @@ pub struct Pr {
     /// When it was completed, and by whom.
     pub closed: Option<(String, Value)>,
     pub reviewers: Vec<Value>,
+    pub author: Value,
+    /// The work items it names, whole.
+    pub items: Vec<Value>,
 }
 
 impl Pr {
@@ -35,6 +38,8 @@ impl Pr {
             threads: vec![],
             closed: None,
             reviewers: vec![],
+            author: json!({ "id": "noor", "displayName": "Noor Bakr", "uniqueName": "" }),
+            items: vec![],
         }
     }
 
@@ -46,7 +51,7 @@ impl Pr {
     fn json(&self) -> Value {
         json!({
             "pullRequestId": self.id, "title": "Refuse late orders", "status": self.status, "description": "",
-            "createdBy": { "id": "noor", "displayName": "Noor Bakr", "uniqueName": "" },
+            "createdBy": self.author,
             "sourceRefName": format!("refs/heads/{}", self.branch), "targetRefName": "refs/heads/main",
             "creationDate": "2026-12-01T10:00:00Z", "lastMergeSourceCommit": { "commitId": self.commit },
             "closedDate": self.closed.as_ref().map(|(at, _)| at), "closedBy": self.closed.as_ref().map(|(_, who)| who),
@@ -73,6 +78,8 @@ struct World {
     code: Option<Vec<(String, String)>>,
     /// `orders vote 12 10`, in the order they came.
     writes: Vec<String>,
+    /// The path of every question, in the order they came.
+    asked: Vec<String>,
     /// The commit branches have when a pull request is made from them.
     pushed: BTreeMap<String, String>,
     /// Somebody pushes this commit right after the next comment.
@@ -160,6 +167,10 @@ impl StandIn {
         self.world.lock().code = Some(hits);
     }
 
+    pub fn asked(&self) -> Vec<String> {
+        self.world.lock().asked.clone()
+    }
+
     pub fn writes(&self) -> Vec<String> {
         self.world.lock().writes.clone()
     }
@@ -177,9 +188,18 @@ impl World {
         let url = reqwest::Url::parse(&format!("http://127.0.0.1{path}")).unwrap();
         let asked = |name: &str| url.query_pairs().find(|(k, _)| k == name).map(|(_, v)| v.into_owned());
         let parts: Vec<&str> = url.path_segments().unwrap().collect();
+        if method == "GET" {
+            self.asked.push(path.to_owned());
+        }
         match parts[1..] {
             ["_apis", "connectionData"] => {
                 return (200, json!({ "authenticatedUser": { "id": ME, "providerDisplayName": "Ida Holm" } }));
+            }
+            ["_apis", "wit", "workitems"] => {
+                let ids = asked("ids").unwrap();
+                let all = self.repositories.values().flatten().flat_map(|p| &p.items);
+                let named = all.filter(|i| ids.split(',').any(|id| i["id"].to_string() == id));
+                return (200, json!({ "value": named.collect::<Vec<_>>() }));
             }
             [_, "_apis", "policy", "evaluations"] => return (200, json!({ "value": [] })),
             [project, "_apis", "git", "repositories"] => {
@@ -225,6 +245,10 @@ impl World {
             let source = asked("searchCriteria.sourceRefName");
             let found = all.iter().filter(|p| status == "all" || p.status == status);
             let found = found.filter(|p| source.as_ref().is_none_or(|s| *s == format!("refs/heads/{}", p.branch)));
+            let (creator, reviewer) = (asked("searchCriteria.creatorId"), asked("searchCriteria.reviewerId"));
+            let is = |who: &Value, id: &String| who["id"] == id.as_str();
+            let found = found.filter(|p| creator.as_ref().is_none_or(|id| is(&p.author, id)));
+            let found = found.filter(|p| reviewer.as_ref().is_none_or(|id| p.reviewers.iter().any(|r| is(r, id))));
             return (200, json!({ "value": found.map(Pr::json).collect::<Vec<_>>() }));
         }
         let ["pullrequests", id, ref rest @ ..] = rest[..] else { panic!("{method} {path}") };
@@ -234,7 +258,11 @@ impl World {
         match (method, rest) {
             ("GET", []) => (200, pr.json()),
             ("GET", ["threads"]) => (200, json!({ "value": pr.threads })),
-            ("GET", ["statuses" | "workitems"]) => (200, json!({ "value": [] })),
+            ("GET", ["statuses"]) => (200, json!({ "value": [] })),
+            ("GET", ["workitems"]) => {
+                let id = |i: &Value| json!({ "id": i["id"].to_string() });
+                (200, json!({ "value": pr.items.iter().map(id).collect::<Vec<_>>() }))
+            }
             ("POST", ["threads"]) => {
                 let text = body["comments"][0]["content"].as_str().unwrap();
                 let thread = json!({

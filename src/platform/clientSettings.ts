@@ -15,6 +15,8 @@ export const CLIENT_SETTINGS_KEYS = [
   "general.closeTabsWithWindow",
   "general.openProjectIn",
   "general.cycleWindowsOnCurrentDesktop",
+  "general.keepAwake",
+  "general.keepAwakeLidClosed",
   "general.closeRemoteWindow",
   "general.updateSource",
   "general.updateChannel",

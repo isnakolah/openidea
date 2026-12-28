@@ -3575,6 +3575,49 @@ fn a_ticket_taken_back_is_where_jira_has_it() {
 }
 
 #[test]
+fn the_cards_of_a_tracker_left_out_go_and_come_back_with_it() {
+    use crate::setup::{leaves_out, source};
+    let mut w = World::new(1, 1);
+    let mut with_a_pull_request = mirrored("ORD-2", "In Progress", TaskState::Building);
+    with_a_pull_request.mirror.pull_requests = vec![MirrorPullRequest {
+        id: 12,
+        title: "Refuse late orders".into(),
+        url: "https://dev.azure.com/example/orders/_git/orders/pullrequest/12".into(),
+        status: "active".into(),
+        draft: false,
+        source: "feature/ORD-2-late-orders".into(),
+        target: "main".into(),
+        approvals: 0,
+    }];
+    w.mirror(vec![
+        mirrored("ORD-1", "In Progress", TaskState::Building),
+        with_a_pull_request,
+        mirrored("ORD-3", "Done", TaskState::Done),
+        mirrored("ORD-4", "ToDo", TaskState::Planned),
+    ]);
+    let ids = ["ORD-1", "ORD-2", "ORD-3", "ORD-4"].map(|key| w.mirror_of(key));
+    // The person set this one aside before, for a reason of their own.
+    w.you(FactoryAction::SetAside { task: ids[3], reason: "Not now".into() }).unwrap();
+    let aside = |w: &World| ids.map(|id| w.task(id).is_aside());
+    let set =
+        |w: &mut World, id: &str, out: bool| w.change(&Actor::Host, None, |c| super::sources::set_left_out(c, id, out));
+
+    set(&mut w, source::JIRA, true).unwrap();
+    assert!(leaves_out(&w.state.sources, source::JIRA) && !leaves_out(&w.state.sources, source::GITHUB));
+    assert_eq!(aside(&w), [true, false, false, true], "work that was begun and what is done stay");
+    set(&mut w, source::GITHUB, true).unwrap();
+    set(&mut w, source::GITHUB, false).unwrap();
+    assert_eq!(aside(&w), [true, false, false, true], "it is another tracker's");
+
+    set(&mut w, source::JIRA, false).unwrap();
+    assert!(!leaves_out(&w.state.sources, source::JIRA));
+    assert_eq!(aside(&w), [false, false, false, true]);
+    assert_eq!(w.is(ids[0]), TaskState::Building);
+    assert!(set(&mut w, source::COMMITS, true).is_err(), "only a tracker can be left out");
+    check(&w.state);
+}
+
+#[test]
 fn a_ticket_the_person_moved_shows_it_at_once_and_is_not_marked() {
     let mut w = World::new(1, 1);
     let read = |key: &str, status: &str, state: TaskState, updated: &str| {
@@ -3741,6 +3784,16 @@ fn a_record_from_before_updates_were_kept_still_opens() {
     let card = json["card"].as_object_mut().unwrap();
     assert!(card.remove("update").is_some() && card.remove("waitsIn").is_some());
     assert_eq!(serde_json::from_value::<TaskRecord>(json).unwrap(), record);
+}
+
+#[test]
+fn a_ticket_somebody_works_on_stays_when_its_tracker_is_left_out() {
+    let mut w = two_tickets();
+    let on_it = worked::SeenConversation { ticket: Some("ORD-692".into()), ..conversation("a", "Validate") };
+    w.found(&worked::Seen { conversations: Some(vec![on_it]), ..Default::default() });
+    w.change(&Actor::Host, None, |c| super::sources::set_left_out(c, crate::setup::source::JIRA, true)).unwrap();
+    let aside = |key| w.task(w.mirror_of(key)).is_aside();
+    assert!(aside("ORD-69") && !aside("ORD-692"));
 }
 
 #[test]

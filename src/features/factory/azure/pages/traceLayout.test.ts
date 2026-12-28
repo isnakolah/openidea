@@ -29,7 +29,7 @@ const sql = span({
   id: "sql",
   parentId: "req",
   name: "SELECT certificates",
-  target: "certdb",
+  target: "ordersdb",
   startMs: 100,
   durationMs: 1600,
 });
@@ -109,7 +109,7 @@ describe("requests", () => {
     const text = traceSummary(trace, "Nonprod");
     expect(text).toContain("GET /certificates answered 500 in 2 s on ca-shop-api in Nonprod");
     expect(text).toContain("Exception NullReferenceException on ca-shop-api: Object reference not set");
-    expect(text).toContain("The slowest call was SELECT certificates to certdb: 1.6 s.");
+    expect(text).toContain("The slowest call was SELECT certificates to ordersdb: 1.6 s.");
     expect(text).toContain("Operation id: op-1");
   });
 });

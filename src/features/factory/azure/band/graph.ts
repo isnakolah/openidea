@@ -112,7 +112,7 @@ export interface Target {
   detail: string | null;
 }
 
-/** What a dependency's target is: `sbns-x.servicebus.windows.net/sbt-a/Subscriptions/s`, `psql-x.postgres.database.azure.com | certdb`. */
+/** What a dependency's target is: `sbns-x.servicebus.windows.net/sbt-a/Subscriptions/s`, `psql-x.postgres.database.azure.com | ordersdb`. */
 export function classifyTarget(target: string, type: string): Target {
   const raw = target.trim().replace(/^[a-z][a-z0-9+.-]*:\/\//i, "");
   const cut = raw.search(/[/|]/);

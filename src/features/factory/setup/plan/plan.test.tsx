@@ -6,7 +6,7 @@ import { useContextMenuStore } from "@/ui";
 import { provideNotificationService, provideTalk, type TalkProps } from "@/workbench/contributions";
 import { historyRead } from "../../sample/setup";
 import { teamCards, useSetup, type FactId } from "../store";
-import { doFirst, leaveAlone } from "./corrections";
+import { doFirst, leaveAlone, leaveSourceOut, readSourceAgain } from "./corrections";
 import { CardPopover } from "./CardPopover";
 import { FactPopover } from "./FactPopover";
 import { numberOf } from "./foundCard";
@@ -638,6 +638,61 @@ describe("facts", () => {
     expect(
       screen.getByText(/Nothing is written to Jira or Azure DevOps before you hand a ticket over\./),
     ).toBeVisible();
+  });
+
+  const sourceOf = (id: string, title: string, over: Partial<Setup["sources"][number]> = {}) => ({
+    id,
+    title,
+    detail: "",
+    state: "done" as const,
+    read: 1,
+    total: null,
+    lastMs: 1,
+    changes: [],
+    ...over,
+  });
+  const LEFT = { state: "skipped" as const, detail: "You left it out" };
+
+  it("leaves a tracker out where its tickets are counted, also before it was read", async () => {
+    const tickets = [{ tracker: "GitHub", mine: 2, others: 0, pullRequests: 0, read: 2, total: null }];
+    const sources = [sourceOf("github", "GitHub issues"), sourceOf("jira", "Jira", { state: "waiting" })];
+    open("tickets", { facts: facts({ tickets }), sources, reading: true });
+    fireEvent.click(await screen.findByRole("button", { name: "Leave Out GitHub" }));
+    expect(executeAction).toHaveBeenLastCalledWith("factory.setup.source.leaveOut", { source: "github" });
+    fireEvent.click(screen.getByRole("button", { name: "Leave Out Jira" }));
+    expect(executeAction).toHaveBeenLastCalledWith("factory.setup.source.leaveOut", { source: "jira" });
+  });
+
+  it("has a way back for a tracker that was left out, also when no other is there", async () => {
+    open("tickets", { sources: [sourceOf("github", "GitHub issues", LEFT)] });
+    expect(await screen.findByText("You left it out")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Read GitHub Again" }));
+    expect(executeAction).toHaveBeenLastCalledWith("factory.setup.source.bringBack", { source: "github" });
+    cleanup();
+    open("tickets", { sources: [sourceOf("github", "GitHub issues", LEFT)], acceptedMs: 1 });
+    await screen.findByText("You left it out");
+    expect(screen.queryByRole("button", { name: "Read GitHub Again" })).toBeNull();
+  });
+
+  it("reads a tracker that is taken back, after a reading that is under way", async () => {
+    const waiting = plan({ sources: [sourceOf("github", "GitHub issues", { state: "waiting" })] });
+    const edits = host(waiting);
+    client.setupStart.mockResolvedValue(waiting);
+    await leaveSourceOut("github");
+    await readSourceAgain("github");
+    expect(edits).toEqual([
+      { type: "skip", source: "github" },
+      { type: "bringBack", source: "github" },
+    ]);
+    expect(client.setupStart).toHaveBeenCalledOnce();
+
+    host({ ...waiting, reading: true });
+    const back = readSourceAgain("github");
+    await waitFor(() => expect(useSetup.getState().setup!.revision).toBe(waiting.revision + 1));
+    expect(client.setupStart).toHaveBeenCalledOnce();
+    act(() => useSetup.setState({ setup: { ...waiting, revision: waiting.revision + 2 } }));
+    await back;
+    expect(client.setupStart).toHaveBeenCalledTimes(2);
   });
 
   it("names no machine when it reads again: the factory lives where the project is", async () => {

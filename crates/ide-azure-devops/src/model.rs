@@ -357,6 +357,9 @@ pub struct AdoWorkItem {
     pub state: String,
     /// The item's page.
     pub web_url: String,
+    /// `None`: nobody, or the item could not be read.
+    pub assigned_to: Option<AdoIdentity>,
+    pub created_by: Option<AdoIdentity>,
 }
 
 /// A new thread: on lines of a file's new version, or on the whole pull request.
@@ -839,6 +842,11 @@ pub mod wire {
         pub id: String,
     }
 
+    /// Older servers send a name instead of an identity, which must not cost the whole list.
+    fn person<'de, D: serde::Deserializer<'de>>(value: D) -> Result<Option<IdentityRef>, D::Error> {
+        Ok(serde_json::from_value(serde_json::Value::deserialize(value)?).ok())
+    }
+
     #[derive(Deserialize, Default)]
     #[serde(default)]
     pub struct WorkItemFields {
@@ -848,6 +856,10 @@ pub mod wire {
         pub kind: String,
         #[serde(rename = "System.State")]
         pub state: String,
+        #[serde(rename = "System.AssignedTo", deserialize_with = "person")]
+        pub assigned_to: Option<IdentityRef>,
+        #[serde(rename = "System.CreatedBy", deserialize_with = "person")]
+        pub created_by: Option<IdentityRef>,
     }
 
     #[derive(Deserialize, Default)]

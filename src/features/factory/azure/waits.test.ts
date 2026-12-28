@@ -30,7 +30,7 @@ const signedIn: AzStatus = {
 const approval = (over: Partial<AdoApproval> = {}): AdoApproval => ({
   id: "a1",
   status: "pending",
-  pipelineName: "build-deploy-code-bff",
+  pipelineName: "build-deploy-bff",
   runId: 51904,
   stageName: "Deploy_prod",
   createdOn: minutes(-150),
@@ -94,7 +94,7 @@ describe("what Azure has waiting", () => {
         key: "azure:approval:a1",
         task: null,
         title: "Azure DevOps",
-        question: "build-deploy-code-bff waits for approval to deploy Deploy_prod",
+        question: "build-deploy-bff waits for approval to deploy Deploy_prod",
         why: "Check nonprod first.",
         blocking: false,
         decision: null,

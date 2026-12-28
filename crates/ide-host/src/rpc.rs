@@ -509,6 +509,7 @@ pub fn client_accepts(event: &IdeEvent, trusted: bool) -> bool {
     match event {
         IdeEvent::WindowGroupsChanged
         | IdeEvent::McpBackgroundProjectsChanged
+        | IdeEvent::KeepAwakeChanged
         | IdeEvent::MobileDevicesChanged
         | IdeEvent::AccountChanged
         | IdeEvent::IrohHostsChanged
@@ -1001,6 +1002,7 @@ mod tests {
             IdeEvent::WindowGroupsChanged,
             IdeEvent::WindowFullscreenChanged,
             IdeEvent::McpBackgroundProjectsChanged,
+            IdeEvent::KeepAwakeChanged,
             IdeEvent::MobileDevicesChanged,
             IdeEvent::AccountChanged,
             IdeEvent::IrohHostsChanged,

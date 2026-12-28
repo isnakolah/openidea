@@ -172,10 +172,17 @@ export type UpdateChannelSetting = "stable" | "nightly";
 /** The channel this build updates from by default, as the backend's `UpdateChannel::of_version`. */
 export const BUILD_UPDATE_CHANNEL: UpdateChannelSetting = appVersion.includes("-nightly.") ? "nightly" : "stable";
 
+/** `whileWorking`: agents or tasks are running; `always`: OpenIDEA is open. */
+export type KeepAwake = "never" | "whileWorking" | "always";
+
 export interface GeneralExtras {
   openProjectIn: OpenProjectIn;
   /** macOS: Next / Previous Window skip windows on other desktops (Spaces). */
   cycleWindowsOnCurrentDesktop: boolean;
+  /** macOS: when to keep the computer from going to sleep on its own. */
+  keepAwake: KeepAwake;
+  /** macOS: also with the lid closed. The backend writes it, with the sudo rule it needs. */
+  keepAwakeLidClosed: boolean;
   /** Remote Development › When closing a remote window: ask, or always keep / stop the backend. */
   closeRemoteWindow: CloseRemoteWindow;
   updateSource: UpdateSourceSetting;
@@ -315,6 +322,8 @@ const NAV_BAR_POSITIONS: readonly NavigationBarPosition[] = ["top", "statusBar",
 export const DEFAULT_GENERAL_EXTRAS: GeneralExtras = {
   openProjectIn: "ask",
   cycleWindowsOnCurrentDesktop: false,
+  keepAwake: "never",
+  keepAwakeLidClosed: false,
   closeRemoteWindow: "ask",
   updateSource: "auto",
   updateChannel: BUILD_UPDATE_CHANNEL,
@@ -481,6 +490,8 @@ export function validateGeneralExtras(raw: unknown): GeneralExtras {
   return {
     openProjectIn: oneOf(g.openProjectIn, ["ask", "new", "same", "tab"] as const, d.openProjectIn),
     cycleWindowsOnCurrentDesktop: bool(g.cycleWindowsOnCurrentDesktop, d.cycleWindowsOnCurrentDesktop),
+    keepAwake: oneOf(g.keepAwake, ["never", "whileWorking", "always"] as const, d.keepAwake),
+    keepAwakeLidClosed: bool(g.keepAwakeLidClosed, d.keepAwakeLidClosed),
     closeRemoteWindow: oneOf(g.closeRemoteWindow, ["ask", "keep", "stop"] as const, d.closeRemoteWindow),
     updateSource: oneOf(g.updateSource, ["auto", "github", "cnb"] as const, d.updateSource),
     updateChannel: oneOf(g.updateChannel, ["stable", "nightly"] as const, d.updateChannel),

@@ -11,9 +11,11 @@ import type {
 } from "@/platform/ipc";
 import type { FactoryClient } from "../client";
 import { now } from "../shared/format";
+import { TRACKERS } from "../shared/trackers";
 import { orders } from "./board";
 import { currentScene, type Scene } from "./current";
 import { lead, member } from "./people";
+import { leftOut } from "./setup";
 import {
   ALL_READ,
   doingAt,
@@ -385,6 +387,13 @@ function corrected(setup: Setup, edit: SetupEdit, replaced: Replaced): Setup {
       const known = factsAt("whole", ALL_READ).follows.find((f) => f.path === edit.path);
       const file = known ?? { path: edit.path, lines: null, items: null, skill: false };
       return { ...setup, facts: { ...facts, follows: edit.on ? [...others, file] : others } };
+    }
+    case "skip":
+    case "bringBack": {
+      const out = edit.type === "skip";
+      const sources = setup.sources.map((s) => (s.id === edit.source ? leftOut(s, out) : s));
+      const stays = ({ tracker }: { tracker: string }) => !out || tracker !== TRACKERS[edit.source];
+      return { ...setup, sources, facts: facts && { ...facts, tickets: facts.tickets.filter(stays) } };
     }
     case "setLimits":
       return { ...setup, limits: edit.limits };

@@ -8,7 +8,7 @@ describe("replaying a request here", () => {
     method: "get",
     url: "https://ca-orders-np-eus-bff.example/api/v1/certificates?expiringWithin=30&code=***&access_token=abc",
     dimensions: [
-      { key: "X-OrganizationId", value: "org-1" },
+      { key: "X-CustomerId", value: "org-1" },
       { key: "Authorization", value: "Bearer abc" },
       { key: "X-Api-Key", value: "k" },
       { key: "X-Session-Token", value: "t" },
@@ -22,7 +22,7 @@ describe("replaying a request here", () => {
     const local = rebuildRequest(request, "http://localhost:5090/");
     expect(local.method).toBe("GET");
     expect(local.url).toBe("http://localhost:5090/api/v1/certificates?expiringWithin=30");
-    expect(local.headers).toEqual([{ name: "X-OrganizationId", value: "org-1" }]);
+    expect(local.headers).toEqual([{ name: "X-CustomerId", value: "org-1" }]);
     expect(local.left).toEqual(["code", "access_token", "X-Api-Key", "X-Session-Token", "X-Forwarded-Auth"]);
   });
 
@@ -30,7 +30,7 @@ describe("replaying a request here", () => {
     for (const name of ["Authorization", "cookie", "X-API-KEY", "Ocp-Apim-Subscription-Key", "X-Client-Secret"])
       expect(isSecretHeader(name), name).toBe(true);
     expect(isSecretHeader("X-Anything", "Bearer x")).toBe(true);
-    expect(isSecretHeader("X-OrganizationId", "org-1")).toBe(false);
+    expect(isSecretHeader("X-CustomerId", "org-1")).toBe(false);
   });
 
   it("rebuilds a bare path", () => {
@@ -42,7 +42,7 @@ describe("replaying a request here", () => {
   it("writes it for the HTTP Client and for curl", () => {
     const local = rebuildRequest(request, "http://localhost:5090");
     expect(toHttpFile(local, "Replay of 4bf92f35")).toBe(
-      "### Replay of 4bf92f35\nGET http://localhost:5090/api/v1/certificates?expiringWithin=30\nX-OrganizationId: org-1\n",
+      "### Replay of 4bf92f35\nGET http://localhost:5090/api/v1/certificates?expiringWithin=30\nX-CustomerId: org-1\n",
     );
     const curl = toCurl(local);
     expect(curl.args).toEqual([
@@ -51,11 +51,11 @@ describe("replaying a request here", () => {
       "-X",
       "GET",
       "-H",
-      "X-OrganizationId: org-1",
+      "X-CustomerId: org-1",
       "http://localhost:5090/api/v1/certificates?expiringWithin=30",
     ]);
     expect(curl.display).toBe(
-      "curl -sS -i -X GET -H 'X-OrganizationId: org-1' 'http://localhost:5090/api/v1/certificates?expiringWithin=30'",
+      "curl -sS -i -X GET -H 'X-CustomerId: org-1' 'http://localhost:5090/api/v1/certificates?expiringWithin=30'",
     );
     expect(roleOfApp("ca-orders-np-eus-bff")).toBe("bff");
   });
@@ -67,7 +67,7 @@ const setup: AzLocalSetup = {
     project: "Orders.AppHost",
     resources: [
       { name: "postgres", kind: "postgres", detail: null },
-      { name: "certdb", kind: "database", detail: null },
+      { name: "ordersdb", kind: "database", detail: null },
       { name: "servicebus", kind: "serviceBus", detail: null },
       { name: "api", kind: "project", detail: null },
       { name: "mail", kind: "container", detail: "mailhog/mailhog" },
@@ -178,7 +178,7 @@ describe("your machine vs nonprod", () => {
   });
 
   it("lines up the resources by kind", () => {
-    expect(row("resource:postgres")).toMatchObject({ state: "same", here: "postgres, certdb" });
+    expect(row("resource:postgres")).toMatchObject({ state: "same", here: "postgres, ordersdb" });
     expect(row("resource:serviceBus").state).toBe("onlyHere");
     expect(row("resource:keyVault").state).toBe("onlyThere");
     expect(row("resource:container").here).toBe("mail (mailhog/mailhog)");

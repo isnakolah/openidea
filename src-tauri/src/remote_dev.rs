@@ -313,6 +313,15 @@ impl Connection {
         id
     }
 
+    /// What the server works on; nothing when it doesn't answer, or is too old to know the question.
+    pub(crate) async fn work(&self) -> ide_core::work::Work {
+        let asked = self.invoke(SERVER_WINDOW, "host_work".into(), serde_json::json!({}));
+        match tokio::time::timeout(std::time::Duration::from_secs(10), asked).await {
+            Ok(Ok(work)) => serde_json::from_value(work).unwrap_or_default(),
+            _ => Default::default(),
+        }
+    }
+
     /// Runs `cmd` on the server in `window`, one of the project's windows there.
     pub(crate) async fn invoke(&self, window: &str, cmd: String, args: Value) -> IdeResult<Value> {
         let call = Invoke { window: window.to_owned(), cmd, args };
@@ -751,6 +760,7 @@ impl Handler for ClientHandler {
             "event" => match serde_json::from_value::<EventMessage>(params) {
                 Ok(m) => {
                     if self.serves() && ide_host::rpc::client_accepts(&m.event, self.trusted()) {
+                        crate::keep_awake::heard(&self.app, &m.event);
                         self.deliver(m);
                     }
                 }

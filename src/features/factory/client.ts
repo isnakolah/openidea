@@ -128,6 +128,8 @@ export interface FactoryClient {
   restorePreview(version: number): Promise<FactoryRestorePreview>;
   /** One source, or all when `null`. */
   refreshSources(source: string | null): Promise<void>;
+  /** Leaves a tracker out, so that nothing is asked of it, or takes it back. Reads nothing. */
+  leaveOutSource(source: string, out: boolean): Promise<void>;
   /** What cleaning would remove and keep, with sizes; nothing is removed. */
   cleanupPreview(): Promise<CleanupReceipt>;
   /** The unified diff of the person's own edit. */
@@ -253,6 +255,7 @@ const hostClient: FactoryClient = {
   readFile: (path) => call(commands.fsReadText(path)),
   restorePreview: (version) => call(commands.factoryRestorePreview(version)),
   refreshSources: async (source) => void (await call(commands.factoryRefreshSources(source))),
+  leaveOutSource: async (source, out) => void (await call(commands.factoryLeaveOutSource(source, out))),
   cleanupPreview: () => call(commands.factoryCleanupPreview()),
   editDiff: (edit) => call(commands.factoryEditDiff(edit)),
   keepRunning: () => call(commands.factoryKeepRunning()),

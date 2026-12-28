@@ -14,7 +14,7 @@ export const SECRET_NAME =
   /secret|password|passwd|pwd|token|apikey|api_key|connectionstring|connection_string|sas|credential/i;
 /** Query parameters that carry a credential (`sig` of a SAS, `code` of a function key). */
 const SECRET_PARAMS = /^(sig|code|key|access_token|id_token)$/i;
-/** A custom dimension named like a header the app may have logged: `X-OrganizationId`. */
+/** A custom dimension named like a header the app may have logged: `X-CustomerId`. */
 const HEADER_LIKE = /^x-[a-z0-9-]+$/i;
 
 /** Whether a header must not be sent again: it says who the caller is, or looks secret. */

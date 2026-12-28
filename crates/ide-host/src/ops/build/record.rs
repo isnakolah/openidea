@@ -395,6 +395,13 @@ impl Building {
         }
     }
 
+    /// Whether a build of any folder runs in `host`.
+    pub(crate) fn any(host: &Host) -> bool {
+        let ours = |owner: &Weak<Requests>| std::ptr::eq(owner.as_ptr(), Arc::as_ptr(&host.requests));
+        let records: Vec<_> = OPEN.lock().iter().filter(|(owner, _)| ours(owner)).map(|(_, r)| r.clone()).collect();
+        records.iter().any(|r| r.marks.lock().held.iter().any(|h| h.turn.is_some()))
+    }
+
     /// Follows a build command an agent runs in `root` itself; `None` while the IDE builds there.
     pub(crate) fn command(host: &Host, root: &Path, by: &RunOwner) -> Option<Self> {
         let records = Records::of(host, root);
@@ -884,6 +891,7 @@ mod tests {
         let host = orders.host();
         let (token, person) = (CancellationToken::new(), RunOwner::person());
         let first = Building::begin(&host, &orders.root, &person, true, &token, || {}).await.unwrap();
+        assert!(host.work_in_progress().builds);
         // The worktree is free.
         orders.build(&host, Some(&orders.worktree)).await.unwrap();
 
@@ -897,6 +905,7 @@ mod tests {
         assert!(!second.is_finished());
         drop(first);
         second.await.unwrap().unwrap();
+        assert!(!host.work_in_progress().builds);
 
         let _held = Building::begin(&host, &orders.root, &person, true, &token, || {}).await.unwrap();
         let gone = CancellationToken::new();

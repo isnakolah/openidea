@@ -1796,6 +1796,11 @@ export const commands = {
 	factoryKept: () => typedError<boolean, IdeError>(__TAURI_INVOKE("factory_kept")),
 	factoryKinds: () => typedError<FactoryKind[], IdeError>(__TAURI_INVOKE("factory_kinds")),
 	/**
+	 *  Leaves a tracker out of the factory, so that nothing is asked of it and its cards leave the board,
+	 *  or takes it back. Work that was begun stays either way.
+	 */
+	factoryLeaveOutSource: (source: string, out: boolean) => typedError<null, IdeError>(__TAURI_INVOKE("factory_leave_out_source", { source, out })),
+	/**
 	 *  The models the agents of the team offer with this account, by what the agents say themselves: one that was not asked
 	 *  lately is started once without a prompt. `again` asks anew.
 	 */
@@ -2280,6 +2285,8 @@ export const commands = {
 	 *  `include_processes` is true, the process breakdown of OpenIDEA and top host processes.
 	 */
 	hostMetrics: (includeProcesses: boolean) => typedError<HostMetrics_Serialize, IdeError>(__TAURI_INVOKE("host_metrics", { includeProcesses })),
+	/**  What this host works on: the desktop asks its remote hosts, to keep the computer awake meanwhile. */
+	hostWork: () => typedError<Work, IdeError>(__TAURI_INVOKE("host_work")),
 	/**  Whether something accepts connections at the host and port of `address`: the API has started. */
 	httpAnswers: (address: string) => typedError<boolean, IdeError>(__TAURI_INVOKE("http_answers", { address })),
 	/**
@@ -2576,6 +2583,13 @@ export const commands = {
 	/**  Reads the declared type of each `.class` path (a plain file or an archive entry). */
 	jvmClassKinds: (paths: string[]) => typedError<(ClassKind | null)[], IdeError>(__TAURI_INVOKE("jvm_class_kinds", { paths })),
 	jvmFilePresentations: (paths: string[]) => typedError<JvmFilePresentation_Serialize[], IdeError>(__TAURI_INVOKE("jvm_file_presentations", { paths })),
+	/**
+	 *  Turns "Also with the lid closed" on, after the system's password prompt if the rule it needs is
+	 *  not installed, or off, which removes the rule. The setting changes only when that worked.
+	 */
+	keepAwakeSetLid: (on: boolean) => typedError<KeepAwakeLidAnswer, IdeError>(__TAURI_INVOKE("keep_awake_set_lid", { on })),
+	/**  Whether this computer is kept awake and why, for the status bar and Settings. */
+	keepAwakeStatus: () => typedError<KeepAwakeStatus, IdeError>(__TAURI_INVOKE("keep_awake_status")),
 	languages: () => __TAURI_INVOKE<LanguageInfo_Serialize[]>("languages"),
 	/**
 	 *  Edits the loose file `path` in this window without a project (LightEdit);
@@ -5877,6 +5891,9 @@ export type AdoWorkItem = {
 	state: string,
 	/**  The item's page. */
 	webUrl: string,
+	/**  `None`: nobody, or the item could not be read. */
+	assignedTo: AdoIdentity | null,
+	createdBy: AdoIdentity | null,
 };
 
 /**  A file a command acted on (`sync`, `reconcile`, `integrate`, `edit`…). */
@@ -18860,6 +18877,13 @@ export type GeneralSettings = {
 	openProjectIn?: string,
 	/**  macOS: Next / Previous Window skip windows on other desktops (Spaces). */
 	cycleWindowsOnCurrentDesktop?: boolean,
+	/**
+	 *  macOS: keep the computer from going to sleep on its own: `never` | `whileWorking` (agents or
+	 *  tasks are running) | `always` (OpenIDEA is open).
+	 */
+	keepAwake?: string,
+	/**  macOS: also with the lid closed. Needs the sudo rule that turning it on installs. */
+	keepAwakeLidClosed?: boolean,
 	/**  What closing a remote development window does with its backend: `ask` | `keep` | `stop`. */
 	closeRemoteWindow?: string,
 	/**  Initial folder of the Open / Clone dialogs; empty = the OS default. */
@@ -20530,6 +20554,8 @@ provider: string; changes: AgentGitChange[] }) & { actions?: never; activity?: n
 ({ type: "windowGroupsChanged" }) & { actions?: never; activity?: never; animation?: never; animationId?: never; baseVersion?: never; body?: never; branches?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; entries?: never; error?: never; event?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; job?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; maxDurationMs?: never; message?: never; modified?: never; moves?: never; name?: never; network?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; request?: never; revision?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; subscribed?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; tasks?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
 /**  A project was loaded or unloaded for the MCP server without a window of its own. */
 ({ type: "mcpBackgroundProjectsChanged" }) & { actions?: never; activity?: never; animation?: never; animationId?: never; baseVersion?: never; body?: never; branches?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; entries?: never; error?: never; event?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; job?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; maxDurationMs?: never; message?: never; modified?: never; moves?: never; name?: never; network?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; request?: never; revision?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; subscribed?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; tasks?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
+/**  Whether this computer is kept awake, or why not, changed (`keep_awake_status`). */
+({ type: "keepAwakeChanged" }) & { actions?: never; activity?: never; animation?: never; animationId?: never; baseVersion?: never; body?: never; branches?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; entries?: never; error?: never; event?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; job?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; maxDurationMs?: never; message?: never; modified?: never; moves?: never; name?: never; network?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; request?: never; revision?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; subscribed?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; tasks?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
 /**  A phone paired with this desktop, connected, disconnected or was removed. */
 ({ type: "mobileDevicesChanged" }) & { actions?: never; activity?: never; animation?: never; animationId?: never; baseVersion?: never; body?: never; branches?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; entries?: never; error?: never; event?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; job?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; maxDurationMs?: never; message?: never; modified?: never; moves?: never; name?: never; network?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; request?: never; revision?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; subscribed?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; tasks?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
 /**  The user signed in to or out of their OpenIDEA account. */
@@ -20753,6 +20779,8 @@ provider: string; changes: AgentGitChange[] }) & { actions?: never; activity?: n
 ({ type: "windowGroupsChanged" }) & { actions?: never; activity?: never; animation?: never; animationId?: never; baseVersion?: never; body?: never; branches?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; entries?: never; error?: never; event?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; job?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; maxDurationMs?: never; message?: never; modified?: never; moves?: never; name?: never; network?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; request?: never; revision?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; subscribed?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; tasks?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
 /**  A project was loaded or unloaded for the MCP server without a window of its own. */
 ({ type: "mcpBackgroundProjectsChanged" }) & { actions?: never; activity?: never; animation?: never; animationId?: never; baseVersion?: never; body?: never; branches?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; entries?: never; error?: never; event?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; job?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; maxDurationMs?: never; message?: never; modified?: never; moves?: never; name?: never; network?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; request?: never; revision?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; subscribed?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; tasks?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
+/**  Whether this computer is kept awake, or why not, changed (`keep_awake_status`). */
+({ type: "keepAwakeChanged" }) & { actions?: never; activity?: never; animation?: never; animationId?: never; baseVersion?: never; body?: never; branches?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; entries?: never; error?: never; event?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; job?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; maxDurationMs?: never; message?: never; modified?: never; moves?: never; name?: never; network?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; request?: never; revision?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; subscribed?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; tasks?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
 /**  A phone paired with this desktop, connected, disconnected or was removed. */
 ({ type: "mobileDevicesChanged" }) & { actions?: never; activity?: never; animation?: never; animationId?: never; baseVersion?: never; body?: never; branches?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; entries?: never; error?: never; event?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; job?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; maxDurationMs?: never; message?: never; modified?: never; moves?: never; name?: never; network?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; request?: never; revision?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; subscribed?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; tasks?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
 /**  The user signed in to or out of their OpenIDEA account. */
@@ -22351,6 +22379,23 @@ export type JvmValue = { kind: "null" } | { kind: "primitive"; typeName: string;
 
 /**  Whose word stands when an undone or disputed change is settled. */
 export type Keep = "mine" | "code";
+
+export type KeepAwakeLidAnswer = { kind: "done" } | 
+/**  The person closed the password prompt. */
+{ kind: "cancelled" } | { kind: "failed"; message: string };
+
+export type KeepAwakeReason = "working" | "open";
+
+export type KeepAwakeStatus = {
+	/**  Why the computer is kept awake; `null` while it isn't. */
+	reason: KeepAwakeReason | null,
+	/**  It stays awake with the lid closed, too. */
+	lidClosed: boolean,
+	/**  It would be kept awake, but the battery is low. */
+	lowBattery: boolean,
+	/**  "Also with the lid closed" is on, and the rule it needs is installed. */
+	lidAllowed: boolean,
+};
 
 /**
  *  What came along when a new version took over from a running one, or when the game went back to
@@ -30633,6 +30678,8 @@ export type SetupDesign = {
 
 /**  A correction to the review before it is accepted. */
 export type SetupEdit = { type: "correct"; correction: string; apply: boolean | null } | { type: "answer"; question: string; option: number } | { type: "accept"; task: string; accepted: boolean } | { type: "editTask"; task: string; title: string; size: TaskSize; priority: TaskPriority } | { type: "setLimits"; limits: Limits } | { type: "setTeam"; team: RoleSetup[] } | { type: "setDelegation"; delegation: Delegation } | { type: "setPlan"; plan: Plan } | { type: "setKind"; kind: string } | { type: "skip"; source: string } | 
+/**  Has a source that was skipped read again. */
+{ type: "bringBack"; source: string } | 
 /**  Leaves a correction to the Lead. */
 { type: "unsure"; correction: string } | 
 /**  A correction the person makes on their own. */
@@ -35131,6 +35178,17 @@ export type WindowTab_Serialize = {
 	current: boolean,
 	remoteHost?: string | null,
 	dormant?: boolean,
+};
+
+/**  Which kinds of work go on now. Indexing and other short work of the IDE itself is not among them. */
+export type Work = {
+	/**  An agent answers or works, a member of a software factory included. */
+	agents?: boolean,
+	/**  A run or a test session. */
+	runs?: boolean,
+	/**  A debug session that is not suspended. */
+	debugging?: boolean,
+	builds?: boolean,
 };
 
 export type WorkCommit = {

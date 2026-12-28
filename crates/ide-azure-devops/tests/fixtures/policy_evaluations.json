@@ -195,7 +195,7 @@
       "context": {
         "buildAfterMerge": false,
         "buildDefinitionId": 200,
-        "buildDefinitionName": "👮‍♀️ Pull Request Validation",
+        "buildDefinitionName": "🧑‍🔧 Validate Pull Request",
         "buildId": 49556,
         "buildIsNotCurrent": true,
         "buildOutputPreview": null,

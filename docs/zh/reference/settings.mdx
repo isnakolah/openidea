@@ -80,6 +80,8 @@ exclude = ["**/.git", "**/node_modules", "**/target", "**/dist"]
 | `reopenLastProject`            | `true`         | **启动时重新打开项目**。                                                                                                                                   |
 | `openProjectIn`                | `"ask"`        | 已有项目打开时，**打开…** 把新项目放在哪里：`ask`（询问）、`new`（新窗口）、`same`（当前窗口）或 `tab`（始终将打开的项目作为标签页合并到已有项目窗口中）。 |
 | `cycleWindowsOnCurrentDesktop` | `false`        | 仅 macOS：**仅在当前桌面的窗口之间切换**。**下一个项目窗口**和**上一个项目窗口**会跳过最小化的窗口和其他桌面上的窗口；全屏窗口自成一个桌面。               |
+| `keepAwake`                    | `"never"`      | 仅 macOS：**保持电脑唤醒**：`never`（从不）、`whileWorking`（智能体或任务运行时）或 `always`（OpenIDEA 打开时）。显示器仍可能关闭。                        |
+| `keepAwakeLidClosed`           | `false`        | 仅 macOS：**合上盖子时也保持唤醒**。请在设置中启用，启用时会安装所需的规则。                                                                               |
 | `closeRemoteWindow`            | `"ask"`        | 关闭远程开发窗口时如何处理后端：`ask`（询问）、`keep`（保持运行）或 `stop`（停止）。可在该对话框中勾选 **不再询问**，或在 **远程开发** 中设置。            |
 | `defaultProjectDirectory`      | `""`           | 打开和克隆对话框的初始文件夹；为空时使用系统默认位置。                                                                                                     |
 | `saveOnIdle` / `idleSeconds`   | `false` / `15` | **IDE 空闲以下时长时保存文件**，单位为秒。                                                                                                                 |
@@ -93,6 +95,24 @@ exclude = ["**/.git", "**/node_modules", "**/target", "**/dist"]
 | `dateFormat.pattern`           | `"dd.MM.yyyy"` | 日期格式，可用 `dd`、`MM`、`MMM`、`yy`、`yyyy`。                                                                                                           |
 | `dateFormat.use24Hour`         | `true`         | 使用 24 小时制。                                                                                                                                           |
 | `dateFormat.pretty`            | `true`         | 显示“今天”“昨天”“5 分钟前”这类相对时间（列表中带时间，注解装订区域仅显示日期）。                                                                           |
+
+`keepAwake` 设为**智能体或任务运行时**时，通过“运行”启动并一直运行的程序（例如开发服务器）会让电脑保持唤醒，直到该程序停止。等待你回答的智能体和在终端中启动的命令不会让电脑保持唤醒。
+
+使用电池时，电量降至 20% 后 OpenIDEA 不再保持电脑唤醒；电量高于 25% 或接通电源后会再次保持唤醒。状态栏会显示电脑是否保持唤醒，以及合上盖子后是否仍然有效。
+
+**合上盖子时也保持唤醒**会在保持唤醒期间关闭整个系统的睡眠功能，结束后恢复。如果此时盖子是合上的，电脑会进入睡眠。启用时请勿将电脑放在包中携带：它可能会发烫。
+
+macOS 只允许管理员执行此操作，因此启用时会要求输入一次密码，并安装以下规则。该规则只允许你的用户免密码运行这三条命令：
+
+```text /etc/sudoers.d/openidea-keep-awake
+<你的用户名> ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1, /bin/rm -f /etc/sudoers.d/openidea-keep-awake
+```
+
+关闭该选项会移除此规则。如需手动移除：
+
+```bash
+sudo pmset -a disablesleep 0; sudo rm -f /etc/sudoers.d/openidea-keep-awake
+```
 
 ### `[appearance]`
 

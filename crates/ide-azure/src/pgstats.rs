@@ -365,8 +365,8 @@ mod tests {
         let slow = parse_slow(&table(
             &["query_id", "text", "query_kind", "db", "calls", "total_ms", "mean_ms", "max_ms", "rows", "last_at"],
             json!([
-                ["-123", "select * from cert where id = $1", "select", "certdb", 400, 8000.0, 20.0, 900.5, 400, "t"],
-                ["77", "", "update", "certdb", 2, 10.0, 5.0, 6.0, 2, "t"]
+                ["-123", "select * from cert where id = $1", "select", "ordersdb", 400, 8000.0, 20.0, 900.5, 400, "t"],
+                ["77", "", "update", "ordersdb", 2, 10.0, 5.0, 6.0, 2, "t"]
             ]),
         ));
         assert_eq!(slow[0].calls, 400);

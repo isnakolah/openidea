@@ -10,6 +10,7 @@ import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type
 import clsx from "clsx";
 import { useFormFactor } from "@/platform/formFactor";
 import { shortcutLabel } from "@/platform/keymap";
+import { followKeepAwake, loadKeepAwake, useKeepAwake } from "@/platform/keepAwake";
 import { usePlatform, webkitGtkAtLeast } from "@/platform/platformInfo";
 import { call, commands, isTauri } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
@@ -35,6 +36,7 @@ import {
   Row,
   SearchLabel,
   Select,
+  SettingSelect,
   SettingToggle,
   Toggle,
 } from "../components/Form";
@@ -53,6 +55,7 @@ import {
   type ConcreteTheme,
   DEFAULT_APPEARANCE_EXTRAS,
   type DateFormatValid,
+  type KeepAwake,
   type NotificationDisplay,
   type NotificationGroupValid,
   type NavigationBarPosition,
@@ -1062,6 +1065,74 @@ function OpenProjectInRow() {
   );
 }
 
+const KEEP_AWAKE: SelectOption<KeepAwake>[] = [
+  { value: "never", label: "Never" },
+  { value: "whileWorking", label: "While agents or tasks are running" },
+  { value: "always", label: "Always while OpenIDEA is open" },
+];
+
+/** Only macOS has it so far (`ide-keep-awake`). */
+function KeepAwakeOption() {
+  const mac = usePlatform((s) => s.os === "macos");
+  if (!mac) return null;
+  return (
+    <>
+      <SettingSelect<KeepAwake>
+        k="general.keepAwake"
+        label="Keep the computer awake"
+        hint="The display may still turn off. Closing the lid puts the computer to sleep, unless the option below is on."
+        options={KEEP_AWAKE}
+      />
+      <Indented>
+        <KeepAwakeLid />
+      </Indented>
+    </>
+  );
+}
+
+/** Takes effect at once, not on Apply: the system asks for the password when the box is clicked. */
+function KeepAwakeLid() {
+  const [choice] = useSetting<KeepAwake>("general.keepAwake");
+  const on = useKeepAwake((s) => !!s.status?.lidAllowed);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  useEffect(followKeepAwake, []);
+  const change = async (next: boolean) => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      const answer = await call(commands.keepAwakeSetLid(next));
+      if (answer.kind === "cancelled") setProblem(tx("Not turned on: the password was not given."));
+      else if (answer.kind === "failed") {
+        const reason = answer.message;
+        setProblem(next ? tx`Not turned on: ${reason}` : tx`Not turned off: ${reason}`);
+      }
+    } catch (e) {
+      const reason = e instanceof Error ? e.message : String(e);
+      setProblem(next ? tx`Not turned on: ${reason}` : tx`Not turned off: ${reason}`);
+    }
+    await loadKeepAwake();
+    setBusy(false);
+  };
+  return (
+    <>
+      <Toggle
+        label="Also with the lid closed"
+        checked={on}
+        onChange={(next) => void change(next)}
+        // One that is on can always be turned off: that also removes what it installed.
+        disabled={busy || (choice === "never" && !on)}
+        hint="Asks for your password once. On battery it stops at 20%. Do not carry the computer in a bag while this is on: it can get hot."
+      />
+      {problem && (
+        <div className={styles.note} role="status">
+          {problem}
+        </div>
+      )}
+    </>
+  );
+}
+
 /** Desktops (Spaces) are a macOS feature; the backend ignores the setting elsewhere. */
 function CycleWindowsOption() {
   const mac = usePlatform((s) => s.os === "macos");
@@ -1697,7 +1768,15 @@ export const BEHAVIOR_PAGES: PageSpec[] = [
     ],
     sections: [
       {
-        options: [{ kind: "toggle", key: "general.confirmExit", label: "Confirm before exiting the IDE" }],
+        options: [
+          { kind: "toggle", key: "general.confirmExit", label: "Confirm before exiting the IDE" },
+          {
+            kind: "custom",
+            label: "Keep the computer awake",
+            keywords: ["sleep", "power", "awake", "caffeinate", "battery", "Also with the lid closed", "laptop"],
+            component: KeepAwakeOption,
+          },
+        ],
       },
       {
         title: "Project",

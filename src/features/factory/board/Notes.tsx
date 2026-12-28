@@ -1,5 +1,5 @@
 /** Lines above the board about the factory as a whole. */
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { reconnectRemote, useRemote } from "@/platform/remote";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
@@ -11,9 +11,9 @@ import { taskName } from "../shared/names";
 import { troubleSaid } from "../manage/troubleSaid";
 import { Note } from "../shared/ui";
 import { act, refreshFactory, refused, useFactory } from "../store";
+import { useKeyboardGoesOn } from "./goesOn";
 import { Synced } from "./Inspecting";
 import { leadAway } from "./model";
-import { Paused } from "./Paused";
 import { RepositoriesNotice } from "./RepositoriesNotice";
 import { RestartLead } from "./Restart";
 import { setView } from "./view";
@@ -24,24 +24,9 @@ export function BoardNotes({ factory }: { factory: FactorySnapshot }) {
   const { host, resumed, projectId } = factory;
   const lost = !host.connected;
   const heldTask = resumed?.held[0];
-  // The button that was pressed goes with its note: the keyboard goes on in what the tab shows.
-  const inside = useRef(false);
-  useLayoutEffect(() => {
-    if (!inside.current || document.activeElement !== document.body) return;
-    inside.current = false;
-    const next =
-      document.querySelector<HTMLElement>('[data-factory-board] [data-card] > button[tabindex="0"]') ??
-      document.querySelector<HTMLElement>('[data-work-view][aria-current="page"]');
-    next?.focus({ preventScroll: true });
-  });
+  const goesOn = useKeyboardGoesOn();
   return (
-    <div
-      className={styles.notes}
-      onFocus={() => (inside.current = true)}
-      onBlur={(e) => {
-        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) inside.current = false;
-      }}
-    >
+    <div className={styles.notes} {...goesOn}>
       {lost ? <Lost host={host.name} /> : <Back factory={factory} />}
       {factory.external === "inspect" && (
         <Note tone="info" action={lost ? undefined : <Synced factory={factory} />}>
@@ -80,7 +65,6 @@ export function BoardNotes({ factory }: { factory: FactorySnapshot }) {
           <b>{tx("The Lead is not answering.")}</b> {tx("It is tried again by itself, so you can simply wait.")}
         </Note>
       )}
-      {factory.paused && !lost && <Paused factory={factory} />}
     </div>
   );
 }

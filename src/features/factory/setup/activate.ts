@@ -3,6 +3,7 @@ import { tx } from "@/platform/i18n";
 import { useProject } from "@/platform/project";
 import { BOARD } from "../board/tabs";
 import { taskName } from "../shared/names";
+import { trackerOf } from "../shared/trackers";
 import {
   maybeEditorService,
   notifications,
@@ -20,6 +21,7 @@ import { SetupStatus } from "./SetupStatus";
 import { MissingRunner, runnerTask } from "./MissingRunner";
 import { projectFactories } from "./projectFactories";
 import { followEnable } from "./page/enable";
+import { leaveSourceOut, readSourceAgain } from "./plan/corrections";
 import { SetupTab } from "./SetupTab";
 import { isUnaccepted, startSetupStore, useSetup } from "./store";
 import { followTab, SETUP_TAB } from "./tabFollows";
@@ -96,6 +98,25 @@ export function activateSetup(): () => void {
             { preview: false },
           );
         },
+      },
+      {
+        id: "factory.setup.source.leaveOut",
+        title: "Leave a Tracker Out of the Factory",
+        category: "Software Factory",
+        // `{ source }`: the id of a tracker.
+        hidden: true,
+        when: "projectOpen",
+        enabled: ({ arg }) => isUnaccepted(useSetup.getState().setup) && trackerOf(arg) !== null,
+        run: ({ arg }) => leaveSourceOut(trackerOf(arg)!),
+      },
+      {
+        id: "factory.setup.source.bringBack",
+        title: "Read a Tracker That Was Left Out Again",
+        category: "Software Factory",
+        hidden: true,
+        when: "projectOpen",
+        enabled: ({ arg }) => isUnaccepted(useSetup.getState().setup) && trackerOf(arg) !== null,
+        run: ({ arg }) => readSourceAgain(trackerOf(arg)!),
       },
       {
         id: "factory.setup.later",

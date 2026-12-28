@@ -1,28 +1,31 @@
 //! Tickets of the trackers the person has already connected. Everything here only reads.
 
+use super::look;
 use crate::Host;
 use crate::factory::made::{self, MadeSite};
 use crate::factory::{mirror, review};
 use crate::ops::jira::SiteSource;
 use ide_agent::automation::parse_iso_timestamp_ms;
+use ide_azure_devops::api::{self, PrRole};
 use ide_azure_devops::{
-    AdoAvailability, AdoCommentKind, AdoPrQuery, AdoPrScope, AdoPrStatus, AdoPrSummary, AdoThread, AdoThreadStatus, api,
+    AdoAvailability, AdoClient, AdoCommentKind, AdoIdentity, AdoPrStatus, AdoPrSummary, AdoRepoRef, AdoThread,
+    AdoThreadStatus, AdoWorkItem,
 };
 use ide_core::error::ErrorKind;
-use ide_core::{CancellationToken, IdeError, IdeResult, RequestId};
+use ide_core::{CancellationToken, IdeError, IdeResult};
 use ide_factory::engine::mirror::MirroredTicket;
-use ide_factory::setup::{TicketFact, closes, refs, scrub, short};
+use ide_factory::setup::{TicketFact, Tie, closes, refs, scrub, short};
 use ide_factory::{MirrorKind, Setup, SetupFile, TaskState};
-use ide_github::{GhApiRequest, GhAvailability};
+use ide_github::GhApiRequest;
 use ide_jira::{JiraClient, JiraSite, is_issue_key};
 use ide_workspace::workflow::{self, Workflow};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU32, Ordering};
 
-const PAGES: u32 = 5;
+/// The newest pull requests of each of the four lists asked for.
+const MOST_ADO_PULLS: u32 = 50;
 const MOST_ADO_ITEMS: usize = 40;
 /// The person's own open pull requests whose comments are read.
 pub(in crate::factory) const MOST_OWN_PULLS: usize = 20;
@@ -59,79 +62,134 @@ fn asks(body: &str) -> Vec<String> {
 // ---------------------------------------------------------------------------------------------
 // GitHub
 
+/// Finished tickets are read this far back.
+const CLOSED_MS: f64 = 30.0 * 86_400_000.0;
+/// The most GitHub gives in one answer; the person's own newest are enough.
+const MOST_FOUND: usize = 100;
+
 pub(super) fn github(root: &Path, cancel: &CancellationToken) -> IdeResult<Read> {
-    let (repo, login) = match ide_github::availability(root) {
-        GhAvailability::Ready { repo, login } => (repo, login),
-        GhAvailability::NotInstalled => {
-            return Ok(Read::NotSignedIn("GitHub's command line tool (gh) is not installed here".into()));
-        }
-        GhAvailability::NotLoggedIn { .. } => return Ok(Read::NotSignedIn("Not signed in to GitHub here".into())),
-        GhAvailability::NotGitHub { .. } => return Ok(Read::NotUsed("The project is not on GitHub".into())),
-        GhAvailability::Error { message } => return Ok(Read::Failed(short(&message, 200))),
+    // `origin`'s, on purpose: `gh` alone would pick `upstream` in a fork.
+    let Some((server, repo)) = look::github_repository(&look::origin(root)) else {
+        return Ok(Read::NotUsed("The project is not on GitHub".into()));
     };
-    let host = repo.url.split('/').nth(2).filter(|h| *h != "github.com").map(str::to_owned);
-    let mut tickets = Vec::new();
+    if ide_github::gh_executable().is_none() {
+        return Ok(Read::NotSignedIn("GitHub's command line tool (gh) is not installed here".into()));
+    }
+    let host = (server != "github.com").then_some(server);
+    let login = match ide_github::login(root, host.as_deref()) {
+        Ok(login) => login,
+        Err(e) if e.kind == ErrorKind::Cancelled => return Err(e),
+        Err(e) => return Ok(Read::Failed(short(&e.message, 200))),
+    };
+    read_github(&repo, login.as_deref(), super::now_ms(), cancel, |endpoint| {
+        let request = GhApiRequest {
+            method: "GET".into(),
+            endpoint: endpoint.into(),
+            body: None,
+            paginate: false,
+            host: host.clone(),
+        };
+        let text = ide_github::api(root, &request)?;
+        serde_json::from_str(&text).map_err(|e| IdeError::internal(format!("GitHub's answer: {e}")))
+    })
+}
+
+/// The searches for the tickets of `me` in `repo`, the last one for reviews they were asked for.
+/// `involves` is who opened it, has it, is mentioned or commented. One search can't say all of it:
+/// `involves` leaves out a requested review, and only closed tickets have to be recent. Each is one
+/// page at most.
+fn searches(repo: &str, me: &str, now_ms: f64) -> [String; 3] {
+    let since = ide_factory::limits::day(now_ms - CLOSED_MS);
+    [
+        format!("involves:{me}+is:open"),
+        format!("involves:{me}+is:closed+updated:%3E%3D{since}"),
+        format!("review-requested:{me}+is:pr+is:open"),
+    ]
+    .map(|what| format!("search/issues?q=repo:{repo}+{what}&sort=updated&order=desc&per_page={MOST_FOUND}"))
+}
+
+/// `ask` gets one endpoint of GitHub's API.
+fn read_github(
+    repo: &str,
+    login: Option<&str>,
+    now_ms: f64,
+    cancel: &CancellationToken,
+    ask: impl Fn(&str) -> IdeResult<Value>,
+) -> IdeResult<Read> {
+    // Nobody's tickets can be told from the others', so nothing is asked for.
+    let Some(me) = login else { return Ok(Read::NotSignedIn("Not signed in to GitHub here".into())) };
+    let mut found: Vec<(Value, bool)> = Vec::new();
     let mut cut = false;
-    for page in 1..=PAGES {
+    for (n, search) in searches(repo, me, now_ms).iter().enumerate() {
         if cancel.is_cancelled() {
             return Err(IdeError::cancelled());
         }
-        let list = |what: &str| -> IdeResult<Vec<Value>> {
-            let text = ide_github::api(
-                root,
-                &GhApiRequest {
-                    method: "GET".into(),
-                    endpoint: format!(
-                        "repos/{}/{what}?state=all&per_page=100&sort=updated&direction=desc&page={page}",
-                        repo.name_with_owner
-                    ),
-                    body: None,
-                    paginate: false,
-                    host: host.clone(),
-                },
-            )?;
-            serde_json::from_str(&text).map_err(|e| IdeError::internal(format!("GitHub's answer: {e}")))
+        let mut answer = match ask(search) {
+            Ok(answer) => answer,
+            Err(e) if e.kind == ErrorKind::Cancelled => return Err(e),
+            // Half of them would read as if the others were gone.
+            Err(e) => return Ok(Read::Failed(short(&e.message, 200))),
         };
-        let issues = match list("issues") {
-            Ok(issues) => issues,
-            Err(e) if page == 1 => return Ok(Read::Failed(short(&e.message, 200))),
-            Err(_) => {
-                cut = true;
-                break;
+        let Some(items) = answer.get_mut("items").and_then(Value::as_array_mut).map(std::mem::take) else {
+            return Ok(Read::Failed("GitHub's answer has no list of tickets".into()));
+        };
+        // GitHub gives up on a slow search and answers with what it had.
+        cut |= items.len() >= MOST_FOUND || answer["incomplete_results"] == true;
+        let asked = n == 2;
+        for item in items {
+            match found.iter_mut().find(|(known, _)| known["number"] == item["number"]) {
+                Some((_, known)) => *known |= asked,
+                None => found.push((item, asked)),
             }
-        };
-        let pulls = if issues.iter().any(|i| i["pull_request"].is_object()) { list("pulls")? } else { Vec::new() };
-        tickets.extend(issues.iter().map(|i| {
-            let pull = pulls.iter().find(|p| p["number"] == i["number"]);
-            github_ticket(i, pull, login.as_deref())
-        }));
-        cut = issues.len() == 100;
-        if !cut {
-            break;
         }
+    }
+    let mut tickets = Vec::new();
+    let mut looked_up = 0;
+    for (item, asked) in &found {
+        let mut ticket = github_ticket(item, None, me, *asked);
+        // A search says nothing of the branch, which only their own open ones need.
+        if ticket.merged == Some(false) && ticket.open && ticket.mine && looked_up < MOST_OWN_PULLS {
+            if cancel.is_cancelled() {
+                return Err(IdeError::cancelled());
+            }
+            looked_up += 1;
+            match ask(&format!("repos/{repo}/pulls/{}", item["number"])) {
+                Ok(details) => ticket = github_ticket(item, Some(&details), me, *asked),
+                Err(e) if e.kind == ErrorKind::Cancelled => return Err(e),
+                Err(e) => tracing::info!("setup: reading {} of GitHub: {}", ticket.label, e.message),
+            }
+        }
+        tickets.push(ticket);
     }
     Ok(Read::Tickets { tickets, cut, total: None })
 }
 
-/// `details`: the same pull request from the list of pull requests. `me`: the person's login.
-fn github_ticket(i: &Value, details: Option<&Value>, me: Option<&str>) -> TicketFact {
+/// `i`: an issue or pull request from a search for those of `me`. `details`: the same pull request
+/// by itself, which has its branch. `asked`: it waits for the review of `me`.
+fn github_ticket(i: &Value, details: Option<&Value>, me: &str, asked: bool) -> TicketFact {
     let open = i["state"] == "open";
     let body = i["body"].as_str().unwrap_or_default();
     let title = i["title"].as_str().unwrap_or_default();
     let pull = i["pull_request"].is_object();
     let merged = pull.then(|| i.pointer("/pull_request/merged_at").is_some_and(|m| !m.is_null()));
-    let is_me = |login: &str| me.is_some_and(|me| me.eq_ignore_ascii_case(login));
+    let is_me = |login: &str| me.eq_ignore_ascii_case(login);
     let logins = |of: Option<&Value>| -> Vec<String> {
         let all = of.and_then(Value::as_array).into_iter().flatten();
         all.filter_map(|p| p["login"].as_str()).map(str::to_owned).collect()
     };
-    let people: Vec<String> = if pull {
-        i.pointer("/user/login").and_then(Value::as_str).map(str::to_owned).into_iter().collect()
-    } else {
-        logins(i.get("assignees"))
-    };
-    let mine = people.iter().any(|p| is_me(p));
-    let asked = logins(details.and_then(|d| d.get("requested_reviewers")));
+    let author = i.pointer("/user/login").and_then(Value::as_str).map(str::to_owned);
+    let assignees = logins(i.get("assignees"));
+    let opened = author.as_deref().is_some_and(is_me);
+    let assigned = assignees.iter().any(|p| is_me(p));
+    let mut ties: Vec<Tie> = [(assigned, Tie::Assigned), (opened, Tie::Author), (asked, Tie::Reviewer)]
+        .into_iter()
+        .filter_map(|(yes, tie)| yes.then_some(tie))
+        .collect();
+    if ties.is_empty() {
+        // It was found for them, so they are mentioned or commented.
+        ties.push(Tie::Involved);
+    }
+    let mine = if pull { opened } else { assigned };
     let head = |key: &str| details?.get("head")?.get(key)?.as_str().map(str::to_owned);
     let abandoned = i["state_reason"].as_str() == Some("not_planned");
     let state = match (open, merged) {
@@ -160,10 +218,11 @@ fn github_ticket(i: &Value, details: Option<&Value>, me: Option<&str>) -> Ticket
             .collect(),
         merged,
         branch: head("ref"),
-        assignee: people.into_iter().next(),
+        assignee: if pull { author } else { assignees.into_iter().next() },
         mine,
+        ties,
         comments: i["comments"].as_u64().map(|n| n as u32),
-        asks_review: pull && open && !mine && asked.iter().any(|p| is_me(p)),
+        asks_review: pull && open && !mine && asked,
         commit: head("sha"),
         refs: if pull {
             let mut all = closes(body);
@@ -178,33 +237,6 @@ fn github_ticket(i: &Value, details: Option<&Value>, me: Option<&str>) -> Ticket
 
 // ---------------------------------------------------------------------------------------------
 // Jira
-
-fn request() -> RequestId {
-    static NEXT: AtomicU32 = AtomicU32::new(0);
-    // Far from the ids the windows give out.
-    RequestId(u32::MAX - 1_000_000 + NEXT.fetch_add(1, Ordering::Relaxed) % 1_000_000)
-}
-
-/// Ends the tracker's request when reading is cancelled.
-async fn asked<T>(
-    host: &Host,
-    cancel: &CancellationToken,
-    id: RequestId,
-    work: impl Future<Output = IdeResult<T>>,
-) -> IdeResult<T> {
-    tokio::pin!(work);
-    loop {
-        tokio::select! {
-            done = &mut work => return done,
-            () = tokio::time::sleep(std::time::Duration::from_millis(100)) => {
-                if cancel.is_cancelled() {
-                    host.cancel_request(id);
-                    return Err(IdeError::cancelled());
-                }
-            }
-        }
-    }
-}
 
 /// Where the project's Jira site comes from: its workflow file, else the person's settings.
 pub(super) async fn jira_site(host: &Host, window: &str) -> IdeResult<Option<SiteSource>> {
@@ -358,6 +390,7 @@ pub(super) fn jira_ticket(t: &MirroredTicket) -> TicketFact {
         labels: t.mirror.issue_type.iter().cloned().collect(),
         assignee: t.mirror.assignee.clone(),
         mine: t.mirror.kind == MirrorKind::Assigned,
+        ties: vec![if t.mirror.kind == MirrorKind::Assigned { Tie::Assigned } else { Tie::Following }],
         column: Some(t.state),
         comments: t.mirror.comments,
         comment_by,
@@ -369,69 +402,77 @@ pub(super) fn jira_ticket(t: &MirroredTicket) -> TicketFact {
 // ---------------------------------------------------------------------------------------------
 // Azure DevOps
 
-/// Pull requests and the work items they name; the project's other work items are not listed.
+/// The person's pull requests, those they review and the work items these name; no other work items.
 pub(super) async fn azure(host: &Arc<Host>, window: &str, root: &Path, cancel: &CancellationToken) -> IdeResult<Read> {
     use crate::ops::azure_devops as ado;
     if ado::ado_detect(host, window).await?.is_empty() {
         return Ok(Read::NotUsed("The project is not on Azure DevOps".into()));
     }
     let me = match ado::ado_connect(host, window, None).await? {
-        AdoAvailability::Ready { connection } => connection.me.id,
+        AdoAvailability::Ready { connection } => connection.me,
         AdoAvailability::NoRemote => return Ok(Read::NotUsed("The project is not on Azure DevOps".into())),
         AdoAvailability::NoAuth { .. } | AdoAvailability::Unauthorized { .. } => {
             return Ok(Read::NotSignedIn("Not signed in to Azure DevOps here".into()));
         }
         AdoAvailability::Error { message } => return Ok(Read::Failed(short(&message, 200))),
     };
-    let mut tickets: Vec<TicketFact> = Vec::new();
+    let read = async {
+        let (host, root) = (host.clone(), root.to_path_buf());
+        let (client, repo) = crate::factory::blocking(move || review::ado(&host, &root)).await?;
+        read_azure(&client, &repo, &me, cancel).await
+    };
+    match read.await {
+        Err(e) if e.kind != ErrorKind::Cancelled => Ok(Read::Failed(short(&e.message, 200))),
+        read => read,
+    }
+}
+
+async fn read_azure(
+    client: &AdoClient,
+    repo: &AdoRepoRef,
+    me: &AdoIdentity,
+    cancel: &CancellationToken,
+) -> IdeResult<Read> {
+    let mut pulls: Vec<(AdoPrSummary, Vec<Tie>)> = Vec::new();
     let mut cut = false;
-    let mut asked_items = 0;
-    for scope in [AdoPrScope::Active, AdoPrScope::Completed] {
-        let id = request();
-        let list = ado::ado_pr_list(host, window, None, id, AdoPrQuery { scope, skip: 0, top: 50 });
-        let pulls = match asked(host, cancel, id, list).await {
-            Ok(pulls) => pulls,
-            Err(e) if e.kind == ErrorKind::Cancelled => return Err(e),
-            Err(e) => return Ok(Read::Failed(short(&e.message, 200))),
-        };
-        cut |= pulls.len() == 50;
-        for pull in pulls {
-            if cancel.is_cancelled() {
-                return Err(IdeError::cancelled());
-            }
-            let mut ticket = azure_pull(&pull, &me);
-            if asked_items < MOST_ADO_ITEMS {
-                asked_items += 1;
-                for item in ado::ado_pr_work_items(host, window, None, pull.id).await.unwrap_or_default() {
-                    let label = format!("#{}", item.id);
-                    ticket.refs.push(label.clone());
-                    if item.title.is_empty() || tickets.iter().any(|t| t.label == label) {
-                        continue;
-                    }
-                    let state = item.state.to_lowercase();
-                    let done = matches!(state.as_str(), "done" | "closed" | "completed" | "resolved");
-                    tickets.push(TicketFact {
-                        provider: "Azure DevOps".into(),
-                        label,
-                        title: short(&item.title, 200),
-                        open: !done && state != "removed",
-                        done,
-                        state: item.state,
-                        url: Some(item.web_url),
-                        created_ms: ticket.created_ms,
-                        updated_ms: ticket.updated_ms,
-                        labels: vec![item.kind],
-                        ..Default::default()
-                    });
+    for completed in [false, true] {
+        for (role, tie) in [(PrRole::Author, Tie::Author), (PrRole::Reviewer, Tie::Reviewer)] {
+            let found = api::pr_list_of_me(client, repo, role, completed, MOST_ADO_PULLS, cancel).await?;
+            cut |= found.len() as u32 >= MOST_ADO_PULLS;
+            for pull in found {
+                match pulls.iter_mut().find(|(known, _)| known.id == pull.id) {
+                    Some((_, ties)) => ties.push(tie),
+                    None => pulls.push((pull, vec![tie])),
                 }
-            } else {
-                cut = true;
             }
-            tickets.push(ticket);
         }
     }
+    let mut tickets: Vec<TicketFact> = Vec::new();
+    for (n, (pull, ties)) in pulls.into_iter().enumerate() {
+        if cancel.is_cancelled() {
+            return Err(IdeError::cancelled());
+        }
+        let mut ticket = TicketFact { ties, ..azure_pull(&pull, &me.id) };
+        if n < MOST_ADO_ITEMS {
+            for item in api::pr_work_items(client, repo, pull.id, cancel).await.unwrap_or_default() {
+                let label = format!("#{}", item.id);
+                ticket.refs.push(label.clone());
+                if item.title.is_empty() || tickets.iter().any(|t| t.label == label) {
+                    continue;
+                }
+                let item =
+                    TicketFact { created_ms: ticket.created_ms, updated_ms: ticket.updated_ms, ..azure_item(item, me) };
+                if item.is_related() {
+                    tickets.push(item);
+                }
+            }
+        } else {
+            cut = true;
+        }
+        tickets.push(ticket);
+    }
     let own = tickets.iter_mut().filter(|t| t.merged == Some(false) && t.mine).take(MOST_OWN_PULLS);
-    if let Err(e) = own_pulls(host, root, own, &me, cancel).await {
+    if let Err(e) = own_pulls(client, repo, own, &me.id, cancel).await {
         if e.kind == ErrorKind::Cancelled {
             return Err(e);
         }
@@ -440,22 +481,48 @@ pub(super) async fn azure(host: &Arc<Host>, window: &str, root: &Path, cancel: &
     Ok(Read::Tickets { tickets, cut, total: None })
 }
 
+/// A work item, with whose it is. It has no dates of its own.
+fn azure_item(item: AdoWorkItem, me: &AdoIdentity) -> TicketFact {
+    // Work items and pull requests may know the same person by different ids.
+    let is_me = |who: &AdoIdentity| {
+        let same_name = !me.unique_name.is_empty() && who.unique_name.eq_ignore_ascii_case(&me.unique_name);
+        same_name || (!me.id.is_empty() && who.id == me.id)
+    };
+    let mine = item.assigned_to.as_ref().is_some_and(is_me);
+    let opened = item.created_by.as_ref().is_some_and(is_me);
+    let state = item.state.to_lowercase();
+    let done = matches!(state.as_str(), "done" | "closed" | "completed" | "resolved");
+    TicketFact {
+        provider: "Azure DevOps".into(),
+        label: format!("#{}", item.id),
+        title: short(&item.title, 200),
+        open: !done && state != "removed",
+        done,
+        state: item.state,
+        url: Some(item.web_url),
+        labels: vec![item.kind],
+        assignee: item.assigned_to.map(|who| who.display_name),
+        mine,
+        ties: [(mine, Tie::Assigned), (opened, Tie::Author)]
+            .into_iter()
+            .filter_map(|(yes, tie)| yes.then_some(tie))
+            .collect(),
+        ..Default::default()
+    }
+}
+
 /// The newest commit of the person's open pull requests, and what still waits for an answer there.
 async fn own_pulls(
-    host: &Arc<Host>,
-    root: &Path,
+    client: &AdoClient,
+    repo: &AdoRepoRef,
     pulls: impl Iterator<Item = &mut TicketFact>,
     me: &str,
     cancel: &CancellationToken,
 ) -> IdeResult<()> {
-    let (client, repo) = {
-        let (host, root) = (host.clone(), root.to_path_buf());
-        crate::factory::blocking(move || review::ado(&host, &root)).await?
-    };
     for pull in pulls {
         let Some(id) = pull.label.strip_prefix("PR ").and_then(|id| id.parse().ok()) else { continue };
-        pull.commit = api::pr_get(&client, &repo, id, cancel).await?.source_commit;
-        pull.threads = unanswered(&api::pr_threads(&client, &repo, id, None, cancel).await?, me);
+        pull.commit = api::pr_get(client, repo, id, cancel).await?.source_commit;
+        pull.threads = unanswered(&api::pr_threads(client, repo, id, None, cancel).await?, me);
     }
     Ok(())
 }
@@ -506,9 +573,10 @@ fn azure_pull(p: &AdoPrSummary, me: &str) -> TicketFact {
 mod tests {
     use super::*;
     use crate::HostConfig;
-    use ide_azure_devops::{AdoIdentity, AdoReviewer};
+    use ide_azure_devops::AdoReviewer;
     use ide_factory::Mirror;
     use serde_json::json;
+    use std::cell::RefCell;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     const NAMED: &str = "version = 1\n\n[jira]\nbase_url = \"https://jira.example.org\"\nproject = \"ORD\"\n";
@@ -626,9 +694,11 @@ mod tests {
                 "assignees": [{"login": "sam-okoro"}], "comments": 2,
             }),
             None,
-            Some("ida-holm"),
+            "ida-holm",
+            false,
         );
         assert_eq!((issue.assignee.as_deref(), issue.mine, issue.comments), (Some("sam-okoro"), false, Some(2)));
+        assert_eq!(issue.ties, [Tie::Involved], "the search found it for them");
         assert_eq!((issue.label.as_str(), issue.open, issue.done), ("#27", false, false));
         assert_eq!((issue.asks, issue.labels), (vec!["Narrow screens".to_owned()], vec!["bug".to_owned()]));
         assert!(issue.created_ms > 0.0 && issue.merged.is_none());
@@ -637,20 +707,144 @@ mod tests {
             "number": 30, "title": "Form (TFT-3)", "state": "closed", "body": "Closes #27",
             "pull_request": {"merged_at": "2026-12-02T10:00:00Z"}, "user": {"login": "ida-holm"},
         });
-        let pull = github_ticket(&merged, None, Some("Ida-Holm"));
+        let pull = github_ticket(&merged, None, "Ida-Holm", false);
         assert!(pull.mine && !pull.asks_review);
+        assert_eq!(pull.ties, [Tie::Author]);
         assert_eq!((pull.merged, pull.done, pull.refs), (Some(true), true, vec!["#27".to_owned(), "TFT-3".to_owned()]));
 
         let waits = json!({
             "number": 31, "title": "Show allergens", "state": "open", "pull_request": {}, "user": {"login": "noor-bakr"},
         });
-        let details = json!({
-            "number": 31, "requested_reviewers": [{"login": "ida-holm"}], "head": {"ref": "allergens", "sha": "a1b2c3"},
-        });
-        let pull = github_ticket(&waits, Some(&details), Some("ida-holm"));
+        let details = json!({ "number": 31, "head": {"ref": "allergens", "sha": "a1b2c3"} });
+        let pull = github_ticket(&waits, Some(&details), "ida-holm", true);
+        assert_eq!(pull.ties, [Tie::Reviewer]);
         assert_eq!((pull.assignee.as_deref(), pull.mine, pull.asks_review), (Some("noor-bakr"), false, true));
         assert_eq!((pull.branch.as_deref(), pull.commit.as_deref()), (Some("allergens"), Some("a1b2c3")));
-        assert!(!github_ticket(&waits, Some(&details), None).asks_review, "nobody is signed in");
+        assert!(!github_ticket(&waits, Some(&details), "ida-holm", false).asks_review, "nobody asked them");
+    }
+
+    #[test]
+    fn github_is_asked_only_for_the_persons_own() {
+        // 28 December 2026, 12:00 UTC.
+        let now = parse_iso_timestamp_ms("2026-12-28T12:00:00Z").unwrap();
+        let since = ide_factory::limits::day(now - CLOSED_MS);
+        let rest = "&sort=updated&order=desc&per_page=100";
+        let expected = [
+            format!("search/issues?q=repo:ida/orders+involves:noor+is:open{rest}"),
+            format!("search/issues?q=repo:ida/orders+involves:noor+is:closed+updated:%3E%3D{since}{rest}"),
+            format!("search/issues?q=repo:ida/orders+review-requested:noor+is:pr+is:open{rest}"),
+        ];
+        assert_eq!(searches("ida/orders", "noor", now), expected);
+
+        let pull = |number: u32, author: &str| {
+            json!({
+                "number": number, "title": "Show allergens", "state": "open", "pull_request": {},
+                "user": {"login": author},
+            })
+        };
+        let asked = RefCell::new(Vec::new());
+        let cancel = CancellationToken::new();
+        let read = read_github("ida/orders", Some("noor"), now, &cancel, |endpoint| {
+            let n = asked.borrow().len();
+            asked.borrow_mut().push(endpoint.to_owned());
+            Ok(match n {
+                0 => json!({ "total_count": 2, "items": [pull(12, "noor"), pull(31, "ida-holm")] }),
+                1 => json!({ "total_count": 0, "items": [] }),
+                2 => json!({ "total_count": 2, "items": [pull(31, "ida-holm"), pull(32, "ida-holm")] }),
+                _ => json!({ "number": 12, "head": {"ref": "allergens", "sha": "a1b2c3"} }),
+            })
+        });
+        let Read::Tickets { tickets, cut, total } = read.unwrap() else { panic!("no tickets") };
+        let seen: Vec<_> = tickets.iter().map(|t| (t.label.as_str(), t.asks_review, t.branch.as_deref())).collect();
+        assert_eq!(seen, [("#12", false, Some("allergens")), ("#31", true, None), ("#32", true, None)]);
+        assert_eq!((cut, total), (false, None));
+        let asked = asked.into_inner();
+        assert_eq!(asked[..3], expected);
+        assert_eq!(asked[3..], ["repos/ida/orders/pulls/12"], "only their own is looked up");
+    }
+
+    #[test]
+    fn github_is_asked_nothing_without_a_sign_in() {
+        let cancel = CancellationToken::new();
+        let nothing = |endpoint: &str| -> IdeResult<Value> { panic!("asked for {endpoint}") };
+        let read = read_github("ida/orders", None, 0.0, &cancel, nothing).unwrap();
+        assert_eq!(read, Read::NotSignedIn("Not signed in to GitHub here".into()));
+        let failed = |_: &str| Err(IdeError::internal("HTTP 403"));
+        let read = read_github("ida/orders", Some("noor"), 0.0, &cancel, failed).unwrap();
+        assert_eq!(read, Read::Failed("HTTP 403".into()));
+    }
+
+    #[test]
+    fn a_search_that_finds_nothing_is_an_answer_and_one_github_gave_up_on_is_cut() {
+        for incomplete in [false, true] {
+            let answer = json!({
+                "total_count": 0, "incomplete_results": incomplete, "search_type": "lexical", "items": []
+            });
+            let cancel = CancellationToken::new();
+            let read = read_github("ida/orders", Some("noor"), 0.0, &cancel, |_| Ok(answer.clone())).unwrap();
+            assert_eq!(read, Read::Tickets { tickets: vec![], cut: incomplete, total: None });
+        }
+    }
+
+    #[test]
+    fn a_work_item_says_whose_it_is() {
+        let me = AdoIdentity { unique_name: "ida@example.com".into(), ..identity("ida", "Ida Holm") };
+        let item = |assigned_to: Option<AdoIdentity>, created_by: Option<AdoIdentity>| {
+            let item = AdoWorkItem {
+                id: 9,
+                title: "Store the round".into(),
+                kind: "User Story".into(),
+                state: "Closed".into(),
+                web_url: "https://dev.azure.com/example/orders/_workitems/edit/9".into(),
+                assigned_to,
+                created_by,
+            };
+            azure_item(item, &me)
+        };
+        // Another id, the same sign-in name.
+        let same = AdoIdentity { unique_name: "Ida@Example.com".into(), ..identity("a-9", "Ida Holm") };
+        let noor = identity("noor", "Noor Bakr");
+        let own = item(Some(same), None);
+        assert!(own.mine && own.is_related() && own.done && !own.open);
+        let opened = item(Some(noor.clone()), Some(me.clone()));
+        assert_eq!((opened.mine, opened.ties), (false, vec![Tie::Author]));
+        assert!(!item(Some(noor), None).is_related() && !item(None, None).is_related());
+    }
+
+    #[cfg(debug_assertions)]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn azure_devops_is_asked_only_for_the_persons_pull_requests() {
+        use crate::factory::review::stand_in::{Pr, StandIn};
+        let there = StandIn::start("tickets");
+        let me = json!({ "id": "me", "displayName": "Ida Holm", "uniqueName": "" });
+        let item = |id: u32, title: &str, who: &str| {
+            json!({ "id": id, "fields": {
+                "System.Title": title, "System.WorkItemType": "Bug", "System.State": "Active",
+                "System.AssignedTo": { "id": who, "displayName": who, "uniqueName": "" },
+            }})
+        };
+        there.add(
+            "orders",
+            Pr {
+                author: me.clone(),
+                items: vec![item(7, "Refuse late orders", "me"), item(8, "Print receipts", "noor")],
+                ..Pr::new(12, "feature/late-orders", "c1")
+            },
+        );
+        there.add("orders", Pr { reviewers: vec![me], ..Pr::new(13, "feature/allergens", "c2") });
+        there.add("orders", Pr::new(14, "feature/of-others", "c3"));
+        let (client, repo) = (there.client(), there.repo("orders"));
+        let cancel = CancellationToken::new();
+        let read = read_azure(&client, &repo, &identity("me", "Ida Holm"), &cancel).await.unwrap();
+        let Read::Tickets { tickets, .. } = read else { panic!("{read:?}") };
+        let seen: Vec<_> = tickets.iter().map(|t| (t.label.as_str(), t.mine)).collect();
+        assert_eq!(seen, [("#7", true), ("PR 12", true), ("PR 13", false)]);
+        assert_eq!(tickets[1].refs, ["#7", "#8"], "the pull request still names both");
+        assert!(tickets[2].asks_review && tickets[2].ties == [Tie::Reviewer]);
+
+        let lists: Vec<String> = there.asked().into_iter().filter(|p| p.contains("/pullrequests?")).collect();
+        assert_eq!(lists.len(), 4, "{lists:?}");
+        assert!(lists.iter().all(|l| l.contains("creatorId=me") || l.contains("reviewerId=me")), "{lists:?}");
     }
 
     fn identity(id: &str, name: &str) -> AdoIdentity {
@@ -722,6 +916,7 @@ mod tests {
         let followed =
             jira_ticket(&board(MirrorKind::Following, "ORD-806", "In Progress", TaskState::Building, Some("Ida Holm")));
         assert_eq!((followed.mine, followed.assignee.as_deref()), (false, Some("Ida Holm")));
+        assert_eq!((own.ties, followed.ties), (vec![Tie::Assigned], vec![Tie::Following]));
         let given_up = jira_ticket(&board(MirrorKind::Assigned, "ORD-1", "Cancelled", TaskState::Done, None));
         assert!(!given_up.open && !given_up.done, "given up is not finished");
     }

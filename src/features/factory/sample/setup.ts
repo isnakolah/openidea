@@ -1,5 +1,6 @@
 /** Table for Two before its factory: read from history on 18 December, or made from one sentence. */
 import type { FactoryHost, FoundState, FoundTask, Setup, Source, TaskSize } from "@/platform/ipc";
+import { LEFT_OUT } from "../shared/trackers";
 import { at } from "./people";
 import { tableForTwo, webKind } from "./table";
 
@@ -295,6 +296,10 @@ const reviewed: Setup = {
   design: { by: "browser", capture: null },
   error: null,
 };
+
+/** A source the person left out, or took back. */
+export const leftOut = (s: Source, out: boolean): Source =>
+  out ? { ...s, state: "skipped", detail: LEFT_OUT, read: 0, total: null } : { ...s, state: "waiting", detail: "" };
 
 export const historyRead = (over: Partial<Setup> = {}): Setup => ({ ...structuredClone(reviewed), ...over });
 
