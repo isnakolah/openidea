@@ -1,0 +1,22 @@
+{
+  "title": "From approved to built",
+  "group": "design-view",
+  "place": 70,
+  "frames": [
+    {
+      "id": "after",
+      "title": "After Approve",
+      "caption": "The feature carries its story's number and who picked it up, each design its own way to Built. The approval can be taken back until then.",
+      "x": 0,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "becomes": "factory-design/design-change",
+      "states": [
+        { "id": "usual", "title": "Approved", "from": "factory-design/design-next/usual" },
+        { "id": "building", "title": "Being built", "from": "factory-design/design-next/usual" },
+        { "id": "differences", "title": "Built with differences", "from": "factory-design/design-next/usual" }
+      ]
+    }
+  ]
+}
