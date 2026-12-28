@@ -208,6 +208,16 @@ function hash6(text: string): string {
 }
 
 /**
+ * CodeMirror's own three classes, each by a rule it always has. Parts of an app add rules to them as they load, so
+ * their rules are not the same from one time to the next.
+ */
+const EDITOR_BASE: [name: string, rule: RegExp][] = [
+  ["cm__base", /^\.ͼ \.cm-scroller \{[^}]*align-items: flex-start !important/],
+  ["cm__light", /^\.ͼ \.cm-content \{ caret-color: black/],
+  ["cm__dark", /^\.ͼ \.cm-content \{ caret-color: white/],
+];
+
+/**
  * The editor numbers its classes in the order it made them, so `ͼ1` is another one next time. A class is
  * called after its rules instead.
  */
@@ -227,6 +237,11 @@ export function editorNames(): Map<string, string> {
   const taken = new Map<string, string>();
   const names = new Map<string, string>();
   for (const [name, rules] of said) {
+    const base = EDITOR_BASE.find(([, own]) => rules.some((rule) => own.test(rule)));
+    if (base) {
+      names.set(name, base[0]);
+      continue;
+    }
     const text = rules.join("\n");
     let hex = hash6(text);
     for (let more = 1; taken.has(hex) && taken.get(hex) !== text; more++) hex = hash6(`${text}${more}`);

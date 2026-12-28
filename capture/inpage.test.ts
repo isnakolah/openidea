@@ -310,6 +310,20 @@ describe("sheets", () => {
     expect(await sheetsOf()).toMatchObject([{ source: "editor", css: `.${first} .cm-line {\n  color: red;\n}\n` }]);
   });
 
+  it("calls the editor's own three classes the same, whatever was added to them", () => {
+    layOut("<p></p>");
+    const core = `.ͼ1 .cm-scroller { display: flex !important; align-items: flex-start !important }
+      .ͼ2 .cm-content { caret-color: black } .ͼ3 .cm-content { caret-color: white } .ͼ4 .cm-content { color: red }`;
+    const named = (more: string) => {
+      document.head.innerHTML = `<style>${core}${more}</style>`;
+      return editorNames();
+    };
+    const first = named("");
+    expect(["ͼ1", "ͼ2", "ͼ3"].map((name) => first.get(name))).toEqual(["cm__base", "cm__light", "cm__dark"]);
+    expect(first.get("ͼ4")).toMatch(/^cm__[0-9a-f]{6}$/);
+    expect(named(".ͼ1 .cm-blame { left: 0 } .ͼ3 .cm-blame { color: red }")).toEqual(first);
+  });
+
   it("reads the tokens that are asked for", () => {
     layOut("<p></p>");
     document.documentElement.style.setProperty("--accent", "blue");

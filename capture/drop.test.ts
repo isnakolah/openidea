@@ -1,9 +1,9 @@
 // @vitest-environment node
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { writeDrop, type Drop, type Shot, type Taken } from "./drop.ts";
+import { inBookOrder, writeDrop, type Drop, type Shot, type Taken } from "./drop.ts";
 import type { Screen } from "./screens/screen.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -133,4 +133,23 @@ it("leaves nothing of an earlier run in the folder", () => {
   write([{ screen: screen("work-board/old"), shots: [shot("usual")] }]);
   expect(write([{ screen: screen("work-board/bar"), shots: [shot("usual")] }], false).full).toBe(false);
   expect(existsSync(path.join(folder, "drawings/work-board/old.usual.html"))).toBe(false);
+});
+
+it("finds the editor's rules in the book as the book writes them", () => {
+  const rule = (head: string) => `${head} {\n  color: red;\n}\n`;
+  const inBook = [
+    `/* editor */\n${rule(".a")}`,
+    rule('.b:hover, .b[data-shown~="hover"]'),
+    '@media print {\n  .c:focus, .c[data-shown~="focus"] {\n    color: red;\n  }\n}\n',
+    rule(".d, .e"),
+  ];
+  writeFileSync(path.join(folder, "editor.css"), inBook.join(""));
+  const [a, b, c, d] = [
+    rule(".a"),
+    rule(".b:hover"),
+    "@media print {\n  .c:focus {\n    color: red;\n  }\n}\n",
+    rule(".d,\n.e"),
+  ] as const;
+  const [sheet] = inBookOrder([{ name: "editor", source: "editor", css: d + c + b + a }], folder);
+  expect(sheet!.css).toBe(a + b + c + d);
 });

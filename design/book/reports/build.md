@@ -261,3 +261,19 @@ Full capture of the product at 1112298128, then the System page alone.
   one moved them, and 11 drawings with a code editor got a white gutter. Joining a part of a sheet now pairs equal rules first,
   and the capture fails when shared rules of that sheet change their order. Captured in full again.
 - A repeat is not the same to the letter: about ten drawings change each time, in where the focus stood, the caret, a scroll place and what shows only then.
+
+## So that a repeat changes nothing
+
+Written while the machine was in use elsewhere: **no test, type check or capture has run on it yet.**
+
+- The editor's rules moved because the capture did not know the book's own form of a rule again (a second selector for hover
+  and focus, the line that names the source), took it for a new one and put it elsewhere. Joining also paired blocks for one
+  condition (`@media`) that had nothing in common. Both are mended.
+- CodeMirror's own three classes were called after all their rules, and parts of the editor (blame, SQL in strings) add rules as
+  they load. They are now `cm__base`, `cm__light` and `cm__dark`. The sheet had 13, 5 and 7 readings of them, 1,785 of its 2,508 rules.
+- To do with the next full capture: the 10 drawings of `next/design-view-board` name two of the old ones, `cm__703463` (base) and
+  `cm__47f80b` (light). Without the new names their rules go to `earlier.css`, behind the theme's, and the gutter is white there.
+- Four scenes write in the conversation with the Lead, and the page beside it sometimes took the focus. The capture now holds
+  it in the message box: CommentsResolved, LeadLong, MotionAsk, TaskTyping.
+- Not looked into, changed in one of the repeats: `checks`, `factory-proposal`, `setup-card`, `setup-tool`, `stuck`, `task-reword`,
+  `task-table`, `repos-board`, `factory-work/empty`, `tool-windows/project`, `editor-popups/select-in`.

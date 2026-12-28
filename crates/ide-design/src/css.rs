@@ -1071,19 +1071,26 @@ fn is_group(head: &str) -> bool {
     ["@media", "@supports", "@container", "@layer"].iter().any(|name| head.starts_with(name))
 }
 
-/// Two readings of one sheet: `new` counts, and what only `old` has stays where it stood.
-pub(crate) fn merged(old: &[Item], new: Vec<Item>) -> Vec<Item> {
-    let same = |a: &Item, b: &Item| match (a, b) {
+/// Whether two items are one in two readings. Of the many blocks for one condition, those that share something.
+fn is_same(a: &Item, b: &Item) -> bool {
+    match (a, b) {
+        (Item::Block(a), Item::Block(b)) if is_group(&a.head) => {
+            a.head == b.head && a.items.iter().any(|a| b.items.iter().any(|b| is_same(a, b)))
+        }
         (Item::Block(a), Item::Block(b)) => a.head == b.head,
         (Item::Line(a), Item::Line(b)) => a.split(':').next() == b.split(':').next(),
         _ => false,
-    };
+    }
+}
+
+/// Two readings of one sheet: `new` counts, and what only `old` has stays where it stood.
+pub(crate) fn merged(old: &[Item], new: Vec<Item>) -> Vec<Item> {
     // A head may stand twice in one sheet, and `new` may have only one of them: equal rules find each other first.
     let mut pairs: Vec<Option<usize>> = vec![None; old.len()];
     let mut free = vec![true; new.len()];
     for exact in [true, false] {
         for (item, pair) in old.iter().zip(&mut pairs).filter(|(_, pair)| pair.is_none()) {
-            *pair = (0..new.len()).find(|&n| free[n] && if exact { *item == new[n] } else { same(item, &new[n]) });
+            *pair = (0..new.len()).find(|&n| free[n] && if exact { *item == new[n] } else { is_same(item, &new[n]) });
             if let Some(n) = *pair {
                 free[n] = false;
             }
@@ -1196,6 +1203,15 @@ mod tests {
         let old = parse(".a{color:red}\n.base{gap:1px}\n.a{color:blue}\n.theme{gap:2px}").unwrap();
         let part = parse(".a{color:blue}\n.theme{gap:2px}").unwrap();
         assert_eq!(merged(&old, part), old);
+    }
+
+    #[test]
+    fn a_new_block_for_a_condition_stays_apart_from_the_others() {
+        let old = parse("@media print { .a { gap: 1px } } .x { gap: 1px } .y { gap: 2px }").unwrap();
+        let part = parse(".x { gap: 1px } @media print { .b { gap: 1px } } .y { gap: 2px }").unwrap();
+        let out =
+            "@media print { .a { gap: 1px; } } .x { gap: 1px; } @media print { .b { gap: 1px; } } .y { gap: 2px; }";
+        assert_eq!(short(&merged(&old, part)), out);
     }
 
     #[test]

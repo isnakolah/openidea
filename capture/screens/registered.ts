@@ -82,6 +82,9 @@ const holdFocus = (part: Locator) =>
     await expect(part).toBeFocused({ timeout: 100 });
   }).toPass();
 
+/** Scenes that write in the conversation with the Lead. The page beside it asks for the focus too, and may be later. */
+const WRITES_TO_LEAD = new Set(["CommentsResolved", "LeadLong", "MotionAsk", "TaskTyping"]);
+
 function scenes(registry: Registry, groups: readonly string[]): Screen[] {
   if (groups.length !== registry.scenes.length) {
     throw new Error(
@@ -105,6 +108,7 @@ function scenes(registry: Registry, groups: readonly string[]): Screen[] {
         open: async (page: Page) => {
           await openScene(page, name);
           if (name === "Retro") await holdFocus(page.getByRole("heading", { name: "Looking back" }));
+          if (WRITES_TO_LEAD.has(name)) await holdFocus(page.getByRole("textbox", { name: "Message", exact: true }));
         },
         states: [USUAL],
       })),

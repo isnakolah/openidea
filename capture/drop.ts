@@ -1,7 +1,7 @@
 /** Writes what a run saw as the folder `openidea-design take` reads. */
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import type { RawIcon, RawPicture, RawSheet } from "./inpage.ts";
+import { splitTop, type RawIcon, type RawPicture, type RawSheet } from "./inpage.ts";
 import { GROUPS, type Screen } from "./screens/screen.ts";
 import {
   asBefore,
@@ -185,8 +185,20 @@ export function bookSheets(
 }
 
 const BOOK_STYLES = ".openidea/design/styles";
-/** A rule without the names of its pictures and its blanks, which the book writes its own way. */
-const ruleKey = (rule: string) => rule.replace(/url\([^)]*\)/g, "url()").replace(/\s+/g, "");
+/**
+ * A rule without what the book writes its own way: the names of pictures, blanks, the line that names the source, and
+ * the second selector for a hover, focus or press that a still picture shows.
+ */
+const ruleKey = (rule: string) =>
+  rule
+    .replace(/\/\*[^]*?\*\//g, "")
+    .replace(/url\([^)]*\)/g, "url()")
+    .replace(/[^{}]+(?=\{)/g, (head) =>
+      splitTop(head, ",")
+        .filter((selector) => !selector.includes("[data-shown"))
+        .join(","),
+    )
+    .replace(/\s+/g, "");
 
 /** The sheets in the order the book has them, and so the rules of the editor's, which its parts write as they load. */
 export function inBookOrder(sheets: readonly Sheet[], styles: string): Sheet[] {
