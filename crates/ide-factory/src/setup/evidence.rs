@@ -50,6 +50,9 @@ facts! {
         subject: String,
         /// `You` for the person whose Git identity this is.
         author: String,
+        /// The person made it, or an agent that wrote it under its own name and had them commit it.
+        /// `None`: not known, because an older version read it, or their address or login is missing.
+        own: Option<bool>,
         /// The agent its trailers name.
         helper: Option<String>,
         at_ms: f64,
@@ -70,10 +73,13 @@ facts! {
         name: String,
         /// Its newest commit.
         commit: String,
-        /// Commits the main branch does not have.
+        /// Commits the main branch does not have, whoever wrote them.
         ahead: u32,
+        /// Those of them that are the person's work, see [`CommitFact::is_work`]. `None`: not known.
+        own: Option<u32>,
+        /// When the newest of the person's own was made; the newest of all when they have none.
         last_ms: f64,
-        /// The person made at least one of them.
+        /// The person made at least one of them. Merging what others wrote is not enough.
         mine: bool,
     }
 }
@@ -153,6 +159,9 @@ facts! {
         threads: u32,
         /// The newest commit of a pull request.
         commit: Option<String>,
+        /// An older version put it on the board without saying why it is the person's. It stays until
+        /// the tracker is read again.
+        unsure: bool,
     }
 }
 facts! {
@@ -199,6 +208,24 @@ facts! {
         worktrees: Vec<WorktreeFact>,
         notes: Vec<NoteFact>,
         docs: Vec<DocFact>,
+        /// Rows of work that stood on the card of a ticket that went when an older setup was opened:
+        /// `branch:receipts`. It is never too old for the board.
+        begun: Vec<String>,
+        /// Who the person is on GitHub, whose address their commits made there have.
+        login: Option<String>,
+    }
+}
+
+impl CommitFact {
+    /// Made by the person, or by an agent that worked for them. What is not known counts, so that no
+    /// work of theirs is lost.
+    pub fn is_persons(&self) -> bool {
+        self.own.unwrap_or(true)
+    }
+
+    /// Work of the person: a merge only brings what others wrote.
+    pub fn is_work(&self) -> bool {
+        self.own.is_none_or(|own| own && !self.merge)
     }
 }
 
@@ -206,7 +233,19 @@ impl TicketFact {
     /// The one test of what belongs on the person's board: they are assigned, opened it, were asked
     /// to review it, are mentioned in it or commented on it. A ticket nobody has is not theirs.
     pub fn is_related(&self) -> bool {
-        self.mine || !self.ties.is_empty()
+        self.mine || self.asks_review || !self.ties.is_empty()
+    }
+
+    /// Whether it has a card: it is related, or nobody can say yet that it is not.
+    pub fn is_shown(&self) -> bool {
+        self.is_related() || self.unsure
+    }
+
+    /// `github.com/ida/orders` of a ticket on GitHub.
+    pub fn repository(&self) -> Option<String> {
+        let url = self.url.as_deref().filter(|_| self.provider == "GitHub")?;
+        let parts: Vec<&str> = url.split_once("://")?.1.splitn(4, '/').collect();
+        (parts.len() == 4).then(|| parts[..3].join("/").to_lowercase())
     }
 }
 
@@ -226,7 +265,10 @@ impl Evidence {
                 self.project.tests.clear();
                 self.project.ci.clear();
             }
-            source::GITHUB => self.tickets.retain(|t| t.provider != "GitHub"),
+            source::GITHUB => {
+                self.tickets.retain(|t| t.provider != "GitHub");
+                self.login = None;
+            }
             source::JIRA => self.tickets.retain(|t| t.provider != "Jira"),
             source::AZURE => self.tickets.retain(|t| t.provider != "Azure DevOps"),
             added => {

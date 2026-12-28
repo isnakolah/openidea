@@ -437,6 +437,7 @@ fn only_tickets_that_are_the_persons_or_related_to_them_become_cards() {
     let merged = |t: TicketFact| TicketFact { open: false, done: true, merged: Some(true), ..t };
     let related = |ties: Vec<Tie>| TicketFact { ties, ..Default::default() }.is_related();
     assert!(TicketFact { mine: true, ..Default::default() }.is_related());
+    assert!(TicketFact { asks_review: true, ..Default::default() }.is_related());
     for tie in [Tie::Assigned, Tie::Author, Tie::Reviewer, Tie::Involved, Tie::Following] {
         assert!(related(vec![tie]), "{tie:?}");
     }
@@ -454,7 +455,9 @@ fn only_tickets_that_are_the_persons_or_related_to_them_become_cards() {
     let mut facts = SetupFacts::unknown();
     facts.count_tickets("GitHub", &tickets, None);
     let counts = &facts.tickets[0];
-    assert_eq!((counts.mine, counts.others), (1, 2));
+    assert_eq!((counts.mine, counts.others, counts.pull_requests), (3, 2, 0), "one for each card, also a finished one");
+    facts.count_tickets("GitHub", &tickets, Some(9));
+    assert_eq!((facts.tickets[0].mine, facts.tickets[0].others), (1, 8), "of the nine that are open");
 
     let r = review(Evidence { tickets, ..Default::default() });
     let mut titles: Vec<&str> = r.setup.found.iter().map(|f| f.title.as_str()).collect();
@@ -870,6 +873,291 @@ fn a_review_of_the_previous_version_loads() {
     back.setup.stopped = false;
     conclude(&mut back);
     assert_eq!(card(&back, "Two prices").whose, FoundWhose::Team);
+}
+
+/// Read by a version that says whose it is.
+fn known(c: CommitFact) -> CommitFact {
+    CommitFact { own: Some(c.author == "You"), ..c }
+}
+
+/// The board of a fork whose local copy of the original was merged by the person.
+fn fork() -> Evidence {
+    let of = |who: &str, c: CommitFact| CommitFact { author: who.into(), ..c };
+    let merge = |c: CommitFact| CommitFact { merge: true, ..c };
+    let nobodys = |t: TicketFact| TicketFact { ties: vec![], ..t };
+    let commits = vec![
+        on("sync", merge(commit("m1", "Merge the original, with #12 and #14", 9.0, &[]))),
+        on("sync", of("Noor Bakr", commit("n1", "Print receipts #12", 8.0, &["src/print.ts"]))),
+        on("sync", of("Copilot", CommitFact { helper: Some("Copilot".into()), ..commit("n2", "Split #14", 8.0, &[]) })),
+        of("Noor Bakr", commit("n3", "feat(theme): dark theme", 2.0, &["src/theme.ts"])),
+        commit("y1", "feat(menu): prices", 3.0, &["src/menu.ts"]),
+    ];
+    Evidence {
+        commits: commits.into_iter().map(known).collect(),
+        branches: vec![BranchFact {
+            name: "sync".into(),
+            ahead: 3,
+            own: Some(0),
+            last_ms: 9.0 * DAY,
+            mine: true,
+            ..Default::default()
+        }],
+        tickets: vec![
+            nobodys(issue("#12", "Receipts", true)),
+            nobodys(issue("#13", "Opening hours", false)),
+            nobodys(TicketFact { assignee: Some("Noor Bakr".into()), ..pull("#14", "Split the bill", "split") }),
+        ],
+        ..Default::default()
+    }
+}
+
+#[test]
+fn a_branch_with_what_others_wrote_is_not_the_persons_work() {
+    let r = review(fork());
+    let titles = |r: &Review| r.setup.found.iter().map(|f| f.title.clone()).collect::<Vec<_>>();
+    assert_eq!(titles(&r), ["Prices"], "their own finished work and nothing of the others");
+
+    // One commit of their own on it: only that one is counted, and it has its own date.
+    let mut e = fork();
+    e.commits.push(known(on("sync", commit("y2", "Keep our logo", 5.0, &["src/logo.ts"]))));
+    e.branches[0] = BranchFact { own: Some(1), last_ms: 5.0 * DAY, ..e.branches[0].clone() };
+    let r = review(e.clone());
+    let work = by_id(&r, "branch:sync").work.clone().unwrap();
+    assert_eq!((work.commits, work.last_ms), (1, Some(5.0 * DAY)));
+    assert_eq!(r.setup.found.len(), 2);
+
+    // Counted by Git.
+    e.branches[0] = BranchFact { own: Some(2), last_ms: 6.0 * DAY, ..e.branches[0].clone() };
+    let work = by_id(&review(e), "branch:sync").work.clone().unwrap();
+    assert_eq!((work.commits, work.last_ms), (2, Some(6.0 * DAY)));
+}
+
+#[test]
+fn work_on_a_ticket_is_the_persons_commit_or_a_branch_named_for_it() {
+    let noors = |c: CommitFact| CommitFact { author: "Noor Bakr".into(), own: Some(false), ..c };
+    let mut e = fork();
+    e.tickets = vec![issue("#12", "Receipts", true), jira("ORD-7", "Tips")];
+    let r = review(e.clone());
+    let receipts = by_id(&r, "ticket:GitHub:#12");
+    assert!(receipts.work.is_none() && receipts.commits.is_empty(), "{receipts:#?}");
+    assert_eq!(receipts.column, TaskState::Planned);
+
+    // An agent that committed under its own name, for the person.
+    let agents =
+        CommitFact { author: "Claude".into(), own: Some(true), ..commit("c1", "Receipts #12", 4.0, &["src/p.ts"]) };
+    e.commits.push(on("sync", agents));
+    e.commits.push(on("ORD-7-tips", noors(commit("n4", "Add tips", 4.0, &["src/tips.ts"]))));
+    let r = review(e);
+    let receipts = by_id(&r, "ticket:GitHub:#12");
+    assert_eq!((receipts.column, receipts.work.as_ref().unwrap().commits), (TaskState::Building, 1));
+    let tips = by_id(&r, "ticket:Jira:ORD-7");
+    let work = tips.work.as_ref().unwrap();
+    assert_eq!((work.commits, work.author.as_deref()), (1, Some("Noor Bakr")));
+    assert_eq!((tips.column, tips.whose), (TaskState::Building, FoundWhose::Other));
+}
+
+#[test]
+fn a_conversation_does_not_make_the_commits_of_others_the_persons() {
+    let mut e = fork();
+    let talk = SessionFact { commits: vec!["n100000".into()], ..session("s1", "What is new there", 8.0, &[]) };
+    e.sessions = vec![SessionFact { branch: Some("sync".into()), ..talk }];
+    let r = review(e);
+    let talk = by_id(&r, "session:s1");
+    assert!(talk.commits.is_empty() && talk.work.is_none() && !talk.accepted, "{talk:#?}");
+}
+
+/// A setup as version `edition` kept it: ORD-1 to ORD-3 are what the Lead proposes, an agent
+/// committed on `quieter-logs` under its own name, and #12 of the original has a commit of the person,
+/// #16 one of Noor. Nothing in it says whose #12, #13, #16 and #17 are.
+fn older(edition: u32) -> Review {
+    let at = |repo: &str, t: TicketFact| {
+        let url = format!("https://github.com/{repo}/issues/{}", t.label.trim_start_matches('#'));
+        TicketFact { url: Some(url), ..t }
+    };
+    let mut tickets: Vec<TicketFact> = (1..=3).map(|n| jira(&format!("ORD-{n}"), &format!("Wish {n}"))).collect();
+    tickets.extend([
+        at("acme/orders", issue("#12", "Receipts", true)),
+        at("Acme/Orders", issue("#13", "Dark theme", false)),
+        at("acme/orders", TicketFact { mine: true, ..issue("#15", "Tips", true) }),
+        at("ida/orders", issue("#17", "Opening hours", true)),
+        at("acme/orders", issue("#16", "Coupons", true)),
+    ]);
+    let noors = CommitFact { author: "Noor Bakr".into(), ..commit("n1", "Coupons #16", 5.0, &["src/coupons.ts"]) };
+    let agents = CommitFact {
+        author: "Claude".into(),
+        helper: Some("Claude Code".into()),
+        ..commit("c1", "Log less", 4.0, &["src/log.ts"])
+    };
+    let mut r = review(Evidence {
+        commits: vec![
+            on("quieter-logs", agents),
+            on("receipts", commit("y1", "Print receipts #12", 5.0, &["src/print.ts"])),
+            on("sync", noors),
+            commit("y2", "feat(menu): prices", 3.0, &["src/menu.ts"]),
+        ],
+        tickets,
+        ..Default::default()
+    });
+    let mut old = serde_json::to_value(&r).unwrap();
+    old["edition"] = edition.into();
+    for n in [3, 4, 5, 6, 7] {
+        old["evidence"]["tickets"][n]["ties"] = serde_json::json!([]);
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("setup.json");
+    std::fs::write(&file, old.to_string()).unwrap();
+    r = Review::load(&file).unwrap().unwrap();
+    assert!(r.is_unsettled());
+    r
+}
+
+fn settled(edition: u32) -> (Review, Review) {
+    let before = older(edition);
+    let (mut after, kinds) = (before.clone(), kinds());
+    assert_eq!(after.settle(&Rules { kinds: &kinds, files: &files }, &["github.com/acme/orders".into()]), 2);
+    (before, after)
+}
+
+fn ids(r: &Review) -> std::collections::BTreeSet<&str> {
+    r.setup.found.iter().map(|f| f.id.as_str()).collect()
+}
+
+/// A card without its number, which counts the cards.
+fn unnumbered(f: &FoundTask) -> FoundTask {
+    FoundTask { number: None, ..f.clone() }
+}
+
+#[test]
+fn opening_an_older_setup_takes_off_only_tracker_cards_that_are_not_the_persons() {
+    for edition in [1, 2] {
+        let (before, after) = settled(edition);
+        let gone: Vec<&str> = ids(&before).difference(&ids(&after)).copied().collect();
+        assert_eq!(gone, ["ticket:GitHub:#13", "ticket:GitHub:#16"], "{edition}");
+        let new: Vec<&str> = ids(&after).difference(&ids(&before)).copied().collect();
+        assert_eq!(new, ["branch:sync"], "what Noor began on #16");
+        for f in after.setup.found.iter().filter(|f| f.id != "branch:sync") {
+            assert_eq!(unnumbered(f), unnumbered(by_id(&before, &f.id)), "{edition}");
+        }
+    }
+}
+
+#[test]
+fn opening_an_older_setup_keeps_what_the_lead_proposes() {
+    for edition in [1, 2] {
+        let (before, after) = settled(edition);
+        assert_eq!(before.setup.stopped, edition == 1);
+        assert_eq!(plan_order(&before), ["ORD-1", "ORD-2", "ORD-3"]);
+        assert_eq!(plan_order(&after), plan_order(&before), "{edition}");
+        assert!((1..=3).all(|n| by_id(&after, &wish(n)).whose == FoundWhose::Team));
+    }
+}
+
+#[test]
+fn opening_an_older_setup_keeps_every_card_with_work_begun() {
+    for edition in [1, 2] {
+        let (before, mut after) = settled(edition);
+        let logs = by_id(&before, "branch:quieter-logs");
+        assert!(logs.work.is_some());
+        assert_eq!(by_id(&after, "branch:quieter-logs").work, logs.work, "the agent's commits");
+        let receipts = by_id(&after, "ticket:GitHub:#12");
+        assert_eq!((receipts.column, receipts.work.as_ref().unwrap().commits), (TaskState::Building, 1));
+        // Also when something else is changed or read before the commits are.
+        let kept: Vec<String> = ids(&after).into_iter().map(str::to_owned).collect();
+        conclude(&mut after);
+        assert_eq!(ids(&after).into_iter().collect::<Vec<_>>(), kept);
+    }
+}
+
+#[test]
+fn opening_an_older_setup_keeps_every_card_the_lead_or_the_person_chose() {
+    let id = || "ticket:GitHub:#13".to_owned();
+    let other = || "ticket:GitHub:#16".to_owned();
+    let edits = [
+        SetupEdit::Accept { task: id(), accepted: false },
+        SetupEdit::EditTask { task: id(), title: "Dark".into(), size: TaskSize::Small, priority: TaskPriority::Low },
+        SetupEdit::Whose { task: id(), whose: FoundWhose::Team },
+        SetupEdit::Whose { task: id(), whose: FoundWhose::Other },
+        SetupEdit::First { task: id() },
+        SetupEdit::Order { tasks: vec![wish(1), id()], undo_first: None, to_team: None },
+        SetupEdit::NotPart { task: id(), evidence: "commit:abc".into() },
+        SetupEdit::Correct { correction: format!("own:drop:{}", id()), apply: Some(false) },
+        SetupEdit::Unsure { correction: format!("own:drop:{}", id()) },
+    ];
+    let kinds = kinds();
+    let settle = |r: &mut Review| r.settle(&Rules { kinds: &kinds, files: &files }, &["github.com/acme/orders".into()]);
+    for edit in edits {
+        let mut r = older(2);
+        r.edits.push(edit.clone());
+        assert_eq!(settle(&mut r), 1, "{edit:?}");
+        assert!(ids(&r).contains(id().as_str()) && !ids(&r).contains(other().as_str()), "{edit:?}");
+    }
+
+    let mut r = older(2);
+    r.setup.talk.push(SetupLine { who: "You".into(), text: "What about #13?".into(), ..line_of("say:1") });
+    assert_eq!(settle(&mut r), 1, "they wrote about it");
+    let mut r = older(2);
+    r.setup.talk.push(SetupLine { who: "You".into(), text: "And #130?".into(), ..line_of("say:1") });
+    assert_eq!(settle(&mut r), 2, "another number");
+
+    let mut r = older(2);
+    r.understood.order.push(Placed { card: id(), reason: "Small".into() });
+    assert_eq!(settle(&mut r), 1, "the Lead proposes it");
+    assert!(ids(&r).contains(id().as_str()));
+}
+
+fn line_of(id: &str) -> SetupLine {
+    SetupLine {
+        id: id.into(),
+        who: String::new(),
+        text: String::new(),
+        at_ms: 1.0,
+        options: vec![],
+        question: None,
+        answered: false,
+        pending: false,
+    }
+}
+
+#[test]
+fn work_on_a_ticket_that_goes_stays_however_old_it_is() {
+    let (_, mut after) = settled(2);
+    after.machine.now_ms = 900.0 * DAY;
+    conclude(&mut after);
+    assert!(by_id(&after, "branch:sync").work.is_some());
+    assert!(!ids(&after).contains("branch:quieter-logs"), "named no ticket before either");
+}
+
+#[test]
+fn opening_an_older_setup_keeps_the_persons_tracker_cards() {
+    for edition in [1, 2] {
+        let (_, after) = settled(edition);
+        assert_eq!(by_id(&after, "ticket:GitHub:#15").whose, FoundWhose::You, "theirs, also in the original");
+        assert!(ids(&after).contains("ticket:GitHub:#17"), "nobody knows, so only a new read decides");
+    }
+}
+
+#[test]
+fn an_older_setup_stays_whole_when_nothing_is_known_of_other_repositories() {
+    let before = older(2);
+    let (mut after, kinds) = (before.clone(), kinds());
+    assert_eq!(after.settle(&Rules { kinds: &kinds, files: &files }, &[]), 0);
+    assert_eq!(after.setup, before.setup);
+    conclude(&mut after);
+    assert_eq!(ids(&after), ids(&before));
+}
+
+#[test]
+fn a_branch_stays_while_it_is_not_known_who_made_its_commits() {
+    let mut e = fork();
+    e.commits[1].own = None;
+    let r = review(e.clone());
+    assert_eq!(by_id(&r, "branch:sync").work.as_ref().unwrap().commits, 3, "all of them, as before");
+    // Theirs are older than the newest commits that were read.
+    e.commits[1].own = Some(false);
+    e.branches[0].own = None;
+    assert_eq!(by_id(&review(e.clone()), "branch:sync").work.as_ref().unwrap().commits, 3, "nobody could tell");
+    e.branches[0].own = Some(2);
+    assert_eq!(by_id(&review(e), "branch:sync").work.as_ref().unwrap().commits, 2);
 }
 
 fn wishes() -> Review {

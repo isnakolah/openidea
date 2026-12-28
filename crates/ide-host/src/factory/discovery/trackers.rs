@@ -67,21 +67,23 @@ const CLOSED_MS: f64 = 30.0 * 86_400_000.0;
 /// The most GitHub gives in one answer; the person's own newest are enough.
 const MOST_FOUND: usize = 100;
 
-pub(super) fn github(root: &Path, cancel: &CancellationToken) -> IdeResult<Read> {
+/// The tickets, and who the person is there when that is known.
+pub(super) fn github(root: &Path, cancel: &CancellationToken) -> IdeResult<(Read, Option<String>)> {
     // `origin`'s, on purpose: `gh` alone would pick `upstream` in a fork.
     let Some((server, repo)) = look::github_repository(&look::origin(root)) else {
-        return Ok(Read::NotUsed("The project is not on GitHub".into()));
+        return Ok((Read::NotUsed("The project is not on GitHub".into()), None));
     };
     if ide_github::gh_executable().is_none() {
-        return Ok(Read::NotSignedIn("GitHub's command line tool (gh) is not installed here".into()));
+        let why = "GitHub's command line tool (gh) is not installed here";
+        return Ok((Read::NotSignedIn(why.into()), None));
     }
     let host = (server != "github.com").then_some(server);
     let login = match ide_github::login(root, host.as_deref()) {
         Ok(login) => login,
         Err(e) if e.kind == ErrorKind::Cancelled => return Err(e),
-        Err(e) => return Ok(Read::Failed(short(&e.message, 200))),
+        Err(e) => return Ok((Read::Failed(short(&e.message, 200)), None)),
     };
-    read_github(&repo, login.as_deref(), super::now_ms(), cancel, |endpoint| {
+    let read = read_github(&repo, login.as_deref(), super::now_ms(), cancel, |endpoint| {
         let request = GhApiRequest {
             method: "GET".into(),
             endpoint: endpoint.into(),
@@ -91,7 +93,8 @@ pub(super) fn github(root: &Path, cancel: &CancellationToken) -> IdeResult<Read>
         };
         let text = ide_github::api(root, &request)?;
         serde_json::from_str(&text).map_err(|e| IdeError::internal(format!("GitHub's answer: {e}")))
-    })
+    })?;
+    Ok((read, login))
 }
 
 /// The searches for the tickets of `me` in `repo`, the last one for reviews they were asked for.

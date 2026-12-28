@@ -669,6 +669,191 @@ fn what_is_known_of_the_project_is_filled_in() {
     assert!(follow("../outside.md", true).is_err());
 }
 
+#[test]
+fn only_commits_of_the_person_are_their_work() {
+    let repo = Repo::new();
+    repo.commit("README.md", "Orders");
+    repo.git(&["checkout", "-q", "-b", "original"]);
+    let by = |name: &str, email: &str, message: &str| {
+        repo.git(&["commit", "-q", "--allow-empty", "--author", &format!("{name} <{email}>"), "-m", message]);
+    };
+    by("Noor Bakr", "noor@example.com", "Print receipts #12");
+    repo.git(&["checkout", "-q", "-b", "sync", "main"]);
+    repo.git(&["merge", "-q", "--no-ff", "-m", "Merge the original, with #12", "original"]);
+    let read = |login: Option<&str>| {
+        let (root, cancel) = (repo.root(), CancellationToken::new());
+        let branches = history::branches(&root, None, "main", login, &cancel).unwrap();
+        let sync = branches.into_iter().find(|b| b.name == "sync").unwrap();
+        let commits = history::commits(&root, None, "main", login, &cancel).unwrap().0;
+        let work = commits.iter().filter(|c| !c.landed && c.is_work()).count();
+        (sync.ahead, sync.own, sync.mine, work)
+    };
+    assert_eq!(read(Some("ida")), (2, None, false, 1), "neither name nor address tells whose it is");
+    repo.git(&["remote", "add", "origin", "git@github.com:ida/orders.git"]);
+    repo.git(&["remote", "add", "upstream", "https://github.com/acme/orders"]);
+    repo.git(&["update-ref", "refs/remotes/upstream/main", "original"]);
+    assert_eq!(read(None), (2, None, false, 1), "nor that the other repository is somebody else's");
+    assert_eq!(read(Some("acme")), (2, None, false, 1), "it is their own");
+    assert_eq!(read(Some("ida")), (2, Some(0), false, 0), "a merge brings only what others wrote");
+
+    // Made on GitHub, where the person has another name; and by an agent under its own name.
+    by("Ida H", "7+ida@users.noreply.github.com", "Our logo");
+    by("Claude", "agent@example.com", "Our colours");
+    by("Noor Bakr", "8+noor@users.noreply.github.com", "Their logo");
+    assert_eq!(read(None), (5, None, true, 4), "without the login nobody knows, so all may be theirs");
+    assert_eq!(read(Some("Ida")), (5, Some(2), true, 2));
+    repo.git(&["config", "user.name", "ida h"]);
+    assert_eq!(read(Some("someone")), (5, Some(2), true, 2), "or by the name in Git");
+    by("Ida H", "ida@example.org", "From the other computer");
+    assert_eq!(read(Some("ida")), (6, Some(3), true, 3), "with any address");
+}
+
+/// A kept setup of version 2 with #1 of the person and #2 of nobody known, both in `acme/orders`,
+/// the original of the fork `ida/orders`.
+fn kept_by_an_older_version(repo: &Repo) -> PathBuf {
+    repo.git(&["remote", "add", "origin", "git@github.com:ida/orders.git"]);
+    let ticket = |n: u32| TicketFact {
+        provider: "GitHub".into(),
+        label: format!("#{n}"),
+        title: format!("Wish {n}"),
+        state: "Open".into(),
+        open: true,
+        ties: vec![Tie::Author],
+        url: Some(format!("https://github.com/acme/orders/issues/{n}")),
+        created_ms: 1.0,
+        updated_ms: now_ms(),
+        ..Default::default()
+    };
+    let open = opened(&discovery(), repo);
+    took(&open, source::GITHUB, Ok(Read::Tickets { tickets: vec![ticket(1), ticket(2)], cut: false, total: None }))
+        .unwrap();
+    let file = repo.paths().data.join(REVIEW);
+    let mut kept: serde_json::Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    kept["edition"] = 2.into();
+    kept["evidence"]["tickets"][1]["ties"] = serde_json::json!([]);
+    // The Lead does not propose it.
+    let found = kept["setup"]["found"].as_array_mut().unwrap();
+    let second = found.iter_mut().find(|f| f["title"] == "Wish 2").unwrap();
+    second["order"] = serde_json::Value::Null;
+    second["whose"] = "other".into();
+    kept["planned"].as_array_mut().unwrap().retain(|id| id != "ticket:GitHub:#2");
+    std::fs::write(&file, kept.to_string()).unwrap();
+    file
+}
+
+fn titles(setup: &Setup) -> Vec<&str> {
+    setup.found.iter().map(|f| f.title.as_str()).collect()
+}
+
+#[test]
+fn a_kept_setup_loses_the_tickets_of_others_when_it_is_opened() {
+    let repo = Repo::sample();
+    let file = kept_by_an_older_version(&repo);
+    let before = std::fs::read(&file).unwrap();
+    // Without the remote of the original nobody can say that #2 is not the person's.
+    let setup = discovery().current(&repo.paths()).unwrap().unwrap();
+    assert_eq!(titles(&setup), ["Wish 1", "Wish 2"]);
+    assert_eq!(std::fs::read(&file).unwrap(), before);
+
+    repo.git(&["remote", "add", "upstream", "https://github.com/Acme/orders"]);
+    let setup = discovery().current(&repo.paths()).unwrap().unwrap();
+    assert_eq!(titles(&setup), ["Wish 1"]);
+    assert_eq!(setup.facts.as_ref().unwrap().tickets[0].mine, 1);
+    assert!(std::fs::read_to_string(&file).unwrap().contains("\"edition\":3"));
+
+    // What went is said once, with the way back.
+    let copy = file.with_file_name(BEFORE);
+    let said = |setup: &Setup| setup.talk.iter().filter(|l| l.text.contains(&*copy.to_string_lossy())).count();
+    assert_eq!(said(&setup), 1);
+    assert_eq!(std::fs::read(&copy).unwrap(), before, "the setup as it was");
+    assert_eq!(said(&discovery().current(&repo.paths()).unwrap().unwrap()), 1);
+
+    // Put back, it stays, and the copy is never written again.
+    let mut again: serde_json::Value = serde_json::from_slice(&before).unwrap();
+    again["edits"] = serde_json::json!([{ "type": "add", "title": "Tips" }]);
+    std::fs::write(&file, again.to_string()).unwrap();
+    let setup = discovery().current(&repo.paths()).unwrap().unwrap();
+    assert_eq!(titles(&setup), ["Wish 1", "Wish 2"]);
+    assert_eq!(std::fs::read(&file).unwrap(), again.to_string().into_bytes());
+    assert_eq!(std::fs::read(&copy).unwrap(), before);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_kept_setup_stays_whole_when_no_copy_of_it_can_be_written() {
+    use std::os::unix::fs::PermissionsExt;
+    let repo = Repo::sample();
+    let file = kept_by_an_older_version(&repo);
+    repo.git(&["remote", "add", "upstream", "https://github.com/acme/orders"]);
+    let before = std::fs::read(&file).unwrap();
+    let folder = file.parent().unwrap();
+    let mode = |m: u32| std::fs::set_permissions(folder, std::fs::Permissions::from_mode(m)).unwrap();
+    mode(0o500);
+    let setup = discovery().current(&repo.paths()).map(Option::unwrap);
+    mode(0o700);
+    assert_eq!(titles(&setup.unwrap()), ["Wish 1", "Wish 2"]);
+    assert_eq!(std::fs::read(&file).unwrap(), before);
+    assert!(!file.with_file_name(BEFORE).exists());
+}
+
+#[test]
+fn a_tracker_that_could_not_be_read_takes_no_card_away() {
+    let repo = Repo::sample();
+    kept_by_an_older_version(&repo);
+    let d = discovery();
+    let open = d.open(&repo.paths()).unwrap();
+    for read in [Read::Failed("no answer".into()), Read::NotSignedIn("no".into()), Read::NotUsed("no".into())] {
+        took(&open, source::GITHUB, Ok(read)).unwrap();
+        assert_eq!(titles(&open.setup().unwrap()), ["Wish 1", "Wish 2"]);
+    }
+    // One that is not used is left out until it is read again.
+    open.progress(source::GITHUB, 0, None);
+    // An answer that was cut says nothing of the ones it leaves out, also with none in it.
+    took(&open, source::GITHUB, Ok(Read::Tickets { tickets: vec![], cut: true, total: None })).unwrap();
+    assert_eq!(titles(&open.setup().unwrap()), ["Wish 1", "Wish 2"]);
+    let third = TicketFact {
+        label: "#3".into(),
+        title: "Wish 3".into(),
+        ..open.review.lock().as_ref().unwrap().evidence.tickets[0].clone()
+    };
+    took(&open, source::GITHUB, Ok(Read::Tickets { tickets: vec![third.clone()], cut: true, total: None })).unwrap();
+    let setup = open.setup().unwrap();
+    let mut all = titles(&setup);
+    all.sort_unstable();
+    assert_eq!(all, ["Wish 1", "Wish 2", "Wish 3"]);
+    took(&open, source::GITHUB, Ok(Read::Tickets { tickets: vec![third], cut: false, total: None })).unwrap();
+    assert_eq!(titles(&open.setup().unwrap()), ["Wish 3"], "a whole one decides");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_started_factory_is_byte_for_byte_the_same_after_its_setup_is_opened() {
+    let repo = Repo::sample();
+    let file = kept_by_an_older_version(&repo);
+    repo.git(&["remote", "add", "upstream", "https://github.com/acme/orders"]);
+    let mut kept: serde_json::Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    let setup: Setup = serde_json::from_value(kept["setup"].clone()).unwrap();
+    kept["acceptedMs"] = 5.0.into();
+    std::fs::write(&file, kept.to_string()).unwrap();
+    let factory = Factory::activate(repo.paths(), setup).await.unwrap();
+    factory.close().await.unwrap();
+    drop(factory);
+
+    // A copy of the record, which no connection that is still closing writes to.
+    let paths = FactoryPaths { data: repo.dir.path().join("copy"), ..repo.paths() };
+    std::fs::create_dir(&paths.data).unwrap();
+    for entry in std::fs::read_dir(repo.paths().data).unwrap().map(|e| e.unwrap().path()).filter(|p| p.is_file()) {
+        std::fs::copy(&entry, paths.data.join(entry.file_name().unwrap())).unwrap();
+    }
+    let bytes = |root: &Path| -> Vec<(PathBuf, Vec<u8>)> {
+        files(root).into_iter().filter(|p| p.is_file()).map(|p| (p.clone(), std::fs::read(&p).unwrap())).collect()
+    };
+    let record = (bytes(&paths.data), bytes(&repo.root()));
+    assert!(record.0.iter().any(|(p, _)| p.ends_with(REVIEW)) && record.0.len() > 1);
+    let setup = discovery().current(&paths).unwrap().unwrap();
+    assert_eq!(titles(&setup), ["Wish 1", "Wish 2"]);
+    assert!((bytes(&paths.data), bytes(&repo.root())) == record, "a file was changed");
+}
+
 /// An open review of `repo` with the ticket ORD-733 of `https://jira.example.org`.
 fn with_a_ticket(d: &Discovery, repo: &Repo) -> Setup {
     let open = opened(d, repo);

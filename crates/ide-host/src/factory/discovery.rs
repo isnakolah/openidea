@@ -46,6 +46,8 @@ use std::time::Duration;
 use trackers::Read;
 
 const REVIEW: &str = "setup.json";
+/// The setup as it was before cards were taken off its board.
+const BEFORE: &str = "setup-before-cards-left.json";
 const SOURCES: &str = "sources.json";
 /// Present from the note of the Jira site in the list of what the factory made until the site is written.
 const SITE_WAITS: &str = "site-waits";
@@ -118,7 +120,7 @@ impl Open {
                 kinds.push(kind);
             }
         }
-        Ok(Self {
+        let open = Self {
             review: Mutex::new(Review::load(&file)?),
             file,
             root: paths.root.clone(),
@@ -131,7 +133,40 @@ impl Open {
             copy: tokio::sync::Mutex::default(),
             answering: Mutex::default(),
             answer: tokio::sync::Mutex::default(),
-        })
+        };
+        open.settle();
+        Ok(open)
+    }
+
+    /// Takes other people's tickets off the board of an older version, see [`Review::settle`]. A copy
+    /// of the setup is written first, once: where it stands, nothing is taken off again, so that
+    /// putting it back brings the cards back. The file is left alone when nothing has to go.
+    fn settle(&self) {
+        let copy = self.file.with_file_name(BEFORE);
+        let kept = self.review.lock().clone().filter(Review::is_unsettled);
+        let Some(mut next) = kept.filter(|_| copy.symlink_metadata().is_err()) else { return };
+        let elsewhere = look::other_repositories(&self.root);
+        let went =
+            next.settle(&Rules { kinds: &self.kinds, files: &|setup: &Setup| self.setup_files(setup) }, &elsewhere);
+        if went == 0 {
+            return;
+        }
+        talk::left(&mut next, went, &copy);
+        let copied = std::fs::read(&self.file)
+            .map_err(IdeError::from)
+            .and_then(|text| ide_vfs::write_atomic_private(&copy, &text).map(|_| ()));
+        if let Err(e) = copied {
+            tracing::warn!("setup: no copy, so nothing is taken off the board: {}", e.message);
+            return;
+        }
+        match next.save(&self.file) {
+            Ok(()) => *self.review.lock() = Some(next),
+            Err(e) => {
+                tracing::warn!("setup: taking cards off the board: {}", e.message);
+                // Nothing went, so the next opening may try again.
+                let _ = std::fs::remove_file(&copy);
+            }
+        }
     }
 
     /// The review, also after the factory started from it.
@@ -146,6 +181,11 @@ impl Open {
             return Err(IdeError::new(ErrorKind::OutOfSync, "The factory was already started from this review"));
         }
         Ok(setup)
+    }
+
+    /// Who the person is on GitHub, once that was read.
+    fn login(&self) -> Option<String> {
+        self.review.lock().as_ref().and_then(|r| r.evidence.login.clone())
     }
 
     fn named_tickets(&self) -> Vec<String> {
@@ -179,13 +219,16 @@ impl Open {
         });
     }
 
+    /// The exact files accepting `setup` would write.
+    fn setup_files(&self, setup: &Setup) -> Vec<SetupFile> {
+        let mut files = (self.files)(&self.root, setup);
+        files.extend(trackers::site_change(&self.root, setup).map(trackers::workflow_file));
+        files
+    }
+
     /// Changes the review with the rules for concluding from it, and keeps it.
     fn change<R>(&self, f: impl FnOnce(&mut Review, &Rules<'_>) -> IdeResult<R>) -> IdeResult<R> {
-        let files = |setup: &Setup| {
-            let mut files = (self.files)(&self.root, setup);
-            files.extend(trackers::site_change(&self.root, setup).map(trackers::workflow_file));
-            files
-        };
+        let files = |setup: &Setup| self.setup_files(setup);
         let mut slot = self.review.lock();
         let mut next = slot.clone().ok_or_else(|| IdeError::not_found("No setup is open for this project"))?;
         let made = f(&mut next, &Rules { kinds: &self.kinds, files: &files })?;
@@ -667,11 +710,11 @@ impl Discovery {
             .blocking(move || {
                 let commits = with_commits.then(|| -> IdeResult<_> {
                     Ok(match history::main_branch(&root, git.as_deref(), &stop)? {
-                        Some(branch) => history::commits(&root, git.as_deref(), &branch, &stop)?.0,
+                        Some(branch) => history::commits(&root, git.as_deref(), &branch, None, &stop)?.0,
                         None => Vec::new(),
                     })
                 });
-                let github = with_github.then(|| trackers::github(&root, &stop));
+                let github = with_github.then(|| trackers::github(&root, &stop).map(|(read, _)| read));
                 Ok((commits.map(|c| c.map_err(|e| e.message)), github))
             })
             .await?;
@@ -1261,8 +1304,20 @@ async fn read(
         open.progress(source::GITHUB, 0, None);
         told(&project.sink);
         let (root, stop) = (open.root.clone(), cancel.clone());
-        let read = host.blocking(move || trackers::github(&root, &stop)).await;
+        let (read, login) = match host.blocking(move || trackers::github(&root, &stop)).await {
+            Ok((read, login)) => (Ok(read), login),
+            Err(e) => (Err(e), None),
+        };
         took(open, source::GITHUB, read)?;
+        if login.is_some() {
+            open.change(|r, _| {
+                // Left out by the person while it was read.
+                if r.source(source::GITHUB).is_some_and(|s| s.state != SourceState::Skipped) {
+                    r.evidence.login = login;
+                }
+                Ok(())
+            })?;
+        }
         told(&project.sink);
     }
     if open.wanted(source::AZURE) {
@@ -1392,12 +1447,38 @@ fn tickets_line(count: usize, cut: bool) -> String {
     if cut { format!("{line}, the newest ones. Older ones were not read.") } else { line }
 }
 
+/// What the tickets of a tracker say they come from.
+fn provider(id: &str) -> &'static str {
+    match id {
+        source::GITHUB => "GitHub",
+        source::JIRA => "Jira",
+        _ => "Azure DevOps",
+    }
+}
+
+/// Those of `before` that are on the board and may still be there after a cut answer `now`: it
+/// does not name them. With no answer for a tracker at all, that is every one of them.
+fn left_over(before: &[TicketFact], provider: &str, now: &[TicketFact]) -> Vec<TicketFact> {
+    let is_left = |t: &&TicketFact| {
+        let read = |n: &&TicketFact| n.repository() == t.repository();
+        t.provider == provider
+            && t.is_shown()
+            && (now.is_empty() || now.iter().any(|n| read(&n)))
+            && !now.iter().any(|n| read(&n) && n.label == t.label)
+    };
+    before.iter().filter(is_left).cloned().collect()
+}
+
 fn took(open: &Open, id: &str, read: IdeResult<Read>) -> IdeResult<()> {
     match read {
         Ok(Read::Tickets { tickets, cut, total }) => {
             open.end(id, SourceState::Done, tickets_line(tickets.len(), cut), tickets.len() as u32, |r| {
+                // What a cut answer leaves out may still be there.
+                let left: Vec<TicketFact> =
+                    if cut { left_over(&r.evidence.tickets, provider(id), &tickets) } else { Vec::new() };
                 r.evidence.forget(id);
                 r.evidence.tickets.extend(tickets);
+                r.evidence.tickets.extend(left);
                 count(r, id, total);
             })
         }
@@ -1411,20 +1492,8 @@ fn took(open: &Open, id: &str, read: IdeResult<Read>) -> IdeResult<()> {
 /// Counts the tickets of the source `id`, the person's and those of others. `total`: all open ones
 /// the tracker has for the project.
 fn count(r: &mut Review, id: &str, total: Option<u32>) {
-    let tracker = match id {
-        source::GITHUB => "GitHub",
-        source::JIRA => "Jira",
-        _ => "Azure DevOps",
-    };
     let tickets = std::mem::take(&mut r.evidence.tickets);
-    let facts = r.facts();
-    facts.count_tickets(tracker, &tickets, total);
-    if let Some(total) = total
-        && let Some(counts) = facts.tickets.iter_mut().find(|t| t.tracker == tracker)
-    {
-        // Most tickets of others are only counted, never read.
-        counts.others = counts.others.max(total.saturating_sub(counts.mine));
-    }
+    r.facts().count_tickets(provider(id), &tickets, total);
     r.evidence.tickets = tickets;
 }
 
@@ -1552,7 +1621,9 @@ fn read_branches(open: &Open, git: Option<&Path>, cancel: &CancellationToken, te
     let branch = history::main_branch(root, git, cancel)?;
     let state = look::git_state(root, branch.is_some());
     let branches = match &branch {
-        Some(main) if open.wanted(source::COMMITS) => Some(history::branches(root, git, main, cancel)?),
+        Some(main) if open.wanted(source::COMMITS) => {
+            Some(history::branches(root, git, main, open.login().as_deref(), cancel)?)
+        }
         _ => None,
     };
     open.change(|r, rules| {
@@ -1712,7 +1783,14 @@ fn read_finished(open: &Open, git: Option<&Path>, cancel: &CancellationToken, te
     open.progress(source::COMMITS, 0, None);
     tell();
     let root = open.root.as_path();
-    match history::main_branch(root, git, cancel)?.map(|b| history::commits(root, git, &b, cancel)) {
+    let login = open.login();
+    let main = history::main_branch(root, git, cancel)?;
+    // Read again: only since GitHub answered is it known who the person is there.
+    let branches = match &main {
+        Some(main) => Some(history::branches(root, git, main, login.as_deref(), cancel)?),
+        None => None,
+    };
+    match main.map(|b| history::commits(root, git, &b, login.as_deref(), cancel)) {
         None => open.end(source::COMMITS, SourceState::Skipped, "There are no commits yet".into(), 0, |_| {})?,
         Some(Ok((commits, left))) => {
             let count = many(commits.len(), "commit", "commits");
@@ -1722,6 +1800,7 @@ fn read_finished(open: &Open, git: Option<&Path>, cancel: &CancellationToken, te
             open.end(source::COMMITS, SourceState::Done, detail, read, |r| {
                 r.facts().commits_read = read;
                 r.evidence.commits = commits;
+                r.evidence.branches = branches.unwrap_or_default();
                 files::areas_from_history(&mut r.evidence);
             })?;
         }

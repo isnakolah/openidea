@@ -643,6 +643,8 @@ describe("in Chinese", () => {
       "3 checkouts": "3 个检出目录",
       "3 checkouts, 1 with work that is not committed. Not readable: orders-old, orders-try":
         "3 个检出目录，其中 1 个有未提交的工作。无法读取：orders-old、orders-try",
+      "Tickets of another repository left the board, 47 in all, because nothing says they are yours. The setup as it was is kept in /data/orders/setup-before-cards-left.json. To get them back, quit OpenIDEA, copy that file over setup.json beside it and open the project again. They then stay until the tickets are read again.":
+        "来自另一个仓库的 47 个工单已离开看板，因为没有任何信息表明它们与你有关。原来的设置保存在 /data/orders/setup-before-cards-left.json。如需恢复，请退出 OpenIDEA，用该文件覆盖同一文件夹中的 setup.json，然后重新打开项目。之后它们会保留，直到再次读取工单。",
       "The project is not in Git yet": "项目尚未使用 Git",
       "No test command and no automatic build were found": "没有找到测试命令和自动构建",
       "2 commands, 1 automatic build": "2 条命令，1 个自动构建",

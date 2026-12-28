@@ -719,6 +719,7 @@ export const SENTENCES: readonly Rule[] = [
   "Writing the plan",
   "No Jira site is set for this project",
   "No commit or session names a Jira ticket, so there is nothing to look up",
+  "Tickets of another repository left the board, {n} in all, because nothing says they are yours. The setup as it was is kept in {file}. To get them back, quit OpenIDEA, copy that file over setup.json beside it and open the project again. They then stay until the tickets are read again.",
   "I am looking at the branches and worktrees",
   "I am reading how it is built and what you agreed on",
   "I am reading the open pull requests",

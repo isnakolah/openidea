@@ -2,6 +2,7 @@
 
 use ide_core::{CancellationToken, IdeError, IdeResult};
 use ide_factory::setup::{BranchFact, CommitFact, WorktreeFact, closes, refs, short};
+use std::collections::HashSet;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -127,27 +128,103 @@ pub(super) fn count_unmerged(
     Ok(unmerged(root, program, main, cancel)?.len() as u32)
 }
 
-/// The local branches with commits `main` does not have: how many, and whether the person made one.
+/// The local branches with commits `main` does not have: how many, and how many are the person's own.
 pub(super) fn branches(
     root: &Path,
     program: Option<&Path>,
     main: &str,
+    login: Option<&str>,
     cancel: &CancellationToken,
 ) -> IdeResult<Vec<BranchFact>> {
-    let me = me(root, program, cancel);
+    let me = Person::read(root, program, login, cancel);
     let mut out = Vec::new();
     for (name, commit, last_ms) in unmerged(root, program, main, cancel)?.into_iter().take(MOST_BRANCHES) {
         let range = format!("refs/heads/{main}..refs/heads/{name}");
-        let authors = git(root, program, &["log", "--format=%ae", &range, "--"], cancel)?;
-        let mine = !me.is_empty() && authors.lines().any(|a| a.trim().to_lowercase() == me);
-        out.push(BranchFact { name, commit, ahead: authors.lines().count() as u32, last_ms, mine });
+        let log = git(root, program, &["log", WORK, &range, "--"], cancel)?;
+        let all: Vec<(f64, Option<bool>)> = log.lines().filter_map(|line| me.work(line)).collect();
+        let own: Vec<f64> = all.iter().filter(|(_, own)| *own == Some(true)).map(|(at, _)| *at).collect();
+        let known = all.len() == log.lines().count() && all.iter().all(|(_, own)| own.is_some());
+        out.push(BranchFact {
+            name,
+            commit,
+            ahead: log.lines().count() as u32,
+            own: known.then_some(own.len() as u32),
+            last_ms: own.iter().copied().reduce(f64::max).filter(|_| known).unwrap_or(last_ms),
+            mine: !own.is_empty(),
+        });
     }
     Ok(out)
 }
 
-/// The address the person commits with; empty when Git is set up with none.
-fn me(root: &Path, program: Option<&Path>, cancel: &CancellationToken) -> String {
-    git(root, program, &["config", "--get", "user.email"], cancel).unwrap_or_default().trim().to_lowercase()
+/// What [`Person::work`] reads of each commit.
+const WORK: &str = "--format=%H%x1f%ct%x1f%P%x1f%an%x1f%ae%x1f%cn%x1f%ce";
+/// The end of the addresses GitHub gives to commits made there: `7+login@…` or `login@…`.
+const HIDDEN: &str = "@users.noreply.github.com";
+
+/// The person as commits know them.
+struct Person {
+    /// Empty when Git is set up with none.
+    email: String,
+    name: String,
+    /// Who they are on GitHub.
+    login: Option<String>,
+    /// Commits of this project that no remote of somebody else has. `None` when there is no such
+    /// remote, or it is not known whether it is somebody else's.
+    apart: Option<HashSet<String>>,
+}
+
+impl Person {
+    fn read(root: &Path, program: Option<&Path>, login: Option<&str>, cancel: &CancellationToken) -> Self {
+        let set =
+            |key: &str| git(root, program, &["config", "--get", key], cancel).unwrap_or_default().trim().to_lowercase();
+        let login = login.map(str::to_lowercase);
+        let apart = login.as_deref().and_then(|login| {
+            let remotes = super::look::remotes_of_others(root, login);
+            let not: Vec<String> = remotes.iter().map(|r| format!("--remotes={r}/*")).collect();
+            let mut args = vec!["rev-list", "--branches", "--not"];
+            args.extend(not.iter().map(String::as_str));
+            let list = (!not.is_empty()).then(|| git(root, program, &args, cancel).ok())??;
+            Some(list.lines().map(str::to_owned).collect())
+        });
+        Self { email: set("user.email"), name: set("user.name"), login, apart }
+    }
+
+    /// Whether they made commit `id` under this name and address. The name in Git is theirs with any
+    /// address. Under neither it is somebody else's only with another login of GitHub, or when it
+    /// came from somebody else's repository. `None`: it can't be told.
+    fn is(&self, id: &str, name: &str, email: &str) -> Option<bool> {
+        let email = email.trim().to_lowercase();
+        if self.email.is_empty() {
+            return None;
+        }
+        if email == self.email || (!self.name.is_empty() && name.trim().to_lowercase() == self.name) {
+            return Some(true);
+        }
+        if let (Some(user), Some(login)) = (email.strip_suffix(HIDDEN), self.login.as_deref()) {
+            return Some(user.split_once('+').map_or(user, |(_, login)| login) == login);
+        }
+        self.apart.as_ref().filter(|apart| !apart.contains(id)).map(|_| false)
+    }
+
+    /// Whether they made it, or an agent that wrote it under its own name and had them commit it.
+    fn made(&self, id: &str, author: (&str, &str), committer: (&str, &str)) -> Option<bool> {
+        match self.is(id, author.0, author.1) {
+            Some(true) => Some(true),
+            _ if helper("", author.0).is_some() => self.is(id, committer.0, committer.1),
+            theirs => theirs,
+        }
+    }
+
+    /// When a commit of [`WORK`] was made, and whether it is the person's work. A merge is not.
+    fn work(&self, line: &str) -> Option<(f64, Option<bool>)> {
+        let mut f = line.split('\u{1f}');
+        let id = f.next()?;
+        let (at, parents) = (f.next()?.parse::<f64>().ok()?, f.next()?);
+        let author = (f.next()?, f.next()?);
+        let committer = (f.next()?, f.next()?);
+        let merge = parents.split_whitespace().count() > 1;
+        Some((at * 1000.0, if merge { Some(false) } else { self.made(id, author, committer) }))
+    }
 }
 
 /// Commits of the main branch and of the local branches that are not in it yet, newest first,
@@ -156,10 +233,11 @@ pub(super) fn commits(
     root: &Path,
     program: Option<&Path>,
     main: &str,
+    login: Option<&str>,
     cancel: &CancellationToken,
 ) -> IdeResult<(Vec<CommitFact>, usize)> {
-    let me = me(root, program, cancel);
-    const FORMAT: &str = "--format=%x1e%H%x1f%an%x1f%ae%x1f%at%x1f%P%x1f%S%x1f%s%x1f%b%x1d";
+    let me = Person::read(root, program, login, cancel);
+    const FORMAT: &str = "--format=%x1e%H%x1f%an%x1f%ae%x1f%cn%x1f%ce%x1f%at%x1f%P%x1f%S%x1f%s%x1f%b%x1d";
     let most = format!("--max-count={MOST_COMMITS}");
     let branch = format!("refs/heads/{main}");
     let landed = git(root, program, &["log", &most, "--name-only", "--relative", FORMAT, &branch, "--"], cancel)?;
@@ -180,14 +258,15 @@ pub(super) fn commits(
     Ok((out, total.saturating_sub(read)))
 }
 
-fn parse(text: &str, landed: bool, me: &str) -> Vec<CommitFact> {
+fn parse(text: &str, landed: bool, me: &Person) -> Vec<CommitFact> {
     text.split('\u{1e}')
         .skip(1)
         .filter_map(|record| {
             let (head, files) = record.split_once('\u{1d}')?;
-            let mut f = head.splitn(8, '\u{1f}');
+            let mut f = head.splitn(10, '\u{1f}');
             let id = f.next()?.to_owned();
-            let (name, email) = (f.next()?, f.next()?.to_lowercase());
+            let (name, email) = (f.next()?, f.next()?);
+            let committer = (f.next()?, f.next()?);
             let at: f64 = f.next()?.parse().ok()?;
             let parents = f.next()?.split_whitespace().count();
             let source = f.next()?;
@@ -195,9 +274,11 @@ fn parse(text: &str, landed: bool, me: &str) -> Vec<CommitFact> {
             let body = f.next().unwrap_or_default();
             let whole = format!("{subject}\n{body}");
             Some(CommitFact {
+                author: if me.is(&id, name, email) == Some(true) { "You".into() } else { name.to_owned() },
+                // A merge is nobody's work, so it needs no answer.
+                own: me.made(&id, (name, email), committer).or((parents > 1).then_some(false)),
                 id,
                 subject: short(subject, 200),
-                author: if !me.is_empty() && email == me { "You".into() } else { name.to_owned() },
                 helper: helper(body, name),
                 at_ms: at * 1000.0,
                 files: files

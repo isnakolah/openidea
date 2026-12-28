@@ -164,16 +164,24 @@ impl SetupFacts {
             .collect();
     }
 
-    /// Counts what one tracker gave. `total`: how many it has, when it says so.
+    /// Counts what one tracker gave. `total`: how many open ones it has, when it says so; the person's
+    /// are then the open ones among them. Otherwise theirs are all that can have a card, so that none
+    /// for them means no card.
     pub fn count_tickets(&mut self, tracker: &str, tickets: &[TicketFact], total: Option<u32>) {
         let of = |yes: &dyn Fn(&TicketFact) -> bool| {
             tickets.iter().filter(|t| t.provider == tracker && yes(t)).count() as u32
         };
+        let mine = match total {
+            Some(_) => of(&|t| t.merged.is_none() && t.open && t.is_related()),
+            None => of(&|t| t.is_related() && (t.open || t.done || t.merged == Some(true))),
+        };
+        let others = of(&|t| t.merged.is_none() && t.open && !t.is_related());
         let counts = TicketCounts {
             tracker: tracker.into(),
-            mine: of(&|t| t.merged.is_none() && t.open && t.is_related()),
-            others: of(&|t| t.merged.is_none() && t.open && !t.is_related()),
-            pull_requests: of(&|t| t.merged.is_some() && t.open),
+            mine,
+            // Most tickets of others are only counted, never read.
+            others: others.max(total.unwrap_or(0).saturating_sub(mine)),
+            pull_requests: of(&|t| t.merged.is_some() && t.open && t.is_related()),
             read: of(&|t| t.merged.is_none()),
             total,
         };

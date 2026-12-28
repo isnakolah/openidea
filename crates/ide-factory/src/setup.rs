@@ -28,8 +28,9 @@ const MOST_QUESTIONS: usize = 3;
 pub const FIRST_QUESTION: &str = "first";
 /// Before the id of a correction that says what the person took off a card.
 const APART: &str = "apart:";
-/// 1: cards say whose they are. 2: tickets say why they are the person's.
-const EDITION: u32 = 2;
+/// 1: cards say whose they are. 2: tickets say why they are the person's. 3: tickets and commits
+/// say when it is not known whether they are the person's.
+const EDITION: u32 = 3;
 
 /// What the review needs from the rest of the factory.
 pub struct Rules<'a> {
@@ -67,6 +68,9 @@ pub struct Review {
     models: Vec<String>,
     #[serde(default)]
     edition: u32,
+    /// See [`Review::settle`].
+    #[serde(skip)]
+    unsettled: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -207,6 +211,7 @@ impl Review {
             unfollowed: Vec::new(),
             models: Vec::new(),
             edition: EDITION,
+            unsettled: false,
         })
     }
 
@@ -243,14 +248,102 @@ impl Review {
         Ok(Some(review))
     }
 
-    /// A review of the previous version does not know whose the tickets are, so they are read again
-    /// before anything of it is planned.
+    /// Whether [`Self::settle`] has something to look at.
+    pub fn is_unsettled(&self) -> bool {
+        self.unsettled
+    }
+
+    /// Takes the tickets of other people off the board of an older version, and nothing else. Only
+    /// those go that nothing ties to the person, in one of `elsewhere`: the project's repositories
+    /// that are not read any more (`github.com/acme/orders`). A card stays when the Lead proposes it,
+    /// when the person touched it, or when they began work on it. What others began on a card that
+    /// goes keeps one of its own. Returns how many cards went.
+    pub fn settle(&mut self, rules: &Rules<'_>, elsewhere: &[String]) -> usize {
+        if !std::mem::take(&mut self.unsettled) {
+            return 0;
+        }
+        let is_of = |t: &TicketFact, f: &FoundTask| {
+            f.id == cards::ticket_id(t) || f.sources.iter().any(|s| s.provider == t.provider && s.label == t.label)
+        };
+        let is_elsewhere = |t: &TicketFact| !t.is_related() && t.repository().is_some_and(|r| elsewhere.contains(&r));
+        let before = self.setup.found.clone();
+        let goes = |f: &&FoundTask| {
+            let mut own = self.evidence.tickets.iter().filter(|t| is_of(t, f)).peekable();
+            own.peek().is_some() && own.all(is_elsewhere) && !self.is_kept(f)
+        };
+        let going: Vec<FoundTask> = before.iter().filter(goes).cloned().collect();
+        if going.is_empty() {
+            return 0;
+        }
+        let gone: Vec<String> = going.iter().map(|f| f.id.clone()).collect();
+        let is_gone = |t: &TicketFact| going.iter().any(|f| is_of(t, f));
+        self.evidence.tickets.retain(|t| !is_gone(t));
+        let theirs = before.iter().filter(|f| gone.contains(&f.id)).flat_map(|f| &f.evidence).map(|row| &row.id);
+        let work = theirs.filter(|id| id.starts_with("branch:") || id.starts_with("session:"));
+        self.evidence.begun = work.cloned().collect();
+        if let Some(facts) = &mut self.setup.facts {
+            let known: Vec<_> = facts.tickets.iter().map(|t| (t.tracker.clone(), t.total)).collect();
+            for (tracker, total) in known {
+                facts.count_tickets(&tracker, &self.evidence.tickets, total);
+            }
+        }
+        self.conclude_with(rules, true);
+        // A card that would now be another one stays as it was.
+        let has_all = |f: &FoundTask| {
+            let all = || self.setup.found.iter().flat_map(|now| &now.commits);
+            !f.commits.is_empty() && f.commits.iter().all(|c| all().any(|now| now == c))
+        };
+        let is_lost = |f: &FoundTask| !gone.contains(&f.id) && self.card(&f.id).is_err() && !has_all(f);
+        let lost: Vec<FoundTask> = before.into_iter().filter(is_lost).collect();
+        self.setup.found.extend(lost);
+        gone.len()
+    }
+
+    /// Whether a card of an older version stays on the board whatever its ticket says. In doubt it does.
+    fn is_kept(&self, f: &FoundTask) -> bool {
+        let is_named = |id: &str| id == f.id || self.card(id).is_ok_and(|card| card.id == f.id);
+        let proposed = f.order.is_some()
+            || f.whose == FoundWhose::Team
+            || self.planned.iter().any(|id| is_named(id))
+            || self.understood.order.iter().any(|p| is_named(&p.card));
+        proposed || self.is_touched(f) || board::is_begun_by_person(&self.evidence, f)
+    }
+
+    /// Whether the person changed or wrote anything that names the card, one of its tickets or a
+    /// correction about it.
+    fn is_touched(&self, f: &FoundTask) -> bool {
+        let edits = self.edits.iter().filter_map(|e| serde_json::to_string(e).ok());
+        let wrote = self.setup.talk.iter().filter(|l| l.who == "You").map(|l| l.text.clone());
+        let said: Vec<String> = edits.chain(wrote).collect();
+        let is_said = |name: &str| {
+            let ends = |rest: &str| !rest.starts_with(|c: char| c.is_ascii_alphanumeric());
+            said.iter().any(|text| text.match_indices(name).any(|(at, _)| ends(&text[at + name.len()..])))
+        };
+        let older = self.aliases.iter().filter(|(_, now)| **now == f.id).map(|(id, _)| id);
+        let about = self.setup.corrections.iter().filter(|c| c.tasks.contains(&f.id));
+        is_said(&f.id)
+            || f.sources.iter().any(|s| is_said(&s.label))
+            || older.into_iter().any(|id| is_said(id))
+            || about.into_iter().any(|c| c.answer.is_some() || c.unsure || is_said(&c.id))
+    }
+
+    /// A version before the third does not say why its tickets are on the board, so they stay until
+    /// they are read again. One before the second does not know whose they are either: they are read
+    /// again before anything of it is planned.
     fn take_over(&mut self) {
-        self.edition = EDITION;
+        let before = std::mem::replace(&mut self.edition, EDITION);
         for f in self.setup.found.iter_mut().filter(|f| f.state >= FoundState::Delivered) {
             f.column = TaskState::Done;
         }
+        for t in self.evidence.tickets.iter_mut().filter(|t| !t.is_related()) {
+            let sources = self.setup.found.iter().flat_map(|f| &f.sources);
+            t.unsure = sources.into_iter().any(|s| s.provider == t.provider && s.label == t.label);
+        }
         if self.accepted_ms.is_some() || self.setup.idea.is_some() || self.setup.external != ExternalMode::None {
+            return;
+        }
+        self.unsettled = true;
+        if before >= 2 {
             return;
         }
         self.setup.stopped = true;
@@ -300,6 +393,11 @@ impl Review {
 
     /// Works everything out again from the evidence and applies the person's edits to it.
     pub fn conclude(&mut self, rules: &Rules<'_>) {
+        self.conclude_with(rules, false);
+    }
+
+    /// `keeps_plan`: the cards the team has stay with it, also while the reading is not over.
+    fn conclude_with(&mut self, rules: &Rules<'_>, keeps_plan: bool) {
         let e = &self.evidence;
         let mut cards = cards::work_out(e, self.machine.now_ms);
         for name in &self.understood.names {
@@ -502,13 +600,16 @@ impl Review {
             .collect();
         // While it is read everything stays with whoever has it.
         let read = setup.idea.is_none() && !setup.reading && !setup.stopped;
-        if !read {
+        if !read && keeps_plan {
+            let team = setup.found.iter().filter(|f| f.order.is_some() && f.id != board::REPAIR);
+            self.planned = team.map(|f| f.id.clone()).collect();
+        } else if !read {
             self.planned.clear();
         } else if self.planned.is_empty() {
             self.planned = board::choose(&found, &self.understood.order, &said);
         }
         let mut begins: Vec<String> = Vec::new();
-        if read {
+        if read || keeps_plan {
             begins.push(board::REPAIR.into());
             // One that turned out to be begun is the person's again.
             let free = |id: &String| found.iter().any(|f| f.id == *id && board::is_free(f));

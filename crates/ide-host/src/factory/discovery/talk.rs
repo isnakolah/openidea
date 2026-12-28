@@ -242,6 +242,17 @@ fn say(r: &mut Review, who: &str, text: String) -> String {
     id
 }
 
+/// Says once that cards left the board of an older setup, and how to get them back.
+pub(super) fn left(r: &mut Review, cards: usize, copy: &Path) {
+    let text = format!(
+        "Tickets of another repository left the board, {cards} in all, because nothing says they are yours. The setup \
+         as it was is kept in {}. To get them back, quit OpenIDEA, copy that file over setup.json beside it and open \
+         the project again. They then stay until the tickets are read again.",
+        copy.display()
+    );
+    say(r, LEAD, text);
+}
+
 /// The person answered what should come first.
 pub(super) fn answered(r: &mut Review, answer: &str) {
     // From here on it is only something that was said: it stays above its answer.

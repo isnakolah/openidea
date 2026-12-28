@@ -56,14 +56,15 @@ pub fn work_out(e: &Evidence, now_ms: f64) -> Cards {
     let mut used = vec![false; e.commits.len()];
     let mut corrections = Vec::new();
 
-    // A commit that names a ticket belongs to it.
+    // A commit that names a ticket belongs to it. One that is not on the main branch yet has to be
+    // the person's: a branch with what others wrote doesn't make their tickets the person's work.
     let by_ref: HashMap<String, usize> = drafts
         .iter()
         .enumerate()
         .flat_map(|(i, d)| d.tickets.iter().map(move |t| (i, *t)))
         .map(|(i, t)| (e.tickets[t].label.clone(), i))
         .collect();
-    for (n, commit) in e.commits.iter().enumerate() {
+    for (n, commit) in e.commits.iter().enumerate().filter(|(_, c)| c.landed || c.is_work()) {
         if let Some(&at) = commit.closes.iter().chain(&commit.refs).find_map(|r| by_ref.get(r)) {
             drafts[at].commits.push(n);
             used[n] = true;
@@ -89,7 +90,7 @@ pub fn work_out(e: &Evidence, now_ms: f64) -> Cards {
             None if own.is_some_and(|b| has_work(e, b)) => {
                 let branch = own.unwrap_or_default();
                 let mut draft = branch_draft(e, branch);
-                if !e.commits.iter().any(|c| !c.landed && c.branch.as_deref() == Some(branch)) {
+                if !has_commits(e, branch) {
                     // Nothing is committed yet, so the conversation says best what it is.
                     draft.title = title_of(&session.title);
                 }
@@ -174,10 +175,14 @@ fn is_main(e: &Evidence, branch: &str) -> bool {
     branch == main
 }
 
-/// Commits the main branch does not have, or files that are not committed.
+/// Commits of the person that the main branch does not have.
+fn has_commits(e: &Evidence, branch: &str) -> bool {
+    e.commits.iter().any(|c| !c.landed && c.is_work() && c.branch.as_deref() == Some(branch))
+}
+
+/// The person's commits the main branch does not have, or files that are not committed.
 fn has_work(e: &Evidence, branch: &str) -> bool {
-    e.commits.iter().any(|c| !c.landed && c.branch.as_deref() == Some(branch))
-        || e.worktrees.iter().any(|w| holds_work(e, w) && w.branch.as_deref() == Some(branch))
+    has_commits(e, branch) || e.worktrees.iter().any(|w| holds_work(e, w) && w.branch.as_deref() == Some(branch))
 }
 
 /// Files that are not committed and belong to a branch of their own. Those on the main branch are
@@ -212,7 +217,12 @@ fn is_old(e: &Evidence, d: &Draft, now_ms: f64) -> bool {
     let landed = d.commits.iter().any(|c| e.commits[*c].landed);
     let commits = d.commits.iter().map(|c| e.commits[*c].at_ms);
     let last = commits.chain(d.sessions.iter().map(|s| e.sessions[*s].to_ms)).fold(0.0, f64::max);
+    let is_kept = |row: &String| {
+        row.strip_prefix("branch:").is_some_and(|b| d.branches.contains(b))
+            || row.strip_prefix("session:").is_some_and(|id| d.sessions.iter().any(|s| e.sessions[*s].id == id))
+    };
     now_ms > 0.0
+        && !e.begun.iter().any(is_kept)
         && begun
         && !landed
         && d.tickets.is_empty()
@@ -221,7 +231,7 @@ fn is_old(e: &Evidence, d: &Draft, now_ms: f64) -> bool {
         && now_ms - last > OLD
 }
 
-fn ticket_id(t: &TicketFact) -> String {
+pub(super) fn ticket_id(t: &TicketFact) -> String {
     format!("ticket:{}:{}", t.provider, t.label)
 }
 
@@ -230,9 +240,9 @@ fn ticket_id(t: &TicketFact) -> String {
 fn tickets(e: &Evidence) -> Vec<Draft> {
     let mut drafts: Vec<Draft> = Vec::new();
     let mut at: HashMap<&str, usize> = HashMap::new();
-    for (n, t) in e.tickets.iter().enumerate().filter(|(_, t)| t.merged.is_none() && t.is_related()) {
-        // Closed without being done: nothing to show, unless a commit names it (then it is asked).
-        let worked = e.commits.iter().any(|c| c.refs.contains(&t.label));
+    for (n, t) in e.tickets.iter().enumerate().filter(|(_, t)| t.merged.is_none() && t.is_shown()) {
+        // Closed without being done: nothing to show, unless the person worked on it (then it is asked).
+        let worked = e.commits.iter().any(|c| c.is_work() && c.refs.contains(&t.label));
         if !t.open && !t.done && !worked {
             continue;
         }
@@ -241,7 +251,7 @@ fn tickets(e: &Evidence) -> Vec<Draft> {
         at.insert(&t.label, drafts.len());
         drafts.push(draft);
     }
-    for (n, t) in e.tickets.iter().enumerate().filter(|(_, t)| t.merged.is_some() && t.is_related()) {
+    for (n, t) in e.tickets.iter().enumerate().filter(|(_, t)| t.merged.is_some() && t.is_shown()) {
         let in_title = refs(&t.title);
         let named = t.refs.iter().chain(&in_title).find_map(|r| at.get(r.as_str()).copied());
         // `ORD-806-refund-report` is the branch of ORD-806.
@@ -261,14 +271,14 @@ fn tickets(e: &Evidence) -> Vec<Draft> {
     drafts
 }
 
-/// Commits made in a conversation: those its transcript names, else those made while it ran that
-/// touch its files.
+/// The person's commits made in a conversation: those its transcript names, else those made while it
+/// ran that touch its files.
 pub(super) fn commits_of(e: &Evidence, s: &SessionFact) -> Vec<usize> {
     let named: Vec<usize> = e
         .commits
         .iter()
         .enumerate()
-        .filter(|(_, c)| s.commits.iter().any(|id| id.len() >= 7 && c.id.starts_with(id.as_str())))
+        .filter(|(_, c)| c.is_persons() && s.commits.iter().any(|id| id.len() >= 7 && c.id.starts_with(id.as_str())))
         .map(|(n, _)| n)
         .collect();
     if !named.is_empty() {
@@ -277,23 +287,32 @@ pub(super) fn commits_of(e: &Evidence, s: &SessionFact) -> Vec<usize> {
     e.commits
         .iter()
         .enumerate()
-        .filter(|(_, c)| !c.merge && c.at_ms >= s.from_ms - 5.0 * MINUTE && c.at_ms <= s.to_ms + 30.0 * MINUTE)
+        .filter(|(_, c)| {
+            !c.merge && c.is_work() && c.at_ms >= s.from_ms - 5.0 * MINUTE && c.at_ms <= s.to_ms + 30.0 * MINUTE
+        })
         .filter(|(_, c)| s.files.is_empty() || c.files.iter().any(|f| s.files.contains(f)))
         .map(|(n, _)| n)
         .collect()
 }
 
-/// Work on branches that never reached the main one, and worktrees with uncommitted work.
+/// The person's work on branches that never reached the main one, and worktrees with uncommitted
+/// work. What others wrote counts only on the branch of a ticket that has a card.
 fn branches(e: &Evidence, drafts: &mut Vec<Draft>, used: &mut [bool]) {
     let mut by_branch: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+    let mut of_others: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
     for (n, c) in e.commits.iter().enumerate() {
         if !used[n]
             && !c.landed
             && let Some(branch) = &c.branch
         {
-            by_branch.entry(branch).or_default().push(n);
+            let of = if c.is_work() { &mut by_branch } else { &mut of_others };
+            of.entry(branch).or_default().push(n);
             used[n] = true;
         }
+    }
+    // Among the older ones that were not read are some of the person's, or nobody can say.
+    for b in e.branches.iter().filter(|b| b.own.is_none_or(|own| own > 0) && of_others.contains_key(b.name.as_str())) {
+        by_branch.entry(&b.name).or_default();
     }
     for w in e.worktrees.iter().filter(|w| holds_work(e, w)) {
         if let Some(branch) = &w.branch {
@@ -314,21 +333,31 @@ fn branches(e: &Evidence, drafts: &mut Vec<Draft>, used: &mut [bool]) {
             }
         }
     }
+    for (branch, commits) in of_others.into_iter().filter(|(b, _)| !has_commits(e, b)) {
+        let is_its = |d: &Draft| {
+            let tickets: Vec<&TicketFact> = d.tickets.iter().map(|t| &e.tickets[*t]).collect();
+            board::is_for(&tickets, branch)
+        };
+        if let Some(d) = drafts.iter_mut().find(|d| is_its(d)) {
+            d.commits.extend(commits);
+            d.branches.insert(branch.to_owned());
+        }
+    }
 }
 
-fn names_ticket(branch: &str, label: &str) -> bool {
+pub(super) fn names_ticket(branch: &str, label: &str) -> bool {
     let digits = label.trim_start_matches('#');
     branch
         .split(|c: char| !(c.is_ascii_alphanumeric() || (c == '-' && !label.starts_with('#'))))
         .any(|part| part.eq_ignore_ascii_case(digits) || part.to_ascii_uppercase().starts_with(&format!("{digits}-")))
 }
 
-/// A landed commit near a card in place and time that nothing ties to it: it is shown on the card
-/// and the person can take it off.
+/// A landed commit of the person near a card in place and time that nothing ties to it: it is shown
+/// on the card and they can take it off.
 fn uncertain(e: &Evidence, drafts: &[Draft], used: &mut [bool]) -> Vec<Correction> {
     let mut out = Vec::new();
     for (n, commit) in e.commits.iter().enumerate() {
-        if used[n] || commit.merge || commit.files.is_empty() || commit.files.len() > 8 {
+        if used[n] || commit.merge || !commit.is_work() || commit.files.is_empty() || commit.files.len() > 8 {
             continue;
         }
         let near = drafts.iter().filter(|d| !d.sessions.is_empty()).find_map(|d| {
@@ -382,10 +411,12 @@ fn days(n: f64) -> String {
     }
 }
 
-/// What remains of the main branch, grouped by place and week.
+/// What remains of the person's commits on the main branch, grouped by place and week. What others
+/// finished is not on the board.
 fn delivered(e: &Evidence, drafts: &mut Vec<Draft>, used: &mut [bool]) {
     let mut groups: Vec<(String, f64, Vec<usize>)> = Vec::new();
-    let mut order: Vec<usize> = (0..e.commits.len()).filter(|n| !used[*n] && e.commits[*n].landed).collect();
+    let left = |n: &usize| !used[*n] && e.commits[*n].landed && e.commits[*n].is_work();
+    let mut order: Vec<usize> = (0..e.commits.len()).filter(left).collect();
     order.sort_by(|a, b| e.commits[*a].at_ms.total_cmp(&e.commits[*b].at_ms));
     for n in order {
         let c = &e.commits[n];

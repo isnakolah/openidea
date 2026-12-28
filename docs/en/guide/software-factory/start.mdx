@@ -103,6 +103,17 @@ If nothing says what should come first, the page says **One question left**. Tel
 | Dashed edge                | Whoever has it now. Your open branches, conversations, pull requests and uncommitted work are yours until you hand them over. |
 | Of somebody else           | Theirs. The team leaves it alone. Tickets of other people that are not related to you are not shown.                          |
 
+A branch is your work when it has commits of yours, made under your Git name or address or on GitHub, or by an agent for you.
+Only those are counted. Merging what others wrote is not enough, so a branch that brings a fork up to date with its
+original makes no cards. A branch named for a ticket on the board belongs to that ticket's card, whoever wrote it.
+Finished work that came from the original is not shown either. While it can't be told who made a commit, for example
+because you are not signed in to GitHub, it counts as yours, so that no work of yours is missing.
+
+A setup saved by an older version can still show tickets of the original. When you open it, those that nothing ties to you
+leave the board. A card stays when the Lead proposes it, when you changed it or wrote about it, or when you began work on
+it. The Lead says how many left. The setup as it was is kept beside `setup.json` as `setup-before-cards-left.json`: to go
+back, quit OpenIDEA and copy it over `setup.json`.
+
 Branches nobody touched for 60 days and that name no ticket are only counted.
 
 The three dots of a card have:

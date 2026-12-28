@@ -2,7 +2,7 @@
 //! the team would start with. Everything about a card follows from its rows of evidence, so a row
 //! that is taken off takes with it what it meant.
 
-use super::cards::{commits_of, count, holds_work, short_id};
+use super::cards::{commits_of, count, holds_work, names_ticket, short_id};
 use super::evidence::*;
 use super::{Placed, Understood};
 use crate::model::*;
@@ -35,7 +35,7 @@ pub(super) fn rows(
     out.extend(tickets.iter().filter_map(|t| comments_row(t)));
 
     let mut ahead: Vec<(&String, Reach)> =
-        branches.iter().map(|b| (b, reach(e, commits, b))).filter(|(_, r)| r.commits > 0).collect();
+        branches.iter().map(|b| (b, reach(e, commits, b, is_for(tickets, b)))).filter(|(_, r)| r.commits > 0).collect();
     ahead.sort_by(|a, b| b.1.last_ms.total_cmp(&a.1.last_ms));
     out.extend(ahead.iter().map(|(branch, r)| FoundEvidence {
         id: format!("branch:{branch}"),
@@ -152,7 +152,13 @@ fn pull_number(t: &TicketFact) -> Option<u32> {
     t.label.trim_start_matches(|c: char| !c.is_ascii_digit()).parse().ok()
 }
 
-/// What a branch has that the main one does not.
+/// Whether `branch` was made for one of the tickets: it is named for it, or it is its pull request's.
+pub(super) fn is_for(tickets: &[&TicketFact], branch: &str) -> bool {
+    tickets.iter().any(|t| t.branch.as_deref() == Some(branch) || names_ticket(branch, &t.label))
+}
+
+/// What a branch has that the main one does not: the person's own commits. Without any, all of them
+/// when the branch is the ticket's, and none when it only holds what others wrote.
 struct Reach {
     commits: u32,
     last_ms: f64,
@@ -162,33 +168,70 @@ struct Reach {
     other: Option<String>,
 }
 
-fn reach(e: &Evidence, commits: &[&CommitFact], branch: &str) -> Reach {
-    let on: Vec<&&CommitFact> = commits.iter().filter(|c| !c.landed && c.branch.as_deref() == Some(branch)).collect();
+fn reach(e: &Evidence, commits: &[&CommitFact], branch: &str, is_for: bool) -> Reach {
+    let is_on = |c: &CommitFact| !c.landed && c.branch.as_deref() == Some(branch);
+    let on: Vec<&CommitFact> = commits.iter().copied().filter(|c| is_on(c)).collect();
     let newest = on.iter().max_by(|a, b| a.at_ms.total_cmp(&b.at_ms));
-    let read = Reach {
-        commits: on.len() as u32,
-        last_ms: newest.map_or(0.0, |c| c.at_ms),
-        tip: newest.map(|c| c.id.clone()),
-        mine: on.iter().any(|c| persons(c)),
-        other: on.iter().find(|c| !persons(c)).map(|c| c.author.clone()),
+    let fact = e.branches.iter().find(|b| b.name == branch);
+    let all: Vec<&CommitFact> = e.commits.iter().filter(|c| is_on(c)).collect();
+    if all.iter().any(|c| c.own.is_none()) || fact.is_some_and(|b| b.own.is_none()) {
+        return unsure_reach(&on, fact);
+    }
+    // Counted by Git, also when some of its commits belong to another card.
+    let own: Vec<&CommitFact> = match fact {
+        Some(_) => all.iter().copied().filter(|c| c.is_work()).collect(),
+        None => on.iter().copied().filter(|c| c.is_work()).collect(),
     };
-    match e.branches.iter().find(|b| b.name == branch) {
-        // Counted by Git, also when some of its commits belong to another card.
-        Some(b) => Reach {
-            commits: b.ahead,
-            last_ms: b.last_ms.max(read.last_ms),
-            tip: (!b.commit.is_empty()).then(|| b.commit.clone()).or(read.tip),
-            mine: b.mine || read.mine,
-            other: read.other,
+    let counted = fact.and_then(|b| b.own).unwrap_or(0);
+    let mine = counted.max(own.len() as u32);
+    let ahead = fact.map_or(on.len() as u32, |b| b.ahead);
+    let last = |of: &[&CommitFact]| of.iter().map(|c| c.at_ms).fold(0.0, f64::max);
+    Reach {
+        commits: match mine {
+            0 if is_for => ahead,
+            n => n,
         },
-        None => read,
+        last_ms: match fact {
+            // Its date is that of somebody else's commit.
+            Some(_) if mine > 0 && counted == 0 => last(&own),
+            Some(b) if mine > 0 => b.last_ms.max(last(&own)),
+            Some(b) => b.last_ms.max(last(&on)),
+            None if mine > 0 => last(&own),
+            None => last(&on),
+        },
+        tip: fact.map(|b| b.commit.clone()).filter(|c| !c.is_empty()).or_else(|| newest.map(|c| c.id.clone())),
+        mine: mine > 0,
+        other: on.iter().find(|c| !c.is_persons()).map(|c| c.author.clone()),
     }
 }
 
-/// Made by the person, or by an agent under its own name, which on this computer worked for them.
-fn persons(c: &CommitFact) -> bool {
+/// Made by the person, or by an agent under its own name, as far as an older version told.
+fn seems_persons(c: &CommitFact) -> bool {
     let agent = c.helper.as_deref().and_then(|h| h.split(' ').next()).unwrap_or_default().to_lowercase();
-    c.author == "You" || (!agent.is_empty() && c.author.to_lowercase().contains(&agent))
+    c.author == "You" || c.own == Some(true) || (!agent.is_empty() && c.author.to_lowercase().contains(&agent))
+}
+
+/// Whether the person began something that stands on the card: a commit, a conversation, files that
+/// are not committed, or a branch made for its ticket.
+pub(super) fn is_begun_by_person(e: &Evidence, f: &FoundTask) -> bool {
+    let made = e.commits.iter().any(|c| f.commits.contains(&c.id) && seems_persons(c));
+    let row = |kind: &'static str| parts(f, kind).next().is_some();
+    let for_it = |branch: &str| f.sources.iter().any(|s| names_ticket(branch, &s.label));
+    made || row("session:") || row("folder:") || parts(f, "branch:").any(for_it)
+}
+
+/// The same while nobody knows for each commit whose it is: all of them count, so that nothing the
+/// person began goes away.
+fn unsure_reach(on: &[&CommitFact], fact: Option<&BranchFact>) -> Reach {
+    let newest = on.iter().max_by(|a, b| a.at_ms.total_cmp(&b.at_ms));
+    let last_ms = newest.map_or(0.0, |c| c.at_ms);
+    Reach {
+        commits: fact.map_or(on.len() as u32, |b| b.ahead),
+        last_ms: fact.map_or(last_ms, |b| b.last_ms.max(last_ms)),
+        tip: fact.map(|b| b.commit.clone()).filter(|c| !c.is_empty()).or_else(|| newest.map(|c| c.id.clone())),
+        mine: fact.is_some_and(|b| b.mine) || on.iter().any(|c| seems_persons(c)),
+        other: on.iter().find(|c| !seems_persons(c)).map(|c| c.author.clone()),
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -204,7 +247,12 @@ fn acts(e: &Evidence, s: &SessionFact) -> bool {
         return false;
     }
     let made = commits_of(e, s);
-    made.is_empty() || made.iter().any(|c| !e.commits[*c].landed)
+    if made.is_empty() {
+        // One that only speaks of commits of others changed nothing.
+        let is_read = |id: &String| e.commits.iter().any(|c| c.id.starts_with(id.as_str()));
+        return !s.files.is_empty() || !s.commits.iter().all(is_read);
+    }
+    made.iter().any(|c| !e.commits[*c].landed)
 }
 
 /// Works out the ticket, the work, the column and the owner of a card. The plan comes later: a card
@@ -222,7 +270,7 @@ pub(super) fn settle(e: &Evidence, f: &mut FoundTask) {
     f.assignee = issue.and_then(|t| t.assignee.clone());
 
     let done = f.state >= FoundState::Delivered;
-    let found = if done { None } else { work(e, f, pull) };
+    let found = if done { None } else { work(e, f, &tickets, pull) };
     f.column = if done {
         TaskState::Done
     } else if pull.is_some() {
@@ -236,7 +284,7 @@ pub(super) fn settle(e: &Evidence, f: &mut FoundTask) {
             _ => TaskState::Planned,
         }
     };
-    let others = |t: &TicketFact| !t.mine && (t.assignee.is_some() || !t.is_related());
+    let others = |t: &TicketFact| !t.mine && (t.assignee.is_some() || !t.is_shown());
     let yours = match (&found, pull) {
         (_, Some(p)) if p.mine => true,
         (_, Some(p)) if others(p) || p.asks_review => false,
@@ -249,7 +297,7 @@ pub(super) fn settle(e: &Evidence, f: &mut FoundTask) {
 }
 
 /// The work somebody has begun, and whether that is the person.
-fn work(e: &Evidence, f: &FoundTask, pull: Option<&TicketFact>) -> Option<(OwnWork, bool)> {
+fn work(e: &Evidence, f: &FoundTask, tickets: &[&TicketFact], pull: Option<&TicketFact>) -> Option<(OwnWork, bool)> {
     let branch = parts(f, "branch:")
         .next()
         .or_else(|| parts(f, "folder:").next())
@@ -257,7 +305,7 @@ fn work(e: &Evidence, f: &FoundTask, pull: Option<&TicketFact>) -> Option<(OwnWo
         .or_else(|| pull?.branch.clone());
     let open: Vec<&CommitFact> = e.commits.iter().filter(|c| !c.landed && f.commits.contains(&c.id)).collect();
     let has_branch = parts(f, "branch:").next().is_some();
-    let on = branch.as_deref().filter(|_| has_branch || pull.is_some()).map(|b| reach(e, &open, b));
+    let on = branch.as_deref().filter(|_| has_branch || pull.is_some()).map(|b| reach(e, &open, b, is_for(tickets, b)));
     let ahead = on.as_ref().map_or(0, |r| r.commits);
     let uncommitted: usize = parts(f, "folder:")
         .filter_map(|id| e.worktrees.iter().find(|w| holds_work(e, w) && w.branch.as_deref().unwrap_or(&w.name) == id))

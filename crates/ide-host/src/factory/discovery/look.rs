@@ -123,6 +123,31 @@ pub(super) fn origin(root: &Path) -> String {
     git::text(root, &["config", "--get", "remote.origin.url"]).unwrap_or_default().trim().to_owned()
 }
 
+/// The repositories on GitHub of the project's other remotes, in small letters: tickets there are not
+/// read. None when `origin` is not known to be another one.
+pub(super) fn other_repositories(root: &Path) -> Vec<String> {
+    other_remotes(root).into_iter().map(|(_, repo)| repo).collect()
+}
+
+/// The names of the remotes that are not `origin` and are not `login`'s own.
+pub(super) fn remotes_of_others(root: &Path, login: &str) -> Vec<String> {
+    let is_theirs = |repo: &str| repo.split('/').nth(1) == Some(login);
+    other_remotes(root).into_iter().filter(|(_, repo)| !is_theirs(repo)).map(|(name, _)| name).collect()
+}
+
+/// Each remote on GitHub that is another repository than `origin`: its name and `github.com/acme/orders`.
+fn other_remotes(root: &Path) -> Vec<(String, String)> {
+    let repo = |url: &str| github_repository(url).map(|(server, repo)| format!("{server}/{repo}").to_lowercase());
+    let Some(own) = repo(&origin(root)) else { return Vec::new() };
+    let all = git::text(root, &["config", "--get-regexp", r"^remote\..*\.url$"]).unwrap_or_default();
+    let remotes = all.lines().filter_map(|line| {
+        let (key, url) = line.rsplit_once(' ')?;
+        let name = key.strip_prefix("remote.")?.strip_suffix(".url")?;
+        Some((name.to_owned(), repo(url.trim())?))
+    });
+    remotes.filter(|(_, other)| *other != own).collect()
+}
+
 /// `github.com` of `git@github.com:ida/orders.git`, or a company's own `github.` server.
 fn github_server(url: &str) -> Option<String> {
     let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
