@@ -1,0 +1,22 @@
+{
+  "title": "Opening Design",
+  "group": "design-view",
+  "place": 30,
+  "ownStyles": true,
+  "frames": [
+    {
+      "id": "shelf",
+      "title": "Coming Next",
+      "caption": "Design opens on everything that is coming, by feature. A mark is on a picture only where something is other than drawn.",
+      "x": 0,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" },
+        { "id": "waits-for-you", "title": "Waits for you" },
+        { "id": "empty", "title": "Nothing yet" }
+      ]
+    }
+  ]
+}
