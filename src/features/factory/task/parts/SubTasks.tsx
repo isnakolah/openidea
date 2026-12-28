@@ -6,6 +6,7 @@ import { useTx, type tx as Tx } from "@/platform/i18n";
 import type { FactorySnapshot, TaskCard, TaskDetail } from "@/platform/ipc";
 import { CountText, Icon, mo, MotionGroup, RepositoryName, StatusMark, tooltipAttrs, type StatusKind } from "@/ui";
 import { askingCards, columnOf, isHeld, waitsBehind, whoHas } from "../../board/model";
+import { designsOf, lookAsDrawn } from "../../shared/designsOf";
 import { worded } from "../../shared/hostWords";
 import { nameOf, plainNames, titleBeside } from "../../shared/names";
 import { RoleFace } from "../../shared/RoleFace";
@@ -46,6 +47,7 @@ function Row({ card, factory, isAside }: { card: TaskCard; factory: FactorySnaps
   const { kind, word, tone, waits } = standsOf(card, factory, isAside, tx);
   const who = isAside || waits ? null : whoHas(factory, card);
   const where = placeName(card, factory);
+  const designs = designsOf(card);
   // Why it waits, is held or has no sub-task in Jira.
   const line = plainNames(worded(card.hold?.text || card.line), factory);
   return (
@@ -65,7 +67,18 @@ function Row({ card, factory, isAside }: { card: TaskCard; factory: FactorySnaps
           {who && <RoleFace role={who.role} size={16} />}
           <CountText value={word} />
         </span>
-        <span className={styles.where}>{where !== null && <RepositoryName name={where} />}</span>
+        {designs ? (
+          <span
+            className={styles.count}
+            role="img"
+            aria-label={lookAsDrawn(designs, tx)}
+            {...tooltipAttrs(lookAsDrawn(designs, tx), undefined, true)}
+          >
+            <CountText value={`${designs.built}/${designs.total}`} />
+          </span>
+        ) : (
+          <span className={styles.where}>{where !== null && <RepositoryName name={where} />}</span>
+        )}
       </button>
     </li>
   );
@@ -83,11 +96,18 @@ export function SubTasks({ detail }: { detail: TaskDetail }) {
   const parts = partsOf(parent);
   if (cards.length === 0) return null;
   const { done, total } = parts ?? { done: 0, total: 0 };
+  const designs = designsOf(parent)?.total ?? null;
   return (
     <section className={styles.parts} aria-labelledby={heading} data-sub-tasks="">
       <header>
         <h2 id={heading}>{tx("Sub-tasks")}</h2>
-        {total > 0 && <small>{tx`${done} of ${total} done, one repository each`}</small>}
+        {total > 0 && (
+          <small>
+            {designs === null
+              ? tx`${done} of ${total} done, one repository each`
+              : tx`${done} of ${total} done, ${designs} designs`}
+          </small>
+        )}
       </header>
       <MotionGroup when={cards.map((c) => `${c.id} ${c.state}`).join("\n")}>
         <ol className={styles.list}>

@@ -10,6 +10,7 @@ import type {
   TaskSize,
   TaskState,
 } from "@/platform/ipc";
+import { designsOf } from "../shared/designsOf";
 import { worded } from "../shared/hostWords";
 import { nameOf } from "../shared/names";
 import { closedOnWord } from "../shared/onWord";
@@ -153,9 +154,11 @@ export function repositoryRows(
     .filter((r) => r.count > 0 || chosen.includes(r.id));
 }
 
-/** The tasks a planned one waits for, by name, in a factory with several repositories. */
+/** The tasks a planned one waits for, by name, where that is worth a word: with several repositories, or for designs. */
 export function waitsBehind(card: TaskCard, factory: Pick<FactorySnapshot, "cards"> & WithRepositories): string[] {
-  if (card.state !== "planned" || isOutside(card) || isHeld(card) || repositoriesOf(factory).length === 0) return [];
+  if (card.state !== "planned" || isOutside(card) || isHeld(card)) return [];
+  // What builds the designs of one story is built in the order of its rows, in one repository too.
+  if (repositoriesOf(factory).length === 0 && !designsOf(card)) return [];
   return factory.cards.filter((c) => card.after.includes(c.id) && c.state !== "done").map(nameOf);
 }
 

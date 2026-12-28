@@ -13,6 +13,7 @@ import { isFollowable } from "../follow/rows";
 import { FollowButton } from "../shared/FollowButton";
 import { clock, day, useNow, when } from "../shared/format";
 import { nameOf, withoutName } from "../shared/names";
+import { StoryMark } from "../shared/StoryMark";
 import { StatusChip } from "../shared/TaskStatus";
 import { readAgain, type TicketRead } from "./jira";
 import { copyMenu, taskMenu, ticketMenu } from "./menu";
@@ -282,6 +283,7 @@ export function TaskHeader({
       ) : (
         <StatusChip jira={status} />
       )}
+      {detail?.card.kind === "story" && <StoryMark />}
       {key && (detail || title !== key) ? (
         <TicketKey ticket={key} url={url} text={name ?? key} icon />
       ) : (

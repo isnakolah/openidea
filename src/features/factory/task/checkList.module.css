@@ -176,3 +176,28 @@ button.row:hover:not([aria-disabled]) {
 .before .did {
   padding: 0 10px 0 0;
 }
+
+/* A design that has to look as drawn */
+.picture {
+  flex: none;
+  width: 44px;
+  height: 52px;
+  margin-block: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-small);
+  background: var(--bg-elev);
+  box-shadow: 0 0 0 1px var(--border-content);
+}
+.name {
+  color: var(--link);
+  font-weight: inherit;
+}
+.design:hover:not([aria-disabled]) .name {
+  text-decoration: underline;
+}
+.screens {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
