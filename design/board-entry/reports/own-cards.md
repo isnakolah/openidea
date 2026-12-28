@@ -15,6 +15,8 @@ and changed as the next section says. Where a later section differs, this one co
 - **Whose a commit is.** The name in Git is the person's with any address. Under neither name nor address it is somebody
   else's only when it has another GitHub login's address, or came from a remote on GitHub that is not the person's own.
   Otherwise nobody can tell, and the card stays.
+  Both need the person to be signed in to GitHub. Known and accepted: a commit of their own that came in through the
+  original, under another name and another address, counts as somebody else's.
 - **An incomplete answer with no tickets** takes nothing away.
 - Branches are counted again after GitHub said who the person is.
 
