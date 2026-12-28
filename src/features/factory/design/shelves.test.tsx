@@ -342,7 +342,8 @@ describe("frames", () => {
     act(() => openPage("checkout-tip"));
     expect(screen.getByText("It is too large")).toBeInTheDocument();
     expect(screen.getByText("This drawing can't be shown")).toBeInTheDocument();
-    expect(screen.getByText("Not drawn yet")).toBeInTheDocument();
+    // At the head of the page and in place of the other drawing.
+    expect(screen.getAllByText("Not drawn yet")).toHaveLength(2);
     expect(screen.getAllByRole("button", { name: "Open File" })).toHaveLength(2);
     expect(host.drawing).not.toHaveBeenCalledWith({ type: "state", spot: `${TIP}/usual` });
   });
@@ -539,6 +540,7 @@ describe("what is drawn at once", () => {
     );
     book = { ...book, pages: [page("many", "Many")], frames: many, comments: [], present: [] };
     await show();
+    act(() => openPage("many"));
     await waitFor(() => expect(document.querySelectorAll("iframe")).toHaveLength(MOST_LIVE));
     expect(document.querySelectorAll("[data-sheet]")).toHaveLength(40 - MOST_LIVE);
   });

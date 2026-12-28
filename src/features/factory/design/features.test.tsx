@@ -152,7 +152,7 @@ const list = () => screen.getByRole("tree", { name: "Designs" });
 const rows = () => within(list()).getAllByRole("treeitem");
 const names = () => rows().map((r) => r.getAttribute("aria-label"));
 const row = (name: RegExp) => within(list()).getByRole("treeitem", { name });
-const head = () => within(screen.getByRole("heading", { level: 2 }).closest("header")!);
+const head = () => within(screen.getAllByRole("heading", { level: 2 })[0]!.closest("header")!);
 const key = (el: HTMLElement, name: string, over = {}) =>
   act(async () => fireEvent.keyDown(el, { key: name, ...over }));
 const box = () => screen.getByRole("dialog", { name: "Approve" });
@@ -395,8 +395,8 @@ describe("the list", () => {
     await show();
     fireEvent.mouseDown(row(/^The pay/));
     for (const name of [/^The staff/]) {
-      fireEvent.mouseDown(row(name), { ctrlKey: true, metaKey: true });
-      fireEvent.click(row(name), { ctrlKey: true, metaKey: true });
+      fireEvent.mouseDown(row(name), { metaKey: true });
+      fireEvent.click(row(name), { metaKey: true });
     }
     await waitFor(() => expect(head().getByRole("heading")).toHaveTextContent("2 features"));
     await click(head().getByRole("button", { name: "Approve" }));

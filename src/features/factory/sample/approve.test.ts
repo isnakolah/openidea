@@ -97,7 +97,7 @@ it("makes nothing new for the same request, and refuses with the first reason or
   expect(ask({ pages: ["staff-view"] })).toThrow("Choose an option first.");
   setScene(designScenes.DesignNext!());
   const fresh = currentScene() as Scene & { design: DesignBook };
-  expect(() => approveDesigns(fresh, { id: "y", approve: { groups: ["guests"], leaveOut: ["pay-place"] } })).toThrow(
+  expect(() => approveDesigns(fresh, { id: "y", approve: { pages: ["pay-place"], leaveOut: ["pay-place"] } })).toThrow(
     "Tick at least one design.",
   );
 });

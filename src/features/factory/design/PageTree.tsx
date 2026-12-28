@@ -270,6 +270,10 @@ export function PageTree({
     const shown = page ?? feature;
     if (shown !== null) useDesign.setState({ listed: shown });
   }, [page, feature]);
+  // The arrow keys and Shift start from the page that is open, wherever it was opened.
+  useEffect(() => {
+    if (current) tree.current?.reveal(current);
+  }, [current]);
   useEffect(() => {
     if (toList) tree.current?.focus();
   }, [toList]);
