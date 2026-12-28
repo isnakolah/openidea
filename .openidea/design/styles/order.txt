@@ -257,6 +257,7 @@ deleteTasksDialog
 AgentRowBody
 place-AgentList
 SessionWidget
+FollowSwitch
 LeadMarks
 StepLine
 AgentsFrame

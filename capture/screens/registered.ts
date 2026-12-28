@@ -30,9 +30,9 @@ function toolWindows(registry: Registry): Screen[] {
 }
 
 /** The part of Settings beside the list of pages. The capture's Vite names classes after their files. */
-const SETTINGS_PAGE = "[role=dialog] .SettingsDialog__main";
+export const SETTINGS_PAGE = "[role=dialog] .SettingsDialog__main";
 
-async function openSettings(page: Page, id: string) {
+export async function openSettings(page: Page, id: string) {
   await openWorkbench(page);
   await act(page, "file.settings", id);
   const settings = page.getByRole("dialog", { name: "Settings", exact: true });

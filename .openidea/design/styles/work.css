@@ -94,6 +94,21 @@
 .work__oneLine .work__own > * {
   container-type: normal;
 }
+.work__paused {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-0-5);
+  padding-inline-start: 8px;
+}
+.work__paused small + small {
+  max-width: 200px;
+}
+@container work (max-width: 760px) {
+  .work__paused small + small {
+    display: none;
+  }
+}
 .work__tools {
   display: flex;
   flex: none;

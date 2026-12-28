@@ -109,12 +109,13 @@
                   </button>
                   <button class="Button__button Button__secondary Button__small" type="button"><svg class="icons__icon icons__mono" data-icon="refresh" aria-hidden="true" height="14" width="14"></svg>Read All Now</button>
                 </header>
-                <div class="FactoryView__table records__sources" style="--own-columns: 150px minmax(0, 1fr) 100px 80px 24px 20px;" aria-label="Sources" role="table">
+                <div class="FactoryView__table records__sources" style="--own-columns: 150px minmax(0, 1fr) 100px 80px 24px 24px 20px;" aria-label="Sources" role="table">
                   <div class="FactoryView__tableHead" role="row">
                     <span role="columnheader">Source</span>
                     <span role="columnheader">What it reads</span>
                     <span role="columnheader">Brought</span>
                     <span role="columnheader"><span data-end="">Read</span></span>
+                    <span role="columnheader"></span>
                     <span role="columnheader"></span>
                     <span role="columnheader"></span>
                   </div>
@@ -129,6 +130,11 @@
                       <span class="records__act records__secondary" role="cell"><span class="records__what">31 issues of this repository, read only</span></span>
                       <span class="records__muted" aria-live="polite" role="cell">1 change</span>
                       <span class="records__muted" data-end="" role="cell">10:00</span>
+                      <span class="records__act" role="cell">
+                        <button class="Button__iconButton Button__is-small" aria-label="Leave Out GitHub" title="" type="button">
+                          <svg class="icons__icon icons__mono" data-icon="hide" aria-hidden="true" height="16" width="16"></svg>
+                        </button>
+                      </span>
                       <span class="records__act" role="cell">
                         <button class="Button__iconButton Button__is-small" aria-label="Read GitHub Now" title="" type="button">
                           <svg class="icons__icon icons__mono" data-icon="refresh" aria-hidden="true" height="16" width="16"></svg>
@@ -155,6 +161,11 @@
                       </span>
                       <span class="records__muted" aria-live="polite" role="cell"></span>
                       <span class="records__muted" data-end="" role="cell">Not signed in</span>
+                      <span class="records__act" role="cell">
+                        <button class="Button__iconButton Button__is-small" aria-label="Leave Out Jira" title="" type="button">
+                          <svg class="icons__icon icons__mono" data-icon="hide" aria-hidden="true" height="16" width="16"></svg>
+                        </button>
+                      </span>
                       <span class="records__act" role="cell"></span>
                       <span class="records__act" role="cell"></span>
                     </div>
@@ -173,6 +184,11 @@
                       </span>
                       <span class="records__muted" aria-live="polite" role="cell"></span>
                       <span class="records__muted" data-end="" role="cell">Not signed in</span>
+                      <span class="records__act" role="cell">
+                        <button class="Button__iconButton Button__is-small" aria-label="Leave Out Azure DevOps" title="" type="button">
+                          <svg class="icons__icon icons__mono" data-icon="hide" aria-hidden="true" height="16" width="16"></svg>
+                        </button>
+                      </span>
                       <span class="records__act" role="cell"></span>
                       <span class="records__act" role="cell"></span>
                     </div>

@@ -246,3 +246,14 @@ does not count as closing it.
   it did so before this change was not checked.
 - Not built: the Lead of setup does not know what "move to the design" means. A book in the earlier form is read only once
   a factory was started.
+
+## Built at 1112298128
+
+Full capture of the product at 1112298128, then the System page alone.
+
+- 98 drawings changed. In most of them only the Follow button's shortcut is gone from its markup; a few differ only in a made-up
+  id or in where the focus stood. New screens: the System page of Settings with the rows
+  only a Mac has, Tickets in the setup with a tracker left out, a Design page before the start after a press on Approve. New
+  state: the computer kept awake, on the usual window. `factory-setup-page/setup-design` came with the scene.
+- 18 drawings are "not alike", one more than before: `windows/factory-design-read-only`, 1.2%, from pictures drawn smaller
+  inside a drawing.

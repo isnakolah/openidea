@@ -900,6 +900,16 @@
         </nav>
       </div>
       <footer class="StatusBar__bar" aria-label="Status bar">
+        <div class="StatusBar__item StatusBar__shrink" data-status-item="agents.follow">
+          <span class="FollowSwitch__switch">
+            <button class="Button__iconButton Button__is-small FollowSwitch__toggle" aria-keyshortcuts="⌃⌥F" aria-label="Follow" aria-pressed="false" title="" type="button">
+              <svg class="icons__icon icons__mono" data-icon="follow" aria-hidden="true" height="16" width="16"></svg>
+            </button>
+            <button class="Button__iconButton Button__is-small FollowSwitch__arrow" aria-expanded="false" aria-haspopup="menu" aria-label="Who to Follow" title="" type="button">
+              <svg class="icons__icon" data-icon="chevron-down" aria-hidden="true" height="12" width="12"></svg>
+            </button>
+          </span>
+        </div>
         <div class="StatusBar__item StatusBar__shrink" style="min-width:104px" data-status-item="factory.crumbs">
           <span class="status__crumbs" aria-label="Breadcrumbs" role="group">
             <span><b>atlas</b></span>
@@ -907,6 +917,7 @@
           </span>
         </div>
         <div class="StatusBar__spacer"></div>
+        <div class="StatusBar__slot"></div>
         <div class="StatusBar__slot"></div>
         <div class="StatusBar__slot"></div>
         <div class="StatusBar__slot">
