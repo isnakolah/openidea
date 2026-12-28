@@ -1,0 +1,13 @@
+.new__boxTitle>svg{flex:none}
+.new__storyField{flex:1;height:auto;padding:var(--space-1) var(--space-2)}
+.new__storyField textarea{width:100%;padding:0;border:0;outline:0;background:none;color:inherit;font:inherit;resize:none}
+.new__boxTitle{display:flex;align-items:center;gap:var(--space-1-5)}
+.new__boxStory{display:flex;align-items:flex-start;gap:var(--space-2)}
+.new__boxStory p{flex:1}
+.new__says{max-height:none;padding:var(--space-2)}
+.new__lines{display:flex;flex-direction:column;margin:0;padding:0;list-style:none}
+.new__lines li{display:flex;align-items:center;gap:var(--space-2);min-height:26px}
+.new__pick{flex:1;min-width:0}
+.new__leftName{display:flex;flex:1;gap:var(--space-2);min-width:0;white-space:nowrap}
+.new__wait{display:flex;align-items:center;gap:var(--space-2)}
+.new__wait>svg{flex:none;color:var(--fg-muted)}

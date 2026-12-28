@@ -1,0 +1,22 @@
+{
+  "title": "Approve always answers",
+  "group": "design-view",
+  "place": 50,
+  "frames": [
+    {
+      "id": "answers",
+      "title": "Approve pressed",
+      "caption": "A press is never silent: it acts, or the status bar says why with the next step. Without a factory the approval is kept.",
+      "x": 0,
+      "y": 0,
+      "width": 1400,
+      "height": 860,
+      "becomes": "factory-design/design-choose",
+      "states": [
+        { "id": "usual", "title": "A choice is open", "from": "factory-design/design-next/usual" },
+        { "id": "kept", "title": "Kept for the factory", "from": "factory-design/design-next/usual" },
+        { "id": "taken-back", "title": "Taken back", "from": "factory-design/design-next/usual" }
+      ]
+    }
+  ]
+}

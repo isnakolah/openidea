@@ -15,7 +15,8 @@
     { "id": "game-studio", "title": "Game studio" },
     { "id": "azure-live-in-the-board", "title": "Azure: Live in the board" },
     { "id": "azure-popups", "title": "Azure: Popups" },
-    { "id": "azure-review", "title": "Azure: Review" }
+    { "id": "azure-review", "title": "Azure: Review" },
+    { "id": "design-view", "title": "Design view" }
   ],
   "built": "command",
   "capture": "pnpm design:capture --only {frames}",
