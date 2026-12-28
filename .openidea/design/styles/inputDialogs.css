@@ -1,0 +1,110 @@
+/* src/workbench/inputDialogs.module.css */
+.inputDialogs__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 14px;
+}
+.inputDialogs__searchStatus {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.inputDialogs__searchStatus .inputDialogs__error {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.inputDialogs__searchStatus button {
+  margin-left: auto;
+}
+.inputDialogs__label {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.inputDialogs__error {
+  color: var(--danger);
+  font-size: var(--fs-small);
+}
+.inputDialogs__hint {
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+  line-height: 1.5;
+}
+.inputDialogs__list {
+  height: 200px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control, 4px);
+}
+.inputDialogs__filterInput {
+  flex: none;
+}
+.inputDialogs__row, .inputDialogs__activeRow {
+  padding: 0 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.inputDialogs__activeRow {
+  color: var(--fg-strong);
+}
+.inputDialogs__area {
+  resize: vertical;
+  min-height: 60px;
+  max-height: 240px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius-control, 4px);
+  background: var(--bg-field, var(--bg-button));
+  box-shadow: inset 0 0 0 1px var(--border-button);
+  color: var(--fg-strong);
+  font-family: inherit;
+  font-size: var(--fs-ui);
+  line-height: 20px;
+  outline: none;
+}
+.inputDialogs__area:focus, .inputDialogs__area[data-shown~="focus"] {
+  box-shadow: inset 0 0 0 1px var(--focus-ring), 0 0 0 1px var(--focus-ring);
+}
+.inputDialogs__area[aria-invalid="true"] {
+  box-shadow: inset 0 0 0 1px var(--danger), 0 0 0 1px var(--danger);
+}
+.inputDialogs__area::placeholder {
+  color: var(--fg-faint);
+}
+.inputDialogs__pathRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.inputDialogs__pathInput {
+  flex: 1;
+  min-width: 0;
+}
+.inputDialogs__pathList {
+  height: 280px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control, 4px);
+}
+.inputDialogs__entryName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.inputDialogs__entry {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+:root[data-form-factor="phone"] .inputDialogs__form:has(.inputDialogs__pathList) {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+:root[data-form-factor="phone"] .inputDialogs__pathList {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}

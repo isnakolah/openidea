@@ -1,0 +1,227 @@
+/* src/ui/Select.module.css */
+.Chip__surface {
+  box-sizing: border-box;
+  height: 22px;
+  border-radius: var(--radius-toolbar-button);
+  background: transparent;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.Chip__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  min-width: 0;
+  padding: 0 6px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.Chip__icon {
+  flex: none;
+  color: var(--fg-muted);
+}
+.Chip__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.Chip__interactive {
+  border: none;
+  font-family: inherit;
+}
+.Chip__interactive:hover, .Chip__interactive[data-shown~="hover"] {
+  background: var(--bg-toolbar-hover);
+  color: var(--fg-strong);
+}
+.Chip__interactive:focus-visible, .Chip__interactive[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.Chip__selected, .Chip__selected:hover, .Chip__selected[data-shown~="hover"] {
+  background: var(--bg-tab-selected);
+  box-shadow: inset 0 0 0 1px var(--border-tab-selected);
+  color: var(--fg-strong);
+}
+.Select__trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: var(--h-field, 28px);
+  min-width: 0;
+  padding: 0 var(--combo-pad-end, 6px) 0 var(--combo-pad-start, 9px);
+  border-radius: var(--radius-combo, var(--radius-control, 4px));
+  color: var(--fg-strong);
+  transition: background var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+.Select__framed {
+  background: var(--bg-field, var(--bg-button));
+  box-shadow: inset 0 0 0 1px var(--border-button);
+}
+.Select__framed[aria-expanded="true"], .Select__framed:focus-visible, .Select__framed[data-shown~="focus-visible"] {
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--focus-ring), 0 0 0 1px var(--focus-ring);
+}
+.Select__framed:disabled {
+  background: transparent;
+  color: var(--fg-faint);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.Select__ghost {
+  height: var(--h-control);
+  color: var(--fg-secondary);
+  padding: 0 4px 0 6px;
+}
+.Select__ghost:hover, .Select__ghost[data-shown~="hover"], .Select__ghost[aria-expanded="true"] {
+  background: var(--bg-toolbar-hover);
+  color: var(--fg-strong);
+}
+.Select__chip {
+  padding: 0 4px 0 6px;
+}
+.Select__chip:hover, .Select__chip[data-shown~="hover"], .Select__chip[aria-expanded="true"] {
+  background: var(--bg-toolbar-hover);
+  color: var(--fg-strong);
+}
+.Select__chip:focus-visible, .Select__chip[data-shown~="focus-visible"] {
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--focus-ring), 0 0 0 1px var(--focus-ring);
+}
+.Select__value {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Select__placeholder {
+  color: var(--fg-faint);
+}
+.Select__chevron {
+  color: var(--fg-muted);
+}
+.Select__popup {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 0;
+  overflow: hidden;
+}
+.Select__popupInner {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.Select__popupInner:focus-visible, .Select__popupInner[data-shown~="focus-visible"] {
+  outline: none;
+}
+.Select__list {
+  min-height: 0;
+  max-height: 320px;
+}
+.Select__check {
+  width: 12px;
+  flex: none;
+  color: var(--fg-muted);
+}
+.Select__sizer {
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+.Select__fontProbe {
+  position: absolute;
+  width: max-content;
+}
+.Select__fontProbe::before {
+  content: "Mm测";
+}
+.Select__sizerRow {
+  display: flex;
+  gap: var(--space-1-5);
+  margin: 0 var(--list-inset, 6px);
+  padding: 0 8px;
+  white-space: nowrap;
+}
+.Select__sizerDetail {
+  max-width: 240px;
+  overflow: hidden;
+}
+.Select__sizerLabel {
+  flex: none;
+}
+.Select__optionLabel {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Select__emphasized {
+  font-weight: 600;
+}
+.Select__withDetail {
+  flex-shrink: 0;
+  max-width: 70%;
+}
+.Select__detail {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-muted);
+}
+.Select__status {
+  flex: none;
+  max-width: 40%;
+  margin-inline-start: auto;
+}
+.Select__alignedLabel {
+  flex: 0 0 min(var(--select-label-width, 0px), 70%);
+}
+.Select__alignedDetail {
+  flex: 1 1 0;
+}
+.Select__disabled {
+  color: var(--fg-faint);
+}
+@media (prefers-reduced-motion: reduce) {
+  .Select__trigger {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .Select__framed {
+    border: 1px solid ButtonText;
+  }
+}
+.Select__searchWrap {
+  padding: 4px 6px 6px;
+}
+.Select__search {
+  width: 100%;
+  height: var(--h-field, 28px);
+  padding: 0 8px;
+  border-radius: var(--radius-control, 4px);
+  background: var(--bg-field, var(--bg-button));
+  box-shadow: inset 0 0 0 1px var(--border-button);
+  color: var(--fg-strong);
+}
+.Select__option {
+  display: contents;
+}
+.Select__treeIndent {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: none;
+  width: calc(var(--tree-depth) * 16px + 12px);
+  color: var(--fg-muted);
+}
+.Select__rowAction {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  margin-left: 2px;
+}

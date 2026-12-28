@@ -1,0 +1,41 @@
+/* src/features/factory/task/Trouble.module.css */
+.Trouble__trouble {
+  display: flex;
+  gap: var(--space-2);
+  margin-bottom: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-feedback-warning);
+  border-radius: var(--radius-popup);
+  background: var(--bg-feedback-warning);
+  line-height: 18px;
+}
+.Trouble__trouble > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--warning);
+}
+.Trouble__trouble > div {
+  flex: 1;
+  min-width: 0;
+}
+.Trouble__trouble p {
+  margin: 0;
+  max-width: 72ch;
+  text-wrap: pretty;
+}
+.Trouble__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+  margin-top: 6px;
+}
+.Trouble__files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin-top: 4px;
+}
+.Trouble__why {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}

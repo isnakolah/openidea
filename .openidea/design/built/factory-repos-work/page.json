@@ -1,0 +1,29 @@
+{
+  "title": "Repos work",
+  "group": "factory",
+  "place": 290,
+  "frames": [
+    {
+      "id": "repos-board",
+      "title": "Repos board",
+      "x": 0,
+      "y": 0,
+      "width": 180,
+      "height": 176,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "repos-place",
+      "title": "Repos place",
+      "x": 260,
+      "y": 0,
+      "width": 372,
+      "height": 323,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

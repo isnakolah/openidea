@@ -1,0 +1,42 @@
+/* src/features/search/find/ReplaceAllConfirmation.module.css */
+.ReplaceAllConfirmation__content {
+  display: grid;
+  gap: var(--space-2);
+  font-size: var(--fs-ui);
+}
+.ReplaceAllConfirmation__content p, .ReplaceAllConfirmation__values, .ReplaceAllConfirmation__values dd, .ReplaceAllConfirmation__values pre {
+  margin: 0;
+}
+.ReplaceAllConfirmation__values {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2);
+}
+.ReplaceAllConfirmation__values dt {
+  padding-block: var(--space-1);
+  color: var(--fg-secondary);
+}
+.ReplaceAllConfirmation__values pre {
+  max-height: 5em;
+  padding: var(--space-1) var(--space-2);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg-field);
+  font-family: var(--font-mono);
+  font-size: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ReplaceAllConfirmation__values pre:focus-visible, .ReplaceAllConfirmation__values pre[data-shown~="focus-visible"] {
+  outline: 1px solid var(--focus-ring);
+}
+.ReplaceAllConfirmation__empty {
+  color: var(--fg-muted);
+  font-family: var(--font-ui);
+}
+.ReplaceAllConfirmation__note {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}

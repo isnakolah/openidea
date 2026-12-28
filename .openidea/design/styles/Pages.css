@@ -1,0 +1,25 @@
+/* src/features/settings/pages/Pages.module.css */
+.Pages__options {
+  display: flex;
+  flex-direction: column;
+  max-width: 680px;
+}
+.Pages__alignedFields button[aria-haspopup="listbox"] {
+  width: min(320px, 100%);
+  min-width: 0;
+}
+.Pages__gated, .Pages__gatedOff {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.Pages__gatedOff {
+  opacity: 0.5;
+}
+.Pages__durationAmount {
+  width: 12ch;
+  font-variant-numeric: tabular-nums;
+}

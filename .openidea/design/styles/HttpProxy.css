@@ -1,0 +1,70 @@
+/* src/features/settings/pages/HttpProxy.module.css */
+.HttpProxy__page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.HttpProxy__modes {
+  display: flex;
+  flex-direction: column;
+}
+.HttpProxy__radioRow {
+  min-height: var(--h-field);
+}
+.HttpProxy__hint {
+  padding-inline-start: calc(16px + var(--space-2));
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+  line-height: 1.4;
+}
+.HttpProxy__manual {
+  display: flex;
+  flex-direction: column;
+  padding-inline-start: calc(16px + var(--space-2));
+}
+.HttpProxy__kinds {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+.HttpProxy__field {
+  width: 100%;
+}
+.HttpProxy__wide {
+  width: 360px;
+}
+.HttpProxy__toggle {
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+}
+.HttpProxy__error {
+  color: var(--danger);
+}
+.HttpProxy__ok {
+  color: var(--success, var(--fg-muted));
+}
+.HttpProxy__check {
+  margin-top: 12px;
+}
+.HttpProxy__popup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 10px 14px;
+  max-width: 480px;
+}
+.HttpProxy__urlRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.HttpProxy__urlRow > input {
+  flex: 1;
+  min-width: 0;
+}
+.HttpProxy__result {
+  min-height: 1lh;
+  overflow-wrap: anywhere;
+}

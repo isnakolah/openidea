@@ -1,0 +1,108 @@
+<div class="ui-Dialog__dialog ui-Dialog__window" style="width: 760px;position:relative;inset:auto;max-width:none;max-height:none;box-sizing:border-box;width:760px;height:658px" aria-label="New Data Source" aria-modal="true" data-platform="mac" role="dialog" tabindex="-1">
+  <div class="ui-Dialog__titleBar ui-Dialog__macTitleBar"><span class="ui-Dialog__title">New Data Source</span></div>
+  <div class="ui-Dialog__body" style="overflow:hidden" data-dialog-body="">
+    <div class="Database__sourceLayout" style="height:560px">
+      <div class="Database__form">
+        <label class="Database__formLabel">Name:</label>
+        <div class="Database__formRow">
+          <input class="Input__input Input__framed Database__fill" data-shown="focus focus-visible focus-within" placeholder="Orders" value="Orders">
+          <span class="Database__formLabel">Color:</span>
+          <button class="Select__trigger Select__framed Database__narrowSelect" aria-expanded="false" aria-haspopup="listbox" aria-label="Color" type="button">
+            <span class="Select__value"><span class="Database__colorValue">No color</span></span>
+            <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+          </button>
+          <span title="Available in all projects">
+            <label class="Checkbox__row">
+              <span class="Checkbox__boxWrap">
+                <input class="Checkbox__native" aria-checked="false" type="checkbox">
+                <span class="Checkbox__box" aria-hidden="true"></span>
+              </span>
+              <span class="Checkbox__label">Global</span>
+            </label>
+          </span>
+        </div>
+        <span></span>
+        <button class="Database__linkButton" type="button">Add comment</button>
+      </div>
+      <div class="src-ui-Tabs__strip src-ui-Tabs__compact Database__dialogTabs">
+        <div class="src-ui-Tabs__scroller" style="overflow:hidden" aria-label="Data source settings" role="tablist">
+          <div class="src-ui-Tabs__tab src-ui-Tabs__selected">
+            <button class="src-ui-Tabs__tabButton" aria-selected="true" role="tab" tabindex="0" type="button"><span class="src-ui-Tabs__tabLabel">General</span></button>
+          </div>
+          <div class="src-ui-Tabs__tab">
+            <button class="src-ui-Tabs__tabButton" aria-selected="false" role="tab" tabindex="-1" type="button"><span class="src-ui-Tabs__tabLabel">Options</span></button>
+          </div>
+          <div class="src-ui-Tabs__tab">
+            <button class="src-ui-Tabs__tabButton" aria-selected="false" role="tab" tabindex="-1" type="button"><span class="src-ui-Tabs__tabLabel">SSH/SSL</span></button>
+          </div>
+          <div class="src-ui-Tabs__tab">
+            <button class="src-ui-Tabs__tabButton" aria-selected="false" role="tab" tabindex="-1" type="button"><span class="src-ui-Tabs__tabLabel">Schemas</span></button>
+          </div>
+          <div class="src-ui-Tabs__tab">
+            <button class="src-ui-Tabs__tabButton" aria-selected="false" role="tab" tabindex="-1" type="button"><span class="src-ui-Tabs__tabLabel">Advanced</span></button>
+          </div>
+        </div>
+      </div>
+      <div class="Database__form Database__sourcePanel" style="overflow:hidden" role="tabpanel">
+        <span class="Database__formLabel">Data source type:</span>
+        <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Data source type" type="button">
+          <svg class="icons__icon" data-icon="db-postgres" aria-hidden="true" height="14" width="14"></svg>
+          <span class="Select__value">PostgreSQL</span>
+          <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+        </button>
+        <span class="Database__formLabel">Driver:</span>
+        <div class="Database__formRow">
+          <button class="Select__trigger Select__framed Database__fill" aria-expanded="false" aria-haspopup="listbox" aria-label="Connection driver" type="button">
+            <span class="Select__value">Built-in</span>
+            <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+          </button>
+          <button class="Button__button Button__secondary" disabled="" type="button">Manage Drivers…</button>
+        </div>
+        <div class="Database__formFull" role="alert">
+          Cannot read properties of undefined (reading 'invoke')
+          <button class="Button__button Button__secondary" type="button">Retry</button>
+        </div>
+        <span class="Database__formLabel">Connection type:</span>
+        <div class="Database__segmented" aria-label="Connection type" role="group">
+          <button aria-pressed="true" type="button">default</button>
+          <button aria-pressed="false" type="button">URL only</button>
+        </div>
+        <label class="Database__formLabel">Host:</label>
+        <div class="Database__formRow">
+          <input class="Input__input Input__framed Database__fill" value="localhost">
+          <label class="Database__formLabel">Port:</label>
+          <input class="Input__input Input__framed Database__portInput" placeholder="5432">
+        </div>
+        <label class="Database__formLabel">User:</label>
+        <input class="Input__input Input__framed" placeholder="">
+        <label class="Database__formLabel">Password:</label>
+        <div class="Database__formRow">
+          <input class="Input__input Input__framed Database__fill" placeholder="" type="password">
+          <label class="Checkbox__row">
+            <span class="Checkbox__boxWrap">
+              <input class="Checkbox__native" aria-checked="false" type="checkbox">
+              <span class="Checkbox__box" aria-hidden="true"></span>
+            </span>
+            <span class="Checkbox__label">Save password</span>
+          </label>
+        </div>
+        <label class="Database__formLabel">Database:</label>
+        <input class="Input__input Input__framed">
+        <label class="Database__formLabel">URL:</label>
+        <input class="Input__input Input__framed Input__mono" placeholder="jdbc:postgresql://localhost:5432" value="jdbc:postgresql://localhost:5432">
+        <span></span>
+        <span class="Database__formHint">Editing the URL fills in the settings above.</span>
+      </div>
+      <div class="Database__testResult" style="max-height:225px;overflow:hidden" role="status"></div>
+    </div>
+  </div>
+  <div class="ui-Dialog__footer" data-dialog-footer="">
+    <div class="ui-Dialog__footerStart">
+      <button class="Button__button Button__secondary" type="button">Test Connection</button>
+    </div>
+    <div class="ui-Dialog__buttons">
+      <button class="Button__button Button__secondary" type="button">Cancel</button>
+      <button class="Button__button Button__primary" data-dialog-default="" type="button">OK</button>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,923 @@
+/* src/features/agents/Composer.module.css */
+.Composer__composer {
+  container: agent-composer / inline-size;
+  min-width: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--island-radius);
+  background: var(--bg-elev);
+  box-shadow: inset 0 0 0 1px var(--border-popup);
+  cursor: text;
+  transition: background var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+.Composer__composer:hover:not(:focus-within), .Composer__composer[data-shown~="hover"]:not([data-shown~="focus-within"]) {
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.Composer__composer:focus-within, .Composer__composer[data-shown~="focus-within"] {
+  background: var(--bg-field, var(--bg-button));
+  box-shadow: inset 0 0 0 1px var(--focus-ring), 0 0 0 1px var(--focus-ring);
+}
+.Composer__fileOver {
+  box-shadow: inset 0 0 0 1px var(--focus-ring), 0 0 0 1px var(--focus-ring);
+}
+.Composer__fieldWrap, .Composer__field {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.Composer__field {
+  padding-top: 10px;
+}
+.Composer__expandButton {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+  opacity: 0.45;
+  transition: opacity var(--dur-fast) var(--ease);
+}
+.Composer__composer:hover .Composer__expandButton, .Composer__composer[data-shown~="hover"] .Composer__expandButton, .Composer__composer:focus-within .Composer__expandButton, .Composer__composer[data-shown~="focus-within"] .Composer__expandButton, .Composer__expanded .Composer__expandButton, .Composer__expandButton:focus-visible, .Composer__expandButton[data-shown~="focus-visible"] {
+  opacity: 1;
+}
+.Composer__hasExpand .Composer__field .cm-content {
+  padding-right: 34px;
+}
+.Composer__expanded .Composer__field .cm-scroller {
+  max-height: min(65vh, 560px);
+}
+.Composer__expanded .Composer__field .cm-content {
+  min-height: min(40vh, 280px);
+}
+.Composer__field .cm-editor {
+  --composer-selection-bg: var(--bg-editor-selection-inactive);
+  min-width: 0;
+  min-height: 0;
+  background: transparent;
+  color: var(--fg-strong);
+  font-size: var(--agent-fs-ui, var(--fs-ui));
+}
+.Composer__field .cm-editor.cm-focused {
+  --composer-selection-bg: var(--bg-editor-selection);
+  outline: none;
+}
+.Composer__field .cm-scroller {
+  height: auto;
+  max-height: 280px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  font-family: inherit;
+  line-height: 1.5;
+}
+.Composer__field .cm-content {
+  min-height: calc(var(--composer-min-height, 44px) - 10px);
+  padding: 2px 12px 6px;
+  caret-color: var(--fg-strong);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.Composer__field .cm-line {
+  padding: 0;
+}
+.Composer__field .cm-content {
+  min-width: 0;
+}
+.Composer__field .cm-placeholder {
+  color: var(--fg-faint);
+}
+.Composer__ghostWrap {
+  display: inline;
+  color: var(--fg-faint);
+}
+.Composer__ghostKey {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 0 4px;
+  height: 16px;
+  border-radius: var(--radius-small);
+  background: var(--bg-hover);
+  color: var(--fg-muted);
+  font-family: var(--font-keys, inherit);
+  font-size: var(--fs-tiny, 11px);
+  line-height: 1;
+  vertical-align: 1px;
+}
+.Composer__ghostCount {
+  margin-left: 4px;
+  color: var(--fg-faint);
+  font-size: var(--fs-tiny, 11px);
+  font-variant-numeric: tabular-nums;
+}
+.Composer__field .cm-cursor {
+  border-left-color: var(--fg-strong);
+}
+.Composer__field .cm-content::selection {
+  background: transparent;
+}
+.Composer__field .cm-selectionBackground, .Composer__field .cm-editor.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground {
+  background: var(--composer-selection-bg);
+}
+.Composer__dropOverlay {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--bg-popup) 82%, transparent);
+  color: var(--fg-strong);
+  pointer-events: none;
+}
+.Composer__bar {
+  display: flex;
+  flex: none;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 4px 8px 8px;
+  cursor: default;
+}
+[data-agent-custom-chat] .Composer__bar, [data-agent-custom-chat] .Composer__attachments {
+  --fs-ui: var(--agent-ui-fs);
+  --fs-small: var(--agent-ui-fs-small);
+  --fs-tiny: var(--agent-ui-fs-tiny);
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+}
+.Composer__leading {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-0-5);
+}
+.Composer__stashButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  height: var(--h-control);
+  padding: 0 5px;
+  border: 0;
+  border-radius: var(--radius-toolbar-button);
+  background: transparent;
+  color: var(--fg-secondary);
+  font-size: var(--fs-tiny, 11px);
+  font-variant-numeric: tabular-nums;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.Composer__stashButton:hover, .Composer__stashButton[data-shown~="hover"], .Composer__stashButton[aria-expanded="true"] {
+  background: var(--bg-toolbar-hover);
+  color: var(--fg-strong);
+}
+.Composer__stashCount {
+  line-height: 1;
+}
+.Composer__stashPopup {
+  width: min(360px, calc(100vw - 24px));
+  padding: 6px 0;
+}
+.Composer__stashHeader {
+  padding: 2px 12px 6px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+.Composer__stashList {
+  display: flex;
+  flex-direction: column;
+  max-height: 260px;
+  overflow-y: auto;
+}
+.Composer__stashRow {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin: 0 6px;
+  padding: 4px 4px 4px 8px;
+  border-radius: var(--radius-row);
+}
+.Composer__stashRow:hover, .Composer__stashRow[data-shown~="hover"] {
+  background: var(--bg-list-selected);
+}
+.Composer__stashRestore {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg-strong);
+  font: inherit;
+  text-align: left;
+}
+.Composer__stashPreview {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: var(--fs-small);
+  line-height: 1.35;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.Composer__stashMeta {
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny, 11px);
+}
+.Composer__toolbar {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: nowrap;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  gap: var(--space-0-5);
+  font-size: var(--fs-small);
+}
+.Composer__toolbar > button {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.Composer__actions {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-1);
+}
+.Composer__actions > button {
+  flex: none;
+}
+.Composer__composerButton {
+  width: var(--h-control);
+  height: var(--h-control);
+}
+.Composer__configPicker, .Composer__modelControl {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.Composer__modelControl {
+  align-items: center;
+}
+.Composer__modelControl > .Composer__chip {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.Composer__modelPrimary {
+  color: var(--fg-strong);
+  font-weight: 500;
+}
+.Composer__modelDetail {
+  flex: 0 3 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-weight: 400;
+  text-overflow: ellipsis;
+}
+.Composer__configPicker > button {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Composer__inlineSetting {
+  flex: none;
+}
+.Composer__inlineSetting[data-config-mode] {
+  flex: 0 1000 auto;
+  min-width: 0;
+}
+@container (max-width: 320px) {
+  .Composer__inlineSetting[data-config-mode] > button {
+    gap: var(--space-1);
+  }
+  .Composer__inlineSetting[data-config-mode] > button > svg:first-child {
+    display: none;
+  }
+}
+.Composer__collapsed {
+  display: none;
+}
+.Composer__compactDetail {
+  display: none;
+}
+.Composer__settingsMenu {
+  display: none;
+  flex: none;
+}
+.Composer__settingsMenuVisible {
+  display: flex;
+}
+.Composer__toolbarMeasuring > *, .Composer__toolbarMeasuring .Composer__configPicker, .Composer__toolbarMeasuring .Composer__modelControl, .Composer__toolbarMeasuring .Composer__modelControl > .Composer__chip, .Composer__toolbarMeasuring .Composer__chip, .Composer__toolbarMeasuring .Composer__configPicker > button {
+  flex: none;
+  max-width: none;
+}
+.Composer__toolbarMeasuring .Composer__collapsed, .Composer__toolbarMeasuring .Composer__settingsMenu {
+  display: flex;
+}
+.Composer__toolbarMeasuring .Composer__compactDetail {
+  display: inline-grid;
+}
+.Composer__settingsPopup {
+  width: min(356px, calc(100vw - 24px));
+  padding: 6px 0;
+}
+.Composer__settingsSection + .Composer__settingsSection, .Composer__settingsSection + .Composer__settingsRow, .Composer__settingsRow + .Composer__settingsSection {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.Composer__settingsSection > .Composer__settingsLabel {
+  padding: 2px 12px 4px;
+  font-size: var(--fs-small);
+}
+.Composer__settingsRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 4px 12px;
+}
+.Composer__settingsLabel {
+  min-width: 0;
+  max-width: 140px;
+  color: var(--fg-muted);
+  overflow-wrap: break-word;
+}
+.Composer__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--h-control);
+  min-width: 0;
+  padding: 0 4px 0 6px;
+  border-radius: var(--radius-toolbar-button);
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.Composer__chip.Composer__chipLoading, .Composer__chip.Composer__chipLoading:hover, .Composer__chip.Composer__chipLoading[data-shown~="hover"] {
+  color: var(--fg-muted);
+  background: none;
+}
+.Composer__chip:hover, .Composer__chip[data-shown~="hover"], .Composer__chip[aria-expanded="true"] {
+  background: var(--bg-toolbar-hover);
+  color: var(--fg-strong);
+}
+.Composer__chipActive, .Composer__chipActive:hover, .Composer__chipActive[data-shown~="hover"], .Composer__chipActive[aria-expanded="true"] {
+  color: var(--accent);
+}
+.Composer__chipValue {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.Composer__chipDetail {
+  display: inline-grid;
+  color: var(--fg-subtle);
+}
+.Composer__chipDetail > span {
+  grid-area: 1 / 1;
+}
+.Composer__chipChevron {
+  flex: none;
+  color: var(--fg-muted);
+}
+.Composer__modelEffortPopup {
+  width: min(356px, calc(100vw - 24px));
+  padding: 6px 0;
+}
+.Composer__modelEffortPopup .Composer__modelList {
+  max-height: 240px;
+}
+.Composer__modelEffortPopup .Composer__quickSettings {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.Composer__quickSegments {
+  display: flex;
+  flex-wrap: nowrap;
+  margin: 0 14px 4px;
+}
+.Composer__quickSegments > button {
+  flex: 1 1 0;
+  justify-content: center;
+  min-width: max-content;
+  padding-inline: var(--space-1);
+}
+.Composer__catalogFooter {
+  margin-top: 6px;
+  padding: 8px 12px 2px;
+  border-top: 1px solid var(--border);
+}
+.Composer__catalogNote, .Composer__catalogError {
+  margin: 0;
+  padding: 6px 12px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+.Composer__catalogError {
+  color: var(--danger);
+}
+.Composer__catalogFooter .Composer__catalogError {
+  padding: 0 0 8px;
+}
+.Composer__refreshModels {
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+}
+.Composer__refreshModels:hover:not(:disabled), .Composer__refreshModels[data-shown~="hover"]:not(:disabled) {
+  color: var(--fg-strong);
+}
+.Composer__refreshModels:disabled {
+  color: var(--fg-muted);
+}
+.Composer__quickSettings {
+  display: flex;
+  flex-direction: column;
+}
+.Composer__quickRow {
+  display: flex;
+  flex-direction: column;
+}
+.Composer__quickRow + .Composer__quickRow {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.Composer__quickLabel {
+  padding: 2px 14px 4px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+.Composer__quickToggleRow {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 2px 14px;
+}
+.Composer__quickToggleRow .Composer__quickLabel {
+  padding: 0;
+}
+.Composer__quickDetail {
+  display: block;
+  margin-top: 2px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  font-weight: 400;
+}
+.Composer__modelEffortPopup [role="option"] .Composer__modelRowConfigure {
+  opacity: 0;
+}
+.Composer__modelEffortPopup [role="option"]:hover .Composer__modelRowConfigure, .Composer__modelEffortPopup [role="option"][data-shown~="hover"] .Composer__modelRowConfigure, .Composer__modelEffortPopup [role="option"][aria-selected="true"] .Composer__modelRowConfigure, .Composer__modelEffortPopup [role="option"]:focus-within .Composer__modelRowConfigure, .Composer__modelEffortPopup [role="option"][data-shown~="focus-within"] .Composer__modelRowConfigure {
+  opacity: 1;
+}
+.Composer__modelRowConfigure {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--fg-muted);
+}
+.Composer__modelRowConfigure:hover, .Composer__modelRowConfigure[data-shown~="hover"], .Composer__modelRowConfigure:focus-visible, .Composer__modelRowConfigure[data-shown~="focus-visible"] {
+  outline: none;
+  background: var(--bg-hover);
+  color: var(--fg-strong);
+}
+.Composer__costBadge {
+  flex: none;
+  color: var(--fg-subtle);
+  font-size: var(--fs-tiny);
+  white-space: nowrap;
+}
+.Composer__costBadgeHigh {
+  color: var(--warning);
+}
+.Composer__pinnedButton {
+  color: var(--accent);
+}
+.Composer__modePopup {
+  min-width: 260px;
+  padding: 6px 0;
+}
+.Composer__modeWord {
+  font-weight: 500;
+}
+.Composer__modePlan, .Composer__modePlan:hover, .Composer__modePlan[data-shown~="hover"], .Composer__modePlan[aria-expanded="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.Composer__modeList {
+  display: flex;
+  flex-direction: column;
+}
+.Composer__modeOption {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--h-row);
+  margin: 0 6px;
+  padding: 6px 8px;
+  border-radius: var(--radius-row);
+  color: var(--fg-strong);
+  text-align: left;
+}
+.Composer__modeTile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-small);
+  background: var(--bg-hover);
+  color: var(--fg-secondary);
+  --icon-color: currentColor;
+}
+.Composer__modeTilePlan {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.Composer__modeTileBypass {
+  background: var(--bg-feedback-warning);
+  color: var(--warning);
+}
+.Composer__modeText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.Composer__modeName {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.Composer__modeNamePlan {
+  color: var(--accent);
+}
+.Composer__modeNameBypass {
+  color: var(--warning);
+}
+.Composer__modeAbout {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.Composer__modeOption:hover, .Composer__modeOption[data-shown~="hover"], .Composer__modeOption:focus-visible, .Composer__modeOption[data-shown~="focus-visible"] {
+  outline: none;
+  background: var(--bg-list-selected);
+}
+.Composer__modeCheck {
+  width: 14px;
+  flex: none;
+  color: var(--fg-strong);
+}
+.Composer__modeFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: 6px;
+  padding: 8px 14px 2px;
+  border-top: 1px solid var(--border);
+}
+.Composer__pickerValue {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  white-space: nowrap;
+}
+.Composer__context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: 10px 12px 0;
+  cursor: default;
+}
+.Composer__image {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-small);
+  box-shadow: inset 0 0 0 1px var(--border);
+  overflow: hidden;
+}
+.Composer__previewImage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+.Composer__image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.Composer__inlineImage {
+  border-radius: var(--radius-small);
+  background: var(--bg-hover);
+  color: var(--accent);
+}
+.Composer__inlineImagePreview {
+  padding: 4px;
+  background: var(--bg-popup);
+}
+.Composer__inlineImagePreview img {
+  display: block;
+  max-width: min(620px, 80vw);
+  max-height: min(440px, 55vh);
+  object-fit: contain;
+}
+.Composer__removeImage {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--bg-popup);
+  box-shadow: 0 0 0 1px var(--border);
+  color: var(--fg);
+  opacity: 0;
+}
+.Composer__image:hover .Composer__removeImage, .Composer__image[data-shown~="hover"] .Composer__removeImage, .Composer__removeImage:focus-visible, .Composer__removeImage[data-shown~="focus-visible"] {
+  opacity: 1;
+}
+.Composer__image .Composer__removeImage:not(:disabled):hover, .Composer__image .Composer__removeImage:not(:disabled)[data-shown~="hover"] {
+  background: color-mix(in srgb, var(--fg-strong) 8%, var(--bg-popup));
+  color: var(--fg-strong);
+}
+.Composer__attachment {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  max-width: min(260px, 100%);
+  height: 40px;
+  padding: 0 var(--space-3) 0 var(--space-1);
+  border-radius: var(--radius-small);
+  background: var(--bg-input);
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--fg-strong);
+}
+.Composer__attachmentIcon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-small);
+  background: var(--bg-hover);
+}
+.Composer__attachmentText {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  line-height: 1.25;
+}
+.Composer__attachmentName, .Composer__attachmentDetail {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Composer__attachmentName {
+  font-size: var(--fs-small);
+}
+.Composer__attachmentDetail {
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+}
+.Composer__attachmentWarning {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warning) 55%, var(--border));
+}
+.Composer__attachmentWarnIcon {
+  margin-right: var(--space-1);
+  color: var(--warning);
+  vertical-align: -2px;
+}
+.Composer__removeAttachment {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--bg-popup);
+  box-shadow: 0 0 0 1px var(--border);
+  color: var(--fg);
+  opacity: 0;
+}
+.Composer__attachment:hover .Composer__removeAttachment, .Composer__attachment[data-shown~="hover"] .Composer__removeAttachment, .Composer__removeAttachment:focus-visible, .Composer__removeAttachment[data-shown~="focus-visible"] {
+  opacity: 1;
+}
+.Composer__attachment .Composer__removeAttachment:not(:disabled):hover, .Composer__attachment .Composer__removeAttachment:not(:disabled)[data-shown~="hover"] {
+  background: color-mix(in srgb, var(--fg-strong) 8%, var(--bg-popup));
+  color: var(--fg-strong);
+}
+.Composer__popup {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, var(--composer-popup-width, 560px), calc(100vw - 12px));
+  border-radius: var(--radius-popup);
+  cursor: default;
+}
+.Composer__popup.Composer__popup[data-positioned] {
+  animation: Composer__composerPopupIn 120ms var(--ease);
+}
+@keyframes Composer__composerPopupIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .Composer__popup.Composer__popup[data-positioned] {
+    animation: none;
+  }
+}
+.Composer__popupEmpty {
+  padding: 6px 12px;
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+}
+.Composer__items {
+  max-height: 300px;
+  margin: 4px 0;
+}
+.Composer__itemName {
+  flex: none;
+  color: var(--fg-strong);
+}
+.Composer__itemCommandPrefix {
+  color: var(--accent);
+  font-weight: 500;
+}
+.Composer__itemHint {
+  flex: none;
+  color: var(--fg-muted);
+  font-style: italic;
+}
+.Composer__itemDetail {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg-subtle);
+}
+.Composer__match {
+  background: none;
+  color: var(--fg-completion-match, var(--accent));
+  font-weight: 600;
+}
+.Composer__popupFooter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) 14px;
+  padding: 5px 12px 6px;
+  border-top: 1px solid var(--border);
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+}
+.Composer__popupFooter kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  margin-right: 2px;
+  padding: 0 3px;
+  border-radius: var(--radius-small);
+  background: var(--bg-hover);
+  color: var(--fg-muted);
+  font-family: var(--font-keys, inherit);
+  font-size: var(--fs-tiny, 11px);
+}
+.Composer__phoneModel {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 36px;
+  padding-inline: var(--space-1);
+  color: var(--fg-strong);
+  border-radius: var(--radius-control);
+  font-size: var(--fs-ui);
+}
+.Composer__phoneModel::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+}
+.Composer__phoneModel > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Composer__phoneModel svg {
+  flex: none;
+}
+.Composer__phoneSettings {
+  padding: 0 var(--space-4) var(--space-2);
+}
+.Composer__phoneRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  align-items: center;
+  column-gap: var(--space-3);
+  min-height: 48px;
+  font-size: var(--fs-ui);
+}
+.Composer__phoneRow + .Composer__phoneRow {
+  border-top: 1px solid var(--border);
+}
+.Composer__phoneRow > :last-child {
+  display: flex;
+  min-width: 0;
+  justify-content: flex-end;
+  text-align: end;
+}
+.Composer__phoneRow button {
+  width: 100%;
+  min-height: var(--phone-hit, 44px);
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding-inline: 0;
+  font-size: var(--fs-ui);
+  font-weight: 400;
+  color: var(--fg-secondary);
+}
+.Composer__phoneRow button[aria-haspopup] > span {
+  text-align: end;
+}
+.Composer__phoneRow button > svg:last-child {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--fg-muted);
+}
+:root[data-form-factor="phone"] .Composer__field .cm-editor {
+  font-size: max(var(--fs-input-large), var(--agent-fs-ui, var(--fs-ui)));
+}
+:root[data-form-factor="phone"] .Composer__bar {
+  padding: 0 var(--space-1) var(--space-1);
+}
+:root[data-form-factor="phone"] {
+  .Composer__composerButton, .Composer__actions > button, .Composer__attachment .Composer__removeAttachment, .Composer__image .Composer__removeImage, .Composer__previewImage, .Composer__expandButton {
+    position: relative;
+    min-width: 36px;
+    min-height: 36px;
+  }
+  .Composer__composerButton::after, .Composer__actions > button::after, .Composer__attachment .Composer__removeAttachment::after, .Composer__image .Composer__removeImage::after, .Composer__expandButton::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+  }
+  .Composer__image {
+    display: flex;
+    width: calc(var(--phone-hit, 44px) * 2);
+  }
+  .Composer__image .Composer__removeImage {
+    position: static;
+    opacity: 1;
+  }
+  .Composer__context {
+    padding-top: var(--space-1);
+    max-height: calc(var(--phone-hit, 44px) * 2.5);
+    overflow-y: auto;
+  }
+}

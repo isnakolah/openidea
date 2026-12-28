@@ -1,0 +1,185 @@
+/* src/features/agents/requests/RequestDock.module.css */
+.RequestDock__dock {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--agent-fs-ui, var(--fs-ui));
+}
+.RequestDock__dock:focus, .RequestDock__dock[data-shown~="focus"] {
+  outline: none;
+}
+.RequestDock__dock:focus-visible, .RequestDock__dock[data-shown~="focus-visible"] {
+  box-shadow: inset 2px 0 0 var(--focus-ring);
+}
+.RequestDock__queue {
+  flex: none;
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elev);
+}
+.RequestDock__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+  padding: 0 var(--space-1-5) 0 var(--space-3);
+}
+.RequestDock__dock > .RequestDock__head {
+  min-height: 36px;
+  background: var(--bg-elev);
+}
+.RequestDock__progress {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 24px;
+  margin-inline-start: calc(-1 * var(--space-2));
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--fg-strong);
+  font: inherit;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.RequestDock__progress:hover, .RequestDock__progress[data-shown~="hover"] {
+  background: var(--bg-toolbar-hover);
+}
+.RequestDock__receipt ~ .RequestDock__progress {
+  margin: 0;
+  color: var(--fg-secondary);
+  font-weight: 400;
+}
+.RequestDock__progress:focus-visible, .RequestDock__progress[data-shown~="focus-visible"], .RequestDock__row:focus-visible, .RequestDock__row[data-shown~="focus-visible"], .RequestDock__change:focus-visible, .RequestDock__change[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+.RequestDock__spacer, .RequestDock__receipt {
+  flex: 1;
+  min-width: 0;
+}
+.RequestDock__foldedTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-strong);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.RequestDock__rows {
+  display: flex;
+  flex-direction: column;
+  max-height: 180px;
+  margin: 0;
+  padding: 0 var(--space-1);
+  overflow-y: auto;
+  list-style: none;
+}
+.RequestDock__row {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 26px;
+  padding: 2px var(--space-2);
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--fg-secondary);
+  font: inherit;
+  text-align: start;
+}
+button.RequestDock__row:hover, button.RequestDock__row[data-shown~="hover"] {
+  background: var(--bg-tree-hover);
+  color: var(--fg);
+}
+.RequestDock__rowCurrent {
+  color: var(--fg-strong);
+}
+.RequestDock__rowTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.RequestDock__side {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 45%;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.RequestDock__change {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-size: var(--fs-small);
+}
+.RequestDock__change:hover, .RequestDock__change[data-shown~="hover"] {
+  text-decoration: underline;
+}
+.RequestDock__dot {
+  flex: none;
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+  margin: 0 2px;
+  border: 1.5px solid var(--fg-muted);
+  border-radius: 50%;
+}
+.RequestDock__dotBlocking {
+  border-color: var(--warning);
+  background: var(--warning);
+}
+.RequestDock__done {
+  display: inline-flex;
+  flex: none;
+  color: var(--success);
+}
+.RequestDock__current {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  max-height: min(400px, 50vh);
+}
+.RequestDock__current[aria-busy] {
+  opacity: 0.6;
+}
+.RequestDock__command {
+  max-height: 180px;
+  margin: 0;
+  padding: var(--space-2) 10px;
+  overflow: auto;
+  border-radius: var(--radius-row);
+  background: var(--bg-elev);
+  color: var(--fg-strong);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.RequestDock__detail {
+  color: var(--fg-secondary);
+  overflow-wrap: anywhere;
+}
+.RequestDock__error {
+  color: var(--danger);
+  font-size: var(--fs-small);
+}

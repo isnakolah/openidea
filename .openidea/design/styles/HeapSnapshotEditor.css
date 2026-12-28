@@ -1,0 +1,315 @@
+/* src/features/debugger/heap/HeapSnapshotEditor.module.css */
+.HeapSnapshotEditor__root {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  background: var(--bg-editor);
+  color: var(--fg);
+  font-size: var(--fs-ui);
+}
+.HeapSnapshotEditor__header {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.HeapSnapshotEditor__headerText {
+  flex: 1 1 320px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+.HeapSnapshotEditor__title, .HeapSnapshotEditor__totals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-3);
+  min-width: 0;
+}
+.HeapSnapshotEditor__label {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.HeapSnapshotEditor__source {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-muted);
+  -webkit-user-select: text;
+  user-select: text;
+}
+.HeapSnapshotEditor__totals {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.HeapSnapshotEditor__headerTools {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.HeapSnapshotEditor__compare {
+  width: 200px;
+}
+.HeapSnapshotEditor__views {
+  flex: none;
+  border-bottom: 1px solid var(--border);
+}
+.HeapSnapshotEditor__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+.HeapSnapshotEditor__main {
+  flex: 1;
+  min-height: calc(3 * var(--h-row) + 3 * 22px);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.HeapSnapshotEditor__main[hidden] {
+  display: none;
+}
+.HeapSnapshotEditor__details {
+  flex: 0 1 auto;
+  display: flex;
+  height: min(calc(var(--h-row) + 10 * var(--h-list-row)), 45%);
+  min-height: calc(2 * var(--h-row) + var(--h-list-row));
+  border-top: 1px solid var(--border);
+}
+.HeapSnapshotEditor__pane {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.HeapSnapshotEditor__pane + .HeapSnapshotEditor__pane {
+  border-left: 1px solid var(--border);
+}
+.HeapSnapshotEditor__paneTitle {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: var(--h-row);
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-strong);
+}
+.HeapSnapshotEditor__view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.HeapSnapshotEditor__toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.HeapSnapshotEditor__filter {
+  flex: 0 1 240px;
+  min-width: 80px;
+}
+.HeapSnapshotEditor__note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: 8px 12px;
+  color: var(--fg-subtle);
+}
+.HeapSnapshotEditor__error {
+  flex: none;
+  padding: 4px 12px;
+  color: var(--fg);
+  background: var(--bg-feedback-error);
+  border-bottom: 1px solid var(--border-feedback-error);
+  -webkit-user-select: text;
+  user-select: text;
+}
+.HeapSnapshotEditor__errorText {
+  color: var(--danger);
+}
+.HeapSnapshotEditor__table {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.HeapSnapshotEditor__classColumns {
+  --heap-columns: minmax(0, 1fr) 88px 104px 104px;
+}
+.HeapSnapshotEditor__classColumns.HeapSnapshotEditor__withDiff {
+  --heap-columns: minmax(0, 1fr) 88px 104px 104px 88px 104px;
+}
+.HeapSnapshotEditor__objectColumns {
+  --heap-columns: minmax(0, 1fr) 88px 104px;
+}
+.HeapSnapshotEditor__head, .HeapSnapshotEditor__row {
+  display: grid;
+  grid-template-columns: var(--heap-columns);
+  align-items: center;
+  column-gap: var(--space-3);
+  width: 100%;
+}
+.HeapSnapshotEditor__head {
+  flex: none;
+  height: var(--h-row);
+  padding: 0 16px 0 14px;
+  border-bottom: 1px solid var(--border);
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.HeapSnapshotEditor__headCell {
+  display: flex;
+  min-width: 0;
+  white-space: nowrap;
+}
+.HeapSnapshotEditor__headCell button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  text-align: left;
+}
+.HeapSnapshotEditor__headCell button:hover, .HeapSnapshotEditor__headCell button[data-shown~="hover"], .HeapSnapshotEditor__sorted button {
+  color: var(--fg-strong);
+}
+.HeapSnapshotEditor__headCell button:focus-visible, .HeapSnapshotEditor__headCell button[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.HeapSnapshotEditor__numeric, .HeapSnapshotEditor__numeric button {
+  justify-content: flex-end;
+  text-align: right;
+}
+.HeapSnapshotEditor__list {
+  flex: 1;
+  min-height: 0;
+}
+.HeapSnapshotEditor__cell {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.HeapSnapshotEditor__className {
+  color: var(--fg-strong);
+  font-family: var(--font-mono);
+}
+.HeapSnapshotEditor__num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.HeapSnapshotEditor__muted {
+  color: var(--fg-subtle);
+}
+.HeapSnapshotEditor__dominatorColumns {
+  --heap-columns: minmax(0, 1fr) 88px 104px 56px;
+}
+.HeapSnapshotEditor__treeHead {
+  padding: 0 20px 0 24px;
+}
+.HeapSnapshotEditor__treeRow {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.HeapSnapshotEditor__treeRow > :first-child {
+  flex: 1;
+}
+.HeapSnapshotEditor__treeRow > :nth-child(2) {
+  flex: none;
+  width: 88px;
+}
+.HeapSnapshotEditor__treeRow > :nth-child(3) {
+  flex: none;
+  width: 104px;
+}
+.HeapSnapshotEditor__treeRow > :nth-child(4) {
+  flex: none;
+  width: 56px;
+}
+.HeapSnapshotEditor__object {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  font-family: var(--font-mono);
+}
+.HeapSnapshotEditor__objectName, .HeapSnapshotEditor__preview, .HeapSnapshotEditor__stringPreview {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.HeapSnapshotEditor__objectName {
+  flex: 0 1 auto;
+  color: var(--fg-strong);
+}
+.HeapSnapshotEditor__preview, .HeapSnapshotEditor__stringPreview {
+  flex: 0 3 auto;
+}
+.HeapSnapshotEditor__preview {
+  color: var(--fg-muted);
+}
+.HeapSnapshotEditor__stringPreview {
+  color: var(--syn-string);
+}
+.HeapSnapshotEditor__step {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  height: 100%;
+  padding: 0 12px;
+  white-space: nowrap;
+}
+.HeapSnapshotEditor__edge {
+  min-width: 0;
+  padding-left: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.HeapSnapshotEditor__omitted {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 12px;
+  color: var(--fg-subtle);
+  font-style: italic;
+  white-space: nowrap;
+}
+.HeapSnapshotEditor__openProgress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}

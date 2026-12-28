@@ -1,0 +1,183 @@
+{
+  "title": "Run",
+  "group": "factory",
+  "place": 250,
+  "frames": [
+    {
+      "id": "run-board",
+      "title": "Run board",
+      "x": 0,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "run-task",
+      "title": "Run task",
+      "x": 1480,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "run-places",
+      "title": "Run places",
+      "x": 2960,
+      "y": 0,
+      "width": 372,
+      "height": 277,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "run-narrow",
+      "title": "Run narrow",
+      "x": 3412,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "run-open",
+      "title": "Run open",
+      "x": 4892,
+      "y": 0,
+      "width": 456,
+      "height": 460,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "run-taken",
+      "title": "Run taken",
+      "x": 5428,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "run-waits",
+      "title": "Run waits",
+      "x": 6908,
+      "y": 0,
+      "width": 456,
+      "height": 404,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "run-exit",
+      "title": "Run exit",
+      "x": 7444,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "run-failed",
+      "title": "Run failed",
+      "x": 8924,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "run-paused",
+      "title": "Run paused",
+      "x": 10404,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "run-twice",
+      "title": "Run twice",
+      "x": 11884,
+      "y": 0,
+      "width": 456,
+      "height": 432,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "run-elsewhere",
+      "title": "Run elsewhere",
+      "x": 12420,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "run-elsewhere-narrow",
+      "title": "Run elsewhere narrow",
+      "x": 13900,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "build-running",
+      "title": "Build running",
+      "x": 15380,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "build-failed",
+      "title": "Build failed",
+      "x": 16860,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "motion-run",
+      "title": "Motion run",
+      "x": 18340,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

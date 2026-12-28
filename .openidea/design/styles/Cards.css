@@ -1,0 +1,199 @@
+/* src/features/azure-devops/cards/Cards.module.css */
+.Cards__spacer {
+  flex: 1;
+}
+.Cards__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.Cards__mono {
+  font-family: var(--font-mono);
+  font-size: var(--fs-tiny);
+}
+.Cards__link:hover, .Cards__link[data-shown~="hover"] {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.Cards__link:focus-visible, .Cards__link[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+  border-radius: var(--radius-small);
+}
+.Cards__rows {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.Cards__row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.Cards__row > :last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.Cards__dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--fg-muted);
+  transform: translateY(-1px);
+}
+.Cards__good {
+  background: var(--success);
+}
+.Cards__bad {
+  background: var(--danger);
+}
+.Cards__pending {
+  background: var(--warning);
+}
+.Cards__strong {
+  color: var(--fg-strong);
+}
+.Cards__muted {
+  color: var(--fg-muted);
+}
+.Cards__quote {
+  color: var(--fg-secondary);
+  overflow-wrap: anywhere;
+}
+.Cards__sectionHead {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.Cards__textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--bg-input);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  color: var(--fg);
+  font: inherit;
+  line-height: 1.45;
+}
+.Cards__textarea {
+  resize: vertical;
+}
+.Cards__textarea:focus, .Cards__textarea[data-shown~="focus"] {
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--focus-ring), 0 0 0 1px var(--focus-ring);
+}
+.Cards__comments {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.Cards__comment {
+  display: grid;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+.Cards__commentHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.Cards__vote {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--fg-secondary);
+}
+.Cards__text {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.Cards__markdown {
+  min-width: 0;
+  color: var(--fg);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.Cards__markdown > :first-child {
+  margin-top: 0;
+}
+.Cards__markdown > :last-child {
+  margin-bottom: 0;
+}
+.Cards__markdown p, .Cards__markdown ul, .Cards__markdown ol, .Cards__markdown pre, .Cards__markdown table, .Cards__markdown blockquote {
+  margin: 0 0 var(--space-1-5);
+}
+.Cards__markdown h1, .Cards__markdown h2, .Cards__markdown h3, .Cards__markdown h4 {
+  margin: var(--space-2) 0 var(--space-1);
+  color: var(--fg-strong);
+  font-size: inherit;
+  font-weight: 600;
+}
+.Cards__markdown ul, .Cards__markdown ol {
+  padding-left: 20px;
+}
+.Cards__markdown a {
+  color: var(--link);
+}
+.Cards__markdown code {
+  padding: 0 3px;
+  border-radius: var(--radius-small);
+  background: var(--bg-editor-inline);
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+.Cards__markdown pre {
+  padding: var(--space-2);
+  border-radius: var(--radius-small);
+  background: var(--bg-editor-inline);
+  overflow: auto;
+}
+.Cards__markdown pre code {
+  padding: 0;
+  background: none;
+}
+.Cards__markdown table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+.Cards__markdown th, .Cards__markdown td {
+  padding: 2px var(--space-2);
+  border: 1px solid var(--border-strong);
+  text-align: left;
+}
+.Cards__markdown blockquote {
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--border-strong);
+  color: var(--fg-secondary);
+}
+.Cards__sectionTitle {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.Cards__draftSection {
+  display: grid;
+  gap: var(--space-0-5);
+  min-width: 0;
+}

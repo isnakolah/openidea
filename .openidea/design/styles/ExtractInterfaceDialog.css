@@ -1,0 +1,96 @@
+/* src/editor/refactor/ExtractInterfaceDialog.module.css */
+.ExtractInterfaceDialog__dialog {
+  height: 520px;
+}
+.ExtractInterfaceDialog__dialog > [data-dialog-body] {
+  display: flex;
+  flex-direction: column;
+}
+.ExtractInterfaceDialog__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--fs-ui);
+  color: var(--fg);
+}
+.ExtractInterfaceDialog__field {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.ExtractInterfaceDialog__source {
+  color: var(--fg-muted);
+}
+.ExtractInterfaceDialog__memberTitle {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+.ExtractInterfaceDialog__memberTitle::after {
+  content: "";
+  flex: 1;
+  border-bottom: 1px solid var(--border);
+}
+.ExtractInterfaceDialog__table {
+  flex: 1;
+  min-height: calc(var(--h-list-row) * 2);
+  overflow: auto;
+  scrollbar-gutter: stable;
+  scroll-padding-top: var(--h-list-row);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+}
+.ExtractInterfaceDialog__head, .ExtractInterfaceDialog__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  padding: 0 var(--space-2);
+  min-height: var(--h-list-row);
+}
+.ExtractInterfaceDialog__head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg-popup);
+  border-bottom: 1px solid var(--border);
+}
+.ExtractInterfaceDialog__head .ExtractInterfaceDialog__member {
+  color: var(--fg-muted);
+}
+.ExtractInterfaceDialog__row:hover, .ExtractInterfaceDialog__row[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.ExtractInterfaceDialog__member {
+  display: flex;
+  min-width: 0;
+}
+.ExtractInterfaceDialog__memberLabel {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.ExtractInterfaceDialog__memberLabel > svg {
+  flex: none;
+}
+.ExtractInterfaceDialog__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ExtractInterfaceDialog__error {
+  flex: none;
+  color: var(--danger);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+.ExtractInterfaceDialog__busy {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  color: var(--fg-muted);
+}

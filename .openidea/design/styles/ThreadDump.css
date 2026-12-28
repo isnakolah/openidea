@@ -1,0 +1,119 @@
+/* src/features/run/threadDump/ThreadDump.module.css */
+.ThreadDump__root {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+.ThreadDump__banner {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  padding: var(--space-1) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+}
+.ThreadDump__cycle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1);
+}
+.ThreadDump__cycleLabel {
+  color: var(--danger);
+  font-weight: 600;
+}
+.ThreadDump__threadLink {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+.ThreadDump__threadLink:hover, .ThreadDump__threadLink[data-shown~="hover"] {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.ThreadDump__body {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+.ThreadDump__split {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.ThreadDump__threads {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.ThreadDump__listHeader {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1);
+}
+.ThreadDump__filter {
+  flex: 1;
+  min-width: 0;
+}
+.ThreadDump__counts {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-0-5) var(--space-2);
+  padding: 0 var(--space-2) var(--space-1);
+  border-bottom: 1px solid var(--border);
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+}
+.ThreadDump__note {
+  flex: none;
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--border);
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.ThreadDump__list {
+  flex: 1;
+  min-height: 0;
+}
+.ThreadDump__container {
+  min-width: 0;
+  padding-left: var(--space-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ThreadDump__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ThreadDump__similar {
+  flex: none;
+  color: var(--fg-subtle);
+}
+.ThreadDump__deadlockMark {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+.ThreadDump__stack {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}

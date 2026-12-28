@@ -1,0 +1,21 @@
+/* src/features/vcs/diffBands.css */
+.cm-diffBand-inserted {
+  --band: var(--diff-inserted);
+}
+.cm-diffBand-deleted {
+  --band: var(--diff-deleted);
+}
+.cm-diffBand-modified {
+  --band: var(--diff-modified);
+}
+.cm-diffBand-conflict {
+  --band: var(--diff-conflict);
+}
+.cm-diffBand {
+  fill: var(--band);
+}
+.cm-diffBandLine {
+  fill: none;
+  stroke: var(--band);
+  stroke-width: 1px;
+}

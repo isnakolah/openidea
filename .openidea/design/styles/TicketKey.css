@@ -1,0 +1,32 @@
+/* src/features/factory/task/TicketKey.module.css */
+.TicketKey__key {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--link);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.TicketKey__key > svg {
+  flex: none;
+  color: var(--info);
+}
+.TicketKey__key:enabled {
+  cursor: pointer;
+}
+.TicketKey__key:enabled:hover > span, .TicketKey__key:enabled[data-shown~="hover"] > span {
+  text-decoration: underline;
+}
+.TicketKey__key:disabled {
+  color: var(--fg-muted);
+}
+.TicketKey__key:focus-visible, .TicketKey__key[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}

@@ -1,0 +1,268 @@
+<div class="ui-Dialog__dialog ui-Dialog__window Overlays__bpWindow" style="width: 760px;position:relative;inset:auto;max-width:none;max-height:none;box-sizing:border-box;width:760px;height:518px" aria-label="Breakpoints" aria-modal="true" data-platform="mac" role="dialog" tabindex="-1">
+  <div class="ui-Dialog__titleBar ui-Dialog__macTitleBar"><span class="ui-Dialog__title">Breakpoints</span></div>
+  <div class="ui-Dialog__body" data-dialog-body="">
+    <div class="Splitter__group Overlays__bpDialog" style="height: 100%; width: 100%; overflow: hidden; display: flex; flex-flow: row; touch-action: pan-y;" data-group="true">
+      <div style="min-height: 0px; max-height: 100%; height: auto; min-width: 0px; max-width: 100%; width: auto; border: 0px; padding: 0px; margin: 0px; display: flex; flex: 35 1 0px; overflow: visible;" data-panel="true">
+        <div class="Splitter__panel" style="max-height: 100%; max-width: 100%; flex-grow: 1; overflow: auto; touch-action: pan-y;overflow:hidden">
+          <div class="Overlays__bpListHeader">
+            <label class="Checkbox__row">
+              <button class="Checkbox__switch" aria-checked="false" data-shown="focus focus-visible" role="switch" type="button">
+                <span class="Checkbox__knob"></span>
+                <span class="Checkbox__knobLabel" aria-hidden="true">OFF</span>
+              </button>
+              <span class="Checkbox__label">Mute breakpoints</span>
+            </label>
+            <div class="Overlays__bpListActions">
+              <button class="Button__iconButton Button__is-small" aria-label="Add Method Breakpoint" title="" type="button">
+                <svg class="icons__icon icons__mono" data-icon="plus" aria-hidden="true" height="16" width="16"></svg>
+              </button>
+              <button class="Button__iconButton Button__is-small" aria-label="Add Java Exception Breakpoint" title="" type="button">
+                <svg class="icons__icon" data-icon="breakpoint-exception@14" aria-hidden="true" height="16" width="16"></svg>
+              </button>
+              <button class="Button__iconButton Button__is-small" aria-label="Remove All Breakpoints" title="" type="button">
+                <svg class="icons__icon icons__mono" data-icon="trash" aria-hidden="true" height="16" width="16"></svg>
+              </button>
+            </div>
+          </div>
+          <div class="ui-List__list Overlays__bpList" style="overflow:hidden" aria-label="All breakpoints" role="listbox" tabindex="0">
+            <div class="ui-List__sizer" style="height: 120px;">
+              <div class="ui-List__section" style="top: 0px; height: 24px;" role="presentation">
+                <div class="Overlays__exceptionAdapter">Line Breakpoints</div>
+              </div>
+              <div class="ui-List__row ui-List__active" style="top: 24px; height: 24px;" aria-posinset="1" aria-selected="true" aria-setsize="3" data-lead="true" role="option">
+                <div class="Overlays__bpRow">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="true" aria-label="Enable breakpoint at Orders.java:41" checked="" type="checkbox">
+                      <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                        <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                      </span>
+                    </span>
+                  </label>
+                  <span class="Overlays__bpDot" aria-hidden="true" data-look="on"></span>
+                  <span class="Overlays__bpLocation" title="/dev/acme-api/Orders.java:41">
+                    <span class="Overlays__bpName">Orders.java</span>
+                    <span class="Overlays__bpLine">:41</span>
+                  </span>
+                  <span class="Overlays__bpDir">Orders.java</span>
+                  <span class="Overlays__bpCond">if</span>
+                </div>
+              </div>
+              <div class="ui-List__row" style="top: 48px; height: 24px;" aria-posinset="2" aria-selected="false" aria-setsize="3" role="option">
+                <div class="Overlays__bpRow">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="true" aria-label="Enable breakpoint at Receipt.java:5" checked="" type="checkbox">
+                      <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                        <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                      </span>
+                    </span>
+                  </label>
+                  <span class="Overlays__bpDot" aria-hidden="true" data-look="on"></span>
+                  <span class="Overlays__bpLocation" title="/dev/acme-api/Receipt.java:5">
+                    <span class="Overlays__bpName">Receipt.java</span>
+                    <span class="Overlays__bpLine">:5</span>
+                  </span>
+                  <span class="Overlays__bpDir">Receipt.java</span>
+                </div>
+              </div>
+              <div class="ui-List__section" style="top: 72px; height: 24px;" role="presentation">
+                <div class="Overlays__exceptionAdapter">Java Exception Breakpoints</div>
+              </div>
+              <div class="ui-List__row" style="top: 96px; height: 24px;" aria-posinset="3" aria-selected="false" aria-setsize="3" role="option">
+                <div class="Overlays__bpRow">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="false" aria-label="Enable Any exception" type="checkbox">
+                      <span class="Checkbox__box" aria-hidden="true"></span>
+                    </span>
+                  </label>
+                  <svg class="icons__icon" data-icon="breakpoint-exception@14" aria-hidden="true" height="14" width="14"></svg>
+                  <span class="Overlays__bpName">Any exception</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="Overlays__bpAuxiliary" style="overflow:hidden">
+            <section class="Overlays__exceptions" aria-label="Exception breakpoints">
+              <div class="Overlays__exceptionsTitle">Exception Breakpoints</div>
+              <div class="Overlays__exceptionGroup" aria-label="codelldb exception filters" role="group">
+                <div class="Overlays__exceptionAdapter">codelldb</div>
+                <span class="Overlays__exceptionRow">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
+                      <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                        <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                      </span>
+                    </span>
+                    <span class="Checkbox__label">Rust: on panic</span>
+                  </label>
+                </span>
+                <span class="Overlays__exceptionRow">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="false" type="checkbox">
+                      <span class="Checkbox__box" aria-hidden="true"></span>
+                    </span>
+                    <span class="Checkbox__label">C++: on throw</span>
+                  </label>
+                </span>
+                <span class="Overlays__exceptionRow">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="false" type="checkbox">
+                      <span class="Checkbox__box" aria-hidden="true"></span>
+                    </span>
+                    <span class="Checkbox__label">C++: on catch</span>
+                  </label>
+                </span>
+              </div>
+              <div class="Overlays__exceptionGroup" aria-label="debugpy exception filters" role="group">
+                <div class="Overlays__exceptionAdapter">debugpy</div>
+                <span class="Overlays__exceptionRow">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="false" type="checkbox">
+                      <span class="Checkbox__box" aria-hidden="true"></span>
+                    </span>
+                    <span class="Checkbox__label">Raised Exceptions</span>
+                  </label>
+                </span>
+                <span class="Overlays__exceptionRow">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
+                      <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                        <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                      </span>
+                    </span>
+                    <span class="Checkbox__label">Uncaught Exceptions</span>
+                  </label>
+                </span>
+                <span class="Overlays__exceptionRow">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="false" type="checkbox">
+                      <span class="Checkbox__box" aria-hidden="true"></span>
+                    </span>
+                    <span class="Checkbox__label">User Uncaught Exceptions</span>
+                  </label>
+                </span>
+              </div>
+              <div class="Overlays__exceptionGroup" aria-label="js-debug exception filters" role="group">
+                <div class="Overlays__exceptionAdapter">js-debug</div>
+                <span class="Overlays__exceptionRow">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="false" type="checkbox">
+                      <span class="Checkbox__box" aria-hidden="true"></span>
+                    </span>
+                    <span class="Checkbox__label">Caught Exceptions</span>
+                  </label>
+                </span>
+                <div class="Overlays__exceptionHint">
+                  Also stops at errors a framework catches, such as one thrown in an event handler. Library code is skipped while "Do not step into library scripts" is on.
+                </div>
+                <span class="Overlays__exceptionRow">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="false" type="checkbox">
+                      <span class="Checkbox__box" aria-hidden="true"></span>
+                    </span>
+                    <span class="Checkbox__label">Uncaught Exceptions</span>
+                  </label>
+                </span>
+              </div>
+              <div style="flex:none;height:304px;list-style:none"></div>
+            </section>
+            <div style="flex:none;height:489px;list-style:none"></div>
+          </div>
+        </div>
+      </div>
+      <div class="Splitter__handle" style="flex: 0 0 auto; touch-action: none;" aria-orientation="vertical" aria-valuemax="62.483" aria-valuemin="28.534" aria-valuenow="35" data-separator="inactive" role="separator" tabindex="0">
+      </div>
+      <div style="min-height: 0px; max-height: 100%; height: auto; min-width: 0px; max-width: 100%; width: auto; border: 0px; padding: 0px; margin: 0px; display: flex; flex: 65 1 0px; overflow: visible;" data-panel="true">
+        <div class="Splitter__panel" style="max-height: 100%; max-width: 100%; flex-grow: 1; overflow: auto; touch-action: pan-y;overflow:hidden">
+          <div class="Overlays__bpDetail" style="overflow:hidden">
+            <div class="Overlays__detail">
+              <div class="Overlays__bpTitle">
+                <span class="Overlays__bpLocation" title="/dev/acme-api/Orders.java:41">
+                  <span class="Overlays__bpName">Orders.java</span>
+                  <span class="Overlays__bpLine">:41</span>
+                </span>
+                <button class="Button__button Button__ghost Button__small" type="button">Go to Source</button>
+                <button class="Button__button Button__ghost Button__small" type="button">Remove</button>
+              </div>
+              <label class="Checkbox__row">
+                <span class="Checkbox__boxWrap">
+                  <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
+                  <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                  </span>
+                </span>
+                <span class="Checkbox__label">Enabled</span>
+              </label>
+              <div class="Overlays__suspendRow">
+                <label class="Checkbox__row">
+                  <span class="Checkbox__boxWrap">
+                    <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
+                    <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                      <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                    </span>
+                  </span>
+                  <span class="Checkbox__label">Suspend</span>
+                </label>
+              </div>
+              <label class="Overlays__field">
+                <span class="Overlays__label">Condition</span>
+                <input class="Input__input Input__framed Input__mono" aria-label="Condition" placeholder="e.g. order.total > 100" value="amount > 100">
+              </label>
+              <label class="Overlays__field">
+                <span class="Overlays__label">Hit count</span>
+                <input class="Input__input Input__framed Input__mono" aria-label="Hit count condition" placeholder="e.g. 5 or >= 3">
+              </label>
+              <fieldset class="Overlays__bpActions">
+                <legend>Actions</legend>
+                <label class="Checkbox__row">
+                  <span class="Checkbox__boxWrap">
+                    <input class="Checkbox__native" aria-checked="false" type="checkbox">
+                    <span class="Checkbox__box" aria-hidden="true"></span>
+                  </span>
+                  <span class="Checkbox__label">"Breakpoint hit" message</span>
+                </label>
+                <label class="Checkbox__row">
+                  <span class="Checkbox__boxWrap">
+                    <input class="Checkbox__native" aria-checked="false" type="checkbox">
+                    <span class="Checkbox__box" aria-hidden="true"></span>
+                  </span>
+                  <span class="Checkbox__label">Evaluate and log</span>
+                </label>
+                <label class="Checkbox__row">
+                  <span class="Checkbox__boxWrap">
+                    <input class="Checkbox__native" aria-checked="false" type="checkbox">
+                    <span class="Checkbox__box" aria-hidden="true"></span>
+                  </span>
+                  <span class="Checkbox__label">Remove once hit</span>
+                </label>
+              </fieldset>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="ui-Dialog__footer" data-dialog-footer="">
+    <div class="ui-Dialog__buttons">
+      <button class="Button__button Button__primary" data-dialog-default="" type="button">Done</button>
+    </div>
+  </div>
+  <div class="ui-Dialog__resizeEdge ui-Dialog__resizeN" aria-hidden="true"></div>
+  <div class="ui-Dialog__resizeEdge ui-Dialog__resizeS" aria-hidden="true"></div>
+  <div class="ui-Dialog__resizeEdge ui-Dialog__resizeW" aria-hidden="true"></div>
+  <div class="ui-Dialog__resizeEdge ui-Dialog__resizeE" aria-hidden="true"></div>
+  <div class="ui-Dialog__resizeEdge ui-Dialog__resizeNW" aria-hidden="true"></div>
+  <div class="ui-Dialog__resizeEdge ui-Dialog__resizeNE" aria-hidden="true"></div>
+  <div class="ui-Dialog__resizeEdge ui-Dialog__resizeSW" aria-hidden="true"></div>
+  <div class="ui-Dialog__resizeGrip" aria-label="Resize" aria-orientation="vertical" role="separator"></div>
+</div>

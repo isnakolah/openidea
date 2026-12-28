@@ -1,0 +1,276 @@
+/* src/workbench/StatusBar.module.css */
+.StatusBar__bar {
+  height: var(--h-statusbar);
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 0 10px var(--island-edge);
+  font-family: var(--font-ui);
+  font-size: var(--fs-chrome);
+  color: var(--fg-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  position: relative;
+}
+.StatusBar__item {
+  font-family: var(--font-ui);
+}
+.StatusBar__item button {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+.StatusBar__item {
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0 2px;
+}
+.StatusBar__shrink {
+  flex: 0 1 auto;
+  overflow: hidden;
+}
+.StatusBar__shrink[data-status-item="editor.breadcrumbs"]:not(:empty) {
+  flex-shrink: 1000;
+  min-width: min(152px, 28vw);
+}
+.StatusBar__shrink[data-status-item="factory.crumbs"]:not(:empty) {
+  flex-shrink: 1000;
+  min-width: min(104px, 20vw);
+}
+.StatusBar__shrink[data-status-item="workbench.news"] {
+  margin-inline-start: calc(-1 * var(--space-1-5));
+}
+.StatusBar__shrink[data-status-item="workbench.news"]:not(.StatusBar__away) ~ .StatusBar__shrink {
+  flex-shrink: 1000;
+}
+.StatusBar__item.StatusBar__away {
+  display: none;
+}
+.StatusBar__shrink > * {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.StatusBar__item:empty {
+  display: none;
+}
+.StatusBar__spacer {
+  flex: 1;
+  min-width: 8px;
+}
+.StatusBar__slot {
+  display: contents;
+}
+.StatusBar__overflowed {
+  position: absolute;
+  inset: 0 10px var(--island-edge) auto;
+  display: flex;
+  align-items: center;
+  visibility: hidden;
+}
+.StatusBar__more {
+  flex: none;
+}
+.StatusBar__moreList {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-1) 0;
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+.StatusBar__moreRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-2) 0 var(--space-3);
+  min-height: var(--h-statusbar);
+}
+.StatusBar__moreLabel {
+  flex: 1;
+  color: var(--fg-subtle);
+}
+.StatusBar__task {
+  max-width: 320px;
+}
+.StatusBar__taskTitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--font-ui);
+}
+.StatusBar__taskBar {
+  width: 40px;
+  flex: none;
+}
+.StatusBar__taskMore {
+  color: var(--fg-faint);
+}
+.StatusBar__taskPopup[data-popup] {
+  display: flex;
+  flex-direction: column;
+  width: min(440px, calc(100vw - 24px));
+  overflow: hidden;
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+}
+.StatusBar__taskListHeader {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
+  border-block-end: 1px solid var(--border-popup);
+}
+.StatusBar__taskListHeader h2 {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 600;
+  color: var(--fg-strong);
+}
+.StatusBar__taskList {
+  min-height: 0;
+  margin: 0;
+  padding: var(--space-1) 0;
+  list-style: none;
+  overflow: auto;
+}
+.StatusBar__taskRow {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-4);
+}
+.StatusBar__taskRow + .StatusBar__taskRow {
+  border-block-start: 1px solid var(--border-popup);
+}
+.StatusBar__taskRowProgress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4.5ch 24px;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--h-row);
+  font-size: var(--fs-small);
+}
+.StatusBar__taskRowAction {
+  grid-column: 3;
+  justify-self: end;
+}
+.StatusBar__taskRowTitle {
+  color: var(--fg-strong);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.StatusBar__taskCancelOff {
+  display: inline-flex;
+}
+.StatusBar__taskCancelOff > button {
+  pointer-events: none;
+}
+.StatusBar__taskPct {
+  color: var(--fg-subtle);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+.StatusBar__taskMessage {
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.StatusBar__workSection {
+  flex: none;
+  padding: var(--space-1) 0;
+  border-block-start: 1px solid var(--border-popup);
+}
+.StatusBar__workHeader {
+  margin: 0;
+  padding: var(--space-1) var(--space-4);
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+.StatusBar__workList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.StatusBar__workRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--h-row);
+  margin: 0 var(--space-1-5);
+  padding: 0 var(--space-1) 0 10px;
+  border-radius: var(--radius-selection);
+}
+.StatusBar__workRow:hover, .StatusBar__workRow[data-shown~="hover"], .StatusBar__workRow:focus-within, .StatusBar__workRow[data-shown~="focus-within"] {
+  background: var(--bg-tree-selected);
+}
+.StatusBar__workIcon {
+  flex: none;
+  color: var(--fg-subtle);
+}
+.StatusBar__workBadge {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.StatusBar__workName {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-strong);
+}
+.StatusBar__workState {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+}
+.StatusBar__workActions {
+  flex: none;
+  display: flex;
+  gap: var(--space-0-5);
+}
+.StatusBar__workFooter {
+  padding: var(--space-1) var(--space-1-5) 0;
+}
+.StatusBar__workAction {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--h-row);
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-selection);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: start;
+}
+.StatusBar__workAction:hover, .StatusBar__workAction[data-shown~="hover"], .StatusBar__workAction:focus-visible, .StatusBar__workAction[data-shown~="focus-visible"] {
+  background: var(--bg-tree-selected);
+  outline: none;
+}
+.StatusBar__taskEmpty {
+  display: grid;
+  place-items: center;
+  min-height: 84px;
+  padding: var(--space-4);
+  color: var(--fg-muted);
+}
+.StatusBar__info {
+  color: var(--fg-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

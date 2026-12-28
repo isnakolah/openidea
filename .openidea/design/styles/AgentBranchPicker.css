@@ -1,0 +1,30 @@
+/* src/features/agents/AgentBranchPicker.module.css */
+.AgentBranchPicker__picker {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+.AgentBranchPicker__trigger {
+  min-width: 0;
+  max-width: 100%;
+  color: inherit;
+  font-size: inherit;
+}
+.AgentBranchPicker__branchTrigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 100%;
+}
+.AgentBranchPicker__branchPrefix {
+  flex: none;
+  color: var(--fg-faint);
+}
+.AgentBranchPicker__branchName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

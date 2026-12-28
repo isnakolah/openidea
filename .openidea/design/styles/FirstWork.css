@@ -1,0 +1,152 @@
+/* src/features/factory/task/firstWork/FirstWork.module.css */
+.FirstWork__ask {
+  container: first-work / inline-size;
+  margin-top: 10px;
+  border: 1px solid var(--border-feedback-warning);
+  border-radius: var(--radius-popup);
+}
+.FirstWork__ask:focus, .FirstWork__ask[data-shown~="focus"] {
+  outline: none;
+}
+.FirstWork__ask:focus-visible, .FirstWork__ask[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.FirstWork__ask > header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: 0 10px;
+}
+.FirstWork__ask > header > svg {
+  --icon-color: var(--warning);
+  flex: none;
+}
+.FirstWork__ask h2 {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.FirstWork__ask > header > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.FirstWork__ask > dl {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding: 6px 10px 10px;
+  border-top: 1px solid var(--border-content);
+}
+.FirstWork__ask dt {
+  overflow: hidden;
+  color: var(--fg-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.FirstWork__ask dd {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 24px;
+  margin: 0;
+}
+.FirstWork__input {
+  --h-field: 24px;
+  flex: 0 1 300px;
+  min-width: 180px;
+  box-sizing: border-box;
+  font-size: var(--fs-small);
+}
+.FirstWork__path {
+  flex: 0 1 auto;
+  min-width: 80px;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.FirstWork__lands {
+  flex: none;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.FirstWork__lands code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.FirstWork__note {
+  display: flex;
+  flex: 1 1 120px;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  text-wrap: pretty;
+}
+.FirstWork__note > svg {
+  flex: none;
+}
+.FirstWork__note[data-mark="ok"] > svg {
+  --icon-color: var(--success);
+}
+.FirstWork__note[data-mark="wrong"] > svg {
+  --icon-color: var(--danger);
+}
+.FirstWork__note > span, .FirstWork__quiet {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.FirstWork__quiet {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-wrap: pretty;
+}
+.FirstWork__beside {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.FirstWork__ask > footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--border-content);
+  box-sizing: border-box;
+}
+@container first-work (max-width: 520px) {
+  .FirstWork__ask dd {
+    flex-wrap: wrap;
+  }
+  .FirstWork__ask > dl {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+  .FirstWork__input, .FirstWork__note, .FirstWork__quiet {
+    flex-basis: 100%;
+  }
+  .FirstWork__ask > header > span {
+    display: none;
+  }
+}

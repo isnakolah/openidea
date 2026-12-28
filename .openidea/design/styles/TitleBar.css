@@ -1,0 +1,454 @@
+/* src/workbench/TitleBar.module.css */
+.TitleBar__bar {
+  height: var(--h-titlebar);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--toolbar-item-gap);
+  padding: var(--titlebar-pad-top) 8px 0 10px;
+  white-space: nowrap;
+  -webkit-user-select: none;
+  user-select: none;
+  color: var(--fg-strong);
+  font-size: var(--fs-chrome);
+}
+.TitleBar__overlay {
+  padding-left: max(83px, calc(83px / var(--titlebar-zoom, 1)));
+  padding-right: calc(var(--stripe-outer-padding) + (var(--stripe-icon-button) - var(--titlebar-tool-button)) / 2);
+}
+.TitleBar__minimal {
+  background: var(--bg-elev);
+  box-shadow: inset 0 -1px 0 var(--border);
+}
+:root[data-os="windows"] .TitleBar__minimal.TitleBar__frameless {
+  background-image: linear-gradient(var(--border-window), var(--border-window));
+  background-size: 100% 1px;
+  background-repeat: no-repeat;
+}
+.TitleBar__minimal.TitleBar__onFrame {
+  background: transparent;
+  box-shadow: none;
+}
+.TitleBar__minimal .TitleBar__windowTitle {
+  margin-left: var(--space-2);
+}
+.TitleBar__dialogBar {
+  background: var(--bg-dialog, var(--bg-elev));
+  box-shadow: none;
+}
+.TitleBar__overlay.TitleBar__dialogBar {
+  --h-titlebar: var(--h-dialog-titlebar);
+}
+.TitleBar__overlay.TitleBar__dialogBar .TitleBar__windowTitle {
+  margin-left: 0;
+}
+.TitleBar__compactHeader {
+  --h-titlebar: var(--h-compact-header);
+}
+.TitleBar__overlay.TitleBar__compactHeader {
+  padding-right: max(82px, calc(82px / var(--titlebar-zoom, 1)));
+}
+.TitleBar__compactTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+  font-size: var(--fs-ui);
+  color: var(--fg-secondary);
+  cursor: default;
+}
+.TitleBar__windowTitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  color: var(--fg-strong);
+  cursor: default;
+}
+.TitleBar__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.TitleBar__item:empty {
+  display: none;
+}
+.TitleBar__bar > .TitleBar__widget, .TitleBar__item:has([data-toolbar-label]) {
+  flex: none;
+}
+.TitleBar__bar [data-toolbar-label] {
+  min-inline-size: 0;
+  max-inline-size: min(var(--toolbar-label-width, 100vw), var(--toolbar-label-max, 100vw));
+}
+.TitleBar__widget {
+  font-size: var(--fs-chrome);
+}
+.TitleBar__widget:hover, .TitleBar__widget[data-shown~="hover"], .TitleBar__widget[aria-expanded="true"] {
+  background: var(--bg-toolbar-hover);
+}
+.TitleBar__widgetText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.TitleBar__checkout [data-title-item] {
+  display: flex;
+  align-items: stretch;
+}
+.TitleBar__chevron {
+  flex: none;
+  margin-inline-start: calc(var(--toolbar-dropdown-chevron-gap) - var(--toolbar-dropdown-gap));
+  color: var(--fg-muted);
+}
+.TitleBar__avatar {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-small);
+  background: linear-gradient(135deg, var(--project-color), var(--project-color-end));
+  color: var(--fg-button-primary);
+  --icon-color: currentColor;
+  font-family: var(--font-mono);
+  font-size: var(--fs-ui);
+  font-weight: 400;
+}
+.TitleBar__avatar:has(> img) {
+  background: none;
+}
+.TitleBar__avatarRemote {
+  position: relative;
+  overflow: visible;
+  --remote-badge-ring: var(--bg-frame);
+}
+:root[data-compact] .TitleBar__avatar {
+  width: 16px;
+  height: 16px;
+  font-size: 10px;
+}
+:root[data-compact] .TitleBar__avatar .TitleBar__remoteCorner {
+  right: -2px;
+  bottom: -2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  border-width: 1px;
+}
+:root[data-compact] .TitleBar__avatar .TitleBar__remoteCorner svg {
+  width: 7px;
+  height: 7px;
+}
+.TitleBar__drag {
+  flex: 1;
+  align-self: stretch;
+  min-width: 24px;
+}
+.TitleBar__centerGroup {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.TitleBar__tools {
+  display: flex;
+  align-items: center;
+  gap: var(--toolbar-item-gap);
+}
+.TitleBar__tool {
+  width: var(--titlebar-tool-button);
+  height: var(--titlebar-tool-button);
+  border-radius: var(--radius-toolbar-button);
+  color: var(--fg-secondary);
+}
+.TitleBar__frameless {
+  padding-right: 0;
+  padding-left: var(--stripe-outer-padding);
+}
+.TitleBar__frameless.TitleBar__captionsAtLeft {
+  padding-left: 0;
+}
+.TitleBar__frameless.TitleBar__noCaptionsAtRight {
+  padding-right: 8px;
+}
+.TitleBar__mainMenuButton {
+  flex: none;
+  width: var(--stripe-icon-button);
+  height: var(--stripe-icon-button);
+  margin-right: 4px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-popup);
+  background: transparent;
+  color: var(--fg-secondary);
+}
+.TitleBar__mainMenuButton:hover, .TitleBar__mainMenuButton[data-shown~="hover"], .TitleBar__mainMenuButton[aria-expanded="true"] {
+  background: var(--bg-toolbar-hover);
+}
+.TitleBar__mainMenuButton:focus-visible, .TitleBar__mainMenuButton[data-shown~="focus-visible"], .TitleBar__menuTitle:focus-visible, .TitleBar__menuTitle[data-shown~="focus-visible"], .TitleBar__caption:focus-visible, .TitleBar__caption[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.TitleBar__mainMenuSlot {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: calc(var(--stripe-icon-button) + var(--island-gap));
+  height: var(--stripe-icon-button);
+  overflow: hidden;
+}
+.TitleBar__menuMinimum {
+  flex-shrink: 0;
+}
+.TitleBar__mainMenuSlot ~ .TitleBar__tools {
+  flex-shrink: 0;
+}
+.TitleBar__menuMeasure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max-content;
+  visibility: hidden;
+  pointer-events: none;
+}
+.TitleBar__menuPresentation {
+  height: 100%;
+  display: flex;
+  align-items: center;
+}
+.TitleBar__menuRow {
+  --titlebar-pad-top: 0px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 8px 0 10px;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.TitleBar__menuRowCaptionsAtLeft {
+  padding-left: 0;
+}
+.TitleBar__menuRowCaptionsAtRight {
+  padding-right: 0;
+}
+.TitleBar__menuBar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+.TitleBar__menuTitle {
+  height: 28px;
+  padding: 0 7px;
+  border-radius: var(--radius-popup);
+  background: transparent;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+}
+.TitleBar__menuOverflow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--titlebar-tool-button);
+  padding: 0;
+}
+.TitleBar__menuTitle:hover, .TitleBar__menuTitle[data-shown~="hover"], .TitleBar__menuTitleOpen {
+  background: var(--bg-toolbar-hover);
+}
+.TitleBar__menuBar:not([data-mnemonics]) .TitleBar__menuTitle u {
+  text-decoration: none;
+}
+.TitleBar__captions {
+  flex: none;
+  align-self: stretch;
+  display: flex;
+  margin-top: calc(-1 * var(--titlebar-pad-top));
+  margin-left: 8px;
+}
+.TitleBar__captionsLeft {
+  margin-left: 0;
+  margin-right: 8px;
+}
+.TitleBar__caption {
+  width: 46px;
+  height: 100%;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0;
+  background: transparent;
+  color: var(--fg-strong);
+}
+.TitleBar__caption:hover, .TitleBar__caption[data-shown~="hover"] {
+  background: var(--bg-toolbar-hover);
+}
+.TitleBar__captionClose:hover, .TitleBar__captionClose[data-shown~="hover"] {
+  background: var(--caption-close-hover);
+  color: var(--fg-caption-close-hover);
+}
+.TitleBar__captionClose:active, .TitleBar__captionClose[data-shown~="active"] {
+  background: var(--caption-close-pressed);
+  color: var(--fg-caption-close-hover);
+}
+@media (max-width: 560px) {
+  .TitleBar__bar {
+    gap: var(--space-0-5);
+  }
+  .TitleBar__widget {
+    padding: 0 4px;
+  }
+  .TitleBar__item button:has(> [data-toolbar-label]) {
+    margin-inline: 0;
+    padding-inline: var(--space-1);
+  }
+  .TitleBar__tools {
+    margin-left: 2px;
+  }
+  .TitleBar__drag {
+    min-width: 0;
+  }
+  .TitleBar__mainMenuButton {
+    margin-right: 0;
+  }
+  .TitleBar__captions {
+    margin-left: 0;
+  }
+  .TitleBar__captionsLeft {
+    margin-right: 0;
+  }
+  .TitleBar__caption {
+    width: 28px;
+  }
+}
+@media (max-width: 480px) {
+  .TitleBar__bar [data-toolbar-icon-dropdown] {
+    gap: var(--space-0-5);
+    min-inline-size: var(--h-control-small);
+    padding-inline: var(--space-0-5);
+  }
+  .TitleBar__bar [data-toolbar-icon-dropdown] > svg:last-child {
+    display: none;
+  }
+}
+.TitleBar__factory {
+  --toolbar-item-gap: var(--space-1-5);
+}
+.TitleBar__buildAndRun {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--toolbar-item-gap);
+}
+.TitleBar__factory > .TitleBar__item, .TitleBar__factory > .TitleBar__tools, .TitleBar__buildAndRun > .TitleBar__item, .TitleBar__factory .TitleBar__checkout > .TitleBar__widget, .TitleBar__factory .TitleBar__checkout > .TitleBar__item {
+  flex: none;
+}
+.TitleBar__factory > .TitleBar__checkout {
+  flex: 0 1 auto;
+}
+.TitleBar__factory .TitleBar__checkout > [data-title-item="vcs.branch"] {
+  flex: 0 1 auto;
+  min-width: 64px;
+}
+.TitleBar__factory .TitleBar__checkout > [data-place-repository] {
+  margin-inline-start: calc(-1 * var(--space-1));
+}
+.TitleBar__factory [data-branches-widget] [data-toolbar-label] {
+  --toolbar-label-max: 40px;
+  max-inline-size: none;
+}
+@media (max-width: 860px) {
+  .TitleBar__factory [data-run-others], .TitleBar__factory [data-run-slot], .TitleBar__buildAndRun > .TitleBar__item:not(:has(> :not([data-run-others]))) {
+    display: none;
+  }
+  .TitleBar__factory [data-branches-widget] {
+    max-width: 96px;
+  }
+  .TitleBar__factory [data-place-repository] {
+    --toolbar-label-max: 84px;
+  }
+  .TitleBar__factory [data-run-control] {
+    inline-size: auto;
+  }
+  .TitleBar__factory [data-run-control] [data-toolbar-label] {
+    --toolbar-label-max: 84px;
+  }
+}
+@media (max-width: 560px) {
+  .TitleBar__factory {
+    --toolbar-item-gap: var(--space-0-5);
+  }
+}
+.TitleBar__bar[data-toolbar-fit~="2"] :is([data-run-others], [data-run-slot], [data-run-no-slot]), .TitleBar__bar[data-toolbar-fit~="2"] .TitleBar__buildAndRun > .TitleBar__item:not(:has(> :not([data-run-others]))) {
+  display: none;
+}
+.TitleBar__bar[data-toolbar-fit~="3"] {
+  --toolbar-item-gap: var(--space-0-5);
+}
+.TitleBar__bar[data-toolbar-fit~="3"] .TitleBar__drag {
+  min-width: 0;
+}
+.TitleBar__bar[data-toolbar-fit~="3"] .TitleBar__checkout {
+  gap: 0;
+}
+.TitleBar__bar[data-toolbar-fit~="3"] .TitleBar__checkout > [data-title-item="vcs.branch"] {
+  min-width: 0;
+}
+.TitleBar__bar[data-toolbar-fit~="3"] [data-toolbar-icon-dropdown] {
+  gap: var(--space-1);
+  width: auto;
+  min-inline-size: var(--h-control-small);
+  margin-inline: 0;
+  padding-inline: var(--space-1);
+}
+.TitleBar__bar[data-toolbar-fit~="3"] [data-toolbar-icon-dropdown] > svg:last-child, .TitleBar__bar[data-toolbar-fit~="3"] [data-place-repository] > svg:first-child {
+  display: none;
+}
+.TitleBar__bar[data-toolbar-fit~="3"] [data-place-repository] {
+  gap: var(--space-1);
+  margin-inline-start: 0;
+}
+.TitleBar__bar[data-toolbar-fit~="4"] [data-toolbar-label] {
+  --toolbar-label-max: 0px;
+  max-inline-size: 0;
+}
+.TitleBar__bar[data-toolbar-fit~="4"]:not([data-toolbar-fit~="5"]) :is([data-run-control], [data-work-place]) [data-toolbar-label] {
+  --toolbar-label-max: 84px;
+  max-inline-size: min(var(--toolbar-label-width, 100vw), var(--toolbar-label-max));
+}
+.TitleBar__bar[data-toolbar-fit~="4"] [data-toolbar-icon-dropdown] {
+  gap: var(--space-0-5);
+}
+.TitleBar__bar[data-toolbar-fit~="5"] {
+  --bar-group-button: 24px;
+  --titlebar-tool-button: 24px;
+}
+.TitleBar__bar[data-toolbar-fit~="6"] {
+  --bar-group-button: 22px;
+  --titlebar-tool-button: 22px;
+}
+.TitleBar__bar[data-toolbar-fit~="6"] [data-toolbar-icon-dropdown] {
+  min-inline-size: 20px;
+  padding-inline: var(--space-0-5);
+}
+.TitleBar__bar[data-toolbar-fit~="7"] {
+  --toolbar-item-gap: 0px;
+  gap: 0;
+}
+.TitleBar__bar[data-toolbar-fit~="7"] .TitleBar__tools {
+  margin-left: 0;
+}
+.TitleBar__bar[data-toolbar-fit~="7"] .TitleBar__avatar {
+  width: 16px;
+  height: 16px;
+}
+.TitleBar__bar[data-toolbar-fit~="7"] > [data-title-item="agents.newTask"] {
+  display: none;
+}

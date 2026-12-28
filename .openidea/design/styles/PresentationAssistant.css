@@ -1,0 +1,80 @@
+/* src/features/settings/presentation/PresentationAssistant.module.css */
+.PresentationAssistant__popup {
+  position: fixed;
+  z-index: var(--z-toast);
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  max-width: calc(100vw - 32px);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-popup);
+  border-radius: var(--radius-popup-large);
+  background: var(--bg-popup);
+  box-shadow: var(--shadow-popup);
+  color: var(--fg-strong);
+  pointer-events: none;
+  white-space: nowrap;
+  animation: PresentationAssistant__fade-in 120ms ease-out;
+}
+.PresentationAssistant__leaving {
+  opacity: 0;
+  transition: opacity 300ms ease-in;
+}
+.PresentationAssistant__top-left, .PresentationAssistant__top, .PresentationAssistant__top-right {
+  top: 56px;
+}
+.PresentationAssistant__bottom-left, .PresentationAssistant__bottom, .PresentationAssistant__bottom-right {
+  bottom: 48px;
+}
+.PresentationAssistant__top-left, .PresentationAssistant__bottom-left {
+  left: 24px;
+}
+.PresentationAssistant__top-right, .PresentationAssistant__bottom-right {
+  right: 24px;
+}
+.PresentationAssistant__top, .PresentationAssistant__bottom {
+  left: 50%;
+  transform: translateX(-50%);
+}
+.PresentationAssistant__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+.PresentationAssistant__shortcut {
+  color: var(--fg-secondary);
+}
+.PresentationAssistant__keymap {
+  color: var(--fg-muted);
+}
+.PresentationAssistant__small {
+  font-size: 15px;
+}
+.PresentationAssistant__medium {
+  font-size: 22px;
+}
+.PresentationAssistant__large {
+  font-size: 32px;
+}
+.PresentationAssistant__small .PresentationAssistant__shortcut, .PresentationAssistant__small .PresentationAssistant__keymap {
+  font-size: 13px;
+}
+.PresentationAssistant__medium .PresentationAssistant__shortcut, .PresentationAssistant__medium .PresentationAssistant__keymap {
+  font-size: 18px;
+}
+.PresentationAssistant__large .PresentationAssistant__shortcut, .PresentationAssistant__large .PresentationAssistant__keymap {
+  font-size: 26px;
+}
+@keyframes PresentationAssistant__fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .PresentationAssistant__popup {
+    animation: none;
+  }
+  .PresentationAssistant__leaving {
+    transition: none;
+  }
+}

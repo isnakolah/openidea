@@ -1,0 +1,44 @@
+/* src/features/check-regexp/CheckRegExpPopup.module.css */
+.CheckRegExpPopup__popup {
+  width: 420px;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  font-size: var(--fs-ui);
+}
+.CheckRegExpPopup__label {
+  color: var(--fg-secondary);
+}
+.CheckRegExpPopup__expression {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  font-family: var(--font-mono);
+}
+.CheckRegExpPopup__source {
+  flex: 1;
+}
+.CheckRegExpPopup__sample {
+  font-family: var(--font-mono);
+}
+.CheckRegExpPopup__status {
+  grid-column: 2;
+  min-height: 1lh;
+  max-height: 6lh;
+  overflow: auto;
+  color: var(--fg-secondary);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.CheckRegExpPopup__match {
+  color: var(--success);
+}
+.CheckRegExpPopup__warning {
+  color: var(--warning);
+}
+.CheckRegExpPopup__error {
+  color: var(--danger);
+}

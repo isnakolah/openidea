@@ -1,0 +1,81 @@
+/* src/ui/ToolbarGroup.module.css */
+.ToolbarGroup__group {
+  position: relative;
+  box-sizing: border-box;
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  height: calc(var(--h-toolbar-widget) - 2px);
+  border-radius: var(--radius-toolbar-group);
+  background: var(--bg-bar-group);
+  font-size: var(--fs-chrome);
+}
+.ToolbarGroup__group button {
+  height: 100%;
+  border-radius: var(--radius-toolbar-group);
+}
+.ToolbarGroup__group :is(button, [role="button"]):focus-visible, .ToolbarGroup__group :is(button, [role="button"])[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring-bar);
+  outline-offset: -2px;
+}
+.ToolbarGroup__group button:not(:disabled):is(:hover, [aria-expanded="true"]), .ToolbarGroup__group button:not(:disabled):is([data-shown~="hover"], [aria-expanded="true"]) {
+  filter: brightness(var(--bar-group-lift, 1));
+}
+.ToolbarGroup__flat {
+  --toolbar-dropdown-pad-start: var(--space-2);
+  --toolbar-dropdown-chevron-gap: var(--toolbar-dropdown-gap);
+  gap: var(--space-1-5);
+  border-radius: 0;
+  background: none;
+}
+.ToolbarGroup__flat button {
+  border-radius: var(--radius-toolbar-dropdown);
+}
+.ToolbarGroup__name {
+  --toolbar-label-max: var(--toolbar-name-width);
+  inline-size: var(--toolbar-name-width);
+  overflow: hidden;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.ToolbarGroup__divider {
+  flex: none;
+  align-self: center;
+  width: 1px;
+  height: 14px;
+  background: var(--bar-group-divider);
+  transition: opacity var(--dur-fast) var(--ease);
+}
+.ToolbarGroup__divider:has(+ :is(button, *:has(> button)):is(:hover, :has(> button:hover), [aria-expanded="true"])), .ToolbarGroup__divider:has(+ :is(button, *:has(> button)):is([data-shown~="hover"], :has(> button[data-shown~="hover"]), [aria-expanded="true"])), :is(button:hover, button[aria-expanded="true"], *:has(> button:hover)) + .ToolbarGroup__divider, :is(button[data-shown~="hover"], button[aria-expanded="true"], *:has(> button[data-shown~="hover"])) + .ToolbarGroup__divider {
+  opacity: 0;
+}
+:root[data-compact] .ToolbarGroup__chevron {
+  display: none;
+}
+@media (max-width: 480px) {
+  .ToolbarGroup__group button {
+    width: var(--h-control-small);
+  }
+  .ToolbarGroup__flat {
+    gap: var(--space-0-5);
+  }
+  .ToolbarGroup__divider {
+    display: none;
+  }
+}
+[data-toolbar-fit~="5"] .ToolbarGroup__divider {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ToolbarGroup__divider {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .ToolbarGroup__group:not(.ToolbarGroup__flat) {
+    border: 1px solid ButtonText;
+  }
+}

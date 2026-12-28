@@ -1,0 +1,106 @@
+/* src/ui/Splitter.module.css */
+.Splitter__group {
+  min-width: 0;
+  min-height: 0;
+}
+.Splitter__panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  align-self: stretch;
+}
+.Splitter__handle {
+  position: relative;
+  flex: none;
+  background: var(--border);
+  outline: none;
+  transition: background var(--dur) var(--ease);
+}
+.Splitter__handle[aria-orientation="vertical"] {
+  width: 1px;
+  cursor: col-resize;
+}
+.Splitter__handle[aria-orientation="horizontal"] {
+  height: 1px;
+  cursor: row-resize;
+}
+.Splitter__handle::after {
+  content: "";
+  position: absolute;
+  z-index: var(--z-panel);
+}
+.Splitter__handle[aria-orientation="vertical"]::after {
+  inset: 0 -3px;
+}
+.Splitter__handle[aria-orientation="horizontal"]::after {
+  inset: -3px 0;
+}
+.Splitter__handle[data-separator="hover"], .Splitter__handle:focus-visible, .Splitter__handle[data-shown~="focus-visible"] {
+  background: var(--border-strong);
+}
+.Splitter__handle[data-separator="active"] {
+  background: var(--border-strong);
+}
+.Splitter__handle[data-separator="disabled"] {
+  cursor: default;
+}
+.Splitter__invisible, .Splitter__invisible[data-separator] {
+  background: none;
+}
+.Splitter__invisible[aria-orientation="vertical"] {
+  width: 0;
+}
+.Splitter__invisible[aria-orientation="horizontal"] {
+  height: 0;
+}
+.Splitter__invisible:focus-visible::after, .Splitter__invisible[data-shown~="focus-visible"]::after {
+  background: color-mix(in srgb, var(--focus-ring) 55%, transparent);
+}
+.Splitter__handle[data-separator="disabled"]::after {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .Splitter__handle {
+    transition: none;
+  }
+}
+.Splitter__phoneSplit {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.Splitter__phoneTabs {
+  flex: none;
+  display: flex;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+}
+.Splitter__phoneTab {
+  flex: none;
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-row);
+  background: none;
+  color: var(--fg-muted);
+  font: inherit;
+}
+.Splitter__phoneTab[aria-selected="true"] {
+  background: var(--bg-selected);
+  color: var(--fg-strong);
+}
+.Splitter__phonePanel {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.Splitter__phonePanel[hidden] {
+  display: none;
+}

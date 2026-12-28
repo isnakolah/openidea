@@ -1,0 +1,33 @@
+<div class="ui-Dialog__dialog ui-Dialog__window" style="width: 640px;position:relative;inset:auto;max-width:none;max-height:none;box-sizing:border-box;width:640px;height:188px" aria-label="Pull to main" aria-modal="true" data-platform="mac" role="dialog" tabindex="-1">
+  <div class="ui-Dialog__titleBar ui-Dialog__macTitleBar"><span class="ui-Dialog__title">Pull to main</span></div>
+  <div class="ui-Dialog__body" style="overflow:hidden" data-dialog-body="">
+    <div class="GitCommandDialog__form">
+      <div class="GitCommandDialog__source">
+        <div class="GitCommandDialog__command">
+          <code class="GitCommandDialog__verb">git pull</code>
+          <button class="Select__trigger Select__framed GitCommandDialog__remote" aria-expanded="false" aria-haspopup="listbox" aria-label="Remote" data-shown="focus focus-visible" type="button">
+            <span class="Select__value">origin</span>
+            <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+          </button>
+          <button class="Select__trigger Select__framed GitCommandDialog__branch" aria-expanded="false" aria-haspopup="listbox" aria-label="Remote branch" type="button">
+            <span class="Select__value"><span title="main">main</span></span>
+            <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+          </button>
+          <button class="Button__iconButton Button__is-normal" aria-label="Fetch remote branches" title="" type="button">
+            <svg class="icons__icon icons__mono" data-icon="refresh" aria-hidden="true" height="16" width="16"></svg>
+          </button>
+        </div>
+      </div>
+      <div class="common__hint">Uncommitted changes are stashed before the pull and restored afterwards.</div>
+    </div>
+  </div>
+  <div class="ui-Dialog__footer" data-dialog-footer="">
+    <div class="ui-Dialog__footerStart">
+      <button class="Button__button Button__ghost" aria-expanded="false" aria-haspopup="menu" type="button">Modify options<svg class="icons__icon" data-icon="chevron-down" aria-hidden="true" height="12" width="12"></svg></button>
+    </div>
+    <div class="ui-Dialog__buttons">
+      <button class="Button__button Button__secondary" type="button">Cancel</button>
+      <button class="Button__button Button__primary" data-dialog-default="" type="button">Pull</button>
+    </div>
+  </div>
+</div>

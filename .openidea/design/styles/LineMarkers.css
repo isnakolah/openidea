@@ -1,0 +1,32 @@
+/* src/editor/navigation/LineMarkers.module.css */
+.LineMarkers__marker {
+  width: var(--openidea-gutter-icon-size, 14px);
+  height: var(--openidea-gutter-icon-size, 14px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-small);
+  cursor: pointer;
+}
+.LineMarkers__passiveMarker {
+  width: var(--openidea-gutter-icon-size, 14px);
+  height: var(--openidea-gutter-icon-size, 14px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.LineMarkers__stubMarker {
+  width: var(--openidea-gutter-icon-size, 14px);
+  height: var(--openidea-gutter-icon-size, 14px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: transparent;
+  cursor: pointer;
+}
+.LineMarkers__stubMarker:hover, .LineMarkers__stubMarker[data-shown~="hover"], .LineMarkers__stubMarker:focus-visible, .LineMarkers__stubMarker[data-shown~="focus-visible"] {
+  background: var(--bg-hover);
+}

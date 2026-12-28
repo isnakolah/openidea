@@ -1,0 +1,154 @@
+/* src/features/search/structure/StructureView.module.css */
+.StructureView__root {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.StructureView__tree {
+  flex: 1;
+  min-height: 0;
+}
+.StructureView__loading {
+  padding: 10px 12px;
+  color: var(--fg-subtle);
+}
+.StructureView__node {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  flex: 1;
+}
+.StructureView__badge {
+  flex: none;
+}
+.StructureView__widgetBadge {
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: url(book:pictures/f29be1b62c794683e8c40f448801beeb.png) center / 16px no-repeat;
+  color: var(--flutter-widget-fg);
+  font-size: 10px;
+  line-height: 1;
+}
+.StructureView__privateWidget {
+  background-image: url(book:pictures/1037f189f792ceadbc4af12e4d5c4e58.png);
+}
+.StructureView__widgetBuild {
+  font-weight: 600;
+}
+.StructureView__name {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.StructureView__detail {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-subtle);
+}
+.StructureView__ancestor .StructureView__name {
+  color: var(--fg-subtle);
+}
+.StructureView__customPopupTree {
+  height: 400px;
+  display: flex;
+  flex-direction: column;
+}
+.StructureView__structurePopup > [data-dialog-body] {
+  display: flex;
+  flex-direction: column;
+}
+.StructureView__popupTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.StructureView__popupName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.StructureView__popupHint {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--fg-faint);
+  font-family: var(--font-keys);
+  font-size: var(--fs-small);
+  font-weight: 400;
+}
+.StructureView__filterRow {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: var(--h-row);
+  padding: 0 var(--space-3);
+  border-bottom: 1px solid var(--border-popup);
+}
+.StructureView__filter {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  background: none;
+  border: 0;
+  outline: none;
+  color: var(--fg-strong);
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+  caret-color: var(--accent);
+}
+.StructureView__filter::placeholder {
+  color: var(--fg-faint);
+}
+.StructureView__filterStatus {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.StructureView__popupList {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding-block: var(--space-1);
+}
+.StructureView__popupList > * {
+  flex: 1;
+}
+.StructureView__popupToolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+  border-block: 1px solid var(--border-popup);
+  background: var(--bg-popup-inline);
+  font-size: var(--fs-small);
+}
+.StructureView__popupOptions {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  min-width: 0;
+  gap: var(--space-1) var(--space-4);
+  align-items: center;
+}
+.StructureView__popupOptions > label {
+  min-height: var(--h-row);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.StructureView__popupEmpty {
+  padding: 4px 12px;
+  color: var(--fg-faint);
+}
+.StructureView__inherited .StructureView__name {
+  color: var(--fg-muted);
+}

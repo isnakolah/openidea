@@ -1,0 +1,214 @@
+/* src/features/factory/board/dock.module.css */
+.dock__dock {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 52%;
+  margin: 0 8px 6px;
+  overflow: hidden;
+  border: 1px solid var(--border-popup);
+  border-radius: var(--radius-popup-large);
+  background: var(--bg-elev);
+  font-size: var(--fs-small);
+}
+.dock__dock > header {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 10px;
+  padding: 5px 10px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.dock__dock h4 {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin: 0;
+  color: var(--fg-strong);
+  font: inherit;
+  font-weight: 600;
+}
+.dock__other {
+  color: var(--link);
+}
+.dock__off {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg-muted);
+  font: inherit;
+}
+.dock__off:hover, .dock__off[data-shown~="hover"] {
+  color: var(--fg);
+  text-decoration: underline;
+}
+.dock__list {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.dock__list[data-more-below] {
+  -webkit-mask-image: linear-gradient(to top, transparent, var(--fg-strong) 24px);
+  mask-image: linear-gradient(to top, transparent, var(--fg-strong) 24px);
+}
+.dock__dock li {
+  border-top: 1px solid var(--border-popup);
+}
+.dock__amber {
+  --wait: var(--warning);
+}
+.dock__blue {
+  --wait: var(--info);
+}
+.dock__dock i {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--wait);
+}
+.dock__open {
+  background: color-mix(in srgb, var(--wait) 7%, var(--bg-elev));
+}
+.dock__open > [role="group"] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  padding: 8px 10px 10px;
+}
+.dock__about {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-height: 18px;
+}
+.dock__about > button {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-family: var(--font-mono);
+}
+.dock__about > button:hover, .dock__about > button[data-shown~="hover"] {
+  text-decoration: underline;
+}
+.dock__about > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dock__about > small {
+  flex: none;
+  color: var(--wait);
+  font-size: inherit;
+}
+.dock__dock h5 {
+  margin: 0;
+  color: var(--fg-strong);
+  font: inherit;
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  line-height: 18px;
+  text-wrap: pretty;
+}
+.dock__dock h5:focus-visible, .dock__dock h5[data-shown~="focus-visible"], .dock__about > button:focus-visible, .dock__about > button[data-shown~="focus-visible"], .dock__off:focus-visible, .dock__off[data-shown~="focus-visible"], .dock__shut:focus-visible, .dock__shut[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+  border-radius: var(--radius-small);
+}
+.dock__open p {
+  margin: 0;
+  color: var(--fg-secondary);
+  line-height: 17px;
+  text-wrap: pretty;
+}
+.dock__open .dock__changed {
+  color: var(--warning);
+}
+.dock__answers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin-top: 6px;
+}
+.dock__answers > button {
+  max-width: 100%;
+  height: auto;
+  min-height: var(--h-control);
+  padding-block: 3px;
+  line-height: 1.3;
+  white-space: normal;
+}
+.dock__words {
+  margin-top: 6px;
+}
+.dock__field {
+  padding: 6px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-small);
+  background: var(--bg-field);
+}
+.dock__field:focus-within, .dock__field[data-shown~="focus-within"] {
+  border-color: var(--focus-ring);
+}
+.dock__field > textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 36px;
+  max-height: 160px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--fs-ui);
+  line-height: 18px;
+  resize: none;
+}
+.dock__shut {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  width: 100%;
+  height: 28px;
+  padding: 0 8px 0 10px;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: start;
+}
+.dock__shut:hover, .dock__shut[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.dock__shut > code {
+  flex: none;
+  color: var(--link);
+  font-family: var(--font-mono);
+  font-size: inherit;
+}
+.dock__shut > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dock__shut > svg {
+  flex: none;
+  color: var(--fg-muted);
+}

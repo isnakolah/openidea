@@ -1,0 +1,115 @@
+/* src/features/factory/design/Differences.module.css */
+.Differences__differences {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.Differences__differences section {
+  min-width: 0;
+}
+.Differences__differences h3 {
+  margin: 0 0 var(--space-1-5);
+  color: var(--fg-secondary);
+  font-size: var(--fs-tiny);
+  font-weight: 600;
+  line-height: 15px;
+}
+.Differences__moved {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin: 0;
+}
+.Differences__moved svg {
+  flex: none;
+}
+.Differences__none {
+  margin: 0;
+  color: var(--fg-secondary);
+}
+.Differences__loading {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-4);
+}
+.Differences__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.Differences__list > li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+.Differences__at {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+.Differences__at > span {
+  display: inline-flex;
+  flex: none;
+  color: var(--fg-secondary);
+}
+.Differences__at > code {
+  overflow: hidden;
+  color: var(--fg-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--fs-tiny);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Differences__side {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1-5);
+  min-width: 0;
+  padding: 2px 6px;
+  border-radius: var(--radius-small);
+  background: color-mix(in srgb, var(--success) 10%, transparent);
+}
+.Differences__side[data-side="was"] {
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+.Differences__side > svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--fg-secondary);
+}
+.Differences__side > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.Differences__side .Differences__code {
+  flex: 1;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.Differences__code {
+  min-width: 0;
+  margin: 0;
+  padding: 6px 8px;
+  overflow: auto hidden;
+  border: 1px solid var(--border-content);
+  border-radius: 6px;
+  color: var(--fg-editor);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  line-height: 18px;
+  white-space: pre;
+}
+.Differences__code:focus-visible, .Differences__code[data-shown~="focus-visible"] {
+  outline: 1px solid var(--focus-ring-soft);
+}
+.Differences__code > code {
+  font: inherit;
+}

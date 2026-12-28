@@ -1,0 +1,68 @@
+/* src/features/viewers/markdown/MermaidTools.module.css */
+.MermaidTools__tools {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 1;
+  display: flex;
+  gap: var(--space-0-5);
+  opacity: 0.72;
+  transition: opacity var(--dur-fast) var(--ease);
+}
+.MermaidTools__tools:hover, .MermaidTools__tools[data-shown~="hover"], .MermaidTools__tools:focus-within, .MermaidTools__tools[data-shown~="focus-within"], [data-mermaid]:hover .MermaidTools__tools, [data-mermaid][data-shown~="hover"] .MermaidTools__tools {
+  opacity: 1;
+}
+.MermaidTools__tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-small);
+  background: var(--bg-elev);
+  color: var(--fg-secondary);
+  user-select: none;
+}
+.MermaidTools__tool:hover, .MermaidTools__tool[data-shown~="hover"] {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+.MermaidTools__tool:focus-visible, .MermaidTools__tool[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.MermaidTools__overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-dialog);
+  padding: 24px;
+  background: var(--bg-editor, var(--bg-app));
+}
+.MermaidTools__canvas {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.MermaidTools__canvas[data-zoomed="true"] {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.MermaidTools__canvas[data-dragging="true"] {
+  cursor: grabbing;
+}
+.MermaidTools__previewTools {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  gap: var(--space-1);
+}
+.MermaidTools__previewTools .MermaidTools__tool {
+  width: 28px;
+  height: 28px;
+  box-shadow: var(--shadow-popup);
+}

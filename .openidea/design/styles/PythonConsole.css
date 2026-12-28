@@ -1,0 +1,76 @@
+/* src/features/python-console/PythonConsole.module.css */
+.PythonConsole__view {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--bg-editor);
+}
+.PythonConsole__toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elev);
+}
+.PythonConsole__header {
+  margin-left: var(--space-2);
+  color: var(--fg-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.PythonConsole__main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.PythonConsole__output {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-1) var(--space-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--fg-editor);
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+.PythonConsole__input {
+  flex: none;
+  resize: none;
+  border: 0;
+  border-top: 1px solid var(--border);
+  padding: var(--space-1) var(--space-2);
+  background: var(--bg-editor);
+  color: var(--fg-editor);
+  outline: none;
+}
+.PythonConsole__variables {
+  overflow: auto;
+  border-left: 1px solid var(--border);
+}
+.PythonConsole__varList {
+  font-family: var(--font-mono);
+  font-size: var(--fs-code);
+}
+.PythonConsole__varRow {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-0-5) var(--space-2);
+  white-space: nowrap;
+}
+.PythonConsole__varName {
+  color: var(--fg-editor);
+}
+.PythonConsole__varType {
+  color: var(--fg-muted);
+}
+.PythonConsole__varValue {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg-editor);
+}

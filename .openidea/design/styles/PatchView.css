@@ -1,0 +1,62 @@
+/* src/features/factory/task/PatchView.module.css */
+.PatchView__patch {
+  overflow-x: auto;
+  color: var(--fg-strong);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  line-height: 20px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.PatchView__patch > div {
+  width: max-content;
+  min-width: 100%;
+  padding: 3px 0;
+}
+.PatchView__line {
+  display: flex;
+  min-height: 20px;
+}
+.PatchView__number {
+  flex: none;
+  width: 36px;
+  padding-right: 4px;
+  color: var(--fg-secondary);
+  text-align: right;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.PatchView__sign {
+  flex: none;
+  width: 20px;
+  text-align: center;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.PatchView__line > code {
+  font: inherit;
+  white-space: pre;
+}
+.PatchView__added {
+  background: var(--diff-inserted);
+}
+.PatchView__removed {
+  background: var(--diff-deleted);
+}
+.PatchView__asked {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.PatchView__skipped {
+  padding: 0 12px 0 56px;
+  background: var(--bg-elev);
+  color: var(--fg-secondary);
+  font-style: italic;
+}
+.PatchView__empty {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 8px 10px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}

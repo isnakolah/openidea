@@ -1,0 +1,103 @@
+/* src/features/plugins/PluginSettings.module.css */
+.PluginSettings__page, .PluginSettings__group, .PluginSettings__field, .PluginSettings__array {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.PluginSettings__field {
+  gap: var(--space-1);
+}
+.PluginSettings__fieldFocused {
+  background: color-mix(in srgb, var(--bg-selected) 35%, transparent);
+  box-shadow: 0 0 0 1px var(--focus-ring);
+  border-radius: var(--radius-control);
+  padding: var(--space-1-5);
+  margin: calc(var(--space-1-5) * -1);
+}
+.PluginSettings__group h3 {
+  margin: 0;
+  font-size: inherit;
+}
+.PluginSettings__description {
+  color: var(--fg-muted);
+  margin: 0;
+}
+.PluginSettings__scroll {
+  overflow-x: auto;
+}
+.PluginSettings__scroll table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.PluginSettings__scroll th, .PluginSettings__scroll td {
+  padding: 6px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+.PluginSettings__scroll input {
+  min-width: 100px;
+}
+.PluginSettings__buttons {
+  display: flex;
+  gap: var(--space-1-5);
+  flex-wrap: wrap;
+}
+.PluginSettings__error {
+  color: var(--danger);
+}
+.PluginSettings__multiline {
+  min-height: 100px;
+  padding: var(--space-2);
+  color: var(--fg);
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  font: inherit;
+  resize: vertical;
+}
+.PluginSettings__add {
+  align-self: flex-start;
+}
+.PluginSettings__scroll th {
+  white-space: nowrap;
+}
+.PluginSettings__scroll th:last-child, .PluginSettings__scroll td:last-child {
+  position: sticky;
+  right: 0;
+  background: var(--bg-dialog, var(--bg-elev));
+}
+.PluginSettings__scroll td:last-child .PluginSettings__buttons {
+  flex-wrap: nowrap;
+}
+.PluginSettings__scalars {
+  max-width: 560px;
+}
+.PluginSettings__exampleRow {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: var(--space-3);
+}
+.PluginSettings__example {
+  font-family: var(--openidea-editor-font, var(--font-mono));
+  font-size: var(--fs-code);
+  white-space: pre-wrap;
+}
+.PluginSettings__example[data-style="error"] {
+  color: var(--wave-error);
+}
+.PluginSettings__example[data-style="warning"] {
+  color: var(--wave-warning);
+}
+.PluginSettings__example[data-style="weak"] {
+  color: var(--fg-weak-warning);
+}
+.PluginSettings__example[data-style="typo"] {
+  color: var(--wave-typo, var(--success));
+}
+.PluginSettings__example[data-style="info"] {
+  color: var(--info);
+}
+.PluginSettings__example[data-style="muted"] {
+  color: var(--fg-muted);
+}

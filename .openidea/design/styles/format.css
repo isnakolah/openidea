@@ -1,0 +1,4 @@
+/* src/editor/lsp/format.module.css */
+.format__diagnostics {
+  white-space: pre-wrap;
+}

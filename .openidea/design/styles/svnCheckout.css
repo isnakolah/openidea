@@ -1,0 +1,112 @@
+/* src/features/vcs/svnCheckout.module.css */
+.svnCheckout__repositories {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1 1 auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  overflow: hidden;
+}
+.svnCheckout__toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+.svnCheckout__toolbarLabel {
+  color: var(--fg-secondary);
+}
+.svnCheckout__toolbarButtons {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.svnCheckout__separator {
+  width: 1px;
+  height: 16px;
+  margin: 0 var(--space-1);
+  background: var(--border);
+}
+.svnCheckout__link {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+.svnCheckout__link:hover, .svnCheckout__link[data-shown~="hover"] {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.svnCheckout__comboField {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.svnCheckout__options {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: 14px;
+}
+.svnCheckout__url {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+}
+.svnCheckout__destination {
+  display: flex;
+  align-items: flex-start;
+  align-self: start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.svnCheckout__targets {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: calc(4 * 26px + 2 * var(--space-1) + 2px);
+  overflow: auto;
+  padding: var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+}
+.svnCheckout__targets:focus-visible, .svnCheckout__targets[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring, var(--accent));
+  outline-offset: -1px;
+}
+.svnCheckout__browse {
+  flex: 0 0 auto;
+  min-width: 0;
+  padding-inline: var(--space-2);
+}
+.svnCheckout__revision {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+}
+.svnCheckout__specified {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.svnCheckout__depth {
+  justify-self: start;
+  min-width: 160px;
+}
+.svnCheckout__externals {
+  grid-column: 1 / -1;
+}
+.svnCheckout__revisions {
+  height: min(50vh, 420px);
+  overflow: auto;
+}

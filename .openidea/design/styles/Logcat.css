@@ -1,0 +1,182 @@
+/* src/features/logcat/Logcat.module.css */
+.Logcat__view {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--bg-editor);
+}
+.Logcat__toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elev);
+}
+.Logcat__device {
+  width: 220px;
+  min-width: 0;
+}
+.Logcat__level {
+  width: 130px;
+  flex: none;
+}
+.Logcat__search {
+  flex: 1;
+  min-width: 80px;
+}
+.Logcat__log {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: var(--fs-code);
+  line-height: var(--lh-code);
+  color: var(--fg-editor);
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: text;
+  position: relative;
+  container-type: inline-size;
+}
+.Logcat__canvas {
+  position: relative;
+  width: 100%;
+}
+.Logcat__row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  display: flex;
+  gap: var(--space-2);
+  padding: 0 8px;
+  box-sizing: border-box;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.Logcat__noWrap .Logcat__row {
+  width: max-content;
+  min-width: 100%;
+  white-space: pre;
+  overflow-wrap: normal;
+}
+.Logcat__noWrap .Logcat__message {
+  flex: none;
+}
+.Logcat__row:hover, .Logcat__row[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.Logcat__time {
+  flex: none;
+  width: 12ch;
+  white-space: nowrap;
+  color: var(--fg-subtle);
+}
+.Logcat__pid {
+  flex: none;
+  width: 44px;
+  text-align: right;
+  color: var(--fg-subtle);
+}
+.Logcat__tag {
+  flex: none;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-muted);
+}
+.Logcat__package {
+  flex: none;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-subtle);
+}
+.Logcat__package:empty {
+  display: none;
+}
+@container (max-width: 720px) {
+  .Logcat__package {
+    display: none;
+  }
+  .Logcat__tag {
+    max-width: 12ch;
+  }
+}
+@container (max-width: 480px) {
+  .Logcat__pid {
+    display: none;
+  }
+  .Logcat__tag {
+    max-width: 8ch;
+  }
+}
+.Logcat__message {
+  flex: 1;
+  min-width: 0;
+}
+.Logcat__link {
+  color: var(--link);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--link) 45%, transparent);
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.Logcat__link:hover, .Logcat__link[data-shown~="hover"] {
+  color: var(--link-hover);
+  text-decoration-color: currentColor;
+}
+.Logcat__levelV, .Logcat__levelD, .Logcat__levelU {
+  color: var(--fg-subtle);
+}
+.Logcat__levelI {
+  color: var(--fg-editor);
+}
+.Logcat__levelW {
+  color: var(--warning);
+}
+.Logcat__levelE, .Logcat__levelF {
+  color: var(--danger);
+}
+.Logcat__levelF .Logcat__message {
+  font-weight: 600;
+}
+.Logcat__empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fg-subtle);
+  font-family: var(--font-ui);
+  font-size: var(--fs-small);
+  pointer-events: none;
+}
+.Logcat__status {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 8px;
+  border-top: 1px solid var(--border);
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.Logcat__count {
+  margin-left: auto;
+}
+.Logcat__warn {
+  color: var(--warning);
+}
+.Logcat__error {
+  color: var(--danger);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

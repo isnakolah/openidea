@@ -1,0 +1,18 @@
+{
+  "title": "Used flow",
+  "group": "factory",
+  "place": 80,
+  "frames": [
+    {
+      "id": "flow",
+      "title": "Flow",
+      "x": 0,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

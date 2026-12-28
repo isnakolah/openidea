@@ -1,0 +1,29 @@
+{
+  "title": "Usage",
+  "group": "factory",
+  "place": 90,
+  "frames": [
+    {
+      "id": "task-usage",
+      "title": "Task usage",
+      "x": 0,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "task-usage-running",
+      "title": "Task usage running",
+      "x": 1480,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

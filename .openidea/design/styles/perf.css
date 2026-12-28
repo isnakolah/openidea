@@ -1,0 +1,452 @@
+/* src/features/perf/perf.module.css */
+.perf__indicator {
+  gap: var(--space-1-5);
+  font-variant-numeric: tabular-nums;
+}
+.perf__indicatorText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.perf__meter {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: var(--space-0-5);
+  height: 12px;
+  padding: 1px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--border-strong) 45%, transparent);
+  flex: none;
+}
+.perf__meterTrack {
+  position: relative;
+  width: 3px;
+  height: 10px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--fg-faint) 35%, transparent);
+  overflow: hidden;
+}
+.perf__meterFill {
+  position: absolute;
+  inset: auto 0 0 0;
+  border-radius: 1px;
+  background: var(--fg-muted);
+  transition: height 180ms ease-out;
+}
+.perf__meterFillWarn {
+  background: var(--warning);
+}
+.perf__meterFillDanger {
+  background: var(--danger);
+}
+.perf__levelWarn {
+  color: var(--warning);
+}
+.perf__levelDanger {
+  color: var(--danger);
+}
+.perf__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 4px;
+  height: 15px;
+  border-radius: var(--radius-small);
+  font-size: var(--fs-tiny);
+  background: color-mix(in srgb, var(--warning) 18%, transparent);
+  color: var(--warning);
+}
+.perf__badgeDanger {
+  background: color-mix(in srgb, var(--danger) 18%, transparent);
+  color: var(--danger);
+}
+.perf__panel {
+  width: 420px;
+  max-height: min(600px, calc(100vh - 64px));
+  overflow-y: auto;
+  padding: 8px 0 6px;
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+  color: var(--fg);
+}
+.perf__topHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 0 12px 8px;
+}
+.perf__panelTitle {
+  font-weight: 600;
+  color: var(--fg-strong);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.perf__uptime {
+  color: var(--fg-subtle);
+  font-size: var(--fs-tiny);
+  flex: none;
+}
+.perf__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  padding: 0 12px 8px;
+}
+.perf__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  padding: 8px 10px;
+  border-radius: var(--radius-control);
+  background: var(--bg-elev);
+  border: 1px solid var(--border-popup);
+  min-width: 0;
+}
+.perf__cardTop {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+.perf__cardTitle {
+  flex: none;
+  font-size: var(--fs-tiny);
+  color: var(--fg-subtle);
+}
+.perf__cardValue {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  color: var(--fg-strong);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.perf__cardSub {
+  font-size: var(--fs-tiny);
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.perf__sparkline {
+  width: 100%;
+  height: 26px;
+  display: block;
+  margin-top: 2px;
+}
+.perf__sparkStroke {
+  fill: none;
+  stroke: var(--info);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.perf__sparkArea {
+  fill: color-mix(in srgb, var(--info) 18%, transparent);
+}
+.perf__sparkWarn .perf__sparkStroke {
+  stroke: var(--warning);
+}
+.perf__sparkWarn .perf__sparkArea {
+  fill: color-mix(in srgb, var(--warning) 20%, transparent);
+}
+.perf__sparkDanger .perf__sparkStroke {
+  stroke: var(--danger);
+}
+.perf__sparkDanger .perf__sparkArea {
+  fill: color-mix(in srgb, var(--danger) 22%, transparent);
+}
+.perf__diskStrip {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0 12px 8px;
+  padding: 6px 10px 8px;
+  border-radius: var(--radius-control);
+  background: var(--bg-elev);
+  border: 1px solid var(--border-popup);
+}
+.perf__diskTop {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.perf__diskMeta {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+.perf__capacityTrack {
+  width: 100%;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--fg-faint) 30%, transparent);
+  overflow: hidden;
+}
+.perf__capacityFill {
+  height: 100%;
+  border-radius: 2px;
+  background: var(--info);
+}
+.perf__capacityWarn {
+  background: var(--warning);
+}
+.perf__capacityDanger {
+  background: var(--danger);
+}
+.perf__header {
+  padding: 2px 12px 6px;
+  font-size: var(--fs-small);
+  color: var(--fg-subtle);
+}
+.perf__processHeader {
+  padding-top: 6px;
+  padding-bottom: 4px;
+  font-size: var(--fs-tiny);
+  border-top: 1px solid var(--border-popup);
+}
+.perf__section + .perf__section, .perf__processList + .perf__section {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border-popup);
+}
+.perf__processList {
+  min-width: 0;
+}
+.perf__row {
+  display: flex;
+  align-items: center;
+  min-height: var(--h-list-row);
+  padding: 0 12px;
+  gap: var(--space-2);
+}
+.perf__label {
+  color: var(--fg-secondary);
+  flex: 1;
+  min-width: 0;
+}
+.perf__detail {
+  margin-left: 6px;
+  color: var(--fg-subtle);
+}
+.perf__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.perf__groupRow {
+  display: flex;
+  align-items: center;
+  min-height: var(--h-list-row);
+  padding: 0 12px;
+  gap: var(--space-2);
+}
+.perf__groupTitle {
+  flex: 1;
+  color: var(--fg-emphasis);
+}
+.perf__indented {
+  padding-left: 24px;
+}
+.perf__expandableRow {
+  padding-left: 6px;
+}
+.perf__expandableRow:hover, .perf__expandableRow[data-shown~="hover"], .perf__childRow:hover, .perf__childRow[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.perf__expandToggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  border-radius: var(--radius-small);
+}
+.perf__expandToggle:focus-visible, .perf__expandToggle[data-shown~="focus-visible"] {
+  outline: 1px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.perf__chevron {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  color: var(--fg-subtle);
+}
+.perf__procCount {
+  flex: none;
+  padding: 0 4px;
+  line-height: 15px;
+  border-radius: var(--radius-small);
+  background: var(--bg-elev);
+  border: 1px solid var(--border-popup);
+  font-family: var(--font-mono);
+  font-size: var(--fs-tiny);
+  color: var(--fg-subtle);
+  font-variant-numeric: tabular-nums;
+}
+.perf__childRow {
+  min-height: 20px;
+  padding-left: 36px;
+}
+.perf__childLabel {
+  font-size: var(--fs-small);
+  color: var(--fg-muted);
+}
+.perf__childValue {
+  color: var(--fg-secondary);
+}
+.perf__moreRow {
+  padding: 1px 12px 2px 36px;
+  font-size: var(--fs-tiny);
+  color: var(--fg-faint);
+}
+.perf__value {
+  margin-left: auto;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  color: var(--fg-emphasis);
+  white-space: nowrap;
+}
+.perf__columns {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.perf__columns .perf__groupTitle {
+  color: var(--fg-subtle);
+}
+.perf__panel .perf__row, .perf__panel .perf__groupRow {
+  padding-right: calc(4px + 20px + var(--space-2));
+}
+.perf__panel .perf__processRow, .perf__columns {
+  padding-right: 4px;
+}
+.perf__cpu, .perf__memory {
+  flex: none;
+  text-align: right;
+}
+.perf__cpu {
+  width: 46px;
+}
+.perf__memory {
+  width: 64px;
+}
+.perf__sortCol {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+}
+.perf__sortButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-0-5);
+  max-width: 100%;
+  min-width: 0;
+  padding: 1px 0;
+  margin: -1px 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: default;
+}
+.perf__sortButton:hover, .perf__sortButton[data-shown~="hover"] {
+  color: var(--fg-strong);
+}
+.perf__sortButton:focus-visible, .perf__sortButton[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.perf__sortButton svg {
+  flex: none;
+}
+.perf__sortLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.perf__sorted {
+  color: var(--fg-strong);
+  font-weight: 500;
+}
+.perf__processRow .perf__value {
+  margin-left: 0;
+}
+.perf__end {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  width: 20px;
+}
+.perf__end button {
+  opacity: 0;
+}
+.perf__processRow:hover .perf__end button, .perf__processRow[data-shown~="hover"] .perf__end button, .perf__end button:focus-visible, .perf__end button[data-shown~="focus-visible"] {
+  opacity: 1;
+}
+.perf__error {
+  padding: 2px 12px;
+  color: var(--danger);
+  font-size: var(--fs-small);
+}
+.perf__actions {
+  display: flex;
+  gap: var(--space-1-5);
+  padding: 8px 12px 2px;
+  justify-content: flex-end;
+}
+.perf__overlay {
+  position: fixed;
+  right: 12px;
+  bottom: calc(var(--h-statusbar) + 12px);
+  z-index: var(--z-panel);
+  width: 280px;
+  padding: 6px 0;
+  background: var(--bg-popup);
+  border: 1px solid var(--border-popup);
+  border-radius: var(--radius-popup);
+  box-shadow: var(--shadow-popup);
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+  color: var(--fg);
+}
+.perf__overlayHeader {
+  display: flex;
+  align-items: center;
+  padding: 0 4px 4px 12px;
+  gap: var(--space-1-5);
+}
+.perf__overlayTitle {
+  flex: 1;
+  font-size: var(--fs-small);
+  color: var(--fg-subtle);
+}
+.perf__warn {
+  color: var(--warning);
+}
+.perf__note {
+  padding: 2px 12px;
+  color: var(--fg-faint);
+  font-size: var(--fs-tiny);
+}

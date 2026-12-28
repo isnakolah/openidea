@@ -1,0 +1,131 @@
+{
+  "title": "Git dialogs",
+  "group": "dialogs",
+  "place": 10,
+  "frames": [
+    {
+      "id": "merge",
+      "title": "Merge",
+      "x": 0,
+      "y": 0,
+      "width": 640,
+      "height": 158,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "rebase",
+      "title": "Rebase",
+      "x": 720,
+      "y": 0,
+      "width": 640,
+      "height": 188,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "pull",
+      "title": "Pull",
+      "x": 1440,
+      "y": 0,
+      "width": 640,
+      "height": 188,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "reset",
+      "title": "Reset HEAD",
+      "x": 2160,
+      "y": 0,
+      "width": 520,
+      "height": 261,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "tag",
+      "title": "New Tag",
+      "x": 2760,
+      "y": 0,
+      "width": 500,
+      "height": 356,
+      "states": [
+        { "id": "usual", "title": "Usual" },
+        { "id": "taken", "title": "The name is taken", "height": 377 }
+      ]
+    },
+    {
+      "id": "stash",
+      "title": "Stash",
+      "x": 3340,
+      "y": 0,
+      "width": 440,
+      "height": 293,
+      "states": [
+        { "id": "usual", "title": "Usual" },
+        { "id": "filled", "title": "With a message" }
+      ]
+    },
+    {
+      "id": "unstash",
+      "title": "Unstash Changes",
+      "x": 3860,
+      "y": 0,
+      "width": 600,
+      "height": 349,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "rollback",
+      "title": "Rollback Changes",
+      "x": 4540,
+      "y": 0,
+      "width": 540,
+      "height": 444,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "new-worktree",
+      "title": "New Worktree",
+      "x": 5160,
+      "y": 0,
+      "width": 560,
+      "height": 385,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "new-changelist",
+      "title": "New Changelist",
+      "x": 5800,
+      "y": 0,
+      "width": 500,
+      "height": 267,
+      "states": [
+        { "id": "usual", "title": "Usual" },
+        { "id": "filled", "title": "With a name" }
+      ]
+    },
+    {
+      "id": "new-branch",
+      "title": "Create New Branch",
+      "x": 6380,
+      "y": 0,
+      "width": 520,
+      "height": 205,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

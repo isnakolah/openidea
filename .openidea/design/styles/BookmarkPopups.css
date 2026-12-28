@@ -1,0 +1,155 @@
+/* src/features/search/bookmarks/BookmarkPopups.module.css */
+.BookmarkPopups__chooser {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 14px 12px;
+  outline: none;
+}
+.BookmarkPopups__chooserTitle {
+  color: var(--fg-emphasis);
+  font-weight: 500;
+}
+.BookmarkPopups__grids {
+  display: flex;
+  gap: 14px;
+}
+.BookmarkPopups__digits, .BookmarkPopups__letters {
+  display: grid;
+  gap: var(--space-1);
+  outline: none;
+}
+.BookmarkPopups__digits {
+  grid-template-columns: repeat(3, 24px);
+  align-content: start;
+}
+.BookmarkPopups__letters {
+  grid-template-columns: repeat(7, 24px);
+}
+.BookmarkPopups__key {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-small);
+  background: var(--bg-elev);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--fs-small);
+}
+.BookmarkPopups__key:hover, .BookmarkPopups__key[data-shown~="hover"] {
+  border-color: var(--accent);
+}
+.BookmarkPopups__key:focus-visible, .BookmarkPopups__key[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring, var(--accent));
+  outline-offset: 1px;
+}
+.BookmarkPopups__keyAssigned {
+  background: var(--accent-soft);
+}
+.BookmarkPopups__keyCurrent {
+  background: color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--fg-strong);
+}
+.BookmarkPopups__description {
+  width: 100%;
+}
+.BookmarkPopups__renameForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 14px;
+}
+.BookmarkPopups__renameLabel {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.BookmarkPopups__renameError {
+  color: var(--danger);
+  font-size: var(--fs-small);
+}
+.BookmarkPopups__legend {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+}
+.BookmarkPopups__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.BookmarkPopups__legendGap {
+  width: 8px;
+}
+.BookmarkPopups__listDialog {
+  height: min(460px, 100%);
+}
+.BookmarkPopups__listBody {
+  height: 100%;
+  border-block-start: 1px solid var(--border-popup);
+}
+.BookmarkPopups__listPane > *, .BookmarkPopups__previewPane > * {
+  flex: 1;
+  min-height: 0;
+}
+.BookmarkPopups__fileRow, .BookmarkPopups__markRow {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+.BookmarkPopups__fileName {
+  color: var(--fg-strong);
+}
+.BookmarkPopups__missing, .BookmarkPopups__missing .BookmarkPopups__fileName {
+  color: var(--fg-subtle);
+}
+.BookmarkPopups__missing svg, .BookmarkPopups__missing .BookmarkPopups__mnemonic {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+.BookmarkPopups__srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+.BookmarkPopups__listRow {
+  color: var(--fg-muted);
+  font-weight: 600;
+}
+.BookmarkPopups__markText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+.BookmarkPopups__lineNumber {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--fg-subtle);
+  font-variant-numeric: tabular-nums;
+}
+.BookmarkPopups__dim {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg-subtle);
+}
+.BookmarkPopups__mnemonic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--accent);
+  border-radius: 2px;
+  background: var(--accent-soft);
+  font-size: var(--fs-tiny);
+  font-weight: 600;
+}

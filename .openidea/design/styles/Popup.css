@@ -1,0 +1,118 @@
+/* src/ui/Popup.module.css */
+.Popup__popup {
+  z-index: var(--z-popup);
+  overflow: auto;
+  opacity: 0;
+}
+.Popup__popup:focus-visible, .Popup__popup[data-shown~="focus-visible"] {
+  outline: none;
+}
+.Popup__popup[data-positioned] {
+  opacity: 1;
+  animation: Popup__popIn var(--dur-fast) var(--ease);
+}
+:root[data-form-factor="phone"] .Popup__popup[data-positioned] {
+  animation-name: Popup__fade;
+}
+@keyframes Popup__fade {
+  from {
+    opacity: 0;
+  }
+}
+.Popup__centered {
+  position: fixed;
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  max-width: calc(100vw - 12px);
+  max-height: calc(100vh - 12px);
+}
+.Popup__popup::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+.Popup__popup::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar-thumb);
+  border: 2px solid transparent;
+  border-radius: 5px;
+  background-clip: content-box;
+}
+.Popup__popup::-webkit-scrollbar-track, .Popup__popup::-webkit-scrollbar-corner {
+  background: transparent;
+}
+.Popup__surface {
+  background: var(--bg-popup);
+  border: 1px solid var(--border-popup);
+  border-radius: var(--radius-popup-large, 10px);
+  box-shadow: var(--shadow-popup);
+  color: var(--fg-strong);
+}
+:root[data-glass] .Popup__surface {
+  background: var(--glass-popup-tint);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
+@keyframes Popup__popIn {
+  from {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .Popup__popup[data-positioned] {
+    animation: none;
+  }
+}
+.Popup__resizeLeft, .Popup__resizeRight, .Popup__resizeTop, .Popup__resizeBottom, .Popup__resizeCorner {
+  position: absolute;
+  z-index: 1;
+  touch-action: none;
+}
+.Popup__resizeLeft, .Popup__resizeRight {
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  cursor: ew-resize;
+}
+.Popup__resizeTop, .Popup__resizeBottom {
+  left: 0;
+  right: 0;
+  height: 4px;
+  cursor: ns-resize;
+}
+.Popup__resizeLeft {
+  left: 0;
+}
+.Popup__resizeRight {
+  right: 0;
+}
+.Popup__resizeTop {
+  top: 0;
+}
+.Popup__resizeBottom {
+  bottom: 0;
+}
+.Popup__resizeCorner {
+  width: 8px;
+  height: 8px;
+}
+.Popup__resizeCorner[data-x="left"] {
+  left: 0;
+}
+.Popup__resizeCorner[data-x="right"] {
+  right: 0;
+}
+.Popup__resizeCorner[data-y="top"] {
+  top: 0;
+}
+.Popup__resizeCorner[data-y="bottom"] {
+  bottom: 0;
+}
+.Popup__resizeCorner[data-x="right"][data-y="bottom"], .Popup__resizeCorner[data-x="left"][data-y="top"] {
+  cursor: nwse-resize;
+}
+.Popup__resizeCorner[data-x="left"][data-y="bottom"], .Popup__resizeCorner[data-x="right"][data-y="top"] {
+  cursor: nesw-resize;
+}
+:root[data-form-factor="phone"] .Popup__popup[role="dialog"]:not(.Popup__centered) {
+  width: calc(100vw - 12px - var(--safe-area-left) - var(--safe-area-right)) !important;
+}

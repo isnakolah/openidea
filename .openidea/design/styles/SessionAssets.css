@@ -1,0 +1,160 @@
+/* src/features/agents/SessionAssets.module.css */
+.SessionAssets__bar {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+.SessionAssets__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 22px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0 4px 0 6px;
+  border: 0;
+  border-radius: var(--radius-toolbar-button);
+  background: transparent;
+  color: var(--fg-secondary);
+  font: inherit;
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.SessionAssets__pill:hover, .SessionAssets__pill[data-shown~="hover"], .SessionAssets__pill[aria-expanded="true"] {
+  background: var(--bg-toolbar-hover);
+  color: var(--fg-strong);
+}
+.SessionAssets__pill:focus-visible, .SessionAssets__pill[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.SessionAssets__pillIcon {
+  flex: none;
+  color: var(--fg-muted);
+}
+.SessionAssets__pill:hover .SessionAssets__pillIcon, .SessionAssets__pill[data-shown~="hover"] .SessionAssets__pillIcon, .SessionAssets__pill[aria-expanded="true"] .SessionAssets__pillIcon {
+  color: inherit;
+}
+.SessionAssets__clipButton {
+  gap: var(--space-0-5);
+  padding: 0 6px 0 4px;
+}
+.SessionAssets__clipButton:hover .SessionAssets__pillIcon, .SessionAssets__clipButton[data-shown~="hover"] .SessionAssets__pillIcon, .SessionAssets__clipButton[aria-expanded="true"] .SessionAssets__pillIcon {
+  color: inherit;
+}
+.SessionAssets__clipCount {
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+.SessionAssets__pillLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.SessionAssets__pillCount {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--bg-elev);
+  color: var(--fg-secondary);
+  font-size: var(--fs-tiny, 11px);
+  font-variant-numeric: tabular-nums;
+}
+.SessionAssets__chevron {
+  flex: none;
+  color: var(--fg-muted);
+}
+.SessionAssets__popup {
+  width: min(440px, calc(100vw - 24px));
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 6px 0;
+}
+.SessionAssets__section + .SessionAssets__section {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+.SessionAssets__sectionHeader {
+  padding: 4px 14px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.SessionAssets__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 26px;
+  margin: 0 6px;
+  padding: 1px 4px 1px 8px;
+  border-radius: var(--radius-selection, 5px);
+}
+.SessionAssets__row:hover, .SessionAssets__row[data-shown~="hover"], .SessionAssets__row:focus-within, .SessionAssets__row[data-shown~="focus-within"] {
+  background: var(--bg-tree-hover, var(--bg-hover));
+}
+.SessionAssets__rowMain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 3px 2px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--fs-ui);
+  text-align: left;
+}
+.SessionAssets__rowMain:focus-visible, .SessionAssets__rowMain[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+.SessionAssets__rowIcon {
+  flex: none;
+}
+.SessionAssets__rowId {
+  flex: none;
+  color: var(--fg-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.SessionAssets__rowTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-strong);
+}
+.SessionAssets__rowActions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-0-5);
+  opacity: 0;
+  pointer-events: none;
+}
+.SessionAssets__row:hover .SessionAssets__rowActions, .SessionAssets__row[data-shown~="hover"] .SessionAssets__rowActions, .SessionAssets__row:focus-within .SessionAssets__rowActions, .SessionAssets__row[data-shown~="focus-within"] .SessionAssets__rowActions {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: none) {
+  .SessionAssets__rowActions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}

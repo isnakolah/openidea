@@ -1,0 +1,378 @@
+/* src/features/search/find/FindInFiles.module.css */
+.FindInFiles__dialog {
+  container-type: inline-size;
+  max-height: calc(90vh - 12px);
+  background: var(--bg-popup, var(--bg-elev));
+  font-family: var(--font-ui);
+}
+.FindInFiles__dialog > [data-dialog-body] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.FindInFiles__root {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.FindInFiles__header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 42px;
+  padding: 0 14px 0 20px;
+  border-bottom: 1px solid var(--border-popup);
+  color: var(--fg-subtle);
+}
+.FindInFiles__title, .FindInFiles__count {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.FindInFiles__title {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.FindInFiles__status {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  color: var(--fg-faint);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+.FindInFiles__spacer {
+  flex: 1;
+}
+.FindInFiles__tools {
+  display: contents;
+}
+.FindInFiles__maskToggle {
+  flex: none;
+  white-space: nowrap;
+}
+.FindInFiles__mask {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  height: var(--h-control);
+  background: var(--bg-field);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-small);
+  padding-left: 6px;
+}
+.FindInFiles__maskOff {
+  opacity: 0.6;
+}
+.FindInFiles__maskInput {
+  width: 120px;
+  min-width: 0;
+  background: none;
+  border: 0;
+  outline: none;
+  color: var(--fg);
+}
+.FindInFiles__fields {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-2) 0;
+}
+.FindInFiles__fields .FindInFiles__field {
+  width: 100%;
+  background: transparent;
+}
+.FindInFiles__error {
+  color: var(--danger);
+  font-size: var(--fs-small);
+  padding-left: 2px;
+}
+.FindInFiles__scopeRow {
+  --bg-tab-selected: var(--bg-toolbar-pressed);
+  --border-tab-selected: transparent;
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding: 8px 14px 4px 20px;
+}
+.FindInFiles__scopeDetail {
+  flex: 1 1 200px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+.FindInFiles__scopeDetail:empty {
+  display: none;
+}
+.FindInFiles__dirInput {
+  width: 100%;
+  max-width: 420px;
+  height: var(--h-control-small);
+  padding: 0 6px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-small);
+  outline: none;
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.FindInFiles__dirInput:focus, .FindInFiles__dirInput[data-shown~="focus"] {
+  border-color: var(--accent);
+}
+.FindInFiles__split {
+  flex: 1 1 auto;
+  height: 500px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.FindInFiles__split > * {
+  flex: 1;
+  min-height: 0;
+}
+.FindInFiles__results {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 2px 0;
+}
+.FindInFiles__results > * {
+  flex: 1;
+}
+.FindInFiles__outdated .FindInFiles__rowText, .FindInFiles__outdated .FindInFiles__rowText *, .FindInFiles__outdated .FindInFiles__rowFunction, .FindInFiles__outdated .FindInFiles__rowLocation, .FindInFiles__outdated .FindInFiles__rowLocation * {
+  color: var(--fg-faint);
+}
+.FindInFiles__rowText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--font-mono);
+  font-weight: var(--fw-code);
+}
+.FindInFiles__rowFunction {
+  flex: none;
+  max-width: 20%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg-secondary);
+  font-size: var(--fs-ui);
+}
+.FindInFiles__rowLocation {
+  flex: none;
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1-5);
+  max-width: 40%;
+  color: var(--fg-secondary);
+  font-size: var(--fs-ui);
+}
+.FindInFiles__rowLocationActive {
+  color: var(--fg-emphasis);
+}
+.FindInFiles__rowFile {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.FindInFiles__rowFileRepeated {
+  color: var(--fg-muted);
+}
+.FindInFiles__rowDirectory {
+  color: var(--fg-subtle);
+}
+.FindInFiles__rowLine {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.FindInFiles__previewHeader {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  padding: 10px 20px var(--space-1-5);
+  border-top: 1px solid var(--border-popup);
+  color: var(--fg-subtle);
+  font-size: var(--fs-ui);
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.FindInFiles__previewDirectory {
+  display: flex;
+  min-width: 0;
+}
+.FindInFiles__previewName, .FindInFiles__previewSegment {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.FindInFiles__previewName, .FindInFiles__previewParent {
+  flex: none;
+}
+.FindInFiles__previewName {
+  color: var(--fg-strong);
+}
+.FindInFiles__previewBox {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.FindInFiles__footer {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  min-height: 46px;
+  padding: 8px 20px;
+  border-top: 1px solid var(--border-popup);
+  background: var(--bg-frame, var(--bg-app));
+}
+.FindInFiles__footerOptions, .FindInFiles__footerGroup {
+  display: flex;
+  flex: none;
+  max-width: 100%;
+  align-items: center;
+  gap: var(--space-2);
+}
+.FindInFiles__footerOptions {
+  flex-wrap: wrap;
+  margin-inline-end: auto;
+}
+.FindInFiles__footerGroup > button {
+  flex-shrink: 1;
+  min-width: 0;
+  height: auto;
+  min-height: var(--h-button);
+  padding-block: var(--space-1);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.FindInFiles__hint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-faint);
+  font-size: var(--fs-small);
+}
+.FindInFiles__footer > .FindInFiles__hint {
+  flex: 1 1 0;
+}
+.FindInFiles__rowDone {
+  opacity: 0.55;
+}
+.FindInFiles__rowExcluded {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+.FindInFiles__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-0-5);
+  padding: 0 20px;
+  text-align: center;
+  line-height: 1.6;
+}
+.FindInFiles__emptyOptions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 1.2em;
+}
+.FindInFiles__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+.FindInFiles__link:hover, .FindInFiles__link[data-shown~="hover"] {
+  color: var(--link-hover);
+}
+.FindInFiles__okHint {
+  flex: none;
+  color: var(--fg-faint);
+  font-family: var(--font-keys);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+@container (max-width: 559px) {
+  .FindInFiles__header {
+    flex-wrap: wrap;
+    row-gap: var(--space-1-5);
+    height: auto;
+    padding-block: 6px;
+  }
+  .FindInFiles__spacer {
+    display: none;
+  }
+  .FindInFiles__tools {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+  }
+  .FindInFiles__mask {
+    margin-right: auto;
+  }
+}
+:root[data-form-factor="phone"] .FindInFiles__root {
+  --size-icon-button-small: var(--h-list-row);
+  --toolbar-icon-button-size: var(--h-list-row);
+  overflow-y: auto;
+}
+:root[data-form-factor="phone"] .FindInFiles__header {
+  order: 1;
+  flex-wrap: wrap;
+  height: auto;
+  padding: var(--space-1) var(--space-2);
+  gap: var(--space-1);
+}
+:root[data-form-factor="phone"] .FindInFiles__tools {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: var(--space-2);
+}
+:root[data-form-factor="phone"] .FindInFiles__mask {
+  flex: 1;
+  height: var(--h-field);
+}
+:root[data-form-factor="phone"] :is(.FindInFiles__maskInput, .FindInFiles__dirInput) {
+  width: 100%;
+  height: var(--h-list-row);
+  font-size: 16px;
+}
+:root[data-form-factor="phone"] .FindInFiles__scopeRow {
+  padding: var(--space-1) var(--space-2) 0;
+}
+:root[data-form-factor="phone"] .FindInFiles__status {
+  flex: 1;
+}
+:root[data-form-factor="phone"] .FindInFiles__split {
+  order: 2;
+  flex: 1 0 calc(var(--h-list-row) * 3);
+  height: auto;
+}
+:root[data-form-factor="phone"] .FindInFiles__footer {
+  order: 3;
+  padding: var(--space-1) var(--space-2);
+  gap: var(--space-1);
+}

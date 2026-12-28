@@ -173,3 +173,10 @@ Every cargo call has `CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO
   added. This is also in the script the app puts in a product (`capture.js`): **the built app has the script from before this fix**; it matters only
   when a captured product uses CodeMirror.
 - Not run again since B, C and D: the whole workspace, the whole frontend suite, Playwright.
+
+## H. The Built book
+
+- Product committed as `8cfe0147d`. Full capture with the last fix: 524 screens, 539 states on 49 pages, 1,192 s, none failed, 17 "not alike"
+  (0.6 to 2.5 %: tooltips outside the part, half pixels, a selected text). 477 left out by name, 457 of them "later".
+- `pnpm design:check`: 0 to mend, 91 warnings (drawings over 96 KB). `own_book` passed. 1,179 files, 31 MB on disk.
+- 27 drawings differ from those of the pass before. Looked at after the commit.

@@ -1,0 +1,291 @@
+<div class="Splitter__panel SettingsDialog__main" style="max-height: 100%; max-width: 100%; flex-grow: 1; overflow: auto; touch-action: pan-y;overflow:hidden;color:rgb(223, 225, 229);background-color:rgb(25, 26, 28);translate:none;box-sizing:border-box;width:758px;height:622px">
+  <div class="SettingsDialog__pageHeader">
+    <div class="SettingsDialog__crumbs" aria-label="Breadcrumb" title="Editor › Live Templates">
+      <span class="SettingsDialog__parentCrumbs">
+        <span class="SettingsDialog__crumb">
+          <button class="SettingsDialog__crumbLink" type="button"><span class="SettingsDialog__crumbLabel">Editor</span></button>
+          <svg class="icons__icon SettingsDialog__crumbSep" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
+        </span>
+      </span>
+      <span class="SettingsDialog__crumbLabel SettingsDialog__currentCrumb" aria-current="page">Live Templates</span>
+    </div>
+    <div class="SettingsDialog__headerSlot"></div>
+    <span class="SettingsDialog__history">
+      <button class="Button__iconButton Button__is-small" aria-label="Back" disabled="" title="" type="button">
+        <svg class="icons__icon icons__mono" data-icon="arrow-left" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+      <button class="Button__iconButton Button__is-small" aria-label="Forward" disabled="" title="" type="button">
+        <svg class="icons__icon icons__mono" data-icon="arrow-right" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+    </span>
+  </div>
+  <div class="SettingsDialog__pageBody" style="overflow:hidden">
+    <div class="templates-settings-Settings__page">
+      <div class="templates-settings-Settings__options">
+        <label class="Checkbox__row">
+          <span class="Checkbox__boxWrap">
+            <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
+            <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+              <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+            </span>
+          </span>
+          <span class="Checkbox__label">Expand abbreviations with Tab</span>
+        </label>
+        <label class="Checkbox__row">
+          <span class="Checkbox__boxWrap">
+            <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
+            <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+              <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+            </span>
+          </span>
+          <span class="Checkbox__label">Show live templates in code completion</span>
+        </label>
+      </div>
+      <div class="Splitter__group templates-settings-Settings__liveSplit" style="height: 100%; width: 100%; overflow: hidden; display: flex; flex-flow: column; touch-action: pan-x;" data-group="true">
+        <div style="min-height: 0px; max-height: 100%; height: auto; min-width: 0px; max-width: 100%; width: auto; border: 0px; padding: 0px; margin: 0px; display: flex; flex: 40 1 0px; overflow: visible;" data-panel="true">
+          <div class="Splitter__panel" style="max-height: 100%; max-width: 100%; flex-grow: 1; overflow: auto; touch-action: pan-x;overflow:hidden">
+            <div class="templates-settings-Settings__liveList">
+              <div class="templates-settings-Settings__toolbar">
+                <button class="Button__iconButton Button__is-small" aria-label="Add Template" title="" type="button">
+                  <svg class="icons__icon icons__mono" data-icon="plus" aria-hidden="true" height="16" width="16"></svg>
+                </button>
+                <button class="Button__iconButton Button__is-small" aria-label="Duplicate Template" disabled="" title="" type="button">
+                  <svg class="icons__icon icons__mono" data-icon="copy" aria-hidden="true" height="16" width="16"></svg>
+                </button>
+                <button class="Button__iconButton Button__is-small" aria-label="Remove Template" disabled="" title="" type="button">
+                  <svg class="icons__icon icons__mono" data-icon="minus" aria-hidden="true" height="16" width="16"></svg>
+                </button>
+                <input class="Input__input Input__bare" aria-label="Filter templates" placeholder="Filter">
+              </div>
+              <div class="templates-settings-Settings__items" style="overflow:hidden" aria-label="Live templates" role="group">
+                <div aria-label="Unity JSON" role="group">
+                  <button class="templates-settings-Settings__groupHeader" aria-expanded="true" aria-label="Collapse Unity JSON" type="button">
+                    <svg class="icons__icon templates-settings-Settings__groupChevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+                    <svg class="icons__icon templates-settings-Settings__groupIcon" data-icon="folder-open" aria-hidden="true" height="14" width="14"></svg>
+                    <span class="templates-settings-Settings__groupName">Unity JSON</span>
+                    <span class="templates-settings-Settings__groupCount">2</span>
+                  </button>
+                  <div class="templates-settings-Settings__item">
+                    <label class="Checkbox__row">
+                      <span class="Checkbox__boxWrap">
+                        <input class="Checkbox__native" aria-checked="true" aria-label="Enable asmdef" checked="" type="checkbox">
+                        <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                          <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                        </span>
+                      </span>
+                    </label>
+                    <button class="templates-settings-Settings__templateButton" aria-pressed="false" type="button">
+                      <span class="templates-settings-Settings__itemLabel" title="asmdef">asmdef</span>
+                      <span class="templates-settings-Settings__itemDetail" title=".asmdef">.asmdef</span>
+                    </button>
+                  </div>
+                  <div class="templates-settings-Settings__item">
+                    <label class="Checkbox__row">
+                      <span class="Checkbox__boxWrap">
+                        <input class="Checkbox__native" aria-checked="true" aria-label="Enable asmref" checked="" type="checkbox">
+                        <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                          <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                        </span>
+                      </span>
+                    </label>
+                    <button class="templates-settings-Settings__templateButton" aria-pressed="false" type="button">
+                      <span class="templates-settings-Settings__itemLabel" title="asmref">asmref</span>
+                      <span class="templates-settings-Settings__itemDetail" title=".asmref">.asmref</span>
+                    </button>
+                  </div>
+                </div>
+                <div aria-label="Rust" role="group">
+                  <button class="templates-settings-Settings__groupHeader" aria-expanded="true" aria-label="Collapse Rust" type="button">
+                    <svg class="icons__icon templates-settings-Settings__groupChevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+                    <svg class="icons__icon templates-settings-Settings__groupIcon" data-icon="folder-open" aria-hidden="true" height="14" width="14"></svg>
+                    <span class="templates-settings-Settings__groupName">Rust</span>
+                    <span class="templates-settings-Settings__groupCount">24</span>
+                  </button>
+                  <div class="templates-settings-Settings__item">
+                    <label class="Checkbox__row">
+                      <span class="Checkbox__boxWrap">
+                        <input class="Checkbox__native" aria-checked="true" aria-label="Enable fn" checked="" type="checkbox">
+                        <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                          <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                        </span>
+                      </span>
+                    </label>
+                    <button class="templates-settings-Settings__templateButton" aria-pressed="false" type="button">
+                      <span class="templates-settings-Settings__itemLabel" title="fn">fn</span>
+                      <span class="templates-settings-Settings__itemDetail" title="Function">Function</span>
+                    </button>
+                  </div>
+                  <div class="templates-settings-Settings__item">
+                    <label class="Checkbox__row">
+                      <span class="Checkbox__boxWrap">
+                        <input class="Checkbox__native" aria-checked="true" aria-label="Enable pfn" checked="" type="checkbox">
+                        <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                          <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                        </span>
+                      </span>
+                    </label>
+                    <button class="templates-settings-Settings__templateButton" aria-pressed="false" type="button">
+                      <span class="templates-settings-Settings__itemLabel" title="pfn">pfn</span>
+                      <span class="templates-settings-Settings__itemDetail" title="Public function">Public function</span>
+                    </button>
+                  </div>
+                  <div class="templates-settings-Settings__item">
+                    <label class="Checkbox__row">
+                      <span class="Checkbox__boxWrap">
+                        <input class="Checkbox__native" aria-checked="true" aria-label="Enable afn" checked="" type="checkbox">
+                        <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                          <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                        </span>
+                      </span>
+                    </label>
+                    <button class="templates-settings-Settings__templateButton" aria-pressed="false" type="button">
+                      <span class="templates-settings-Settings__itemLabel" title="afn">afn</span>
+                      <span class="templates-settings-Settings__itemDetail" title="Async function">Async function</span>
+                    </button>
+                  </div>
+                  <div class="templates-settings-Settings__item">
+                    <label class="Checkbox__row">
+                      <span class="Checkbox__boxWrap">
+                        <input class="Checkbox__native" aria-checked="true" aria-label="Enable fnr" checked="" type="checkbox">
+                        <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                          <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                        </span>
+                      </span>
+                    </label>
+                    <button class="templates-settings-Settings__templateButton" aria-pressed="false" type="button">
+                      <span class="templates-settings-Settings__itemLabel" title="fnr">fnr</span>
+                      <span class="templates-settings-Settings__itemDetail" title="Function with return type">Function with return type</span>
+                    </button>
+                  </div>
+                  <div class="templates-settings-Settings__item">
+                    <label class="Checkbox__row">
+                      <span class="Checkbox__boxWrap">
+                        <input class="Checkbox__native" aria-checked="true" aria-label="Enable main" checked="" type="checkbox">
+                        <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                          <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                        </span>
+                      </span>
+                    </label>
+                    <button class="templates-settings-Settings__templateButton" aria-pressed="false" type="button">
+                      <span class="templates-settings-Settings__itemLabel" title="main">main</span>
+                      <span class="templates-settings-Settings__itemDetail" title="main function">main function</span>
+                    </button>
+                  </div>
+                  <div class="templates-settings-Settings__item">
+                    <label class="Checkbox__row">
+                      <span class="Checkbox__boxWrap">
+                        <input class="Checkbox__native" aria-checked="true" aria-label="Enable test" checked="" type="checkbox">
+                        <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                          <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                        </span>
+                      </span>
+                    </label>
+                    <button class="templates-settings-Settings__templateButton" aria-pressed="false" type="button">
+                      <span class="templates-settings-Settings__itemLabel" title="test">test</span>
+                      <span class="templates-settings-Settings__itemDetail" title="Test function">Test function</span>
+                    </button>
+                  </div>
+                  <div class="templates-settings-Settings__item">
+                    <label class="Checkbox__row">
+                      <span class="Checkbox__boxWrap">
+                        <input class="Checkbox__native" aria-checked="true" aria-label="Enable tmod" checked="" type="checkbox">
+                        <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                          <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                        </span>
+                      </span>
+                    </label>
+                    <button class="templates-settings-Settings__templateButton" aria-pressed="false" type="button">
+                      <span class="templates-settings-Settings__itemLabel" title="tmod">tmod</span>
+                      <span class="templates-settings-Settings__itemDetail" title="Test module">Test module</span>
+                    </button>
+                  </div>
+                  <div class="templates-settings-Settings__item">
+                    <label class="Checkbox__row">
+                      <span class="Checkbox__boxWrap">
+                        <input class="Checkbox__native" aria-checked="true" aria-label="Enable impl" checked="" type="checkbox">
+                        <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                          <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                        </span>
+                      </span>
+                    </label>
+                    <button class="templates-settings-Settings__templateButton" aria-pressed="false" type="button">
+                      <span class="templates-settings-Settings__itemLabel" title="impl">impl</span>
+                      <span class="templates-settings-Settings__itemDetail" title="impl block">impl block</span>
+                    </button>
+                  </div>
+                  <div class="templates-settings-Settings__item">
+                    <label class="Checkbox__row">
+                      <span class="Checkbox__boxWrap">
+                        <input class="Checkbox__native" aria-checked="true" aria-label="Enable implt" checked="" type="checkbox">
+                        <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                          <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                        </span>
+                      </span>
+                    </label>
+                    <button class="templates-settings-Settings__templateButton" aria-pressed="false" type="button">
+                      <span class="templates-settings-Settings__itemLabel" title="implt">implt</span>
+                      <span class="templates-settings-Settings__itemDetail" title="Trait implementation">Trait implementation</span>
+                    </button>
+                  </div>
+                  <div class="templates-settings-Settings__item">
+                    <label class="Checkbox__row">
+                      <span class="Checkbox__boxWrap">
+                        <input class="Checkbox__native" aria-checked="true" aria-label="Enable st" checked="" type="checkbox">
+                        <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                          <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                        </span>
+                      </span>
+                    </label>
+                    <button class="templates-settings-Settings__templateButton" aria-pressed="false" type="button">
+                      <span class="templates-settings-Settings__itemLabel" title="st">st</span>
+                      <span class="templates-settings-Settings__itemDetail" title="Struct">Struct</span>
+                    </button>
+                  </div>
+                  <div class="templates-settings-Settings__item">
+                    <label class="Checkbox__row">
+                      <span class="Checkbox__boxWrap">
+                        <input class="Checkbox__native" aria-checked="true" aria-label="Enable en" checked="" type="checkbox">
+                        <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                          <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                        </span>
+                      </span>
+                    </label>
+                    <button class="templates-settings-Settings__templateButton" aria-pressed="false" type="button">
+                      <span class="templates-settings-Settings__itemLabel" title="en">en</span>
+                      <span class="templates-settings-Settings__itemDetail" title="Enum">Enum</span>
+                    </button>
+                  </div>
+                  <div class="templates-settings-Settings__item">
+                    <label class="Checkbox__row">
+                      <span class="Checkbox__boxWrap">
+                        <input class="Checkbox__native" aria-checked="true" aria-label="Enable tr" checked="" type="checkbox">
+                        <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                          <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                        </span>
+                      </span>
+                    </label>
+                    <button class="templates-settings-Settings__templateButton" aria-pressed="false" type="button">
+                      <span class="templates-settings-Settings__itemLabel" title="tr">tr</span>
+                      <span class="templates-settings-Settings__itemDetail" title="Trait">Trait</span>
+                    </button>
+                  </div>
+                  <div style="flex:none;height:288px;list-style:none"></div>
+                </div>
+                <div style="flex:none;height:7488px;list-style:none"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="Splitter__handle" style="flex: 0 0 auto; touch-action: none;" aria-label="Resize template panes" aria-orientation="horizontal" aria-valuemax="73.084" aria-valuemin="16.449" aria-valuenow="40" data-separator="inactive" role="separator" tabindex="0">
+        </div>
+        <div style="min-height: 0px; max-height: 100%; height: auto; min-width: 0px; max-width: 100%; width: auto; border: 0px; padding: 0px; margin: 0px; display: flex; flex: 60 1 0px; overflow: visible;" data-panel="true">
+          <div class="Splitter__panel" style="max-height: 100%; max-width: 100%; flex-grow: 1; overflow: auto; touch-action: pan-x;overflow:hidden">
+            <div class="templates-settings-Settings__editor templates-settings-Settings__liveEditor" style="overflow:hidden">
+              <div class="templates-settings-Settings__empty">Select a template to edit it</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,64 @@
+/* src/features/vcs/CommitMessageDialog.module.css */
+.CommitMessageDialog__dialog > [data-dialog-body] {
+  display: flex;
+  flex-direction: column;
+}
+.CommitMessageDialog__form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) 0;
+}
+.CommitMessageDialog__label {
+  font-size: var(--fs-ui);
+  color: var(--fg-secondary);
+  overflow-wrap: anywhere;
+}
+.CommitMessageDialog__form .CommitMessageDialog__editor {
+  flex: 1;
+  width: 100%;
+  min-height: 60px;
+  padding: var(--space-2);
+  resize: none;
+  line-height: 1.55;
+}
+.CommitMessageDialog__review {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.CommitMessageDialog__filesColumn {
+  flex: 1 1 220px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.CommitMessageDialog__reviewOptions {
+  flex: 1 1 260px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+}
+.CommitMessageDialog__files {
+  max-height: 160px;
+  overflow: auto;
+  margin: 0;
+  padding: var(--space-1);
+  border: 1px solid var(--border);
+  list-style: none;
+}
+.CommitMessageDialog__files .CommitMessageDialog__file {
+  width: 100%;
+  justify-content: flex-start;
+}
+.CommitMessageDialog__file span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

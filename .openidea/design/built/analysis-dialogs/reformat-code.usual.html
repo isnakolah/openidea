@@ -1,0 +1,54 @@
+<div class="ui-Dialog__dialog ui-Dialog__window" style="width: 440px;position:relative;inset:auto;translate:none;box-sizing:border-box;width:440px;height:372px" aria-label="Reformat Code" aria-modal="true" data-platform="mac" role="dialog" tabindex="-1">
+  <div class="ui-Dialog__titleBar ui-Dialog__macTitleBar"><span class="ui-Dialog__title">Reformat Code</span></div>
+  <div class="ui-Dialog__body" style="overflow:hidden" data-dialog-body="">
+    <div class="DialogFieldset__body">
+      <div class="Analysis__reformatSubject">src</div>
+      <fieldset class="DialogFieldset__group">
+        <legend class="DialogFieldset__legend">Options</legend>
+        <label class="Checkbox__row">
+          <span class="Checkbox__boxWrap">
+            <input class="Checkbox__native" aria-checked="false" data-shown="focus focus-visible" type="checkbox">
+            <span class="Checkbox__box" aria-hidden="true"></span>
+          </span>
+          <span class="Checkbox__label">Optimize imports</span>
+        </label>
+        <label class="Checkbox__row">
+          <span class="Checkbox__boxWrap">
+            <input class="Checkbox__native" aria-checked="false" type="checkbox">
+            <span class="Checkbox__box" aria-hidden="true"></span>
+          </span>
+          <span class="Checkbox__label">Only VCS changed text</span>
+        </label>
+        <label class="Checkbox__row">
+          <span class="Checkbox__boxWrap">
+            <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
+            <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+              <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+            </span>
+          </span>
+          <span class="Checkbox__label">Include subdirectories</span>
+        </label>
+      </fieldset>
+      <fieldset class="DialogFieldset__group">
+        <legend class="DialogFieldset__legend">Filters</legend>
+        <div class="Analysis__reformatMask">
+          <label class="Checkbox__row">
+            <span class="Checkbox__boxWrap">
+              <input class="Checkbox__native" aria-checked="false" type="checkbox">
+              <span class="Checkbox__box" aria-hidden="true"></span>
+            </span>
+            <span class="Checkbox__label">File mask:</span>
+          </label>
+          <input class="Input__input Input__framed Analysis__reformatMaskInput" aria-label="File mask" disabled="" placeholder="*.sh, *.py">
+        </div>
+      </fieldset>
+      <div class="Analysis__hint">Files are reformatted by their language's formatter and saved; files without one are skipped.</div>
+    </div>
+  </div>
+  <div class="ui-Dialog__footer" data-dialog-footer="">
+    <div class="ui-Dialog__buttons">
+      <button class="Button__button Button__secondary" type="button">Cancel</button>
+      <button class="Button__button Button__primary" data-dialog-default="" type="button">Run</button>
+    </div>
+  </div>
+</div>

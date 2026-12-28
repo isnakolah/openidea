@@ -1,0 +1,12 @@
+/* src/features/settings/pages/ReadAloudVoice.module.css */
+.ReadAloudVoice__control {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: min(320px, 100%);
+}
+.ReadAloudVoice__voice {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+}

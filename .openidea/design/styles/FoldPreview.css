@@ -1,0 +1,30 @@
+/* src/editor/core/cm/FoldPreview.module.css */
+.FoldPreview__preview {
+  display: grid;
+  grid-template-columns: max-content;
+  align-content: start;
+  max-width: min(88ch, var(--fold-preview-width, 100vw));
+  max-height: min(40vh, 16em);
+  padding: var(--space-2) var(--space-3);
+  overflow: auto;
+  overscroll-behavior: contain;
+  white-space: pre;
+  box-sizing: border-box;
+}
+.FoldPreview__numbered {
+  grid-template-columns: max-content max-content;
+  column-gap: var(--space-3);
+}
+.FoldPreview__number {
+  color: var(--fg-gutter);
+  text-align: right;
+  user-select: none;
+}
+.FoldPreview__preview code {
+  min-height: var(--fold-preview-line-height);
+  font: inherit;
+}
+.FoldPreview__more {
+  grid-column: 1 / -1;
+  color: var(--fg-muted);
+}

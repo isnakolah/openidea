@@ -1,0 +1,40 @@
+{
+  "title": "Wrong repository",
+  "group": "factory",
+  "place": 360,
+  "frames": [
+    {
+      "id": "repos-wrong",
+      "title": "Repos wrong",
+      "x": 0,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "repos-wrong-narrow",
+      "title": "Repos wrong narrow",
+      "x": 1480,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "repos-wrong-uncounted",
+      "title": "Repos wrong uncounted",
+      "x": 2960,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

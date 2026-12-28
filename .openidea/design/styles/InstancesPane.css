@@ -1,0 +1,129 @@
+/* src/features/debugger/memory/InstancesPane.module.css */
+.InstancesPane__pane {
+  flex: 0 1 auto;
+  display: flex;
+  flex-direction: column;
+  height: min(calc(var(--h-row) + 10 * var(--h-list-row)), 60%);
+  min-height: calc(var(--h-row) + var(--h-list-row));
+  border-top: 1px solid var(--border);
+}
+.InstancesPane__header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--h-row);
+  padding: 0 var(--space-1) 0 var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+.InstancesPane__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-family: var(--font-ui);
+}
+.InstancesPane__note, .InstancesPane__banner, .InstancesPane__error {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 4px 12px;
+  font-size: var(--fs-ui);
+}
+.InstancesPane__note {
+  color: var(--fg-subtle);
+}
+.InstancesPane__banner {
+  color: var(--fg);
+  background: var(--bg-feedback-warning);
+  border-bottom: 1px solid var(--border-feedback-warning);
+}
+.InstancesPane__error {
+  color: var(--fg);
+  background: var(--bg-feedback-error);
+  border-bottom: 1px solid var(--border-feedback-error);
+  -webkit-user-select: text;
+  user-select: text;
+}
+.InstancesPane__retry {
+  flex: none;
+}
+.InstancesPane__tree {
+  flex: 1;
+  min-height: 0;
+}
+.InstancesPane__node, .InstancesPane__message {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  font-size: var(--fs-ui);
+}
+.InstancesPane__node {
+  flex: 1;
+}
+.InstancesPane__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg-strong);
+}
+.InstancesPane__equals {
+  flex: none;
+  white-space: pre;
+  color: var(--fg-subtle);
+}
+.InstancesPane__value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg);
+  font-family: var(--font-mono);
+}
+.InstancesPane__equals + .InstancesPane__value {
+  min-width: min(14ch, 45%);
+}
+.InstancesPane__mark {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 30%;
+  margin-inline-start: var(--space-1);
+  padding: 0 var(--space-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: var(--radius-small);
+  background: var(--accent-soft);
+  color: var(--link);
+  font-family: var(--font-ui);
+  font-weight: 500;
+}
+:root[data-theme^="dark"] [aria-selected="true"] .InstancesPane__mark {
+  background: color-mix(in srgb, var(--bg-app) 45%, transparent);
+  color: var(--fg-strong);
+}
+.InstancesPane__group {
+  color: var(--fg-muted);
+}
+.InstancesPane__message {
+  gap: var(--space-2);
+  color: var(--fg-subtle);
+}
+.InstancesPane__rowButton {
+  flex: none;
+  margin-inline-start: var(--space-2);
+  opacity: 0;
+}
+.InstancesPane__row .InstancesPane__rowButton:disabled {
+  opacity: 0;
+}
+.InstancesPane__row:hover .InstancesPane__rowButton, .InstancesPane__row[data-shown~="hover"] .InstancesPane__rowButton, .InstancesPane__row[aria-selected="true"] .InstancesPane__rowButton, .InstancesPane__rowButton:focus-visible, .InstancesPane__rowButton[data-shown~="focus-visible"] {
+  opacity: 1;
+}
+.InstancesPane__row:hover .InstancesPane__rowButton:disabled, .InstancesPane__row[data-shown~="hover"] .InstancesPane__rowButton:disabled, .InstancesPane__row[aria-selected="true"] .InstancesPane__rowButton:disabled {
+  opacity: 0.4;
+}

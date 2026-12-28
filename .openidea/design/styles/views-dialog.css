@@ -1,0 +1,14 @@
+/* src/features/plugins/views/dialog.module.css */
+.views-dialog__dialog {
+  max-width: calc(100vw - 2 * var(--space-4));
+  max-height: calc(100vh - 2 * var(--space-4));
+}
+.views-dialog__page {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+}
+.views-dialog__page > * {
+  flex: 1;
+  min-width: 0;
+}

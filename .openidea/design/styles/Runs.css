@@ -1,0 +1,193 @@
+/* src/features/http-client/api/ui/Runs.module.css */
+.Runs__view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.Runs__tools {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 30px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--border);
+}
+.Runs__note {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.Runs__body {
+  flex: 1;
+  min-height: 0;
+}
+.Runs__list {
+  height: 100%;
+  padding: 4px 6px;
+  overflow: auto;
+  border-right: 1px solid var(--border);
+}
+.Runs__group, .Runs__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  width: 100%;
+  height: 24px;
+  padding: 0 8px 0 4px;
+  border: none;
+  border-radius: var(--radius-row);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: default;
+}
+.Runs__item {
+  padding-left: 26px;
+}
+.Runs__item:hover, .Runs__item[data-shown~="hover"], .Runs__row:hover, .Runs__row[data-shown~="hover"] {
+  background: var(--bg-tree-hover);
+}
+.Runs__itemName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.Runs__on, .Runs__item.Runs__on:hover, .Runs__item.Runs__on[data-shown~="hover"], .Runs__row.Runs__on:hover, .Runs__row.Runs__on[data-shown~="hover"] {
+  background: var(--bg-tree-selected-inactive);
+}
+.Runs__on:focus-visible, .Runs__on[data-shown~="focus-visible"] {
+  background: var(--bg-tree-selected);
+}
+.Runs__fall {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+}
+.Runs__fallHead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 32px;
+  padding: 0 8px 0 12px;
+  white-space: nowrap;
+}
+.Runs__legend {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.Runs__legend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+.Runs__rows {
+  flex: 1;
+  min-height: 0;
+  padding-bottom: 8px;
+  overflow: auto;
+}
+.Runs__row, .Runs__axis {
+  display: grid;
+  grid-template-columns: minmax(120px, 220px) minmax(120px, 1fr) 64px;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  height: 24px;
+  padding: 0 12px;
+}
+.Runs__row {
+  border: none;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+.Runs__axis {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg-island);
+}
+.Runs__label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  white-space: nowrap;
+}
+.Runs__detail {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.Runs__detail .Runs__label {
+  padding-left: 24px;
+}
+.Runs__track {
+  position: relative;
+  align-self: stretch;
+}
+.Runs__mark {
+  position: absolute;
+  top: 50%;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  transform: translateY(-50%);
+  white-space: nowrap;
+}
+.Runs__markLast {
+  transform: translate(-100%, -50%);
+}
+.Runs__grid {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--border);
+}
+.Runs__bar {
+  position: absolute;
+  top: 7px;
+  height: 10px;
+  border-radius: 2px;
+}
+.Runs__api {
+  background: var(--trace-code);
+}
+.Runs__sql {
+  background: var(--trace-sql);
+}
+.Runs__signIn {
+  background: var(--trace-sign-in);
+}
+.Runs__ms {
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Runs__asText {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 12px 12px;
+  overflow: auto;
+}
+.Runs__asText pre {
+  margin: 0 0 8px;
+  font-family: var(--font-mono);
+  line-height: 20px;
+  user-select: text;
+}

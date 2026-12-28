@@ -1,0 +1,25 @@
+/* src/features/agents/SelectionButton.module.css */
+.SelectionButton__button {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--fg-muted);
+}
+.SelectionButton__button[data-over-text="true"] {
+  background: var(--bg-editor);
+}
+.SelectionButton__button[hidden] {
+  display: none;
+}
+.SelectionButton__button:hover, .SelectionButton__button[data-shown~="hover"], .SelectionButton__button[data-over-text="true"]:hover, .SelectionButton__button[data-over-text="true"][data-shown~="hover"] {
+  background: var(--bg-hover);
+  color: var(--fg);
+}

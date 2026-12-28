@@ -1,0 +1,136 @@
+/* src/features/database/WorkspaceEditor.module.css */
+.WorkspaceEditor__workspace {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+  background: var(--bg-editor);
+}
+.WorkspaceEditor__toolbar, .WorkspaceEditor__firstRunActions, .WorkspaceEditor__running, .WorkspaceEditor__settingsActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.WorkspaceEditor__toolbar {
+  flex: none;
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--border);
+  gap: var(--space-0-5);
+}
+.WorkspaceEditor__context {
+  min-width: 0;
+  max-width: calc(100% - 32px);
+  margin-inline-start: auto;
+}
+.WorkspaceEditor__context > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.WorkspaceEditor__firstRun, .WorkspaceEditor__running {
+  color: var(--fg-muted);
+}
+.WorkspaceEditor__running {
+  margin-inline-start: var(--space-2);
+}
+.WorkspaceEditor__settings [role="alert"] {
+  color: var(--danger);
+}
+.WorkspaceEditor__settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+.WorkspaceEditor__settings p {
+  margin: 0;
+  color: var(--fg-muted);
+}
+.WorkspaceEditor__driverMode {
+  margin-inline-start: var(--space-2);
+  color: var(--fg-muted);
+}
+.WorkspaceEditor__aliasFields {
+  display: grid;
+  gap: var(--space-2);
+  max-height: 260px;
+  overflow: auto;
+  padding: var(--space-2) var(--space-1) var(--space-1) 0;
+}
+.WorkspaceEditor__aliasField {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+}
+.WorkspaceEditor__aliasName {
+  display: flex;
+  gap: var(--space-1-5);
+  align-items: center;
+}
+.WorkspaceEditor__aliasName > span, .WorkspaceEditor__aliasName small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.WorkspaceEditor__aliasName small {
+  display: block;
+  color: var(--fg-muted);
+}
+.WorkspaceEditor__field {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.WorkspaceEditor__query {
+  position: relative;
+  flex: 1;
+  min-height: 90px;
+  overflow: hidden;
+}
+.WorkspaceEditor__editor {
+  height: 100%;
+}
+.WorkspaceEditor__firstRun {
+  position: absolute;
+  inset-block-start: 42px;
+  inset-inline-start: 44px;
+  max-width: calc(100% - 54px);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-field, 6px);
+  background: var(--bg-island);
+  pointer-events: none;
+}
+.WorkspaceEditor__firstRunActions button {
+  pointer-events: auto;
+}
+.WorkspaceEditor__example {
+  margin: var(--space-2) 0;
+  color: var(--fg-editor);
+  font-family: var(--font-mono);
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.WorkspaceEditor__exampleKeyword {
+  color: var(--syn-keyword);
+}
+.WorkspaceEditor__exampleName {
+  color: var(--syn-string);
+}
+.WorkspaceEditor__query[data-result] {
+  flex: 0 1 38%;
+  border-bottom: 1px solid var(--border);
+}
+.WorkspaceEditor__query .cm-editor {
+  height: 100%;
+}
+.WorkspaceEditor__results {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}

@@ -1,0 +1,47 @@
+/* src/features/factory/board/status.module.css */
+.status__attention {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--fg);
+}
+.status__attention > b {
+  font-weight: 600;
+}
+.status__warn > :is(b, svg) {
+  color: var(--warning);
+}
+.status__lost > :is(b, svg) {
+  color: var(--danger);
+}
+.status__activity {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+.status__crumbs {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0 4px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.status__crumbs > span {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+.status__crumbs b {
+  overflow: hidden;
+  font-weight: inherit;
+  text-overflow: ellipsis;
+}
+.status__crumbs svg {
+  flex: none;
+}
+.status__crumbs > span:not(:last-child) {
+  flex: 0 1 auto;
+  min-width: 0;
+}

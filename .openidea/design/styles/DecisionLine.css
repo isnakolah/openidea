@@ -1,0 +1,162 @@
+/* src/features/factory/shared/DecisionLine.module.css */
+.DecisionLine__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 24px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  line-height: 18px;
+}
+.DecisionLine__row:focus, .DecisionLine__row[data-shown~="focus"] {
+  outline: none;
+}
+.DecisionLine__row:focus-visible, .DecisionLine__row[data-shown~="focus-visible"] {
+  border-radius: var(--radius-small);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.DecisionLine__sign {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  width: 20px;
+  color: var(--fg-muted);
+}
+.DecisionLine__step {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+button.DecisionLine__step {
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+button.DecisionLine__step:hover, button.DecisionLine__step[data-shown~="hover"] {
+  color: var(--fg-strong);
+}
+button.DecisionLine__step:focus-visible, button.DecisionLine__step[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.DecisionLine__act {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  min-width: 0;
+}
+.DecisionLine__words {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+.DecisionLine__thing {
+  display: flex;
+  flex: 0 100 auto;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: start;
+  white-space: pre;
+}
+.DecisionLine__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+button.DecisionLine__thing {
+  color: var(--link);
+}
+button.DecisionLine__thing:hover, button.DecisionLine__thing[data-shown~="hover"] {
+  text-decoration: underline;
+}
+.DecisionLine__thing.DecisionLine__code {
+  padding: 0 4px;
+  background: var(--bg-elev);
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: var(--fs-tiny);
+}
+.DecisionLine__thing:focus-visible, .DecisionLine__thing[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.DecisionLine__of {
+  flex: none;
+}
+.DecisionLine__row > time {
+  flex: none;
+  min-width: 34px;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+.DecisionLine__reason {
+  flex: 0 10000 auto;
+  min-width: 14px;
+  overflow: hidden;
+  color: var(--fg-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.DecisionLine__undone .DecisionLine__act, .DecisionLine__undone .DecisionLine__thing {
+  color: var(--fg-muted);
+}
+.DecisionLine__undone .DecisionLine__reason {
+  flex-shrink: 0;
+}
+.DecisionLine__undone .DecisionLine__act > * {
+  text-decoration: line-through;
+}
+.DecisionLine__why {
+  flex: none;
+  margin-inline: -6px;
+  color: var(--fg-muted);
+}
+.DecisionLine__actions {
+  display: flex;
+  flex: none;
+  width: 48px;
+  margin-inline-start: auto;
+}
+.DecisionLine__actions > button {
+  opacity: 0;
+}
+.DecisionLine__row:is(:hover, :focus-within) .DecisionLine__actions > button, .DecisionLine__row:is([data-shown~="hover"], [data-shown~="focus-within"]) .DecisionLine__actions > button {
+  opacity: 1;
+}
+@media (hover: none) {
+  .DecisionLine__actions > button {
+    opacity: 1;
+  }
+}
+.DecisionLine__more {
+  padding: 0 13px 6px 41px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.DecisionLine__more.DecisionLine__under {
+  padding-inline: 0;
+}
+.DecisionLine__more p {
+  margin: 0;
+}

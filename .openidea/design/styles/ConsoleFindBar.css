@@ -1,0 +1,70 @@
+/* src/ui/ConsoleFindBar.module.css */
+.ConsoleFindBar__container {
+  container: console-find / inline-size;
+  flex: none;
+  min-width: 0;
+}
+.ConsoleFindBar__find {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  background: var(--bg-elev);
+  border-bottom: 1px solid var(--border);
+}
+.ConsoleFindBar__findField {
+  flex: 0 1 420px;
+  min-width: 0;
+}
+.ConsoleFindBar__findActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+.ConsoleFindBar__findCount {
+  min-inline-size: 5ch;
+  padding-inline: var(--space-1);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-subtle);
+  text-align: center;
+  white-space: nowrap;
+}
+.ConsoleFindBar__findCountNone {
+  color: var(--danger);
+}
+.ConsoleFindBar__findClose {
+  margin-inline-start: auto;
+}
+@container console-find (max-width: 360px) {
+  .ConsoleFindBar__find {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .ConsoleFindBar__findField {
+    grid-column: 1 / -1;
+  }
+  .ConsoleFindBar__findCount {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+@container console-find (width < 224px) {
+  .ConsoleFindBar__findField {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--h-control-small), 1fr));
+    height: auto;
+    padding-block: var(--space-1);
+  }
+  .ConsoleFindBar__findField > :is(input, textarea) {
+    grid-column: 2 / -1;
+  }
+  .ConsoleFindBar__findField > input {
+    height: var(--h-control-small);
+  }
+  .ConsoleFindBar__findField > textarea {
+    height: auto;
+  }
+}

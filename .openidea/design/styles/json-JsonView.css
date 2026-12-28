@@ -1,0 +1,270 @@
+/* src/features/browser/json/JsonView.module.css */
+.json-JsonView__view {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  background: var(--bg-island);
+  color: var(--fg);
+  font-size: var(--fs-small);
+  container-type: inline-size;
+}
+.json-JsonView__toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1-5) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  flex: none;
+  min-width: 0;
+}
+.json-JsonView__filter {
+  width: 220px;
+  min-width: 120px;
+  flex: 0 1 auto;
+}
+.json-JsonView__meta {
+  color: var(--fg-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.json-JsonView__spacer {
+  flex: 1;
+}
+.json-JsonView__body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.json-JsonView__tree {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  position: relative;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  color: var(--fg-editor);
+  outline: none;
+}
+.json-JsonView__tree:focus-visible, .json-JsonView__tree[data-shown~="focus-visible"] {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.json-JsonView__sizer {
+  position: relative;
+  min-width: 100%;
+}
+.json-JsonView__row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 20px;
+  line-height: 20px;
+  display: flex;
+  white-space: pre;
+  cursor: default;
+}
+.json-JsonView__row:hover, .json-JsonView__row[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.json-JsonView__row.json-JsonView__selected {
+  background: var(--bg-selected);
+}
+.json-JsonView__row.json-JsonView__match .json-JsonView__code {
+  background: var(--bg-text-search-result);
+}
+.json-JsonView__lineNo {
+  width: var(--json-gutter, 4ch);
+  flex: none;
+  text-align: right;
+  padding-inline-end: var(--space-2);
+  color: var(--fg-line-number);
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+.json-JsonView__fold {
+  width: 16px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.json-JsonView__foldButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--fg-fold-marker);
+}
+.json-JsonView__foldButton:hover, .json-JsonView__foldButton[data-shown~="hover"] {
+  background: var(--bg-control-hover);
+  color: var(--fg-icon);
+}
+.json-JsonView__code {
+  padding-inline-end: var(--space-3);
+}
+.json-JsonView__key {
+  color: var(--syn-property);
+}
+.json-JsonView__string {
+  color: var(--syn-string);
+}
+.json-JsonView__number {
+  color: var(--syn-number);
+}
+.json-JsonView__literal {
+  color: var(--syn-keyword);
+}
+.json-JsonView__punct {
+  color: var(--syn-punct);
+}
+.json-JsonView__muted, .json-JsonView__count {
+  color: var(--syn-comment);
+}
+.json-JsonView__hint {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-inline-start: var(--space-2);
+  height: 18px;
+  padding: 0 var(--space-1-5);
+  border-radius: var(--radius-small);
+  background: var(--bg-control);
+  border: 1px solid var(--border-popup);
+  font-family: var(--font-ui);
+  font-size: var(--fs-tiny);
+  color: var(--fg-secondary);
+  line-height: 16px;
+}
+.json-JsonView__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--link);
+  cursor: pointer;
+}
+.json-JsonView__link:hover, .json-JsonView__link[data-shown~="hover"] {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.json-JsonView__rawPane {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.json-JsonView__raw {
+  flex: 1;
+  margin: 0;
+  overflow: auto;
+  padding: var(--space-2) var(--space-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  line-height: 20px;
+  color: var(--fg-editor);
+  white-space: pre;
+  outline: none;
+}
+.json-JsonView__error {
+  padding: var(--space-2) var(--space-3);
+  color: var(--fg-secondary);
+  border-bottom: 1px solid var(--border);
+}
+.json-JsonView__headers {
+  flex: 1;
+  overflow: auto;
+  padding: var(--space-2) var(--space-3);
+}
+.json-JsonView__headerRow {
+  display: grid;
+  grid-template-columns: minmax(120px, 220px) minmax(0, 1fr);
+  gap: var(--space-3);
+  line-height: 20px;
+}
+.json-JsonView__headerValue {
+  font-family: var(--font-mono);
+  font-size: var(--fs-tiny);
+  word-break: break-all;
+}
+.json-JsonView__side {
+  width: 300px;
+  flex: none;
+  border-inline-start: 1px solid var(--border);
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  overflow: auto;
+}
+.json-JsonView__compact .json-JsonView__side {
+  width: 260px;
+}
+@container (max-width: 640px) {
+  .json-JsonView__compact .json-JsonView__side {
+    display: none;
+  }
+}
+.json-JsonView__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+.json-JsonView__label {
+  margin: 0;
+  font-size: var(--fs-tiny);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fg-secondary);
+}
+.json-JsonView__kv {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  line-height: 17px;
+}
+.json-JsonView__k {
+  color: var(--fg-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.json-JsonView__v {
+  font-family: var(--font-mono);
+  font-size: var(--fs-tiny);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.json-JsonView__template {
+  color: var(--fg-secondary);
+}
+.json-JsonView__actions {
+  display: flex;
+  gap: var(--space-1-5);
+}
+.json-JsonView__note {
+  padding: var(--space-2) var(--space-3);
+  color: var(--fg-secondary);
+  line-height: 17px;
+}
+.json-JsonView__section .json-JsonView__note {
+  padding: 0;
+}
+.json-JsonView__document {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-island);
+}

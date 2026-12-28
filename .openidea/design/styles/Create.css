@@ -1,0 +1,365 @@
+/* src/features/github/create/Create.module.css */
+.Create__root {
+  flex: 1;
+  min-height: 0;
+}
+.Create__top, .Create__bottom {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.Create__centered {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1-5);
+  min-height: 0;
+  padding: 12px;
+  text-align: center;
+}
+.Create__hint {
+  color: var(--fg-muted);
+}
+.Create__errorText {
+  color: var(--danger);
+}
+.Create__errorDetail {
+  max-width: 100%;
+  color: var(--fg-secondary);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.Create__link, .Create__textLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+.Create__link:hover:not(:disabled) .Create__linkText, .Create__link[data-shown~="hover"]:not(:disabled) .Create__linkText, .Create__textLink:hover, .Create__textLink[data-shown~="hover"] {
+  color: var(--link-hover, var(--link));
+  text-decoration: underline;
+}
+.Create__link:disabled {
+  color: var(--fg);
+  cursor: default;
+}
+.Create__linkText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Create__direction {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  padding: 8px 12px;
+}
+.Create__direction > .Create__link {
+  flex: 0 1 auto;
+  max-width: calc(50% - 12px);
+}
+.Create__arrow {
+  flex: none;
+  color: var(--fg-muted);
+}
+.Create__headPopup {
+  display: flex;
+  flex-direction: column;
+  width: 300px;
+  height: 340px;
+  overflow: hidden;
+}
+.Create__headRepo {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: 8px 8px 0;
+}
+.Create__headRepo > :last-child {
+  flex: 1;
+  min-width: 0;
+}
+.Create__headRepoLabel {
+  flex: none;
+  color: var(--fg-secondary);
+}
+.Create__headSearch {
+  flex: none;
+  padding: 6px 8px 4px;
+}
+.Create__headList {
+  flex: 1;
+  min-height: 0;
+  padding-bottom: 4px;
+}
+.Create__headSection {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 10px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.Create__headRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 100%;
+  padding: 0 8px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.Create__headRow[data-active] {
+  background: var(--bg-list-selected);
+  border-radius: var(--radius-selection);
+}
+.Create__changesBox {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  border-top: 1px solid var(--border);
+}
+.Create__changes {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.Create__commits {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-height: 50%;
+  padding: 2px 12px 8px;
+  overflow: auto;
+}
+.Create__commitsHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 28px;
+}
+.Create__commitsTitle {
+  font-weight: 600;
+}
+.Create__hash {
+  font-family: var(--font-mono);
+}
+.Create__commitInfo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.Create__commitTop {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.Create__commitTop > .Create__textLink {
+  flex: none;
+  margin-left: auto;
+}
+.Create__commitSubject {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Create__commitSubjectFull {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.Create__commitBody {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.Create__commitMeta {
+  color: var(--fg-muted);
+}
+.Create__treePane {
+  display: contents;
+}
+.Create__tree {
+  flex: 1;
+  min-height: 0;
+  border-top: 1px solid var(--border);
+}
+.Create__fileRow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  white-space: nowrap;
+}
+.Create__fileName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.Create__fileDetail {
+  margin-left: 4px;
+  color: var(--fg-muted);
+}
+.Create__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 60px;
+}
+.Create__titleInput {
+  flex: none;
+  margin: 0;
+  border: none !important;
+  border-bottom: 1px solid var(--border) !important;
+  border-radius: 0 !important;
+  background: var(--bg-editor, var(--bg-input)) !important;
+  padding: 8px 12px !important;
+  height: auto !important;
+  box-shadow: none !important;
+}
+.Create__descriptionBox {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.Create__description {
+  flex: 1;
+  min-height: 0;
+  padding: 8px 12px;
+  border: none;
+  outline: none;
+  background: var(--bg-editor, var(--bg-input));
+  color: var(--fg);
+  font: inherit;
+  resize: none;
+}
+.Create__templateSpinner {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+}
+.Create__metadata {
+  display: grid;
+  flex: none;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: start;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-editor, var(--bg-input));
+}
+.Create__metaLabel {
+  padding: 6px 5px 6px 0;
+  color: var(--fg-muted);
+}
+.Create__metaList {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  min-height: 28px;
+}
+.Create__metaItem {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 3px;
+}
+.Create__userItem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.Create__footer {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px;
+}
+.Create__status {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: 100%;
+}
+.Create__statusRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.Create__statusText {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.Create__ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Create__errorPopup {
+  width: 300px;
+  max-height: 400px;
+  padding: 10px 12px;
+  overflow: auto;
+  resize: both;
+}
+.Create__errorPopupTitle {
+  margin-bottom: 6px;
+  color: var(--danger);
+}
+.Create__errorPopupText {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.Create__optionButton {
+  display: inline-flex;
+  align-items: stretch;
+}
+.Create__optionButton > :first-child {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.Create__optionArrow {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 4px;
+  border: none;
+  border-left: 1px solid color-mix(in srgb, var(--fg-button-primary) 35%, transparent);
+  border-radius: 0 var(--radius-control, 4px) var(--radius-control, 4px) 0;
+  background: var(--bg-button-primary);
+  color: var(--fg-button-primary);
+}
+.Create__optionArrow:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.Create__dialogForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+.Create__dialogLabel {
+  color: var(--fg);
+}
+.Create__dialogComment {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}

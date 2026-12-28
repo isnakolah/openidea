@@ -1,0 +1,444 @@
+/* src/editor/lsp/HoverCard.module.css */
+.HoverCard__card {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 90vw);
+  max-width: 100%;
+  max-height: 520px;
+  min-height: 0;
+  color: var(--fg);
+  font-family: var(--font-ui);
+  font-size: var(--hc-text, var(--fs-ui));
+  line-height: 1.45;
+  outline: none;
+  animation: HoverCard__hc-open 120ms var(--ease, ease-out);
+}
+@keyframes HoverCard__hc-open {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .HoverCard__card {
+    animation-name: HoverCard__hc-fade;
+  }
+  @keyframes HoverCard__hc-fade {
+    from {
+      opacity: 0;
+    }
+  }
+}
+.HoverCard__followed {
+  max-height: 520px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: var(--hc-text, var(--fs-ui));
+}
+.HoverCard__slot {
+  flex: none;
+  padding: var(--space-2) var(--space-3);
+}
+.HoverCard__spacer {
+  flex: 1;
+}
+.HoverCard__muted {
+  color: var(--fg-muted);
+}
+.HoverCard__label {
+  color: var(--fg-muted);
+  font-size: var(--hc-label, var(--fs-small));
+}
+.HoverCard__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+.HoverCard__link:hover, .HoverCard__link[data-shown~="hover"] {
+  text-decoration: underline;
+}
+.HoverCard__link:focus-visible, .HoverCard__link[data-shown~="focus-visible"], .HoverCard__toggle:focus-visible, .HoverCard__toggle[data-shown~="focus-visible"], .HoverCard__primary:focus-visible, .HoverCard__primary[data-shown~="focus-visible"], .HoverCard__secondary:focus-visible, .HoverCard__secondary[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.HoverCard__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding-top: var(--space-3);
+  padding-bottom: var(--space-1);
+}
+.HoverCard__kind {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--radius-small);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  color: var(--fg-muted);
+  font-family: var(--openidea-editor-font, var(--font-mono));
+  font-size: 10px;
+  font-weight: 600;
+}
+.HoverCard__name {
+  flex: none;
+  color: var(--fg-emphasis);
+  font-family: var(--openidea-editor-font, var(--font-mono));
+  font-size: var(--hc-code, var(--fs-code));
+  white-space: nowrap;
+}
+.HoverCard__name-function {
+  color: var(--syn-function, var(--fg-emphasis));
+}
+.HoverCard__name-type {
+  color: var(--syn-type, var(--fg-emphasis));
+}
+.HoverCard__name-property {
+  color: var(--syn-property, var(--fg-emphasis));
+}
+.HoverCard__name-variable {
+  color: var(--syn-variable, var(--fg-emphasis));
+}
+.HoverCard__name-constant {
+  color: var(--syn-constant, var(--fg-emphasis));
+}
+.HoverCard__overloads {
+  flex: none;
+  color: var(--fg-faint);
+  font-size: var(--hc-label, var(--fs-small));
+  white-space: nowrap;
+}
+.HoverCard__container {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--hc-label, var(--fs-small));
+  white-space: nowrap;
+}
+.HoverCard__segment {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.HoverCard__segment + .HoverCard__segment::before {
+  content: "›";
+  padding: 0 var(--space-1);
+  color: var(--fg-faint);
+}
+.HoverCard__problems {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--border-popup);
+}
+.HoverCard__problems:last-child {
+  border-bottom: none;
+}
+.HoverCard__problem {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  column-gap: var(--space-2);
+}
+.HoverCard__problemIcon {
+  margin-top: 2px;
+}
+.HoverCard__error .HoverCard__problemIcon {
+  color: var(--danger);
+}
+.HoverCard__warning .HoverCard__problemIcon {
+  color: var(--warning);
+}
+.HoverCard__info .HoverCard__problemIcon, .HoverCard__hint .HoverCard__problemIcon {
+  color: var(--info);
+}
+.HoverCard__problemBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+.HoverCard__problemTitle {
+  margin: 0;
+  color: var(--fg-strong);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.HoverCard__chip {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-small);
+  background: color-mix(in srgb, var(--fg) 7%, transparent);
+  color: var(--syn-type, var(--fg-strong));
+  font-family: var(--openidea-editor-font, var(--font-mono));
+  font-size: 0.92em;
+  white-space: nowrap;
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+.HoverCard__typePair {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+}
+.HoverCard__typePair dd {
+  min-width: 0;
+  margin: 0;
+}
+.HoverCard__code {
+  font-family: var(--openidea-editor-font, var(--font-mono));
+  font-size: var(--hc-code, var(--fs-code));
+}
+.HoverCard__code pre {
+  margin: 0;
+  padding: 0;
+  background: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.HoverCard__typeBlock pre {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-small);
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+  white-space: pre;
+  overflow-x: auto;
+}
+.HoverCard__miss {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+}
+.HoverCard__problemMeta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--fg-muted);
+  font-size: var(--hc-label, var(--fs-small));
+}
+.HoverCard__toggle {
+  padding: 0 var(--space-1-5);
+  border: 1px solid var(--border-popup);
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg-muted);
+  font: inherit;
+}
+.HoverCard__toggle:hover, .HoverCard__toggle[data-shown~="hover"] {
+  color: var(--fg);
+}
+.HoverCard__toggleOn {
+  border-color: var(--link);
+  color: var(--link);
+}
+.HoverCard__card .cm-lsp-markdown.cm-lsp-markdown {
+  font-size: inherit;
+  line-height: inherit;
+  color: inherit;
+}
+.HoverCard__card .cm-lsp-markdown.cm-lsp-markdown pre, .HoverCard__card .cm-lsp-markdown.cm-lsp-markdown code {
+  font-size: var(--hc-code, var(--fs-code));
+}
+.HoverCard__signature {
+  font-family: var(--openidea-editor-font, var(--font-mono));
+  font-size: var(--hc-code, var(--fs-code));
+}
+.HoverCard__importStatement {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.HoverCard__importStatement code {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--openidea-editor-font, var(--font-mono));
+  font-size: var(--hc-code, var(--fs-code));
+  color: var(--fg-muted);
+}
+.HoverCard__card .HoverCard__signature .cm-lsp-markdown pre {
+  margin: 0;
+  padding: 0;
+  background: none;
+  color: var(--fg-emphasis);
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+.HoverCard__minimal .HoverCard__signature pre, .HoverCard__minimal .HoverCard__signature code {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.HoverCard__scroll {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+.HoverCard__docs {
+  padding-top: 0;
+  overflow-wrap: anywhere;
+}
+.HoverCard__pluginDocs {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border-popup);
+}
+.HoverCard__scroll > .HoverCard__pluginDocs:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+.HoverCard__docs p {
+  margin: 0 0 var(--space-2);
+}
+.HoverCard__docs p:last-child {
+  margin-bottom: 0;
+}
+.HoverCard__docs pre, .HoverCard__docs code {
+  font-size: var(--hc-code, var(--fs-code));
+}
+.HoverCard__meta {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding-top: var(--space-1);
+}
+.HoverCard__metaList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+.HoverCard__named {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-1-5) var(--space-3);
+  align-items: baseline;
+  min-width: 0;
+}
+.HoverCard__metaText {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.HoverCard__inlineCode {
+  color: var(--fg-emphasis);
+  font-family: var(--openidea-editor-font, var(--font-mono));
+  font-size: var(--hc-code, var(--fs-code));
+}
+.HoverCard__metaValue {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+  margin: 0;
+}
+.HoverCard__param {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: baseline;
+}
+.HoverCard__blame {
+  display: grid;
+  grid-template-columns: 14px auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-0-5) var(--space-2);
+  min-width: 0;
+}
+.HoverCard__blameIcon {
+  color: var(--fg-muted);
+}
+.HoverCard__author {
+  color: var(--fg-strong);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.HoverCard__sha {
+  grid-column: 2;
+  justify-self: start;
+  padding: 0 var(--space-1);
+  background: color-mix(in srgb, var(--fg) 7%, transparent);
+  font-family: var(--openidea-editor-font, var(--font-mono));
+  font-size: var(--hc-code, var(--fs-code));
+}
+.HoverCard__summary {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.HoverCard__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-top: 0;
+}
+.HoverCard__problems + .HoverCard__actions {
+  padding-top: var(--space-2);
+}
+.HoverCard__primary, .HoverCard__secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--h-control);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-control);
+  font: inherit;
+  box-sizing: border-box;
+  max-width: 100%;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.HoverCard__primary {
+  border: none;
+  background: var(--bg-button-primary);
+  color: var(--fg-button-primary);
+}
+.HoverCard__primary:hover, .HoverCard__primary[data-shown~="hover"] {
+  background: var(--bg-button-primary-hover);
+}
+.HoverCard__secondary {
+  border: none;
+  background: none;
+  color: var(--link);
+}
+.HoverCard__secondary:hover, .HoverCard__secondary[data-shown~="hover"] {
+  text-decoration: underline;
+}
+.HoverCard__keys {
+  opacity: 0.75;
+  font-size: var(--hc-label, var(--fs-small));
+}
+.HoverCard__footer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 32px;
+  padding: 0 var(--space-1) 0 var(--space-3);
+  border-top: 1px solid var(--border-popup);
+  font-size: var(--hc-label, var(--fs-small));
+}
+.HoverCard__hint {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--fg-muted);
+}

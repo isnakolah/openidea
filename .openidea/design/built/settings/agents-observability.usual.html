@@ -1,0 +1,78 @@
+<div class="Splitter__panel SettingsDialog__main" style="max-height: 100%; max-width: 100%; flex-grow: 1; overflow: auto; touch-action: pan-y;overflow:hidden;color:rgb(223, 225, 229);background-color:rgb(25, 26, 28);translate:none;box-sizing:border-box;width:758px;height:622px">
+  <div class="SettingsDialog__pageHeader">
+    <div class="SettingsDialog__crumbs" aria-label="Breadcrumb" title="Agents › Observability">
+      <span class="SettingsDialog__parentCrumbs">
+        <span class="SettingsDialog__crumb">
+          <button class="SettingsDialog__crumbLink" type="button"><span class="SettingsDialog__crumbLabel">Agents</span></button>
+          <svg class="icons__icon SettingsDialog__crumbSep" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
+        </span>
+      </span>
+      <span class="SettingsDialog__crumbLabel SettingsDialog__currentCrumb" aria-current="page">Observability</span>
+    </div>
+    <div class="SettingsDialog__headerSlot"></div>
+    <span class="SettingsDialog__history">
+      <button class="Button__iconButton Button__is-small" aria-label="Back" disabled="" title="" type="button">
+        <svg class="icons__icon icons__mono" data-icon="arrow-left" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+      <button class="Button__iconButton Button__is-small" aria-label="Forward" disabled="" title="" type="button">
+        <svg class="icons__icon icons__mono" data-icon="arrow-right" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+    </span>
+  </div>
+  <div class="SettingsDialog__pageBody" style="overflow:hidden">
+    <div class="agents-SettingsPage__page">
+      <p class="agents-SettingsPage__lead">
+        Agent Observability tracks MCP servers, built-in tools, skills, memory/rules, and plugin usage per task, turn, and subagent locally with zero mandatory cloud dependency.
+      </p>
+      <div class="components-Form__formGroup">
+        <section class="components-Form__section" aria-label="Local Ledger &amp; Dead-Weight Analysis">
+          <div class="components-Form__sectionTitle">
+            <span>Local Ledger &amp; Dead-Weight Analysis</span>
+            <span class="components-Form__sectionRule" aria-hidden="true"></span>
+          </div>
+          <div class="components-Form__formGroup components-Form__sectionBody">
+            <div class="components-Form__row components-Form__toggleRow">
+              <label class="Checkbox__row">
+                <span class="Checkbox__boxWrap">
+                  <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
+                  <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                  </span>
+                </span>
+                <span class="Checkbox__label"><span>Enable local observability index</span></span>
+              </label>
+              <div class="components-Form__hint components-Form__toggleHint">Persist compact per-task JSONL usage summaries for cross-task workspace analytics.</div>
+            </div>
+            <div class="components-Form__row">
+              <label class="components-Form__label"><span>Dead-weight session threshold</span></label>
+              <div class="components-Form__control">
+                <span class="components-Form__number">
+                  <input class="Input__input Input__framed components-Form__numberInput" aria-valuemax="50" aria-valuemin="1" value="3">
+                </span>
+              </div>
+              <div class="components-Form__hint">Minimum attached sessions with zero invocations before flagging an unused MCP server, plugin, or skill.</div>
+            </div>
+          </div>
+        </section>
+        <section class="components-Form__section" aria-label="OpenTelemetry Export (OTLP/HTTP JSON)">
+          <div class="components-Form__sectionTitle">
+            <span>OpenTelemetry Export (OTLP/HTTP JSON)</span>
+            <span class="components-Form__sectionRule" aria-hidden="true"></span>
+          </div>
+          <div class="components-Form__formGroup components-Form__sectionBody">
+            <div class="components-Form__row">
+              <label class="components-Form__label"><span>OTLP traces endpoint</span></label>
+              <div class="components-Form__control">
+                <input class="Input__input Input__framed" placeholder="http://127.0.0.1:4318/v1/traces">
+              </div>
+              <div class="components-Form__hint">Optional OTLP/HTTP JSON collector URL (e.g. http://127.0.0.1:4318/v1/traces). Leave blank for local JSON export only.</div>
+            </div>
+          </div>
+        </section>
+      </div>
+      <div style="margin-top: var(--space-3);">
+        <button class="Button__button Button__secondary Button__small" type="button"><svg class="icons__icon icons__mono" data-icon="toolwindow-profiler" aria-hidden="true" height="14" width="14"></svg>Open Agent Observability</button>
+      </div>
+    </div>
+  </div>
+</div>

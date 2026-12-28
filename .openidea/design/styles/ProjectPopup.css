@@ -1,0 +1,47 @@
+/* src/features/welcome/ProjectPopup.module.css */
+.ProjectPopup__popup {
+  display: flex;
+  flex-direction: column;
+  width: min(480px, calc(100vw - 24px));
+  padding: var(--space-2);
+}
+.ProjectPopup__top {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+.ProjectPopup__actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+}
+.ProjectPopup__list {
+  max-height: min(560px, 70vh);
+}
+.ProjectPopup__close {
+  flex: none;
+  align-self: center;
+}
+:root[data-form-factor="phone"] .ProjectPopup__popup {
+  width: auto;
+  flex: 1;
+  min-height: 0;
+}
+:root[data-form-factor="phone"] .ProjectPopup__top {
+  flex-wrap: wrap;
+  padding: var(--space-2) var(--space-3);
+}
+:root[data-form-factor="phone"] .ProjectPopup__top > :first-child {
+  flex-basis: 100%;
+}
+:root[data-form-factor="phone"] .ProjectPopup__list {
+  flex: 1;
+  max-height: none;
+  padding: 0 var(--space-1) var(--space-2);
+}
+:root[data-form-factor="phone"] .ProjectPopup__close, :root[data-form-factor="phone"] .ProjectPopup__actions > button {
+  width: var(--h-button);
+  height: var(--h-button);
+}

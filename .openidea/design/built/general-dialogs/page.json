@@ -1,0 +1,140 @@
+{
+  "title": "General dialogs",
+  "group": "dialogs",
+  "place": 50,
+  "frames": [
+    {
+      "id": "settings",
+      "title": "Settings",
+      "x": 0,
+      "y": 0,
+      "width": 980,
+      "height": 720,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "about",
+      "title": "About",
+      "x": 1060,
+      "y": 0,
+      "width": 520,
+      "height": 297,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "invalidate-caches",
+      "title": "Invalidate Caches",
+      "x": 1660,
+      "y": 0,
+      "width": 480,
+      "height": 274,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "customize-toolbar",
+      "title": "Customize Main Toolbar",
+      "x": 2220,
+      "y": 0,
+      "width": 760,
+      "height": 377,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "macros",
+      "title": "Edit Macros",
+      "x": 3060,
+      "y": 0,
+      "width": 620,
+      "height": 398,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "go-to-line",
+      "title": "Go to Line",
+      "x": 3760,
+      "y": 0,
+      "width": 340,
+      "height": 130,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "paste-history",
+      "title": "Paste from History",
+      "x": 4180,
+      "y": 0,
+      "width": 560,
+      "height": 580,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "project-structure",
+      "title": "Project Structure",
+      "x": 4820,
+      "y": 0,
+      "width": 1040,
+      "height": 720,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "question",
+      "title": "Question",
+      "x": 5940,
+      "y": 0,
+      "width": 460,
+      "height": 140,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "error",
+      "title": "Error",
+      "x": 6480,
+      "y": 0,
+      "width": 460,
+      "height": 140,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "text-input",
+      "title": "Text input",
+      "x": 7020,
+      "y": 0,
+      "width": 420,
+      "height": 179,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "new-project",
+      "title": "New Project",
+      "x": 7520,
+      "y": 0,
+      "width": 880,
+      "height": 620,
+      "states": [
+        { "id": "usual", "title": "Usual" },
+        { "id": "narrow", "title": "Narrow", "width": 442, "height": 522 }
+      ]
+    }
+  ]
+}

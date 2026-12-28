@@ -1,0 +1,575 @@
+/* src/features/vcs/DiffEditor.module.css */
+.DiffEditor__root {
+  position: relative;
+  container: diff-editor / inline-size;
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-app);
+}
+.DiffEditor__toolbar[hidden] {
+  display: none;
+}
+.DiffEditor__toolbar {
+  flex: none;
+  min-height: var(--h-header);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  gap: var(--space-0-5);
+  padding: var(--space-0-5) var(--space-1-5);
+  border-bottom: 1px solid var(--border);
+}
+.DiffEditor__toolbar > * {
+  flex-shrink: 0;
+}
+.DiffEditor__sep {
+  width: 1px;
+  height: 14px;
+  margin: 0 4px;
+  background: var(--border-strong);
+}
+.DiffEditor__toolbar > .DiffEditor__statusTools {
+  flex-shrink: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-0-5);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  margin-inline-start: auto;
+}
+.DiffEditor__statusTools > :not(.DiffEditor__count) {
+  flex: none;
+}
+.DiffEditor__count {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding-inline: var(--space-1-5);
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+.DiffEditor__count:empty {
+  display: none;
+}
+.DiffEditor__viewerModes {
+  display: inline-flex;
+  border-radius: var(--radius-control);
+  box-shadow: inset 0 0 0 1px var(--border-button);
+}
+@container diff-editor (max-width: 520px) {
+  .DiffEditor__toolbar > .DiffEditor__sep, .DiffEditor__statusTools > .DiffEditor__inlineOption, .DiffEditor__toolbar > .DiffEditor__leftInlineOption {
+    display: none;
+  }
+}
+.DiffEditor__labels {
+  flex: none;
+  display: flex;
+  height: var(--h-row);
+  border-bottom: 1px solid var(--border);
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.DiffEditor__label {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+}
+.DiffEditor__label + .DiffEditor__label {
+  border-left: 1px solid var(--border);
+}
+.DiffEditor__labels:not(.DiffEditor__unifiedTitles) > .DiffEditor__label:first-child:not(:only-child) {
+  flex: 0 0 var(--diff-b-start, 50%);
+}
+.DiffEditor__unifiedTitles {
+  flex-direction: column;
+  height: auto;
+}
+.DiffEditor__unifiedTitles > .DiffEditor__label {
+  flex: none;
+  height: var(--h-control-small);
+  border-left: 0;
+}
+.DiffEditor__inclusionLabel {
+  position: relative;
+  padding-inline-start: calc(var(--diff-icon-start, 0px) + var(--h-control-small) + var(--space-1));
+}
+.DiffEditor__fileInclusion {
+  position: absolute;
+  inset-inline-start: var(--diff-icon-start, 0px);
+  display: grid;
+  place-items: center;
+  width: var(--h-control-small);
+  height: 100%;
+  color: var(--fg-icon);
+}
+.DiffEditor__fileInclusion input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+}
+.DiffEditor__fileInclusion:has(:focus-visible), .DiffEditor__fileInclusion:has([data-shown~="focus-visible"]) {
+  outline: 1px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+.DiffEditor__labelText {
+  flex-shrink: 1000000;
+  min-width: 4ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.DiffEditor__label:has(> .DiffEditor__labelText ~ .DiffEditor__labelText) > .DiffEditor__labelText:first-child {
+  flex-shrink: 1;
+}
+.DiffEditor__label > .DiffEditor__badge {
+  flex: none;
+}
+.DiffEditor__labelFile {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg-subtle);
+  font-family: var(--font-ui);
+}
+.DiffEditor__sourceLabels {
+  font-size: var(--fs-ui);
+}
+.DiffEditor__sourceLabels .DiffEditor__label {
+  font-family: var(--font-ui);
+}
+.DiffEditor__sourceLabels .DiffEditor__labelText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.DiffEditor__sourceLabels .DiffEditor__labelFile {
+  font-size: var(--fs-small);
+}
+.DiffEditor__labelFile.DiffEditor__revisionPath {
+  display: inline-flex;
+  color: var(--fg-muted);
+  font-size: var(--fs-ui);
+}
+.DiffEditor__revisionDirectory, .DiffEditor__revisionFilename {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.DiffEditor__revisionFilename {
+  flex: none;
+  max-width: 100%;
+}
+.DiffEditor__badge {
+  padding: 0 5px;
+  border-radius: var(--radius-small);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-family: var(--font-ui);
+  font-size: var(--fs-tiny);
+  line-height: 15px;
+}
+.DiffEditor__findRow {
+  flex: none;
+  display: flex;
+  background: var(--bg-editor-inline, var(--bg-elev));
+  border-bottom: 1px solid var(--border-editor-tabs, var(--border));
+}
+.DiffEditor__findRow > div {
+  flex: 1;
+  min-width: 0;
+}
+.DiffEditor__findRow > div > div {
+  border-bottom: none;
+}
+.DiffEditor__findRowSplit > [data-side="a"] {
+  flex: 0 0 var(--diff-b-start, 50%);
+  border-right: 1px solid var(--border);
+}
+.DiffEditor__findRowSplit > [data-side="b"] {
+  flex: 0 0 calc(100% - var(--diff-b-start, 50%));
+  margin-left: auto;
+}
+.DiffEditor__findRowSplit > [data-side="b"]:only-child {
+  border-left: 1px solid var(--border);
+}
+.DiffEditor__message {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  color: var(--fg-subtle);
+}
+.DiffEditor__stagedNotice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  color: var(--fg-subtle);
+}
+.DiffEditor__indexDeletion {
+  --diff-inserted: var(--diff-deleted);
+  --diff-inserted-stripe: var(--diff-deleted-stripe);
+}
+.DiffEditor__host {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.DiffEditor__host:not([hidden]) {
+  animation: DiffEditor__diff-enter var(--dur) var(--ease) both;
+}
+.DiffEditor__host[hidden] {
+  display: none;
+}
+.DiffEditor__host > .cm-editor {
+  flex: 1;
+  min-height: 0;
+}
+.DiffEditor__host .cm-mergeView {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.DiffEditor__host .cm-mergeViewEditors {
+  min-height: 100%;
+}
+.DiffEditor__host .cm-mergeViewEditor {
+  min-width: 0;
+  overflow: clip;
+}
+.DiffEditor__host .cm-merge-revert {
+  width: 22px;
+  background: var(--bg-elev);
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+}
+.DiffEditor__host .cm-merge-revert button {
+  width: 20px;
+  margin-left: 1px;
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+  border-radius: var(--radius-small);
+}
+.DiffEditor__host .cm-merge-revert button:hover, .DiffEditor__host .cm-merge-revert button[data-shown~="hover"] {
+  color: var(--fg-strong);
+  background: var(--bg-toolbar-hover);
+}
+.DiffEditor__hunkGutter {
+  min-width: var(--h-row);
+}
+.DiffEditor__hunkButtons {
+  display: inline-flex;
+  vertical-align: top;
+}
+.DiffEditor__hunkButtons > button {
+  display: inline-grid;
+  place-items: center;
+  width: var(--h-row);
+  height: 100%;
+  min-height: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-control);
+  padding: 0;
+  background: transparent;
+  color: var(--fg-secondary);
+}
+.DiffEditor__unifiedRevert .DiffEditor__hunkButtons {
+  height: var(--openidea-editor-line-height, var(--lh-code));
+  color: var(--fg-icon);
+}
+.DiffEditor__unifiedRevert .DiffEditor__hunkButtons > button {
+  width: var(--h-control-small);
+  color: inherit;
+}
+.DiffEditor__unifiedControls {
+  display: inline-flex;
+  vertical-align: top;
+}
+.DiffEditor__unifiedSlot {
+  display: inline-flex;
+  width: var(--h-control-small);
+}
+.DiffEditor__hunkButtons > button:hover, .DiffEditor__hunkButtons > button[data-shown~="hover"], .DiffEditor__hunkButtons > button:focus-visible, .DiffEditor__hunkButtons > button[data-shown~="focus-visible"] {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+.DiffEditor__host .cm-diffBreadcrumbs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow: auto;
+  padding-inline: var(--space-2);
+  color: var(--fg-muted);
+  background: var(--bg-editor);
+}
+.DiffEditor__host .cm-diffBreadcrumbs:empty {
+  display: none;
+}
+.DiffEditor__host .cm-diffBreadcrumbs button {
+  white-space: nowrap;
+  padding: var(--space-1);
+  font: inherit;
+  border-radius: var(--radius-small);
+}
+.DiffEditor__host .cm-diffBreadcrumbs button:hover, .DiffEditor__host .cm-diffBreadcrumbs button[data-shown~="hover"] {
+  background: var(--bg-toolbar-hover);
+}
+.DiffEditor__host .cm-diffHideLineNumbers .cm-lineNumbers, .DiffEditor__host .cm-diffHideLineNumbers .cm-diffNumbers-original, .DiffEditor__host .cm-diffHideLineNumbers .cm-diffNumbers-modified {
+  display: none;
+}
+.DiffEditor__host .cm-diffArrows {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.DiffEditor__host .cm-merge-revert button.cm-diffArrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: default;
+}
+.DiffEditor__host .cm-diffHoverLine {
+  position: relative;
+}
+.DiffEditor__host .cm-diffHoverRevert {
+  position: absolute;
+  right: 8px;
+  top: calc((var(--openidea-editor-line-height, var(--lh-code)) - var(--space-4)) / 2);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: var(--space-4);
+  padding: 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-small);
+  background: var(--bg-elev);
+  color: var(--fg-secondary);
+  font-family: var(--font-ui);
+  font-size: var(--fs-tiny);
+}
+.DiffEditor__host .cm-diffHoverRevert:hover, .DiffEditor__host .cm-diffHoverRevert[data-shown~="hover"] {
+  color: var(--fg-strong);
+  background: var(--bg-hover);
+}
+.DiffEditor__host .cm-diffNumbers {
+  position: relative;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.DiffEditor__host .cm-diffNumbers .cm-gutterElement, .DiffEditor__host .cm-diffWidgetNumber {
+  min-inline-size: calc(var(--space-4) + var(--space-2));
+  padding-inline: var(--space-1) var(--space-2);
+}
+.DiffEditor__host .cm-diffWidgetNumbers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.DiffEditor__host .cm-diffWidgetNumber {
+  position: absolute;
+  inset-inline: 0;
+}
+.DiffEditor__noHighlight .cm-changedLine, .DiffEditor__noHighlight .cm-insertedLine, .DiffEditor__noHighlight .cm-changedText, .DiffEditor__noHighlight .cm-inlineChangedLine, .DiffEditor__noHighlight .cm-diffChunkRows, .DiffEditor__noHighlight .cm-diffChunkWordRect, .DiffEditor__noHighlight .cm-diffLine, .DiffEditor__noHighlight .cm-diffChangedGutter {
+  background: none !important;
+}
+.DiffEditor__paneScroll .cm-mergeViewEditors {
+  height: 100%;
+  min-height: 0;
+}
+.DiffEditor__paneScroll .cm-mergeViewEditor {
+  height: 100%;
+  min-height: 0;
+}
+.DiffEditor__paneScroll .cm-mergeViewEditor > .cm-editor, .DiffEditor__paneScroll .cm-mergeViewEditor > .cm-editor > .cm-scroller {
+  height: 100% !important;
+}
+.DiffEditor__paneScroll .cm-mergeViewEditor > .cm-editor > .cm-scroller {
+  overflow: auto !important;
+}
+.DiffEditor__measuringPanes {
+  opacity: 0;
+}
+.DiffEditor__host .cm-diffDivider {
+  position: relative;
+  flex: none;
+  width: 30px;
+  overflow: hidden;
+  background: var(--bg-editor, var(--bg-app));
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  cursor: col-resize;
+  touch-action: none;
+}
+.DiffEditor__host .cm-diffDivider:hover, .DiffEditor__host .cm-diffDivider[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.DiffEditor__host .cm-diffDivider:focus-visible, .DiffEditor__host .cm-diffDivider[data-shown~="focus-visible"] {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+.DiffEditor__host .cm-diffDivider svg {
+  position: absolute;
+  inset: 0;
+}
+.DiffEditor__host .cm-diffGap-inserted {
+  box-shadow: inset 0 1px 0 var(--gutter-added);
+}
+.DiffEditor__host .cm-diffGap-deleted {
+  box-shadow: inset 0 1px 0 var(--gutter-deleted);
+}
+.DiffEditor__host .cm-diffGap-inserted.cm-diffGapEnd {
+  box-shadow: inset 0 -1px 0 var(--gutter-added);
+}
+.DiffEditor__host .cm-diffGap-deleted.cm-diffGapEnd {
+  box-shadow: inset 0 -1px 0 var(--gutter-deleted);
+}
+.DiffEditor__notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  margin: 4px 8px 6px 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--bg-elev);
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+  color: var(--fg);
+  white-space: normal;
+}
+.DiffEditor__note + .DiffEditor__note {
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.DiffEditor__noteHead {
+  display: flex;
+  gap: var(--space-2);
+  font-size: var(--fs-small);
+  color: var(--fg-subtle);
+}
+.DiffEditor__noteAuthor {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.DiffEditor__noteBody {
+  margin-top: 2px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.DiffEditor__navHint {
+  position: absolute;
+  left: 50%;
+  bottom: 40px;
+  transform: translateX(-50%);
+  z-index: 5;
+  padding: 6px 12px;
+  border: 1px solid var(--border-tooltip);
+  border-radius: var(--radius-tooltip);
+  background: var(--bg-tooltip);
+  color: var(--fg-tooltip);
+  box-shadow: var(--shadow-tooltip);
+  font-size: var(--fs-small);
+  pointer-events: none;
+}
+@keyframes DiffEditor__diff-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .DiffEditor__host:not([hidden]) {
+    animation: none;
+  }
+}
+.DiffEditor__fit {
+  flex: none;
+  height: auto;
+}
+.DiffEditor__fit .DiffEditor__host {
+  flex: none;
+}
+.DiffEditor__fit .DiffEditor__host > .cm-editor {
+  flex: none;
+}
+.DiffEditor__fit .DiffEditor__host .cm-mergeView {
+  flex: none;
+  overflow-y: visible;
+}
+.DiffEditor__fit .DiffEditor__host .cm-mergeViewEditors {
+  min-height: 0;
+}
+.DiffEditor__filesCounter {
+  border: 0;
+  padding: 0 var(--space-1);
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-size: var(--fs-small);
+  border-radius: var(--radius-small);
+  cursor: pointer;
+}
+.DiffEditor__filesCounter:hover:not(:disabled), .DiffEditor__filesCounter[data-shown~="hover"]:not(:disabled), .DiffEditor__filesCounter[aria-expanded="true"] {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.DiffEditor__filesCounter:disabled {
+  color: var(--fg-muted);
+  cursor: default;
+}
+.DiffEditor__filesCounter:focus-visible, .DiffEditor__filesCounter[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.DiffEditor__filesPopup {
+  display: flex;
+  flex-direction: column;
+  width: 380px;
+  height: 320px;
+}
+.DiffEditor__filesPopupToolbar {
+  display: flex;
+  gap: var(--space-0-5);
+  padding: var(--space-1);
+  border-bottom: 1px solid var(--border);
+}
+.DiffEditor__filesPopupTree {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.DiffEditor__filesPopupDetail {
+  color: var(--fg-subtle);
+}
+.DiffEditor__added {
+  color: var(--vcs-added);
+}
+.DiffEditor__removed {
+  color: var(--vcs-deleted);
+}

@@ -1,0 +1,171 @@
+/* src/features/vcs/ApplyPatch.module.css */
+.ApplyPatch__dialog {
+  height: 440px;
+}
+.ApplyPatch__dialog > [data-dialog-body] {
+  display: flex;
+  flex-direction: column;
+}
+.ApplyPatch__preview {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 0;
+  padding: var(--space-2) var(--space-4) 0;
+}
+.ApplyPatch__fields {
+  display: grid;
+  gap: var(--space-2);
+}
+.ApplyPatch__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--fg);
+}
+.ApplyPatch__field > input {
+  min-width: 0;
+}
+.ApplyPatch__files {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: min(132px, 42vh);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+}
+.ApplyPatch__filesHeader {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--h-field);
+  padding-inline: var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+.ApplyPatch__heading {
+  margin: 0;
+  color: var(--fg);
+  font-size: var(--fs-ui);
+  font-weight: 500;
+}
+.ApplyPatch__filesHeading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.ApplyPatch__tree {
+  flex: 1;
+  min-height: 0;
+}
+.ApplyPatch__filePath {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+.ApplyPatch__fileName {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ApplyPatch__chooseBase {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+.ApplyPatch__chooseBase:hover, .ApplyPatch__chooseBase[data-shown~="hover"] {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.ApplyPatch__stats {
+  flex: none;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ApplyPatch__fileStatus {
+  display: grid;
+  flex: none;
+  width: var(--space-4);
+  place-items: center;
+}
+.ApplyPatch__warning, .ApplyPatch__error {
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+.ApplyPatch__warning {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  border-top: 1px solid var(--border-feedback-warning);
+  background: var(--bg-feedback-warning);
+  color: var(--fg-secondary);
+}
+.ApplyPatch__warning > svg {
+  flex: none;
+}
+.ApplyPatch__error {
+  color: var(--danger);
+}
+.ApplyPatch__patchDiff {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.ApplyPatch__patchDiffNav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--h-field);
+  padding-inline: var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+.ApplyPatch__diffEmpty {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  color: var(--fg-secondary);
+}
+.ApplyPatch__rawPatch {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.ApplyPatch__rawPatch > section {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.ApplyPatch__rawPatch > section + section {
+  border-left: 1px solid var(--border);
+}
+.ApplyPatch__rawPatch h2 {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-ui);
+  font-weight: 500;
+}
+.ApplyPatch__rawPatch pre {
+  flex: 1;
+  margin: 0;
+  overflow: auto;
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-app);
+  font: var(--fw-code, 400) var(--fs-code) / var(--lh-code) var(--font-mono);
+}

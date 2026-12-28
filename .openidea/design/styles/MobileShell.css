@@ -1,0 +1,373 @@
+/* src/workbench/mobile/MobileShell.module.css */
+.phoneMotion__push:where([data-phone-detail], [data-entering]) {
+  animation: MobileShell__phoneMotion__push 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes MobileShell__phoneMotion__push {
+  from {
+    transform: translateX(100%);
+  }
+}
+.MobileShell__shell {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-frame);
+  padding: var(--safe-area-top) var(--safe-area-right) 0 var(--safe-area-left);
+}
+.MobileShell__paired {
+  background: transparent;
+}
+.MobileShell__paired .MobileShell__appBar {
+  min-height: calc(var(--phone-hit) + var(--space-2));
+}
+.MobileShell__paired .MobileShell__navBar {
+  grid-template-columns: var(--phone-hit) minmax(0, 1fr) minmax(var(--phone-hit), auto);
+  --toolbar-icon-button-size: var(--phone-hit);
+}
+.MobileShell__paired .MobileShell__navBar > .MobileShell__iconButton {
+  width: var(--phone-hit);
+  height: var(--phone-hit);
+}
+.MobileShell__paired .MobileShell__tab {
+  min-height: var(--phone-hit);
+}
+.MobileShell__appBar {
+  flex: none;
+  height: var(--h-header);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+}
+.MobileShell__appBar:has(> .MobileShell__iconButton:first-child) {
+  padding-left: var(--space-1);
+}
+.MobileShell__switchers {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  overflow: hidden;
+}
+.MobileShell__switchers > * {
+  min-width: 0;
+  flex-shrink: 1;
+}
+.MobileShell__switchers [data-toolbar-label] {
+  min-inline-size: 0;
+  max-inline-size: min(var(--toolbar-label-width, 100vw), var(--toolbar-label-max, 100vw));
+}
+.MobileShell__switchers > :not(:first-child) [data-toolbar-label] {
+  --toolbar-label-max: 112px;
+}
+.MobileShell__paired .MobileShell__switchers {
+  container-type: inline-size;
+  --h-toolbar-widget: var(--phone-hit);
+  --toolbar-dropdown-gap: var(--space-1);
+  --toolbar-dropdown-pad-start: var(--space-1);
+  --toolbar-dropdown-pad-end: var(--space-1);
+}
+.MobileShell__paired .MobileShell__switchers > :first-child {
+  flex-grow: 1;
+}
+.MobileShell__paired .MobileShell__switchers > :not(:first-child) {
+  max-width: 54%;
+}
+@container (max-width: 300px) {
+  .MobileShell__switchers [data-branches-widget] > svg:last-child {
+    display: none;
+  }
+}
+@container (max-width: 268px) {
+  .MobileShell__switchers [data-phone-project-text] svg {
+    display: none;
+  }
+}
+@container (max-width: 220px) {
+  .MobileShell__switchers [data-branches-widget] {
+    --toolbar-dropdown-gap: var(--space-0-5);
+  }
+  .MobileShell__switchers [data-remote-badge] {
+    display: none;
+  }
+}
+.MobileShell__iconButton {
+  flex: none;
+  width: var(--h-button);
+  height: var(--h-button);
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-toolbar-button);
+  background: none;
+  color: var(--fg-icon);
+}
+.MobileShell__iconButton, .MobileShell__segment, .MobileShell__tile, .MobileShell__tab {
+  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.MobileShell__iconButton:active, .MobileShell__iconButton[data-shown~="active"] {
+  background: var(--bg-hover);
+}
+.MobileShell__segments {
+  flex: none;
+  display: flex;
+  gap: var(--space-0-5);
+  margin: 0 var(--island-gap) var(--island-gap);
+  padding: var(--space-0-5);
+  border-radius: var(--radius-popup);
+  background: var(--bg-island);
+}
+.MobileShell__segment {
+  flex: 1;
+  height: calc(var(--h-button) - 8px);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--fg-muted);
+  font: inherit;
+}
+.MobileShell__segment[aria-selected="true"] {
+  background: var(--bg-hover);
+  color: var(--fg-strong);
+}
+.MobileShell__pages {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  margin: 0 var(--island-gap);
+  overflow: clip;
+  border-radius: var(--island-radius);
+}
+.MobileShell__page {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--island-radius);
+  background: var(--bg-island);
+}
+.MobileShell__page[hidden] {
+  display: none;
+}
+.MobileShell__pages:has(> .MobileShell__page:is([data-swiping="x"], [data-entering])) > .MobileShell__behind[hidden], .MobileShell__pages:has(> .MobileShell__page:is([data-swiping="x"], [data-entering])) > .MobileShell__behind[hidden] > [data-toolwindow] {
+  display: flex;
+}
+.MobileShell__page:is([data-swiping="x"], [data-entering]) {
+  z-index: 1;
+}
+.MobileShell__page[data-swiping="x"] {
+  box-shadow: var(--shadow-popup);
+}
+.MobileShell__more {
+  flex: 1;
+  overflow: auto;
+  padding: var(--space-4) var(--space-3);
+}
+.MobileShell__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: var(--space-2);
+}
+.MobileShell__tile {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: var(--space-3) 0;
+  border: 0;
+  border-radius: var(--radius-popup);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--fs-tiny);
+}
+.MobileShell__tile:active, .MobileShell__tile[data-shown~="active"] {
+  background: var(--bg-hover);
+}
+.MobileShell__tileIcon {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-popup-large);
+  background: var(--bg-elev);
+  color: var(--fg-icon);
+}
+.MobileShell__tileLabel {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-wrap: balance;
+}
+.MobileShell__tabBar {
+  flex: none;
+  display: flex;
+  padding: var(--space-1) var(--space-1) max(var(--space-1), var(--safe-area-bottom, 0px));
+}
+.MobileShell__tab {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-0-5);
+  padding: var(--space-1) 0;
+  border: 0;
+  background: none;
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: var(--fs-tiny);
+}
+.MobileShell__tab[aria-current="page"] {
+  color: var(--accent);
+}
+.MobileShell__tabIcon {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.MobileShell__tabLabel {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.MobileShell__badge {
+  position: absolute;
+  top: -4px;
+  left: calc(100% - 6px);
+  min-width: 16px;
+  height: 16px;
+  padding: 0 var(--space-1);
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--fg-on-accent);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+}
+:root[data-keyboard] .MobileShell__tabBar {
+  display: none;
+}
+:root:not([data-keyboard]) .MobileShell__detail {
+  padding-bottom: max(var(--island-gap), var(--safe-area-bottom, 0px));
+}
+.MobileShell__navBar {
+  --toolbar-icon-button-size: 44px;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) minmax(44px, auto);
+}
+.MobileShell__navBar > .MobileShell__iconButton {
+  width: 44px;
+  height: 44px;
+}
+.MobileShell__navTitle {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.MobileShell__navTitleText {
+  font-size: var(--fs-input-large);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--fg-strong);
+}
+.MobileShell__navDetail {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.MobileShell__navActions {
+  display: flex;
+  justify-content: flex-end;
+}
+.MobileShell__paired .MobileShell__navActions > button:has([data-phone-project-text]) {
+  min-width: var(--phone-hit);
+  justify-content: center;
+}
+.MobileShell__navActions [data-phone-project-text] {
+  display: none;
+}
+.MobileShell__moreHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.MobileShell__editLink {
+  min-height: var(--h-button);
+  display: block;
+  margin: var(--space-4) auto 0;
+  border: 0;
+  background: none;
+  padding: var(--space-1) 0;
+  color: var(--accent);
+  font: inherit;
+}
+.MobileShell__editHint {
+  flex: 1;
+  margin: 0 0 var(--space-2);
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.MobileShell__editHintFull {
+  color: var(--danger);
+}
+.MobileShell__tilePinned .MobileShell__tileIcon {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.MobileShell__tileMark {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--bg-hover);
+  --icon-color: var(--fg);
+}
+.MobileShell__tileMarkOn {
+  background: var(--accent);
+  --icon-color: var(--fg-on-accent);
+}
+.MobileShell__tabBarEditing {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.MobileShell__tabMovable .MobileShell__tabIcon {
+  border-radius: var(--radius-toolbar-button);
+  outline: 1px dashed var(--border-strong, var(--border));
+  outline-offset: 3px;
+}
+.MobileShell__tabBarEditing:has(.MobileShell__tabDragged) .MobileShell__tabMovable:not(.MobileShell__tabDragged) {
+  transition: translate var(--dur) var(--ease);
+}
+.MobileShell__tabDragged {
+  z-index: 1;
+  transform: translateY(-4px);
+  transition: transform var(--dur-fast) var(--ease);
+}
+.MobileShell__tabDragged .MobileShell__tabIcon {
+  outline: 1.5px solid var(--accent);
+}

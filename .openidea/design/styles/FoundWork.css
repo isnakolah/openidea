@@ -1,0 +1,87 @@
+/* src/features/factory/task/FoundWork.module.css */
+.FoundWork__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.FoundWork__line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 26px;
+}
+.FoundWork__sign {
+  flex: none;
+}
+.FoundWork__open {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: start;
+}
+button.FoundWork__open {
+  color: var(--link);
+}
+button.FoundWork__open:hover .FoundWork__name, button.FoundWork__open[data-shown~="hover"] .FoundWork__name {
+  text-decoration: underline;
+}
+.FoundWork__open:focus-visible, .FoundWork__open[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.FoundWork__open > svg {
+  --icon-color: currentColor;
+  flex: none;
+}
+.FoundWork__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.FoundWork__open > .FoundWork__code {
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.FoundWork__state {
+  flex: none;
+}
+.FoundWork__line > small {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.FoundWork__off {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-inline-start: auto;
+  opacity: 0;
+}
+.FoundWork__line > small + .FoundWork__off {
+  margin-inline-start: 0;
+}
+.FoundWork__line:is(:hover, :focus-within) > .FoundWork__off, .FoundWork__line:is([data-shown~="hover"], [data-shown~="focus-within"]) > .FoundWork__off {
+  opacity: 1;
+}
+@media (hover: none) {
+  .FoundWork__off {
+    opacity: 1;
+  }
+}
+.FoundWork__popup {
+  box-sizing: border-box;
+  width: min(420px, calc(100vw - 32px));
+  max-height: 320px;
+  padding: 6px 8px 6px 12px;
+  overflow-y: auto;
+}

@@ -1,0 +1,86 @@
+<div class="Splitter__panel SettingsDialog__main" style="max-height: 100%; max-width: 100%; flex-grow: 1; overflow: auto; touch-action: pan-y;overflow:hidden;color:rgb(223, 225, 229);background-color:rgb(25, 26, 28);translate:none;box-sizing:border-box;width:758px;height:622px">
+  <div class="SettingsDialog__pageHeader">
+    <div class="SettingsDialog__crumbs" aria-label="Breadcrumb" title="Editor › General › Emmet">
+      <span class="SettingsDialog__parentCrumbs">
+        <span class="SettingsDialog__crumb">
+          <button class="SettingsDialog__crumbLink" type="button"><span class="SettingsDialog__crumbLabel">Editor</span></button>
+          <svg class="icons__icon SettingsDialog__crumbSep" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
+        </span>
+        <span class="SettingsDialog__crumb">
+          <button class="SettingsDialog__crumbLink" type="button"><span class="SettingsDialog__crumbLabel">General</span></button>
+          <svg class="icons__icon SettingsDialog__crumbSep" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
+        </span>
+      </span>
+      <span class="SettingsDialog__crumbLabel SettingsDialog__currentCrumb" aria-current="page">Emmet</span>
+    </div>
+    <div class="SettingsDialog__headerSlot"></div>
+    <span class="SettingsDialog__history">
+      <button class="Button__iconButton Button__is-small" aria-label="Back" disabled="" title="" type="button">
+        <svg class="icons__icon icons__mono" data-icon="arrow-left" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+      <button class="Button__iconButton Button__is-small" aria-label="Forward" disabled="" title="" type="button">
+        <svg class="icons__icon icons__mono" data-icon="arrow-right" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+    </span>
+  </div>
+  <div class="SettingsDialog__pageBody" style="overflow:hidden">
+    <div class="templates-settings-Settings__page">
+      <div class="templates-settings-Settings__emmetOptions">
+        <label class="Checkbox__row">
+          <span class="Checkbox__boxWrap">
+            <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
+            <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+              <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+            </span>
+          </span>
+          <span class="Checkbox__label">Enable Emmet</span>
+        </label>
+        <div class="templates-settings-Settings__emmetDependentOptions">
+          <div class="templates-settings-Settings__emmetRadioGroup" aria-label="Expand abbreviation with" role="radiogroup">
+            <span class="templates-settings-Settings__emmetRadioLabel">Expand abbreviation with</span>
+            <label class="Checkbox__row">
+              <span class="Checkbox__boxWrap">
+                <input class="Checkbox__native" checked="" name="_r_1u_" type="radio">
+                <span class="Checkbox__box Checkbox__radio Checkbox__on" aria-hidden="true"></span>
+              </span>
+              <span class="Checkbox__label"><code>Tab</code></span>
+            </label>
+            <label class="Checkbox__row">
+              <span class="Checkbox__boxWrap">
+                <input class="Checkbox__native" name="_r_1u_" type="radio">
+                <span class="Checkbox__box Checkbox__radio" aria-hidden="true"></span>
+              </span>
+              <span class="Checkbox__label"><code>Enter</code></span>
+            </label>
+          </div>
+          <label class="Checkbox__row">
+            <span class="Checkbox__boxWrap">
+              <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
+              <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+              </span>
+            </span>
+            <span class="Checkbox__label">Enable Emmet for unknown CSS properties</span>
+          </label>
+          <div class="templates-settings-Settings__hint">Let CSS properties Emmet does not know expand as written instead of being ignored.</div>
+        </div>
+      </div>
+      <div class="templates-settings-Settings__hint">Type an Emmet abbreviation in a markup or stylesheet file and press Tab to expand it.</div>
+      <section class="templates-settings-Settings__emmetPreview" aria-label="Emmet preview">
+        <div class="templates-settings-Settings__emmetExamples">
+          <div class="templates-settings-Settings__emmetExample">
+            <code>ul&gt;li.item*2</code>
+            <pre data-keep=""><code data-keep="">&lt;ul&gt;
+  &lt;li class="item"&gt;&lt;/li&gt;
+  &lt;li class="item"&gt;&lt;/li&gt;
+&lt;/ul&gt;</code></pre>
+          </div>
+          <div class="templates-settings-Settings__emmetExample">
+            <code>m10</code>
+            <pre data-keep=""><code data-keep="">margin: 10px;</code></pre>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>

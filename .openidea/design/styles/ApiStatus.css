@@ -1,0 +1,4 @@
+/* src/features/http-client/api/ui/ApiStatus.module.css */
+button.ApiStatus__failing, button.ApiStatus__failing:not(:disabled):hover, button.ApiStatus__failing:not(:disabled)[data-shown~="hover"] {
+  color: var(--danger);
+}

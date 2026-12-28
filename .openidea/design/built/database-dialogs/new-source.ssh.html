@@ -1,0 +1,116 @@
+<div class="ui-Dialog__dialog ui-Dialog__window" style="width: 760px;position:relative;inset:auto;max-width:none;max-height:none;box-sizing:border-box;width:760px;height:658px" aria-label="New Data Source" aria-modal="true" data-platform="mac" role="dialog" tabindex="-1">
+  <div class="ui-Dialog__titleBar ui-Dialog__macTitleBar"><span class="ui-Dialog__title">New Data Source</span></div>
+  <div class="ui-Dialog__body" style="overflow:hidden" data-dialog-body="">
+    <div class="Database__sourceLayout" style="height:560px">
+      <div class="Database__form">
+        <label class="Database__formLabel">Name:</label>
+        <div class="Database__formRow">
+          <input class="Input__input Input__framed Database__fill" placeholder="Orders" value="Orders">
+          <span class="Database__formLabel">Color:</span>
+          <button class="Select__trigger Select__framed Database__narrowSelect" aria-expanded="false" aria-haspopup="listbox" aria-label="Color" type="button">
+            <span class="Select__value"><span class="Database__colorValue">No color</span></span>
+            <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+          </button>
+          <span title="Available in all projects">
+            <label class="Checkbox__row">
+              <span class="Checkbox__boxWrap">
+                <input class="Checkbox__native" aria-checked="false" type="checkbox">
+                <span class="Checkbox__box" aria-hidden="true"></span>
+              </span>
+              <span class="Checkbox__label">Global</span>
+            </label>
+          </span>
+        </div>
+        <span></span>
+        <button class="Database__linkButton" type="button">Add comment</button>
+      </div>
+      <div class="src-ui-Tabs__strip src-ui-Tabs__compact Database__dialogTabs">
+        <div class="src-ui-Tabs__scroller" style="overflow:hidden" aria-label="Data source settings" role="tablist">
+          <div class="src-ui-Tabs__tab">
+            <button class="src-ui-Tabs__tabButton" aria-selected="false" role="tab" tabindex="-1" type="button"><span class="src-ui-Tabs__tabLabel">General</span></button>
+          </div>
+          <div class="src-ui-Tabs__tab">
+            <button class="src-ui-Tabs__tabButton" aria-selected="false" role="tab" tabindex="-1" type="button"><span class="src-ui-Tabs__tabLabel">Options</span></button>
+          </div>
+          <div class="src-ui-Tabs__tab src-ui-Tabs__selected">
+            <button class="src-ui-Tabs__tabButton" aria-selected="true" data-pointer-focus="" data-shown="focus" role="tab" tabindex="0" type="button">
+              <span class="src-ui-Tabs__tabLabel">SSH/SSL</span>
+            </button>
+          </div>
+          <div class="src-ui-Tabs__tab">
+            <button class="src-ui-Tabs__tabButton" aria-selected="false" role="tab" tabindex="-1" type="button"><span class="src-ui-Tabs__tabLabel">Schemas</span></button>
+          </div>
+          <div class="src-ui-Tabs__tab">
+            <button class="src-ui-Tabs__tabButton" aria-selected="false" role="tab" tabindex="-1" type="button"><span class="src-ui-Tabs__tabLabel">Advanced</span></button>
+          </div>
+        </div>
+      </div>
+      <div class="Database__form Database__sourcePanel" style="overflow:hidden" role="tabpanel">
+        <span></span>
+        <label class="Checkbox__row">
+          <span class="Checkbox__boxWrap">
+            <input class="Checkbox__native" aria-checked="false" type="checkbox">
+            <span class="Checkbox__box" aria-hidden="true"></span>
+          </span>
+          <span class="Checkbox__label">Use SSH tunnel</span>
+        </label>
+        <span class="Database__formLabel">Configuration:</span>
+        <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="SSH configuration" disabled="" type="button">
+          <span class="Select__value">Custom (fields below)</span>
+          <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+        </button>
+        <label class="Database__formLabel">Host:</label>
+        <div class="Database__formRow">
+          <input class="Input__input Input__framed Database__fill" disabled="" placeholder="host or ~/.ssh/config alias">
+          <label class="Database__formLabel">Port:</label>
+          <input class="Input__input Input__framed Database__portInput" disabled="" placeholder="22">
+        </div>
+        <label class="Database__formLabel">User:</label>
+        <input class="Input__input Input__framed" disabled="" placeholder="from ~/.ssh/config">
+        <span class="Database__formLabel">Authentication:</span>
+        <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="SSH authentication type" disabled="" type="button">
+          <span class="Select__value">OpenSSH config and authentication agent</span>
+          <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+        </button>
+        <span></span>
+        <span class="Database__formHint">Uses HostName, User, Port, IdentityFile and ProxyJump from ~/.ssh/config, and keys of the SSH agent.</span>
+        <span></span>
+        <div class="Database__formRow">
+          <button class="Button__button Button__secondary Button__small" disabled="" type="button">Test SSH Tunnel</button>
+          <span class="Database__formHint">Logs in to the SSH host and checks that it reaches the database host and port.</span>
+        </div>
+        <div class="Database__formSection">SSL</div>
+        <span class="Database__formLabel">Mode:</span>
+        <button class="Select__trigger Select__framed Database__narrowSelect" aria-expanded="false" aria-haspopup="listbox" aria-label="SSL mode" type="button">
+          <span class="Select__value">Prefer</span>
+          <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+        </button>
+        <label class="Database__formLabel">CA file:</label>
+        <div class="Database__formRow">
+          <input class="Input__input Input__framed Database__fill" placeholder="">
+          <button class="Button__button Button__secondary" type="button">Browse…</button>
+        </div>
+        <label class="Database__formLabel">Client certificate file:</label>
+        <div class="Database__formRow">
+          <input class="Input__input Input__framed Database__fill">
+          <button class="Button__button Button__secondary" type="button">Browse…</button>
+        </div>
+        <label class="Database__formLabel">Client key file:</label>
+        <div class="Database__formRow">
+          <input class="Input__input Input__framed Database__fill">
+          <button class="Button__button Button__secondary" type="button">Browse…</button>
+        </div>
+      </div>
+      <div class="Database__testResult" style="max-height:225px;overflow:hidden" role="status"></div>
+    </div>
+  </div>
+  <div class="ui-Dialog__footer" data-dialog-footer="">
+    <div class="ui-Dialog__footerStart">
+      <button class="Button__button Button__secondary" type="button">Test Connection</button>
+    </div>
+    <div class="ui-Dialog__buttons">
+      <button class="Button__button Button__secondary" type="button">Cancel</button>
+      <button class="Button__button Button__primary" data-dialog-default="" type="button">OK</button>
+    </div>
+  </div>
+</div>

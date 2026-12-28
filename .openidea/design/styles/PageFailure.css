@@ -1,0 +1,36 @@
+/* src/workbench/PageFailure.module.css */
+.PageFailure__page {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  outline: none;
+}
+.PageFailure__page .PageFailure__said {
+  flex: none;
+  height: auto;
+}
+.PageFailure__details {
+  max-inline-size: 100%;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.PageFailure__details summary {
+  inline-size: fit-content;
+  margin-inline: auto;
+  border-radius: var(--radius-small);
+}
+.PageFailure__details pre {
+  margin: var(--space-2) 0 0;
+  max-block-size: 240px;
+  overflow: auto;
+  font-family: var(--font-mono);
+  user-select: text;
+}

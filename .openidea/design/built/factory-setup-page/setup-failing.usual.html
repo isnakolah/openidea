@@ -1,0 +1,33 @@
+<div class="Popup__popup Popup__surface plan-plan__popover" style="position: fixed; left: 46px; top: 198px; max-width: 1388px;max-width:1388px;overflow:hidden;position:relative;inset:auto;max-width:none;max-height:none;box-sizing:border-box;width:392px;height:236px" aria-label="2 of 311 tests fail on main" data-popup="" data-positioned="true" role="dialog" tabindex="-1">
+  <div class="plan-plan__panel">
+    <header class="plan-plan__head">
+      <h3>2 of 311 tests fail on main</h3>
+      <button class="Button__iconButton Button__is-small Button__closeButton" aria-label="Close" title="" type="button">
+        <svg class="icons__icon Button__closeIdle" data-icon="project-tab-close" aria-hidden="true" height="16" width="16"></svg>
+        <svg class="icons__icon Button__closeHovered" data-icon="project-tab-close-hovered" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+    </header>
+    <p class="plan-plan__say">They failed before anybody changed anything, so no task is blamed for them. Repairing them is first in the plan.</p>
+    <input class="Input__input Input__framed Input__mono plan-plan__field" aria-label="Test command" data-shown="focus focus-visible focus-within" placeholder="Test command" value="dotnet test">
+    <ul class="plan-plan__rows" style="overflow:hidden" aria-label="2 of 311 tests fail on main">
+      <li class="plan-plan__row">
+        <svg class="icons__icon icons__mono" data-icon="file" aria-hidden="true" height="14" width="14"></svg>
+        <span class="plan-plan__words">From tests/Orders.Tests</span>
+      </li>
+      <li class="plan-plan__row">
+        <svg class="icons__icon plan-plan__bad" data-icon="test-failed" aria-hidden="true" height="14" width="14"></svg>
+        <span class="plan-plan__words plan-plan__code">Refund_rounds_half_a_cent</span>
+        <span class="plan-plan__meta plan-plan__bad">12.34, not 12.35</span>
+      </li>
+      <li class="plan-plan__row">
+        <svg class="icons__icon plan-plan__bad" data-icon="test-failed" aria-hidden="true" height="14" width="14"></svg>
+        <span class="plan-plan__words plan-plan__code">Closes_early_on_holidays</span>
+        <span class="plan-plan__meta plan-plan__bad">timed out</span>
+      </li>
+    </ul>
+    <div class="plan-plan__acts">
+      <button class="Button__button Button__secondary Button__small" type="button">Try Again</button>
+      <button class="Button__button Button__secondary Button__small" type="button">Leave Them</button>
+    </div>
+  </div>
+</div>

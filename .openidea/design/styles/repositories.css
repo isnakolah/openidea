@@ -1,0 +1,443 @@
+/* src/features/factory/manage/repositories/repositories.module.css */
+.repositories__table {
+  font-size: var(--fs-ui);
+}
+.repositories__table .repositories__row {
+  position: relative;
+  min-height: 30px;
+}
+.repositories__open {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg-strong);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+.repositories__open > svg {
+  flex: none;
+  color: var(--fg-secondary);
+}
+.repositories__open > .repositories__home {
+  color: var(--info);
+}
+.repositories__open > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.repositories__open::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  content: "";
+}
+.repositories__open:focus-visible, .repositories__open[data-shown~="focus-visible"] {
+  outline: none;
+}
+.repositories__open:focus-visible::after, .repositories__open[data-shown~="focus-visible"]::after {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.repositories__what {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+.repositories__what > svg {
+  flex: none;
+}
+.repositories__what > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.repositories__what[data-trouble] {
+  color: var(--warning);
+}
+.repositories__row button:not(.repositories__open), .repositories__step button:not(.repositories__open) {
+  position: relative;
+  z-index: 1;
+}
+.repositories__quiet {
+  display: inline-flex;
+  opacity: 0;
+}
+:is(.repositories__row, .repositories__step):is(:hover, :focus-within) .repositories__quiet, :is(.repositories__row, .repositories__step):is([data-shown~="hover"], [data-shown~="focus-within"]) .repositories__quiet, .repositories__quiet:has([aria-expanded="true"]) {
+  opacity: 1;
+}
+@media (hover: none) {
+  .repositories__quiet {
+    opacity: 1;
+  }
+}
+.repositories__hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.repositories__search {
+  width: 190px;
+  min-width: 0;
+}
+@container factory-page (max-width: 760px) {
+  .repositories__table {
+    --columns: 140px minmax(0, 1fr) 72px 72px 52px;
+  }
+  .repositories__table [role="row"] > :nth-child(n + 5):nth-child(-n + 7) {
+    display: none;
+  }
+  .repositories__table .repositories__what > span, .repositories__news .repositories__why, .repositories__lost .repositories__why {
+    padding: 4px 0;
+    white-space: normal;
+  }
+}
+@container factory-page (max-width: 560px) {
+  .repositories__table {
+    --columns: 132px minmax(0, 1fr) 52px;
+  }
+  .repositories__table [role="row"] > :nth-child(n + 3):nth-child(-n + 7) {
+    display: none;
+  }
+}
+.repositories__plain, .repositories__news ul, .repositories__box ul, .repositories__steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.repositories__part > header, .repositories__news > header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+}
+.repositories__part h2, .repositories__news h2 {
+  margin: 0;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+.repositories__part > header {
+  padding: 0 6px;
+}
+.repositories__part > header > span {
+  min-width: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.repositories__why {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.repositories__lost {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 30px;
+  padding: 0 6px;
+  border-top: 1px solid var(--border-content);
+}
+.repositories__lost:hover, .repositories__lost[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.repositories__lost > code {
+  flex: 0 1 auto;
+  min-width: 60px;
+  overflow: hidden;
+  color: var(--fg-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.repositories__lost > .repositories__why {
+  color: var(--fg-secondary);
+}
+.repositories__lost > button {
+  flex: none;
+}
+.repositories__at {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.repositories__lost > .repositories__at {
+  flex: 0 1 auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--link);
+  cursor: pointer;
+}
+.repositories__at:hover:is(button), .repositories__at[data-shown~="hover"]:is(button) {
+  text-decoration: underline;
+}
+.repositories__at:focus-visible, .repositories__at[data-shown~="focus-visible"], .repositories__beyond button:focus-visible, .repositories__beyond button[data-shown~="focus-visible"], .repositories__hit:focus-visible, .repositories__hit[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.repositories__beyond {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-height: 28px;
+  padding: 0 6px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.repositories__beyond button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  padding: 2px 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+.repositories__beyond button:hover:not(:disabled), .repositories__beyond button[data-shown~="hover"]:not(:disabled) {
+  text-decoration: underline;
+}
+.repositories__hit {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 28px;
+  padding: 0 6px;
+  border: 0;
+  border-bottom: 1px solid var(--border-content);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.repositories__hit:hover, .repositories__hit[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.repositories__hit > code {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.repositories__hit > span:last-child {
+  flex: none;
+  color: var(--fg-secondary);
+}
+.repositories__foot {
+  margin: 0;
+  padding: 0 6px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  line-height: 17px;
+}
+.repositories__news {
+  padding: 2px 4px 6px 12px;
+  border: 1px solid var(--border-content);
+  border-radius: 8px;
+}
+.repositories__news h2 {
+  flex: 1;
+}
+.repositories__news li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 26px;
+}
+.repositories__news li > svg {
+  flex: none;
+  color: var(--fg-secondary);
+}
+.repositories__news li > button {
+  flex: none;
+}
+.repositories__news time {
+  flex: none;
+  min-width: 34px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+.repositories__undo {
+  display: flex;
+  flex: none;
+  width: 24px;
+}
+.repositories__box {
+  overflow: hidden;
+  border: 1px solid var(--border-content);
+  border-radius: 8px;
+}
+.repositories__found {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 34px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--border-content);
+}
+.repositories__found:hover, .repositories__found[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.repositories__found[data-off] > :not(.repositories__tick), .repositories__found[data-off] .repositories__foundName {
+  color: var(--fg-muted);
+}
+.repositories__tick {
+  flex: 0 0 170px;
+  min-width: 0;
+}
+.repositories__foundName {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--fg-strong);
+}
+.repositories__foundName > svg {
+  flex: none;
+  color: var(--fg-secondary);
+}
+.repositories__foundName > b {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.repositories__found > .repositories__at {
+  flex: 0 1 auto;
+}
+.repositories__where {
+  flex: none;
+  width: 104px;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.repositories__go {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-height: 44px;
+  padding: 0 10px;
+}
+.repositories__estimate {
+  flex: 1;
+  min-width: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+@container factory-page (max-width: 760px) {
+  .repositories__found > .repositories__at {
+    display: none;
+  }
+}
+.repositories__step {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: 7px 6px;
+  border-bottom: 1px solid var(--border-content);
+  line-height: 18px;
+}
+.repositories__step:hover, .repositories__step[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.repositories__stage {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 18px;
+  color: var(--fg-muted);
+}
+.repositories__step[data-stage="done"] .repositories__stage {
+  color: var(--success);
+}
+.repositories__step:is([data-stage="noAccess"], [data-stage="failed"]) .repositories__stage {
+  color: var(--warning);
+}
+.repositories__step > .repositories__open, .repositories__name {
+  flex: none;
+  width: 128px;
+  overflow: hidden;
+  color: var(--fg-strong);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.repositories__said {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.repositories__step[data-stage="wait"] .repositories__said {
+  color: var(--fg-muted);
+}
+.repositories__said > small {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.repositories__act {
+  display: flex;
+  flex: none;
+  min-width: 22px;
+  margin: -2px 0;
+}
+.repositories__alone {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 30px;
+  margin: 0;
+  padding: 0 6px;
+  color: var(--fg-secondary);
+}
+.repositories__alone > svg {
+  flex: none;
+  color: var(--info);
+}
+.repositories__alone b {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.repositories__failed {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.repositories__coming {
+  display: flex;
+  padding: 6px;
+}

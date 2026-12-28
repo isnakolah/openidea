@@ -1,0 +1,102 @@
+/* src/features/http-client/api/ui/Sql.module.css */
+.Sql__line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 24px;
+  padding: 0 12px;
+  border: none;
+  background: none;
+  color: var(--fg-editor);
+  font: inherit;
+  text-align: left;
+}
+.Sql__line:hover, .Sql__line[data-shown~="hover"], .Sql__open {
+  background: var(--bg-hover);
+}
+.Sql__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.Sql__times {
+  flex: none;
+  padding: 0 5px;
+  border-radius: var(--radius-small);
+  background: color-mix(in srgb, var(--warning) 20%, transparent);
+  color: var(--warning);
+  font-size: var(--fs-small);
+}
+.Sql__ms {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.Sql__card {
+  margin: 4px 12px 8px 36px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-popup);
+}
+.Sql__sql {
+  margin: 0;
+  padding: 8px 12px;
+  overflow-x: auto;
+  color: var(--fg-editor);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  line-height: 20px;
+  white-space: pre;
+}
+.Sql__more {
+  padding: 0 6px;
+  border: none;
+  border-radius: var(--radius-small);
+  background: var(--bg-fold-placeholder);
+  color: var(--fg-fold-placeholder);
+  font: inherit;
+}
+.Sql__foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 30px;
+  padding: 0 6px 0 12px;
+  border-top: 1px solid var(--border);
+  font-size: var(--fs-small);
+  color: var(--fg-muted);
+}
+.Sql__values {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+}
+.Sql__link {
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--link, var(--info));
+  font: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.Sql__link:hover, .Sql__link[data-shown~="hover"] {
+  text-decoration: underline;
+}
+.Sql__advice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 2px 12px 6px 36px;
+}
+.Sql__advice > span:first-child {
+  flex: 1 1 160px;
+}

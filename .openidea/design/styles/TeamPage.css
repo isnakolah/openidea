@@ -1,0 +1,455 @@
+/* src/features/factory/manage/TeamPage.module.css */
+.TeamPage__page {
+  --h-field: 22px;
+  --combo-pad-start: 8px;
+  --combo-pad-end: 4px;
+  display: contents;
+}
+.TeamPage__part {
+  min-width: 0;
+}
+.TeamPage__part > header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+}
+.TeamPage__part h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+.TeamPage__secondary {
+  color: var(--fg-secondary);
+}
+.TeamPage__muted {
+  color: var(--fg-muted);
+}
+.TeamPage__none {
+  margin: 0;
+  padding: 2px 6px;
+  color: var(--fg-muted);
+}
+.TeamPage__team > [role="row"]:not(:first-child) {
+  min-height: 29px;
+}
+.TeamPage__team .TeamPage__role {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.TeamPage__role > span {
+  display: flex;
+  flex: none;
+}
+.TeamPage__role > b {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-strong);
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+.TeamPage__shown {
+  display: block;
+  padding-left: 8px;
+  line-height: 17px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.TeamPage__missing {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.TeamPage__missing > svg {
+  flex: none;
+  color: var(--warning);
+}
+.TeamPage__missing > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.TeamPage__unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.TeamPage__typed {
+  width: 100%;
+}
+.TeamPage__unchecked {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0 6px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.TeamPage__shown .TeamPage__missing > span {
+  overflow: visible;
+}
+.TeamPage__team [role="cell"]:has(> button, > input, .TeamPage__typed) {
+  overflow: visible;
+}
+.TeamPage__team [role="cell"] > button {
+  width: 100%;
+}
+.TeamPage__team > [role="row"] > [role="cell"]:nth-child(6) {
+  padding-block: 3px;
+  line-height: 17px;
+  white-space: normal;
+}
+.TeamPage__lead {
+  display: none;
+}
+.TeamPage__where {
+  min-width: 0;
+}
+.TeamPage__where > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-2);
+  padding: 5px 0;
+}
+.TeamPage__where h2 {
+  flex: none;
+  margin: 0;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  line-height: 18px;
+}
+.TeamPage__aside {
+  flex: 1 1 320px;
+  min-width: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  line-height: 16px;
+}
+.TeamPage__places > [role="row"]:not(:first-child) {
+  min-height: 29px;
+}
+.TeamPage__places .TeamPage__role {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.TeamPage__places .TeamPage__role svg {
+  color: var(--fg-secondary);
+}
+.TeamPage__places .TeamPage__role [data-home] svg {
+  color: var(--info);
+}
+.TeamPage__places [role="cell"]:has(> button) {
+  overflow: visible;
+}
+.TeamPage__places [role="cell"] > button {
+  width: 50px;
+}
+.TeamPage__places code {
+  color: var(--fg-secondary);
+}
+.TeamPage__places > [role="row"] > [role="cell"]:nth-child(6) {
+  padding-block: 3px;
+  line-height: 17px;
+  white-space: normal;
+}
+.TeamPage__facts {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  margin: 2px 0 0;
+  padding: 0 6px;
+}
+.TeamPage__fact {
+  display: contents;
+}
+.TeamPage__facts dt {
+  padding: 2.5px 0;
+  color: var(--fg-muted);
+  line-height: 17px;
+}
+.TeamPage__facts dd {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 22px;
+  margin: 0;
+  color: var(--fg);
+  line-height: 17px;
+}
+.TeamPage__value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.TeamPage__picked {
+  flex: none;
+  min-width: 170px;
+}
+.TeamPage__note {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--fg-muted);
+  overflow-wrap: anywhere;
+}
+.TeamPage__note.TeamPage__mono {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.TeamPage__note.TeamPage__warn {
+  color: var(--warning);
+}
+.TeamPage__facts .TeamPage__text {
+  flex: 0 100000 460px;
+  min-width: 140px;
+}
+.TeamPage__facts .TeamPage__text.TeamPage__mono {
+  font-size: var(--fs-small);
+}
+.TeamPage__facts .TeamPage__pick {
+  flex: none;
+  width: 170px;
+}
+.TeamPage__facts .TeamPage__day {
+  flex: 0 1 140px;
+  width: 140px;
+}
+.TeamPage__facts .TeamPage__branch {
+  flex: 0 100000 282px;
+  min-width: 90px;
+}
+.TeamPage__facts dd.TeamPage__wrong {
+  grid-column: 2;
+  min-height: 0;
+  color: var(--danger);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+.TeamPage__halves {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2) 24px;
+}
+.TeamPage__halves ul {
+  margin: 2px 0 0;
+  padding: 0 6px;
+  list-style: none;
+}
+.TeamPage__halves li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 24px;
+  overflow-wrap: anywhere;
+}
+.TeamPage__halves li > span {
+  min-width: 0;
+}
+.TeamPage__halves li > svg, .TeamPage__rule > svg {
+  flex: none;
+  color: var(--fg-muted);
+}
+.TeamPage__halves li[data-icon="check"] > svg {
+  color: var(--success);
+}
+.TeamPage__rule {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0 6px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  line-height: 17px;
+}
+.TeamPage__rule > svg {
+  margin-top: 1px;
+}
+.TeamPage__lately {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.TeamPage__grants > [role="row"]:not(:first-child) {
+  min-height: 31px;
+}
+.TeamPage__grants [role="cell"].TeamPage__ref {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.TeamPage__grants [role="cell"].TeamPage__state {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1-5);
+  overflow: visible;
+  font-size: var(--fs-small);
+}
+.TeamPage__state > span {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  text-overflow: ellipsis;
+}
+.TeamPage__state > .TeamPage__active {
+  color: var(--link);
+}
+.TeamPage__state > button {
+  flex: none;
+  height: 22px;
+  padding: 0 8px;
+}
+.TeamPage__foot {
+  margin: 0;
+  padding: 0 6px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.TeamPage__grants [role="cell"]:nth-child(2), .TeamPage__grants [role="cell"]:nth-child(3), .TeamPage__grants [role="cell"]:nth-child(4) {
+  padding-block: 6px;
+  line-height: 18px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@container (max-width: 700px) {
+  .TeamPage__team {
+    --columns: 96px 48px minmax(90px, 1fr) 88px minmax(100px, 1fr) minmax(56px, 0.8fr);
+  }
+  .TeamPage__team > [role="row"] {
+    column-gap: var(--space-2);
+  }
+}
+@container (max-width: 640px) {
+  .TeamPage__places {
+    --columns: minmax(0, 1.4fr) 60px 56px minmax(0, 1fr);
+  }
+  .TeamPage__places > [role="row"] {
+    column-gap: var(--space-2);
+  }
+  .TeamPage__places [role="columnheader"]:nth-child(4), .TeamPage__places [role="columnheader"]:nth-child(5) {
+    display: none;
+  }
+  .TeamPage__places [role="cell"]:nth-child(4), .TeamPage__places [role="cell"]:nth-child(5) {
+    display: flex;
+    grid-column: 1 / -1;
+    align-items: baseline;
+    gap: var(--space-2);
+    padding: 0 0 3px 24px;
+    line-height: 17px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .TeamPage__places [role="cell"]:nth-child(4) {
+    grid-row: 2;
+  }
+  .TeamPage__places [role="cell"]:nth-child(5) {
+    grid-row: 3;
+  }
+  .TeamPage__places > [role="row"] > [role="cell"]:nth-child(6) {
+    grid-row: 1;
+    grid-column: 4;
+  }
+  .TeamPage__places .TeamPage__lead {
+    display: block;
+    flex: none;
+    min-width: 36px;
+    color: var(--fg-muted);
+    font-size: var(--fs-small);
+  }
+  .TeamPage__halves {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .TeamPage__grants {
+    --columns: 72px minmax(0, 1fr) minmax(0, 0.9fr) 104px;
+  }
+  .TeamPage__grants [role="columnheader"]:nth-child(4) {
+    display: none;
+  }
+  .TeamPage__grants [role="columnheader"]:nth-child(5), .TeamPage__grants [role="cell"]:nth-child(5) {
+    grid-row: 1;
+    grid-column: 4;
+  }
+  .TeamPage__grants [role="cell"]:nth-child(4) {
+    grid-row: 2;
+    grid-column: 2 / -1;
+    padding-top: 0;
+  }
+  .TeamPage__grants [role="cell"]:nth-child(4):empty {
+    display: none;
+  }
+}
+@container (max-width: 560px) {
+  .TeamPage__facts dd {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .TeamPage__facts .TeamPage__note {
+    flex-basis: 100%;
+    padding-bottom: 2px;
+  }
+  .TeamPage__facts .TeamPage__text {
+    flex: 1 1 100%;
+  }
+  .TeamPage__team {
+    --columns: 96px 48px minmax(100px, 1fr) minmax(88px, 0.6fr);
+  }
+  .TeamPage__team > [role="row"] {
+    column-gap: var(--space-1-5);
+  }
+  .TeamPage__team > [role="row"] > :nth-child(6), .TeamPage__team [role="columnheader"]:nth-child(5) {
+    display: none;
+  }
+  .TeamPage__team [role="cell"]:nth-child(5) {
+    display: flex;
+    grid-row: 2;
+    grid-column: 2 / -1;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 26px;
+    padding-bottom: 3px;
+  }
+  .TeamPage__team [role="cell"]:nth-child(5) > :last-child {
+    flex: 1;
+    min-width: 0;
+    text-align: start;
+  }
+  .TeamPage__team .TeamPage__lead {
+    display: block;
+    flex: 0 1 auto;
+    overflow: hidden;
+    color: var(--fg-muted);
+    font-size: var(--fs-small);
+    text-overflow: ellipsis;
+  }
+}
+@container (max-width: 480px) {
+  .TeamPage__grants {
+    --columns: 72px minmax(0, 1fr) auto;
+  }
+  .TeamPage__grants [role="columnheader"]:nth-child(3) {
+    display: none;
+  }
+  .TeamPage__grants [role="columnheader"]:nth-child(5), .TeamPage__grants [role="cell"]:nth-child(5) {
+    grid-column: 3;
+  }
+  .TeamPage__grants [role="cell"]:nth-child(3) {
+    grid-row: 2;
+    grid-column: 2 / -1;
+    padding-top: 0;
+  }
+  .TeamPage__grants [role="cell"]:nth-child(3):empty {
+    display: none;
+  }
+  .TeamPage__grants [role="cell"]:nth-child(4) {
+    grid-row: 3;
+  }
+}

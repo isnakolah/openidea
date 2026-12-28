@@ -1,0 +1,137 @@
+/* src/ui/Input.module.css */
+.Input__input {
+  height: var(--h-field, 28px);
+  min-width: 0;
+  padding: 0 8px;
+  appearance: none;
+  border: 0;
+  background: var(--bg-input);
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  outline: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.Input__input::placeholder, .Input__searchInput::placeholder {
+  color: var(--fg-faint);
+}
+.Input__mono {
+  font-family: var(--font-mono);
+}
+.Input__framed {
+  border-radius: var(--radius-control, 4px);
+  background: var(--bg-field, var(--bg-button));
+  box-shadow: inset 0 0 0 1px var(--border-button);
+  transition: box-shadow var(--dur-fast) var(--ease);
+}
+:where(:root[data-touch]) input.Input__framed {
+  --hit-pad: max(0px, calc((var(--phone-hit, 44px) - var(--h-field, 28px)) / 2));
+  height: calc(var(--h-field, 28px) + 2 * var(--hit-pad));
+  border-block: var(--hit-pad) solid transparent;
+  margin-block: calc(-1 * var(--hit-pad));
+  border-radius: calc(var(--radius-control, 4px) + var(--hit-pad));
+  background-clip: padding-box;
+}
+:where(:root[data-touch]) input.Input__framed:focus, :where(:root[data-touch]) input.Input__framed[data-shown~="focus"] {
+  box-shadow: inset 0 0 0 2px var(--focus-ring);
+}
+.Input__framed:focus, .Input__framed[data-shown~="focus"], .Input__framed:focus-within, .Input__framed[data-shown~="focus-within"] {
+  box-shadow: inset 0 0 0 1px var(--focus-ring), 0 0 0 1px var(--focus-ring);
+}
+.Input__framed:disabled {
+  background: transparent;
+  color: var(--fg-faint);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.Input__bare {
+  border: 0;
+  padding: 0;
+  background: none;
+}
+.Input__input[aria-invalid="true"].Input__framed, .Input__invalid.Input__framed {
+  box-shadow: inset 0 0 0 1px var(--danger), 0 0 0 1px var(--danger);
+}
+.Input__searchField {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  height: var(--h-field, 28px);
+  min-width: 0;
+  padding: 0 4px 0 8px;
+}
+.Input__leading {
+  color: var(--fg-muted);
+  margin-right: 4px;
+}
+.Input__searchInput {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  appearance: none;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  -webkit-user-select: text;
+  user-select: text;
+}
+:where(:root[data-touch]) .Input__searchField:not(.Input__multiline) > input.Input__searchInput {
+  --hit-pad: max(0px, calc((var(--phone-hit, 44px) - var(--h-field, 28px)) / 2));
+  height: calc(100% + 2 * var(--hit-pad));
+  border-block: var(--hit-pad) solid transparent;
+  margin-block: calc(-1 * var(--hit-pad));
+}
+.Input__input:focus-visible, .Input__input[data-shown~="focus-visible"], .Input__searchInput:focus-visible, .Input__searchInput[data-shown~="focus-visible"] {
+  outline: none;
+}
+.Input__multiline {
+  height: auto;
+  align-items: flex-start;
+  padding-block: 4px;
+}
+.Input__multiline .Input__leading {
+  margin-top: 3px;
+}
+.Input__searchArea {
+  resize: none;
+  font-family: inherit;
+  line-height: 20px;
+  padding: 0;
+}
+.Input__searchAreaSingle {
+  height: 20px;
+  overflow: hidden;
+}
+.Input__leading:is(button) {
+  margin-right: 2px;
+  margin-left: -4px;
+}
+.Input__invalid .Input__searchInput {
+  color: var(--danger);
+}
+.Input__large {
+  height: 38px;
+  padding: 0 8px 0 12px;
+  gap: var(--space-1-5);
+}
+.Input__large .Input__searchInput {
+  font-size: var(--fs-input-large);
+  color: var(--fg-strong);
+}
+@media (prefers-reduced-motion: reduce) {
+  .Input__framed {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .Input__framed {
+    border: 1px solid FieldText;
+  }
+  .Input__framed:focus, .Input__framed[data-shown~="focus"], .Input__framed:focus-within, .Input__framed[data-shown~="focus-within"] {
+    outline: 2px solid Highlight;
+  }
+}
+:root[data-form-factor="phone"] .Input__searchInput {
+  font-size: 16px;
+}

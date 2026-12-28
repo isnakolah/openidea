@@ -1,0 +1,132 @@
+/* src/editor/core/view/NavBarPopup.module.css */
+.NavBarPopup__barPopup, .NavBarPopup__childPopup {
+  width: max-content;
+  overflow: hidden;
+  font-size: var(--fs-chrome);
+}
+.NavBarPopup__root {
+  outline: none;
+  display: flex;
+  flex-direction: column;
+  max-width: 900px;
+}
+.NavBarPopup__bar {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: var(--space-1);
+  overflow-x: auto;
+  scrollbar-width: thin;
+  white-space: nowrap;
+}
+.NavBarPopup__segmentWrap {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+.NavBarPopup__sep {
+  color: var(--fg-faint);
+  margin: 0 var(--space-0-5);
+}
+.NavBarPopup__segment {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: min(288px, 55vw);
+  height: var(--h-control-small);
+  padding: 0 var(--space-1-5);
+  border: none;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  cursor: default;
+}
+.NavBarPopup__segment:hover, .NavBarPopup__segment[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.NavBarPopup__active, .NavBarPopup__active:hover, .NavBarPopup__active[data-shown~="hover"] {
+  background: var(--bg-list-selected);
+  color: var(--fg-strong);
+}
+.NavBarPopup__childPopup {
+  display: flex;
+  flex-direction: column;
+}
+.NavBarPopup__list {
+  --nav-child-row: calc(max(16px, 1.2em) + var(--space-0-5));
+  --nav-child-list-padding: 5px;
+  min-height: 0;
+  min-width: 0;
+  max-width: min(480px, calc(100vw - 14px));
+  max-height: min(calc(20 * var(--nav-child-row) + 2 * var(--nav-child-list-padding)), 62vh);
+  padding: var(--nav-child-list-padding);
+  overflow: auto;
+  overflow-x: hidden;
+  outline: none;
+}
+.NavBarPopup__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--nav-child-row);
+  padding: 0 var(--space-0-5);
+  border-radius: var(--radius-selection);
+  color: var(--fg);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.NavBarPopup__rowActive {
+  background: var(--bg-list-selected);
+  color: var(--fg-strong);
+}
+.NavBarPopup__rowLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.NavBarPopup__rowIcon {
+  flex: none;
+}
+.NavBarPopup__empty {
+  padding: 4px 6px;
+  color: var(--fg-muted);
+}
+.NavBarPopup__childHeader {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: min(480px, calc(100vw - 14px));
+  height: calc(var(--h-list-row) + var(--space-2));
+  padding: 0 var(--space-3);
+  border-bottom: 1px solid var(--border-popup);
+  color: var(--fg-muted);
+}
+.NavBarPopup__rowChevron {
+  flex: none;
+  margin-left: auto;
+  color: var(--fg-faint);
+}
+.NavBarPopup__query {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: min(480px, calc(100vw - 14px));
+  height: calc(var(--h-list-row) + var(--space-1));
+  padding: 0 var(--space-2);
+  border-bottom: 1px solid var(--border-popup);
+  color: var(--fg-muted);
+}
+.NavBarPopup__queryText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+  color: var(--fg-strong);
+}
+.NavBarPopup__noMatch .NavBarPopup__queryText {
+  color: var(--danger);
+}

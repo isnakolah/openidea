@@ -1,0 +1,228 @@
+/* src/features/vcs/DirectoryCompare.module.css */
+.DirectoryCompare__root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--bg-editor);
+  container: directory-compare / inline-size;
+  --table-inset: var(--space-1);
+  --table-padding: calc(var(--table-inset) + var(--space-2));
+  --status-width: var(--h-control);
+}
+.DirectoryCompare__paths {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--status-width) minmax(0, 1fr);
+  column-gap: var(--space-2);
+  flex: none;
+  padding: 0 var(--table-padding) var(--space-2);
+  color: var(--fg-secondary);
+  font-size: var(--fs-ui);
+}
+.DirectoryCompare__path {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.DirectoryCompare__pathInput {
+  flex: 1;
+  min-width: 0;
+}
+.DirectoryCompare__path:last-child {
+  grid-column: 3;
+}
+.DirectoryCompare__toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  flex: none;
+  padding: 6px 12px;
+}
+.DirectoryCompare__toolbarGroup {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.DirectoryCompare__filter {
+  width: min(220px, 100%);
+  margin-inline-start: auto;
+}
+.DirectoryCompare__progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  margin-left: var(--space-2);
+  color: var(--fg-subtle);
+}
+.DirectoryCompare__error {
+  flex: none;
+  padding: 0 12px 6px;
+  color: var(--danger);
+  font-size: var(--fs-small);
+}
+.DirectoryCompare__notice {
+  flex: none;
+  padding: 0 12px 6px;
+  color: var(--fg-subtle);
+}
+.DirectoryCompare__body {
+  flex: 1;
+  min-height: 0;
+  border-top: 1px solid var(--border);
+}
+.DirectoryCompare__panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.DirectoryCompare__table {
+  --list-inset: var(--table-inset);
+  --name-track: minmax(min(96px, 20%), 1fr);
+  --size-track: minmax(0, 72px);
+  --date-track: minmax(0, 148px);
+  --compare-columns: var(--name-track) var(--size-track) var(--date-track) var(--status-width) var(--date-track) var(--size-track) var(--name-track);
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.DirectoryCompare__head, .DirectoryCompare__row {
+  display: grid;
+  grid-template-columns: var(--compare-columns);
+  align-items: center;
+  column-gap: var(--space-2);
+  width: 100%;
+}
+.DirectoryCompare__head {
+  flex: none;
+  height: var(--h-row);
+  padding-inline: var(--table-padding);
+  border-bottom: 1px solid var(--border);
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.DirectoryCompare__head, .DirectoryCompare__paths {
+  overflow: hidden;
+}
+.DirectoryCompare__list {
+  flex: 1;
+  min-height: 0;
+  font-size: var(--fs-ui);
+}
+.DirectoryCompare__head, .DirectoryCompare__list, .DirectoryCompare__paths {
+  scrollbar-gutter: stable;
+}
+.DirectoryCompare__head::-webkit-scrollbar, .DirectoryCompare__paths::-webkit-scrollbar {
+  width: 10px;
+}
+.DirectoryCompare__cell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.DirectoryCompare__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.DirectoryCompare__size, .DirectoryCompare__date {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.DirectoryCompare__size {
+  text-align: right;
+}
+.DirectoryCompare__date {
+  text-align: center;
+}
+@container directory-compare (max-width: 680px) {
+  .DirectoryCompare__table {
+    --compare-columns: minmax(0, 1fr) 56px var(--status-width) 56px minmax(0, 1fr);
+  }
+  .DirectoryCompare__date {
+    display: none;
+  }
+}
+@container directory-compare (max-width: 380px) {
+  .DirectoryCompare__table {
+    --compare-columns: minmax(0, 1fr) var(--status-width) minmax(0, 1fr);
+  }
+  .DirectoryCompare__size {
+    display: none;
+  }
+}
+.DirectoryCompare__marker {
+  justify-content: center;
+}
+.DirectoryCompare__leftOnly, .DirectoryCompare__rightOnly {
+  color: var(--vcs-added);
+}
+.DirectoryCompare__different {
+  color: var(--vcs-modified);
+}
+.DirectoryCompare__section {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.DirectoryCompare__message {
+  padding: 12px;
+  color: var(--fg-faint);
+  text-align: center;
+}
+.DirectoryCompare__folder {
+  font-weight: 600;
+}
+.DirectoryCompare__select {
+  height: var(--h-control-small);
+  font-size: var(--fs-small);
+}
+.DirectoryCompare__sync {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-small);
+  color: inherit;
+  opacity: 0.7;
+}
+.DirectoryCompare__sync.DirectoryCompare__planned {
+  opacity: 1;
+  --icon-color: var(--accent);
+}
+.DirectoryCompare__sync:not(:disabled):hover, .DirectoryCompare__sync:not(:disabled)[data-shown~="hover"] {
+  background: var(--bg-toolbar-hover);
+  opacity: 1;
+}
+.DirectoryCompare__sync:disabled {
+  cursor: default;
+}
+.DirectoryCompare__summary {
+  flex: none;
+  padding: var(--space-1) var(--table-padding);
+  border-top: 1px solid var(--border);
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

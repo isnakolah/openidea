@@ -1,0 +1,152 @@
+/* src/features/vcs/ImageDiff.module.css */
+.ImageDiff__root {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  height: 100%;
+  min-height: 180px;
+  min-width: 0;
+  background: var(--bg-editor);
+}
+.ImageDiff__toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+.ImageDiff__toolbar > button[aria-pressed="true"] {
+  background: var(--bg-toolbar-selected, var(--bg-tree-selected));
+  color: var(--fg-strong);
+}
+.ImageDiff__modes > button {
+  min-height: var(--h-control);
+}
+.ImageDiff__separator {
+  height: 16px;
+  border-inline-start: 1px solid var(--border-strong);
+}
+.ImageDiff__actions {
+  display: flex;
+  margin-inline-start: auto;
+}
+.ImageDiff__panes {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.ImageDiff__pane {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.ImageDiff__pane + .ImageDiff__pane {
+  border-inline-start: 1px solid var(--border);
+}
+.ImageDiff__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  padding: var(--space-1-5) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+.ImageDiff__heading strong {
+  overflow: hidden;
+  color: var(--fg-strong);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ImageDiff__surface {
+  container-type: size;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-2);
+}
+.ImageDiff__plane {
+  position: relative;
+  flex: none;
+  width: var(--plane-width);
+  aspect-ratio: var(--plane-ratio);
+  margin: auto;
+}
+.ImageDiff__panes[data-fit] .ImageDiff__plane {
+  width: min(var(--plane-width), 100cqw, calc(100cqh * var(--plane-ratio)));
+}
+.ImageDiff__art {
+  position: absolute;
+  inset: 0 auto auto 0;
+  max-width: none;
+  box-shadow: 0 0 0 1px var(--border-strong);
+  background-color: var(--bg-elev);
+  background-image: conic-gradient(var(--bg-hover) 25%, transparent 0 50%, var(--bg-hover) 0 75%, transparent 0);
+  background-size: 16px 16px;
+}
+.ImageDiff__swipe {
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+}
+.ImageDiff__swipeAfter {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(0 0 0 var(--swipe));
+}
+.ImageDiff__divider {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--swipe);
+  width: 2px;
+  transform: translateX(-50%);
+  background: var(--accent);
+  outline: none;
+}
+.ImageDiff__divider::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--space-3);
+  height: calc(3 * var(--space-2));
+  border-radius: var(--radius-control);
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--bg-editor);
+  transform: translate(-50%, -50%);
+}
+.ImageDiff__divider:focus-visible::after, .ImageDiff__divider[data-shown~="focus-visible"]::after {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.ImageDiff__onionAfter {
+  position: absolute;
+  inset: 0;
+  opacity: var(--onion);
+}
+.ImageDiff__headingTools {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.ImageDiff__missing {
+  color: var(--fg-muted);
+}
+.ImageDiff__opacity input {
+  width: 120px;
+}
+.ImageDiff__message {
+  margin: auto;
+  text-align: center;
+  overflow-wrap: anywhere;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}

@@ -1,0 +1,48 @@
+/* src/features/agents/sideQuestion/SideQuestions.module.css */
+.SideQuestions__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+}
+.SideQuestions__card + .SideQuestions__card {
+  border-top: 1px solid var(--border);
+}
+.SideQuestions__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.SideQuestions__question {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-strong);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.SideQuestions__body {
+  max-height: 33vh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.SideQuestions__note {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-1-5);
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.SideQuestions__error {
+  color: var(--danger);
+}
+.SideQuestions__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}

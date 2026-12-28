@@ -1,0 +1,171 @@
+/* src/features/factory/task/checkList.module.css */
+.checkList__checks {
+  display: flex;
+  flex-direction: column;
+  margin-top: 10px;
+}
+.checkList__checks > header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+}
+.checkList__checks h2 {
+  margin: 0;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.checkList__checks small {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.checkList__checks > p {
+  margin: 6px 0 0;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.checkList__checks > .checkList__unchecked {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.checkList__unchecked small {
+  display: block;
+}
+.checkList__list, .checkList__did {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.checkList__list {
+  border: 1px solid var(--border-content);
+  border-radius: var(--radius-popup);
+}
+.checkList__list > li + li {
+  border-top: 1px solid var(--border-content);
+}
+.checkList__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 30px;
+  padding: 0 10px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: start;
+}
+button.checkList__row:hover:not([aria-disabled]), button.checkList__row[data-shown~="hover"]:not([aria-disabled]) {
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+}
+.checkList__row:focus-visible, .checkList__row[data-shown~="focus-visible"], .checkList__did button:focus-visible, .checkList__did button[data-shown~="focus-visible"], .checkList__before > button:focus-visible, .checkList__before > button[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.checkList__mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+}
+.checkList__passed {
+  --icon-color: var(--success);
+}
+.checkList__wrong {
+  --icon-color: var(--danger);
+}
+.checkList__checks small.checkList__failed {
+  color: var(--danger);
+}
+.checkList__warned {
+  --icon-color: var(--warning);
+}
+.checkList__pending {
+  --icon-color: var(--fg-faint);
+}
+.checkList__text {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding-block: 5px;
+  overflow-wrap: anywhere;
+}
+.checkList__row:not(.checkList__open) > .checkList__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.checkList__added {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+}
+.checkList__faces {
+  display: flex;
+  margin-inline-start: auto;
+  flex: none;
+  gap: var(--space-0-5);
+}
+.checkList__row time, .checkList__did time {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+.checkList__row time {
+  width: 34px;
+  text-align: end;
+}
+.checkList__did {
+  padding: 0 10px 6px 32px;
+}
+.checkList__expected {
+  padding-inline-start: 22px;
+}
+.checkList__did > li > * {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  max-width: 100%;
+  min-height: 22px;
+  padding-block: 0;
+  border: 0;
+  background: none;
+  color: var(--fg-secondary);
+  font: inherit;
+  font-size: var(--fs-small);
+  text-align: start;
+}
+.checkList__did button {
+  padding-inline: 0;
+}
+.checkList__did button:hover .checkList__text, .checkList__did button[data-shown~="hover"] .checkList__text {
+  text-decoration: underline;
+}
+.checkList__before {
+  padding: 0 0 6px 32px;
+}
+.checkList__before > button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-height: 22px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: var(--fs-small);
+}
+.checkList__before > button:hover, .checkList__before > button[data-shown~="hover"] {
+  color: var(--fg);
+}
+.checkList__before .checkList__did {
+  padding: 0 10px 0 0;
+}

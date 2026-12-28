@@ -1,0 +1,53 @@
+<div class="Splitter__panel SettingsDialog__main" style="max-height: 100%; max-width: 100%; flex-grow: 1; overflow: auto; touch-action: pan-y;overflow:hidden;color:rgb(223, 225, 229);background-color:rgb(25, 26, 28);translate:none;box-sizing:border-box;width:758px;height:622px">
+  <div class="SettingsDialog__pageHeader">
+    <div class="SettingsDialog__crumbs" aria-label="Breadcrumb" title="Version Control › GitHub">
+      <span class="SettingsDialog__parentCrumbs">
+        <span class="SettingsDialog__crumb">
+          <button class="SettingsDialog__crumbLink" type="button"><span class="SettingsDialog__crumbLabel">Version Control</span></button>
+          <svg class="icons__icon SettingsDialog__crumbSep" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
+        </span>
+      </span>
+      <span class="SettingsDialog__crumbLabel SettingsDialog__currentCrumb" aria-current="page">GitHub</span>
+    </div>
+    <div class="SettingsDialog__headerSlot"></div>
+    <span class="SettingsDialog__history">
+      <button class="Button__iconButton Button__is-small" aria-label="Back" disabled="" title="" type="button">
+        <svg class="icons__icon icons__mono" data-icon="arrow-left" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+      <button class="Button__iconButton Button__is-small" aria-label="Forward" disabled="" title="" type="button">
+        <svg class="icons__icon icons__mono" data-icon="arrow-right" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+    </span>
+  </div>
+  <div class="SettingsDialog__pageBody" style="overflow:hidden">
+    <div class="ReviewDiff__page">
+      <section class="ReviewDiff__section">
+        <h2 class="ReviewDiff__heading">Account</h2>
+        <div class="ReviewDiff__accountRow">
+          <label class="ReviewDiff__accountLabel">GitHub account:</label>
+          <div class="ReviewDiff__accountControl">
+            <div class="ReviewDiff__accountField">
+              <div class="ReviewDiff__accountSelect">
+                <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="GitHub account" type="button">
+                  <span class="Select__value">Automatic</span>
+                  <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+                </button>
+              </div>
+            </div>
+            <p class="ReviewDiff__accountHint">Uses GitHub CLI's active account without setting GH_TOKEN in the project environment.</p>
+          </div>
+        </div>
+      </section>
+      <section class="ReviewDiff__section">
+        <h2 class="ReviewDiff__heading">Pull Requests</h2>
+        <label class="Checkbox__row">
+          <span class="Checkbox__boxWrap">
+            <input class="Checkbox__native" aria-checked="false" type="checkbox">
+            <span class="Checkbox__box" aria-hidden="true"></span>
+          </span>
+          <span class="Checkbox__label">Automatically mark opened files as viewed</span>
+        </label>
+      </section>
+    </div>
+  </div>
+</div>

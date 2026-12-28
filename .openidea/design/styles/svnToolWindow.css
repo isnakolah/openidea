@@ -1,0 +1,248 @@
+/* src/features/vcs/svnToolWindow.module.css */
+:root[data-form-factor="phone"] .Toolbar__toolWindowActions, :root[data-form-factor="phone"] .Toolbar__toolWindowRail {
+  --size-icon-button-small: var(--h-list-row);
+  --toolbar-icon-button-size: var(--size-icon-button-small);
+}
+:root[data-form-factor="phone"] .Toolbar__toolWindowRail {
+  --w-toolwindow-toolbar: var(--h-header);
+}
+.Toolbar__toolWindowRail {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: var(--w-toolwindow-toolbar);
+  min-height: 0;
+  gap: var(--space-0-5);
+  padding: var(--space-1) 0;
+  border-inline-end: 1px solid var(--border);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.Toolbar__toolWindowRail::-webkit-scrollbar {
+  display: none;
+}
+.Toolbar__toolWindowRail[aria-orientation="vertical"] {
+  --toolbar-icon-button-size: var(--size-icon-button-small);
+}
+.svnToolWindow__empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 0;
+  padding: var(--space-4);
+  color: var(--fg-secondary);
+}
+.svnToolWindow__withSideToolbar {
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+}
+.svnToolWindow__copies {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: auto;
+  padding: var(--space-3) var(--space-4);
+}
+.svnToolWindow__copy {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+.svnToolWindow__copyPath {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.svnToolWindow__revision {
+  font-weight: 400;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.svnToolWindow__label {
+  color: var(--fg-secondary);
+}
+.svnToolWindow__value {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-3);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.svnToolWindow__copyError {
+  min-width: 0;
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+.svnToolWindow__italicRow {
+  grid-column: 1 / -1;
+  font-style: italic;
+}
+.svnToolWindow__links {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+.svnToolWindow__boldLink {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.svnToolWindow__boldLink:hover, .svnToolWindow__boldLink[data-shown~="hover"] {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.svnToolWindow__boldLink:focus-visible, .svnToolWindow__boldLink[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.svnToolWindow__incoming {
+  flex: 1 1 0;
+  min-height: 0;
+}
+.svnToolWindow__column {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+}
+.svnToolWindow__topToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-0-5);
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+.svnToolWindow__toolbarSeparator {
+  width: 1px;
+  height: 16px;
+  margin: 0 var(--space-1);
+  background: var(--border-strong);
+}
+.svnToolWindow__toolbarSelect {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-inline: var(--space-1);
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.svnToolWindow__revisionsArea {
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+}
+.svnToolWindow__userFilter {
+  flex: 0 0 160px;
+  overflow: auto;
+  padding: var(--space-1);
+  border-right: 1px solid var(--border);
+}
+.svnToolWindow__userRow, .svnToolWindow__changeRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-small);
+  cursor: default;
+  white-space: nowrap;
+}
+.svnToolWindow__userRow:hover, .svnToolWindow__userRow[data-shown~="hover"], .svnToolWindow__changeRow:hover, .svnToolWindow__changeRow[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.svnToolWindow__userRow[data-selected], .svnToolWindow__changeRow[data-selected] {
+  background: var(--bg-list-selected);
+}
+.svnToolWindow__revisionTree {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.svnToolWindow__groupRow {
+  font-weight: 600;
+}
+.svnToolWindow__revisionRow {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.svnToolWindow__revisionNumber, .svnToolWindow__revisionDate, .svnToolWindow__noComment {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  color: var(--fg-secondary);
+}
+.svnToolWindow__revisionMessage {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.svnToolWindow__revisionAuthor {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.svnToolWindow__revisionDate {
+  margin-left: calc(-1 * var(--space-2));
+  white-space: nowrap;
+}
+.svnToolWindow__details {
+  max-height: 40%;
+  overflow: auto;
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+.svnToolWindow__detailsTitle {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.svnToolWindow__detailsMessage {
+  margin: var(--space-1) 0 var(--space-2);
+  white-space: pre-wrap;
+  font: inherit;
+}
+.svnToolWindow__changeList {
+  flex: 1 1 0;
+  overflow: auto;
+  padding: var(--space-1);
+}
+.svnToolWindow__changePath {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.svnToolWindow__added {
+  color: var(--vcs-added);
+  font-family: var(--font-mono);
+}
+.svnToolWindow__deleted {
+  color: var(--vcs-deleted);
+  font-family: var(--font-mono);
+}
+.svnToolWindow__modified {
+  color: var(--vcs-modified);
+  font-family: var(--font-mono);
+}
+.svnToolWindow__treeStatus {
+  padding: var(--space-1) var(--space-2);
+  border-top: 1px solid var(--border);
+  color: var(--fg-secondary);
+}

@@ -1,0 +1,4 @@
+/* src/features/agents/deleteTasksDialog.module.css */
+.deleteTasksDialog__option {
+  margin-top: var(--space-3);
+}

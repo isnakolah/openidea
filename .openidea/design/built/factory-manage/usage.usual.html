@@ -1,0 +1,746 @@
+<div class="ToolWindows__frame" style="--project-color:#e08855;--project-color-end:#e9806f;--project-gradient-x:28px;--project-tint:color-mix( in srgb, #e08855 22%, transparent );--project-fade-height:300px;--project-gradient:radial-gradient( 600px 300px at 28px 0, color-mix( in srgb, #e08855 22%, transparent ), transparent );box-sizing:border-box;width:1400px;height:828px">
+  <nav class="ToolWindows__stripe ToolWindows__stripeSideLeft" style="--stripe-button-w: 56px;overflow:hidden" aria-label="Tool windows" aria-orientation="vertical" role="toolbar">
+    <div class="ToolWindows__stripeGroup">
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-keyshortcuts="⌘1" aria-label="Project" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon">
+            <svg class="icons__icon icons__mono" data-icon="toolwindow-project@20" aria-hidden="true" height="20" width="20"></svg>
+          </span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-keyshortcuts="⌘0" aria-label="Commit" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon">
+            <svg class="icons__icon icons__mono" data-icon="toolwindow-commit@20" aria-hidden="true" height="20" width="20"></svg>
+          </span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot ToolWindows__stripeSlotEnd"></div>
+    </div>
+    <div class="ToolWindows__stripeSeparator" role="separator"></div>
+    <div class="ToolWindows__stripeGroup">
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-keyshortcuts="⌘7" aria-label="Structure" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon">
+            <svg class="icons__icon icons__mono" data-icon="toolwindow-structure@20" aria-hidden="true" height="20" width="20"></svg>
+          </span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot ToolWindows__stripeSlotEnd"></div>
+    </div>
+    <button class="ToolWindows__stripeButton ToolWindows__stripeMore" aria-expanded="false" aria-haspopup="menu" aria-label="More Tool Windows" type="button">
+      <svg class="icons__icon icons__mono" data-icon="more-horizontal@20" aria-hidden="true" height="20" width="20"></svg>
+    </button>
+    <div class="ToolWindows__stripeSpacer"></div>
+    <div class="ToolWindows__stripeGroup">
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-keyshortcuts="⌥F12" aria-label="Terminal" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon">
+            <svg class="icons__icon icons__mono" data-icon="toolwindow-terminal@20" aria-hidden="true" height="20" width="20"></svg>
+          </span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-keyshortcuts="⌘6" aria-label="Problems" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon">
+            <svg class="icons__icon icons__mono" data-icon="toolwindow-problems@20" aria-hidden="true" height="20" width="20"></svg>
+          </span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-label="API Runs" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon"><svg class="icons__icon icons__mono" data-icon="api-flow" aria-hidden="true" height="20" width="20"></svg></span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-keyshortcuts="⌘9" aria-label="Git" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon"><svg class="icons__icon icons__mono" data-icon="toolwindow-git@20" aria-hidden="true" height="20" width="20"></svg></span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot ToolWindows__stripeSlotEnd"></div>
+    </div>
+  </nav>
+  <div class="ToolWindows__stripeHandle" aria-label="Resize tool window bar" aria-orientation="vertical" role="separator" tabindex="0"></div>
+  <div class="ToolWindows__grid ToolWindows__widescreen" style="--tw-left: 0px; --gap-left: 0px; --tw-right: 400px; --gap-right: var(--island-gap); --tw-bottom: 0px; --gap-bottom: 0px;">
+    <div class="ToolWindows__island ToolWindows__editorIsland">
+      <div class="workbench-EditorArea__area BackgroundImage__surface BackgroundImage__glassClear" data-editor-area="" tabindex="-1">
+        <div class="view-EditorArea__area">
+          <div class="view-EditorArea__paneFrame view-EditorArea__paneFrameSingle">
+            <section class="view-EditorArea__pane" aria-label="Editor" data-focus-active="" data-focus-scope="">
+              <div class="src-ui-Tabs__strip src-ui-Tabs__editor view-EditorArea__tabs">
+                <div class="src-ui-Tabs__scroller" style="overflow:hidden" aria-label="Editor tabs" role="tablist">
+                  <div class="src-ui-Tabs__tab src-ui-Tabs__selected src-ui-Tabs__apart src-ui-Tabs__stuck" style="--tab-tint-strength: var(--file-tint-strength); --stuck-left: 0px;">
+                    <button class="src-ui-Tabs__tabButton" aria-selected="true" role="tab" tabindex="0" type="button">
+                      <svg class="icons__icon icons__mono src-ui-Tabs__tabIcon" data-icon="board-columns" aria-hidden="true" height="14" width="14"></svg>
+                      <span class="src-ui-Tabs__tabLabel">Work</span>
+                    </button>
+                  </div>
+                </div>
+                <div class="src-ui-Tabs__trailing"></div>
+              </div>
+              <div class="view-EditorArea__body">
+                <div class="view-EditorArea__content" role="tabpanel">
+                  <div class="view-EditorArea__kind view-EditorArea__kept" data-shown="focus focus-visible" tabindex="-1">
+                    <div class="AgentsFrame__frame">
+                      <div class="AgentsFrame__view">
+                        <div class="view-EditorArea__placeView">
+                          <div class="board__work">
+                            <div class="board__notes"></div>
+                            <div class="work__host">
+                              <div class="work__bar work__oneLine">
+                                <nav class="work__views" style="--all: 340px; --least: 69px;" aria-label="Views">
+                                  <button class="work__view" type="button">Board</button>
+                                  <button class="work__view" type="button">Standup</button>
+                                  <button class="work__view" type="button">Design</button>
+                                  <button class="work__view" type="button">Browser</button>
+                                  <button class="work__view" aria-current="page" type="button"><span class="work__mark" aria-hidden="true"></span>Factory</button>
+                                </nav>
+                                <div class="work__own">
+                                  <div class="shared-ui__row">
+                                    <div class="shared-ui__rowLeft"></div>
+                                    <button class="Button__iconButton Button__is-normal" aria-label="Search the History" title="" type="button">
+                                      <svg class="icons__icon icons__mono" data-icon="search" aria-hidden="true" height="16" width="16"></svg>
+                                    </button>
+                                  </div>
+                                </div>
+                                <button class="Button__iconButton Button__is-normal" aria-expanded="false" aria-haspopup="menu" aria-label="More Pages" title="" type="button">
+                                  <svg class="icons__icon icons__mono" data-icon="more" aria-hidden="true" height="16" width="16"></svg>
+                                </button>
+                              </div>
+                            </div>
+                            <div class="board__shown">
+                              <div class="FactoryView__view">
+                                <div class="FactoryView__side">
+                                  <nav style="overflow:hidden" aria-label="Factory sections">
+                                    <button aria-description="Nothing to suggest" data-section="health" tabindex="-1" type="button">
+                                      <svg class="icons__icon icons__mono" data-icon="pulse" aria-hidden="true" height="16" width="16"></svg>
+                                      <span class="FactoryView__name">Health</span>
+                                    </button>
+                                    <button aria-current="page" aria-description="Memory at 69%, $8.20 spent today" data-section="limits" tabindex="0" type="button">
+                                      <span class="FactoryView__mark" aria-hidden="true"></span>
+                                      <svg class="icons__icon icons__mono" data-icon="gauge" aria-hidden="true" height="16" width="16"></svg>
+                                      <span class="FactoryView__name">Limits and use</span>
+                                    </button>
+                                    <button data-section="team" tabindex="-1" type="button">
+                                      <svg class="icons__icon icons__mono" data-icon="people" aria-hidden="true" height="16" width="16"></svg>
+                                      <span class="FactoryView__name">Team and delegation</span>
+                                    </button>
+                                    <button data-section="repos" tabindex="-1" type="button">
+                                      <svg class="icons__icon icons__mono" data-icon="repository" aria-hidden="true" height="16" width="16"></svg>
+                                      <span class="FactoryView__name">Repositories</span>
+                                    </button>
+                                    <button data-section="access" tabindex="-1" type="button">
+                                      <svg class="icons__icon icons__mono" data-icon="lock" aria-hidden="true" height="16" width="16"></svg>
+                                      <span class="FactoryView__name">Access given</span>
+                                    </button>
+                                    <button data-section="edits" tabindex="-1" type="button">
+                                      <svg class="icons__icon icons__mono" data-icon="edit" aria-hidden="true" height="16" width="16"></svg>
+                                      <span class="FactoryView__name">Your edits</span>
+                                    </button>
+                                    <button data-section="versions" tabindex="-1" type="button">
+                                      <svg class="icons__icon icons__mono" data-icon="commit" aria-hidden="true" height="16" width="16"></svg>
+                                      <span class="FactoryView__name">Versions</span>
+                                    </button>
+                                    <button data-section="skills" tabindex="-1" type="button">
+                                      <svg class="icons__icon icons__mono" data-icon="idea" aria-hidden="true" height="16" width="16"></svg>
+                                      <span class="FactoryView__name">Skills</span>
+                                    </button>
+                                    <button data-section="sources" tabindex="-1" type="button">
+                                      <svg class="icons__icon icons__mono" data-icon="layers" aria-hidden="true" height="16" width="16"></svg>
+                                      <span class="FactoryView__name">Sources</span>
+                                    </button>
+                                  </nav>
+                                </div>
+                                <div class="FactoryView__content">
+                                  <div class="FactoryView__scroller" style="overflow:hidden">
+                                    <div class="FactoryView__page">
+                                      <div class="Usage__limits">
+                                        <header class="FactoryView__head">
+                                          <h1 tabindex="-1">Limits and use</h1>
+                                          <span class="FactoryView__fact">New starts wait at a limit. Nothing that runs is stopped.</span>
+                                          <span class="FactoryView__actions">
+                                            <button class="Button__button Button__secondary Button__small" aria-description="Change the limits, here" type="button">Edit</button>
+                                          </span>
+                                        </header>
+                                        <section class="limits__ask" aria-label="Raise disk from 40 to 60 GB?">
+                                          <h3>Raise disk from 40 to 60 GB?</h3>
+                                          <p>
+                                            <button class="shared-ui__link shared-ui__whole" aria-description="Staff view of the day" type="button">#52</button>
+                                            Staff view of the day needs about 16 GB. With the 26 GB reserved, that passes 40 GB. Only
+                                            <button class="shared-ui__link shared-ui__whole" aria-description="Staff view of the day" type="button">#52</button>
+                                            waits for this.
+                                          </p>
+                                          <div class="limits__answers">
+                                            <button class="Button__button Button__primary Button__small" type="button">Clean Up 6.1 GB Now…</button>
+                                            <button class="Button__button Button__secondary Button__small" type="button">Raise to 60 GB</button>
+                                            <button class="Button__button Button__secondary Button__small" aria-description="#52 keeps waiting." type="button">Not Now</button>
+                                          </div>
+                                        </section>
+                                        <div class="LimitsTable__limits">
+                                          <div class="FactoryView__table LimitsTable__table" style="--own-columns: minmax(120px, 200px) minmax(56px, 1fr) 68px 32px 64px 60px 72px 112px;" aria-label="What is in use" role="table">
+                                            <div class="FactoryView__tableHead" role="row">
+                                              <span role="columnheader">In use now</span>
+                                              <span role="columnheader"></span>
+                                              <span role="columnheader"><span data-end="">In use</span></span>
+                                              <span role="columnheader"><span data-end="">IDE</span></span>
+                                              <span role="columnheader"><span data-end="">Table for Two</span></span>
+                                              <span role="columnheader"><span data-end="">Limit</span></span>
+                                            </div>
+                                            <div data-tone="ok" role="row" tabindex="0">
+                                              <span class="LimitsTable__name" role="cell"><span>Processor</span></span>
+                                              <span class="LimitsTable__use" role="cell">
+                                                <span class="limits__bar" aria-hidden="true" data-tone="ok">
+                                                  <span class="limits__track"><i class="limits__reserved" style="--to: 75%;"></i><i class="limits__used" style="--to: 62.5%;"></i></span>
+                                                  <span class="limits__marks"><i class="limits__mark" style="--to: 87.5%;"></i></span>
+                                                </span>
+                                              </span>
+                                              <span class="LimitsTable__strong" data-end="" role="cell">
+                                                <span class="motion__count"><span class="motion__now">5 cores</span></span>
+                                              </span>
+                                              <span class="LimitsTable__number" data-end="" role="cell"></span>
+                                              <span class="LimitsTable__number" data-end="" role="cell"></span>
+                                              <span class="LimitsTable__limit" data-end="" role="cell">
+                                                <span class="motion__count"><span class="motion__now">8 cores</span></span>
+                                              </span>
+                                            </div>
+                                            <div data-tone="ok" role="row" tabindex="-1">
+                                              <span class="LimitsTable__name" role="cell"><span>Memory</span></span>
+                                              <span class="LimitsTable__use" role="cell">
+                                                <span class="limits__bar" aria-hidden="true" data-tone="ok">
+                                                  <span class="limits__track"><i class="limits__reserved" style="--to: 81.25%;"></i><i class="limits__used" style="--to: 68.75%;"></i></span>
+                                                  <span class="limits__marks"><i class="limits__mark" style="--to: 83.75%;"></i></span>
+                                                </span>
+                                              </span>
+                                              <span class="LimitsTable__strong" data-end="" role="cell">
+                                                <span class="motion__count"><span class="motion__now">11 GB</span></span>
+                                              </span>
+                                              <span class="LimitsTable__number" data-end="" role="cell"></span>
+                                              <span class="LimitsTable__number" data-end="" role="cell"></span>
+                                              <span class="LimitsTable__limit" data-end="" role="cell">
+                                                <span class="motion__count"><span class="motion__now">16 GB</span></span>
+                                              </span>
+                                            </div>
+                                            <div data-tone="ok" role="row" tabindex="-1">
+                                              <span class="LimitsTable__name" role="cell"><span>Disk</span></span>
+                                              <span class="LimitsTable__use" role="cell">
+                                                <span class="limits__bar" aria-hidden="true" data-tone="ok">
+                                                  <span class="limits__track"><i class="limits__reserved" style="--to: 65%;"></i><i class="limits__used" style="--to: 45%;"></i></span>
+                                                  <span class="limits__marks"><i class="limits__mark" style="--to: 47.5%;"></i></span>
+                                                </span>
+                                              </span>
+                                              <span class="LimitsTable__strong" data-end="" role="cell">
+                                                <span class="motion__count"><span class="motion__now">18 GB</span></span>
+                                              </span>
+                                              <span class="LimitsTable__number" data-end="" role="cell"></span>
+                                              <span class="LimitsTable__number" data-end="" role="cell"></span>
+                                              <span class="LimitsTable__limit" data-end="" role="cell">
+                                                <span class="motion__count"><span class="motion__now">40 GB</span></span>
+                                              </span>
+                                            </div>
+                                            <div data-first="" data-tone="full" role="row" tabindex="-1">
+                                              <span class="LimitsTable__name" role="cell"><span>Builders</span><span class="LimitsTable__note">#47 waits for one</span></span>
+                                              <span class="LimitsTable__use" role="cell">
+                                                <span class="limits__bar" aria-hidden="true" data-tone="full">
+                                                  <span class="limits__track"><i class="limits__used" style="--to: 100%;"></i></span>
+                                                </span>
+                                              </span>
+                                              <span class="LimitsTable__strong" data-end="" role="cell">
+                                                <span class="motion__count"><span class="motion__now">3</span></span>
+                                              </span>
+                                              <span class="LimitsTable__number" data-end="" role="cell"></span>
+                                              <span class="LimitsTable__number" data-end="" role="cell"></span>
+                                              <span class="LimitsTable__limit" data-end="" role="cell">
+                                                <span class="motion__count"><span class="motion__now">3</span></span>
+                                              </span>
+                                            </div>
+                                            <div data-tone="full" role="row" tabindex="-1">
+                                              <span class="LimitsTable__name" role="cell"><span>Testers</span><span class="LimitsTable__note">the next one waits</span></span>
+                                              <span class="LimitsTable__use" role="cell">
+                                                <span class="limits__bar" aria-hidden="true" data-tone="full">
+                                                  <span class="limits__track"><i class="limits__used" style="--to: 100%;"></i></span>
+                                                </span>
+                                              </span>
+                                              <span class="LimitsTable__strong" data-end="" role="cell">
+                                                <span class="motion__count"><span class="motion__now">2</span></span>
+                                              </span>
+                                              <span class="LimitsTable__number" data-end="" role="cell"></span>
+                                              <span class="LimitsTable__number" data-end="" role="cell"></span>
+                                              <span class="LimitsTable__limit" data-end="" role="cell">
+                                                <span class="motion__count"><span class="motion__now">2</span></span>
+                                              </span>
+                                            </div>
+                                            <div data-first="" data-tone="ok" role="row" tabindex="-1">
+                                              <span class="LimitsTable__name" role="cell"><span>Spend</span><span class="LimitsTable__sub">since 19 December</span></span>
+                                              <span class="LimitsTable__use" role="cell">
+                                                <span class="limits__bar" aria-hidden="true" data-tone="ok">
+                                                  <span class="limits__track"><i class="limits__reserved" style="--to: 46.666666666666664%;"></i><i class="limits__used" style="--to: 35%;"></i></span>
+                                                </span>
+                                              </span>
+                                              <span class="LimitsTable__strong" data-end="" role="cell">
+                                                <span class="motion__count"><span class="motion__now">$21.00</span></span>
+                                              </span>
+                                              <span class="LimitsTable__number" data-end="" role="cell"></span>
+                                              <span class="LimitsTable__number" data-end="" role="cell"></span>
+                                              <span class="LimitsTable__limit" data-end="" role="cell">
+                                                <span class="motion__count"><span class="motion__now">$60</span></span>
+                                              </span>
+                                            </div>
+                                          </div>
+                                          <div class="LimitsTable__legend" aria-label="What the bars show" role="list">
+                                            <span aria-description="The IDE itself: editor, language servers and agents" role="listitem" tabindex="0">
+                                              <i class="LimitsTable__ofIde" aria-hidden="true"></i>
+                                              <span>IDE</span>
+                                            </span>
+                                            <span aria-description="The project being built: its builds, tests and what runs" role="listitem" tabindex="-1">
+                                              <i class="LimitsTable__ofProject" aria-hidden="true"></i>
+                                              <span>Table for Two</span>
+                                            </span>
+                                            <span aria-description="Held for work that has started" role="listitem" tabindex="-1">
+                                              <i class="LimitsTable__ofHeld" aria-hidden="true"></i>
+                                              <span>reserved</span>
+                                            </span>
+                                            <span aria-description="The peak today, or the even pace of a plan" role="listitem" tabindex="-1">
+                                              <i class="LimitsTable__ofPeak" aria-hidden="true"></i>
+                                              <span>peak</span>
+                                            </span>
+                                          </div>
+                                        </div>
+                                        <div class="Usage__columns">
+                                          <div>
+                                            <section class="Usage__part" aria-label="What uses it">
+                                              <header>
+                                                <h2>What uses it</h2>
+                                                <button class="Button__button Button__secondary Button__small" aria-description="Give back the disk of build caches and finished work" type="button">
+                                                  Clean Up…
+                                                </button>
+                                              </header>
+                                              <p class="Usage__empty">Not measured yet</p>
+                                            </section>
+                                            <section class="Usage__part" aria-label="Finished tasks">
+                                              <header>
+                                                <h2>Finished tasks</h2>
+                                              </header>
+                                              <div class="FactoryView__table Usage__table" style="--own-columns: minmax(0, 1fr) 46px 60px;" aria-label="Cost of finished tasks" role="table">
+                                                <div class="FactoryView__tableHead" role="row">
+                                                  <span role="columnheader">Task</span>
+                                                  <span role="columnheader"><span data-end="">Version</span></span>
+                                                  <span role="columnheader"><span data-end="">Cost</span></span>
+                                                </div>
+                                                <div role="row">
+                                                  <span role="cell">
+                                                    <button class="Usage__task" aria-description="Show what used the tokens and the time" type="button"><code>#41</code> Booking form</button>
+                                                  </span>
+                                                  <span class="Usage__quiet" data-end="" role="cell">6</span>
+                                                  <span data-end="" role="cell">$3.20</span>
+                                                </div>
+                                                <div role="row">
+                                                  <span role="cell">
+                                                    <button class="Usage__task" aria-description="Show what used the tokens and the time" type="button"><code>#40</code> Menu page</button>
+                                                  </span>
+                                                  <span class="Usage__quiet" data-end="" role="cell">5</span>
+                                                  <span data-end="" role="cell">$4.05</span>
+                                                </div>
+                                                <div role="row">
+                                                  <span role="cell">
+                                                    <button class="Usage__task" aria-description="Show what used the tokens and the time" type="button"><code>#38</code> Home page</button>
+                                                  </span>
+                                                  <span class="Usage__quiet" data-end="" role="cell">4</span>
+                                                  <span data-end="" role="cell">$2.10</span>
+                                                </div>
+                                                <div role="row">
+                                                  <span role="cell">
+                                                    <button class="Usage__task" aria-description="Show what used the tokens and the time" type="button"><code>#37</code> Site header and footer</button>
+                                                  </span>
+                                                  <span class="Usage__quiet" data-end="" role="cell">3</span>
+                                                  <span data-end="" role="cell">$1.40</span>
+                                                </div>
+                                                <div role="row">
+                                                  <span role="cell">
+                                                    <button class="Usage__task" aria-description="Show what used the tokens and the time&#10;An agent did not report its cost" type="button">
+                                                      <code>#36</code>
+                                                      Table and booking records
+                                                    </button>
+                                                  </span>
+                                                  <span class="Usage__quiet" data-end="" role="cell">2</span>
+                                                  <span class="Usage__quiet" data-end="" role="cell">Unknown</span>
+                                                </div>
+                                              </div>
+                                              <p class="Usage__estimate">
+                                                <span class="shared-ui__tag shared-ui__tone-quiet">Estimate</span>
+                                                <span>
+                                                  <button class="shared-ui__link shared-ui__whole" aria-description="Email confirmation" type="button">#47</button>
+                                                  Email confirmation: about $4, based on
+                                                  <button class="shared-ui__link shared-ui__whole" aria-description="Menu page" type="button">#40</button>
+                                                  and
+                                                  <span class="shared-ui__unit" data-keep=""><button class="shared-ui__link shared-ui__whole" aria-description="Booking form" type="button">#41</button>.</span>
+                                                </span>
+                                              </p>
+                                              <p class="Usage__models">
+                                                <span>Lead: Fable 5.2 · Builder: Sonnet 5.6 · Tester: Haiku 5.5</span>
+                                                <button class="manage__link" type="button">Choose the Models</button>
+                                                <button class="manage__link" type="button">Spend by role</button>
+                                              </p>
+                                            </section>
+                                          </div>
+                                          <div>
+                                            <div class="Usage__landing" aria-label="By Day and Task" role="group" tabindex="-1">
+                                              <section class="Usage__part" aria-label="By day">
+                                                <header>
+                                                  <h2>By day</h2>
+                                                </header>
+                                                <div class="FactoryView__table Usage__table Usage__days" style="--own-columns: 40px minmax(40px, 1fr) 56px 40px 50px 50px;" aria-label="Use by day" role="table">
+                                                  <div class="FactoryView__tableHead" role="row">
+                                                    <span role="columnheader">Day</span>
+                                                    <span role="columnheader"></span>
+                                                    <span role="columnheader"><span data-end="">Spend</span></span>
+                                                    <span role="columnheader"><span data-end="">Cores</span></span>
+                                                    <span role="columnheader"><span data-end="">Memory</span></span>
+                                                  </div>
+                                                  <div data-today="" role="row" tabindex="0">
+                                                    <span role="cell">Today</span>
+                                                    <span role="cell">
+                                                      <span class="Usage__dayBar" aria-hidden="true"><i style="transform: translateX(0%);"></i></span>
+                                                    </span>
+                                                    <span data-end="" role="cell">
+                                                      <span class="motion__count"><span class="motion__now">$8.20</span></span>
+                                                    </span>
+                                                    <span class="Usage__quiet" data-end="" role="cell">7</span>
+                                                    <span class="Usage__quiet" data-end="" role="cell">13.4 GB</span>
+                                                  </div>
+                                                  <div role="row" tabindex="-1">
+                                                    <span role="cell">Mon</span>
+                                                    <span role="cell">
+                                                      <span class="Usage__dayBar" aria-hidden="true"><i style="transform: translateX(-31.7073%);"></i></span>
+                                                    </span>
+                                                    <span data-end="" role="cell">
+                                                      <span class="motion__count"><span class="motion__now">$5.60</span></span>
+                                                    </span>
+                                                    <span class="Usage__quiet" data-end="" role="cell">7</span>
+                                                    <span class="Usage__quiet" data-end="" role="cell">12.2 GB</span>
+                                                  </div>
+                                                  <div role="row" tabindex="-1">
+                                                    <span role="cell">Sun</span>
+                                                    <span role="cell">
+                                                      <span class="Usage__dayBar" aria-hidden="true"><i style="transform: translateX(-57.3171%);"></i></span>
+                                                    </span>
+                                                    <span data-end="" role="cell">
+                                                      <span class="motion__count"><span class="motion__now">$3.50</span></span>
+                                                    </span>
+                                                    <span class="Usage__quiet" data-end="" role="cell">6</span>
+                                                    <span class="Usage__quiet" data-end="" role="cell">10.4 GB</span>
+                                                  </div>
+                                                  <div role="row" tabindex="-1">
+                                                    <span role="cell">Sat</span>
+                                                    <span role="cell">
+                                                      <span class="Usage__dayBar" aria-hidden="true"><i style="transform: translateX(-54.878%);"></i></span>
+                                                    </span>
+                                                    <span data-end="" role="cell">
+                                                      <span class="motion__count"><span class="motion__now">$3.70</span></span>
+                                                    </span>
+                                                    <span class="Usage__quiet" data-end="" role="cell">4</span>
+                                                    <span class="Usage__quiet" data-end="" role="cell">8.1 GB</span>
+                                                  </div>
+                                                </div>
+                                              </section>
+                                            </div>
+                                            <section class="Usage__part" aria-label="Record">
+                                              <header>
+                                                <h2>Record</h2>
+                                              </header>
+                                              <ul class="Usage__record">
+                                                <li data-kind="wait" tabindex="0">
+                                                  <div>
+                                                    <time datetime="2026-12-22T10:01:00.000Z">10:01</time>
+                                                    <svg class="icons__icon icons__mono" data-icon="hourglass" aria-hidden="true" height="14" width="14"></svg>
+                                                    <span class="Usage__text">The next one waits for memory. It needs about 4 GB</span>
+                                                  </div>
+                                                </li>
+                                                <li data-kind="peak">
+                                                  <button aria-expanded="false" tabindex="-1" type="button">
+                                                    <time datetime="2026-12-22T09:41:00.000Z">09:41</time>
+                                                    <svg class="icons__icon icons__mono" data-icon="gauge" aria-hidden="true" height="14" width="14"></svg>
+                                                    <span class="Usage__text">New peaks</span>
+                                                    <span class="Usage__end">2 times</span>
+                                                    <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
+                                                  </button>
+                                                </li>
+                                                <li data-kind="cleanup" tabindex="-1">
+                                                  <div>
+                                                    <time datetime="2026-12-21T02:10:00.000Z">Mon</time>
+                                                    <svg class="icons__icon icons__mono" data-icon="trash" aria-hidden="true" height="14" width="14"></svg>
+                                                    <span class="Usage__text">
+                                                      Cleaned up the worktrees of
+                                                      <button class="shared-ui__link shared-ui__whole" aria-description="Table and booking records" type="button">#36</button>
+                                                      and
+                                                      <button class="shared-ui__link shared-ui__whole" aria-description="Site header and footer" type="button">#37</button>
+                                                    </span>
+                                                    <span class="Usage__end">2.2 GB</span>
+                                                  </div>
+                                                </li>
+                                              </ul>
+                                            </section>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="ToolWindows__gap" aria-label="Resize right tool window" aria-orientation="vertical" data-gap="right" role="separator" tabindex="0"></div>
+    <div class="ToolWindows__side" data-anchor="right">
+      <div class="ToolWindows__island ToolWindows__anchor BackgroundImage__surface" style="flex-grow: 1;" data-slot="right">
+        <div class="ToolWindows__surface">
+          <div class="ToolWindows__surface">
+            <section class="ToolWindows__window" aria-label="Agents" data-focus-scope="" data-toolwindow="agents" tabindex="-1">
+              <div class="ToolWindows__body">
+                <div class="AgentsWindow__window">
+                  <header class="ToolWindows__header">
+                    <div class="ToolWindows__headerContent ToolWindows__headerContentOnly">
+                      <button class="AgentsWindow__windowTitle AgentsWindow__wholeTitle" aria-expanded="false" aria-haspopup="dialog" type="button">
+                        <span class="lead__who"><i aria-hidden="true" data-tone="good"></i><b>Lead</b><small>the whole board</small></span>
+                        <svg class="icons__icon AgentsWindow__chevron" data-icon="chevron-down" aria-hidden="true" height="12" width="12"></svg>
+                      </button>
+                    </div>
+                    <div class="ToolWindows__headerActions Toolbar__toolWindowActions ToolWindows__headerActionsShown">
+                      <div class="ToolWindows__headerContributedActions" style="overflow:hidden">
+                        <button class="Button__iconButton Button__is-normal" aria-label="Follow Lead" title="" type="button">
+                          <svg class="icons__icon icons__mono" data-icon="follow" aria-hidden="true" height="16" width="16"></svg>
+                        </button>
+                        <button class="Button__iconButton Button__is-normal" aria-label="Pause the Factory" title="" type="button">
+                          <svg class="icons__icon icons__mono" data-icon="pause" aria-hidden="true" height="16" width="16"></svg>
+                        </button>
+                      </div>
+                      <button class="Button__iconButton Button__is-small" aria-expanded="false" aria-haspopup="menu" aria-label="Options" title="" type="button">
+                        <svg class="icons__icon icons__mono" data-icon="more" aria-hidden="true" height="16" width="16"></svg>
+                      </button>
+                      <button class="Button__iconButton Button__is-small" aria-keyshortcuts="⇧⎋" aria-label="Hide" title="" type="button">
+                        <svg class="icons__icon icons__mono" data-icon="minus" aria-hidden="true" height="16" width="16"></svg>
+                      </button>
+                    </div>
+                  </header>
+                  <div class="AgentsWindow__lower">
+                    <section class="AgentsWindow__conversation" aria-label="Lead">
+                      <div class="AgentsWindow__body">
+                        <div class="lead__lead">
+                          <button class="lead__plan" aria-expanded="false" type="button">
+                            <small>Plan</small>
+                            <span>Usable mobile checkout</span>
+                            <small data-plan-stage="">stage 5 of 9</small>
+                            <svg class="icons__icon" data-icon="chevron-down" aria-hidden="true" height="12" width="12"></svg>
+                          </button>
+                          <div class="place__talk">
+                            <div class="place__talk">
+                              <div class="Session__session BackgroundImage__surface BackgroundImage__glassClear Talk__talk">
+                                <div class="Session__conversation">
+                                  <div class="Session__streamArea Talk__streams">
+                                    <div class="Session__stream Talk__stream" style="overflow:hidden" aria-label="Conversation" role="log" tabindex="0">
+                                      <div class="Session__conversationRow" data-line="lt1">
+                                        <div>
+                                          <article class="Message__say" aria-label="Lead, 10:02" data-message="lt1">
+                                            <header>
+                                              <span class="RoleFace__face RoleFace__lead" style="width: 18px; height: 18px;" aria-label="Lead" data-role="lead" role="img">
+                                                <svg class="icons__icon icons__mono" data-icon="role-lead" aria-hidden="true" height="13" width="13"></svg>
+                                              </span>
+                                              <b>Lead</b>
+                                              <time>10:02</time>
+                                              <span class="Message__more">
+                                                <button class="Button__iconButton Button__is-small" aria-expanded="false" aria-haspopup="menu" aria-label="More for This Message" title="" type="button">
+                                                  <svg class="icons__icon icons__mono" data-icon="more-horizontal" aria-hidden="true" height="16" width="16"></svg>
+                                                </button>
+                                              </span>
+                                            </header>
+                                            <div class="Message__said">
+                                              <div class="Message__text">
+                                                <div class="MessageText__blocks">
+                                                  <p data-keep="">Morning. Checkout is nearly done. On a small phone the footer sat on top of the Pay button, so I'm moving it up.</p>
+                                                  <p data-keep="">The table plan, the card messages, the menu photos and the phone layout are all moving too. After that I'll start on the confirmation email.</p>
+                                                </div>
+                                              </div>
+                                            </div>
+                                          </article>
+                                        </div>
+                                      </div>
+                                      <div class="Session__conversationRow" data-line="lt2">
+                                        <div>
+                                          <article class="Message__say" aria-label="You, 10:09" data-message="lt2">
+                                            <header>
+                                              <span class="RoleFace__face RoleFace__you" style="width: 18px; height: 18px;" aria-label="You" data-role="person" role="img">
+                                                <svg class="icons__icon icons__mono" data-icon="role-person" aria-hidden="true" height="13" width="13"></svg>
+                                              </span>
+                                              <b>You</b>
+                                              <time>10:09</time>
+                                              <span class="Message__more">
+                                                <button class="Button__iconButton Button__is-small" aria-expanded="false" aria-haspopup="menu" aria-label="More for This Message" title="" type="button">
+                                                  <svg class="icons__icon icons__mono" data-icon="more-horizontal" aria-hidden="true" height="16" width="16"></svg>
+                                                </button>
+                                              </span>
+                                            </header>
+                                            <div class="Message__said">
+                                              <div class="Message__text">
+                                                <div class="MessageText__blocks">
+                                                  <p data-keep="">Is anything waiting for me?</p>
+                                                </div>
+                                              </div>
+                                              <div></div>
+                                            </div>
+                                          </article>
+                                        </div>
+                                      </div>
+                                      <div class="Session__conversationRow" data-line="lt3">
+                                        <div>
+                                          <article class="Message__say" aria-label="Lead, 10:10" data-message="lt3">
+                                            <header>
+                                              <span class="RoleFace__face RoleFace__lead" style="width: 18px; height: 18px;" aria-label="Lead" data-role="lead" role="img">
+                                                <svg class="icons__icon icons__mono" data-icon="role-lead" aria-hidden="true" height="13" width="13"></svg>
+                                              </span>
+                                              <b>Lead</b>
+                                              <time>10:10</time>
+                                              <span class="Message__more">
+                                                <button class="Button__iconButton Button__is-small" aria-expanded="false" aria-haspopup="menu" aria-label="More for This Message" title="" type="button">
+                                                  <svg class="icons__icon icons__mono" data-icon="more-horizontal" aria-hidden="true" height="16" width="16"></svg>
+                                                </button>
+                                              </span>
+                                            </header>
+                                            <div class="Message__said">
+                                              <div class="Message__text">
+                                                <div class="MessageText__blocks">
+                                                  <p data-keep="">One thing, and it's about money: whether I should check the card earlier. Take your time, everything else goes on.</p>
+                                                </div>
+                                              </div>
+                                            </div>
+                                          </article>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <section class="dock__dock" aria-label="Needs you">
+                                    <header>
+                                      <h4><span class="StatusMark__mark StatusMark__needsYou" data-status="needsYou"><svg class="icons__icon icons__mono" data-icon="status-needs-you@12" aria-hidden="true" height="12" width="12"></svg></span>2 need you</h4>
+                                    </header>
+                                    <ul class="dock__list" style="overflow:hidden">
+                                      <li class="dock__amber dock__open">
+                                        <div role="group">
+                                          <div class="dock__about">
+                                            <i aria-hidden="true"></i>
+                                            <button type="button">#52</button>
+                                            <span>Staff view of the day</span>
+                                            <small>Blocks it</small>
+                                          </div>
+                                          <h5 tabindex="-1">Raise disk from 40 to 60 GB?</h5>
+                                          <p data-keep=""><button class="shared-ui__link shared-ui__whole" aria-description="Staff view of the day" type="button">#52</button><button class="Button__iconButton Button__is-normal shared-ui__follow" aria-label="Follow Staff view of the day" title="" type="button"><svg class="icons__icon icons__mono" data-icon="follow" aria-hidden="true" height="12" width="12"></svg></button> Staff view of the day needs about 16 GB. With the 26 GB reserved, that passes 40 GB. Only <button class="shared-ui__link shared-ui__whole" aria-description="Staff view of the day" type="button">#52</button><button class="Button__iconButton Button__is-normal shared-ui__follow" aria-label="Follow Staff view of the day" title="" type="button"><svg class="icons__icon icons__mono" data-icon="follow" aria-hidden="true" height="12" width="12"></svg></button> waits for this.</p>
+                                          <div class="dock__answers">
+                                            <button class="Button__button Button__primary Button__small" type="button">Raise to 60 GB</button>
+                                            <button class="Button__button Button__secondary Button__small" title="#52 keeps waiting." type="button">Not Now</button>
+                                            <button class="Button__button Button__ghost Button__small" type="button">Other…</button>
+                                          </div>
+                                        </div>
+                                      </li>
+                                      <li class="dock__amber">
+                                        <button class="dock__shut" aria-expanded="false" type="button">
+                                          <i aria-hidden="true"></i>
+                                          <code>#50</code>
+                                          <span>Allow the change to the payment rule?</span>
+                                          <svg class="icons__icon" data-icon="chevron-down" aria-hidden="true" height="12" width="12"></svg>
+                                        </button>
+                                      </li>
+                                    </ul>
+                                  </section>
+                                  <div class="Session__composerArea Talk__area">
+                                    <div class="Session__messageFrame">
+                                      <div class="ContextChip__line">
+                                        <div class="ContextChip__chip" aria-label="The Lead sees what is on your screen" role="group">
+                                          <svg class="icons__icon icons__mono" data-icon="eye" aria-hidden="true" height="12" width="12"></svg>
+                                          <span class="ContextChip__words" data-keep=""><span class="ContextChip__start" data-keep="">Limits and use</span></span>
+                                          <button aria-label="Leave It Out" type="button"><svg class="icons__icon icons__mono" data-icon="close" aria-hidden="true" height="12" width="12"></svg></button>
+                                        </div>
+                                      </div>
+                                      <div class="Composer__composer Session__framedComposer Talk__box">
+                                        <div class="Composer__fieldWrap">
+                                          <div class="Composer__field">
+                                            <div class="cm-editor cm__703463 cm__47f80b cm__26f191">
+                                              <div class="cm-scroller" style="overflow:hidden" tabindex="-1">
+                                                <div class="cm-content cm-lineWrapping" style="tab-size: 4;" aria-label="Message" aria-multiline="true" aria-placeholder="Message the Lead" data-keep="" role="textbox" tabindex="0" translate="no" writingsuggestions="false"><div class="cm-line" data-keep="" dir="auto"><img class="cm-widgetBuffer" aria-hidden="true" data-keep=""><span class="cm-placeholder" style="pointer-events: none;" aria-hidden="true" data-keep="">Message the Lead</span><br data-keep=""></div></div>
+                                              </div>
+                                            </div>
+                                          </div>
+                                        </div>
+                                        <div class="Composer__bar">
+                                          <div class="Composer__leading">
+                                            <button class="Button__iconButton Button__is-normal Composer__composerButton" aria-expanded="false" aria-haspopup="menu" aria-label="Add Context" title="" type="button">
+                                              <svg class="icons__icon icons__mono" data-icon="plus" aria-hidden="true" height="16" width="16"></svg>
+                                            </button>
+                                          </div>
+                                          <div class="Composer__toolbar"></div>
+                                          <div class="Composer__actions">
+                                            <button class="Button__button Button__primary Button__small SubmitButton__submit" aria-label="Send" disabled="" type="button">
+                                              <svg class="icons__icon icons__mono" data-icon="arrow-up" aria-hidden="true" height="14" width="14"></svg>
+                                            </button>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </section>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="ToolWindows__stageLine"></div>
+  </div>
+  <div class="ToolWindows__stripeHandle ToolWindows__stripeHandleRight" aria-label="Resize right tool window bar" aria-orientation="vertical" role="separator" tabindex="0">
+  </div>
+  <nav class="ToolWindows__stripe ToolWindows__stripeSideRight" style="--stripe-button-w: 56px;overflow:hidden" aria-label="Right tool windows" aria-orientation="vertical" role="toolbar">
+    <div class="ToolWindows__stripeGroup">
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-label="Notifications" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon">
+            <svg class="icons__icon icons__mono" data-icon="bell@20" aria-hidden="true" height="20" width="20"></svg>
+            <span class="ToolWindows__badge">2</span>
+          </span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton ToolWindows__stripeActive" aria-label="Agents" aria-pressed="true" type="button">
+          <span class="ToolWindows__stripeIcon">
+            <svg class="icons__icon icons__mono" data-icon="toolwindow-agents@20" aria-hidden="true" height="20" width="20"></svg>
+          </span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-label="Endpoints" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon">
+            <svg class="icons__icon icons__mono" data-icon="toolwindow-endpoints@20" aria-hidden="true" height="20" width="20"></svg>
+          </span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot ToolWindows__stripeSlotEnd"></div>
+    </div>
+    <div class="ToolWindows__stripeSpacer"></div>
+    <div class="ToolWindows__stripeGroup">
+      <div class="ToolWindows__stripeSlot ToolWindows__stripeSlotEnd"></div>
+    </div>
+  </nav>
+</div>

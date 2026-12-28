@@ -1,0 +1,82 @@
+/* src/features/templates/settings/FileTemplatesPage.module.css */
+.FileTemplatesPage__scheme {
+  flex-wrap: wrap;
+}
+.FileTemplatesPage__tabPanel {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.FileTemplatesPage__split {
+  flex: 1;
+  min-height: 280px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-small);
+}
+.FileTemplatesPage__list {
+  display: flex;
+  flex-direction: column;
+}
+.FileTemplatesPage__item {
+  padding-inline: var(--space-2);
+}
+.FileTemplatesPage__itemIcon {
+  flex: none;
+}
+.FileTemplatesPage__itemName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.FileTemplatesPage__editor {
+  container: file-template-editor / inline-size;
+  overflow-wrap: anywhere;
+}
+.FileTemplatesPage__field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.FileTemplatesPage__field > span:first-child {
+  width: min(92px, 34%);
+}
+.FileTemplatesPage__identity {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--space-2) var(--space-4);
+}
+.FileTemplatesPage__extension > span:first-child {
+  width: auto;
+  max-width: 58%;
+}
+.FileTemplatesPage__kind {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.FileTemplatesPage__text {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--fg-muted);
+}
+.FileTemplatesPage__text textarea {
+  flex: 1;
+  field-sizing: fixed;
+}
+.FileTemplatesPage__notes {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+}
+@container file-template-editor (width < 400px) {
+  .FileTemplatesPage__identity {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .FileTemplatesPage__extension > span:first-child {
+    width: min(92px, 34%);
+  }
+}

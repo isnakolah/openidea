@@ -1,0 +1,9 @@
+/* src/features/agents/ProviderPicker.module.css */
+.ProviderPicker__only {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: var(--h-control);
+  padding: 0 6px;
+  color: var(--fg-secondary);
+}

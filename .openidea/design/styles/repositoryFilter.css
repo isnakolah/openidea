@@ -1,0 +1,18 @@
+/* src/features/factory/board/repositoryFilter.module.css */
+.repositoryFilter__button {
+  --icon-color: currentColor;
+}
+.repositoryFilter__button.repositoryFilter__bare {
+  justify-content: center;
+  width: 28px;
+  padding: 0;
+  color: var(--fg-muted);
+}
+.repositoryFilter__button.repositoryFilter__bare:hover, .repositoryFilter__button.repositoryFilter__bare[data-shown~="hover"] {
+  color: var(--fg-strong);
+}
+.repositoryFilter__name {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

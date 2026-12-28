@@ -1,0 +1,70 @@
+/* src/ui/List.module.css */
+.ui-List__list {
+  position: relative;
+  min-height: 0;
+  overflow: auto;
+  outline: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.ui-List__list::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+.ui-List__list::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar-thumb);
+  border: 2px solid transparent;
+  border-radius: 5px;
+  background-clip: content-box;
+}
+.ui-List__list::-webkit-scrollbar-thumb:hover, .ui-List__list::-webkit-scrollbar-thumb[data-shown~="hover"] {
+  background-color: var(--scrollbar-thumb-hover);
+}
+.ui-List__list::-webkit-scrollbar-track, .ui-List__list::-webkit-scrollbar-corner {
+  background: transparent;
+}
+.ui-List__emptyWrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fg-faint);
+}
+.ui-List__sizer {
+  position: relative;
+  width: 100%;
+}
+.ui-List__row, .ui-List__section {
+  position: absolute;
+  top: 0;
+  left: var(--list-inset, 6px);
+  width: calc(100% - 2 * var(--list-inset, 6px));
+  display: flex;
+  align-items: center;
+}
+.ui-List__row {
+  gap: var(--space-1-5);
+  padding: 0 8px;
+  border-radius: var(--radius-selection, 5px);
+  color: var(--fg-strong);
+  white-space: nowrap;
+}
+.ui-List__tinted {
+  background: color-mix(in srgb, var(--row-tint) var(--file-tint-strength, 14%), transparent);
+}
+.ui-List__row:hover, .ui-List__row[data-shown~="hover"] {
+  background: var(--bg-tree-hover, color-mix(in srgb, var(--fg-strong) 4%, transparent));
+}
+.ui-List__active, .ui-List__active:hover, .ui-List__active[data-shown~="hover"] {
+  background: var(--bg-tree-selected);
+}
+.ui-List__list[tabindex="0"] .ui-List__active {
+  background: var(--bg-tree-selected-inactive);
+}
+.ui-List__list[tabindex="0"]:focus-within .ui-List__active, .ui-List__list[tabindex="0"][data-shown~="focus-within"] .ui-List__active {
+  background: var(--bg-tree-selected);
+}
+.ui-List__section {
+  padding: 0 8px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}

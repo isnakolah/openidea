@@ -1,0 +1,154 @@
+/* src/workbench/WindowGroupTabs.module.css */
+.WindowGroupTabs__bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  position: relative;
+  padding: 0 var(--window-tabs-right, 40px) var(--island-gap) var(--window-tabs-left, 40px);
+  min-width: 0;
+}
+.WindowGroupTabs__tabs {
+  display: flex;
+  flex: 1;
+  overflow-x: auto;
+  min-width: 0;
+}
+.WindowGroupTabs__item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 0;
+  min-width: 0;
+  box-sizing: border-box;
+  border-radius: var(--island-radius);
+  margin: 0 1px;
+  color: var(--fg-muted);
+  touch-action: none;
+  user-select: none;
+}
+html[data-project-tabs="fit"] .WindowGroupTabs__item {
+  flex: 0 1 auto;
+  max-width: 240px;
+}
+.WindowGroupTabs__close {
+  position: absolute;
+  left: 6px;
+  width: 22px;
+  height: 22px;
+  opacity: 0;
+}
+.WindowGroupTabs__item:hover .WindowGroupTabs__close, .WindowGroupTabs__item[data-shown~="hover"] .WindowGroupTabs__close, .WindowGroupTabs__item:focus-within .WindowGroupTabs__close, .WindowGroupTabs__item[data-shown~="focus-within"] .WindowGroupTabs__close {
+  opacity: 1;
+}
+.WindowGroupTabs__item:hover, .WindowGroupTabs__item[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.WindowGroupTabs__dragging {
+  opacity: 0.4;
+}
+.WindowGroupTabs__selected, .WindowGroupTabs__selected:hover, .WindowGroupTabs__selected[data-shown~="hover"] {
+  background: var(--bg-island);
+  color: var(--fg);
+}
+.WindowGroupTabs__tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1-5);
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 28px;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  cursor: default;
+}
+.WindowGroupTabs__dormantIcon {
+  flex: none;
+  color: var(--fg-subtle);
+}
+.WindowGroupTabs__name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.WindowGroupTabs__tab:has(.WindowGroupTabs__remoteChip) .WindowGroupTabs__name {
+  flex: 0 0 auto;
+  max-width: 55%;
+}
+.WindowGroupTabs__remoteChip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--fg-secondary);
+  --icon-color: var(--fg-muted);
+  font-size: var(--fs-small);
+  line-height: 15px;
+}
+.WindowGroupTabs__remoteChipRelayed {
+  color: var(--warning);
+  --icon-color: var(--warning);
+}
+.WindowGroupTabs__remoteHost {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.WindowGroupTabs__tab:focus-visible, .WindowGroupTabs__tab[data-shown~="focus-visible"] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: var(--radius-small);
+}
+.WindowGroupTabs__item:not(.WindowGroupTabs__selected):not(:hover):not(:last-child):not(:has(+ .WindowGroupTabs__selected, + :hover))::after, .WindowGroupTabs__item:not(.WindowGroupTabs__selected):not([data-shown~="hover"]):not(:last-child):not(:has(+ .WindowGroupTabs__selected, + [data-shown~="hover"]))::after {
+  position: absolute;
+  top: 5px;
+  right: -1px;
+  bottom: 5px;
+  width: 1px;
+  background: var(--border-strong);
+  content: "";
+  pointer-events: none;
+}
+.WindowGroupTabs__detach {
+  position: absolute;
+  right: 6px;
+  width: 22px;
+  height: 22px;
+  opacity: 0;
+}
+.WindowGroupTabs__item:hover .WindowGroupTabs__detach, .WindowGroupTabs__item[data-shown~="hover"] .WindowGroupTabs__detach, .WindowGroupTabs__item:focus-within .WindowGroupTabs__detach, .WindowGroupTabs__item[data-shown~="focus-within"] .WindowGroupTabs__detach {
+  opacity: 1;
+}
+.WindowGroupTabs__tabs[data-dragging] .WindowGroupTabs__item .WindowGroupTabs__close, .WindowGroupTabs__tabs[data-dragging] .WindowGroupTabs__item .WindowGroupTabs__detach {
+  opacity: 0;
+}
+.WindowGroupTabs__item.WindowGroupTabs__dropBefore::before, .WindowGroupTabs__item.WindowGroupTabs__dropAfter::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  z-index: 1;
+  pointer-events: none;
+}
+.WindowGroupTabs__item.WindowGroupTabs__dropBefore::before {
+  left: -2px;
+}
+.WindowGroupTabs__item.WindowGroupTabs__dropBefore:first-child::before {
+  left: 0;
+}
+.WindowGroupTabs__item.WindowGroupTabs__dropAfter::after {
+  right: -2px;
+}
+.WindowGroupTabs__item.WindowGroupTabs__dropAfter:last-child::after {
+  right: 0;
+}

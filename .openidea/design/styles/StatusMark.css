@@ -1,0 +1,53 @@
+/* src/ui/StatusMark.module.css */
+.StatusMark__mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  min-width: 12px;
+  color: inherit;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.StatusMark__mark > svg {
+  flex: none;
+  color: var(--status);
+}
+.StatusMark__word {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.StatusMark__todo, .StatusMark__setAside, .StatusMark__waiting, .StatusMark__neutral {
+  --status: var(--fg-muted);
+}
+.StatusMark__progress {
+  --status: var(--info);
+}
+.StatusMark__testing {
+  --status: var(--status-testing);
+}
+.StatusMark__review {
+  --status: var(--status-review);
+}
+.StatusMark__needsYou, .StatusMark__stuck {
+  --status: var(--warning);
+}
+.StatusMark__failed {
+  --status: var(--danger);
+}
+.StatusMark__done {
+  --status: var(--success);
+}
+[aria-selected="true"] .StatusMark__mark {
+  --status: var(--status-on-selected);
+  color: inherit;
+}
+.StatusMark__quiet {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.StatusMark__past {
+  --status: var(--fg-muted);
+  color: var(--fg-muted);
+}

@@ -1,0 +1,122 @@
+<div id="root" style="box-sizing:border-box;width:800px;height:650px" data-shown="hover">
+  <div class="Workbench__workbench" data-shown="hover">
+    <div class="Workbench__content" data-shown="hover">
+      <div class="workbench-Welcome__root" data-shown="hover">
+        <header class="TitleBar__bar TitleBar__minimal TitleBar__onFrame" data-shown="hover">
+          <span class="TitleBar__windowTitle">Welcome to OpenIDEA</span>
+          <div class="TitleBar__drag"></div>
+          <div class="TitleBar__tools">
+            <button class="Button__iconButton Button__is-normal" aria-label="Customize" aria-pressed="false" title="" type="button">
+              <svg class="icons__icon icons__mono" data-icon="sun" aria-hidden="true" height="16" width="16"></svg>
+            </button>
+            <button class="Button__iconButton Button__is-normal" aria-label="Plugins" aria-pressed="false" title="" type="button">
+              <svg class="icons__icon" data-icon="plugin" aria-hidden="true" height="16" width="16"></svg>
+            </button>
+            <button class="Button__iconButton Button__is-normal" aria-expanded="false" aria-haspopup="menu" aria-label="Settings" title="" type="button">
+              <svg class="icons__icon icons__mono" data-icon="settings" aria-hidden="true" height="16" width="16"></svg>
+            </button>
+          </div>
+        </header>
+        <main class="workbench-Welcome__main">
+          <div class="welcome-Welcome__welcome">
+            <section class="welcome-Welcome__side" aria-label="Projects">
+              <div class="Input__searchField Input__framed rows__field welcome-Welcome__search" data-shown="focus-within">
+                <svg class="icons__icon icons__mono Input__leading" data-icon="search" aria-hidden="true" height="14" width="14"></svg>
+                <input class="Input__searchInput" aria-label="Find a project, paste a URL, or say what to build" data-shown="focus focus-visible" placeholder="Find, paste a URL, or say what to build">
+              </div>
+              <div class="rows__list" style="overflow:hidden" aria-label="Recent projects" role="listbox" tabindex="-1">
+                <div role="group">
+                  <div class="rows__header">Other projects</div>
+                  <div class="rows__row rows__selected" aria-selected="true" role="option" title="/Users/noor/dev/orders">
+                    <span class="welcome-Welcome__tile rows__badge" style="--project-color: var(--project-color-4, var(--info)); --project-color-end: var(--project-color-4-end, var(--link));" aria-hidden="true">
+                      O
+                    </span>
+                    <span class="rows__text rows__oneLine">
+                      <span class="rows__top"><span class="rows__name">orders</span></span>
+                    </span>
+                  </div>
+                  <div class="rows__row" aria-selected="false" role="option" title="/Users/noor/dev/billing">
+                    <span class="welcome-Welcome__tile rows__badge" style="--project-color: var(--project-color-8, var(--success)); --project-color-end: var(--project-color-8-end, var(--info));" aria-hidden="true">
+                      B
+                    </span>
+                    <span class="rows__text rows__oneLine">
+                      <span class="rows__top"><span class="rows__name">billing</span></span>
+                    </span>
+                  </div>
+                  <div class="rows__row" aria-selected="false" role="option" title="/Users/noor/dev/price-list">
+                    <span class="welcome-Welcome__tile rows__badge" style="--project-color: var(--project-color-6, var(--danger)); --project-color-end: var(--project-color-6-end, var(--syn-annotation));" aria-hidden="true">
+                      PL
+                    </span>
+                    <span class="rows__text rows__oneLine">
+                      <span class="rows__top"><span class="rows__name">price-list</span></span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div class="welcome-Welcome__listActions" aria-label="Project actions" role="group">
+                <button class="Button__button Button__secondary welcome-Welcome__wide" type="button">
+                  <svg class="icons__icon icons__mono" data-icon="plus" aria-hidden="true" height="14" width="14"></svg>
+                  <span class="welcome-Welcome__cut">New Project</span>
+                </button>
+                <button class="Button__button Button__secondary welcome-Welcome__wide" aria-label="Open…" title="Open (⌥⇧⌘O)" type="button">
+                  <svg class="icons__icon" data-icon="folder-open" aria-hidden="true" height="14" width="14"></svg>
+                  <span class="welcome-Welcome__cut">Open…</span>
+                </button>
+                <button class="Button__iconButton Button__is-normal" aria-label="Clone Repository" title="" type="button">
+                  <svg class="icons__icon icons__mono" data-icon="branch" aria-hidden="true" height="16" width="16"></svg>
+                </button>
+                <button class="Button__iconButton Button__is-normal" aria-label="Remote Development" title="" type="button">
+                  <svg class="icons__icon icons__mono" data-icon="remote" aria-hidden="true" height="16" width="16"></svg>
+                </button>
+                <button class="Button__iconButton Button__is-normal" aria-expanded="false" aria-haspopup="menu" aria-label="More Actions" title="" type="button">
+                  <svg class="icons__icon icons__mono" data-icon="more" aria-hidden="true" height="16" width="16"></svg>
+                </button>
+              </div>
+            </section>
+            <section class="welcome-Welcome__pane" aria-label="Details">
+              <header class="panes__head">
+                <span class="welcome-Welcome__tile panes__bigBadge" style="--project-color: var(--project-color-4, var(--info)); --project-color-end: var(--project-color-4-end, var(--link));" aria-hidden="true">
+                  O
+                </span>
+                <div class="panes__headText">
+                  <h2 class="panes__title"><span class="panes__cut">orders</span></h2>
+                  <div class="panes__where" title="/Users/noor/dev/orders">
+                    <span class="panes__cut">~/dev/orders</span>
+                    <svg class="icons__icon icons__mono" data-icon="branch" aria-hidden="true" height="12" width="12"></svg>
+                    <span class="panes__cut panes__branch">main</span>
+                  </div>
+                </div>
+                <button class="Button__iconButton Button__is-normal" aria-label="Open in New Window" title="" type="button">
+                  <svg class="icons__icon icons__mono" data-icon="external-link" aria-hidden="true" height="16" width="16"></svg>
+                </button>
+                <button class="Button__iconButton Button__is-normal" aria-expanded="false" aria-haspopup="menu" aria-label="Project actions" title="" type="button">
+                  <svg class="icons__icon icons__mono" data-icon="more" aria-hidden="true" height="16" width="16"></svg>
+                </button>
+                <button class="Button__button Button__primary" type="button">Open<span class="panes__enter" aria-hidden="true">↩</span></button>
+              </header>
+              <div class="panes__body" style="overflow:hidden">
+                <div class="panes__grid">
+                  <section class="panes__section" aria-label="Factory">
+                    <div class="panes__sectionHead">
+                      <h3>Factory</h3>
+                    </div>
+                    <p class="panes__quiet">Not in the factory. A team of agents could plan, build and test work here.</p>
+                    <div class="panes__buttons">
+                      <button class="Button__button Button__secondary" type="button"><svg class="icons__icon icons__mono" data-icon="hot-reload" aria-hidden="true" height="14" width="14"></svg>Make It a Factory</button>
+                    </div>
+                  </section>
+                  <section class="panes__section" aria-label="Uncommitted changes">
+                    <div class="panes__sectionHead">
+                      <h3>Uncommitted changes</h3>
+                    </div>
+                    <p class="panes__quiet">Nothing to commit.</p>
+                  </section>
+                </div>
+              </div>
+            </section>
+          </div>
+        </main>
+      </div>
+    </div>
+  </div>
+</div>

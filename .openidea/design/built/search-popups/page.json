@@ -1,0 +1,135 @@
+{
+  "title": "Search",
+  "group": "popups",
+  "place": 10,
+  "frames": [
+    {
+      "id": "everywhere-all",
+      "title": "Search Everywhere",
+      "x": 0,
+      "y": 0,
+      "width": 700,
+      "height": 76,
+      "states": [
+        { "id": "usual", "title": "Usual" },
+        { "id": "found", "title": "With results", "height": 402 },
+        { "id": "nothing", "title": "Nothing found", "height": 148 }
+      ]
+    },
+    {
+      "id": "everywhere-classes",
+      "title": "Search Everywhere, Classes",
+      "x": 780,
+      "y": 0,
+      "width": 700,
+      "height": 148,
+      "states": [
+        { "id": "usual", "title": "Usual" },
+        { "id": "found", "title": "With results" }
+      ]
+    },
+    {
+      "id": "everywhere-files",
+      "title": "Search Everywhere, Files",
+      "x": 1560,
+      "y": 0,
+      "width": 700,
+      "height": 148,
+      "states": [
+        { "id": "usual", "title": "Usual" },
+        { "id": "found", "title": "With results" }
+      ]
+    },
+    {
+      "id": "everywhere-symbols",
+      "title": "Search Everywhere, Symbols",
+      "x": 2340,
+      "y": 0,
+      "width": 700,
+      "height": 148,
+      "states": [
+        { "id": "usual", "title": "Usual" },
+        { "id": "found", "title": "With results" }
+      ]
+    },
+    {
+      "id": "everywhere-actions",
+      "title": "Search Everywhere, Actions",
+      "x": 3120,
+      "y": 0,
+      "width": 700,
+      "height": 148,
+      "states": [
+        { "id": "usual", "title": "Usual" },
+        { "id": "found", "title": "With results", "height": 600 }
+      ]
+    },
+    {
+      "id": "everywhere-text",
+      "title": "Search Everywhere, Text",
+      "x": 3900,
+      "y": 0,
+      "width": 700,
+      "height": 148,
+      "states": [
+        { "id": "usual", "title": "Usual" },
+        { "id": "found", "title": "With results" }
+      ]
+    },
+    {
+      "id": "find-in-files",
+      "title": "Find in Files",
+      "x": 4680,
+      "y": 0,
+      "width": 820,
+      "height": 666,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "replace-in-files",
+      "title": "Replace in Files",
+      "x": 5580,
+      "y": 0,
+      "width": 820,
+      "height": 698,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "recent-files",
+      "title": "Recent Files",
+      "x": 6480,
+      "y": 0,
+      "width": 720,
+      "height": 512,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "bookmarks",
+      "title": "Bookmarks",
+      "x": 7280,
+      "y": 0,
+      "width": 820,
+      "height": 460,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "run-anything",
+      "title": "Run Anything",
+      "x": 8180,
+      "y": 0,
+      "width": 670,
+      "height": 60,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

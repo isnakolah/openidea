@@ -1,0 +1,178 @@
+<section class="ToolWindows__window" style="--background-image-tint:color-mix( in srgb, #191a1c calc((1 - 0) * 100%), transparent );--background-image-surface:#191a1c;--project-color:#b08b14;--project-color-end:#bb7f19;--project-gradient-x:30px;--project-tint:color-mix( in srgb, #b08b14 22%, transparent );--project-fade-height:300px;--project-gradient:radial-gradient( 600px 300px at 30px 0, color-mix( in srgb, #b08b14 22%, transparent ), transparent );background-color:rgb(25, 26, 28);box-sizing:border-box;width:1074px;height:280px" aria-label="Git" data-focus-active="" data-focus-scope="" data-shown="focus-within" data-toolwindow="git" tabindex="-1">
+  <header class="ToolWindows__header ToolWindows__headerTabbed">
+    <span class="ToolWindows__title ToolWindows__titlePlain" title="Git">Git</span>
+    <div class="ToolWindows__headerContent">
+      <div class="src-ui-Tabs__strip src-ui-Tabs__compact GitLog__headerTabs">
+        <div class="src-ui-Tabs__scroller" style="overflow:hidden" aria-label="Git" role="tablist">
+          <div class="src-ui-Tabs__tab src-ui-Tabs__selected">
+            <button class="src-ui-Tabs__tabButton" aria-selected="true" role="tab" tabindex="0" type="button"><span class="src-ui-Tabs__tabLabel">Log</span></button>
+          </div>
+          <div class="src-ui-Tabs__tab">
+            <button class="src-ui-Tabs__tabButton" aria-selected="false" role="tab" tabindex="-1" type="button"><span class="src-ui-Tabs__tabLabel">Console</span></button>
+          </div>
+          <div class="src-ui-Tabs__tab">
+            <button class="src-ui-Tabs__tabButton" aria-selected="false" role="tab" tabindex="-1" type="button">
+              <span class="src-ui-Tabs__tabLabel">Worktrees</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="ToolWindows__headerActions Toolbar__toolWindowActions">
+      <button class="Button__iconButton Button__is-small" aria-expanded="false" aria-haspopup="menu" aria-label="Options" title="" type="button">
+        <svg class="icons__icon icons__mono" data-icon="more" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+      <button class="Button__iconButton Button__is-small" aria-keyshortcuts="⇧⎋" aria-label="Hide" title="" type="button">
+        <svg class="icons__icon icons__mono" data-icon="minus" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+    </div>
+  </header>
+  <div class="ToolWindows__body" tabindex="-1">
+    <div class="GitLog__root" role="tabpanel">
+      <div class="GitLog__logHost">
+        <div class="GitLog__root">
+          <div class="Splitter__group GitLog__split GitLog__logPanes" style="height: 100%; width: 100%; overflow: hidden; display: flex; flex-flow: row; touch-action: pan-y;" data-group="true">
+            <div style="min-height: 0px; max-height: 100%; height: auto; min-width: 0px; max-width: 100%; width: auto; border: 0px; padding: 0px; margin: 0px; display: flex; flex: 18 1 0px; overflow: visible;" data-panel="true">
+              <div class="Splitter__panel" style="max-height: 100%; max-width: 100%; flex-grow: 1; overflow: hidden; touch-action: pan-y;">
+                <div class="GitLog__branches">
+                  <div class="GitLog__branchesTools Toolbar__toolWindowRail" style="overflow:hidden" aria-label="Branches" aria-orientation="vertical" role="toolbar">
+                    <button class="Button__iconButton Button__is-small" aria-label="Hide Branches" title="" type="button">
+                      <svg class="icons__icon icons__mono" data-icon="chevron-left" aria-hidden="true" height="16" width="16"></svg>
+                    </button>
+                    <button class="Button__iconButton Button__is-small" aria-label="New Branch…" title="" type="button">
+                      <svg class="icons__icon icons__mono" data-icon="plus" aria-hidden="true" height="16" width="16"></svg>
+                    </button>
+                    <button class="Button__iconButton Button__is-small" aria-label="Update Selected" disabled="" title="" type="button">
+                      <svg class="icons__icon icons__mono" data-icon="git-pull" aria-hidden="true" height="16" width="16"></svg>
+                    </button>
+                    <button class="Button__iconButton Button__is-small" aria-label="Delete Branch" disabled="" title="" type="button">
+                      <svg class="icons__icon icons__mono" data-icon="trash" aria-hidden="true" height="16" width="16"></svg>
+                    </button>
+                    <button class="Button__iconButton Button__is-small" aria-label="Navigate Log to Selected Branch" disabled="" title="" type="button">
+                      <svg class="icons__icon icons__mono" data-icon="locate" aria-hidden="true" height="16" width="16"></svg>
+                    </button>
+                    <button class="Button__iconButton Button__is-small" aria-label="Add to Favorites" aria-pressed="false" disabled="" title="" type="button">
+                      <svg class="icons__icon icons__mono" data-icon="star-outline" aria-hidden="true" height="16" width="16"></svg>
+                    </button>
+                    <button class="Button__iconButton Button__is-small" aria-label="Fetch" title="" type="button">
+                      <svg class="icons__icon icons__mono" data-icon="git-fetch" aria-hidden="true" height="16" width="16"></svg>
+                    </button>
+                    <button class="Button__iconButton Button__is-small" aria-label="Group by Directory" aria-pressed="true" title="" type="button">
+                      <svg class="icons__icon" data-icon="folder" aria-hidden="true" height="16" width="16"></svg>
+                    </button>
+                    <button class="Button__iconButton Button__is-small" aria-label="Refresh" title="" type="button">
+                      <svg class="icons__icon icons__mono" data-icon="refresh" aria-hidden="true" height="16" width="16"></svg>
+                    </button>
+                    <button class="Button__iconButton Button__is-small" aria-label="Expand All" title="" type="button">
+                      <svg class="icons__icon icons__mono" data-icon="expand-all" aria-hidden="true" height="16" width="16"></svg>
+                    </button>
+                    <button class="Button__iconButton Button__is-small" aria-label="Collapse All" title="" type="button">
+                      <svg class="icons__icon icons__mono" data-icon="collapse-all" aria-hidden="true" height="16" width="16"></svg>
+                    </button>
+                  </div>
+                  <div class="GitLog__branchesMain">
+                    <div class="GitLog__branchesBar">
+                      <div class="Input__searchField Input__framed GitLog__branchSearch" data-shown="focus-within">
+                        <svg class="icons__icon icons__mono Input__leading" data-icon="search" aria-hidden="true" height="14" width="14"></svg>
+                        <input class="Input__searchInput" aria-label="Filter branches and tags" data-shown="focus focus-visible" placeholder="Branch or tag">
+                      </div>
+                    </div>
+                    <div class="Tree__wrap GitLog__branchTree">
+                      <div class="Tree__tree Scrollbar__hideNative" style="overflow:hidden" aria-label="Branches" aria-multiselectable="true" role="tree" tabindex="0">
+                        <div class="Tree__sizer" style="height: 32px;">
+                          <div class="Tree__contentWidth" style="width: 187px;" aria-hidden="true"></div>
+                          <div class="Tree__row Tree__wideRow" style="top: 4px; height: 24px; padding-left: calc(0px + 0 * var(--tree-indent, 18px));" aria-level="1" aria-posinset="1" aria-selected="false" aria-setsize="1" role="treeitem">
+                            <span class="Tree__chevron" data-tree-toggle="true"></span>
+                            <svg class="icons__icon icons__mono Tree__icon" data-icon="commit" aria-hidden="true" height="16" width="16"></svg>
+                            <span class="Tree__label">HEAD (Current Branch)</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="Splitter__handle" style="flex: 0 0 auto; touch-action: none;" aria-orientation="vertical" aria-valuemax="60" aria-valuemin="11.194" aria-valuenow="18" data-separator="inactive" role="separator" tabindex="0">
+            </div>
+            <div style="min-height: 0px; max-height: 100%; height: auto; min-width: 0px; max-width: 100%; width: auto; border: 0px; padding: 0px; margin: 0px; display: flex; flex: 54 1 0px; overflow: visible;" data-panel="true">
+              <div class="Splitter__panel" style="max-height: 100%; max-width: 100%; flex-grow: 1; overflow: hidden; touch-action: pan-y;">
+                <div class="GitLog__log">
+                  <div class="GitLog__filters" aria-label="Log filters" data-active="" role="toolbar">
+                    <div class="GitLog__filterControls">
+                      <div class="Input__searchField Input__framed GitLog__textFilter">
+                        <svg class="icons__icon icons__mono Input__leading" data-icon="search" aria-hidden="true" height="14" width="14"></svg>
+                        <input class="Input__searchInput" aria-label="Filter by message" placeholder="Text or hash">
+                        <button class="Button__iconButton Button__is-small" aria-label="Regex" aria-pressed="false" title="" type="button">
+                          <svg class="icons__icon icons__mono" data-icon="regex" aria-hidden="true" height="16" width="16"></svg>
+                        </button>
+                        <button class="Button__iconButton Button__is-small" aria-label="Match Case" aria-pressed="false" title="" type="button">
+                          <svg class="icons__icon icons__mono" data-icon="case" aria-hidden="true" height="16" width="16"></svg>
+                        </button>
+                      </div>
+                      <span class="GitLog__filterGroup">
+                        <span class="GitLog__filterButton">
+                          <button class="GitLog__filterMain" aria-haspopup="menu" type="button">Branch<svg class="icons__icon GitLog__filterChevron" data-icon="chevron-down" aria-hidden="true" height="12" width="12"></svg></button>
+                        </span>
+                        <span class="GitLog__filterButton">
+                          <button class="GitLog__filterMain" aria-haspopup="menu" type="button">User<svg class="icons__icon GitLog__filterChevron" data-icon="chevron-down" aria-hidden="true" height="12" width="12"></svg></button>
+                        </span>
+                        <span class="GitLog__filterButton">
+                          <button class="GitLog__filterMain" aria-haspopup="menu" type="button">Date<svg class="icons__icon GitLog__filterChevron" data-icon="chevron-down" aria-hidden="true" height="12" width="12"></svg></button>
+                        </span>
+                        <span class="GitLog__filterButton GitLog__filterHidden" inert="">
+                          <button class="GitLog__filterMain" aria-haspopup="menu" type="button">Paths<svg class="icons__icon GitLog__filterChevron" data-icon="chevron-down" aria-hidden="true" height="12" width="12"></svg></button>
+                        </span>
+                      </span>
+                      <button class="Button__iconButton Button__is-small" aria-haspopup="menu" aria-label="More Filters" title="" type="button">
+                        <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="16" width="16"></svg>
+                      </button>
+                    </div>
+                    <div class="GitLog__filterActions">
+                      <button class="Button__iconButton Button__is-small" aria-label="Bookmarked Commits" disabled="" title="" type="button">
+                        <svg class="icons__icon" data-icon="bookmark" aria-hidden="true" height="16" width="16"></svg>
+                      </button>
+                      <button class="Button__iconButton Button__is-small" aria-label="Open Another Log Tab" title="" type="button">
+                        <svg class="icons__icon icons__mono" data-icon="plus" aria-hidden="true" height="16" width="16"></svg>
+                      </button>
+                      <button class="Button__iconButton Button__is-small" aria-label="Recent Filters" title="" type="button">
+                        <svg class="icons__icon icons__mono" data-icon="clock" aria-hidden="true" height="16" width="16"></svg>
+                      </button>
+                      <button class="Button__iconButton Button__is-small" aria-label="Refresh" title="" type="button">
+                        <svg class="icons__icon icons__mono" data-icon="refresh" aria-hidden="true" height="16" width="16"></svg>
+                      </button>
+                      <button class="Button__iconButton Button__is-small" aria-label="Cherry-Pick" disabled="" title="" type="button">
+                        <svg class="icons__icon icons__mono" data-icon="cherry-pick" aria-hidden="true" height="16" width="16"></svg>
+                      </button>
+                      <button class="Button__iconButton Button__is-small" aria-haspopup="menu" aria-label="Graph Options" title="" type="button">
+                        <svg class="icons__icon icons__mono" data-icon="sort" aria-hidden="true" height="16" width="16"></svg>
+                      </button>
+                      <button class="Button__iconButton Button__is-small" aria-haspopup="menu" aria-label="View Options" title="" type="button">
+                        <svg class="icons__icon icons__mono" data-icon="eye" aria-hidden="true" height="16" width="16"></svg>
+                      </button>
+                      <button class="Button__iconButton Button__is-small" aria-keyshortcuts="⌘F" aria-label="Go to Hash/Branch/Tag" title="" type="button">
+                        <svg class="icons__icon icons__mono" data-icon="search" aria-hidden="true" height="16" width="16"></svg>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="GitLog__message">Git: Cannot read properties of undefined (reading 'invoke')</div>
+                </div>
+              </div>
+            </div>
+            <div class="Splitter__handle" style="flex: 0 0 auto; touch-action: none;" aria-orientation="vertical" aria-valuemax="67" aria-valuemin="25" aria-valuenow="54" data-separator="inactive" role="separator" tabindex="0">
+            </div>
+            <div style="min-height: 0px; max-height: 100%; height: auto; min-width: 0px; max-width: 100%; width: auto; border: 0px; padding: 0px; margin: 0px; display: flex; flex: 28 1 0px; overflow: visible;" data-panel="true">
+              <div class="Splitter__panel" style="max-height: 100%; max-width: 100%; flex-grow: 1; overflow: hidden; touch-action: pan-y;">
+                <div class="GitLog__details">
+                  <div class="Feedback__empty" style="overflow:hidden">
+                    <div class="Feedback__emptyBody">Select a commit to view changes</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

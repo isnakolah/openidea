@@ -1,0 +1,267 @@
+/* src/ui/Feedback.module.css */
+.Feedback__progress {
+  position: relative;
+  height: 4px;
+  min-width: 40px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--fg) 12%, transparent);
+}
+.Feedback__bar {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--bg-button-primary);
+  transform-origin: left center;
+  transition: transform var(--dur) var(--ease);
+}
+.Feedback__indeterminate .Feedback__bar {
+  width: 40%;
+  transform: none;
+  animation: Feedback__slide 1.1s var(--ease) infinite;
+}
+@keyframes Feedback__slide {
+  from {
+    left: -40%;
+  }
+  to {
+    left: 100%;
+  }
+}
+.Feedback__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 14px;
+  padding: 0 4px;
+  border-radius: 7px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-tiny);
+  line-height: 1;
+  background: var(--bg-active);
+  color: var(--fg-emphasis);
+}
+.Feedback__dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--fg-muted);
+}
+.Feedback__tone-accent {
+  background: var(--accent);
+  color: var(--fg-on-accent);
+  --icon-color: currentColor;
+}
+.Feedback__tone-danger {
+  background: var(--danger);
+  color: var(--fg-on-accent);
+  --icon-color: currentColor;
+}
+.Feedback__tone-warning {
+  background: var(--warning);
+  color: var(--fg-on-accent);
+  --icon-color: currentColor;
+}
+.Feedback__tone-success {
+  background: var(--success);
+  color: var(--fg-on-accent);
+  --icon-color: currentColor;
+}
+.Feedback__tone-claude {
+  background: var(--agent-claude);
+  color: var(--fg-on-agent);
+  --icon-color: currentColor;
+}
+.Feedback__empty {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 24px;
+  text-align: center;
+  color: var(--fg-subtle);
+  overflow: auto;
+}
+.Feedback__empty::before, .Feedback__empty::after {
+  content: "";
+  flex: 1 0 0;
+}
+.Feedback__emptyTitle {
+  color: var(--fg-muted);
+}
+.Feedback__emptyBody {
+  max-width: 320px;
+  color: var(--fg-muted);
+}
+.Feedback__emptyActions {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: 4px;
+}
+.Feedback__toast {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: var(--space-2);
+  row-gap: var(--space-1);
+  width: 360px;
+  max-width: 100%;
+  max-height: calc(100vh - 48px);
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-popup);
+  --toast-badge-ring: var(--bg-popup);
+  border: 1px solid var(--border-popup);
+  border-radius: var(--radius-popup-large, 10px);
+  box-shadow: var(--shadow-balloon);
+  color: var(--fg);
+  font-size: var(--fs-ui);
+}
+.Feedback__toastIcon {
+  grid-area: 1 / 1;
+  margin-top: var(--space-0-5);
+}
+.Feedback__toastIconWrap {
+  grid-area: 1 / 1;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin-top: var(--space-0-5);
+}
+.Feedback__toastIconBadge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--toast-badge-ring, var(--bg-popup));
+  box-shadow: 0 0 0 1px var(--toast-badge-ring, var(--bg-popup));
+  pointer-events: none;
+}
+.Feedback__toastIconBadgeTriangle {
+  border-radius: 3px;
+  background: transparent;
+  box-shadow: none;
+  filter: drop-shadow(0 0 0.8px var(--toast-badge-ring, var(--bg-popup))) drop-shadow(0 0 0.8px var(--toast-badge-ring, var(--bg-popup))) drop-shadow(0 0 0.8px var(--toast-badge-ring, var(--bg-popup)));
+}
+.Feedback__level-info {
+  color: var(--info);
+}
+.Feedback__level-warning {
+  color: var(--warning);
+}
+.Feedback__level-error {
+  color: var(--danger);
+}
+.Feedback__level-success {
+  color: var(--success);
+}
+.Feedback__toastHead {
+  grid-area: 1 / 2;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-height: 20px;
+}
+.Feedback__toastTitle {
+  flex: 1;
+  min-width: 0;
+  color: var(--fg-strong);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.Feedback__toastMeta {
+  flex: none;
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+}
+.Feedback__toastBody, .Feedback__toastActions {
+  grid-column: 2 / -1;
+}
+.Feedback__toastBody {
+  color: var(--fg-secondary);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  max-height: 40vh;
+  overflow: auto;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.Feedback__toastActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin-top: var(--space-1);
+}
+.Feedback__link {
+  color: var(--link);
+  cursor: pointer;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.Feedback__link:hover, .Feedback__link[data-shown~="hover"] {
+  color: var(--link-hover);
+}
+:root[data-form-factor="phone"] .Feedback__toastActions .Feedback__link {
+  min-height: var(--h-list-row);
+}
+.Feedback__toastClose {
+  grid-area: 1 / 3;
+}
+.Feedback__toastHistory {
+  container: toast-history / inline-size;
+  width: 100%;
+  max-height: none;
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-selection);
+  background: transparent;
+  --toast-badge-ring: var(--background-image-surface, var(--bg-island));
+  box-shadow: none;
+}
+.Feedback__toastHistory:hover, .Feedback__toastHistory[data-shown~="hover"], .Feedback__toastHistory:focus-within, .Feedback__toastHistory[data-shown~="focus-within"] {
+  background: var(--bg-tree-hover);
+}
+.Feedback__toastHistory .Feedback__toastMeta {
+  font-variant-numeric: tabular-nums;
+}
+.Feedback__toastHistory .Feedback__toastBody {
+  max-height: none;
+  overflow: visible;
+  white-space: pre-wrap;
+}
+@container toast-history (max-width: 220px) {
+  .Feedback__toastHistory .Feedback__toastHead {
+    display: contents;
+  }
+  .Feedback__toastHistory .Feedback__toastTitle {
+    grid-area: 1 / 2 / 2 / -1;
+  }
+  .Feedback__toastHistory .Feedback__toastMeta {
+    grid-area: 2 / 2;
+    place-self: center end;
+  }
+  .Feedback__toastHistory .Feedback__toastClose {
+    grid-area: 2 / 3;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .Feedback__bar {
+    transition: none;
+  }
+  .Feedback__indeterminate .Feedback__bar {
+    animation: none;
+    left: 0;
+    opacity: 0.6;
+  }
+}

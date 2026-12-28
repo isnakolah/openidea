@@ -1,0 +1,227 @@
+{
+  "title": "Setup page",
+  "group": "factory",
+  "place": 240,
+  "frames": [
+    {
+      "id": "setup-find",
+      "title": "Setup find",
+      "x": 0,
+      "y": 0,
+      "width": 700,
+      "height": 498,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "setup-settings",
+      "title": "Setup settings",
+      "x": 780,
+      "y": 0,
+      "width": 980,
+      "height": 720,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "setup-start",
+      "title": "Setup start",
+      "x": 1840,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "setup-reading",
+      "title": "Setup reading",
+      "x": 3320,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "setup-ready",
+      "title": "Setup ready",
+      "x": 4800,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "setup-merge",
+      "title": "Setup merge",
+      "x": 6280,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "setup-no-team",
+      "title": "Setup no team",
+      "x": 7760,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "setup-new-idea",
+      "title": "Setup new idea",
+      "x": 9240,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "setup-card",
+      "title": "Setup card",
+      "x": 10720,
+      "y": 0,
+      "width": 392,
+      "height": 267,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "setup-started",
+      "title": "Setup started",
+      "x": 11192,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "setup-started-two",
+      "title": "Setup started two",
+      "x": 12672,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "page-failed",
+      "title": "Page failed",
+      "x": 14152,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "setup-undo-light",
+      "title": "Setup undo light",
+      "x": 15632,
+      "y": 0,
+      "width": 440,
+      "height": 248,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "setup-no-git",
+      "title": "Setup no git",
+      "x": 16152,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "setup-plan-no-git",
+      "title": "Setup plan no git",
+      "x": 17632,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "setup-remote",
+      "title": "Setup remote",
+      "x": 19112,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "setup-tool",
+      "title": "Setup tool",
+      "x": 20592,
+      "y": 0,
+      "width": 392,
+      "height": 201,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "setup-failing",
+      "title": "Setup failing",
+      "x": 21064,
+      "y": 0,
+      "width": 392,
+      "height": 236,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "setup-nothing",
+      "title": "Setup nothing",
+      "x": 21536,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "setup-narrow",
+      "title": "Setup narrow",
+      "x": 23016,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

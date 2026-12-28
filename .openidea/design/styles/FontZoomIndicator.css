@@ -1,0 +1,46 @@
+/* src/ui/FontZoomIndicator.module.css */
+.FontZoomIndicator__fontZoomIndicator {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  bottom: var(--space-3);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - var(--space-4));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-0-5) var(--space-2);
+  background: var(--bg-floating-toolbar);
+  color: var(--fg-strong);
+  border: 1px solid var(--border-popup);
+  border-radius: var(--radius-floating-toolbar);
+  box-shadow: var(--shadow-popup);
+  font: var(--fs-ui) / 1.4 var(--font-ui);
+}
+.FontZoomIndicator__fontZoomSize {
+  font-variant-numeric: tabular-nums;
+}
+.FontZoomIndicator__fontZoomActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 100%;
+}
+.FontZoomIndicator__fontZoomReset {
+  min-width: 0;
+  padding: var(--space-1);
+  border-radius: var(--radius-small);
+  color: var(--link);
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+.FontZoomIndicator__fontZoomReset:not(:disabled):hover, .FontZoomIndicator__fontZoomReset:not(:disabled)[data-shown~="hover"] {
+  text-decoration: underline;
+}
+.FontZoomIndicator__fontZoomReset:disabled {
+  color: var(--fg-faint);
+}

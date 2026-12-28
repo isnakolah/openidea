@@ -1,0 +1,2133 @@
+/* src/features/run/Run.module.css */
+:root[data-form-factor="phone"] .Toolbar__toolWindowActions, :root[data-form-factor="phone"] .Toolbar__toolWindowRail {
+  --size-icon-button-small: var(--h-list-row);
+  --toolbar-icon-button-size: var(--size-icon-button-small);
+}
+:root[data-form-factor="phone"] .Toolbar__toolWindowRail {
+  --w-toolwindow-toolbar: var(--h-header);
+}
+.Toolbar__toolWindowRail {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: var(--w-toolwindow-toolbar);
+  min-height: 0;
+  gap: var(--space-0-5);
+  padding: var(--space-1) 0;
+  border-inline-end: 1px solid var(--border);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.Toolbar__toolWindowRail::-webkit-scrollbar {
+  display: none;
+}
+.Toolbar__toolWindowRail[aria-orientation="vertical"] {
+  --toolbar-icon-button-size: var(--size-icon-button-small);
+}
+.Run__portWarning {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--fs-small);
+}
+.Run__portWarningRow {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  color: var(--fg-muted);
+  overflow-wrap: anywhere;
+}
+.Run__portWarningRow > svg {
+  flex: none;
+  margin-top: var(--space-0-5);
+  color: var(--warning);
+}
+.Run__composeValue:read-only {
+  color: var(--fg-muted);
+  background: transparent;
+}
+.Run__root {
+  container: run-session / inline-size;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.Run__tabs {
+  min-width: 0;
+  border: 0;
+  background: none;
+}
+.Run__agentArchive {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  height: 22px;
+  margin: 0 4px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg-muted);
+  font: inherit;
+}
+.Run__agentArchive:hover, .Run__agentArchive[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.Run__agentArchive[data-active] {
+  color: var(--accent);
+}
+.Run__agentArchiveCount {
+  font-size: var(--fs-small);
+}
+.Run__panel {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+.Run__session {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+}
+.Run__topToolbarSession {
+  flex-direction: column;
+}
+.Run__toolbarGroup {
+  display: flex;
+  flex: none;
+  flex-direction: inherit;
+  align-items: center;
+  gap: var(--space-0-5);
+  max-width: 100%;
+}
+.Run__toolbarGroup + .Run__toolbarGroup::before {
+  content: "";
+  width: 16px;
+  height: 1px;
+  margin: 3px 0;
+  background: var(--border-strong);
+}
+.Run__topToolbarSession .Run__toolbar {
+  width: auto;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: var(--space-0-5) var(--space-2);
+  padding: var(--space-0-5) var(--space-1);
+  border-inline-end: 0;
+  border-bottom: 1px solid var(--border);
+}
+.Run__topToolbarSession .Run__toolbarGroup {
+  flex-wrap: wrap;
+}
+.Run__topToolbarSession .Run__toolbarGroup::before {
+  display: none;
+}
+.Run__sessionBody {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+.Run__testSplit {
+  flex: 1;
+}
+.Run__consoleColumn {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+.Run__notice {
+  flex: none;
+  padding: 4px 12px;
+  font-size: var(--fs-small);
+  color: var(--fg-subtle);
+  border-bottom: 1px solid var(--border);
+}
+.Run__noticeLink {
+  color: var(--link);
+  font-size: inherit;
+  cursor: pointer;
+}
+.Run__noticeLink:hover, .Run__noticeLink[data-shown~="hover"] {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.Run__noticeLink + .Run__noticeLink {
+  margin-left: var(--space-3);
+}
+.Run__consoleFindOpen {
+  position: absolute;
+  top: 6px;
+  right: 14px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  color: var(--fg-secondary);
+  background: var(--bg-elev);
+  opacity: 0.6;
+}
+.Run__consoleFindOpen:hover, .Run__consoleFindOpen[data-shown~="hover"], .Run__consoleFindOpen:focus-visible, .Run__consoleFindOpen[data-shown~="focus-visible"] {
+  opacity: 1;
+  color: var(--fg-strong);
+}
+.Run__consoleWrap {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.Run__console {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  position: relative;
+  padding: 4px 0;
+  font-family: var(--font-mono);
+  font-weight: var(--fw-code);
+  font-size: var(--fs-code);
+  color: var(--fg);
+  background: var(--bg-app);
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: default;
+  outline: none;
+  contain: strict;
+}
+.Run__consoleInner {
+  position: relative;
+  width: 100%;
+  min-width: max-content;
+  cursor: text;
+}
+.Run__wrap .Run__consoleInner {
+  min-width: 0;
+}
+.Run__match {
+  border-radius: 2px;
+}
+.Run__line {
+  position: absolute;
+  top: 0;
+  left: 0;
+  min-width: 100%;
+  padding: 0 var(--space-3);
+  line-height: inherit;
+  white-space: pre;
+  tab-size: 4;
+}
+.Run__wrap .Run__line {
+  width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.Run__stdout {
+  color: var(--fg);
+}
+.Run__stderr {
+  color: color-mix(in srgb, var(--danger) 88%, var(--fg));
+}
+.Run__system {
+  color: var(--fg-subtle);
+  font-style: italic;
+}
+.Run__link {
+  color: var(--link);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--link) 45%, transparent);
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.Run__link:hover, .Run__link[data-shown~="hover"] {
+  color: var(--link-hover);
+  text-decoration-color: currentColor;
+}
+.Run__currentLink {
+  background: var(--bg-editor-selection);
+}
+.Run__testPane {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+}
+.Run__testToolbar, .Run__testStatusBar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+  border-bottom: 1px solid var(--border);
+}
+.Run__testToolbar {
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding: var(--space-0-5) var(--space-1);
+}
+.Run__testFilters {
+  display: flex;
+  gap: var(--space-0-5);
+  padding-inline-end: var(--space-1);
+  border-inline-end: 1px solid var(--border);
+}
+.Run__testStatusBar {
+  gap: var(--space-2);
+  padding: var(--space-0-5) var(--space-2);
+  border-block-end-width: var(--space-0-5);
+  font-size: var(--fs-ui);
+  color: var(--fg-secondary);
+}
+.Run__testStatusBar[data-outcome="passed"] {
+  border-block-end-color: var(--success);
+}
+.Run__testStatusBar[data-outcome="skipped"] {
+  border-block-end-color: var(--warning);
+}
+.Run__testStatusBar[data-running] {
+  border-block-end-color: var(--accent);
+}
+.Run__testStatusBar[data-outcome="failed"] {
+  border-block-end-color: var(--danger);
+}
+.Run__testCounts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-0-5) var(--space-2);
+  min-width: 0;
+  white-space: nowrap;
+}
+.Run__testStatus {
+  flex: none;
+}
+.Run__testTotalDuration {
+  color: var(--fg-subtle);
+  font-variant-numeric: tabular-nums;
+}
+.Run__testTree {
+  flex: 1;
+  min-height: 0;
+}
+.Run__testRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  flex: 1;
+}
+.Run__testRow .Run__testStatus {
+  width: var(--oi-tree-icon-size, 16px);
+  height: var(--oi-tree-icon-size, 16px);
+}
+.Run__testName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Run__testDuration {
+  flex: none;
+  padding-right: 8px;
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+.Run__testTree [aria-selected="true"] .Run__testDuration {
+  color: var(--fg);
+}
+.Run__testEmpty {
+  padding: 12px;
+  color: var(--fg-subtle);
+  font-size: var(--fs-ui);
+}
+.Run__failed {
+  color: var(--danger);
+}
+.Run__skipped {
+  color: var(--fg-subtle);
+}
+.Run__spacer {
+  flex: 1;
+}
+.Run__kbd {
+  font-family: var(--font-keys);
+  color: var(--fg-secondary);
+}
+.Run__widgetChooser {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  max-width: 260px;
+  height: var(--h-toolbar-widget);
+  border-radius: var(--radius-toolbar-dropdown);
+}
+.Run__widgetDevice {
+  max-width: 180px;
+}
+.Run__widgetName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Run__widgetName[data-disconnected] {
+  color: var(--fg-muted);
+}
+.Run__widgetIcon {
+  color: var(--fg-subtle);
+  flex: none;
+}
+.Run__widgetChevron {
+  margin-inline-start: calc(var(--toolbar-dropdown-chevron-gap) - var(--toolbar-dropdown-gap));
+  color: var(--fg-subtle);
+  flex: none;
+}
+.Run__chooser {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-block-end: var(--space-1);
+}
+.Run__chooserGlobe {
+  flex: none;
+  color: var(--accent);
+}
+.Run__chooserSearch {
+  display: flex;
+  align-items: center;
+  flex: none;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border-popup);
+}
+.Run__chooserSearch > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.Run__chooserViewport {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.Run__chooserViewport > .Run__chooserList {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+}
+.Run__chooserList {
+  height: 100%;
+  overflow-x: hidden;
+}
+.Run__chooserRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  width: 100%;
+  min-width: 0;
+}
+.Run__chooserIcon {
+  flex: none;
+  color: var(--fg-subtle);
+}
+.Run__chooserName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+.Run__chooserSelected {
+  color: var(--fg-strong);
+  font-weight: 500;
+}
+.Run__chooserMuted {
+  min-width: 0;
+  max-width: 35%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-faint);
+  font-size: var(--fs-small);
+}
+.Run__chooserShortcut {
+  margin-left: auto;
+  font-family: var(--font-keys);
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+}
+.Run__chooserEdit {
+  color: var(--fg-secondary);
+}
+.Run__chooserTemporary {
+  opacity: 0.55;
+}
+.Run__chooserCaption {
+  flex: none;
+  padding: 6px 10px 0;
+  color: var(--fg-secondary);
+  font-weight: 500;
+}
+.Run__typeChooser {
+  width: 280px;
+}
+.Run__typeChooser .Run__chooserCaption {
+  padding: var(--space-2) var(--space-3) 0;
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.Run__typeChooser .Run__chooserSearch {
+  padding: var(--space-1) var(--space-3);
+}
+.Run__chooserMnemonic {
+  flex: none;
+  width: 8px;
+  color: var(--fg-subtle);
+  font-family: var(--font-keys);
+  font-size: var(--fs-small);
+}
+.Run__chooserHint {
+  flex: none;
+  padding: 4px 10px 0;
+  border-top: 1px solid var(--border-popup);
+  color: var(--fg-faint);
+  font-size: var(--fs-small);
+}
+.Run__chooserActions {
+  display: flex;
+  flex: none;
+  margin-right: -4px;
+}
+.Run__chooserSeparator {
+  flex: 1;
+  height: 1px;
+  margin: 0 4px;
+  background: var(--border-popup);
+}
+.Run__chooserCount {
+  margin-left: 6px;
+  color: var(--fg-faint);
+}
+.Run__chooserGroup {
+  appearance: none;
+  border: none;
+  padding: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  user-select: none;
+}
+.Run__chooserGroup:hover, .Run__chooserGroup[data-shown~="hover"] {
+  color: var(--fg-secondary);
+}
+.Run__placed {
+  --list-inset: 4px;
+  width: 456px;
+}
+.Run__placed .Run__chooserSearch + .Run__chooserViewport {
+  margin-top: var(--space-1);
+}
+.Run__placed .Run__chooserSearch {
+  height: 34px;
+  padding: 0 var(--space-2) 0 var(--space-3);
+}
+.Run__placed .Run__chooserRow {
+  gap: var(--space-2);
+}
+.Run__placed .Run__chooserSelected {
+  font-weight: 600;
+}
+.Run__placed .Run__chooserChosen {
+  flex: 0 1 auto;
+}
+.Run__chooserCheck {
+  flex: none;
+  color: var(--fg-secondary);
+}
+.Run__chooserLine {
+  flex: none;
+  height: 1px;
+  margin: var(--space-1);
+  background: var(--border-popup);
+}
+.Run__chooserPush {
+  flex: 1;
+}
+.Run__chooserNote {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.Run__runs {
+  flex: 0 1 auto;
+  min-height: 80px;
+  padding: var(--space-1) var(--space-1) 0;
+  overflow: hidden auto;
+  user-select: none;
+}
+.Run__runsHead, .Run__runsWhy {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 24px;
+  padding: 0 var(--space-2);
+  font-size: var(--fs-small);
+}
+.Run__runsHead {
+  justify-content: space-between;
+  color: var(--fg-muted);
+}
+.Run__runsWhy {
+  color: var(--fg-secondary);
+}
+.Run__runsWhyIcon {
+  flex: none;
+  color: var(--warning);
+}
+.Run__runsWhyText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Run__run {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-1) 0 var(--space-2);
+  border-radius: var(--radius-selection);
+  color: var(--fg);
+  white-space: nowrap;
+}
+.Run__runActive {
+  background: var(--bg-tree-selected);
+}
+.Run__runPlace {
+  flex: none;
+  width: clamp(54px, calc(var(--run-place, 0) * 0.62em), 120px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.Run__runHere {
+  color: var(--fg);
+}
+.Run__runName {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.Run__runShown {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.Run__runBug {
+  flex: none;
+  color: var(--success);
+}
+.Run__runEnd {
+  display: flex;
+  flex: 1 0 auto;
+  justify-content: flex-end;
+  min-width: 52px;
+}
+.Run__runNote {
+  display: inline-flex;
+  gap: var(--space-1-5);
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+.Run__runLink {
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--link);
+  font-size: var(--fs-small);
+  cursor: pointer;
+}
+.Run__runLink:hover, .Run__runLink[data-shown~="hover"] {
+  text-decoration: underline;
+}
+.Run__runTime {
+  flex: none;
+  min-width: 44px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+.Run__runActions {
+  display: flex;
+  flex: none;
+}
+.Run__runStop:hover:not(:disabled), .Run__runStop[data-shown~="hover"]:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+  color: var(--danger);
+}
+.Run__runNoStop {
+  width: var(--toolbar-icon-button-size, 24px);
+}
+.Run__mono {
+  font-family: var(--font-mono);
+}
+.Run__owner {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  height: 36px;
+  padding: 0 var(--space-1-5) 0 var(--space-3);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.Run__ownerPlace {
+  flex: none;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.Run__ownerName {
+  flex: 0 1 auto;
+  min-width: 48px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg);
+}
+.Run__ownerSaid {
+  flex: 1 1 0;
+  min-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.Run__owner > button {
+  flex: none;
+}
+@container run-session (max-width: 520px) {
+  .Run__owner {
+    flex-wrap: wrap;
+    row-gap: 0;
+    height: auto;
+    padding-block: var(--space-1);
+  }
+  .Run__owner > button {
+    margin-inline-start: auto;
+  }
+  .Run__ownerSaid {
+    order: 1;
+    flex: 1 0 100%;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
+.Run__badge {
+  flex: none;
+  padding: 0 5px;
+  border-radius: var(--radius-small);
+  background: var(--bg-control);
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+  line-height: 16px;
+}
+.Run__editDialog {
+  max-width: calc(100vw - 48px);
+}
+.Run__editDialog [data-dialog-body] {
+  display: flex;
+  flex-direction: column;
+}
+.Run__editBody {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  height: min(520px, calc(100vh - 200px));
+  min-height: 0;
+}
+.Run__editFloatingToast {
+  position: absolute;
+  right: var(--space-3);
+  bottom: var(--space-3);
+  z-index: 3;
+  max-width: min(360px, calc(100% - 24px));
+}
+.Run__editSplit {
+  flex: 1;
+}
+.Run__editSidebar {
+  container: run-config-navigation / inline-size;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.Run__editDetails {
+  container: run-config-content / inline-size;
+}
+.Run__editToolbar {
+  flex: none;
+  display: flex;
+  gap: var(--space-0-5);
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--border-popup);
+}
+.Run__editList {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 0;
+}
+.Run__editGroup {
+  padding: 6px 12px 2px;
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+}
+.Run__editItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: var(--h-row);
+  padding: 0 12px 0 20px;
+  color: var(--fg);
+  font-size: var(--fs-ui);
+}
+.Run__editItem:hover, .Run__editItem[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.Run__editItemDragging {
+  opacity: 0.55;
+}
+.Run__editItemDropTarget, .Run__editItemDropTarget:hover, .Run__editItemDropTarget[data-shown~="hover"] {
+  background: var(--bg-tree-selected);
+  color: var(--fg-strong);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.Run__editDisclosure {
+  display: inline-flex;
+  flex: none;
+  width: 16px;
+  align-items: center;
+  justify-content: center;
+}
+.Run__editItemSelected, .Run__editItemSelected:hover, .Run__editItemSelected[data-shown~="hover"] {
+  background: var(--bg-selected-strong);
+  color: var(--fg-strong);
+}
+.Run__editTarget {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 25%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Run__editItem .Run__failed {
+  flex: none;
+}
+@container run-config-navigation (max-width: 220px) {
+  .Run__editItem .Run__chooserMuted {
+    display: none;
+  }
+}
+.Run__editForm {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.Run__configFields {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
+  grid-template-rows: [notice] auto [header] auto [options] minmax(0, 1fr);
+  column-gap: var(--space-3);
+  min-width: 0;
+}
+.Run__configFields > *, .Run__formSettings > * {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.Run__configFields > .Run__notice {
+  grid-row: notice;
+}
+.Run__configFields:not(.Run__configFieldsTomcat) > .Run__notice, .Run__configFields:not(.Run__configFieldsTomcat) > .Run__formHeader {
+  margin-bottom: var(--space-2);
+}
+.Run__configFields:not(.Run__configFieldsTomcat) > .Run__formHeader, .Run__configFields:not(.Run__configFieldsTomcat) > .Run__formHeader > .Run__field, .Run__formSettings > .Run__field {
+  grid-template-columns: subgrid;
+}
+.Run__formSettings {
+  display: grid;
+  grid-row: options;
+  grid-template-columns: subgrid;
+  row-gap: var(--space-2);
+  align-content: start;
+  overflow: auto;
+}
+.Run__formHeader > .Run__field {
+  grid-column: 1 / -1;
+}
+html[data-os="macos"] .Run__configFields:not(.Run__configFieldsTomcat) {
+  padding-inline-end: 10px;
+}
+html[data-os="macos"] .Run__configFields:not(.Run__configFieldsTomcat) > .Run__formSettings {
+  margin-inline-end: -10px;
+}
+html[data-os="linux"] .Run__configFields {
+  --run-config-columns: 150px minmax(0, 1fr);
+  grid-template-columns: var(--run-config-columns);
+}
+html[data-os="linux"] .Run__formSettings {
+  grid-template-columns: var(--run-config-columns);
+  column-gap: var(--space-3);
+}
+.Run__editFormTomcat {
+  overflow: hidden;
+}
+.Run__configFieldsTomcat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.Run__tomcatTreeIconWrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.Run__tomcatTreeErrorBadge {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--danger);
+  color: var(--fg-on-accent, white);
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 9px;
+  text-align: center;
+  pointer-events: none;
+}
+.Run__editForm > .Run__notice {
+  border: 1px solid var(--border-popup);
+  border-radius: var(--radius-small);
+  margin-bottom: 4px;
+}
+.Run__field {
+  display: grid;
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
+  align-items: start;
+  column-gap: var(--space-3);
+  row-gap: var(--space-1);
+  min-width: 0;
+}
+.Run__fieldTop {
+  align-items: start;
+}
+.Run__fieldTop .Run__fieldLabel {
+  padding-top: 4px;
+}
+.Run__fieldLabel {
+  color: var(--fg-secondary);
+  font-size: var(--fs-ui);
+  padding-top: max(0px, calc((var(--h-field) - 1.4em) / 2));
+  overflow-wrap: anywhere;
+}
+.Run__fieldControl {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.Run__fieldControl > * {
+  max-width: 100%;
+}
+.Run__fieldControl > span {
+  overflow-wrap: anywhere;
+}
+.Run__fieldError {
+  color: var(--danger);
+  font-size: var(--fs-small);
+}
+.Run__editGroupName {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.Run__editEmpty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1-5);
+  padding: 24px 12px;
+  color: var(--fg-subtle);
+  text-align: center;
+}
+.Run__editFooterLink {
+  flex: none;
+  align-self: flex-start;
+  margin: 8px 12px;
+  max-width: calc(100% - 24px);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.Run__editImportLink {
+  margin-top: 0;
+}
+.Run__footerRun {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.Run__formHeader {
+  display: grid;
+  grid-row: header;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-4);
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-popup);
+}
+.Run__formHeaderTomcat {
+  padding-bottom: 4px;
+  border-bottom: none;
+  flex: none;
+}
+.Run__formHeaderTomcat .Run__field {
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  max-width: 440px;
+}
+.Run__nameControl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  min-width: 0;
+}
+.Run__nameControl > input {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.Run__storeProjectGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+.Run__formSection {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.Run__formSectionTitle {
+  flex: 1;
+  font-weight: 600;
+  color: var(--fg-strong);
+  min-width: 0;
+}
+.Run__formSection .Run__noticeLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-0-5);
+}
+.Run__inputWithButton {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+.Run__inputWithButton > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.Run__inputWithButton > button {
+  flex-shrink: 0;
+}
+.Run__textarea {
+  min-height: 72px;
+  padding: 6px 8px;
+  resize: vertical;
+  border: 0;
+  border-radius: var(--radius-control, 4px);
+  background: var(--bg-field, var(--bg-button));
+  box-shadow: inset 0 0 0 1px var(--border-button);
+  color: var(--fg-strong);
+  font-family: var(--font-mono);
+  font-size: var(--fs-ui);
+  outline: none;
+}
+.Run__textareaWithButton {
+  position: relative;
+  min-width: 0;
+}
+.Run__textareaWithButton > textarea {
+  display: block;
+  width: 100%;
+  padding-inline-end: calc(var(--space-3) + var(--space-4));
+}
+.Run__textareaWithButton > button {
+  position: absolute;
+  inset-block-start: var(--space-1);
+  inset-inline-end: var(--space-1);
+}
+.Run__compactTextarea > textarea {
+  height: var(--h-field, 28px);
+  min-height: 0;
+  line-height: calc(var(--h-field, 28px) - 2px);
+  padding-block: 1px;
+  resize: none;
+  overflow: hidden;
+}
+.Run__expandedEditor {
+  width: 512px;
+  height: 272px;
+}
+.Run__expandedEditorBody {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: var(--space-2);
+  gap: var(--space-2);
+}
+.Run__expandedTextarea {
+  flex: 1;
+  min-height: 0;
+  resize: none;
+  white-space: pre;
+  overflow: auto;
+}
+.Run__expandedEditorActions {
+  display: flex;
+  justify-content: flex-end;
+  flex: none;
+  gap: var(--space-2);
+}
+.Run__textarea:focus, .Run__textarea[data-shown~="focus"] {
+  box-shadow: inset 0 0 0 1px var(--focus-ring);
+}
+.Run__textareaInvalid {
+  box-shadow: inset 0 0 0 1px var(--danger);
+}
+.Run__taskList {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1);
+}
+.Run__taskList > button:last-of-type {
+  align-self: flex-start;
+}
+.Run__taskRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--h-row);
+}
+.Run__taskRow > :first-child {
+  min-width: 0;
+}
+.Run__beforeLaunchTasks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+.Run__taskDialogFields {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+}
+.Run__taskTag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--h-list-row);
+  padding-inline: var(--space-2) var(--space-1);
+  border-radius: var(--radius-small);
+  background: var(--bg-elev);
+  color: var(--fg);
+  font-size: var(--fs-ui);
+}
+.Run__taskName {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  min-height: var(--h-list-row);
+  text-align: start;
+}
+.Run__taskName:hover, .Run__taskName[data-shown~="hover"] {
+  color: var(--fg-strong);
+}
+.Run__taskOrder {
+  flex: none;
+  color: var(--fg-muted);
+}
+.Run__taskTag .Run__taskCommand {
+  width: 24ch;
+  height: var(--h-control-small);
+}
+.Run__taskLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Run__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+}
+.Run__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px 4px 2px 10px;
+  border-radius: 999px;
+  background: var(--bg-elev);
+  color: var(--fg);
+  font-size: var(--fs-small);
+}
+.Run__typeNested {
+  padding-left: 16px;
+}
+.Run__emptyHints {
+  text-align: left;
+  color: var(--fg-subtle);
+}
+.Run__emptyHints ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.Run__emptyHints li::before {
+  content: "— ";
+}
+.Run__envWindow {
+  height: 500px;
+}
+.Run__envWindow > [data-dialog-body] {
+  display: flex;
+  flex-direction: column;
+}
+.Run__envDialog {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+}
+.Run__envPanel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: calc(var(--h-row) * 3 + var(--space-3));
+  overflow: hidden;
+  border: 1px solid var(--border-popup);
+  border-radius: var(--radius-small);
+}
+.Run__envDisabled {
+  opacity: 0.55;
+}
+.Run__envGrid {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  scroll-padding-top: var(--h-row);
+}
+.Run__envHeader, .Run__envGridRow {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--space-1);
+  align-items: center;
+  padding: 0 var(--space-2);
+  min-height: var(--h-row);
+}
+.Run__envHeader {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg-popup);
+  color: var(--fg-subtle);
+  font-size: var(--fs-ui);
+  border-bottom: 1px solid var(--border-popup);
+}
+.Run__envGridRow input {
+  width: 100%;
+  height: var(--h-row);
+}
+.Run__envGridRow input:focus-visible, .Run__envGridRow input[data-shown~="focus-visible"] {
+  box-shadow: inset 0 0 0 1px var(--focus-ring);
+  border-radius: var(--radius-small);
+}
+.Run__envError {
+  color: var(--danger);
+  font-size: var(--fs-ui);
+  overflow-wrap: anywhere;
+}
+.Run__envSystemRow {
+  color: var(--fg-subtle);
+}
+.Run__envOverridden {
+  text-decoration: line-through;
+}
+.Run__envCell {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: var(--fs-ui);
+}
+.Run__editPreview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-small);
+  background: var(--bg-elev);
+}
+.Run__editPreview code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+.Run__footerError {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  color: var(--danger);
+  font-size: var(--fs-ui);
+  min-width: 0;
+}
+.Run__footerError > svg {
+  flex: none;
+}
+@container run-config-content (max-width: 360px) {
+  html[data-os="linux"] .Run__configFields {
+    --run-config-columns: minmax(0, 1fr);
+  }
+  .Run__configFields, .Run__editForm > .Run__field {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.Run__runGutter .cm-gutterElement {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+.Run__runMarker {
+  width: var(--openidea-gutter-icon-size, 14px);
+  height: var(--openidea-gutter-icon-size, 14px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-small);
+  cursor: pointer;
+}
+.Run__dialogBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 12px 16px;
+}
+.Run__exportReport {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-1);
+  font-size: var(--fs-ui);
+}
+.Run__exportFormats, .Run__exportOutput {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.Run__exportReport legend {
+  margin-block-end: var(--space-2);
+  padding: 0;
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.Run__exportFormats {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+}
+.Run__exportOutput {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+}
+.Run__exportOutput > label {
+  max-inline-size: 120px;
+  overflow-wrap: anywhere;
+  color: var(--fg);
+}
+.Run__fold {
+  color: var(--fg-fold-placeholder);
+  background: var(--bg-fold-placeholder);
+  border: none;
+  border-radius: 3px;
+  padding: 0 6px;
+  font: inherit;
+}
+.Run__fold:hover, .Run__fold[data-shown~="hover"] {
+  color: var(--fg);
+}
+.Run__foldToggle {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  display: inline-grid;
+  place-items: center;
+  width: var(--space-3);
+  margin-inline-start: calc(-1 * var(--space-3));
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-small);
+  background: var(--bg-app);
+  color: var(--fg-faint);
+  vertical-align: top;
+}
+.Run__foldToggle:hover, .Run__foldToggle[data-shown~="hover"] {
+  color: var(--fg);
+  background: var(--bg-fold-placeholder);
+}
+.Run__userInput {
+  color: var(--ansi-green);
+}
+.Run__inputComposition {
+  text-decoration: underline;
+}
+.Run__inputSink {
+  position: absolute;
+  width: 1px;
+  height: 1em;
+  padding: 0;
+  border: 0;
+  margin: 0;
+  overflow: hidden;
+  resize: none;
+  opacity: 0;
+  color: transparent;
+  background: transparent;
+  caret-color: transparent;
+  pointer-events: none;
+  font: inherit;
+}
+.Run__inputCaret {
+  display: inline-block;
+  width: 1px;
+  height: 1.1em;
+  margin-left: 1px;
+  vertical-align: text-bottom;
+  background: transparent;
+}
+.Run__console:focus-within .Run__inputCaret, .Run__console[data-shown~="focus-within"] .Run__inputCaret {
+  background: var(--fg);
+  animation: Run__caretBlink 1s steps(1) infinite;
+}
+.Run__caret {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  width: 1px;
+  pointer-events: none;
+  background: transparent;
+}
+.Run__console:focus .Run__caret, .Run__console[data-shown~="focus"] .Run__caret {
+  background: var(--caret);
+  animation: Run__caretBlink 1s steps(1) infinite;
+}
+.Run__caret:not([hidden]) ~ * .Run__inputCaret {
+  background: transparent;
+  animation: none;
+}
+@keyframes Run__caretBlink {
+  50% {
+    background: transparent;
+  }
+}
+.Run__terminalConsole {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: 4px 0 0 8px;
+  background: var(--bg-island);
+}
+.Run__srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.Run__tomcatContainer {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.Run__tomcatTabs {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px 0 8px;
+  border-bottom: 1px solid var(--border-popup);
+  margin-bottom: 6px;
+}
+.Run__tomcatScrollArea {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: 4px;
+  padding-bottom: 8px;
+}
+.Run__tomcatFormRow {
+  display: grid;
+  grid-template-columns: 126px 1fr;
+  align-items: center;
+  gap: 10px;
+}
+.Run__tomcatFieldError {
+  margin-left: 136px;
+  color: var(--danger);
+  font-size: var(--fs-small);
+}
+.Run__tomcatRowLabel {
+  color: var(--fg-secondary);
+  font-size: var(--fs-ui);
+  white-space: normal;
+}
+.Run__tomcatSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: 2px;
+}
+.Run__tomcatSectionHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--fg-secondary);
+  font-size: var(--fs-ui);
+  font-weight: 500;
+}
+.Run__tomcatSectionLine {
+  flex: 1;
+  height: 1px;
+  background: var(--border-popup);
+}
+.Run__tomcatOpenBrowserControls {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  padding-left: 14px;
+}
+.Run__tomcatBrowserSelect {
+  width: 124px;
+  flex: none;
+}
+.Run__tomcatDotsBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: var(--h-control, 24px);
+  padding: 0;
+  border-radius: var(--radius-control, 4px);
+  background: var(--bg-button);
+  box-shadow: inset 0 0 0 1px var(--border-button);
+  color: var(--fg);
+  font-size: var(--fs-ui);
+  flex: none;
+}
+.Run__tomcatDotsBtn:hover, .Run__tomcatDotsBtn[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.Run__tomcatUrlRow {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  align-items: center;
+  gap: var(--space-2);
+  padding-left: 34px;
+}
+.Run__tomcatUrlLabel {
+  color: var(--fg-secondary);
+  font-size: var(--fs-ui);
+}
+.Run__tomcatInputInside {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+.Run__tomcatInputInside > input {
+  flex: 1;
+  min-width: 0;
+  padding-right: 28px;
+}
+.Run__tomcatInputInside:has(.Run__tomcatInlineChevronBtn) > input {
+  padding-right: 52px;
+}
+.Run__tomcatInlineIconBtn {
+  position: absolute;
+  right: 3px;
+  width: 20px;
+  height: 20px;
+  color: var(--fg-subtle);
+}
+.Run__tomcatInputInside:has(.Run__tomcatInlineChevronBtn) .Run__tomcatInlineIconBtn {
+  right: 25px;
+}
+.Run__tomcatInlineChevronBtn {
+  position: absolute;
+  right: 3px;
+  width: 20px;
+  height: 20px;
+  color: var(--fg-subtle);
+  border-left: 1px solid var(--border-button);
+  border-radius: 0 var(--radius-control, 4px) var(--radius-control, 4px) 0;
+}
+.Run__tomcatDivider {
+  flex: none;
+  height: 1px;
+  background: var(--border-popup);
+  margin: 2px 0;
+}
+.Run__tomcatUpdateRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.Run__tomcatUpdateSelect {
+  width: 164px;
+  max-width: 100%;
+}
+.Run__tomcatServerSettingsGrid {
+  display: grid;
+  grid-template-columns: minmax(220px, 260px) 1fr;
+  gap: var(--space-4) 24px;
+  align-items: start;
+  padding-left: 14px;
+}
+.Run__tomcatPortsCol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.Run__tomcatPortField {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  align-items: center;
+  gap: var(--space-2);
+}
+.Run__tomcatFlagsCol {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 2px;
+}
+.Run__tomcatWarningBar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 8px 4px 2px;
+  margin-top: 4px;
+  border-top: 1px solid var(--border-popup);
+  background: transparent;
+}
+.Run__tomcatWarningText {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  color: var(--warning, var(--fg-strong));
+  font-size: var(--fs-ui);
+  font-weight: 500;
+}
+.Run__appServersBody {
+  display: flex;
+  min-height: 360px;
+  max-height: 480px;
+}
+.Run__appServersSidebar {
+  width: 200px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--border-popup);
+}
+.Run__appServersToolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--border-popup);
+}
+.Run__appServersToolbarPlain {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  padding: 2px 0;
+}
+.Run__appServersList {
+  flex: 1;
+  overflow: auto;
+  padding: 4px 0;
+}
+.Run__appServersDetail {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.Run__appServerFieldRow {
+  display: grid;
+  grid-template-columns: 145px 1fr;
+  align-items: center;
+  gap: 10px;
+}
+.Run__appServerFieldLabel {
+  color: var(--fg-secondary);
+  font-size: var(--fs-ui);
+  white-space: nowrap;
+}
+.Run__appServersLibs {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 140px;
+  border: 1px solid var(--border-popup);
+  border-radius: var(--radius-small);
+}
+.Run__appServersLibTree {
+  flex: 1;
+  overflow: auto;
+  padding: 4px 0;
+}
+.Run__appServersLibHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: 2px 8px;
+  font-size: var(--fs-ui);
+  color: var(--fg-secondary);
+}
+.Run__appServersLibRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  width: 100%;
+  padding: 2px 8px 2px 24px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  color: var(--fg);
+  text-align: left;
+}
+.Run__appServersLibRow:hover, .Run__appServersLibRow[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.Run__appServersLibRowSelected, .Run__appServersLibRowSelected:hover, .Run__appServersLibRowSelected[data-shown~="hover"] {
+  background: var(--bg-selected-strong);
+  color: var(--fg-strong);
+}
+.Run__tomcatBoxPanel {
+  display: flex;
+  flex-direction: column;
+  min-height: 120px;
+  border: 1px solid var(--border-popup);
+  border-radius: var(--radius-small);
+}
+.Run__tomcatDeployPanel {
+  min-height: 220px;
+}
+.Run__tomcatLogsPanel {
+  min-height: 185px;
+}
+.Run__tomcatCoveragePanel {
+  min-height: 110px;
+}
+.Run__tomcatEnvPanel {
+  min-height: 130px;
+}
+.Run__tomcatBoxEmpty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 12px;
+  color: var(--fg-subtle);
+  font-size: var(--fs-ui);
+}
+.Run__tomcatPlainLabel {
+  color: var(--fg-secondary);
+  font-size: var(--fs-ui);
+}
+.Run__tomcatSaveLogRow {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px;
+}
+.Run__tomcatLogHeader, .Run__tomcatLogRow {
+  display: grid;
+  grid-template-columns: 72px 1fr 90px;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--h-row);
+  padding: 0 10px;
+  font-size: var(--fs-ui);
+}
+.Run__tomcatLogHeader {
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+  border-bottom: 1px solid var(--border-popup);
+}
+.Run__tomcatLogRow:hover, .Run__tomcatLogRow[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.Run__tomcatLogRowSelected, .Run__tomcatLogRowSelected:hover, .Run__tomcatLogRowSelected[data-shown~="hover"] {
+  background: var(--bg-selected-strong);
+  color: var(--fg-strong);
+}
+.Run__tomcatLogCheckCell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.Run__tomcatEnvHeader, .Run__tomcatEnvRow {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--h-row);
+  padding: 0 10px;
+  font-size: var(--fs-ui);
+}
+.Run__tomcatEnvHeader {
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+  border-bottom: 1px solid var(--border-popup);
+}
+.Run__tomcatEnvRow:hover, .Run__tomcatEnvRow[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.Run__tomcatEnvRowSelected, .Run__tomcatEnvRowSelected:hover, .Run__tomcatEnvRowSelected[data-shown~="hover"] {
+  background: var(--bg-selected-strong);
+  color: var(--fg-strong);
+}
+.Run__tomcatRunnerList {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-popup);
+  border-radius: var(--radius-small);
+  padding: 2px 0;
+}
+.Run__tomcatScriptRow {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 10px;
+}
+.Run__tomcatDebugConnectionSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: 2px;
+}
+.Run__tomcatDebugTransportRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.Run__tomcatDebugPortRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.Run__tomcatDebugLabel {
+  width: 72px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-ui);
+  flex: none;
+}
+.Run__tomcatRadioLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  color: var(--fg-subtle);
+  font-size: var(--fs-ui);
+}
+.Run__tomcatDebugPortInput {
+  width: 110px;
+}
+.Run__tomcatDebugSettingsBtnWrap {
+  margin-left: auto;
+}
+.Run__tomcatBeforeLaunchFooter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin-top: 4px;
+}
+.Run__tomcatSectionToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--fg-secondary);
+  font-size: var(--fs-ui);
+  font-weight: 500;
+}
+.Run__addServerDialogBody {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+}
+.Run__addServerFieldRow {
+  display: grid;
+  grid-template-columns: 145px 1fr;
+  align-items: center;
+  gap: 10px;
+}
+.Run__addServerErrorRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--fg);
+  font-size: var(--fs-ui);
+}
+.Run__addServerErrorIcon {
+  color: var(--danger);
+  flex: none;
+}
+.Run__argsPopup {
+  min-width: 260px;
+  max-width: min(640px, 70vw);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.Run__argsListWrap {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 4px 0;
+  box-sizing: content-box;
+}
+.Run__argsList {
+  flex: 1;
+}
+.Run__argsRow {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.Run__argsLabel {
+  font-family: var(--font-mono);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.Run__argsDetail {
+  margin-left: auto;
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@keyframes Run__agentRunPulse {
+  50% {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--success) 18%, transparent);
+  }
+}
+.Run__agentTab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.Run__agentTabState {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--fg-faint);
+}
+.Run__agentTabState[data-state="running"] {
+  background: var(--success);
+  animation: Run__agentRunPulse 1.6s ease-in-out infinite;
+}
+.Run__agentTabState[data-state="stopped"] {
+  background: var(--danger);
+}
+.Run__agentTabIcon {
+  flex: none;
+}
+.Run__agentTabUnread {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-inline-start: var(--space-1);
+  border-radius: 50%;
+  background: var(--accent);
+}
+.Run__agentRunHeader {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  height: 26px;
+  padding: 0 var(--space-3);
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-small);
+  color: var(--fg-subtle);
+  white-space: nowrap;
+}
+.Run__agentRunMeta {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.Run__agentRunStatus {
+  flex: none;
+}
+.Run__agentRunStatus[data-state="running"] {
+  color: var(--success);
+}
+.Run__fadeIn, .Run__freshLine {
+  animation: Run__agentFadeIn 200ms ease-out;
+}
+@keyframes Run__agentFadeIn {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+  to {
+    opacity: 1;
+    translate: none;
+  }
+}
+.Run__readyLine {
+  background: color-mix(in srgb, var(--success) 12%, transparent);
+}
+.Run__readyLabel {
+  margin-inline-start: var(--space-2);
+  padding: 0 6px;
+  border-radius: var(--radius-small);
+  background: color-mix(in srgb, var(--success) 18%, transparent);
+  color: var(--success);
+  font-family: var(--font-ui);
+  font-size: var(--fs-tiny);
+  font-style: normal;
+  user-select: none;
+}
+.Run__readyLabel::after {
+  content: attr(data-label);
+}
+@media (prefers-reduced-motion: reduce) {
+  .Run__agentTabState[data-state="running"], .Run__fadeIn, .Run__freshLine {
+    animation: none;
+  }
+}
+:root[data-form-factor="phone"] .Run__chooserViewport {
+  flex: 1;
+}
+:root[data-form-factor="phone"] .Run__chooserShortcut, :root[data-form-factor="phone"] .Run__chooserMnemonic {
+  display: none;
+}
+.Run__pairField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.Run__pairHint {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.Run__pairError {
+  color: var(--danger);
+  white-space: pre-wrap;
+}
+.Run__commandFold {
+  padding-inline: 2px 6px;
+}
+.Run__commandFoldEnd {
+  display: inline-grid;
+  place-items: center;
+  width: var(--space-3);
+  margin-inline-start: 1ch;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg-faint);
+  vertical-align: middle;
+}
+.Run__commandFoldEnd:hover, .Run__commandFoldEnd[data-shown~="hover"] {
+  color: var(--fg);
+  background: var(--bg-fold-placeholder);
+}

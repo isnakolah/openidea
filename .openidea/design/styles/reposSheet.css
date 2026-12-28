@@ -1,0 +1,164 @@
+/* src/features/factory/sample/reposSheet.module.css */
+.reposSheet__page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 22px 32px;
+  overflow: auto;
+  container: repos-sheet / inline-size;
+  background: var(--bg-app);
+  color: var(--fg);
+  font-size: var(--fs-ui);
+}
+.reposSheet__page > * {
+  flex: none;
+}
+.reposSheet__page > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  color: var(--fg-strong);
+}
+.reposSheet__page h1, .reposSheet__page h2 {
+  margin: 0;
+  color: var(--fg-strong);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+}
+.reposSheet__page p {
+  margin: 0;
+  color: var(--fg-secondary);
+  text-wrap: pretty;
+}
+.reposSheet__page ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.reposSheet__page li {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  padding: 3px 0;
+}
+.reposSheet__page li > svg {
+  align-self: center;
+}
+.reposSheet__box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border-content);
+  border-radius: 10px;
+  background: var(--bg-island);
+}
+.reposSheet__three, .reposSheet__four {
+  display: grid;
+  gap: 14px;
+}
+.reposSheet__three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.reposSheet__four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.reposSheet__icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 18px;
+  color: var(--fg-muted);
+}
+.reposSheet__icon > svg {
+  color: inherit;
+}
+.reposSheet__icon[data-tone="ok"] {
+  color: var(--success);
+}
+.reposSheet__icon[data-tone="info"], .reposSheet__icon[data-tone="test"] {
+  color: var(--info);
+}
+.reposSheet__icon[data-tone="warn"] {
+  color: var(--warning);
+}
+.reposSheet__key {
+  color: var(--link);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.reposSheet__steps {
+  display: flex;
+  gap: var(--space-2);
+}
+.reposSheet__step {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+}
+.reposSheet__step strong {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.reposSheet__who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.reposSheet__arrow {
+  display: flex;
+  flex: none;
+  align-items: center;
+  color: var(--fg-muted);
+}
+.reposSheet__far {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--fg-secondary);
+}
+.reposSheet__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  box-sizing: border-box;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.reposSheet__chip[data-look="home"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.reposSheet__chip[data-look="far"] {
+  border-style: dashed;
+  color: var(--fg-muted);
+}
+@container repos-sheet (max-width: 1000px) {
+  .reposSheet__three, .reposSheet__four {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .reposSheet__steps {
+    flex-direction: column;
+  }
+  .reposSheet__steps > .reposSheet__arrow {
+    display: none;
+  }
+}

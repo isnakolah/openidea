@@ -1,0 +1,76 @@
+/* src/features/vcs/ChangelistForm.module.css */
+.ChangelistForm__form {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+.ChangelistForm__nameLabel, .ChangelistForm__commentLabel {
+  max-inline-size: 12em;
+  color: var(--fg);
+  font-size: var(--fs-ui);
+  overflow-wrap: anywhere;
+}
+.ChangelistForm__nameLabel {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--h-field);
+}
+.ChangelistForm__commentLabel {
+  padding-block-start: var(--space-1);
+}
+.ChangelistForm__nameField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.ChangelistForm__hint {
+  grid-column: 1 / -1;
+  color: var(--fg-subtle);
+}
+.ChangelistForm__picker {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  padding-inline-end: var(--space-1);
+  border-radius: var(--radius-control);
+  background: var(--bg-field, var(--bg-button));
+  box-shadow: inset 0 0 0 1px var(--border-button);
+}
+.ChangelistForm__picker:focus-within, .ChangelistForm__picker[data-shown~="focus-within"], .ChangelistForm__picker[data-open] {
+  box-shadow: inset 0 0 0 1px var(--focus-ring), 0 0 0 1px var(--focus-ring);
+}
+.ChangelistForm__picker[data-invalid] {
+  box-shadow: inset 0 0 0 1px var(--danger), 0 0 0 1px var(--danger);
+}
+.ChangelistForm__picker > input {
+  flex: 1;
+  padding-inline-start: var(--space-2);
+}
+.ChangelistForm__newName {
+  color: var(--vcs-added);
+  font-size: var(--fs-small);
+}
+.ChangelistForm__form > textarea {
+  min-width: 0;
+}
+.ChangelistForm__form > textarea[readonly] {
+  color: var(--fg-secondary);
+}
+.ChangelistForm__active {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+@media (max-width: 440px) {
+  .ChangelistForm__form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ChangelistForm__nameLabel, .ChangelistForm__commentLabel {
+    max-inline-size: none;
+    min-block-size: 0;
+    padding-block-start: 0;
+  }
+}

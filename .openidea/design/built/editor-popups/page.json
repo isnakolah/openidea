@@ -1,0 +1,84 @@
+{
+  "title": "Editor popups",
+  "group": "popups",
+  "place": 20,
+  "frames": [
+    {
+      "id": "refactor-this",
+      "title": "Refactor This",
+      "x": 0,
+      "y": 0,
+      "width": 272,
+      "height": 139,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "definition",
+      "title": "Quick Definition",
+      "x": 352,
+      "y": 0,
+      "width": 600,
+      "height": 400,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "documentation",
+      "title": "Quick Documentation",
+      "x": 1032,
+      "y": 0,
+      "width": 300,
+      "height": 83,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "context-menu",
+      "title": "Context menu of the editor",
+      "x": 1412,
+      "y": 0,
+      "width": 294,
+      "height": 550,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "tab-menu",
+      "title": "Context menu of a tab",
+      "x": 1786,
+      "y": 0,
+      "width": 229,
+      "height": 713,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "line-separator",
+      "title": "Line Separator",
+      "x": 2095,
+      "y": 0,
+      "width": 180,
+      "height": 114,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "select-in",
+      "title": "Select In",
+      "x": 2355,
+      "y": 0,
+      "width": 196,
+      "height": 171,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

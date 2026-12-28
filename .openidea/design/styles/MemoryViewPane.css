@@ -1,0 +1,96 @@
+/* src/features/debugger/memoryView/MemoryViewPane.module.css */
+.MemoryViewPane__root {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.MemoryViewPane__toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.MemoryViewPane__toolbar .MemoryViewPane__address {
+  flex: 1;
+  min-width: 0;
+  max-width: 480px;
+  margin-right: var(--space-1);
+}
+.MemoryViewPane__note, .MemoryViewPane__error {
+  flex: none;
+  padding: 4px 12px;
+  font-size: var(--fs-ui);
+  border-bottom: 1px solid var(--border);
+}
+.MemoryViewPane__note {
+  color: var(--fg-subtle);
+}
+.MemoryViewPane__error {
+  color: var(--fg);
+  background: var(--bg-feedback-error);
+  border-bottom-color: var(--border-feedback-error);
+  -webkit-user-select: text;
+  user-select: text;
+}
+.MemoryViewPane__empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.MemoryViewPane__grid {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-code);
+  line-height: var(--lh-code);
+  white-space: pre;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.MemoryViewPane__dimmed {
+  color: var(--fg-muted);
+}
+.MemoryViewPane__row {
+  display: flex;
+  gap: 2ch;
+  padding: 0 12px;
+  width: max-content;
+}
+.MemoryViewPane__head {
+  position: sticky;
+  top: -4px;
+  color: var(--fg-subtle);
+  background: var(--bg-app);
+}
+.MemoryViewPane__row:not(.MemoryViewPane__head):hover, .MemoryViewPane__row:not(.MemoryViewPane__head)[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.MemoryViewPane__row > .MemoryViewPane__address {
+  color: var(--fg-subtle);
+  min-width: 18ch;
+}
+.MemoryViewPane__hex {
+  display: flex;
+  gap: 1ch;
+}
+.MemoryViewPane__hex > .MemoryViewPane__byte:nth-child(8) {
+  margin-right: 1ch;
+}
+.MemoryViewPane__ascii {
+  white-space: pre;
+}
+.MemoryViewPane__target {
+  color: var(--fg-strong);
+  background: var(--bg-selected);
+  border-radius: 2px;
+}
+.MemoryViewPane__unreadable {
+  color: var(--fg-faint);
+}

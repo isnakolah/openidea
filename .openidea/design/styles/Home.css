@@ -1,0 +1,254 @@
+/* src/features/agents/Home.module.css */
+.BackgroundImage__surface, .BackgroundImage__editor .cm-editor > .cm-scroller, .BackgroundImage__editor .cm-editor .cm-gutters, .BackgroundImage__editor .cm-editor .cm-openidea-stickyGutter, .BackgroundImage__editor .cm-editor .cm-openidea-sticky {
+  --background-image-tint: color-mix( in srgb, var(--background-image-surface) calc((1 - var(--background-image-opacity, 0)) * 100%), transparent );
+  background-image: linear-gradient(var(--background-image-tint), var(--background-image-tint)), var(--workbench-background-image);
+  background-size: auto, var(--background-image-size, cover);
+  background-repeat: no-repeat, var(--background-image-repeat, no-repeat);
+  background-position: center, var(--background-image-position, center);
+  background-attachment: scroll, fixed;
+}
+:root[data-glass] .BackgroundImage__surface:not([data-editor-area]) {
+  --background-image-surface: var(--glass-ui-tint);
+  background-color: var(--glass-ui-tint);
+  background-image: none;
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
+:root[data-glass] .BackgroundImage__editor .cm-editor, :root[data-glass] .BackgroundImage__editor .cm-editor > .cm-scroller, :root[data-glass] .BackgroundImage__editor .cm-editor .cm-gutters, :root[data-glass] .BackgroundImage__editor .cm-editor .cm-openidea-stickyGutter {
+  background-color: transparent;
+  background-image: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root[data-glass] .BackgroundImage__editor .cm-editor .cm-openidea-sticky {
+  background-color: var(--glass-ui-tint);
+  background-image: none;
+}
+:root[data-glass] .BackgroundImage__surface.BackgroundImage__glassClear, :root[data-glass] .BackgroundImage__glassClear {
+  background-color: transparent;
+  background-image: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@supports (background-image: -webkit-filter(none, opacity(0.5))) and (not (color: color-mix(in srgb, red 50%, blue))) {
+  .BackgroundImage__surface, .BackgroundImage__editor .cm-editor > .cm-scroller, .BackgroundImage__editor .cm-editor .cm-gutters, .BackgroundImage__editor .cm-editor .cm-openidea-stickyGutter, .BackgroundImage__editor .cm-editor .cm-openidea-sticky {
+    background-image: -webkit-filter(var(--workbench-background-image), opacity(var(--background-image-opacity, 0)));
+    background-size: var(--background-image-size, cover);
+    background-repeat: var(--background-image-repeat, no-repeat);
+    background-position: var(--background-image-position, center);
+    background-attachment: fixed;
+  }
+}
+.BackgroundImage__editor {
+  --background-image-surface: var(--bg-editor, var(--bg-island, var(--bg-app)));
+}
+.BackgroundImage__editor .cm-editor .cm-gutters, .BackgroundImage__editor .cm-editor .cm-openidea-stickyGutter {
+  --background-image-surface: var(--bg-editor-gutter, var(--bg-editor, var(--bg-island, var(--bg-app))));
+}
+.Home__home {
+  --background-image-surface: var(--bg-editor);
+  --agent-fs-ui: calc(var(--fs-ui) + var(--agent-font-zoom, 0px));
+  --agent-fs-small: calc(var(--fs-small) + var(--agent-font-zoom, 0px));
+  --agent-fs-code: calc(var(--fs-code) + var(--agent-font-zoom, 0px));
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 24px 12vh;
+  background-color: var(--background-image-surface);
+  color: var(--fg);
+  font-family: var(--agent-font-ui, var(--font-ui));
+  font-size: var(--agent-fs-ui);
+}
+.Home__inner {
+  width: min(680px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.Home__fitWidth .Home__inner {
+  width: 100%;
+}
+.Home__hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+.Home__heading {
+  margin: 0 0 10px;
+  font-size: calc(18px + var(--agent-font-zoom, 0px));
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.4;
+  text-align: center;
+  color: var(--fg-strong);
+  text-wrap: balance;
+}
+.Home__composer {
+  --composer-min-height: calc(4.5em + 12px);
+}
+.Home__where {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: 0 8px;
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+}
+[data-agent-custom-chat] .Home__where {
+  --fs-ui: var(--agent-ui-fs);
+  --fs-small: var(--agent-ui-fs-small);
+  --fs-tiny: var(--agent-ui-fs-tiny);
+  font-family: var(--font-ui);
+}
+.Home__where > button {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: inherit;
+  font-size: inherit;
+}
+.Home__project {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  height: var(--h-control);
+  padding: 0 4px;
+}
+.Home__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Home__projectPicker {
+  max-width: 40%;
+}
+.Home__agentPicker {
+  display: flex;
+  flex: none;
+}
+.Home__compareAnchor {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.Home__compareChip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 22px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--radius-toolbar-button);
+  background: var(--bg-tab-selected);
+  box-shadow: inset 0 0 0 1px var(--border-tab-selected);
+  color: var(--fg-strong);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.Home__compareChip:hover, .Home__compareChip[data-shown~="hover"] {
+  background: var(--bg-toolbar-hover);
+}
+.Home__note, .Home__warning {
+  margin: 0;
+  padding: 0 4px;
+  font-size: var(--fs-small);
+  color: var(--fg-subtle);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.Home__warning {
+  color: var(--danger);
+}
+.Home__docked {
+  justify-content: flex-end;
+  padding: var(--space-3);
+}
+.Home__dockedIntro {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  min-height: 0;
+  padding-bottom: var(--space-2);
+}
+.Home__docked .Home__heading {
+  margin: 0;
+  padding: 0 4px;
+  font-size: var(--agent-fs-ui);
+  font-weight: 400;
+  letter-spacing: normal;
+  text-align: left;
+  color: var(--fg-muted);
+}
+.Home__notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  height: 0;
+}
+.Home__docked .Home__notes {
+  height: auto;
+}
+.Home__docked .Home__notes:empty {
+  display: none;
+}
+.Home__shared {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: var(--space-3) 0 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border-feedback-info);
+  border-radius: var(--radius-small);
+  background: var(--bg-feedback-info);
+  overflow-wrap: anywhere;
+}
+.Home__shared span {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+:root[data-form-factor="phone"] {
+  .Home__home.Home__docked {
+    justify-content: flex-end;
+    padding: var(--space-3) var(--space-3) calc(var(--space-3) + var(--safe-area-bottom, 0px));
+  }
+  .Home__home.Home__docked .Home__inner {
+    flex: 1;
+    gap: var(--space-1-5);
+  }
+  .Home__home.Home__docked .Home__hero {
+    order: 0;
+    flex: 1;
+    justify-content: center;
+    padding-block: var(--space-4);
+  }
+  .Home__home.Home__docked .Home__heading {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 500;
+    color: var(--fg-secondary);
+  }
+  .Home__home.Home__docked .Home__shared, .Home__home.Home__docked .Home__notes {
+    order: 1;
+    margin-top: 0;
+  }
+  .Home__home.Home__docked .Home__where {
+    order: 2;
+    padding: 0 var(--space-1);
+  }
+  .Home__home.Home__docked .Home__dockedComposer {
+    order: 3;
+  }
+  .Home__where button, .Home__shared button {
+    min-height: 32px;
+  }
+}

@@ -1,0 +1,87 @@
+/* src/features/agents/SwarmSettings.module.css */
+.SwarmSettings__machines, .SwarmSettings__machine, .SwarmSettings__machineBody {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+}
+.SwarmSettings__machines {
+  row-gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.SwarmSettings__machine {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+.SwarmSettings__machineHead {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.SwarmSettings__machineName {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+  gap: var(--space-1-5);
+  min-width: 0;
+  font-weight: 600;
+  color: var(--fg-strong);
+}
+.SwarmSettings__handle {
+  font-weight: 400;
+  color: var(--fg-muted);
+}
+.SwarmSettings__spacer {
+  flex: 1;
+}
+.SwarmSettings__status {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.SwarmSettings__machineBody {
+  row-gap: var(--space-1);
+  margin-block-start: var(--space-2);
+  margin-inline-start: calc(var(--space-4) + var(--space-2));
+}
+.SwarmSettings__agents {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(auto-fill, minmax(min(10em, 100%), 1fr));
+  justify-items: start;
+  align-items: center;
+  gap: var(--space-1-5) var(--space-3);
+}
+.SwarmSettings__agentName {
+  color: var(--fg);
+}
+.SwarmSettings__error {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+.SwarmSettings__hint {
+  margin: var(--space-2) 0 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.SwarmSettings__field {
+  width: min(320px, 100%);
+}
+.SwarmSettings__repoPicker {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+}
+.SwarmSettings__repoPicker input {
+  min-width: 0;
+}
+.SwarmSettings__repoPicker button {
+  flex: none;
+}

@@ -1,0 +1,10 @@
+/* src/ui/HighlightedText.module.css */
+.HighlightedText__match {
+  background: var(--bg-list-match);
+  color: var(--fg-list-match, inherit);
+  border-radius: 3px;
+  box-decoration-break: clone;
+}
+.HighlightedText__accent {
+  color: var(--fg-list-match, inherit);
+}

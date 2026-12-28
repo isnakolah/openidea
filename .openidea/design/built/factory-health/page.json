@@ -1,0 +1,18 @@
+{
+  "title": "Health",
+  "group": "factory",
+  "place": 170,
+  "frames": [
+    {
+      "id": "health",
+      "title": "Health",
+      "x": 0,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

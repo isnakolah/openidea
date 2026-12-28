@@ -1,0 +1,1095 @@
+/* src/features/vcs/GitLog.module.css */
+:root[data-form-factor="phone"] .Toolbar__toolWindowActions, :root[data-form-factor="phone"] .Toolbar__toolWindowRail {
+  --size-icon-button-small: var(--h-list-row);
+  --toolbar-icon-button-size: var(--size-icon-button-small);
+}
+:root[data-form-factor="phone"] .Toolbar__toolWindowRail {
+  --w-toolwindow-toolbar: var(--h-header);
+}
+.Toolbar__toolWindowRail {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: var(--w-toolwindow-toolbar);
+  min-height: 0;
+  gap: var(--space-0-5);
+  padding: var(--space-1) 0;
+  border-inline-end: 1px solid var(--border);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.Toolbar__toolWindowRail::-webkit-scrollbar {
+  display: none;
+}
+.Toolbar__toolWindowRail[aria-orientation="vertical"] {
+  --toolbar-icon-button-size: var(--size-icon-button-small);
+}
+.GitLog__root {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.GitLog__logHost {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+.GitLog__logHidden {
+  content-visibility: hidden;
+  z-index: -1;
+}
+.GitLog__logHidden[data-selection] {
+  content-visibility: visible;
+  opacity: 0;
+}
+.GitLog__headerTabs {
+  min-width: 0;
+  border: 0;
+  background: none;
+}
+.GitLog__split {
+  flex: 1;
+  min-height: 0;
+}
+.GitLog__log {
+  container: git-log / inline-size;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.GitLog__grow {
+  flex: 1;
+}
+.GitLog__branches {
+  height: 100%;
+  display: flex;
+  min-width: 0;
+}
+.GitLog__branchesMain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.GitLog__branchesBar, .GitLog__filters, .GitLog__detailsBar {
+  flex: none;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  padding: 0 6px;
+}
+.GitLog__branchSearch {
+  flex: 1;
+  min-width: 60px;
+}
+.GitLog__logPanes :is(.GitLog__branchTree [role="tree"], .GitLog__fileTree [role="tree"], .GitLog__list):focus-visible, .GitLog__logPanes :is(.GitLog__branchTree [role="tree"], .GitLog__fileTree [role="tree"], .GitLog__list)[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.GitLog__branchTree {
+  --tree-detail-flex-shrink: 0;
+  flex: 1;
+  min-height: 0;
+}
+.GitLog__mergedBranchTree {
+  --tree-detail-flex-shrink: 1000000000;
+}
+.GitLog__branchRepos {
+  margin-left: var(--space-1-5);
+  color: var(--fg-subtle);
+}
+.GitLog__branchDetail {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  line-height: 1;
+  vertical-align: middle;
+}
+.GitLog__filters {
+  height: auto;
+  min-height: 32px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-0-5) var(--space-1);
+  padding: var(--space-0-5) 8px var(--space-0-5) 6px;
+  min-width: 0;
+}
+.GitLog__filterControls, .GitLog__filterActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.GitLog__filterControls {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.GitLog__filterActions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 100%;
+}
+.GitLog__textFilter {
+  flex: 1 1 120px;
+  max-width: 260px;
+  min-width: min(100px, 60%);
+}
+.GitLog__filterGroup {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  overflow: hidden;
+}
+.GitLog__filterHidden {
+  visibility: hidden;
+}
+@container git-log (max-width: 320px) {
+  .GitLog__filterControls, .GitLog__filterActions {
+    display: contents;
+  }
+  .GitLog__textFilter {
+    flex: 1 0 100%;
+    max-width: none;
+  }
+  .GitLog__filterGroup {
+    position: absolute;
+    width: 0;
+  }
+}
+.GitLog__filterButton {
+  flex: none;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius-small);
+  color: var(--fg);
+}
+.GitLog__filterButton:hover, .GitLog__filterButton[data-shown~="hover"] {
+  background: var(--bg-toolbar-hover);
+}
+.GitLog__filterActive, .GitLog__filterActive:hover, .GitLog__filterActive[data-shown~="hover"] {
+  background: var(--bg-toolbar-selected);
+}
+.GitLog__filterMain {
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 6px 0 8px;
+  font-size: var(--fs-ui);
+  white-space: nowrap;
+  max-width: 220px;
+  overflow: hidden;
+}
+.GitLog__filterValue {
+  min-width: 0;
+  max-width: 16ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg-strong);
+}
+@container git-log (max-width: 600px) {
+  .GitLog__filterValue {
+    max-width: 10ch;
+  }
+}
+.GitLog__filterChevron {
+  color: var(--fg-icon);
+}
+.GitLog__filterClear {
+  flex: none;
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px 0 0;
+  color: var(--fg-icon);
+}
+.GitLog__filterClear:hover, .GitLog__filterClear[data-shown~="hover"] {
+  color: var(--fg-strong);
+}
+.GitLog__filterMain:focus-visible, .GitLog__filterMain[data-shown~="focus-visible"], .GitLog__filterClear:focus-visible, .GitLog__filterClear[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+  border-radius: var(--radius-small);
+}
+.GitLog__listWrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.GitLog__newer {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--space-1) var(--space-2);
+}
+.GitLog__speedSearch {
+  position: absolute;
+  top: 4px;
+  right: 8px;
+  z-index: 1;
+  padding: 4px 8px;
+  background: var(--bg-popup);
+  border: 1px solid var(--border);
+  color: var(--fg);
+}
+.GitLog__list {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  outline: none;
+  contain: strict;
+}
+.GitLog__row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  gap: min(var(--space-2), 2%);
+  padding: 0 min(var(--space-2), 2%);
+  white-space: nowrap;
+  cursor: default;
+  font-size: var(--fs-ui);
+}
+.GitLog__columnHeader {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg-app);
+  border-bottom: 1px solid var(--border);
+  color: var(--fg-subtle);
+}
+.GitLog__columnCell {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-inline-start: min(var(--space-2), 2%);
+  position: relative;
+}
+.GitLog__signatureIndicator {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+}
+.GitLog__columnHeading {
+  position: relative;
+  cursor: grab;
+  touch-action: none;
+}
+.GitLog__columnHeading.GitLog__dragSource {
+  cursor: grabbing;
+  opacity: 0.6;
+}
+.GitLog__columnHeading.GitLog__dropBefore {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.GitLog__columnHeading.GitLog__dropAfter {
+  box-shadow: inset -2px 0 0 var(--accent);
+}
+.GitLog__columnResize {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: -4px;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.GitLog__columnResize::before, .GitLog__columnResize::after {
+  content: "";
+  display: none;
+}
+.GitLog__showDividers .GitLog__columnResize::before {
+  display: block;
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 4px;
+  width: 1px;
+  background: var(--border-strong);
+}
+.GitLog__showDividers .GitLog__columnResize::after {
+  display: block;
+  width: 2px;
+  height: 16px;
+  border-radius: 1px;
+  background: var(--control-off);
+}
+.GitLog__showDividers .GitLog__columnResize:hover::before, .GitLog__showDividers .GitLog__columnResize[data-shown~="hover"]::before, .GitLog__showDividers .GitLog__columnResize:active::before, .GitLog__showDividers .GitLog__columnResize[data-shown~="active"]::before {
+  background: var(--accent);
+  width: 2px;
+}
+.GitLog__showDividers .GitLog__columnResize:hover::after, .GitLog__showDividers .GitLog__columnResize[data-shown~="hover"]::after, .GitLog__showDividers .GitLog__columnResize:active::after, .GitLog__showDividers .GitLog__columnResize[data-shown~="active"]::after {
+  background: var(--accent);
+}
+.GitLog__columnResizeDisabled {
+  cursor: default;
+}
+.GitLog__showDividers .GitLog__columnResizeDisabled::after {
+  display: none;
+}
+.GitLog__showDividers .GitLog__columnResizeDisabled:hover::before, .GitLog__showDividers .GitLog__columnResizeDisabled[data-shown~="hover"]::before, .GitLog__showDividers .GitLog__columnResizeDisabled:active::before, .GitLog__showDividers .GitLog__columnResizeDisabled[data-shown~="active"]::before {
+  background: var(--border-strong);
+  width: 1px;
+}
+.GitLog__columnResizeRow::after {
+  display: none;
+}
+.GitLog__columnResize:focus-visible, .GitLog__columnResize[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+  border-radius: 1px;
+}
+.GitLog__currentBranch {
+  --log-row-bg: var(--bg-log-current-branch);
+  background: var(--log-row-bg);
+}
+.GitLog__row:not(.GitLog__columnHeader, .GitLog__selected):hover, .GitLog__row:not(.GitLog__columnHeader, .GitLog__selected)[data-shown~="hover"] {
+  background: var(--bg-tree-hover);
+}
+.GitLog__list[data-hover-paused] .GitLog__row:not(.GitLog__columnHeader, .GitLog__selected):hover, .GitLog__list[data-hover-paused] .GitLog__row:not(.GitLog__columnHeader, .GitLog__selected)[data-shown~="hover"] {
+  background: var(--log-row-bg, transparent);
+}
+.GitLog__selected {
+  --log-row-bg: var(--bg-tree-selected-inactive);
+  background: var(--log-row-bg);
+}
+.GitLog__list:focus-within .GitLog__selected, .GitLog__list[data-shown~="focus-within"] .GitLog__selected {
+  --log-row-bg: var(--bg-tree-selected);
+}
+.GitLog__colSubject {
+  flex: 1 0 min(220px, 50%);
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  position: relative;
+  overflow-x: clip;
+  overflow-y: visible;
+}
+.GitLog__colAuthor {
+  flex: none;
+  width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.GitLog__colDate {
+  flex: none;
+  width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.GitLog__colHash {
+  flex: none;
+  width: 72px;
+  overflow: hidden;
+}
+.GitLog__mine {
+  font-weight: 600;
+  color: var(--fg);
+}
+.GitLog__muted {
+  color: var(--fg-subtle);
+}
+.GitLog__commitText {
+  --log-subject-min: min(10ch, 30%);
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+.GitLog__subject {
+  flex: 0 1 auto;
+  min-width: var(--log-subject-min);
+  color: var(--fg);
+}
+.GitLog__subjectText {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.GitLog__mergeSubject {
+  color: var(--fg-subtle);
+}
+.GitLog__headSubject {
+  font-weight: 600;
+}
+.GitLog__graph {
+  flex: none;
+  fill: none;
+  stroke-width: 1.6;
+  overflow: visible;
+  clip-path: inset(-50% 0);
+}
+.GitLog__refs {
+  flex: 0 1 auto;
+  min-width: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  overflow: hidden;
+  margin-left: auto;
+}
+.GitLog__commitText > .GitLog__refs {
+  flex: none;
+  max-width: calc(100% - var(--log-subject-min) - var(--space-1-5));
+}
+.GitLog__commitText > .GitLog__refsCompact {
+  flex: 0 1 auto;
+  max-width: calc(100% / 3);
+}
+.GitLog__commitText:has(> .GitLog__refsCompact) > .GitLog__subject {
+  flex: 0 1000 max-content;
+  min-width: auto;
+  width: min(75%, 24ch);
+}
+.GitLog__commitText > .GitLog__refs .GitLog__ref {
+  font-size: var(--fs-small);
+}
+.GitLog__refsCompact .GitLog__ref {
+  min-width: 16px;
+}
+.GitLog__refsLeft {
+  margin-left: 0;
+}
+.GitLog__ref {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--fs-ui);
+  color: var(--fg-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  min-width: 0;
+}
+.GitLog__refText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.GitLog__refIcons {
+  display: inline-flex;
+  flex: none;
+}
+.GitLog__refIcon {
+  position: relative;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background: var(--ref-color);
+  transform: scaleX(-1);
+  clip-path: path( "M9.00 2.00L11.80 2.00Q14.00 2.00 14.00 4.20L14.00 7.00Q14.00 8.00 13.29 8.71L7.67 14.33Q7.25 14.75 6.83 14.33L1.74 9.24Q1.25 8.75 1.74 8.26L7.29 2.71Q8.00 2.00 9.00 2.00Z" );
+}
+.GitLog__refIcon::before, .GitLog__refIcon::after {
+  content: "";
+  position: absolute;
+}
+.GitLog__refIcon::before {
+  inset: 0;
+  background: var(--log-row-bg, var(--bg-app));
+  clip-path: path( "M8.81 3.00L11.60 3.00Q13.00 3.00 13.00 4.40L13.00 7.19Q13.00 7.59 12.72 7.87L7.46 13.12Q7.25 13.34 7.04 13.12L2.88 8.96Q2.66 8.75 2.88 8.54L8.13 3.28Q8.41 3.00 8.81 3.00Z" );
+}
+.GitLog__refIcon::after {
+  left: 9.35px;
+  top: 4.85px;
+  width: 1.8px;
+  height: 1.8px;
+  border-radius: 50%;
+  background: var(--ref-color);
+}
+.GitLog__refIcon + .GitLog__refIcon {
+  margin-inline-start: -9px;
+}
+.GitLog__refHead {
+  --ref-color: var(--warning);
+}
+.GitLog__refLocal {
+  --ref-color: var(--vcs-added);
+}
+.GitLog__refRemote {
+  --ref-color: var(--vcs-log-ref-remote);
+}
+.GitLog__refTag {
+  --ref-color: var(--fg-subtle);
+}
+.GitLog__message {
+  padding: 16px;
+  color: var(--fg-subtle);
+  text-align: center;
+}
+.GitLog__details {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.GitLog__filesPane {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.GitLog__detailsBar {
+  height: auto;
+  min-height: 32px;
+  flex-wrap: wrap;
+  padding-block: var(--space-0-5);
+}
+.GitLog__detailsCount {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-left: 4px;
+  color: var(--fg-subtle);
+  font-size: var(--fs-ui);
+}
+.GitLog__fileTree {
+  flex: 1;
+  min-height: 0;
+}
+.GitLog__fileRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.GitLog__fileIcon {
+  flex: none;
+}
+.GitLog__iconStack {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.GitLog__iconOverlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.GitLog__fileName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.GitLog__fileDir {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg-subtle);
+}
+.GitLog__lineStats {
+  display: inline-flex;
+  gap: var(--space-1-5);
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.GitLog__fileRow .GitLog__lineStats {
+  margin-left: auto;
+}
+.GitLog__lineAdded {
+  color: var(--vcs-added);
+}
+.GitLog__lineRemoved {
+  color: var(--vcs-deleted);
+}
+.GitLog__messageDialog {
+  max-height: min(68vh, 640px);
+  overflow: auto;
+  padding: 12px 16px;
+  line-height: 1.5;
+}
+.GitLog__messageDialogEntry + .GitLog__messageDialogEntry {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.GitLog__messageBox {
+  height: 100%;
+  overflow: auto;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+  -webkit-user-select: text;
+  user-select: text;
+  font-size: var(--fs-ui);
+}
+.GitLog__historyMessageBox {
+  padding: var(--space-2) var(--space-3);
+  border-top: 0;
+}
+.GitLog__commitTooltip {
+  width: min(520px, calc(100vw - 32px));
+  max-height: 60vh;
+  overflow: auto;
+  padding: 12px;
+  white-space: normal;
+  user-select: text;
+}
+.GitLog__revisionSource {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.GitLog__mergeDiff {
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.GitLog__mergeDiffLabels {
+  flex: none;
+  height: var(--h-row);
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  border-bottom: 1px solid var(--border);
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.GitLog__mergeDiffLabels > span {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0 12px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.GitLog__mergeDiffLabels > span + span {
+  border-left: 1px solid var(--border);
+}
+.GitLog__mergeDiffPanes {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+}
+.GitLog__mergeDiffPane {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+.GitLog__mergeDiffPane + .GitLog__mergeDiffPane {
+  border-left: 1px solid var(--border);
+}
+.GitLog__mergeDiffPane > .cm-editor {
+  flex: 1;
+  min-width: 0;
+}
+.GitLog__messageText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.GitLog__subjectLine {
+  color: var(--fg-strong);
+}
+.GitLog__fullMessage {
+  margin-top: var(--space-1-5);
+  color: var(--fg);
+}
+.GitLog__meta {
+  font-size: var(--fs-small);
+  color: var(--fg-subtle);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.GitLog__messageText + .GitLog__meta {
+  margin-top: var(--space-2);
+}
+.GitLog__meta + .GitLog__meta, .GitLog__commitEntry .GitLog__messageText + .GitLog__meta {
+  margin-top: var(--space-0-5);
+}
+.GitLog__commitEntry + .GitLog__commitEntry {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.GitLog__detailRefGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-0-5) var(--space-2);
+}
+.GitLog__detailRefGroup .GitLog__ref {
+  align-items: baseline;
+  font-size: inherit;
+  max-width: 100%;
+  white-space: normal;
+}
+.GitLog__hash {
+  font-family: var(--font-mono);
+}
+.GitLog__messageText .GitLog__linkButton, .GitLog__branchLink {
+  text-align: start;
+}
+.GitLog__containingBranchesHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.GitLog__containingBranch .GitLog__branchCopy {
+  opacity: 0;
+}
+.GitLog__containingBranch:hover .GitLog__branchCopy, .GitLog__containingBranch[data-shown~="hover"] .GitLog__branchCopy, .GitLog__containingBranch:focus-within .GitLog__branchCopy, .GitLog__containingBranch[data-shown~="focus-within"] .GitLog__branchCopy {
+  opacity: 1;
+}
+.GitLog__meta .GitLog__linkButton {
+  max-width: 100%;
+}
+.GitLog__linkButton {
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+.GitLog__linkButton:hover, .GitLog__linkButton[data-shown~="hover"] {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.GitLog__consoleWrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.GitLog__consoleBar {
+  flex: none;
+  width: 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 4px;
+  border-right: 1px solid var(--border);
+}
+.GitLog__console {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: 6px 10px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  line-height: 18px;
+  -webkit-user-select: text;
+  cursor: default;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.GitLog__line {
+  white-space: pre-wrap;
+  word-break: break-all;
+  color: var(--fg-secondary);
+  cursor: text;
+}
+.GitLog__line-cmd {
+  color: var(--fg-emphasis);
+  margin-top: 4px;
+}
+.GitLog__line-err {
+  color: var(--danger);
+}
+.GitLog__line-info {
+  color: var(--success);
+}
+.GitLog__time {
+  color: var(--fg-faint);
+}
+.GitLog__issueLink {
+  color: var(--link);
+  text-decoration: none;
+  cursor: pointer;
+}
+.GitLog__issueLink:hover, .GitLog__issueLink[data-shown~="hover"] {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.GitLog__branchFilterPopup {
+  width: 360px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.GitLog__branchFilterSearch {
+  flex: none;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border-popup);
+}
+.GitLog__branchFilterList {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 4px 0;
+  box-sizing: content-box;
+}
+.GitLog__branchFilterListBody {
+  flex: 1;
+}
+.GitLog__branchFilterSection {
+  padding: 0 10px;
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+}
+.GitLog__branchFilterRow {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.GitLog__branchFilterNested {
+  padding-left: var(--tree-indent, 16px);
+}
+.GitLog__branchFilterIcon {
+  flex: none;
+  color: var(--fg-subtle);
+}
+.GitLog__branchFilterCurrent {
+  flex: none;
+  color: var(--accent);
+}
+.GitLog__branchFilterLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.GitLog__branchFilterCheck {
+  flex: none;
+  color: var(--accent);
+}
+.GitLog__branchFilterEmpty {
+  color: var(--fg-faint);
+}
+.GitLog__branchFilterMore {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-top: 1px solid var(--border-popup);
+  text-align: left;
+}
+.GitLog__branchFilterMore:hover, .GitLog__branchFilterMore[data-shown~="hover"] {
+  background: var(--bg-tree-hover);
+}
+.GitLog__pathsFilterPopup {
+  min-width: 240px;
+  max-width: 380px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.GitLog__pathsFilterMenu {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  font-size: var(--fs-ui);
+  outline: none;
+}
+.GitLog__pathsFilterScroll {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 6px 0;
+}
+.GitLog__pathsFilterHeader {
+  flex: none;
+  height: var(--h-list-row);
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.GitLog__pathsFilterItem {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: var(--h-list-row);
+  margin: 0 6px;
+  padding: 0 8px 0 6px;
+  border-radius: var(--radius-selection, 5px);
+  color: var(--fg-strong);
+  text-align: left;
+  white-space: nowrap;
+  outline: none;
+}
+.GitLog__pathsFilterItem:focus-visible, .GitLog__pathsFilterItem[data-shown~="focus-visible"] {
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--focus-ring);
+}
+.GitLog__pathsFilterItemActive {
+  background: var(--bg-tree-selected);
+}
+.GitLog__pathsFilterCheck {
+  width: 16px;
+  flex: none;
+  display: inline-flex;
+  justify-content: center;
+  color: var(--fg-icon);
+}
+.GitLog__pathsRepoColor {
+  margin: 0;
+}
+.GitLog__pathsFilterLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.GitLog__pathsFilterEmpty {
+  padding: var(--space-2) var(--space-3);
+  color: var(--fg-faint);
+}
+.GitLog__pathsFilterFooter {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-1) 0;
+  border-top: 1px solid var(--border-popup);
+}
+.GitLog__worktrees {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-inline-end: var(--space-1-5);
+}
+.GitLog__worktreeList {
+  margin-block: var(--space-1);
+  flex: 1;
+  min-height: 0;
+}
+.GitLog__colRepository {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-secondary);
+}
+.GitLog__rootCell, .GitLog__colRepositoryStripe {
+  flex: 0 0 auto;
+  align-self: stretch;
+  position: relative;
+  margin-inline-start: calc(-1 * min(var(--space-2), 2%));
+}
+.GitLog__colRepositoryStripe {
+  width: 10px;
+}
+.GitLog__rootCell {
+  display: flex;
+  align-items: center;
+  background: var(--bg-island);
+}
+.GitLog__currentBranch > .GitLog__rootCell:not(.GitLog__rootNames) {
+  background: var(--bg-log-current-branch);
+}
+.GitLog__rootStripe {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 2px;
+  width: 4px;
+  background: var(--root-color, transparent);
+}
+.GitLog__rootStripe[data-segment="start"] {
+  border-radius: 2px 2px 0 0;
+}
+.GitLog__rootStripe[data-segment="end"] {
+  bottom: 2px;
+  border-radius: 0 0 2px 2px;
+}
+.GitLog__rootStripe[data-segment="single"] {
+  bottom: 2px;
+  border-radius: 2px;
+}
+.GitLog__rootNames .GitLog__rootStripe {
+  right: 2px;
+  width: auto;
+  background: color-mix(in srgb, var(--root-color, transparent) 25%, transparent);
+}
+.GitLog__rootName {
+  position: relative;
+  min-width: 0;
+  padding-inline: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg);
+}
+.GitLog__columnHeader > .GitLog__colRepository {
+  margin-inline-start: calc(-1 * min(var(--space-2), 2%));
+  padding-inline-start: 4px;
+}
+.GitLog__branchTree .GitLog__repositoryColor {
+  margin-right: 5px;
+}
+.GitLog__shallowHistory {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding-inline: var(--space-2);
+  border-bottom: 1px solid var(--border);
+  color: var(--fg-muted);
+}
+:root[data-form-factor="phone"] .GitLog__branchesTools {
+  transform: translateZ(0);
+}
+:root[data-form-factor="phone"] .GitLog__branchesBar {
+  height: var(--h-header);
+}
+:root[data-form-factor="phone"] :is(.GitLog__branchesBar, .GitLog__filters, .GitLog__detailsBar) {
+  --size-icon-button-small: var(--h-list-row);
+}
+:root[data-form-factor="phone"] .GitLog__filterControls {
+  display: flex;
+  flex: 1 0 100%;
+}
+:root[data-form-factor="phone"] .GitLog__textFilter {
+  flex: 1;
+  max-width: none;
+}
+.GitLog__filterActive[data-filter-count] {
+  position: relative;
+}
+.GitLog__filterActive[data-filter-count]::after {
+  content: attr(data-filter-count);
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: var(--space-4);
+  line-height: var(--space-4);
+  border-radius: var(--space-2);
+  background: var(--accent);
+  color: var(--fg-on-accent);
+  font-size: var(--fs-small);
+}

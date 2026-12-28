@@ -1,0 +1,120 @@
+<div class="Popup__popup Popup__surface limits__popup" style="position: fixed; left: auto; top: 382px; right: 8px; max-width: 1388px;width:404px;overflow:hidden;position:relative;inset:auto;translate:none;box-sizing:border-box;width:404px;height:481px" aria-label="Limits" data-popup="" data-positioned="true" role="dialog" tabindex="-1">
+  <header>
+    <h2>Limits</h2>
+    <span class="limits__quiet" aria-description="For the whole project on atlas, read at 10:10" role="note" tabindex="0">enforced in every worktree</span>
+    <span class="limits__grow"></span>
+    <button class="Button__button Button__ghost Button__small" type="button">Change…</button>
+    <button class="Button__iconButton Button__is-normal Button__closeButton" aria-label="Close" title="" type="button">
+      <svg class="icons__icon Button__closeIdle" data-icon="project-tab-close" aria-hidden="true" height="16" width="16"></svg>
+      <svg class="icons__icon Button__closeHovered" data-icon="project-tab-close-hovered" aria-hidden="true" height="16" width="16"></svg>
+    </button>
+  </header>
+  <section class="limits__ask" aria-label="Raise disk from 40 to 60 GB?">
+    <h3>Raise disk from 40 to 60 GB?</h3>
+    <p>
+      <button class="shared-ui__link shared-ui__whole" aria-description="Staff view of the day" type="button">#52</button>
+      Staff view of the day needs about 16 GB. With the 26 GB reserved, that passes 40 GB. Only
+      <button class="shared-ui__link shared-ui__whole" aria-description="Staff view of the day" type="button">#52</button>
+      waits for this.
+    </p>
+    <div class="limits__answers">
+      <button class="Button__button Button__primary Button__small" type="button">Clean Up 6.1 GB Now…</button>
+      <button class="Button__button Button__secondary Button__small" type="button">Raise to 60 GB</button>
+      <button class="Button__button Button__secondary Button__small" aria-description="#52 keeps waiting." type="button">Not Now</button>
+    </div>
+  </section>
+  <div class="limits__row">
+    <span class="limits__name">Processor</span>
+    <span class="limits__bar" aria-hidden="true" data-tone="ok">
+      <span class="limits__track"><i class="limits__reserved" style="--to: 75%;"></i><i class="limits__used" style="--to: 62.5%;"></i></span>
+      <span class="limits__marks"><i class="limits__mark" style="--to: 87.5%;"></i></span>
+    </span>
+    <button class="limits__value" aria-description="6 cores reserved · peak today 7 cores&#10;New starts on atlas wait at it&#10;Click to change the limit" aria-label="Processor: 5 of 8 cores. Change the limit" type="button">
+      <span class="motion__count"><span class="motion__now">5 of 8 cores</span></span>
+    </button>
+  </div>
+  <div class="limits__row">
+    <span class="limits__name">Memory</span>
+    <span class="limits__bar" aria-hidden="true" data-tone="ok">
+      <span class="limits__track"><i class="limits__reserved" style="--to: 81.25%;"></i><i class="limits__used" style="--to: 68.75%;"></i></span>
+      <span class="limits__marks"><i class="limits__mark" style="--to: 83.75%;"></i></span>
+    </span>
+    <button class="limits__value" aria-description="13 GB reserved · peak today 13.4 GB&#10;New starts on atlas wait at it&#10;Click to change the limit" aria-label="Memory: 11 of 16 GB. Change the limit" type="button">
+      <span class="motion__count"><span class="motion__now">11 of 16 GB</span></span>
+    </button>
+  </div>
+  <div class="limits__row">
+    <span class="limits__name">Disk</span>
+    <span class="limits__bar" aria-hidden="true" data-tone="ok">
+      <span class="limits__track"><i class="limits__reserved" style="--to: 65%;"></i><i class="limits__used" style="--to: 45%;"></i></span>
+      <span class="limits__marks"><i class="limits__mark" style="--to: 47.5%;"></i></span>
+    </span>
+    <button class="limits__value" aria-description="26 GB reserved · peak today 19 GB&#10;New starts on atlas wait at it&#10;Click to change the limit" aria-label="Disk: 18 of 40 GB. Change the limit" type="button">
+      <span class="motion__count"><span class="motion__now">18 of 40 GB</span></span>
+    </button>
+  </div>
+  <div class="limits__row">
+    <span class="limits__name">Builders</span>
+    <span class="limits__bar" aria-hidden="true" data-tone="full">
+      <span class="limits__track"><i class="limits__used" style="--to: 100%;"></i></span>
+    </span>
+    <button class="limits__value" aria-description="How many may work at once. The next task waits for a free place.&#10;Click to change the limit" aria-label="Builders: 3 of 3. Change the limit" type="button">
+      <span class="motion__count"><span class="motion__now">3 of 3</span></span>
+    </button>
+  </div>
+  <div class="limits__row">
+    <span class="limits__name">Testers</span>
+    <span class="limits__bar" aria-hidden="true" data-tone="full">
+      <span class="limits__track"><i class="limits__used" style="--to: 100%;"></i></span>
+    </span>
+    <button class="limits__value" aria-description="How many may work at once. The next task waits for a free place.&#10;Click to change the limit" aria-label="Testers: 2 of 2. Change the limit" type="button">
+      <span class="motion__count"><span class="motion__now">2 of 2</span></span>
+    </button>
+  </div>
+  <div class="limits__legend">
+    <span><i class="limits__used" aria-hidden="true"></i>in use</span>
+    <span><i class="limits__reserved" aria-hidden="true"></i>reserved</span>
+    <span><i class="limits__mark" aria-hidden="true"></i>peak today</span>
+    <span class="limits__grow"></span>
+    <button class="Button__button Button__ghost Button__small limits__cleanUp" type="button">Clean Up…</button>
+  </div>
+  <hr>
+  <p class="limits__rule">
+    Everything the project needs is counted: the IDE with its language servers and index, and in every worktree the agents, runs, tests, builds and terminals. At a limit, new starts wait in line. Nothing that runs is stopped.
+  </p>
+  <hr>
+  <section aria-label="Spend">
+    <h3>Spend</h3>
+    <div class="limits__whole">
+      <span class="limits__bar" aria-hidden="true" data-tone="ok">
+        <span class="limits__track"><i class="limits__used" style="--to: 35%;"></i></span>
+      </span>
+    </div>
+    <div class="limits__spend">
+      <div>
+        <span class="limits__today">
+          <strong>
+            <span class="motion__count"><span class="motion__now">$8.20</span></span>
+          </strong>
+          today,
+          <button class="limits__value" aria-description="$28 with what running tasks may still use&#10;New starts on atlas wait at it&#10;Click to change the limit" aria-label="Spend: $21 of $60 in all. Change the limit" type="button">
+            <span class="motion__count"><span class="motion__now">$21 of $60 in all</span></span>
+          </button>
+        </span>
+        <small>At least: 1 task did not report its cost.</small>
+      </div>
+      <div class="limits__days" aria-description="16 Dec: $0.00&#10;17 Dec: $0.00&#10;18 Dec: $0.00&#10;19 Dec: $3.70&#10;20 Dec: $3.50&#10;21 Dec: $5.60&#10;22 Dec: $8.20" aria-label="Spend of the last seven days" role="img" tabindex="0">
+        <i style="height: 3%;"></i>
+        <i style="height: 3%;"></i>
+        <i style="height: 3%;"></i>
+        <i style="height: 45.122%;"></i>
+        <i style="height: 42.6829%;"></i>
+        <i style="height: 68.2927%;"></i>
+        <i style="height: 100%;"></i>
+      </div>
+    </div>
+    <div class="limits__more">
+      <button class="manage__link" type="button">By Day and Task</button>
+    </div>
+  </section>
+</div>

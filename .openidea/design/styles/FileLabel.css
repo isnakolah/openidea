@@ -1,0 +1,31 @@
+/* src/features/factory/shared/FileLabel.module.css */
+.FileLabel__file {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 100%;
+  border-radius: var(--radius-small);
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.FileLabel__file > svg {
+  flex: none;
+}
+.FileLabel__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+button.FileLabel__file {
+  color: var(--link);
+}
+button.FileLabel__file:hover > .FileLabel__name, button.FileLabel__file[data-shown~="hover"] > .FileLabel__name {
+  text-decoration: underline;
+}
+button.FileLabel__file:focus-visible, button.FileLabel__file[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}

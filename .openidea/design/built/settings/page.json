@@ -1,0 +1,348 @@
+{
+  "title": "Settings",
+  "group": "settings",
+  "place": 10,
+  "frames": [
+    {
+      "id": "agents-automations",
+      "title": "Automations",
+      "x": 0,
+      "y": 0,
+      "width": 758,
+      "height": 622,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "agents-list",
+      "title": "Coding Agents",
+      "x": 838,
+      "y": 0,
+      "width": 758,
+      "height": 622,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "agents-mcp",
+      "title": "MCP",
+      "x": 1676,
+      "y": 0,
+      "width": 758,
+      "height": 622,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "agents-mcp-server",
+      "title": "IDE Server",
+      "x": 2514,
+      "y": 0,
+      "width": 758,
+      "height": 622,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "agents-mcp-servers",
+      "title": "External Servers",
+      "x": 3352,
+      "y": 0,
+      "width": 758,
+      "height": 622,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "agents-memory",
+      "title": "Rules & Memory",
+      "x": 4190,
+      "y": 0,
+      "width": 758,
+      "height": 622,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "agents-model-services",
+      "title": "Providers",
+      "x": 5028,
+      "y": 0,
+      "width": 758,
+      "height": 622,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "agents-observability",
+      "title": "Observability",
+      "x": 5866,
+      "y": 0,
+      "width": 758,
+      "height": 622,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "agents-plugins",
+      "title": "Agent Plugins",
+      "x": 6704,
+      "y": 0,
+      "width": 758,
+      "height": 622,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "agents-policy",
+      "title": "Permissions",
+      "x": 7542,
+      "y": 0,
+      "width": 758,
+      "height": 622,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "agents-skills",
+      "title": "Skills",
+      "x": 8380,
+      "y": 0,
+      "width": 758,
+      "height": 622,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "agents-swarm",
+      "title": "Swarm",
+      "x": 9218,
+      "y": 0,
+      "width": 758,
+      "height": 622,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "editor-file-templates",
+      "title": "File and Code Templates",
+      "x": 10056,
+      "y": 0,
+      "width": 758,
+      "height": 622,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "editor-general-emmet",
+      "title": "Emmet",
+      "x": 10894,
+      "y": 0,
+      "width": 758,
+      "height": 622,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "editor-general-postfix-completion",
+      "title": "Postfix Completion",
+      "x": 11732,
+      "y": 0,
+      "width": 758,
+      "height": 622,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "editor-live-templates",
+      "title": "Live Templates",
+      "x": 12570,
+      "y": 0,
+      "width": 758,
+      "height": 622,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "editor-todo",
+      "title": "TODO",
+      "x": 13408,
+      "y": 0,
+      "width": 758,
+      "height": 622,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "editor-vim",
+      "title": "Vim",
+      "x": 14246,
+      "y": 0,
+      "width": 758,
+      "height": 622,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "factory",
+      "title": "Software Factory",
+      "x": 15084,
+      "y": 0,
+      "width": 758,
+      "height": 622,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "factory-delegation",
+      "title": "Delegation",
+      "x": 15922,
+      "y": 0,
+      "width": 758,
+      "height": 622,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "factory-limits",
+      "title": "Limits",
+      "x": 16760,
+      "y": 0,
+      "width": 758,
+      "height": 622,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "factory-skills",
+      "title": "Factory Skills",
+      "x": 17598,
+      "y": 0,
+      "width": 758,
+      "height": 622,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "factory-sources",
+      "title": "Sources",
+      "x": 18436,
+      "y": 0,
+      "width": 758,
+      "height": 622,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "languages-servers",
+      "title": "Language Servers",
+      "x": 19274,
+      "y": 0,
+      "width": 758,
+      "height": 622,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "plugins",
+      "title": "Plugins",
+      "x": 20112,
+      "y": 0,
+      "width": 758,
+      "height": 622,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "project-trust",
+      "title": "Project Trust",
+      "x": 20950,
+      "y": 0,
+      "width": 758,
+      "height": 622,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "tools-api-flows",
+      "title": "API Flows",
+      "x": 21788,
+      "y": 0,
+      "width": 758,
+      "height": 622,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "vcs-azure-dev-ops",
+      "title": "Azure DevOps",
+      "x": 22626,
+      "y": 0,
+      "width": 758,
+      "height": 622,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "vcs-github",
+      "title": "GitHub",
+      "x": 23464,
+      "y": 0,
+      "width": 758,
+      "height": 622,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "vcs-jira",
+      "title": "Jira",
+      "x": 24302,
+      "y": 0,
+      "width": 758,
+      "height": 622,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "vcs-log",
+      "title": "Log",
+      "x": 25140,
+      "y": 0,
+      "width": 758,
+      "height": 622,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

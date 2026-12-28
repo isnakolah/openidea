@@ -1,0 +1,121 @@
+/* src/workbench/EditorArea.module.css */
+.BackgroundImage__surface, .BackgroundImage__editor .cm-editor > .cm-scroller, .BackgroundImage__editor .cm-editor .cm-gutters, .BackgroundImage__editor .cm-editor .cm-openidea-stickyGutter, .BackgroundImage__editor .cm-editor .cm-openidea-sticky {
+  --background-image-tint: color-mix( in srgb, var(--background-image-surface) calc((1 - var(--background-image-opacity, 0)) * 100%), transparent );
+  background-image: linear-gradient(var(--background-image-tint), var(--background-image-tint)), var(--workbench-background-image);
+  background-size: auto, var(--background-image-size, cover);
+  background-repeat: no-repeat, var(--background-image-repeat, no-repeat);
+  background-position: center, var(--background-image-position, center);
+  background-attachment: scroll, fixed;
+}
+:root[data-glass] .BackgroundImage__surface:not([data-editor-area]) {
+  --background-image-surface: var(--glass-ui-tint);
+  background-color: var(--glass-ui-tint);
+  background-image: none;
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
+:root[data-glass] .BackgroundImage__editor .cm-editor, :root[data-glass] .BackgroundImage__editor .cm-editor > .cm-scroller, :root[data-glass] .BackgroundImage__editor .cm-editor .cm-gutters, :root[data-glass] .BackgroundImage__editor .cm-editor .cm-openidea-stickyGutter {
+  background-color: transparent;
+  background-image: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root[data-glass] .BackgroundImage__editor .cm-editor .cm-openidea-sticky {
+  background-color: var(--glass-ui-tint);
+  background-image: none;
+}
+:root[data-glass] .BackgroundImage__surface.BackgroundImage__glassClear, :root[data-glass] .BackgroundImage__glassClear {
+  background-color: transparent;
+  background-image: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@supports (background-image: -webkit-filter(none, opacity(0.5))) and (not (color: color-mix(in srgb, red 50%, blue))) {
+  .BackgroundImage__surface, .BackgroundImage__editor .cm-editor > .cm-scroller, .BackgroundImage__editor .cm-editor .cm-gutters, .BackgroundImage__editor .cm-editor .cm-openidea-stickyGutter, .BackgroundImage__editor .cm-editor .cm-openidea-sticky {
+    background-image: -webkit-filter(var(--workbench-background-image), opacity(var(--background-image-opacity, 0)));
+    background-size: var(--background-image-size, cover);
+    background-repeat: var(--background-image-repeat, no-repeat);
+    background-position: var(--background-image-position, center);
+    background-attachment: fixed;
+  }
+}
+.BackgroundImage__editor {
+  --background-image-surface: var(--bg-editor, var(--bg-island, var(--bg-app)));
+}
+.BackgroundImage__editor .cm-editor .cm-gutters, .BackgroundImage__editor .cm-editor .cm-openidea-stickyGutter {
+  --background-image-surface: var(--bg-editor-gutter, var(--bg-editor, var(--bg-island, var(--bg-app))));
+}
+.workbench-EditorArea__area {
+  flex: 1;
+  --background-image-surface: var(--bg-island);
+  background-color: var(--background-image-surface);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  outline: none;
+  position: relative;
+}
+.workbench-EditorArea__area > * {
+  transition: opacity 120ms ease-out;
+}
+.workbench-EditorArea__switching > * {
+  opacity: 0.5;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .workbench-EditorArea__area > * {
+    transition: none;
+  }
+}
+.workbench-EditorArea__empty {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--space-4);
+  overflow: auto;
+  font-family: var(--font-ui);
+  font-size: calc(var(--fs-ui) + 3px);
+  line-height: 1.8;
+}
+.workbench-EditorArea__empty::before {
+  content: "";
+  flex: 0 1 calc(37.5% - 1.5em);
+}
+.workbench-EditorArea__hints {
+  flex: none;
+  max-inline-size: 100%;
+  margin: 0;
+  color: var(--fg-muted);
+}
+.workbench-EditorArea__hint {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+.workbench-EditorArea__hint:last-child dt {
+  color: var(--fg-subtle);
+}
+.workbench-EditorArea__hintButton {
+  color: inherit;
+  border-radius: var(--radius-small);
+  text-align: start;
+  max-inline-size: 100%;
+  transition: color var(--dur-fast) var(--ease);
+}
+.workbench-EditorArea__hintButton:hover, .workbench-EditorArea__hintButton[data-shown~="hover"] {
+  color: var(--fg-secondary);
+}
+.workbench-EditorArea__keys {
+  margin: 0;
+  font-family: var(--font-keys);
+  color: var(--fg-strong);
+}
+.workbench-EditorArea__keys:empty {
+  display: none;
+}

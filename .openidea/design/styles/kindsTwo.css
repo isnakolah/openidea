@@ -1,0 +1,105 @@
+/* src/features/factory/sample/kindsTwo.module.css */
+.kindsTwo__page {
+  height: 100%;
+  padding: 20px 24px;
+  overflow: auto;
+  background: var(--bg-island);
+  color: var(--fg);
+  font-size: var(--fs-ui);
+}
+.kindsTwo__page > h1 {
+  margin: 0;
+  font-size: var(--fs-input-large);
+  font-weight: 600;
+}
+.kindsTwo__page > p {
+  margin: 2px 0 14px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.kindsTwo__grid {
+  display: grid;
+  grid-template-columns: 110px repeat(3, minmax(220px, 1fr));
+  gap: var(--space-3) var(--space-4);
+}
+.kindsTwo__grid > div {
+  min-width: 0;
+}
+.kindsTwo__head {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--fs-small);
+}
+.kindsTwo__head > span, .kindsTwo__project {
+  color: var(--fg-secondary);
+  font-size: var(--fs-tiny);
+}
+.kindsTwo__project > b {
+  color: var(--fg);
+  font-size: var(--fs-ui);
+}
+.kindsTwo__result {
+  height: 300px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-elev);
+  overflow: hidden;
+}
+.kindsTwo__result > header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 36px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-island);
+  color: var(--fg-secondary);
+}
+.kindsTwo__result > header > b {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--fg);
+}
+.kindsTwo__result > img {
+  display: block;
+  height: 264px;
+  max-width: 100%;
+  margin: 0 auto;
+}
+.kindsTwo__result > pre {
+  margin: 0;
+  padding: 14px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.kindsTwo__parts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.kindsTwo__parts h2 {
+  margin: 0 0 6px;
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+.kindsTwo__parts ul {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  font-size: var(--fs-small);
+  list-style: none;
+}
+.kindsTwo__parts li {
+  display: flex;
+  gap: var(--space-1-5);
+}
+.kindsTwo__parts li > svg {
+  flex: none;
+  color: var(--fg-secondary);
+}

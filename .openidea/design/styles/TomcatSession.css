@@ -1,0 +1,299 @@
+/* src/features/run/TomcatSession.module.css */
+:root[data-form-factor="phone"] .Toolbar__toolWindowActions, :root[data-form-factor="phone"] .Toolbar__toolWindowRail {
+  --size-icon-button-small: var(--h-list-row);
+  --toolbar-icon-button-size: var(--size-icon-button-small);
+}
+:root[data-form-factor="phone"] .Toolbar__toolWindowRail {
+  --w-toolwindow-toolbar: var(--h-header);
+}
+.Toolbar__toolWindowRail {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: var(--w-toolwindow-toolbar);
+  min-height: 0;
+  gap: var(--space-0-5);
+  padding: var(--space-1) 0;
+  border-inline-end: 1px solid var(--border);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.Toolbar__toolWindowRail::-webkit-scrollbar {
+  display: none;
+}
+.Toolbar__toolWindowRail[aria-orientation="vertical"] {
+  --toolbar-icon-button-size: var(--size-icon-button-small);
+}
+.TomcatSession__root {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+.TomcatSession__lifecycleToolbar {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 0 var(--space-1) 0 var(--space-2);
+}
+.TomcatSession__toolbarGroup {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-0-5);
+}
+.TomcatSession__subTabs {
+  flex: none;
+  min-width: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+}
+.TomcatSession__tabBody {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+.TomcatSession__paneShell {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+.TomcatSession__verticalGroup {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-0-5);
+}
+.TomcatSession__verticalGroup + .TomcatSession__verticalGroup::before {
+  content: "";
+  width: 16px;
+  height: 1px;
+  margin: 3px 0;
+  background: var(--border-strong);
+}
+.TomcatSession__mainColumn {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.TomcatSession__statusBar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elev);
+  font-size: var(--fs-small);
+  min-width: 0;
+}
+.TomcatSession__statusBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  color: var(--fg);
+  font-weight: 500;
+}
+.TomcatSession__statusDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex: none;
+  background: var(--fg-muted);
+}
+.TomcatSession__statusDot[data-state="ready"] {
+  background: var(--success);
+}
+.TomcatSession__statusDot[data-state="starting"] {
+  background: var(--warning);
+}
+.TomcatSession__statusDot[data-state="failed"] {
+  background: var(--danger);
+}
+.TomcatSession__statusMeta {
+  color: var(--fg-muted);
+}
+.TomcatSession__urlButton {
+  color: var(--link);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.TomcatSession__urlButton:hover, .TomcatSession__urlButton[data-shown~="hover"] {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.TomcatSession__deployPill {
+  margin-left: auto;
+  padding: 1px 7px;
+  border-radius: var(--radius-small);
+  font-size: var(--fs-small);
+  color: var(--fg-muted);
+  background: var(--bg-hover);
+}
+.TomcatSession__deployPill:hover, .TomcatSession__deployPill[data-shown~="hover"] {
+  color: var(--fg-strong);
+}
+.TomcatSession__deploymentSplit {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.TomcatSession__splitPane {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+.TomcatSession__paneHeader {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-small);
+  color: var(--fg-muted);
+}
+.TomcatSession__paneTitle {
+  font-weight: 500;
+  color: var(--fg);
+}
+.TomcatSession__deploymentList {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+.TomcatSession__deploymentRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 5px 8px;
+  border-radius: var(--radius-small);
+  min-width: 0;
+}
+.TomcatSession__deploymentRow:hover, .TomcatSession__deploymentRow[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.TomcatSession__deploymentRowSelected {
+  background: var(--bg-selected);
+}
+.TomcatSession__deploymentSelect {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  text-align: left;
+}
+.TomcatSession__deploymentName {
+  font-weight: 500;
+  color: var(--fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.TomcatSession__contextBadge {
+  flex: none;
+  padding: 1px 5px;
+  border-radius: var(--radius-small);
+  background: var(--bg-hover);
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.TomcatSession__deploymentStatus {
+  margin-left: auto;
+  flex: none;
+  font-size: var(--fs-small);
+  color: var(--fg-muted);
+}
+.TomcatSession__deploymentStatus[data-status="deployed"] {
+  color: var(--success);
+}
+.TomcatSession__deploymentStatus[data-status="failed"] {
+  color: var(--danger);
+}
+.TomcatSession__deploymentStatus[data-status="deploying"], .TomcatSession__deploymentStatus[data-status="undeploying"] {
+  color: var(--warning);
+}
+.TomcatSession__rowActions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-0-5);
+}
+.TomcatSession__deploymentLogList {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 6px 10px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-code);
+  line-height: 1.5;
+}
+.TomcatSession__logLine {
+  display: flex;
+  gap: var(--space-2);
+  word-break: break-word;
+}
+.TomcatSession__logTime {
+  flex: none;
+  color: var(--fg-muted);
+}
+.TomcatSession__logText[data-level="success"] {
+  color: var(--success);
+}
+.TomcatSession__logText[data-level="error"] {
+  color: var(--danger);
+}
+.TomcatSession__emptyPane {
+  padding: 12px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.TomcatSession__logFileHeader {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-small);
+  color: var(--fg-muted);
+  background: var(--bg-elev);
+}
+.TomcatSession__logFileName {
+  font-family: var(--font-mono);
+  color: var(--fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.TomcatSession__errorText {
+  color: var(--danger);
+  font-size: var(--fs-small);
+}

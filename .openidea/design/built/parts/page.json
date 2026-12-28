@@ -1,0 +1,391 @@
+{
+  "title": "Parts",
+  "group": "parts",
+  "place": 10,
+  "frames": [
+    {
+      "id": "button",
+      "title": "Button",
+      "x": 0,
+      "y": 0,
+      "width": 371,
+      "height": 132,
+      "entry": "parts-button",
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "icon-button",
+      "title": "Icon button",
+      "x": 451,
+      "y": 0,
+      "width": 144,
+      "height": 88,
+      "entry": "parts-icon-button",
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "bar-button",
+      "title": "Bar button",
+      "x": 675,
+      "y": 0,
+      "width": 254,
+      "height": 54,
+      "entry": "parts-bar-button",
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "chip",
+      "title": "Chip",
+      "x": 1009,
+      "y": 0,
+      "width": 233,
+      "height": 46,
+      "entry": "parts-chip",
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "input",
+      "title": "Text field",
+      "x": 1322,
+      "y": 0,
+      "width": 205,
+      "height": 212,
+      "entry": "parts-input",
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "search-field",
+      "title": "Search field",
+      "x": 1607,
+      "y": 0,
+      "width": 274,
+      "height": 172,
+      "entry": "parts-search-field",
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "checkbox",
+      "title": "Checkbox, radio and switch",
+      "x": 1961,
+      "y": 0,
+      "width": 148,
+      "height": 254,
+      "entry": "parts-checkbox",
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "choices",
+      "title": "Groups of choices",
+      "x": 2189,
+      "y": 0,
+      "width": 226,
+      "height": 161,
+      "entry": "parts-choices",
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "numbered-choices",
+      "title": "Numbered choices",
+      "x": 2495,
+      "y": 0,
+      "width": 272,
+      "height": 140,
+      "entry": "parts-numbered-choices",
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "slider",
+      "title": "Slider",
+      "x": 2847,
+      "y": 0,
+      "width": 265,
+      "height": 73,
+      "entry": "parts-slider",
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "select",
+      "title": "Select",
+      "x": 3192,
+      "y": 0,
+      "width": 107,
+      "height": 202,
+      "entry": "parts-select",
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "select-list",
+      "title": "List of a select",
+      "x": 3379,
+      "y": 0,
+      "width": 88,
+      "height": 86,
+      "entry": "parts-select-list",
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "editable-combo",
+      "title": "Editable select",
+      "x": 3547,
+      "y": 0,
+      "width": 223,
+      "height": 52,
+      "entry": "parts-editable-combo",
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "dependency-picker",
+      "title": "Dependency picker",
+      "x": 3850,
+      "y": 0,
+      "width": 560,
+      "height": 224,
+      "entry": "parts-dependency-picker",
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "tabs",
+      "title": "Tabs",
+      "x": 4490,
+      "y": 0,
+      "width": 560,
+      "height": 104,
+      "entry": "parts-tabs",
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "toolbar",
+      "title": "Toolbar",
+      "x": 5130,
+      "y": 0,
+      "width": 209,
+      "height": 77,
+      "entry": "parts-toolbar",
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "tree",
+      "title": "Tree",
+      "x": 5419,
+      "y": 0,
+      "width": 320,
+      "height": 164,
+      "entry": "parts-tree",
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "list",
+      "title": "List",
+      "x": 5819,
+      "y": 0,
+      "width": 320,
+      "height": 144,
+      "entry": "parts-list",
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "status-mark",
+      "title": "Status mark",
+      "x": 6219,
+      "y": 0,
+      "width": 104,
+      "height": 345,
+      "entry": "parts-status-mark",
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "badge",
+      "title": "Badge",
+      "x": 6403,
+      "y": 0,
+      "width": 384,
+      "height": 38,
+      "entry": "parts-badge",
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "progress",
+      "title": "Progress bar",
+      "x": 6867,
+      "y": 0,
+      "width": 320,
+      "height": 44,
+      "entry": "parts-progress",
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "spinner",
+      "title": "Spinner",
+      "x": 7267,
+      "y": 0,
+      "width": 60,
+      "height": 38,
+      "entry": "parts-spinner",
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "empty-state",
+      "title": "Empty state",
+      "x": 7407,
+      "y": 0,
+      "width": 420,
+      "height": 191,
+      "entry": "parts-empty-state",
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "toast",
+      "title": "Notification",
+      "x": 7907,
+      "y": 0,
+      "width": 420,
+      "height": 406,
+      "entry": "parts-toast",
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "log-pane",
+      "title": "Log",
+      "x": 8407,
+      "y": 0,
+      "width": 640,
+      "height": 184,
+      "entry": "parts-log-pane",
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "source-preview",
+      "title": "Source preview",
+      "x": 9127,
+      "y": 0,
+      "width": 560,
+      "height": 144,
+      "entry": "parts-source-preview",
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "text",
+      "title": "Marks in a text",
+      "x": 9767,
+      "y": 0,
+      "width": 383,
+      "height": 196,
+      "entry": "parts-text",
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "icon",
+      "title": "Icon",
+      "x": 10230,
+      "y": 0,
+      "width": 284,
+      "height": 44,
+      "entry": "parts-icon",
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "menu",
+      "title": "Menu",
+      "x": 10594,
+      "y": 0,
+      "width": 180,
+      "height": 119,
+      "entry": "parts-menu",
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "popup",
+      "title": "Popup",
+      "x": 10854,
+      "y": 0,
+      "width": 235,
+      "height": 45,
+      "entry": "parts-popup",
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "dialog",
+      "title": "Dialog",
+      "x": 11169,
+      "y": 0,
+      "width": 420,
+      "height": 126,
+      "entry": "parts-dialog",
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "message",
+      "title": "Message",
+      "x": 11669,
+      "y": 0,
+      "width": 480,
+      "height": 117,
+      "entry": "parts-message",
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,182 @@
+/* src/features/factory/task/OpenExchange.module.css */
+.OpenExchange__exchange {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-height: 340px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--radius-small);
+}
+.OpenExchange__exchange:focus-visible, .OpenExchange__exchange[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.OpenExchange__row {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: 10px;
+}
+.OpenExchange__row > :first-child {
+  margin-top: 1px;
+}
+.OpenExchange__body {
+  flex: 1;
+  min-width: 0;
+}
+.OpenExchange__head, .OpenExchange__state {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-height: 22px;
+}
+.OpenExchange__head > strong, .OpenExchange__state > strong {
+  flex: none;
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.OpenExchange__head > time {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+}
+.OpenExchange__to {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.OpenExchange__grow {
+  flex: 1;
+}
+.OpenExchange__about {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-height: 18px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  --icon-color: currentColor;
+}
+.OpenExchange__about > svg {
+  flex: none;
+}
+.OpenExchange__about > span, .OpenExchange__for > span, .OpenExchange__chip > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.OpenExchange__text {
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.OpenExchange__state {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  --icon-color: var(--fg-muted);
+}
+.OpenExchange__state > strong {
+  font-size: var(--fs-ui);
+}
+.OpenExchange__state > svg {
+  flex: none;
+}
+.OpenExchange__state > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.OpenExchange__state[data-stage="blocked"], .OpenExchange__state[data-stage="notDelivered"] {
+  --icon-color: var(--warning);
+}
+.OpenExchange__alone, .OpenExchange__posted {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-height: 22px;
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.OpenExchange__alone {
+  padding-left: 30px;
+  --icon-color: var(--warning);
+}
+.OpenExchange__posted {
+  margin-top: 4px;
+  --icon-color: var(--success);
+}
+.OpenExchange__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-top: 4px;
+}
+.OpenExchange__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  box-sizing: border-box;
+  max-width: 100%;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--fs-small);
+  --icon-color: var(--fg-muted);
+}
+.OpenExchange__exchange .OpenExchange__chips > button {
+  height: 22px;
+  padding: 0 8px;
+  font-size: var(--fs-small);
+}
+.OpenExchange__chip > svg {
+  flex: none;
+}
+button.OpenExchange__chip:hover, button.OpenExchange__chip[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+button.OpenExchange__chip:focus-visible, button.OpenExchange__chip[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.OpenExchange__draft {
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-content);
+  border-radius: 6px;
+  background: var(--bg-elev);
+}
+.OpenExchange__for {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin-bottom: 4px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  --icon-color: var(--syn-property);
+}
+.OpenExchange__for[data-source="jira"] {
+  --icon-color: var(--info);
+}
+.OpenExchange__for > svg {
+  flex: none;
+}
+.OpenExchange__failed {
+  margin: 4px 0 0;
+  color: var(--danger);
+  font-size: var(--fs-small);
+}
+.OpenExchange__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+  margin-top: 8px;
+}

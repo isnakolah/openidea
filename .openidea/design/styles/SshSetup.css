@@ -1,0 +1,81 @@
+/* src/phone/SshSetup.module.css */
+.SshSetup__form {
+  --h-button: 38px;
+  --h-field: 38px;
+  font-size: 14px;
+  color: var(--fg-strong);
+}
+.SshSetup__form label, .SshSetup__form button {
+  font-size: 13px;
+}
+.SshSetup__form label {
+  min-width: 0;
+}
+.SshSetup__form input {
+  width: 100%;
+  font-size: 14px;
+}
+.SshSetup__form button {
+  min-height: var(--h-button);
+  min-width: var(--h-button);
+  height: auto;
+  max-width: 100%;
+  padding-block: var(--space-1);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+.SshSetup__address {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5.5em;
+  gap: var(--space-3);
+}
+.SshSetup__form .SshSetup__key {
+  width: 100%;
+  padding-inline: 0;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.SshSetup__key strong {
+  margin-inline-end: auto;
+  font-size: var(--fs-input-large);
+}
+.SshSetup__form .SshSetup__keys label {
+  min-height: var(--h-button);
+  min-width: var(--h-button);
+}
+.SshSetup__feedback:focus-visible, .SshSetup__feedback[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.SshSetup__form .SshSetup__link {
+  align-self: flex-start;
+  padding-inline: var(--space-2);
+  margin-inline-start: calc(-1 * var(--space-2));
+  color: var(--link);
+  --icon-color: currentColor;
+}
+.SshSetup__feedback {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.SshSetup__fingerprint {
+  font: 400 var(--fs-code)/1.4 var(--font-mono);
+  border-radius: var(--radius-control);
+  background: var(--bg-elev);
+  padding: var(--space-2);
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.SshSetup__form .SshSetup__error {
+  border-color: var(--border-feedback-error);
+  background: var(--bg-feedback-error);
+}
+.SshSetup__form strong + p {
+  margin-top: var(--space-1);
+}
+.SshSetup__actions {
+  margin-top: auto;
+}

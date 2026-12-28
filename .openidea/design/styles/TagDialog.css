@@ -1,0 +1,57 @@
+/* src/features/vcs/TagDialog.module.css */
+.TagDialog__form {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+.TagDialog__label, .TagDialog__nameLabel, .TagDialog__messageLabel {
+  color: var(--fg);
+  font-size: var(--fs-ui);
+  max-inline-size: 12em;
+  overflow-wrap: anywhere;
+}
+.TagDialog__label, .TagDialog__context {
+  align-self: center;
+}
+.TagDialog__context {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.TagDialog__nameLabel {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--h-field);
+}
+.TagDialog__messageLabel {
+  padding-block-start: var(--space-1);
+}
+.TagDialog__nameField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.TagDialog__form > textarea {
+  min-width: 0;
+}
+.TagDialog__force {
+  grid-column: 2;
+  justify-self: start;
+}
+@media (max-width: 440px) {
+  .TagDialog__form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .TagDialog__label, .TagDialog__nameLabel, .TagDialog__messageLabel {
+    max-inline-size: none;
+    min-block-size: 0;
+    padding-block-start: 0;
+  }
+  .TagDialog__force {
+    grid-column: 1;
+  }
+}

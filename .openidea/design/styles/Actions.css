@@ -1,0 +1,55 @@
+/* src/features/github/actions/Actions.module.css */
+:root[data-form-factor="phone"] .Toolbar__toolWindowActions, :root[data-form-factor="phone"] .Toolbar__toolWindowRail {
+  --size-icon-button-small: var(--h-list-row);
+  --toolbar-icon-button-size: var(--size-icon-button-small);
+}
+:root[data-form-factor="phone"] .Toolbar__toolWindowRail {
+  --w-toolwindow-toolbar: var(--h-header);
+}
+.Toolbar__toolWindowRail {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: var(--w-toolwindow-toolbar);
+  min-height: 0;
+  gap: var(--space-0-5);
+  padding: var(--space-1) 0;
+  border-inline-end: 1px solid var(--border);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.Toolbar__toolWindowRail::-webkit-scrollbar {
+  display: none;
+}
+.Toolbar__toolWindowRail[aria-orientation="vertical"] {
+  --toolbar-icon-button-size: var(--size-icon-button-small);
+}
+.Actions__view {
+  height: 100%;
+  display: flex;
+  min-height: 0;
+}
+.Actions__split {
+  flex: 1;
+  min-width: 0;
+}
+.Actions__runs {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.Actions__runs > :last-child {
+  flex: 1;
+  min-height: 0;
+}
+.Actions__error {
+  padding: 2px 10px;
+  color: var(--danger);
+  font-size: var(--fs-small);
+}
+.Actions__hint {
+  padding: 12px;
+  color: var(--fg-muted);
+}

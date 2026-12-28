@@ -1,0 +1,48 @@
+/* src/features/http-client/api/ui/JsonView.module.css */
+.ui-JsonView__json {
+  padding: 8px 12px 12px;
+  overflow-x: auto;
+  color: var(--fg-editor);
+  font-family: var(--openidea-editor-font, var(--font-mono));
+  font-size: var(--openidea-editor-font-size, var(--fs-code));
+  line-height: 1.6;
+  user-select: text;
+}
+.ui-JsonView__line {
+  width: max-content;
+  min-width: 100%;
+  white-space: pre;
+}
+.ui-JsonView__key {
+  color: var(--syn-property);
+}
+.ui-JsonView__value {
+  padding: 0 2px;
+  margin: 0 -2px;
+  border: none;
+  border-radius: var(--radius-small);
+  background: none;
+  font: inherit;
+  text-align: left;
+  white-space: pre;
+  cursor: pointer;
+  user-select: text;
+}
+.ui-JsonView__value:hover, .ui-JsonView__value[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.ui-JsonView__value:focus-visible, .ui-JsonView__value[data-shown~="focus-visible"] {
+  outline: 1px solid var(--focus-ring);
+}
+.ui-JsonView__picked, .ui-JsonView__picked:hover, .ui-JsonView__picked[data-shown~="hover"] {
+  background: var(--bg-selected);
+}
+.ui-JsonView__text {
+  color: var(--syn-string);
+}
+.ui-JsonView__number {
+  color: var(--syn-number);
+}
+.ui-JsonView__word {
+  color: var(--syn-keyword);
+}

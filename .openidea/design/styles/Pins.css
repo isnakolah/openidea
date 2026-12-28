@@ -1,0 +1,125 @@
+/* src/features/game/Pins.module.css */
+.Pins__window {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: var(--fs-small);
+}
+.Pins__filter {
+  flex: none;
+  padding: var(--space-1) var(--space-3) var(--space-2);
+}
+.Pins__list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+}
+.Pins__round {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-popup);
+  background: var(--bg-elev);
+  color: var(--fg-muted);
+}
+.Pins__round h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin: 0;
+  color: var(--fg);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+.Pins__round button {
+  align-self: flex-start;
+  margin-left: calc(-1 * var(--space-2));
+}
+.Pins__round p, .Pins__body p {
+  margin: 0;
+}
+.Pins__card {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-popup);
+}
+.Pins__cardOn {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.Pins__number {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: var(--accent);
+  color: var(--fg-on-accent);
+  font: inherit;
+  font-size: var(--fs-tiny);
+  font-weight: 600;
+}
+.Pins__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+.Pins__body header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+}
+.Pins__body header > span:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Pins__body > p {
+  font-size: var(--fs-ui);
+  overflow-wrap: anywhere;
+}
+.Pins__body > .Pins__reply {
+  font-size: var(--fs-small);
+}
+.Pins__reply time {
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+}
+.Pins__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-left: calc(-1 * var(--space-2));
+}
+.Pins__footer {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--border);
+  color: var(--fg-muted);
+}
+.Pins__footer > span {
+  flex: 1;
+  min-width: 0;
+}
+.Pins__key {
+  margin-left: var(--space-1);
+  color: inherit;
+}

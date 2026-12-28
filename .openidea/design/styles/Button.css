@@ -1,0 +1,158 @@
+/* src/ui/Button.module.css */
+.Button__button {
+  --button-radius: var(--radius-control, 4px);
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1-5);
+  height: var(--h-button, 28px);
+  min-width: 72px;
+  padding: 0 16px;
+  border-radius: var(--button-radius);
+  font-size: var(--fs-ui);
+  line-height: 1;
+  white-space: nowrap;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+.Button__button:focus-visible, .Button__button[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.Button__button:disabled {
+  cursor: default;
+}
+.Button__small {
+  height: var(--h-control);
+  min-width: 0;
+  padding: 0 10px;
+}
+.Button__primary {
+  background: var(--bg-button-primary);
+  color: var(--fg-button-primary);
+  --icon-color: currentColor;
+}
+.Button__primary:not(:disabled):hover, .Button__primary:not(:disabled)[data-shown~="hover"] {
+  background: var(--bg-button-primary-hover);
+}
+.Button__secondary {
+  background: var(--bg-button);
+  color: var(--fg-strong);
+  box-shadow: inset 0 0 0 1px var(--border-button);
+}
+.Button__secondary:not(:disabled):hover, .Button__secondary:not(:disabled)[data-shown~="hover"] {
+  background: color-mix(in srgb, var(--bg-button) 94%, var(--fg-strong));
+}
+.Button__primary:disabled, .Button__secondary:disabled {
+  background: transparent;
+  color: var(--fg-faint);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.Button__ghost {
+  min-width: 0;
+  padding: 0 8px;
+  color: var(--fg-secondary);
+}
+.Button__ghost:not(:disabled):hover, .Button__ghost:not(:disabled)[data-shown~="hover"] {
+  background: var(--bg-toolbar-hover);
+  color: var(--fg-strong);
+}
+.Button__ghost:not(:disabled):active, .Button__ghost:not(:disabled)[data-shown~="active"] {
+  background: var(--bg-toolbar-pressed, color-mix(in srgb, var(--fg-strong) 12%, transparent));
+}
+.Button__ghost:disabled {
+  color: var(--fg-faint);
+}
+.Button__iconButton {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-toolbar-button, 6px);
+  color: var(--fg-muted);
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.Button__iconButton:focus-visible, .Button__iconButton[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.Button__iconButton:not(:disabled):hover, .Button__iconButton:not(:disabled)[data-shown~="hover"] {
+  background: var(--bg-toolbar-hover);
+  color: var(--fg-strong);
+}
+.Button__iconButton:not(:disabled):active, .Button__iconButton:not(:disabled)[data-shown~="active"] {
+  background: var(--bg-toolbar-pressed, color-mix(in srgb, var(--fg-strong) 12%, transparent));
+}
+.Button__iconButton:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.Button__iconButton[aria-busy="true"] {
+  cursor: progress;
+}
+.Button__iconButton[aria-pressed="true"] {
+  background: var(--bg-toolbar-selected, var(--bg-tree-selected));
+  color: var(--fg-strong);
+}
+.Button__iconButton[aria-pressed="true"]:not(:disabled):hover, .Button__iconButton[aria-pressed="true"]:not(:disabled)[data-shown~="hover"] {
+  background: var(--bg-toolbar-selected-hover, color-mix(in srgb, var(--bg-tree-selected) 85%, var(--fg-strong)));
+}
+.Button__is-small {
+  width: var(--size-icon-button-small);
+  height: var(--size-icon-button-small);
+  border-radius: var(--radius-small);
+}
+.Button__is-normal {
+  width: var(--toolbar-icon-button-size, 24px);
+  height: var(--toolbar-icon-button-size, 24px);
+}
+.Button__is-large {
+  width: 28px;
+  height: 28px;
+}
+.Button__tone-danger {
+  color: var(--danger);
+}
+.Button__tone-accent {
+  color: var(--accent);
+}
+:where(:root[data-touch]) :where(.Button__button, .Button__iconButton:not(.Button__is-small)) {
+  position: relative;
+}
+:where(:root[data-touch]) :where(.Button__button, .Button__iconButton:not(.Button__is-small))::before {
+  content: "";
+  position: absolute;
+  inset-block: min(0px, calc((100% - var(--phone-hit, 44px)) / 2));
+  inset-inline: min(0px, calc((100% - var(--phone-hit, 44px)) / 2));
+}
+@media (prefers-reduced-motion: reduce) {
+  .Button__button, .Button__iconButton {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .Button__secondary, .Button__primary {
+    border: 1px solid ButtonText;
+  }
+}
+.Button__closeButton.Button__closeButton {
+  display: inline-grid;
+  place-items: center;
+  cursor: default;
+  transition: none;
+}
+.Button__closeButton.Button__closeButton:not(:disabled):hover, .Button__closeButton.Button__closeButton:not(:disabled)[data-shown~="hover"], .Button__closeButton.Button__closeButton:not(:disabled):active, .Button__closeButton.Button__closeButton:not(:disabled)[data-shown~="active"] {
+  background: transparent;
+}
+.Button__closeIdle, .Button__closeHovered {
+  grid-area: 1 / 1;
+}
+.Button__closeHovered {
+  visibility: hidden;
+}
+.Button__closeButton:not(:disabled):hover .Button__closeIdle, .Button__closeButton:not(:disabled)[data-shown~="hover"] .Button__closeIdle {
+  visibility: hidden;
+}
+.Button__closeButton:not(:disabled):hover .Button__closeHovered, .Button__closeButton:not(:disabled)[data-shown~="hover"] .Button__closeHovered {
+  visibility: visible;
+}

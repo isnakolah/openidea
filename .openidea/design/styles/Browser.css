@@ -1,0 +1,620 @@
+/* src/features/browser/Browser.module.css */
+.Browser__pane {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-editor, var(--bg-island));
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+  color: var(--fg);
+}
+.Browser__toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--border);
+  min-width: 0;
+  position: relative;
+  container: browser-row / inline-size;
+  transition: background var(--dur) var(--ease);
+}
+.Browser__driving {
+  background: color-mix(in srgb, var(--agent-claude) 10%, var(--bg-editor, var(--bg-island)));
+  border-bottom-color: color-mix(in srgb, var(--agent-claude) 30%, var(--border));
+}
+.Browser__addressInput {
+  flex: 1;
+  min-width: 0;
+}
+.Browser__devCert {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+  white-space: nowrap;
+}
+.Browser__handOver {
+  flex: none;
+  white-space: nowrap;
+  border-color: color-mix(in srgb, var(--agent-claude) 40%, var(--border-button));
+  background: color-mix(in srgb, var(--agent-claude) 7%, var(--bg-editor, var(--bg-island)));
+  color: color-mix(in srgb, var(--agent-claude) 30%, var(--fg-strong));
+}
+.Browser__kbd {
+  margin-left: var(--space-1-5);
+  font-family: var(--font-keys, var(--font-ui));
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+}
+.Browser__status {
+  flex: none;
+  width: 176px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1-5);
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.Browser__statusText, .Browser__statusLink {
+  min-width: 0;
+  display: flex;
+  gap: var(--space-1);
+}
+.Browser__statusFull {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.Browser__statusShort {
+  display: none;
+}
+.Browser__elapsed {
+  flex: none;
+}
+.Browser__statusLink {
+  padding: var(--space-0-5) var(--space-1);
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  font: inherit;
+}
+.Browser__statusLink:hover, .Browser__statusLink[data-shown~="hover"] {
+  background: var(--bg-hover);
+  text-decoration: underline;
+}
+.Browser__statusDanger {
+  color: var(--danger);
+}
+.Browser__statusWarning {
+  color: var(--warning);
+}
+.Browser__statusButton {
+  flex-shrink: 1;
+  min-width: 0;
+}
+.Browser__statusButtonText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@container browser-row (max-width: 760px) {
+  .Browser__status {
+    width: 120px;
+  }
+  .Browser__statusNote {
+    display: none;
+  }
+}
+@container browser-row (max-width: 560px) {
+  .Browser__status {
+    width: 60px;
+  }
+  .Browser__statusFull {
+    display: none;
+  }
+  .Browser__statusShort {
+    display: inline;
+  }
+  .Browser__statusButton {
+    padding: 0 var(--space-1);
+  }
+}
+.Browser__progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--accent);
+  transform-origin: left;
+  transition: transform var(--dur) var(--ease);
+  pointer-events: none;
+}
+.Browser__ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-feedback-warning);
+  border-bottom: 1px solid var(--border-feedback-warning);
+}
+.Browser__askTitle {
+  font-weight: 600;
+}
+.Browser__askReason {
+  color: var(--fg-secondary);
+  min-width: 0;
+}
+.Browser__askButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+  margin-left: auto;
+}
+.Browser__askInput {
+  flex: 1 1 240px;
+}
+.Browser__stage {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--bg-app);
+}
+.Browser__embedded {
+  background: var(--bg-frame);
+}
+.Browser__page {
+  position: absolute;
+  z-index: -1;
+  background: var(--bg-editor, var(--bg-island));
+}
+.Browser__still {
+  position: absolute;
+  margin: 0;
+  pointer-events: none;
+}
+.Browser__woke {
+  position: absolute;
+  inset: auto var(--space-3) var(--space-1);
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Browser__stillImage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+  object-position: top left;
+}
+.Browser__stillLabel {
+  position: absolute;
+  left: 50%;
+  bottom: var(--space-3);
+  transform: translateX(-50%);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-small);
+  background: var(--bg-tooltip);
+  color: var(--fg-tooltip);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.Browser__start {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  padding: var(--space-4) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.Browser__startSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  max-width: 640px;
+}
+.Browser__startHeading {
+  margin: 0 0 var(--space-1);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--fg-muted);
+}
+.Browser__startRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--h-list-row);
+  padding: var(--space-0-5) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-row);
+  background: none;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+}
+button.Browser__startRow:hover, button.Browser__startRow[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.Browser__startName {
+  flex: none;
+}
+.Browser__startUrl {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-muted);
+}
+.Browser__siteData {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-4) var(--space-2);
+}
+.Browser__siteLoading {
+  color: var(--fg-muted);
+  padding: var(--space-3) var(--space-4);
+}
+.Browser__siteSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+.Browser__siteHeading {
+  margin: 0;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--fg-muted);
+}
+.Browser__siteList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+.Browser__siteRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) calc(var(--space-2) + 2px);
+  border-radius: var(--radius-popup);
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+}
+.Browser__siteText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+.Browser__siteName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-strong);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.Browser__siteKinds {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.Browser__siteCleared {
+  flex: none;
+  color: var(--success);
+  font-size: var(--fs-small);
+}
+.Browser__siteNotes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.Browser__siteNote {
+  margin: 0;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  line-height: 1.45;
+}
+.Browser__siteClearAll {
+  align-self: flex-start;
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--border-button));
+}
+.Browser__tabs {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  padding: var(--space-0-5);
+  margin: calc(-1 * var(--space-0-5)) 0 calc(-1 * var(--space-0-5)) var(--space-0-5);
+  overflow: hidden;
+}
+.Browser__pin {
+  position: relative;
+  flex: none;
+  width: 30px;
+  height: var(--h-field, 28px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control, 4px);
+  background: transparent;
+  color: var(--fg-secondary);
+}
+.Browser__pin:hover, .Browser__pin[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.Browser__pinSelected, .Browser__pinSelected:hover, .Browser__pinSelected[data-shown~="hover"] {
+  background: var(--bg-tab-selected);
+  border-color: var(--border-tab-selected);
+}
+.Browser__pinPaused, .Browser__pinChanged {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--agent-claude);
+  box-shadow: 0 0 0 1.5px var(--bg-editor, var(--bg-island));
+}
+.Browser__pinChanged {
+  background: var(--accent);
+}
+.Browser__pinDivider {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  margin: 0 var(--space-1);
+  background: var(--border-strong);
+}
+.Browser__selected {
+  flex: 0 1 260px;
+  min-width: 200px;
+  height: var(--h-field, 28px);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-1) 0 calc(var(--space-2) + 2px);
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: var(--radius-control, 4px);
+  background: var(--bg-field, var(--bg-button));
+  box-shadow: inset 0 0 0 1px var(--border-tab-selected);
+  transition: flex-basis 180ms var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+.Browser__selected:hover, .Browser__selected[data-shown~="hover"], .Browser__selected:focus-within, .Browser__selected[data-shown~="focus-within"] {
+  flex-basis: 460px;
+}
+.Browser__selected:focus-within, .Browser__selected[data-shown~="focus-within"] {
+  box-shadow: inset 0 0 0 1px var(--focus-ring), 0 0 0 1px var(--focus-ring);
+}
+.Browser__selectedDriving {
+  background: color-mix(in srgb, var(--agent-claude) 8%, var(--bg-field, var(--bg-island)));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--agent-claude) 40%, var(--border-strong));
+}
+.Browser__selectedInvalid, .Browser__selectedInvalid:focus-within, .Browser__selectedInvalid[data-shown~="focus-within"] {
+  box-shadow: inset 0 0 0 1px var(--danger), 0 0 0 1px var(--danger);
+}
+.Browser__selectedOnly, .Browser__selectedOnly:hover, .Browser__selectedOnly[data-shown~="hover"], .Browser__selectedOnly:focus-within, .Browser__selectedOnly[data-shown~="focus-within"] {
+  flex: 1 1 auto;
+}
+.Browser__selectedOnly:not(:focus-within), .Browser__selectedOnly:not([data-shown~="focus-within"]) {
+  box-shadow: inset 0 0 0 1px var(--border-button);
+}
+.Browser__selectedOnly .Browser__fieldButton {
+  display: none;
+}
+.Browser__selectedOnly:hover .Browser__fieldButton, .Browser__selectedOnly[data-shown~="hover"] .Browser__fieldButton, .Browser__selectedOnly:focus-within .Browser__fieldButton, .Browser__selectedOnly[data-shown~="focus-within"] .Browser__fieldButton {
+  display: inline-flex;
+}
+.Browser__selectedNarrow, .Browser__selectedNarrow:hover, .Browser__selectedNarrow[data-shown~="hover"], .Browser__selectedNarrow:focus-within, .Browser__selectedNarrow[data-shown~="focus-within"] {
+  flex: 1 1 150px;
+  min-width: 0;
+}
+.Browser__selectedNarrow .Browser__chipName {
+  display: none;
+}
+.Browser__hint {
+  display: none;
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+  white-space: nowrap;
+}
+.Browser__selected:hover .Browser__hint, .Browser__selected[data-shown~="hover"] .Browser__hint, .Browser__selected:focus-within .Browser__hint, .Browser__selected[data-shown~="focus-within"] .Browser__hint, .Browser__selectedOnly .Browser__hint {
+  display: inline;
+}
+.Browser__selectedNarrow .Browser__hint {
+  display: none;
+}
+.Browser__fieldButton {
+  flex: none;
+}
+.Browser__pinOn {
+  background: var(--bg-tab-selected);
+  color: var(--link);
+  --icon-color: var(--link);
+}
+.Browser__mark {
+  flex: none;
+  color: var(--fg-muted);
+}
+.Browser__markSecure {
+  flex: none;
+  color: var(--success);
+  --icon-color: var(--success);
+}
+.Browser__markWarning {
+  flex: none;
+  color: var(--warning);
+  --icon-color: var(--warning);
+}
+.Browser__tile {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+  background: var(--tile, var(--fg-muted));
+  color: var(--fg-on-accent);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+}
+.Browser__asleep {
+  opacity: 0.5;
+}
+.Browser__tone0 {
+  --tile: var(--accent);
+}
+.Browser__tone1 {
+  --tile: var(--success);
+}
+.Browser__tone2 {
+  --tile: var(--fg-muted);
+}
+.Browser__tone3 {
+  --tile: var(--warning);
+}
+.Browser__chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 20px;
+  padding: 0 var(--space-1-5);
+  border-radius: var(--radius-small);
+  background: color-mix(in srgb, var(--agent-claude) 18%, var(--bg-field, var(--bg-island)));
+  color: color-mix(in srgb, var(--agent-claude) 55%, var(--fg-strong));
+  --icon-color: var(--agent-claude);
+  font-size: var(--fs-tiny);
+  white-space: nowrap;
+}
+.Browser__yours {
+  flex: none;
+  padding: 0 var(--space-1-5);
+  border-radius: var(--radius-small);
+  background: color-mix(in srgb, var(--accent) 16%, var(--bg-field, var(--bg-island)));
+  color: var(--fg-strong);
+  font-size: var(--fs-tiny);
+  line-height: 18px;
+  white-space: nowrap;
+}
+.Browser__chipName {
+  font-weight: 600;
+  color: color-mix(in srgb, var(--agent-claude) 30%, var(--fg-strong));
+}
+.Browser__chipAsks {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--agent-claude) 45%, var(--border-strong));
+}
+.Browser__tab {
+  flex: 0 100 170px;
+  min-width: 72px;
+  height: var(--h-field, 28px);
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  padding-right: var(--space-1);
+  border-radius: var(--radius-control, 4px);
+}
+.Browser__tab:hover, .Browser__tab[data-shown~="hover"], .Browser__tab:focus-within, .Browser__tab[data-shown~="focus-within"] {
+  background: var(--bg-hover);
+}
+.Browser__tabButton {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: 0 var(--space-1) 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control, 4px);
+  background: transparent;
+  color: var(--fg-secondary);
+  font: inherit;
+  text-align: left;
+}
+.Browser__tabTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Browser__tabClose {
+  flex: none;
+  visibility: hidden;
+}
+.Browser__tab:hover .Browser__tabClose, .Browser__tab[data-shown~="hover"] .Browser__tabClose, .Browser__tab:focus-within .Browser__tabClose, .Browser__tab[data-shown~="focus-within"] .Browser__tabClose {
+  visibility: visible;
+}
+.Browser__tabIcon {
+  flex: none;
+  width: 30px;
+  min-width: 0;
+  padding: 0;
+}
+.Browser__tabIcon .Browser__tabButton {
+  justify-content: center;
+  gap: var(--space-0-5);
+  padding: 0;
+}
+.Browser__claudeMark {
+  flex: none;
+  color: var(--agent-claude);
+  --icon-color: var(--agent-claude);
+}
+.Browser__claudeAsks {
+  flex: none;
+  color: var(--agent-claude);
+  --icon-color: var(--agent-claude);
+  opacity: 0.6;
+}
+.Browser__changed {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.Browser__newTab {
+  flex: none;
+}
+.Browser__overflow {
+  flex: none;
+  gap: var(--space-1);
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: reduce) {
+  .Browser__progress, .Browser__selected {
+    transition: none;
+  }
+}

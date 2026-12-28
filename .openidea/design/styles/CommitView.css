@@ -1,0 +1,707 @@
+/* src/features/vcs/CommitView.module.css */
+:root[data-form-factor="phone"] .Toolbar__toolWindowActions, :root[data-form-factor="phone"] .Toolbar__toolWindowRail {
+  --size-icon-button-small: var(--h-list-row);
+  --toolbar-icon-button-size: var(--size-icon-button-small);
+}
+:root[data-form-factor="phone"] .Toolbar__toolWindowRail {
+  --w-toolwindow-toolbar: var(--h-header);
+}
+.Toolbar__toolWindowRail {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: var(--w-toolwindow-toolbar);
+  min-height: 0;
+  gap: var(--space-0-5);
+  padding: var(--space-1) 0;
+  border-inline-end: 1px solid var(--border);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.Toolbar__toolWindowRail::-webkit-scrollbar {
+  display: none;
+}
+.Toolbar__toolWindowRail[aria-orientation="vertical"] {
+  --toolbar-icon-button-size: var(--size-icon-button-small);
+}
+.CommitView__root {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.CommitView__count {
+  color: var(--fg-subtle);
+  font-size: var(--fs-tiny);
+}
+.CommitView__split {
+  flex: 1;
+  min-height: 0;
+}
+.CommitView__changesPanel {
+  overflow: hidden !important;
+}
+.CommitView__changes {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.CommitView__toolbar {
+  flex: none;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  padding: 0 6px;
+}
+.CommitView__changesToolbar {
+  height: auto;
+  min-height: 32px;
+  flex-wrap: wrap;
+  column-gap: var(--space-2);
+  padding-block: var(--space-0-5);
+}
+.CommitView__changesTools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-0-5);
+  max-width: 100%;
+}
+:root[data-form-factor="phone"] .CommitView__changesToolbar {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+:root[data-form-factor="phone"] .CommitView__changesTools {
+  flex: none;
+  max-width: none;
+  flex-wrap: nowrap;
+}
+.CommitView__sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--border);
+}
+.CommitView__treeWrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.CommitView__empty {
+  color: var(--fg-subtle);
+}
+.CommitView__check {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-right: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+  background: var(--bg-checkbox, var(--bg-input));
+  box-shadow: inset 0 0 0 1px var(--control-off);
+  color: var(--fg-on-accent);
+  --icon-color: currentColor;
+}
+.CommitView__checkOn {
+  background: var(--accent);
+  box-shadow: none;
+}
+.CommitView__icon {
+  flex: none;
+}
+.CommitView__committerWarning {
+  --icon-color: var(--warning);
+}
+.CommitView__label {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.CommitView__groupLabel {
+  color: var(--fg-strong);
+}
+.CommitView__stageGroupLabel {
+  font-weight: 600;
+}
+.CommitView__origin {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.CommitView__detail {
+  flex: 0 10000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg-subtle);
+}
+.CommitView__nodeCount {
+  flex: none;
+  color: var(--fg-subtle);
+}
+.CommitView__detailIcon {
+  flex: none;
+  --icon-color: var(--fg-subtle);
+}
+.CommitView__partial {
+  flex: none;
+  padding: 0 4px;
+  border-radius: var(--radius-small);
+  background: color-mix(in srgb, var(--vcs-modified) 16%, transparent);
+  color: var(--vcs-modified);
+  font-size: var(--fs-tiny);
+  line-height: 14px;
+}
+.CommitView__commit {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-top: 1px solid var(--border);
+}
+.CommitView__tabs {
+  min-width: 0;
+  border: 0;
+  background: none;
+}
+.CommitView__commitBar {
+  flex: none;
+  container-type: inline-size;
+  min-height: 32px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-0-5) var(--space-1);
+  padding: var(--space-0-5) 6px var(--space-0-5) 12px;
+}
+.CommitView__messageHistory {
+  --history-row-height: max(var(--h-list-row), calc(1em + var(--space-2)));
+  min-width: min(180px, calc(100vw - var(--space-3)));
+  max-height: calc(7 * var(--history-row-height) + var(--space-2) + 2px);
+  padding-block: var(--space-1);
+  overflow-x: hidden;
+}
+.CommitView__messageHistory [role="menu"] {
+  max-width: calc(var(--history-columns) + var(--space-4) + var(--space-2));
+  font-size: inherit;
+}
+.CommitView__messageHistory [role="menuitem"] {
+  height: var(--history-row-height);
+  margin-inline: var(--space-1);
+  padding-inline: var(--space-2);
+}
+.CommitView__amendTarget {
+  min-width: 0;
+  max-width: 112px;
+}
+.CommitView__amendTarget > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.CommitView__amendPicker {
+  width: max-content;
+  min-width: min(280px, calc(100vw - var(--space-4)));
+  padding-block: var(--space-1);
+}
+.CommitView__amendPicker > * {
+  max-width: 520px;
+}
+.CommitView__amendPickerRows {
+  max-height: calc(5 * var(--h-list-row));
+}
+.CommitView__amendPickerStatus {
+  color: var(--fg-muted);
+  padding: var(--space-1) var(--space-3);
+}
+.CommitView__grow {
+  flex: 1;
+}
+.CommitView__lineLen {
+  color: var(--fg-faint);
+  font-family: var(--font-mono);
+  font-size: var(--fs-tiny);
+  white-space: nowrap;
+}
+.CommitView__lineLenWarn {
+  color: var(--warning);
+}
+.CommitView__message {
+  --pad: var(--space-2);
+  flex: 1;
+  min-height: 40px;
+  border-block: 1px solid var(--border);
+  color: var(--fg-editor);
+  line-height: var(--lh-code);
+  background: linear-gradient(var(--border), var(--border)) calc(var(--pad) + var(--guide)) 0 / 1px 100% no-repeat, var(--bg-editor);
+}
+.CommitView__message > .cm-editor.cm-focused {
+  outline: none;
+}
+.CommitView__message:focus-within, .CommitView__message[data-shown~="focus-within"] {
+  border-block-color: var(--focus-ring);
+}
+.CommitView__commitAuthor {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3) 0;
+  color: var(--fg-subtle);
+}
+.CommitView__authorLink {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.CommitView__authorDate {
+  flex: none;
+  white-space: nowrap;
+}
+.CommitView__commitActions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  padding: 8px 6px 10px 10px;
+  white-space: nowrap;
+}
+.CommitView__commitActions > button {
+  flex: none;
+}
+.CommitView__commitActions > .CommitView__pushButton {
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: var(--h-button, 28px);
+  height: auto;
+  padding: var(--space-1) var(--space-3);
+  line-height: 1.3;
+}
+.CommitView__pushButton > span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.CommitView__stashList {
+  flex: 1;
+  container: stash-list / inline-size;
+}
+.CommitView__stashRow {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+.CommitView__stashGroupName, .CommitView__stashTime, .CommitView__stashBranch, .CommitView__stashMessage {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.CommitView__stashMessage {
+  min-width: min(4em, 100%);
+}
+.CommitView__stashGroupName {
+  font-weight: 600;
+}
+.CommitView__stashTime {
+  flex-shrink: 10000;
+  color: var(--fg-secondary);
+}
+.CommitView__stashBranch {
+  max-width: 30%;
+  margin-inline-start: auto;
+}
+@container stash-list (max-width: 320px) {
+  .CommitView__stashBranch {
+    display: none;
+  }
+}
+.CommitView__noMargin {
+  background-image: none;
+}
+.CommitView__messageFeedback {
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+.CommitView__messageFeedback > * {
+  flex: none;
+}
+.CommitView__messageFeedback > .CommitView__checkFeedback {
+  flex: 0 1 auto;
+}
+.CommitView__inspections {
+  flex: none;
+  padding: 2px 10px 0;
+  color: var(--warning);
+  font-size: var(--fs-small);
+  line-height: 1.4;
+}
+.CommitView__nodeRow {
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  border-radius: var(--radius-small);
+}
+.CommitView__testFile:not(:hover):not([aria-selected="true"]), .CommitView__testFile:not([data-shown~="hover"]):not([aria-selected="true"]) {
+  background: var(--bg-file-tests);
+}
+.CommitView__dropTarget {
+  box-shadow: inset 0 0 0 1px var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.CommitView__activeList {
+  font-weight: 600;
+}
+.CommitView__message.CommitView__messageError {
+  border-block-color: var(--danger);
+}
+.CommitView__inspectionError {
+  color: var(--danger);
+}
+.CommitView__options {
+  width: 384px;
+  max-height: min(560px, 80vh);
+  overflow: auto;
+  padding: 4px 16px 12px;
+}
+.CommitView__optFocus {
+  outline: none;
+}
+.CommitView__optSection + .CommitView__optSection {
+  margin-top: 6px;
+}
+.CommitView__optTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 10px 0 6px;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 400;
+}
+.CommitView__optTitle::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border-popup);
+}
+.CommitView__optBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  padding-left: 16px;
+}
+.CommitView__optRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.CommitView__testConfiguration {
+  flex: 1;
+  min-width: 0;
+}
+.CommitView__optIdentity {
+  container-type: inline-size;
+}
+.CommitView__optIdentityFields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  color: var(--fg);
+  font-size: var(--fs-ui);
+}
+.CommitView__optIdentityFields > label {
+  overflow-wrap: anywhere;
+}
+@container (min-width: 328px) {
+  .CommitView__optIdentityFields {
+    grid-template-columns: fit-content(32%) minmax(0, 1fr);
+    row-gap: var(--space-1-5);
+  }
+}
+.CommitView__optDateInput {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+.CommitView__optDateInput input {
+  flex: 1 1 min(100%, 212px);
+  min-width: 0;
+}
+.CommitView__optLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+.CommitView__todoFilter {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.CommitView__optLink:disabled {
+  color: var(--fg-muted);
+  cursor: default;
+}
+.CommitView__optLink:not(:disabled):hover, .CommitView__optLink:not(:disabled)[data-shown~="hover"] {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.CommitView__checkFeedback {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-1);
+  min-height: var(--h-control-small);
+}
+.CommitView__checkFeedback > .CommitView__checkProblems {
+  align-self: stretch;
+  flex: 1;
+}
+.CommitView__checkFeedback .CommitView__checkProblemsList {
+  align-self: stretch;
+}
+.CommitView__checkFeedback > button {
+  flex: none;
+}
+.CommitView__checkProblems {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1-5);
+  min-width: 0;
+  padding: var(--space-1) 10px 0;
+  color: var(--fg-secondary);
+  overflow-wrap: anywhere;
+  font-size: var(--fs-ui);
+  line-height: 1.4;
+}
+.CommitView__checkProblemsIcon {
+  flex: none;
+  margin-top: 1px;
+  color: var(--warning);
+}
+.CommitView__checkPassedIcon {
+  flex: none;
+  margin-top: 1px;
+  color: var(--success);
+}
+.CommitView__checkProblemsList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  max-height: 150px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.CommitView__checkProblemTitle {
+  color: var(--fg);
+}
+.CommitView__checkProblemLink {
+  max-width: 100%;
+  padding: 0;
+  text-align: start;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+.CommitView__checkProblemLink:hover, .CommitView__checkProblemLink[data-shown~="hover"] {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.CommitView__stageButton {
+  flex: none;
+  margin-left: auto;
+  position: sticky;
+  right: calc(2px - var(--tree-inset-end, 12px));
+  margin-right: calc(-1 * var(--tree-inset-end, 12px));
+  background: var(--bg-island);
+  color: var(--fg-secondary);
+  box-shadow: inset 0 0 0 1px var(--border);
+  visibility: hidden;
+}
+[role="treeitem"]:hover .CommitView__stageButton, [role="treeitem"][data-shown~="hover"] .CommitView__stageButton, .CommitView__stageButtonLead {
+  visibility: visible;
+}
+[data-scrollbar-shown] .CommitView__stageButton {
+  right: 2px;
+  margin-right: 0;
+}
+.CommitView__stageButton:not(:disabled):hover, .CommitView__stageButton:not(:disabled)[data-shown~="hover"] {
+  background: color-mix(in srgb, var(--fg-strong) 10%, var(--bg-island));
+  color: var(--fg-strong);
+}
+.CommitView__stageButton:not(:disabled):active, .CommitView__stageButton:not(:disabled)[data-shown~="active"] {
+  background: color-mix(in srgb, var(--fg-strong) 16%, var(--bg-island));
+  color: var(--fg-strong);
+}
+[role="treeitem"][aria-selected="true"] .CommitView__stageButton {
+  background: var(--bg-tree-selected-inactive);
+  color: var(--fg-strong);
+  box-shadow: none;
+}
+[data-tree-popout] .CommitView__stageButton {
+  display: none;
+}
+[role="tree"]:focus-within [role="treeitem"][aria-selected="true"] .CommitView__stageButton, [role="tree"][data-shown~="focus-within"] [role="treeitem"][aria-selected="true"] .CommitView__stageButton {
+  background: var(--bg-tree-selected);
+}
+[role="treeitem"][aria-selected="true"] .CommitView__stageButton:not(:disabled):hover, [role="treeitem"][aria-selected="true"] .CommitView__stageButton:not(:disabled)[data-shown~="hover"] {
+  background: color-mix(in srgb, var(--bg-tree-selected-inactive) 88%, var(--fg-strong));
+}
+[role="tree"]:focus-within [role="treeitem"][aria-selected="true"] .CommitView__stageButton:not(:disabled):hover, [role="tree"][data-shown~="focus-within"] [role="treeitem"][aria-selected="true"] .CommitView__stageButton:not(:disabled)[data-shown~="hover"] {
+  background: color-mix(in srgb, var(--bg-tree-selected) 88%, var(--fg-strong));
+}
+.CommitView__inspectionFix {
+  margin-left: var(--space-2);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+.CommitView__inspectionFix:hover, .CommitView__inspectionFix[data-shown~="hover"] {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.CommitView__trailerPopup {
+  min-width: 240px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.CommitView__trailerSizer {
+  width: max-content;
+  max-width: min(560px, 70vw);
+  box-sizing: border-box;
+  height: 0;
+  padding-inline: calc(6px + 8px);
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+}
+.CommitView__trailerSizer > span {
+  white-space: nowrap;
+}
+.CommitView__trailerListWrap {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: var(--space-1) 0;
+  box-sizing: content-box;
+}
+.CommitView__trailerList {
+  flex: 1;
+}
+.CommitView__trailerRow {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+.CommitView__trailerName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.CommitView__legend {
+  display: inline-flex;
+  gap: var(--space-3);
+  white-space: nowrap;
+  font-size: var(--fs-small);
+}
+.CommitView__legend-added {
+  color: var(--vcs-added);
+}
+.CommitView__legend-modified {
+  color: var(--vcs-modified);
+}
+.CommitView__legend-deleted {
+  color: var(--vcs-deleted);
+}
+.CommitView__legendCompact {
+  display: none;
+}
+@container (max-width: 300px) {
+  .CommitView__legend {
+    gap: var(--space-2);
+  }
+  .CommitView__legendFull {
+    display: none;
+  }
+  .CommitView__legendCompact {
+    display: inline;
+  }
+}
+.CommitView__agentCommit {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5) var(--space-2);
+  margin: var(--space-1) 10px 0;
+  padding: var(--space-1-5) var(--space-2);
+  border-radius: var(--radius-small);
+  background: var(--accent-soft);
+  color: var(--fg);
+  font-size: var(--fs-ui);
+  line-height: 1.4;
+}
+.CommitView__agentCommitIcon {
+  flex: none;
+  color: var(--accent);
+}
+.CommitView__agentCommitText {
+  flex: 1 1 140px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.CommitView__agentCommitButtons {
+  display: flex;
+  gap: var(--space-1);
+  margin-inline-start: auto;
+}
+:root[data-form-factor="phone"] .CommitView__check {
+  position: relative;
+}
+:root[data-form-factor="phone"] .CommitView__check::after {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: var(--h-list-row);
+  height: var(--h-list-row);
+  transform: translate(-50%, -50%);
+}
+:root[data-form-factor="phone"] .CommitView__stageButton {
+  --size-icon-button-small: var(--h-list-row);
+  visibility: visible;
+}

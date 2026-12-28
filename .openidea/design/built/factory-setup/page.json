@@ -1,0 +1,216 @@
+{
+  "title": "Setup",
+  "group": "factory",
+  "place": 150,
+  "frames": [
+    {
+      "id": "new-project-empty",
+      "title": "New project empty",
+      "x": 0,
+      "y": 0,
+      "width": 880,
+      "height": 620,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "new-project-filled",
+      "title": "New project filled",
+      "x": 960,
+      "y": 0,
+      "width": 880,
+      "height": 620,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "new-project-long-path",
+      "title": "New project long path",
+      "x": 1920,
+      "y": 0,
+      "width": 880,
+      "height": 620,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "new-project-taken",
+      "title": "New project taken",
+      "x": 2880,
+      "y": 0,
+      "width": 880,
+      "height": 620,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "new-project-working",
+      "title": "New project working",
+      "x": 3840,
+      "y": 0,
+      "width": 880,
+      "height": 620,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "new-project-failed",
+      "title": "New project failed",
+      "x": 4800,
+      "y": 0,
+      "width": 880,
+      "height": 620,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "welcome",
+      "title": "Welcome",
+      "x": 5760,
+      "y": 0,
+      "width": 1400,
+      "height": 900,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "new-project-not-opened",
+      "title": "New project not opened",
+      "x": 7240,
+      "y": 0,
+      "width": 880,
+      "height": 620,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "new-project-not-started",
+      "title": "New project not started",
+      "x": 8200,
+      "y": 0,
+      "width": 880,
+      "height": 620,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "new-project-template",
+      "title": "New project template",
+      "x": 9160,
+      "y": 0,
+      "width": 880,
+      "height": 620,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "new-project-clone",
+      "title": "New project clone",
+      "x": 10120,
+      "y": 0,
+      "width": 880,
+      "height": 620,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "new-project-remote",
+      "title": "New project remote",
+      "x": 11080,
+      "y": 0,
+      "width": 880,
+      "height": 620,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "new-factory",
+      "title": "New factory",
+      "x": 12040,
+      "y": 0,
+      "width": 880,
+      "height": 620,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "activation",
+      "title": "Activation",
+      "x": 13000,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "activation-models",
+      "title": "Activation models",
+      "x": 14480,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "quipu-linked",
+      "title": "Quipu linked",
+      "x": 15960,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "sources",
+      "title": "Sources",
+      "x": 17440,
+      "y": 0,
+      "width": 980,
+      "height": 720,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "missing-runner",
+      "title": "Missing runner",
+      "x": 18500,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "cli",
+      "title": "Cli",
+      "x": 19980,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

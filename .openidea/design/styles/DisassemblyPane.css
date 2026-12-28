@@ -1,0 +1,111 @@
+/* src/features/debugger/disassembly/DisassemblyPane.module.css */
+.DisassemblyPane__root {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.DisassemblyPane__toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.DisassemblyPane__frame {
+  margin-left: var(--space-2);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-subtle);
+  font-family: var(--font-mono);
+  font-size: var(--fs-code);
+}
+.DisassemblyPane__note, .DisassemblyPane__error {
+  flex: none;
+  padding: 4px 12px;
+  font-size: var(--fs-ui);
+  border-bottom: 1px solid var(--border);
+}
+.DisassemblyPane__note {
+  color: var(--fg-subtle);
+}
+.DisassemblyPane__error {
+  color: var(--fg);
+  background: var(--bg-feedback-error);
+  border-bottom-color: var(--border-feedback-error);
+  -webkit-user-select: text;
+  user-select: text;
+}
+.DisassemblyPane__empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.DisassemblyPane__grid {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-code);
+  line-height: var(--lh-code);
+  white-space: pre;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.DisassemblyPane__dimmed {
+  color: var(--fg-muted);
+}
+.DisassemblyPane__row {
+  display: flex;
+  align-items: center;
+  gap: 2ch;
+  padding: 0 12px 0 4px;
+  width: max-content;
+  min-width: 100%;
+}
+.DisassemblyPane__head {
+  position: sticky;
+  top: -4px;
+  color: var(--fg-subtle);
+  background: var(--bg-app);
+}
+.DisassemblyPane__row:not(.DisassemblyPane__head, .DisassemblyPane__symbol):hover, .DisassemblyPane__row:not(.DisassemblyPane__head, .DisassemblyPane__symbol)[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.DisassemblyPane__marker {
+  display: inline-flex;
+  justify-content: center;
+  width: 12px;
+  flex: none;
+  color: var(--accent);
+}
+.DisassemblyPane__address {
+  color: var(--fg-subtle);
+  min-width: 18ch;
+}
+.DisassemblyPane__bytes {
+  color: var(--fg-subtle);
+}
+.DisassemblyPane__instruction {
+  white-space: pre;
+}
+.DisassemblyPane__symbol {
+  padding-top: 4px;
+  color: var(--fg-strong);
+}
+.DisassemblyPane__symbolName {
+  padding-left: calc(12px + 2ch);
+}
+.DisassemblyPane__current {
+  color: var(--fg-strong);
+  background: var(--bg-selected);
+}
+.DisassemblyPane__current:hover, .DisassemblyPane__current[data-shown~="hover"] {
+  background: var(--bg-selected);
+}

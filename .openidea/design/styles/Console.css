@@ -1,0 +1,39 @@
+/* src/features/browser/console/Console.module.css */
+.Console__consoleRoot {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  font-size: var(--fs-small);
+}
+.Console__consoleList {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.Console__consoleRow {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-0-5) var(--space-2);
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font-mono);
+}
+.Console__clock {
+  flex: none;
+  color: var(--fg-muted);
+}
+.Console__consoleText {
+  min-width: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.Console__warn {
+  background: var(--bg-feedback-warning);
+}
+.Console__error {
+  background: var(--bg-feedback-error);
+}
+.Console__debug {
+  color: var(--fg-muted);
+}

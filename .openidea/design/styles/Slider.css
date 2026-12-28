@@ -1,0 +1,24 @@
+/* src/ui/Slider.module.css */
+.Slider__slider {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+}
+.Slider__range {
+  flex: 1 1 160px;
+  width: 200px;
+  min-width: 72px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.Slider__value {
+  flex: none;
+  min-width: 4ch;
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+.Slider__disabled .Slider__value {
+  color: var(--fg-faint);
+}

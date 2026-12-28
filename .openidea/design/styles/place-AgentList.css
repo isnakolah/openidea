@@ -1,0 +1,69 @@
+/* src/features/agents/place/AgentList.module.css */
+.place-AgentList__list {
+  --tree-inset: 6px;
+  --tree-indent: 0px;
+  flex: 0 1 auto;
+  min-height: 0;
+  height: calc(var(--agent-rows) * 29px + 8px);
+  overflow: hidden;
+}
+.place-AgentList__list [role="tree"] .place-AgentList__row.place-AgentList__row {
+  border-bottom: 1px solid transparent;
+  background-clip: padding-box;
+  padding-right: 0;
+}
+.place-AgentList__list [data-tree-toggle] {
+  display: none;
+}
+.place-AgentList__list .place-AgentList__child {
+  left: 17px;
+  width: calc(100% - 17px);
+}
+.place-AgentList__list .place-AgentList__child::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: -1px;
+  left: -5px;
+  width: 1px;
+  background: var(--border);
+  pointer-events: none;
+}
+.place-AgentList__list [role="tree"] .place-AgentList__asks.place-AgentList__asks {
+  background-color: var(--bg-feedback-warning);
+}
+.place-AgentList__list [role="tree"] .place-AgentList__asks[aria-selected="true"] {
+  box-shadow: inset 0 0 0 1px var(--border-feedback-warning);
+}
+.place-AgentList__finished {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  height: 24px;
+  padding: 0 14px 2px 12px;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+}
+.place-AgentList__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+}
+.place-AgentList__link:hover, .place-AgentList__link[data-shown~="hover"] {
+  color: var(--link-hover);
+}
+.place-AgentList__link:focus-visible, .place-AgentList__link[data-shown~="focus-visible"] {
+  border-radius: var(--radius-small);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+@media (forced-colors: active) {
+  .place-AgentList__list .place-AgentList__asks {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+}

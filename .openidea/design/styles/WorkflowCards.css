@@ -1,0 +1,252 @@
+/* src/features/workflow-cards/WorkflowCards.module.css */
+.WorkflowCards__caption {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+}
+.WorkflowCards__text {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.WorkflowCards__note {
+  margin: 0;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+.WorkflowCards__strong {
+  color: var(--fg-strong);
+}
+.WorkflowCards__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-family: var(--font-mono);
+  font-size: var(--fs-tiny);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.WorkflowCards__link:hover, .WorkflowCards__link[data-shown~="hover"] {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.WorkflowCards__link:focus-visible, .WorkflowCards__link[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+  border-radius: var(--radius-small);
+}
+.WorkflowCards__code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-tiny);
+  color: var(--fg-muted);
+}
+.WorkflowCards__ticketKey {
+  -webkit-user-select: text;
+  user-select: text;
+}
+.WorkflowCards__srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.WorkflowCards__steps, .WorkflowCards__findings, .WorkflowCards__commits, .WorkflowCards__items {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.WorkflowCards__step {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin-inline: calc(-1 * var(--space-1));
+  padding: 2px var(--space-1);
+  border-radius: var(--radius-row);
+}
+.WorkflowCards__stepFiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+}
+.WorkflowCards__selected {
+  background: var(--bg-selected);
+}
+.WorkflowCards__doneStep .WorkflowCards__stepText {
+  color: var(--fg-muted);
+}
+.WorkflowCards__stepNo {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+.WorkflowCards__stepText {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.WorkflowCards__optionDesc {
+  display: block;
+  color: var(--fg-muted);
+}
+.WorkflowCards__check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 20px;
+}
+.WorkflowCards__checkLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.WorkflowCards__checkFailed {
+  color: var(--fg-strong);
+}
+.WorkflowCards__finding {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.WorkflowCards__fixed .WorkflowCards__findingText {
+  color: var(--fg-muted);
+  text-decoration: line-through;
+}
+.WorkflowCards__fixedMark {
+  flex: none;
+  color: var(--success);
+  font-size: var(--fs-tiny);
+  line-height: 18px;
+}
+.WorkflowCards__findingText {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.WorkflowCards__findingAbout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.WorkflowCards__severity_blocker {
+  color: var(--danger);
+}
+.WorkflowCards__severity_major {
+  color: var(--warning);
+}
+.WorkflowCards__commit {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.WorkflowCards__commitIcon {
+  flex: none;
+  color: var(--fg-muted);
+}
+.WorkflowCards__commitSubject {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-strong);
+}
+.WorkflowCards__commitButton {
+  box-sizing: border-box;
+  padding: 2px var(--space-1);
+  margin: 0 calc(-1 * var(--space-1));
+  width: calc(100% + 2 * var(--space-1));
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.WorkflowCards__commitButton:hover, .WorkflowCards__commitButton[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.WorkflowCards__commitButton:focus-visible, .WorkflowCards__commitButton[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+.WorkflowCards__commitSelected, .WorkflowCards__commitSelected:hover, .WorkflowCards__commitSelected[data-shown~="hover"] {
+  background: var(--bg-selected);
+}
+.WorkflowCards__checklist {
+  display: grid;
+  gap: var(--space-1-5);
+}
+.WorkflowCards__checklistHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.WorkflowCards__checklistTitle {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.WorkflowCards__item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.WorkflowCards__item_done .WorkflowCards__itemText {
+  color: var(--fg-muted);
+}
+.WorkflowCards__item_running .WorkflowCards__itemText {
+  color: var(--fg-strong);
+}
+.WorkflowCards__itemBox {
+  box-sizing: border-box;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  margin-top: 1px;
+  border: 1px solid var(--border-checkbox);
+  border-radius: 3px;
+}
+.WorkflowCards__itemBoxDone {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--fg-on-accent);
+}
+.WorkflowCards__itemText {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.WorkflowCards__confirmBody {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.WorkflowCards__findingLine {
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
+}
+.WorkflowCards__findingLabel {
+  margin-left: var(--space-3);
+  color: var(--warning);
+  font-family: var(--font-ui);
+  font-size: var(--fs-tiny);
+  cursor: default;
+}

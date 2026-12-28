@@ -1,0 +1,176 @@
+/* src/features/factory/task/TicketCard.module.css */
+.task-TicketCard__ticket {
+  margin-top: 14px;
+  border: 1px solid var(--border-content);
+  border-radius: 8px;
+}
+.task-TicketCard__ticket:not([data-open]):hover, .task-TicketCard__ticket:not([data-open])[data-shown~="hover"] {
+  border-color: var(--border-strong);
+}
+.task-TicketCard__ticket > header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 32px;
+  padding: 0 4px 0 10px;
+}
+.task-TicketCard__ticket > header > * {
+  flex: none;
+}
+.task-TicketCard__ticket > header > svg {
+  color: var(--info);
+}
+.task-TicketCard__ticket > header > b {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-strong);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.task-TicketCard__ticket > header > button:last-child {
+  margin-inline-start: auto;
+}
+.task-TicketCard__changed {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--link);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.task-TicketCard__changed > i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--info);
+}
+.task-TicketCard__start {
+  padding: 0 12px 8px 32px;
+  color: var(--fg-secondary);
+  line-height: 20px;
+}
+.task-TicketCard__start p {
+  margin: 0;
+}
+.task-TicketCard__body {
+  padding: 10px 12px 12px 32px;
+  border-top: 1px solid var(--border-content);
+  line-height: 20px;
+}
+.task-TicketCard__quiet {
+  margin: 0;
+  color: var(--fg-secondary);
+}
+.task-TicketCard__part {
+  margin-top: 10px;
+  line-height: 18px;
+}
+.task-TicketCard__part > h3 {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+  padding-block: 4px;
+  color: var(--fg-strong);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+.task-TicketCard__part small {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  font-weight: 400;
+}
+.task-TicketCard__part > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.task-TicketCard__nothing {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 24px;
+  margin: 0;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.task-TicketCard__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  padding: 2px 0;
+  font-size: var(--fs-small);
+}
+.task-TicketCard__link {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.task-TicketCard__link:hover, .task-TicketCard__link[data-shown~="hover"] {
+  text-decoration: underline;
+}
+.task-TicketCard__place {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: 26px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  text-align: start;
+}
+.task-TicketCard__place:hover, .task-TicketCard__place[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.task-TicketCard__place:focus-visible, .task-TicketCard__place[data-shown~="focus-visible"], .task-TicketCard__link:focus-visible, .task-TicketCard__link[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+.task-TicketCard__method {
+  --icon-color: currentColor;
+  display: flex;
+  flex: none;
+  width: 52px;
+  color: var(--fg-muted);
+}
+.task-TicketCard__method[data-method="GET"] {
+  color: var(--info);
+}
+.task-TicketCard__method[data-method="POST"] {
+  color: var(--success);
+}
+.task-TicketCard__method:is([data-method="PUT"], [data-method="PATCH"]) {
+  color: var(--warning);
+}
+.task-TicketCard__method[data-method="DELETE"] {
+  color: var(--danger);
+}
+.task-TicketCard__path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.task-TicketCard__flows {
+  flex: none;
+  color: var(--fg-muted);
+  font-family: var(--font-ui);
+}
+.task-TicketCard__flows[data-none] {
+  color: var(--danger);
+}

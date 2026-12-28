@@ -1,0 +1,48 @@
+/* src/features/factory/place/worktreeBar.module.css */
+.worktreeBar__bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 30px;
+  padding: 0 var(--space-3);
+  border-bottom: 1px solid var(--border-editor-tabs, var(--border));
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.worktreeBar__bar > svg {
+  flex: none;
+}
+.worktreeBar__bar > code, .worktreeBar__bar > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.worktreeBar__bar > code {
+  flex-shrink: 20;
+  color: var(--fg-strong);
+  font-family: var(--font-mono);
+}
+.worktreeBar__bar > div {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+  margin-inline-start: auto;
+}
+.worktreeBar__bar button {
+  height: 22px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control, 4px);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  white-space: nowrap;
+}
+.worktreeBar__bar button:last-child {
+  color: var(--link);
+}
+.worktreeBar__bar button:hover, .worktreeBar__bar button[data-shown~="hover"] {
+  background: var(--bg-hover);
+}

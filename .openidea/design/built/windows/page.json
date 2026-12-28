@@ -1,0 +1,97 @@
+{
+  "title": "Whole windows",
+  "group": "windows",
+  "place": 10,
+  "frames": [
+    {
+      "id": "usual",
+      "title": "The usual window",
+      "x": 0,
+      "y": 0,
+      "width": 1400,
+      "height": 900,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "narrow",
+      "title": "A narrow window",
+      "x": 1480,
+      "y": 0,
+      "width": 700,
+      "height": 600,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "factory-work",
+      "title": "Software Factory, Work",
+      "x": 2260,
+      "y": 0,
+      "width": 1400,
+      "height": 900,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "factory-task",
+      "title": "Software Factory, a task",
+      "x": 3740,
+      "y": 0,
+      "width": 1400,
+      "height": 900,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "factory-design",
+      "title": "Software Factory, Design",
+      "x": 5220,
+      "y": 0,
+      "width": 1400,
+      "height": 900,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "factory-manage",
+      "title": "Software Factory, Factory",
+      "x": 6700,
+      "y": 0,
+      "width": 1400,
+      "height": 900,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "welcome",
+      "title": "Welcome",
+      "x": 8180,
+      "y": 0,
+      "width": 800,
+      "height": 650,
+      "states": [
+        { "id": "usual", "title": "Usual" },
+        { "id": "narrow", "title": "Narrow", "width": 440, "height": 620 },
+        { "id": "chosen", "title": "Another project chosen" }
+      ]
+    },
+    {
+      "id": "welcome-first",
+      "title": "Welcome, before the first project",
+      "x": 9060,
+      "y": 0,
+      "width": 800,
+      "height": 650,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

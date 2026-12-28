@@ -1,0 +1,19 @@
+/* src/features/plugins/views/caretEffect.module.css */
+.caretEffect__surface {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  z-index: 2;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+  opacity: 0;
+}
+.caretEffect__surface[data-active] {
+  opacity: 1;
+}
+.caretEffect__replaced {
+  opacity: 0 !important;
+}

@@ -1,0 +1,101 @@
+/* src/features/project-trust/trust.module.css */
+.trust__content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.trust__content p {
+  margin: 0;
+}
+.trust__promptContent {
+  gap: var(--space-2);
+}
+.trust__promptContent > .trust__pathLine {
+  padding: var(--space-1) var(--space-2);
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  color: var(--fg-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.trust__restrictedPreview {
+  color: var(--fg-secondary);
+}
+.trust__pathLine {
+  display: flex;
+  min-width: 0;
+  white-space: nowrap;
+}
+.trust__pathHead {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.trust__pathTail {
+  flex: none;
+  max-width: 70%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.trust__folderOption {
+  align-items: flex-start;
+  width: 100%;
+}
+.trust__folderLabel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+.trust__folderPrefix {
+  overflow-wrap: anywhere;
+}
+.trust__folderLabel > .trust__pathLine {
+  color: var(--fg-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.trust__trustDialog [data-dialog-footer] button {
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--h-button);
+  height: auto;
+  padding-block: var(--space-1);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.trust__banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  background: var(--bg-elev);
+  color: var(--fg);
+  border-bottom: 1px solid var(--border);
+}
+.trust__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.trust__sectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.trust__content h3 {
+  margin: 0;
+}
+.trust__content > h3, .trust__sectionHead {
+  margin-top: var(--space-3);
+}
+.trust__hint {
+  color: var(--fg-secondary);
+}
+.trust__path {
+  overflow-wrap: anywhere;
+}

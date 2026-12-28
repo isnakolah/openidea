@@ -1,0 +1,60 @@
+/* src/features/todo/TodoSettingsPage.module.css */
+.TodoSettingsPage__page {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--fg);
+  font-size: var(--fs-ui);
+}
+.TodoSettingsPage__options {
+  display: flex;
+  gap: 18px;
+}
+.TodoSettingsPage__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--fg-muted);
+}
+.TodoSettingsPage__list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-small);
+  padding: 2px 0;
+}
+.TodoSettingsPage__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+  padding: 0 8px;
+}
+.TodoSettingsPage__keyword {
+  width: 120px;
+}
+.TodoSettingsPage__filterName {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.TodoSettingsPage__empty {
+  padding: var(--space-1) var(--space-2);
+  color: var(--fg-muted);
+}
+.TodoSettingsPage__filterPatterns {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-small);
+}
+.TodoSettingsPage__swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  flex: none;
+}

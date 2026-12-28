@@ -1,0 +1,89 @@
+/* src/features/search/bookmarks/BookmarksView.module.css */
+.BookmarksView__root {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.BookmarksView__split {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.BookmarksView__treePanel, .BookmarksView__previewPanel {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.BookmarksView__tree {
+  flex: 1;
+  min-height: 0;
+}
+.BookmarksView__node {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+.BookmarksView__icon {
+  flex: none;
+}
+.BookmarksView__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.BookmarksView__missing {
+  color: var(--fg-subtle);
+}
+.BookmarksView__missing .BookmarksView__icon, .BookmarksView__missing .BookmarksView__mnemonic {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+.BookmarksView__srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+.BookmarksView__defaultList {
+  font-weight: 600;
+}
+.BookmarksView__meta {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-subtle);
+}
+.BookmarksView__code {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+  color: var(--fg-subtle);
+}
+.BookmarksView__lineNumber {
+  flex: none;
+  color: var(--fg-subtle);
+  font-variant-numeric: tabular-nums;
+}
+.BookmarksView__mnemonic {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  margin: 0 1px;
+  border: 1px solid var(--accent);
+  border-radius: 2px;
+  background: var(--accent-soft);
+  color: var(--fg-strong);
+  font-size: var(--fs-tiny);
+  font-weight: 600;
+}

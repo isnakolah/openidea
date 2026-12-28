@@ -1,0 +1,64 @@
+<section class="ToolWindows__window" style="--background-image-tint:color-mix( in srgb, #191a1c calc((1 - 0) * 100%), transparent );--background-image-surface:#191a1c;--project-color:#b08b14;--project-color-end:#bb7f19;--project-gradient-x:30px;--project-tint:color-mix( in srgb, #b08b14 22%, transparent );--project-fade-height:300px;--project-gradient:radial-gradient( 600px 300px at 30px 0, color-mix( in srgb, #b08b14 22%, transparent ), transparent );background-color:rgb(25, 26, 28);box-sizing:border-box;width:1074px;height:280px" aria-label="GraphQL" data-focus-active="" data-focus-scope="" data-shown="focus-within" data-toolwindow="graphql" tabindex="-1">
+  <header class="ToolWindows__header ToolWindows__headerTabbed">
+    <span class="ToolWindows__title ToolWindows__titlePlain" title="GraphQL">GraphQL</span>
+    <div class="ToolWindows__headerContent">
+      <div class="src-ui-Tabs__strip src-ui-Tabs__compact GraphQL__tabs">
+        <div class="src-ui-Tabs__scroller" style="overflow:hidden" aria-label="GraphQL views" role="tablist">
+          <div class="src-ui-Tabs__tab src-ui-Tabs__selected">
+            <button class="src-ui-Tabs__tabButton" aria-selected="true" role="tab" tabindex="0" type="button">
+              <span class="src-ui-Tabs__tabLabel">Schemas and Project Structure</span>
+            </button>
+          </div>
+          <div class="src-ui-Tabs__tab">
+            <button class="src-ui-Tabs__tabButton" aria-selected="false" role="tab" tabindex="-1" type="button">
+              <span class="src-ui-Tabs__tabLabel">Query Result</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="ToolWindows__headerActions Toolbar__toolWindowActions">
+      <button class="Button__iconButton Button__is-small" aria-expanded="false" aria-haspopup="menu" aria-label="Options" title="" type="button">
+        <svg class="icons__icon icons__mono" data-icon="more" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+      <button class="Button__iconButton Button__is-small" aria-keyshortcuts="⇧⎋" aria-label="Hide" title="" type="button">
+        <svg class="icons__icon icons__mono" data-icon="minus" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+    </div>
+  </header>
+  <div class="ToolWindows__body" data-shown="focus focus-visible" tabindex="-1">
+    <div class="GraphQL__view">
+      <div class="GraphQL__toolbar Toolbar__toolWindowRail" style="overflow:hidden" aria-label="GraphQL actions" aria-orientation="vertical" role="toolbar">
+        <button class="Button__iconButton Button__is-small" aria-label="Add Schema Configuration" title="" type="button">
+          <svg class="icons__icon icons__mono" data-icon="plus" aria-hidden="true" height="16" width="16"></svg>
+        </button>
+        <span class="GraphQL__toolbarSep"></span>
+        <button class="Button__iconButton Button__is-small" aria-label="Open Configuration File" disabled="" title="" type="button">
+          <svg class="icons__icon icons__mono" data-icon="settings" aria-hidden="true" height="16" width="16"></svg>
+        </button>
+        <button class="Button__iconButton Button__is-small" aria-label="Restart Schema Discovery" title="" type="button">
+          <svg class="icons__icon icons__mono" data-icon="refresh" aria-hidden="true" height="16" width="16"></svg>
+        </button>
+        <button class="Button__iconButton Button__is-small" aria-label="Help" title="" type="button">
+          <svg class="icons__icon icons__mono" data-icon="help" aria-hidden="true" height="16" width="16"></svg>
+        </button>
+        <span class="GraphQL__toolbarSep"></span>
+        <button class="Button__iconButton Button__is-small" aria-label="Expand All" disabled="" title="" type="button">
+          <svg class="icons__icon icons__mono" data-icon="expand-all" aria-hidden="true" height="16" width="16"></svg>
+        </button>
+        <button class="Button__iconButton Button__is-small" aria-label="Collapse All" disabled="" title="" type="button">
+          <svg class="icons__icon icons__mono" data-icon="collapse-all" aria-hidden="true" height="16" width="16"></svg>
+        </button>
+      </div>
+      <div class="GraphQL__body">
+        <div class="GraphQL__status" role="status">
+          <svg class="Spinner__spinner" aria-label="Loading" height="12" role="status" viewBox="0 0 24 24" width="12">
+            <circle cx="12" cy="12" fill="none" r="9" stroke="currentColor" stroke-opacity="0.2" stroke-width="2.4"></circle>
+            <path d="M21 12a9 9 0 0 0-9-9" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.4"></path>
+          </svg>
+          Discovering GraphQL schemas…
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

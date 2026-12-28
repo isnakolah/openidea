@@ -1,0 +1,376 @@
+/* src/features/factory/task/brief/Brief.module.css */
+.Brief__brief {
+  container: brief / inline-size;
+  margin-top: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border-content);
+  border-radius: var(--radius-popup);
+}
+.Brief__brief[data-waits] {
+  border-color: var(--border-feedback-warning);
+}
+.Brief__settled {
+  margin-top: 6px;
+}
+:is(.Brief__brief, .Brief__settled):focus, :is(.Brief__brief, .Brief__settled)[data-shown~="focus"] {
+  outline: none;
+}
+:is(.Brief__brief, .Brief__settled):focus-visible, :is(.Brief__brief, .Brief__settled)[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.Brief__brief > header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: 0 10px;
+}
+.Brief__brief h2 {
+  margin: 0;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+.Brief__about {
+  min-width: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.Brief__brief > header > .Brief__about {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Brief__rows, .Brief__questions, .Brief__evidence, .Brief__steps, .Brief__kept {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.Brief__row, .Brief__question, .Brief__landing, .Brief__brief > .Brief__kept, .Brief__trouble, .Brief__brief > footer {
+  border-top: 1px solid var(--border-content);
+}
+.Brief__line {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 30px;
+  padding: 0 10px;
+}
+.Brief__line:has(.Brief__toggle):hover, .Brief__line:has(.Brief__toggle)[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.Brief__line > svg, .Brief__line > button, .Brief__quiet, .Brief__chevron {
+  flex: none;
+}
+.Brief__mark {
+  --icon-color: var(--fg-muted);
+}
+.Brief__row[data-verdict="changes"] .Brief__mark {
+  --icon-color: var(--info);
+}
+.Brief__row[data-verdict="reuse"] .Brief__mark {
+  --icon-color: var(--success);
+}
+.Brief__row[data-waits] .Brief__mark {
+  --icon-color: var(--warning);
+}
+.Brief__verdict {
+  flex: none;
+  width: 108px;
+  overflow: hidden;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Brief__row[data-waits] .Brief__verdict {
+  color: var(--warning);
+}
+.Brief__what {
+  flex: 1;
+  min-width: 0;
+}
+.Brief__line > .Brief__what {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Brief__row[data-open] .Brief__what {
+  padding: 5px 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.Brief__row[data-verdict="notAffected"] .Brief__what {
+  color: var(--fg-secondary);
+}
+.Brief__toggle {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg-strong);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.Brief__toggle::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+.Brief__toggle:focus-visible, .Brief__toggle[data-shown~="focus-visible"] {
+  outline: none;
+}
+.Brief__toggle:focus-visible::after, .Brief__toggle[data-shown~="focus-visible"]::after {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.Brief__what > b {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.Brief__line > button, .Brief__quiet {
+  position: relative;
+  z-index: 1;
+}
+.Brief__quiet {
+  display: inline-flex;
+  opacity: 0;
+}
+.Brief__line:is(:hover, :focus-within) .Brief__quiet, .Brief__line:is([data-shown~="hover"], [data-shown~="focus-within"]) .Brief__quiet {
+  opacity: 1;
+}
+@media (hover: none) {
+  .Brief__quiet {
+    opacity: 1;
+  }
+}
+.Brief__chevron {
+  display: inline-flex;
+  width: 12px;
+  color: var(--fg-muted);
+}
+.Brief__evidence {
+  padding: 0 10px 6px 32px;
+}
+.Brief__subTask {
+  padding: var(--space-0-5) 10px var(--space-2) 32px;
+  overflow-wrap: anywhere;
+}
+.Brief__subTask > b {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.Brief__evidence > li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1-5);
+  min-height: 22px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.Brief__evidence > li > svg {
+  flex: none;
+  align-self: center;
+  color: var(--fg-muted);
+}
+.Brief__evidence > li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.Brief__at {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 60%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Brief__at:is(button) {
+  color: var(--link);
+  cursor: pointer;
+}
+.Brief__at:is(button):hover, .Brief__at:is(button)[data-shown~="hover"] {
+  text-decoration: underline;
+}
+:is(.Brief__at, .Brief__link):focus-visible, :is(.Brief__at, .Brief__link)[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.Brief__question, .Brief__landing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-height: 34px;
+  padding: 4px 10px;
+}
+.Brief__question > svg {
+  --icon-color: var(--success);
+  flex: none;
+}
+.Brief__question[data-waits] > svg {
+  --icon-color: var(--warning);
+}
+.Brief__question > span {
+  flex: 1 1 200px;
+  min-width: 0;
+  color: var(--fg-strong);
+  text-wrap: pretty;
+}
+.Brief__options, .Brief__answer {
+  --h-field: 24px;
+  flex: 0 1 auto;
+  font-size: var(--fs-small);
+}
+.Brief__answer {
+  flex-basis: 240px;
+}
+.Brief__landing > label {
+  color: var(--fg-secondary);
+}
+.Brief__way {
+  --h-field: 24px;
+  flex: none;
+}
+.Brief__steps, .Brief__steps > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.Brief__step {
+  min-width: 0;
+  padding: 1px 6px;
+  border-radius: var(--radius-small);
+  background: var(--bg-hover);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+.Brief__note {
+  min-width: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-wrap: pretty;
+}
+.Brief__trouble {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 7px 10px;
+}
+.Brief__trouble > svg {
+  flex: none;
+  margin-top: 2px;
+}
+.Brief__trouble > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.Brief__brief > footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-height: 44px;
+  padding: 6px 10px;
+  box-sizing: border-box;
+}
+.Brief__go[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: default;
+}
+.Brief__placed, .Brief__failed {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+}
+.Brief__placed > span:not([role]) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.Brief__placed:not(.Brief__settled .Brief__placed) {
+  margin-top: 6px;
+}
+.Brief__failed {
+  flex-wrap: wrap;
+  min-height: 40px;
+  padding: 4px 10px;
+}
+.Brief__failed > .Brief__what {
+  flex-basis: 220px;
+  overflow-wrap: anywhere;
+}
+.Brief__link {
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+.Brief__link:hover, .Brief__link[data-shown~="hover"] {
+  text-decoration: underline;
+}
+.Brief__why > p {
+  margin: 0 0 4px 26px;
+  color: var(--fg-secondary);
+}
+.Brief__why > .Brief__evidence {
+  padding-left: 26px;
+}
+.Brief__kept > li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 26px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.Brief__brief > .Brief__kept {
+  padding: 2px 10px;
+}
+.Brief__settled > .Brief__kept {
+  padding-left: 3px;
+}
+.Brief__kept > li > svg {
+  flex: none;
+  color: var(--fg-muted);
+}
+.Brief__kept > li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@container brief (max-width: 560px) {
+  .Brief__line {
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding-block: 4px;
+  }
+  .Brief__verdict {
+    flex: 1;
+    width: auto;
+  }
+  .Brief__line > .Brief__what {
+    flex: 1 0 100%;
+    order: 1;
+    padding: 2px 0 2px 22px;
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}

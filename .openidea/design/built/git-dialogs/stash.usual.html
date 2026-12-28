@@ -1,0 +1,34 @@
+<div class="ui-Dialog__dialog ui-Dialog__window" style="width: 440px;position:relative;inset:auto;translate:none;box-sizing:border-box;width:440px;height:293px" aria-label="Stash" aria-modal="true" data-platform="mac" role="dialog" tabindex="-1">
+  <div class="ui-Dialog__titleBar ui-Dialog__macTitleBar"><span class="ui-Dialog__title">Stash</span></div>
+  <div class="ui-Dialog__body" style="overflow:hidden" data-dialog-body="">
+    <form class="common__form common__stashForm">
+      <div class="common__stashBranch">Current branch: main</div>
+      <div class="common__stashMessage">
+        <label>Message:</label>
+        <textarea class="common__textarea" aria-label="Message" data-keep="" data-shown="focus focus-visible" placeholder="WIP" rows="3"></textarea>
+      </div>
+      <div class="common__stashOptions">
+        <label class="Checkbox__row">
+          <span class="Checkbox__boxWrap">
+            <input class="Checkbox__native" aria-checked="false" type="checkbox">
+            <span class="Checkbox__box" aria-hidden="true"></span>
+          </span>
+          <span class="Checkbox__label">Keep index</span>
+        </label>
+        <label class="Checkbox__row">
+          <span class="Checkbox__boxWrap">
+            <input class="Checkbox__native" aria-checked="false" type="checkbox">
+            <span class="Checkbox__box" aria-hidden="true"></span>
+          </span>
+          <span class="Checkbox__label">Include untracked files</span>
+        </label>
+      </div>
+    </form>
+  </div>
+  <div class="ui-Dialog__footer" data-dialog-footer="">
+    <div class="ui-Dialog__buttons">
+      <button class="Button__button Button__secondary" type="button">Cancel</button>
+      <button class="Button__button Button__primary" data-dialog-default="" type="button">Create Stash</button>
+    </div>
+  </div>
+</div>

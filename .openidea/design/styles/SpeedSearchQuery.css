@@ -1,0 +1,28 @@
+/* src/ui/SpeedSearchQuery.module.css */
+.SpeedSearchQuery__query {
+  color: var(--fg-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+.SpeedSearchQuery__noMatch {
+  color: var(--danger);
+}
+.SpeedSearchQuery__caret {
+  flex-shrink: 0;
+  width: 1px;
+  height: 16px;
+  margin: 0 auto 0 -2px;
+  background: var(--fg-strong);
+  animation: SpeedSearchQuery__caret-blink 1s steps(1) infinite;
+}
+@keyframes SpeedSearchQuery__caret-blink {
+  50% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .SpeedSearchQuery__caret {
+    animation: none;
+  }
+}

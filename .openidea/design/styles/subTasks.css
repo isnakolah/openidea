@@ -1,0 +1,104 @@
+/* src/features/factory/task/parts/subTasks.module.css */
+.subTasks__parts {
+  container-type: inline-size;
+  margin-top: 10px;
+}
+.subTasks__parts > header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+}
+.subTasks__parts h2 {
+  margin: 0;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.subTasks__parts small {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.subTasks__list {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border-content);
+  border-radius: var(--radius-popup);
+  list-style: none;
+}
+.subTasks__list > li + li {
+  border-top: 1px solid var(--border-content);
+}
+.subTasks__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 32px;
+  padding: 0 10px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: start;
+}
+.subTasks__row:hover, .subTasks__row[data-shown~="hover"] {
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+}
+.subTasks__row:focus-visible, .subTasks__row[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.subTasks__name {
+  flex: none;
+  color: var(--link);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.subTasks__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.subTasks__aside .subTasks__title {
+  color: var(--fg-muted);
+}
+.subTasks__stands {
+  --icon-color: currentColor;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.subTasks__warn {
+  color: var(--warning);
+}
+.subTasks__bad {
+  color: var(--danger);
+}
+.subTasks__where {
+  display: flex;
+  flex: none;
+  width: 122px;
+  min-width: 0;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+@container (max-width: 480px) {
+  .subTasks__where {
+    width: 76px;
+  }
+}
+@container (max-width: 380px) {
+  .subTasks__where {
+    display: none;
+  }
+}

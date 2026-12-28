@@ -1,0 +1,2091 @@
+/* src/features/database/Database.module.css */
+:root[data-form-factor="phone"] .Toolbar__toolWindowActions, :root[data-form-factor="phone"] .Toolbar__toolWindowRail {
+  --size-icon-button-small: var(--h-list-row);
+  --toolbar-icon-button-size: var(--size-icon-button-small);
+}
+:root[data-form-factor="phone"] .Toolbar__toolWindowRail {
+  --w-toolwindow-toolbar: var(--h-header);
+}
+.Toolbar__toolWindowRail {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: var(--w-toolwindow-toolbar);
+  min-height: 0;
+  gap: var(--space-0-5);
+  padding: var(--space-1) 0;
+  border-inline-end: 1px solid var(--border);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.Toolbar__toolWindowRail::-webkit-scrollbar {
+  display: none;
+}
+.Toolbar__toolWindowRail[aria-orientation="vertical"] {
+  --toolbar-icon-button-size: var(--size-icon-button-small);
+}
+.Database__grid {
+  position: relative;
+  height: 100%;
+  overflow: auto;
+  outline: none;
+  font-family: var(--font-mono);
+  font-size: var(--openidea-editor-font-size, var(--fs-small));
+  background: var(--bg-editor);
+  color: var(--fg-editor);
+}
+.Database__gridInner {
+  position: relative;
+  min-width: 100%;
+}
+.Database__gridRow {
+  display: grid;
+  height: 24px;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+}
+.Database__gridHeader {
+  position: sticky;
+  z-index: 1;
+  background: var(--bg-island);
+  border-bottom: 1px solid var(--border);
+}
+.Database__headerCell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 6px;
+  border-right: 1px solid var(--border);
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--fg-strong);
+}
+.Database__headerCell[data-movable] {
+  user-select: none;
+  cursor: grab;
+}
+.Database__headerDrag[data-movable] {
+  opacity: 0.45;
+  cursor: grabbing;
+}
+.Database__headerDrop[data-movable], .Database__headerDrop[data-movable] * {
+  cursor: grabbing;
+}
+.Database__headerDrop::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 2px;
+  background: var(--accent);
+}
+.Database__sortable:hover, .Database__sortable[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.Database__headerName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.Database__headerIcon {
+  flex: none;
+  color: var(--fg-secondary);
+}
+.Database__headerSort {
+  flex: none;
+  margin-left: auto;
+  color: var(--fg-muted);
+}
+.Database__cellNumber {
+  justify-content: flex-end;
+}
+.Database__resizer {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  width: 6px;
+  height: 100%;
+  cursor: col-resize;
+}
+.Database__rowNumber {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 var(--space-1);
+  color: var(--fg-line-number);
+  background: var(--bg-editor-gutter);
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  user-select: none;
+}
+.Database__rowNumberSelected {
+  color: var(--fg-line-number-current);
+}
+.Database__cell {
+  display: flex;
+  align-items: center;
+  padding: 0 6px;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  overflow: hidden;
+  white-space: pre;
+  text-overflow: ellipsis;
+  user-select: none;
+}
+.Database__cellHeatLow {
+  background-color: color-mix(in srgb, var(--db-heatmap-low) calc(var(--heat) * 100%), transparent);
+}
+.Database__cellHeatHigh {
+  background-color: color-mix(in srgb, var(--db-heatmap-high) calc(var(--heat) * 100%), transparent);
+}
+.Database__cellModified {
+  background-color: var(--diff-modified);
+}
+:where(.Database__rowInserted) .Database__cell {
+  background-color: var(--diff-inserted);
+}
+:where(.Database__rowDeleted) .Database__cell {
+  background-color: var(--diff-deleted);
+}
+.Database__cellSelected {
+  background: var(--bg-editor-selection);
+}
+.Database__rowStripe {
+  background: var(--bg-current-line);
+}
+.Database__gridStriped .Database__cell, .Database__gridStriped .Database__gridRow:not(.Database__gridHeader) .Database__rowNumber {
+  border-bottom-color: transparent;
+}
+.Database__rowCurrent, .Database__rowCurrent .Database__rowNumber {
+  background-color: var(--bg-current-line);
+}
+.Database__gridStriped .Database__rowCurrent, .Database__gridStriped .Database__rowCurrent .Database__rowNumber {
+  background-color: var(--bg-grid-row-hover);
+}
+.Database__gridRow.Database__rowInserted .Database__rowNumber {
+  background-color: var(--diff-inserted);
+}
+.Database__gridRow.Database__rowDeleted .Database__rowNumber {
+  background-color: var(--diff-deleted);
+}
+.Database__rowDeleted .Database__cell {
+  text-decoration: line-through;
+}
+.Database__null {
+  color: var(--fg-muted);
+  font-style: italic;
+}
+.Database__cellModified .Database__null, .Database__rowInserted .Database__null, .Database__rowDeleted .Database__null, .Database__rowInserted .Database__rowNumber, .Database__rowDeleted .Database__rowNumber {
+  color: inherit;
+}
+.Database__cellCutMark {
+  flex: none;
+  margin-right: var(--space-1-5);
+  padding: 0 var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  color: var(--fg-muted);
+  font-size: 0.85em;
+}
+.Database__cutNotice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5);
+  color: var(--fg-muted);
+}
+.Database__lineBreak {
+  color: var(--fg-muted);
+}
+.Database__cellEditor {
+  min-width: 0;
+  height: 100%;
+  padding: 0 5px;
+  border: 1px solid var(--focus-ring);
+  background: var(--bg-input);
+  color: var(--fg);
+  font: inherit;
+  outline: none;
+}
+.Database__cellCheckbox {
+  flex-shrink: 0;
+  margin: 0 6px 0 0;
+}
+.Database__view {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.Database__resultTabs {
+  padding-inline: var(--space-2);
+}
+.Database__outputStrip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding-inline-start: var(--space-2);
+  min-width: 0;
+}
+.Database__outputStrip .Database__resultTabs {
+  flex: 1;
+  min-width: 0;
+}
+.Database__outputClient {
+  max-width: 40%;
+  flex: none;
+}
+:root[data-form-factor="phone"] .Database__outputStrip {
+  flex-wrap: wrap;
+  padding-inline: var(--space-2);
+}
+:root[data-form-factor="phone"] .Database__outputClient {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+}
+:root[data-form-factor="phone"] .Database__outputStrip .Database__resultTabs {
+  flex: 0 0 100%;
+  padding-inline: 0;
+}
+.Database__toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-0-5);
+  min-height: 32px;
+  padding: var(--space-0-5) var(--space-2);
+  flex: none;
+  border-bottom: 1px solid var(--border);
+}
+.Database__sourceTinted {
+  background: color-mix(in srgb, var(--db-source-tint) var(--tint-strength, 22%), transparent);
+}
+.Database__spacer {
+  flex: 1;
+}
+.Database__fill {
+  flex: 1;
+  min-height: 0;
+}
+.Database__executing {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-1) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.Database__executingText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Database__executingTime {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.Database__treeDetail {
+  color: var(--fg-muted);
+  margin-left: 6px;
+  min-width: 0;
+  flex-shrink: 100;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Database__treeCount {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.Database__treeType {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  letter-spacing: 0.02em;
+}
+.Database__keyLabel {
+  color: var(--fg-secondary);
+  white-space: nowrap;
+}
+.Database__treeError {
+  color: var(--danger);
+}
+.Database__nodeIcon {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+.Database__connectedDot {
+  position: absolute;
+  right: -2px;
+  bottom: -1px;
+  width: 4px;
+  height: 4px;
+  box-sizing: content-box;
+  border-radius: 50%;
+  background: var(--db-connected);
+  border: 0.5px solid var(--db-connected-ring);
+}
+.Database__treeBadge {
+  padding: 0 4px;
+  line-height: 14px;
+  font-size: var(--fs-small);
+  color: var(--fg-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+}
+.Database__introspectionTrigger {
+  display: inline-flex;
+  flex: none;
+}
+.Database__introspectionCount {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--space-1);
+  background: transparent;
+  color: var(--fg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  font: inherit;
+  font-size: var(--fs-small);
+  line-height: 16px;
+}
+.Database__introspectionCount:hover, .Database__introspectionCount[data-shown~="hover"], .Database__introspectionCount:focus-visible, .Database__introspectionCount[data-shown~="focus-visible"], .Database__introspectionCount[aria-expanded="true"] {
+  color: var(--fg-strong);
+  border-color: var(--accent);
+}
+.Database__introspectionPopup {
+  display: flex;
+  flex-direction: column;
+  width: min(276px, calc(100vw - 24px));
+  padding: var(--space-2);
+  gap: var(--space-2);
+}
+.Database__introspectionModes, .Database__introspectionNames {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+}
+.Database__introspectionNames {
+  max-height: min(220px, 40vh);
+  overflow: auto;
+  padding: var(--space-1);
+  border-block: 1px solid var(--border);
+}
+.Database__introspectionActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+.Database__textTool {
+  flex: none;
+  height: 20px;
+  padding: 0 3px;
+  border-radius: var(--radius-small);
+  font-size: var(--fs-small);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--fg-strong);
+}
+.Database__textTool:not(:disabled):hover, .Database__textTool:not(:disabled)[data-shown~="hover"] {
+  background: var(--bg-toolbar-hover);
+}
+.Database__textTool:focus-visible, .Database__textTool[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.Database__textTool:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.Database__dbView {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.Database__dbToolbar {
+  min-height: 32px;
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-0-5);
+  padding: var(--space-0-5) var(--space-2);
+}
+:root[data-form-factor="phone"] .Database__dbToolbar .Database__textTool {
+  min-width: var(--size-icon-button-small);
+  height: var(--size-icon-button-small);
+}
+.Database__dbToolbarSep {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--border);
+}
+.Database__treeHost {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  --row-tint-strength: var(--tint-strength);
+}
+.Database__treeHost > * {
+  flex: 1;
+  min-height: 0;
+}
+.Database__treeHost[data-empty] > :first-child {
+  flex: 0 0 32px;
+}
+.Database__nodeRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+.Database__nodeLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Database__sourceFolderDrop {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.Database__error {
+  margin: 0;
+  padding: 8px;
+  color: var(--danger);
+  font-family: var(--font-mono);
+  font-size: var(--fs-code);
+  white-space: pre-wrap;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.Database__consoleBar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-0-5);
+  min-height: 32px;
+  padding: var(--space-0-5) var(--space-2);
+  background: var(--bg-editor);
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+  color: var(--fg-secondary);
+}
+.Database__consoleSchema {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding-inline: var(--space-2);
+}
+.cm-openidea-db-warning {
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: var(--wave-warning);
+  text-underline-offset: 3px;
+}
+.cm-openidea-db-run-warning svg {
+  color: var(--warning);
+}
+.cm-openidea-db-error {
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: var(--danger);
+  text-underline-offset: 3px;
+}
+.Database__filterBar {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  flex: none;
+  border-bottom: 1px solid var(--border);
+}
+.Database__filterField {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: 0 var(--space-2);
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.Database__filterField + .Database__filterField {
+  border-left: 1px solid var(--border);
+}
+.Database__filterField:focus-within, .Database__filterField[data-shown~="focus-within"] {
+  box-shadow: inset 0 -1px var(--focus-ring);
+}
+.Database__filterField:has(input[aria-invalid="true"]) {
+  box-shadow: inset 0 -1px var(--danger);
+}
+.Database__notice {
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--fs-small);
+  color: var(--fg-secondary);
+  background: var(--bg-elev);
+  border-bottom: 1px solid var(--border);
+}
+.Database__form {
+  display: grid;
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+  padding: 14px;
+  overflow-wrap: anywhere;
+}
+.Database__form > * {
+  min-width: 0;
+}
+.Database__formLabel {
+  color: var(--fg-secondary);
+  text-align: right;
+}
+.Database__dialogText {
+  padding: 14px;
+  max-width: 420px;
+  line-height: 1.5;
+}
+.Database__formHint {
+  font-size: var(--fs-small);
+  color: var(--fg-muted);
+}
+.Database__jdbcJars {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.Database__jdbcJars ul {
+  width: 100%;
+  max-height: 160px;
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.Database__jdbcJars li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.Database__jdbcJars li span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.Database__jdbcDetails {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.Database__jdbcDetails dt {
+  margin-top: var(--space-2);
+  color: var(--fg-secondary);
+}
+.Database__jdbcDetails dd {
+  margin: var(--space-1) 0;
+  overflow-wrap: anywhere;
+}
+.Database__jdbcDetails ul {
+  margin: 0;
+  padding-left: var(--space-4);
+}
+.Database__tunnelReview {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: var(--space-2);
+}
+.Database__tunnelReview p {
+  margin: 0;
+}
+.Database__tunnelPreview {
+  display: grid;
+  grid-template-columns: fit-content(35%) minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+}
+.Database__tunnelPreview dt {
+  color: var(--fg-secondary);
+}
+.Database__tunnelPreview dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.Database__tunnelPreview ol {
+  margin: 0;
+  padding-inline-start: 2em;
+}
+.Database__tunnelPreview code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-code);
+  white-space: pre-wrap;
+  direction: ltr;
+  unicode-bidi: isolate;
+  user-select: text;
+}
+.Database__tunnelArgumentsLabel {
+  align-self: start;
+  padding-top: var(--space-1);
+}
+.Database__tunnelArguments {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+.Database__tunnelArguments > button {
+  align-self: flex-start;
+}
+.Database__formFull {
+  grid-column: 1 / -1;
+}
+.Database__paramInput {
+  font-family: var(--openidea-editor-font, var(--font-mono));
+  font-weight: var(--fw-code);
+}
+.Database__formRow {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+.Database__formRow[hidden], .Database__formLabel[hidden] {
+  display: none;
+}
+.Database__sourceLayout {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  height: clamp(220px, calc(100dvh - 150px), 560px);
+}
+.Database__sourceLayout .Database__form {
+  grid-template-columns: minmax(112px, 19%) minmax(0, 1fr);
+  align-content: start;
+  padding: var(--space-3) var(--space-4);
+}
+.Database__sourceLayout .Database__form.Database__formFlush {
+  padding: 0;
+}
+.Database__sourceLayout .Database__formLabel {
+  text-align: left;
+}
+.Database__sourceLayout .Database__formRow {
+  flex-wrap: wrap;
+}
+.Database__sourceLayout .Database__formRow > .Database__fill {
+  flex: 1 1 160px;
+}
+.Database__sourcePanel {
+  overflow: auto;
+}
+.Database__formSection {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--fg-strong);
+}
+.Database__formSection::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+.Database__formWide {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.Database__portInput {
+  width: 80px;
+}
+.Database__secondsInput {
+  width: 72px;
+}
+.Database__narrowSelect {
+  min-width: 140px;
+}
+.Database__segmented {
+  display: inline-flex;
+  justify-self: start;
+  border-radius: var(--radius-control, 4px);
+  box-shadow: inset 0 0 0 1px var(--border-button);
+}
+.Database__segmented button {
+  height: var(--h-field, 28px);
+  padding: 0 14px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+}
+.Database__segmented button[aria-pressed="true"] {
+  background: var(--bg-tab-selected);
+  box-shadow: inset 0 0 0 1px var(--border-tab-selected);
+  color: var(--fg-strong);
+}
+.Database__segmented button:focus-visible, .Database__segmented button[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.Database__textArea {
+  width: 100%;
+  min-height: 64px;
+  resize: vertical;
+  padding: 6px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control, 4px);
+  background: var(--bg-input);
+  color: var(--fg-editor, var(--fg-strong));
+  font-family: var(--font-mono);
+  font-size: var(--fs-code);
+  line-height: 1.5;
+}
+.Database__textArea:focus, .Database__textArea[data-shown~="focus"] {
+  outline: none;
+  border-color: var(--accent);
+}
+.Database__linkButton {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+.Database__linkButton:hover, .Database__linkButton[data-shown~="hover"] {
+  text-decoration: underline;
+}
+.Database__colorValue {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+.Database__colorSwatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+.Database__namePicker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+.Database__nameList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-height: 180px;
+  overflow: auto;
+  padding-left: 22px;
+}
+.Database__propertyTable {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.Database__propertyHead, .Database__propertyRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr 24px;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+.Database__propertyHead {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.Database__testResult {
+  font-size: var(--fs-small);
+  max-height: 25vh;
+  padding: var(--space-2) var(--space-4);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  border-top: 1px solid var(--border);
+}
+.Database__testResult:empty {
+  padding: 0;
+  border: 0;
+}
+.Database__ok {
+  color: var(--success);
+}
+.Database__bad {
+  color: var(--danger);
+}
+.cm-openidea-db-doc {
+  margin: 0;
+  font-family: var(--openidea-editor-font, var(--font-mono));
+  font-weight: var(--fw-code);
+  font-size: var(--fs-code);
+  color: var(--fg-editor, var(--fg-strong));
+  white-space: pre;
+}
+.Database__toolbarSeparator {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--border);
+  flex: none;
+}
+.Database__output {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 8px;
+  font-family: var(--openidea-editor-font, var(--font-mono));
+  font-weight: var(--fw-code);
+  font-size: var(--fs-code);
+  line-height: 1.5;
+  color: var(--fg-editor, var(--fg-strong));
+  background: var(--bg-editor);
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: default;
+}
+.Database__outputLine {
+  white-space: pre-wrap;
+  word-break: break-word;
+  cursor: text;
+}
+.Database__outputTime {
+  color: var(--link);
+}
+.Database__outputPrompt {
+  color: var(--fg-secondary);
+}
+.Database__outputStatement {
+  color: var(--fg-editor, var(--fg-strong));
+}
+.Database__outputError, .Database__outputError .Database__outputTime {
+  color: var(--danger);
+}
+.Database__gridHost {
+  position: relative;
+}
+.Database__resultSource {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  padding-right: 4px;
+}
+.cm-openidea-db-executing {
+  background: var(--accent-soft);
+}
+.cm-openidea-db-preview {
+  box-sizing: border-box;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+}
+.cm-openidea-db-elapsed {
+  font-variant-numeric: tabular-nums;
+}
+.cm-openidea-db-timing {
+  margin-left: 1.5em;
+  color: var(--fg-muted);
+  font-family: var(--font-ui);
+  font-size: var(--fs-small);
+  user-select: none;
+}
+.cm-openidea-db-gutter {
+  width: calc(var(--openidea-gutter-icon-size, 14px) + 2px);
+}
+.cm-openidea-db-gutter .cm-gutterElement {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cm-openidea-db-run-ok svg {
+  color: var(--success);
+}
+.cm-openidea-db-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+  padding: 0 6px 0 10px;
+  background: color-mix(in srgb, var(--danger) 10%, var(--bg-editor));
+  border-top: 1px solid var(--border);
+  color: var(--fg-editor);
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+}
+.cm-openidea-db-banner-warning {
+  background: color-mix(in srgb, var(--warning) 12%, var(--bg-editor));
+}
+.cm-openidea-db-banner-action {
+  height: 22px;
+  padding: 0 6px;
+  border: none;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+.cm-openidea-db-banner-action:hover, .cm-openidea-db-banner-action[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.cm-openidea-db-banner-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cm-openidea-db-banner-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--fg-secondary);
+}
+.cm-openidea-db-params {
+  padding: 4px 8px;
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+  color: var(--fg-secondary);
+}
+.cm-openidea-db-param-current {
+  font-weight: 700;
+  color: var(--fg-strong);
+}
+.cm-openidea-db-insert-peer {
+  background-color: var(--bg-identifier-under-caret, color-mix(in srgb, var(--accent) 18%, transparent));
+}
+.cm-openidea-db-insert-target {
+  background-color: var(--bg-identifier-under-caret-write, var(--bg-identifier-under-caret));
+}
+.Database__dialogTabs {
+  padding: 0 10px;
+  border-bottom: 1px solid var(--border);
+}
+.Database__dialogBody {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  min-width: 440px;
+}
+.Database__dialogLead {
+  line-height: 1.5;
+  max-height: 120px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+.Database__sqlFailure {
+  flex: none;
+  user-select: text;
+  font-size: var(--fs-small);
+  color: var(--danger);
+  line-height: 1.4;
+  max-height: 120px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+.Database__formLabelLeft {
+  color: var(--fg-secondary);
+}
+.Database__previewBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.Database__previewTitle {
+  font-size: var(--fs-small);
+  color: var(--fg-secondary);
+}
+.Database__sqlPreview .tok-typeName, .Database__codeText .tok-typeName {
+  color: var(--syn-keyword);
+}
+.Database__sqlPreview {
+  margin: 0;
+  padding: 8px 10px;
+  min-height: 48px;
+  max-height: 220px;
+  overflow: auto;
+  font-family: var(--openidea-editor-font, var(--font-mono));
+  font-weight: var(--fw-code);
+  font-size: var(--fs-small);
+  line-height: 1.5;
+  white-space: pre;
+  color: var(--fg-editor);
+  background: var(--bg-editor);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  -webkit-user-select: text;
+  user-select: text;
+}
+.Database__modifyBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  height: 100%;
+  min-height: 0;
+  padding: var(--space-4);
+}
+.Database__modifyMain {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(108px, 34%) minmax(0, 1fr);
+  min-height: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  overflow: hidden;
+}
+.Database__modifyPreview {
+  flex: 0 0 38%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+}
+.Database__modifyPreview > .Database__previewBlock {
+  flex: 1 0 56px;
+}
+.Database__modifyPreview > .Database__sqlFailure {
+  flex: 0 1 auto;
+}
+.Database__modifyBody .Database__sqlPreview {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+.Database__modifyColumns {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--border);
+}
+.Database__modifyToolbar {
+  display: flex;
+  gap: var(--space-0-5);
+  padding: 2px 4px;
+  border-bottom: 1px solid var(--border);
+}
+.Database__modifyFilter {
+  flex: 1;
+  min-width: 0;
+}
+.Database__modifyGroup {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 22px;
+  padding: 0 6px;
+  color: var(--fg-muted);
+  cursor: default;
+  white-space: nowrap;
+}
+.Database__modifyGroup:hover, .Database__modifyGroup[data-shown~="hover"] {
+  color: var(--fg);
+}
+.Database__modifyList {
+  flex: 1;
+  overflow: auto;
+  padding: 2px 0;
+}
+.Database__modifyItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 24px;
+  padding: 0 8px;
+  cursor: default;
+  white-space: nowrap;
+}
+.Database__modifyItem .Database__nodeLabel {
+  flex: none;
+  max-width: calc(100% - 16px - var(--space-1-5));
+}
+.Database__modifyItem .Database__treeType {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.Database__modifyItem:hover, .Database__modifyItem[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.Database__modifyItem[aria-selected="true"] {
+  background: var(--bg-selected);
+}
+.Database__modifyItem[data-dropped] .Database__nodeLabel {
+  text-decoration: line-through;
+  color: var(--fg-muted);
+}
+.Database__modifyProps {
+  display: grid;
+  grid-template-columns: minmax(0, 30%) minmax(0, 1fr);
+  grid-auto-rows: max-content;
+  align-content: start;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: 12px;
+  overflow: auto;
+}
+.Database__modifyProps .Database__formLabel {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.Database__propertiesPanel {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 22%) minmax(0, 1fr);
+  align-content: start;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-height: 0;
+  padding: 12px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+}
+.Database__propertiesPanel .Database__formLabel {
+  text-align: left;
+}
+.Database__grantsPanel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+}
+.Database__grantsScroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+}
+.Database__grantsTable {
+  border-collapse: collapse;
+  min-width: 100%;
+  white-space: nowrap;
+}
+.Database__grantsTable th {
+  position: sticky;
+  top: 0;
+  padding: 4px 8px;
+  text-align: left;
+  font-weight: 500;
+  color: var(--fg-muted);
+  background: var(--bg-dialog);
+  border-bottom: 1px solid var(--border);
+}
+.Database__grantsTable td {
+  height: 24px;
+  padding: 0 8px;
+}
+.Database__grantsTable tbody tr:hover, .Database__grantsTable tbody tr[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.Database__grantsTable .Database__grantsFlag {
+  text-align: center;
+}
+.Database__grantsNone {
+  color: var(--fg-muted);
+}
+.Database__grantsMark {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+}
+.Database__grantsOption {
+  font-weight: 600;
+  color: var(--accent);
+}
+.Database__quickDoc {
+  width: 460px;
+  max-width: calc(100vw - 32px);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.Database__quickDocRows {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+.Database__quickDocRows > div {
+  display: flex;
+  gap: var(--space-1-5);
+}
+.Database__quickDocRows dt {
+  font-weight: 600;
+  color: var(--fg-strong);
+}
+.Database__quickDocRows dd {
+  margin: 0;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.Database__quickDocLinks {
+  display: flex;
+  justify-content: flex-start;
+}
+.Database__dataView {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+}
+.Database__headerFilter {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--fg-muted);
+}
+.Database__headerFilter:hover, .Database__headerFilter[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.Database__headerFilterOn {
+  color: var(--accent);
+}
+.Database__filterPill {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  background: var(--bg-popup);
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  box-shadow: var(--shadow-popup);
+}
+.Database__filterPillClear {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+.Database__columnsPopup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  width: 320px;
+  padding: 8px;
+}
+.Database__columnsList {
+  height: min(320px, 50vh);
+}
+.Database__columnsRow {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  white-space: nowrap;
+}
+.Database__filterPopup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  width: 280px;
+  padding: 8px;
+}
+.Database__filterValues {
+  max-height: 260px;
+  overflow: auto;
+}
+.Database__filterValue {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-height: var(--h-row);
+}
+.Database__filterValue > :first-child {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Database__filterCount {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.Database__filterEmpty {
+  padding: 12px;
+  color: var(--fg-muted);
+  text-align: center;
+}
+.Database__filterButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+}
+.Database__sidePanel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.Database__sidePanelHead {
+  display: flex;
+  align-items: center;
+  padding-right: 4px;
+  border-bottom: 1px solid var(--border);
+}
+.Database__sidePanelBody {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.Database__recordFields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 8px;
+}
+.Database__recordField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.Database__recordLabel {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--fg-secondary);
+}
+.Database__valueView {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  height: 100%;
+  padding: 8px;
+  box-sizing: border-box;
+}
+.Database__recordText:focus, .Database__recordText[data-shown~="focus"] {
+  outline: none;
+  border-color: var(--focus-ring);
+}
+.Database__valueEditor {
+  flex: 1;
+  min-height: 120px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg-input);
+  color: var(--fg-strong);
+  overflow: hidden;
+}
+.Database__valueEditorView {
+  flex: 1;
+  min-height: 0;
+}
+.Database__valueEditorView > .cm-editor {
+  height: 100%;
+  font-size: var(--fs-code);
+}
+.Database__valueError {
+  color: var(--danger);
+  font-size: var(--fs-code);
+  overflow-wrap: anywhere;
+}
+.Database__valueWindowBody {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  gap: var(--space-1-5);
+  overflow: hidden;
+}
+.Database__valueWindowBody .Database__valueEditor {
+  min-height: 160px;
+}
+.Database__recordText {
+  resize: vertical;
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg-input);
+  color: var(--fg-strong);
+  font-family: var(--openidea-editor-font, var(--font-mono));
+  font-size: var(--fs-code);
+  -webkit-user-select: text;
+  user-select: text;
+}
+.Database__aggregates {
+  width: 100%;
+  border-collapse: collapse;
+}
+.Database__aggregates th, .Database__aggregates td {
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  font-weight: normal;
+}
+.Database__aggregates th {
+  color: var(--fg-secondary);
+  width: 40%;
+}
+.Database__aggregates td {
+  font-family: var(--openidea-editor-font, var(--font-mono));
+  word-break: break-all;
+}
+.Database__chartBar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: var(--h-header);
+  padding: 0 8px;
+  flex: none;
+  border-bottom: 1px solid var(--border);
+}
+.Database__chartHost {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.Database__chartSettings {
+  position: absolute;
+  top: 4px;
+  right: 8px;
+}
+.Database__chartGrid {
+  stroke: var(--border);
+}
+.Database__chartAxis {
+  stroke: var(--fg-muted);
+}
+.Database__chartTick {
+  fill: var(--fg-muted);
+  font-size: 10px;
+}
+.Database__chartAxisName {
+  fill: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.Database__chartBarMark {
+  fill: var(--chart-series);
+  fill-opacity: 0.9;
+}
+.Database__chartBarMark:hover, .Database__chartBarMark[data-shown~="hover"] {
+  fill-opacity: 1;
+}
+.Database__chartLine {
+  fill: none;
+  stroke: var(--chart-series);
+  stroke-width: 2;
+}
+.Database__chartDot {
+  fill: var(--chart-series);
+}
+.Database__planView {
+  display: flex;
+  min-height: 0;
+}
+.Database__planTree {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.Database__planHeader, .Database__planRow {
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) 1fr;
+  gap: var(--space-3);
+  width: 100%;
+}
+.Database__planHeader {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+  color: var(--fg-secondary);
+}
+.Database__planOperation {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.Database__planParams {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg-secondary);
+}
+.Database__planProperties {
+  flex: none;
+  width: 320px;
+  align-self: flex-start;
+  border-collapse: collapse;
+  border-left: 1px solid var(--border);
+}
+.Database__planProperties th, .Database__planProperties td {
+  padding: 4px 8px;
+  text-align: left;
+  font-weight: normal;
+  border-bottom: 1px solid var(--border);
+  word-break: break-word;
+}
+.Database__planProperties th {
+  color: var(--fg-secondary);
+}
+.Database__exportDialog {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: var(--space-4);
+  height: min(440px, 65vh);
+  min-height: 340px;
+  padding: var(--space-4);
+}
+.Database__exportOptions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.Database__exportOptions .Database__formRow > input {
+  flex: 1;
+}
+.Database__exportOptions .Database__formLabel, .Database__exportPreview .Database__formLabel {
+  text-align: left;
+}
+.Database__exportPreview {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+@media (max-width: 620px) {
+  .Database__exportDialog {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+  .Database__exportPreviewText {
+    height: 200px;
+    flex: none;
+  }
+}
+.Database__exportPreviewText, .Database__historyPreview {
+  flex: 1;
+  min-height: 0;
+}
+.Database__codePreview {
+  display: flex;
+  align-items: flex-start;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg-editor);
+  font-family: var(--openidea-editor-font, var(--font-mono));
+  font-size: var(--fs-code);
+  line-height: 1.6;
+}
+.Database__codeGutter {
+  position: sticky;
+  left: 0;
+  flex: none;
+  min-width: 36px;
+  min-height: 100%;
+  padding: 8px 10px 8px 8px;
+  border-right: 1px solid var(--border);
+  background: var(--bg-editor);
+  color: var(--fg-line-number);
+  text-align: right;
+  user-select: none;
+}
+.Database__codeText {
+  flex: 1;
+  margin: 0;
+  padding: 8px 10px;
+  color: var(--fg-editor, var(--fg-strong));
+  font: inherit;
+  white-space: pre;
+  user-select: text;
+}
+.Database__historyDialog {
+  display: flex;
+  gap: var(--space-3);
+  height: 440px;
+  padding: 14px;
+}
+.Database__historyList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  width: 300px;
+  flex: none;
+  min-height: 0;
+}
+.Database__historyItem {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+  width: 100%;
+  min-width: 0;
+}
+.Database__historyText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--openidea-editor-font, var(--font-mono));
+}
+.Database__importPreview {
+  max-height: 200px;
+  margin: 0 14px 14px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+.Database__importPreview table {
+  border-collapse: collapse;
+  font-family: var(--openidea-editor-font, var(--font-mono));
+  font-size: var(--fs-code);
+}
+.Database__importPreview td {
+  padding: 2px 8px;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.Database__importHeader td {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.Database__sqlCompletion {
+  width: 300px;
+  max-height: 240px;
+  padding: 4px;
+}
+.Database__sqlCompletionOption {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  width: 100%;
+  padding: 4px 8px;
+  text-align: left;
+}
+.Database__sqlCompletionOption[aria-selected="true"], .Database__sqlCompletionOption:hover, .Database__sqlCompletionOption[data-shown~="hover"] {
+  background: var(--bg-toolbar-selected);
+}
+.Database__sqlCompletionOption span {
+  flex: 1;
+}
+.Database__sqlCompletionOption small {
+  color: var(--fg-muted);
+}
+.Database__sqlInputWrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+.Database__sqlInputWrap > input {
+  width: 100%;
+  position: relative;
+}
+.Database__sqlInputText {
+  color: transparent !important;
+  caret-color: var(--fg-strong);
+}
+.Database__sqlInputText::selection {
+  background: var(--bg-editor-selection);
+  color: var(--fg-strong);
+}
+.Database__sqlHighlight {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  white-space: pre;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: var(--fs-ui);
+  color: var(--fg-strong);
+}
+.Database__sqlHighlight::after {
+  content: "";
+  flex: none;
+  width: 2px;
+}
+.Database__largeCellEditor {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: min(60vh, 480px);
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg-input);
+  color: var(--fg-strong);
+  font-family: var(--openidea-editor-font, var(--font-mono));
+  font-size: var(--fs-code);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  resize: vertical;
+}
+.Database__largeCellEditor:focus, .Database__largeCellEditor[data-shown~="focus"] {
+  outline: none;
+  border-color: var(--focus-ring);
+}
+.Database__dataMain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.Database__gridSearch {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding: 4px 8px;
+  background: var(--bg-elev);
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-ui);
+}
+.Database__gridSearchField {
+  flex: 0 1 320px;
+  min-width: min(100%, 160px);
+}
+.Database__gridSearchCount {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  color: var(--fg-subtle);
+  padding: 0 6px;
+  white-space: nowrap;
+  min-width: 56px;
+}
+.Database__gridSearchNone {
+  color: var(--danger);
+}
+.Database__cellMatch {
+  background: var(--bg-text-search-result);
+}
+.Database__cellMatchCurrent {
+  background: var(--bg-text-search-result-current);
+}
+.Database__pagerDock {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  padding: var(--space-1) var(--space-2) var(--space-2);
+  background: var(--bg-editor);
+}
+.Database__resultPager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  max-width: 100%;
+  gap: var(--space-0-5);
+  padding: 2px 4px;
+  border: 1px solid var(--border-popup, var(--border));
+  border-radius: var(--radius-popup);
+  background: var(--bg-popup, var(--bg-elev));
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  box-shadow: var(--shadow-popup, none);
+  white-space: nowrap;
+}
+.Database__resultPagerRange {
+  padding: 0 6px;
+}
+.Database__resultPagerCount {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+.Database__resultPagerCount:disabled {
+  color: inherit;
+  cursor: default;
+}
+.cm-openidea-db-inline {
+  padding: var(--space-1) 0 var(--space-2);
+  cursor: default;
+}
+.Database__inlineResult {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+  background: var(--bg-editor);
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+  line-height: normal;
+  white-space: normal;
+}
+.Database__inlineResult > :first-child {
+  flex: 1;
+  min-height: 0;
+}
+.Database__inlineResize {
+  position: absolute;
+  inset: auto 0 0;
+  height: 5px;
+  cursor: row-resize;
+}
+.Database__dumpChecks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1-5) var(--space-4);
+}
+.Database__dumpPreview {
+  grid-column: 1 / -1;
+  flex: none;
+  height: 96px;
+  overflow: auto;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg-editor);
+  font-family: var(--openidea-editor-font, var(--font-mono));
+  font-size: var(--fs-code);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.Database__dumpRun {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 14px;
+}
+.Database__dumpLog {
+  height: 320px;
+  overflow: auto;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg-editor);
+  font-family: var(--openidea-editor-font, var(--font-mono));
+  font-size: var(--fs-code);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.Database__dumpPath {
+  flex: 1;
+  min-width: 0;
+}
+.Database__dumpStatus {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+.Database__dumpRoute {
+  color: var(--fg-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Database__dumpError {
+  color: var(--danger);
+}
+.Database__jdbcJarPath {
+  overflow-wrap: anywhere;
+}
+.Database__csvEditor {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.Database__csvSource {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.Database__csvHidden {
+  display: none;
+}
+.Database__csvData {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.Database__csvStatus {
+  flex: 1;
+  padding: var(--space-3);
+  color: var(--fg-muted);
+}
+.Database__csvSummary {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.Database__csvTabs {
+  flex: none;
+  border-top: 1px solid var(--border);
+}
+.Database__csvPreviewBanner {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-height: 36px;
+  padding: var(--space-1) var(--space-3);
+  background: var(--bg-editor-banner, color-mix(in srgb, var(--accent) 7%, var(--bg-editor, var(--bg-elev))));
+  border-bottom: 1px solid var(--border-editor-tabs, var(--border));
+  font-size: var(--fs-small);
+  color: var(--fg);
+}
+:root[data-compact] .Database__csvPreviewBanner {
+  min-height: 30px;
+  padding-block: var(--space-0-5);
+}
+.Database__csvPreviewNotice {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.Database__csvPreviewIcon {
+  flex: none;
+  color: var(--fg-secondary);
+}
+.Database__csvPreviewActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+.Database__csvPreviewLink {
+  height: 24px;
+  padding: 0 var(--space-2);
+  border: none;
+  border-radius: var(--radius-toolbar-button);
+  background: transparent;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+.Database__csvPreviewLink:not(:disabled):hover, .Database__csvPreviewLink:not(:disabled)[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.Database__csvPreviewLink:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.Database__csvPreviewLink:focus-visible, .Database__csvPreviewLink[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.Database__csvPreviewError {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1-5) var(--space-3);
+  background: var(--bg-feedback-error, var(--bg-hover));
+  border-bottom: 1px solid var(--border-feedback-error, var(--border));
+  font-size: var(--fs-small);
+  color: var(--danger);
+}
+.Database__modifyProps .Database__modifyHeading {
+  grid-column: 1 / -1;
+}
+.Database__modifyKeyColumns {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-height: 160px;
+  overflow: auto;
+}
+.Database__historyRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.Database__historyRow > [role="option"] {
+  flex: 1;
+  min-width: 0;
+}
+.Database__historyRow > [role="option"] span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Database__historyEmpty {
+  padding: 4px 8px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.Database__historyClear {
+  width: 100%;
+  margin-top: 4px;
+  padding: 4px 8px;
+  text-align: left;
+  color: var(--fg-secondary);
+  border-top: 1px solid var(--border);
+}
+.Database__historyClear:hover, .Database__historyClear[data-shown~="hover"] {
+  background: var(--bg-toolbar-selected);
+}
+.Database__dragGhost {
+  padding: 2px 10px;
+  border-radius: var(--radius-selection);
+  font-size: var(--fs-ui);
+  white-space: nowrap;
+}
+.Database__dropCursor {
+  position: fixed;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  pointer-events: none;
+  z-index: var(--z-tooltip);
+}

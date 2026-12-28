@@ -1,0 +1,73 @@
+{
+  "title": "Popups of the window",
+  "group": "popups",
+  "place": 30,
+  "frames": [
+    {
+      "id": "project-tree-menu",
+      "title": "Context menu of the project tree",
+      "x": 0,
+      "y": 0,
+      "width": 294,
+      "height": 778,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "vcs-operations",
+      "title": "VCS Operations",
+      "x": 374,
+      "y": 0,
+      "width": 282,
+      "height": 486,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "branches",
+      "title": "Git Branches",
+      "x": 736,
+      "y": 0,
+      "width": 380,
+      "height": 357,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "background-tasks",
+      "title": "Background tasks",
+      "x": 1196,
+      "y": 0,
+      "width": 440,
+      "height": 186,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "new-scratch-file",
+      "title": "New Scratch File",
+      "x": 1716,
+      "y": 0,
+      "width": 320,
+      "height": 173,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "run-configurations",
+      "title": "Run/Debug Configurations",
+      "x": 2116,
+      "y": 0,
+      "width": 400,
+      "height": 209,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

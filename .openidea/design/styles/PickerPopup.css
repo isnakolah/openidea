@@ -1,0 +1,10 @@
+/* src/ui/PickerPopup.module.css */
+.PickerPopup__sheet > [data-dialog-body] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  --size-icon-button-small: var(--h-list-row);
+}
+.PickerPopup__sheet input {
+  font-size: 16px;
+}

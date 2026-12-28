@@ -1,0 +1,17 @@
+/* src/features/agents/ConfigPickers.module.css */
+.ConfigPickers__bypass, .ConfigPickers__bypass:hover, .ConfigPickers__bypass[data-shown~="hover"], .ConfigPickers__bypass[aria-expanded="true"] {
+  background: var(--bg-feedback-warning);
+  color: var(--warning);
+  box-shadow: inset 0 0 0 1px var(--border-feedback-warning);
+  --icon-color: currentColor;
+}
+.ConfigPickers__bypass:hover, .ConfigPickers__bypass[data-shown~="hover"], .ConfigPickers__bypass[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--bg-feedback-warning) 85%, var(--warning));
+}
+.ConfigPickers__bypassFill, .ConfigPickers__bypassFill:hover, .ConfigPickers__bypassFill[data-shown~="hover"], .ConfigPickers__bypassFill[aria-expanded="true"] {
+  background: var(--bg-feedback-warning);
+  color: var(--warning);
+}
+.ConfigPickers__bypassFill:hover, .ConfigPickers__bypassFill[data-shown~="hover"], .ConfigPickers__bypassFill[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--bg-feedback-warning) 85%, var(--warning));
+}

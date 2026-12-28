@@ -1,0 +1,29 @@
+{
+  "title": "Checks",
+  "group": "factory",
+  "place": 70,
+  "frames": [
+    {
+      "id": "checks",
+      "title": "Checks",
+      "x": 0,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "coverage",
+      "title": "Coverage",
+      "x": 1480,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

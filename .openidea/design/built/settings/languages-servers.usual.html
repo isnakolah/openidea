@@ -1,0 +1,193 @@
+<div class="Splitter__panel SettingsDialog__main" style="max-height: 100%; max-width: 100%; flex-grow: 1; overflow: auto; touch-action: pan-y;overflow:hidden;color:rgb(223, 225, 229);background-color:rgb(25, 26, 28);translate:none;box-sizing:border-box;width:758px;height:622px">
+  <div class="SettingsDialog__pageHeader">
+    <div class="SettingsDialog__crumbs" aria-label="Breadcrumb" title="Languages &amp; Frameworks › Language Servers">
+      <span class="SettingsDialog__parentCrumbs">
+        <span class="SettingsDialog__crumb">
+          <button class="SettingsDialog__crumbLink" type="button"><span class="SettingsDialog__crumbLabel">Languages &amp; Frameworks</span></button>
+          <svg class="icons__icon SettingsDialog__crumbSep" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
+        </span>
+      </span>
+      <span class="SettingsDialog__crumbLabel SettingsDialog__currentCrumb" aria-current="page">Language Servers</span>
+    </div>
+    <div class="SettingsDialog__headerSlot"></div>
+    <div class="SettingsDialog__scope" aria-label="Settings scope" role="radiogroup">
+      <button class="SettingsDialog__scopeButton SettingsDialog__scopeOn" aria-checked="true" role="radio" type="button">Global</button>
+      <button class="SettingsDialog__scopeButton" aria-checked="false" role="radio" type="button">This project</button>
+    </div>
+    <span class="SettingsDialog__history">
+      <button class="Button__iconButton Button__is-small" aria-label="Back" disabled="" title="" type="button">
+        <svg class="icons__icon icons__mono" data-icon="arrow-left" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+      <button class="Button__iconButton Button__is-small" aria-label="Forward" disabled="" title="" type="button">
+        <svg class="icons__icon icons__mono" data-icon="arrow-right" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+    </span>
+  </div>
+  <div class="SettingsDialog__pageBody" style="overflow:hidden">
+    <div class="LanguageServersPage__page">
+      <p class="LanguageServersPage__intro">
+        Language servers, formatters and debug adapters for each language. Missing tools can be installed into the IDE's own tools folder; nothing is downloaded until you click Install.
+      </p>
+      <div class="Splitter__group LanguageServersPage__body" style="height: 100%; width: 100%; overflow: hidden; display: flex; flex-flow: row; touch-action: pan-y;" data-group="true">
+        <div style="min-height: 0px; max-height: 100%; height: auto; min-width: 0px; max-width: 100%; width: auto; border: 0px; padding: 0px; margin: 0px; display: flex; flex: 30.387 1 0px; overflow: visible;" data-panel="true">
+          <div class="Splitter__panel" style="max-height: 100%; max-width: 100%; flex-grow: 1; overflow: auto; touch-action: pan-y;overflow:hidden">
+            <div class="LanguageServersPage__side">
+              <div class="LanguageServersPage__toolbar">
+                <button class="Button__iconButton Button__is-small" aria-label="Add Language Server…" title="" type="button">
+                  <svg class="icons__icon icons__mono" data-icon="plus" aria-hidden="true" height="16" width="16"></svg>
+                </button>
+                <button class="Button__iconButton Button__is-small" aria-label="Remove Language Server" disabled="" title="" type="button">
+                  <svg class="icons__icon icons__mono" data-icon="minus" aria-hidden="true" height="16" width="16"></svg>
+                </button>
+                <span class="LanguageServersPage__toolbarSep" aria-hidden="true"></span>
+                <button class="Button__iconButton Button__is-small" aria-label="Re-check installed tools" title="" type="button">
+                  <svg class="icons__icon icons__mono" data-icon="refresh" aria-hidden="true" height="16" width="16"></svg>
+                </button>
+                <button class="Button__iconButton Button__is-small" aria-label="No updates to download" disabled="" title="" type="button">
+                  <svg class="icons__icon icons__mono" data-icon="download" aria-hidden="true" height="16" width="16"></svg>
+                </button>
+                <button class="Button__iconButton Button__is-small" aria-label="Show Only Languages Missing Tools" aria-pressed="false" title="" type="button">
+                  <svg class="icons__icon icons__mono" data-icon="filter" aria-hidden="true" height="16" width="16"></svg>
+                </button>
+              </div>
+              <div class="Input__searchField Input__framed LanguageServersPage__search">
+                <svg class="icons__icon icons__mono Input__leading" data-icon="search" aria-hidden="true" height="14" width="14"></svg>
+                <input class="Input__searchInput" aria-label="Filter languages" placeholder="Language or tool">
+              </div>
+              <ul class="LanguageServersPage__list" style="overflow:hidden" aria-label="Languages">
+                <li class="LanguageServersPage__row LanguageServersPage__rowSelected">
+                  <button class="LanguageServersPage__rowMain" aria-current="true" data-language="C" type="button">
+                    <svg class="icons__icon icons__mono" data-icon="file-text" aria-hidden="true" height="16" width="16"></svg>
+                    <span class="LanguageServersPage__rowName">C</span>
+                    <span class="LanguageServersPage__rowHint">1 missing</span>
+                  </button>
+                </li>
+                <li class="LanguageServersPage__row">
+                  <button class="LanguageServersPage__rowMain" data-language="C++" type="button">
+                    <svg class="icons__icon icons__mono" data-icon="file-text" aria-hidden="true" height="16" width="16"></svg>
+                    <span class="LanguageServersPage__rowName">C++</span>
+                    <span class="LanguageServersPage__rowHint">1 missing</span>
+                  </button>
+                </li>
+                <li class="LanguageServersPage__row">
+                  <button class="LanguageServersPage__rowMain" data-language="Go" type="button">
+                    <svg class="icons__icon icons__mono" data-icon="file-text" aria-hidden="true" height="16" width="16"></svg>
+                    <span class="LanguageServersPage__rowName">Go</span>
+                    <span class="LanguageServersPage__rowHint">Not set up</span>
+                  </button>
+                </li>
+                <li class="LanguageServersPage__row">
+                  <button class="LanguageServersPage__rowMain" data-language="JavaScript" type="button">
+                    <svg class="icons__icon icons__mono" data-icon="file-text" aria-hidden="true" height="16" width="16"></svg>
+                    <span class="LanguageServersPage__rowName">JavaScript</span>
+                  </button>
+                </li>
+                <li class="LanguageServersPage__row">
+                  <button class="LanguageServersPage__rowMain" data-language="Kotlin" type="button">
+                    <svg class="icons__icon icons__mono" data-icon="file-text" aria-hidden="true" height="16" width="16"></svg>
+                    <span class="LanguageServersPage__rowName">Kotlin</span>
+                    <span class="LanguageServersPage__rowHint">Not set up</span>
+                  </button>
+                </li>
+                <li class="LanguageServersPage__row">
+                  <button class="LanguageServersPage__rowMain" data-language="Python" type="button">
+                    <svg class="icons__icon icons__mono" data-icon="file-text" aria-hidden="true" height="16" width="16"></svg>
+                    <span class="LanguageServersPage__rowName">Python</span>
+                    <span class="LanguageServersPage__rowHint">Not set up</span>
+                  </button>
+                </li>
+                <li class="LanguageServersPage__row">
+                  <button class="LanguageServersPage__rowMain" data-language="Ruby" type="button">
+                    <svg class="icons__icon icons__mono" data-icon="file-text" aria-hidden="true" height="16" width="16"></svg>
+                    <span class="LanguageServersPage__rowName">Ruby</span>
+                    <span class="LanguageServersPage__rowHint">Not set up</span>
+                  </button>
+                </li>
+                <li class="LanguageServersPage__row">
+                  <button class="LanguageServersPage__rowMain" data-language="Rust" type="button">
+                    <svg class="icons__icon icons__mono" data-icon="file-text" aria-hidden="true" height="16" width="16"></svg>
+                    <span class="LanguageServersPage__rowName">Rust</span>
+                    <span class="LanguageServersPage__rowHint">1 missing</span>
+                  </button>
+                </li>
+                <li class="LanguageServersPage__row">
+                  <button class="LanguageServersPage__rowMain" data-language="TypeScript" type="button">
+                    <svg class="icons__icon icons__mono" data-icon="file-text" aria-hidden="true" height="16" width="16"></svg>
+                    <span class="LanguageServersPage__rowName">TypeScript</span>
+                  </button>
+                </li>
+                <li class="LanguageServersPage__row">
+                  <button class="LanguageServersPage__rowMain" data-language="Zig" type="button">
+                    <svg class="icons__icon icons__mono" data-icon="file-text" aria-hidden="true" height="16" width="16"></svg>
+                    <span class="LanguageServersPage__rowName">Zig</span>
+                    <span class="LanguageServersPage__rowHint">Not set up</span>
+                  </button>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="Splitter__handle" style="flex: 0 0 auto; touch-action: none;" aria-label="Resize language server panes" aria-orientation="vertical" aria-valuemax="66.851" aria-valuemin="23.204" aria-valuenow="30.387" data-separator="inactive" role="separator" tabindex="0">
+        </div>
+        <div style="min-height: 0px; max-height: 100%; height: auto; min-width: 0px; max-width: 100%; width: auto; border: 0px; padding: 0px; margin: 0px; display: flex; flex: 69.613 1 0px; overflow: visible;" data-panel="true">
+          <div class="Splitter__panel" style="max-height: 100%; max-width: 100%; flex-grow: 1; overflow: auto; touch-action: pan-y;overflow:hidden">
+            <div class="LanguageServersPage__language" style="overflow:hidden" aria-label="C tools">
+              <div class="LanguageServersPage__languageHeader">
+                <svg class="icons__icon icons__mono" data-icon="file-text" aria-hidden="true" height="16" width="16"></svg>
+                <span class="LanguageServersPage__languageTitle">C</span>
+                <span class="Feedback__badge Feedback__tone-warning">Partly set up</span>
+                <span class="LanguageServersPage__grow"></span>
+                <button class="Button__button Button__secondary Button__small" type="button">Install Missing (1)</button>
+              </div>
+              <div class="LanguageServersPage__banner" role="note">
+                Not installed:
+                <button class="LanguageServersPage__linkButton" type="button">CodeLLDB</button>
+              </div>
+              <section class="ServerSettings__section" aria-label="Debuggers">
+                <div class="ServerSettings__sectionTitle">Debuggers<span class="ServerSettings__sectionRule" aria-hidden="true"></span></div>
+                <div class="ServerSettings__sectionBody">
+                  <div class="LanguageServersPage__group">
+                    <ul class="LanguageServersPage__table" aria-label="Debuggers">
+                      <li class="LanguageServersPage__tableRow LanguageServersPage__tableRowSelected">
+                        <button class="LanguageServersPage__tableMain" aria-current="true" type="button">
+                          <span class="Feedback__dot Feedback__tone-warning" aria-label="Missing" role="status"></span>
+                          <span class="LanguageServersPage__toolName">CodeLLDB</span>
+                          <span class="LanguageServersPage__toolStatus">Missing</span>
+                        </button>
+                        <button class="LanguageServersPage__linkButton" aria-label="Install CodeLLDB" type="button">Install</button>
+                      </li>
+                    </ul>
+                  </div>
+                  <div class="LanguageServersPage__details" aria-label="CodeLLDB details">
+                    <div class="LanguageServersPage__detailsHeader">
+                      <div class="LanguageServersPage__detailsText"><span class="LanguageServersPage__detailsTitle">CodeLLDB</span></div>
+                      <button class="Button__button Button__primary Button__small" aria-label="Install CodeLLDB" title="Installs into the IDE's own tools folder via GitHub release" type="button">
+                        Install
+                      </button>
+                    </div>
+                    <div class="LanguageServersPage__comment">Also used for Rust, C++; settings apply to all of them.</div>
+                    <section class="ServerSettings__section" aria-label="Executable">
+                      <div class="ServerSettings__sectionTitle">Executable<span class="ServerSettings__sectionRule" aria-hidden="true"></span></div>
+                      <div class="ServerSettings__sectionBody">
+                        <div class="ServerSettings__row">
+                          <label class="ServerSettings__label">Path</label>
+                          <div class="ServerSettings__control">
+                            <input class="Input__input Input__framed Input__mono ServerSettings__grow" placeholder="Auto-detect">
+                            <button class="Button__iconButton Button__is-small" aria-label="Browse…" title="" type="button">
+                              <svg class="icons__icon" data-icon="folder-open" aria-hidden="true" height="16" width="16"></svg>
+                            </button>
+                          </div>
+                          <div class="ServerSettings__hint">Not found on PATH.</div>
+                        </div>
+                      </div>
+                    </section>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

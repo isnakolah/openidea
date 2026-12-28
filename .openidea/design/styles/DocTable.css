@@ -1,0 +1,191 @@
+/* src/features/factory/shared/DocTable.module.css */
+.DocTable__block {
+  min-width: 0;
+}
+.DocTable__caption {
+  margin-bottom: var(--space-1);
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  line-height: 16px;
+  overflow-wrap: break-word;
+}
+.DocTable__frame {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border-content);
+  border-radius: 6px;
+}
+.DocTable__frame:focus-visible, .DocTable__frame[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 0;
+}
+.DocTable__frame table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  color: var(--fg);
+  font-size: var(--fs-small);
+  font-weight: 400;
+  line-height: 18px;
+  text-align: start;
+}
+.DocTable__frame .DocTable__pinned {
+  table-layout: fixed;
+}
+.DocTable__frame th, .DocTable__frame td {
+  padding: 5px 10px;
+  overflow-wrap: break-word;
+  text-align: start;
+}
+.DocTable__frame th {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border-content);
+  background: var(--bg-elev);
+  color: var(--fg-secondary);
+  font-weight: 600;
+  vertical-align: bottom;
+}
+.DocTable__frame :is(a, button, code) {
+  overflow-wrap: break-word;
+}
+.DocTable__frame td {
+  background: var(--bg-island);
+  vertical-align: top;
+  white-space: pre-line;
+}
+.DocTable__frame tbody td {
+  border-top: 1px solid var(--border-content);
+}
+.DocTable__frame tbody:not(thead + tbody) > tr:first-child > td {
+  border-top: 0;
+}
+.DocTable__frame tbody > tr:hover > td, .DocTable__frame tbody > tr[data-shown~="hover"] > td {
+  background: var(--bg-elev);
+}
+.DocTable__frame .DocTable__right {
+  text-align: end;
+}
+.DocTable__frame td.DocTable__number {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.DocTable__frame td.DocTable__long {
+  min-width: 168px;
+}
+.DocTable__frame .DocTable__first {
+  position: sticky;
+  z-index: 1;
+  left: 0;
+}
+.DocTable__frame th.DocTable__first {
+  z-index: 3;
+}
+.DocTable__frame td.DocTable__first {
+  color: var(--fg-strong);
+}
+.DocTable__frame td.DocTable__first:not(.DocTable__long) {
+  white-space: pre;
+}
+.DocTable__frame .DocTable__pinned td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.DocTable__frame .DocTable__tools {
+  position: sticky;
+  z-index: 3;
+  right: 0;
+  width: 28px;
+  padding: 0 2px;
+  text-align: end;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.DocTable__frame tbody .DocTable__tools {
+  z-index: 1;
+}
+.DocTable__frame thead .DocTable__tools {
+  border-bottom: 1px solid var(--border-content);
+  background: var(--bg-elev);
+}
+.DocTable__expand {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-small);
+  vertical-align: middle;
+}
+.DocTable__edge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 7px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.DocTable__frame td:has(> .DocTable__edge) {
+  position: relative;
+}
+.DocTable__frame td.DocTable__first:has(> .DocTable__edge) {
+  position: sticky;
+}
+.DocTable__frame :is(th, td):hover > .DocTable__edge, .DocTable__frame :is(th, td)[data-shown~="hover"] > .DocTable__edge {
+  background: var(--border-strong);
+}
+.DocTable__frame :is(th, td) > .DocTable__edge:is(:hover, :focus-visible), .DocTable__frame :is(th, td) > .DocTable__edge:is([data-shown~="hover"], [data-shown~="focus-visible"]) {
+  outline: none;
+  background: var(--accent);
+}
+@media (forced-colors: active) {
+  .DocTable__frame :is(th, td) > .DocTable__edge:is(:hover, :focus-visible), .DocTable__frame :is(th, td) > .DocTable__edge:is([data-shown~="hover"], [data-shown~="focus-visible"]) {
+    background: Highlight;
+  }
+}
+.DocTable__dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-height: calc(100vh - 122px);
+  padding: 10px 12px 12px;
+  background: var(--bg-popup);
+  color: var(--fg);
+}
+:root[data-glass] .DocTable__dialog {
+  background: transparent;
+}
+.DocTable__dialog > header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 26px;
+}
+.DocTable__dialog h2 {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.DocTable__size {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.DocTable__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-0-5);
+  margin-inline-start: auto;
+}
+.DocTable__dialog .DocTable__wide {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+}

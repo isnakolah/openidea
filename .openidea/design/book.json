@@ -1,0 +1,16 @@
+{
+  "format": 2,
+  "groups": [
+    { "id": "factory", "title": "Software Factory" },
+    { "id": "parts", "title": "Parts" },
+    { "id": "windows", "title": "Windows" },
+    { "id": "dialogs", "title": "Dialogs" },
+    { "id": "settings", "title": "Settings" },
+    { "id": "tools", "title": "Tool Windows" },
+    { "id": "editors", "title": "Editor" },
+    { "id": "popups", "title": "Popups and Menus" }
+  ],
+  "built": "command",
+  "capture": "pnpm design:capture --only {frames}",
+  "samples": ["ORD", "Acme", "Contoso", "Orders", "noor", "dev"]
+}
