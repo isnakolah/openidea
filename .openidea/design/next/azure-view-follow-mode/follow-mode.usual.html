@@ -1,0 +1,467 @@
+<div class="ide fb" style="min-height: 976px;box-sizing:border-box;width:1440px;height:1024px" data-theme="dark">
+  <header class="top">
+    <h1>Follow is a mode</h1>
+    <span class="sub clip" style="flex: 1">off until he presses it; one switch, first in the status bar of every window</span>
+  </header>
+  <div class="grd">
+    <section class="fr" aria-label="Follow is off">
+      <header>
+        <span class="nb">1</span>
+        <h2>Off</h2>
+        <time>10:48</time>
+        <span class="clip" title="His file, as he left it. The Lead reads elsewhere, and nothing here moves">
+          His file, as he left it. The Lead reads elsewhere, and nothing here moves
+        </span>
+      </header>
+      <div class="wnd" style="height: 404px">
+        <div class="mid">
+          <section class="isl" style="flex: 1" aria-label="Editor" data-r="lead">
+            <div class="tabs">
+              <button class="tab" aria-current="page"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M4 1.75h5l3.5 3.5v9H4ZM9 1.75v3.5h3.5"></path></svg>CertificateExpiryMapper.cs</button>
+              <button class="tab"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M4 1.75h5l3.5 3.5v9H4ZM9 1.75v3.5h3.5"></path></svg>Program.cs</button>
+            </div>
+            <div class="cbk edt" style="overflow:hidden" data-keep=""><div class="cin" data-keep=""><div class="cdl" data-keep=""><span class="no" data-keep="">30</span><span class="tx" data-keep=""><span data-keep="">}</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">31</span><span class="tx" data-keep=""></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">32</span><span class="tx" data-keep=""><span class="sk" data-keep="">public</span><span data-keep=""> </span><span class="sk" data-keep="">sealed</span><span data-keep=""> </span><span class="sk" data-keep="">class</span><span data-keep=""> </span><span class="sf" data-keep="">CertificateExpiryMapper</span><span data-keep="">(</span><span class="sy" data-keep="">IOptions</span><span data-keep="">&lt;</span><span class="sy" data-keep="">CertificatesOptions</span><span data-keep="">&gt; options)</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">33</span><span class="tx" data-keep=""><span data-keep="">{</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">34</span><span class="tx" data-keep=""><span data-keep="">    </span><span class="sk" data-keep="">private</span><span data-keep=""> </span><span class="sk" data-keep="">readonly</span><span data-keep=""> </span><span class="sy" data-keep="">CertificatesOptions</span><span data-keep=""> _options = options.</span><span class="sp" data-keep="">Value</span><span data-keep="">;</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">35</span><span class="tx" data-keep=""></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">36</span><span class="tx" data-keep=""><span data-keep="">    </span><span class="sk" data-keep="">public</span><span data-keep=""> </span><span class="sk" data-keep="">int</span><span data-keep=""> </span><span class="sy" data-keep="">RotationDays</span><span data-keep=""> =&gt; _options.</span><span class="sp" data-keep="">RotationDays</span><span data-keep="">;</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">37</span><span class="tx" data-keep=""></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">38</span><span class="tx" data-keep=""><span data-keep="">    </span><span class="sk" data-keep="">public</span><span data-keep=""> </span><span class="sy" data-keep="">CertificateExpiry</span><span data-keep=""> </span><span class="sf" data-keep="">Map</span><span data-keep="">(</span><span class="sy" data-keep="">Certificate</span><span data-keep=""> c)</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">39</span><span class="tx" data-keep=""><span data-keep="">    {</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">40</span><span class="tx" data-keep=""><span data-keep="">        </span><span class="sk" data-keep="">var</span><span data-keep=""> days = _options.</span><span class="sp" data-keep="">RotationDays</span><span data-keep="">;</span></span></div><div class="cdl" data-keep="" data-r="lead"><span class="no" data-keep="">41</span><span class="tx" data-keep=""><span data-keep="">        </span><span class="sk" data-keep="">var</span><span data-keep=""> issuer = _options.</span><span class="sp" data-keep="">Issuer</span><span data-keep="">.</span><span class="sf" data-keep="">Trim</span><span data-keep="">();</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">42</span><span class="tx" data-keep=""><span data-keep="">        </span><span class="sk" data-keep="">return</span><span data-keep=""> </span><span class="sk" data-keep="">new</span><span data-keep=""> </span><span class="sf" data-keep="">CertificateExpiry</span><span data-keep="">(c.</span><span class="sp" data-keep="">Id</span><span data-keep="">, issuer, c.</span><span class="sp" data-keep="">ExpiresAt</span><span data-keep="">.</span><span class="sf" data-keep="">AddDays</span><span data-keep="">(-days));</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">43</span><span class="tx" data-keep=""><span data-keep="">    }</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">44</span><span class="tx" data-keep=""><span data-keep="">}</span></span></div></div></div>
+          </section>
+        </div>
+        <footer class="stat">
+          <span class="fsw" aria-label="Follow" data-on="false" data-r="lead" role="group">
+            <a class="ib" aria-label="Follow" href="#" title="Follow (⌃⌥F)">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M2.5 5.5V3.5A1 1 0 0 1 3.5 2.5H5.5M10.5 2.5H12.5A1 1 0 0 1 13.5 3.5V5.5M13.5 10.5V12.5A1 1 0 0 1 12.5 13.5H10.5M5.5 13.5H3.5A1 1 0 0 1 2.5 12.5V10.5">
+                </path>
+                <circle cx="8" cy="8" fill="currentColor" r="2.25" stroke="none"></circle>
+              </svg>
+            </a>
+            <a class="ib whm" aria-label="Who to Follow" href="#" title="Who to Follow">
+              <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                <path d="M3.5 6 8 10.5 12.5 6"></path>
+              </svg>
+            </a>
+          </span>
+          <span class="path clip">
+            Orders.Api
+            <span aria-hidden="true">›</span>
+            Certificates
+            <span aria-hidden="true">›</span>
+            <span style="color: var(--fg-strong)">CertificateExpiryMapper.cs</span>
+          </span>
+          <span class="end"><span class="bi">main</span></span>
+        </footer>
+      </div>
+    </section>
+    <section class="fr" aria-label="Follow is on">
+      <header>
+        <span class="nb">2</span>
+        <h2>On</h2>
+        <time>10:48</time>
+        <span class="clip" title="One press. The place the Lead is at opens, framed, with the thing lit">
+          One press. The place the Lead is at opens, framed, with the thing lit
+        </span>
+      </header>
+      <div class="wnd" style="height: 404px">
+        <div class="mid">
+          <main class="page held" aria-label="Azure" data-r="lead">
+            <div class="tabs">
+              <nav aria-label="Azure">
+                <button class="tab">System</button>
+                <button class="tab">Environments</button>
+                <button class="tab" aria-current="page">Resources<span class="qm"><span class="fwf" aria-label="The Lead reads this" data-r="lead" role="img" title="The Lead reads this"><svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13"><path d="M4 14.25V2.25"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path></svg></span></span></button>
+                <button class="tab">Pipelines</button>
+                <button class="tab">Alerts</button>
+                <button class="tab">Logs</button>
+              </nav>
+              <span style="flex: 1"></span>
+              <div class="time" aria-label="Time" role="group">
+                <button class="ib" aria-label="Pause" title="Pause">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M5.5 3.5v9M10.5 3.5v9"></path>
+                  </svg>
+                </button>
+                <span class="mono">10:48:12</span>
+              </div>
+            </div>
+            <div class="body">
+              <nav class="crumbs" aria-label="Breadcrumb">
+                <span>Resources</span>
+                <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                  <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+                </svg>
+                <span aria-current="page">App Configuration <span class="mono">appcs-orders-np-eus-001</span></span>
+              </nav>
+              <header class="head">
+                <div class="state">
+                  <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
+                  <h1>App Configuration in nonprod is to watch</h1>
+                  <span class="sub clip facts" title="Certificates:Issuer is empty since 10:37">Certificates:Issuer is empty since 10:37</span>
+                  <span class="env" data-env="nonprod">nonprod</span>
+                </div>
+              </header>
+              <section class="sec" aria-label="Keys">
+                <div class="sh">
+                  <h2>Keys</h2>
+                  <span class="n">143</span>
+                </div>
+                <div class="tbl" style="--cols: 12px minmax(0,1fr) 96px 96px 96px 56px" aria-label="Keys" role="table">
+                  <div class="tr th" role="row">
+                    <span></span>
+                    <span role="columnheader">Key</span>
+                    <span role="columnheader">dev</span>
+                    <span role="columnheader">nonprod</span>
+                    <span role="columnheader">prod</span>
+                    <span class="num" role="columnheader">Changed</span>
+                  </div>
+                  <div class="tr" role="row">
+                    <span class="mk" aria-label="Failing" data-s="bad" role="img" title="Failing"></span>
+                    <span class="cel mono" role="cell"><span class="clip" title="Certificates:Issuer">Certificates:Issuer</span></span>
+                    <span class="cel mono" role="cell"><span class="clip" title="orders-ca-01">orders-ca-01</span></span>
+                    <span class="cel mono lit box" data-r="lead" role="cell"><span class="clip" title="empty">empty</span><span class="flg">Lead</span></span>
+                    <span class="cel mono" role="cell"><span class="clip" title="orders-ca-01">orders-ca-01</span></span>
+                    <span class="cel num" role="cell"><span class="clip" title="10:37">10:37</span></span>
+                  </div>
+                  <div class="tr" role="row">
+                    <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
+                    <span class="cel mono" role="cell"><span class="clip" title="Certificates:IssuerName">Certificates:IssuerName</span></span>
+                    <span class="cel mono" role="cell"><span class="clip" title="–">–</span></span>
+                    <span class="cel mono" role="cell"><span class="clip" title="orders-ca-01">orders-ca-01</span></span>
+                    <span class="cel mono" role="cell"><span class="clip" title="–">–</span></span>
+                    <span class="cel num" role="cell"><span class="clip" title="10:37">10:37</span></span>
+                  </div>
+                  <div class="tr" role="row">
+                    <span></span>
+                    <span class="cel mono" role="cell"><span class="clip" title="Certificates:RotationDays">Certificates:RotationDays</span></span>
+                    <span class="cel mono" role="cell"><span class="clip" title="14">14</span></span>
+                    <span class="cel mono" role="cell"><span class="clip" title="14">14</span></span>
+                    <span class="cel mono" role="cell"><span class="clip" title="30">30</span></span>
+                    <span class="cel num" role="cell"><span class="clip" title="12 Nov">12 Nov</span></span>
+                  </div>
+                  <div class="tr" role="row">
+                    <span></span>
+                    <span class="cel mono" role="cell"><span class="clip" title="Cache:TtlMinutes">Cache:TtlMinutes</span></span>
+                    <span class="cel mono" role="cell"><span class="clip" title="5">5</span></span>
+                    <span class="cel mono" role="cell"><span class="clip" title="15">15</span></span>
+                    <span class="cel mono" role="cell"><span class="clip" title="60">60</span></span>
+                    <span class="cel num" role="cell"><span class="clip" title="12 Nov">12 Nov</span></span>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </main>
+        </div>
+        <section class="sln" aria-label="Following the Lead" data-r="lead">
+          <span class="rd" style="width: 40%"></span>
+          <span class="who">
+            <span class="fwf lg" aria-label="The Lead works" data-r="lead" role="img" title="The Lead works">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M4 14.25V2.25"></path>
+                <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+              </svg>
+            </span>
+            <span class="you" aria-label="You watch" role="img" title="You watch">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <circle cx="8" cy="5" r="2.5"></circle>
+                <path d="M3 13.75C3.5 11.25 5.4 10 8 10C10.6 10 12.5 11.25 13 13.75Z"></path>
+              </svg>
+            </span>
+          </span>
+          <button class="ib" aria-label="Previous Step" title="Previous Step">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M10 3.5 5.5 8l4.5 4.5"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-label="Next Step" title="Next Step">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+            </svg>
+          </button>
+          <a class="cnt" href="#" title="List the steps">Step 8 of 9</a>
+          <span class="cap"><b class="clip" title="Certificates:Issuer">Certificates:Issuer</b><span class="clip" title="empty in nonprod">empty in nonprod</span></span>
+          <span class="prog">1 step ahead</span>
+          <button class="btn go1">Hold</button>
+          <button class="ib" aria-label="How Steps Turn" title="How Steps Turn">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M3.5 6 8 10.5 12.5 6"></path>
+            </svg>
+          </button>
+          <a class="ib" aria-label="Stop Following" href="#" title="Stop Following (⌃⌥F)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="m4 4 8 8M12 4l-8 8"></path>
+            </svg>
+          </a>
+        </section>
+        <footer class="stat">
+          <span class="fsw" aria-label="Follow" data-on="true" data-r="lead" role="group">
+            <button class="ib" aria-label="Follow" aria-pressed="true" title="Follow (⌃⌥F)">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M2.5 5.5V3.5A1 1 0 0 1 3.5 2.5H5.5M10.5 2.5H12.5A1 1 0 0 1 13.5 3.5V5.5M13.5 10.5V12.5A1 1 0 0 1 12.5 13.5H10.5M5.5 13.5H3.5A1 1 0 0 1 2.5 12.5V10.5">
+                </path>
+                <circle cx="8" cy="8" fill="currentColor" r="2.25" stroke="none"></circle>
+              </svg>
+            </button>
+            <span class="fwf" aria-label="The Lead is followed" data-r="lead" role="img" title="The Lead is followed">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M4 14.25V2.25"></path>
+                <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+              </svg>
+            </span>
+            <a class="ib whm" aria-label="Who to Follow" href="#" title="Who to Follow">
+              <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                <path d="M3.5 6 8 10.5 12.5 6"></path>
+              </svg>
+            </a>
+          </span>
+          <span class="path clip">Azure <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">App Configuration</span></span>
+          <span class="end"><span class="bi">main</span></span>
+        </footer>
+      </div>
+    </section>
+    <section class="fr" aria-label="Follow is on, and he looks around">
+      <header>
+        <span class="nb">3</span>
+        <h2>On, and he looks around</h2>
+        <time>10:49</time>
+        <span class="clip" title="He opened his own file. Follow stays on, his place is kept, the Lead works on">
+          He opened his own file. Follow stays on, his place is kept, the Lead works on
+        </span>
+      </header>
+      <div class="wnd" style="height: 404px">
+        <div class="mid">
+          <section class="isl" style="flex: 1" aria-label="Editor" data-r="lead">
+            <div class="tabs">
+              <button class="tab" aria-current="page"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M4 1.75h5l3.5 3.5v9H4ZM9 1.75v3.5h3.5"></path></svg>CertificateExpiryMapper.cs</button>
+              <button class="tab"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M4 1.75h5l3.5 3.5v9H4ZM9 1.75v3.5h3.5"></path></svg>Program.cs</button>
+            </div>
+            <div class="cbk edt" style="overflow:hidden" data-keep=""><div class="cin" data-keep=""><div class="cdl" data-keep=""><span class="no" data-keep="">30</span><span class="tx" data-keep=""><span data-keep="">}</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">31</span><span class="tx" data-keep=""></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">32</span><span class="tx" data-keep=""><span class="sk" data-keep="">public</span><span data-keep=""> </span><span class="sk" data-keep="">sealed</span><span data-keep=""> </span><span class="sk" data-keep="">class</span><span data-keep=""> </span><span class="sf" data-keep="">CertificateExpiryMapper</span><span data-keep="">(</span><span class="sy" data-keep="">IOptions</span><span data-keep="">&lt;</span><span class="sy" data-keep="">CertificatesOptions</span><span data-keep="">&gt; options)</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">33</span><span class="tx" data-keep=""><span data-keep="">{</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">34</span><span class="tx" data-keep=""><span data-keep="">    </span><span class="sk" data-keep="">private</span><span data-keep=""> </span><span class="sk" data-keep="">readonly</span><span data-keep=""> </span><span class="sy" data-keep="">CertificatesOptions</span><span data-keep=""> _options = options.</span><span class="sp" data-keep="">Value</span><span data-keep="">;</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">35</span><span class="tx" data-keep=""></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">36</span><span class="tx" data-keep=""><span data-keep="">    </span><span class="sk" data-keep="">public</span><span data-keep=""> </span><span class="sk" data-keep="">int</span><span data-keep=""> </span><span class="sy" data-keep="">RotationDays</span><span data-keep=""> =&gt; _options.</span><span class="sp" data-keep="">RotationDays</span><span data-keep="">;</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">37</span><span class="tx" data-keep=""></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">38</span><span class="tx" data-keep=""><span data-keep="">    </span><span class="sk" data-keep="">public</span><span data-keep=""> </span><span class="sy" data-keep="">CertificateExpiry</span><span data-keep=""> </span><span class="sf" data-keep="">Map</span><span data-keep="">(</span><span class="sy" data-keep="">Certificate</span><span data-keep=""> c)</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">39</span><span class="tx" data-keep=""><span data-keep="">    {</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">40</span><span class="tx" data-keep=""><span data-keep="">        </span><span class="sk" data-keep="">var</span><span data-keep=""> days = _options.</span><span class="sp" data-keep="">RotationDays</span><span data-keep="">;</span></span></div><div class="cdl" data-keep="" data-r="lead"><span class="no" data-keep="">41</span><span class="tx" data-keep=""><span data-keep="">        </span><span class="sk" data-keep="">var</span><span data-keep=""> issuer = _options.</span><span class="sp" data-keep="">Issuer</span><span data-keep="">.</span><span class="sf" data-keep="">Trim</span><span data-keep="">();</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">42</span><span class="tx" data-keep=""><span data-keep="">        </span><span class="sk" data-keep="">return</span><span data-keep=""> </span><span class="sk" data-keep="">new</span><span data-keep=""> </span><span class="sf" data-keep="">CertificateExpiry</span><span data-keep="">(c.</span><span class="sp" data-keep="">Id</span><span data-keep="">, issuer, c.</span><span class="sp" data-keep="">ExpiresAt</span><span data-keep="">.</span><span class="sf" data-keep="">AddDays</span><span data-keep="">(-days));</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">43</span><span class="tx" data-keep=""><span data-keep="">    }</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">44</span><span class="tx" data-keep=""><span data-keep="">}</span></span></div></div></div>
+          </section>
+        </div>
+        <section class="sln" aria-label="Following the Lead" data-r="lead">
+          <span class="rd" style="width: 40%"></span>
+          <span class="who">
+            <span class="fwf lg" aria-label="The Lead works" data-r="lead" role="img" title="The Lead works">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M4 14.25V2.25"></path>
+                <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+              </svg>
+            </span>
+            <span class="you" aria-label="You watch" role="img" title="You watch">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <circle cx="8" cy="5" r="2.5"></circle>
+                <path d="M3 13.75C3.5 11.25 5.4 10 8 10C10.6 10 12.5 11.25 13 13.75Z"></path>
+              </svg>
+            </span>
+          </span>
+          <button class="ib" aria-label="Previous Step" title="Previous Step">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M10 3.5 5.5 8l4.5 4.5"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-label="Next Step" title="Next Step">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+            </svg>
+          </button>
+          <a class="cnt" href="#" title="List the steps">Step 8 of 9</a>
+          <span class="cap">
+            <b class="clip" title="You are looking around">You are looking around</b>
+            <span class="clip" title="Your place is kept: Certificates:Issuer">Your place is kept: Certificates:Issuer</span>
+          </span>
+          <span class="prog">3 steps ahead</span>
+          <button class="btn go1 primary">Go Back</button>
+          <button class="ib" aria-label="How Steps Turn" title="How Steps Turn">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M3.5 6 8 10.5 12.5 6"></path>
+            </svg>
+          </button>
+          <a class="ib" aria-label="Stop Following" href="#" title="Stop Following (⌃⌥F)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="m4 4 8 8M12 4l-8 8"></path>
+            </svg>
+          </a>
+        </section>
+        <footer class="stat">
+          <span class="fsw" aria-label="Follow" data-on="true" data-r="lead" role="group">
+            <button class="ib" aria-label="Follow" aria-pressed="true" title="Follow (⌃⌥F)">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M2.5 5.5V3.5A1 1 0 0 1 3.5 2.5H5.5M10.5 2.5H12.5A1 1 0 0 1 13.5 3.5V5.5M13.5 10.5V12.5A1 1 0 0 1 12.5 13.5H10.5M5.5 13.5H3.5A1 1 0 0 1 2.5 12.5V10.5">
+                </path>
+                <circle cx="8" cy="8" fill="currentColor" r="2.25" stroke="none"></circle>
+              </svg>
+            </button>
+            <span class="fwf" aria-label="The Lead is followed" data-r="lead" role="img" title="The Lead is followed">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M4 14.25V2.25"></path>
+                <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+              </svg>
+            </span>
+            <a class="ib whm" aria-label="Who to Follow" href="#" title="Who to Follow">
+              <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                <path d="M3.5 6 8 10.5 12.5 6"></path>
+              </svg>
+            </a>
+          </span>
+          <span class="path clip">
+            Orders.Api
+            <span aria-hidden="true">›</span>
+            Certificates
+            <span aria-hidden="true">›</span>
+            <span style="color: var(--fg-strong)">CertificateExpiryMapper.cs</span>
+          </span>
+          <span class="end"><span class="bi">main</span></span>
+        </footer>
+      </div>
+    </section>
+    <section class="fr" aria-label="Who to follow">
+      <header>
+        <span class="nb">4</span>
+        <h2>Who</h2>
+        <time>10:48</time>
+        <span class="clip" title="The Lead, unless he picks another. The choice stays until he changes it">
+          The Lead, unless he picks another. The choice stays until he changes it
+        </span>
+      </header>
+      <div class="wnd" style="height: 404px">
+        <div class="mid">
+          <main class="page" aria-label="Azure" data-r="lead">
+            <div class="tabs">
+              <nav aria-label="Azure">
+                <button class="tab">System</button>
+                <button class="tab">Environments</button>
+                <button class="tab" aria-current="page">Resources<span class="qm"><span class="fwf" aria-label="The Lead reads this" data-r="lead" role="img" title="The Lead reads this"><svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13"><path d="M4 14.25V2.25"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path></svg></span></span></button>
+                <button class="tab">Pipelines</button>
+                <button class="tab">Alerts</button>
+                <button class="tab">Logs</button>
+              </nav>
+              <span style="flex: 1"></span>
+              <div class="time" aria-label="Time" role="group">
+                <button class="ib" aria-label="Pause" title="Pause">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M5.5 3.5v9M10.5 3.5v9"></path>
+                  </svg>
+                </button>
+                <span class="mono">10:48:12</span>
+              </div>
+            </div>
+            <div class="body">
+              <nav class="crumbs" aria-label="Breadcrumb">
+                <span>Resources</span>
+                <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                  <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+                </svg>
+                <span aria-current="page">App Configuration <span class="mono">appcs-orders-np-eus-001</span></span>
+              </nav>
+              <header class="head">
+                <div class="state">
+                  <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
+                  <h1>App Configuration in nonprod is to watch</h1>
+                  <span class="sub clip facts" title="Certificates:Issuer is empty since 10:37">Certificates:Issuer is empty since 10:37</span>
+                  <span class="env" data-env="nonprod">nonprod</span>
+                </div>
+              </header>
+              <section class="sec" aria-label="Keys">
+                <div class="sh">
+                  <h2>Keys</h2>
+                  <span class="n">143</span>
+                </div>
+                <div class="tbl" style="--cols: 12px minmax(0,1fr) 96px 96px 96px 56px" aria-label="Keys" role="table">
+                  <div class="tr th" role="row">
+                    <span></span>
+                    <span role="columnheader">Key</span>
+                    <span role="columnheader">dev</span>
+                    <span role="columnheader">nonprod</span>
+                    <span role="columnheader">prod</span>
+                    <span class="num" role="columnheader">Changed</span>
+                  </div>
+                  <div class="tr" role="row">
+                    <span class="mk" aria-label="Failing" data-s="bad" role="img" title="Failing"></span>
+                    <span class="cel mono" role="cell"><span class="clip" title="Certificates:Issuer">Certificates:Issuer</span></span>
+                    <span class="cel mono" role="cell"><span class="clip" title="orders-ca-01">orders-ca-01</span></span>
+                    <span class="cel mono" data-r="lead" role="cell"><span class="clip" title="empty">empty</span></span>
+                    <span class="cel mono" role="cell"><span class="clip" title="orders-ca-01">orders-ca-01</span></span>
+                    <span class="cel num" role="cell"><span class="clip" title="10:37">10:37</span></span>
+                  </div>
+                  <div class="tr" role="row">
+                    <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
+                    <span class="cel mono" role="cell"><span class="clip" title="Certificates:IssuerName">Certificates:IssuerName</span></span>
+                    <span class="cel mono" role="cell"><span class="clip" title="–">–</span></span>
+                    <span class="cel mono" role="cell"><span class="clip" title="orders-ca-01">orders-ca-01</span></span>
+                    <span class="cel mono" role="cell"><span class="clip" title="–">–</span></span>
+                    <span class="cel num" role="cell"><span class="clip" title="10:37">10:37</span></span>
+                  </div>
+                  <div class="tr" role="row">
+                    <span></span>
+                    <span class="cel mono" role="cell"><span class="clip" title="Certificates:RotationDays">Certificates:RotationDays</span></span>
+                    <span class="cel mono" role="cell"><span class="clip" title="14">14</span></span>
+                    <span class="cel mono" role="cell"><span class="clip" title="14">14</span></span>
+                    <span class="cel mono" role="cell"><span class="clip" title="30">30</span></span>
+                    <span class="cel num" role="cell"><span class="clip" title="12 Nov">12 Nov</span></span>
+                  </div>
+                  <div class="tr" role="row">
+                    <span></span>
+                    <span class="cel mono" role="cell"><span class="clip" title="Cache:TtlMinutes">Cache:TtlMinutes</span></span>
+                    <span class="cel mono" role="cell"><span class="clip" title="5">5</span></span>
+                    <span class="cel mono" role="cell"><span class="clip" title="15">15</span></span>
+                    <span class="cel mono" role="cell"><span class="clip" title="60">60</span></span>
+                    <span class="cel num" role="cell"><span class="clip" title="12 Nov">12 Nov</span></span>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </main>
+        </div>
+        <div class="float menu whomenu" aria-label="Who to Follow" role="menu">
+          <button class="mi" aria-checked="true" role="menuitemradio">
+            <span class="fwf" aria-hidden="true" data-r="lead">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M4 14.25V2.25"></path>
+                <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+              </svg>
+            </span>
+            <span>Lead</span>
+            <span class="clip w" title="Certificates:Issuer">Certificates:Issuer</span>
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="m3.5 8.5 3 3 6-7"></path>
+            </svg>
+          </button>
+          <button class="mi" aria-checked="false" role="menuitemradio">
+            <span class="fwf" aria-hidden="true" data-r="builder">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M3.25 12.75L8.5 7.5" stroke-width="2"></path>
+                <path d="M7.5 2.75L13.25 8.5L10.75 11L5 5.25Z" fill="currentColor"></path>
+              </svg>
+            </span>
+            <span>Builder, ORD-821</span>
+            <span class="clip w" title="Read 4 files">Read 4 files</span>
+            <span></span>
+          </button>
+          <button class="mi" aria-checked="false" role="menuitemradio">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <circle cx="6" cy="5.5" r="2.25"></circle>
+              <path d="M1.75 13c.4-2.4 2-3.75 4.25-3.75S9.85 10.6 10.25 13M10.5 3.5a2.1 2.1 0 0 1 0 4M12 9.75c1.3.5 2 1.6 2.25 3.25"></path>
+            </svg>
+            <span>Everyone</span>
+            <span class="clip w" title="whoever moved last">whoever moved last</span>
+            <span></span>
+          </button>
+          <p class="ht">They are not told, and it costs them nothing</p>
+        </div>
+        <footer class="stat">
+          <span class="fsw" aria-label="Follow" data-on="false" data-r="lead" role="group">
+            <a class="ib" aria-label="Follow" href="#" title="Follow (⌃⌥F)">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M2.5 5.5V3.5A1 1 0 0 1 3.5 2.5H5.5M10.5 2.5H12.5A1 1 0 0 1 13.5 3.5V5.5M13.5 10.5V12.5A1 1 0 0 1 12.5 13.5H10.5M5.5 13.5H3.5A1 1 0 0 1 2.5 12.5V10.5">
+                </path>
+                <circle cx="8" cy="8" fill="currentColor" r="2.25" stroke="none"></circle>
+              </svg>
+            </a>
+            <a class="ib whm" aria-expanded="true" aria-label="Who to Follow" href="#" title="Who to Follow">
+              <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                <path d="M3.5 6 8 10.5 12.5 6"></path>
+              </svg>
+            </a>
+          </span>
+          <span class="path clip">Azure <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">App Configuration</span></span>
+          <span class="end"><span class="bi">main</span></span>
+        </footer>
+      </div>
+    </section>
+  </div>
+</div>

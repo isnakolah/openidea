@@ -1,5 +1,5 @@
 {
-  "title": "Following the Lead into certdb",
+  "title": "Following the Lead into ordersdb",
   "group": "azure-agents-followed",
   "place": 120,
   "ownStyles": true,
@@ -9,7 +9,7 @@
   "frames": [
     {
       "id": "follow-database",
-      "title": "Following the Lead into certdb",
+      "title": "Following the Lead into ordersdb",
       "caption": "Follow for agents in Azure, the database, requests, the browser and the terminal.",
       "row": "each-place-database-and-api-requests",
       "x": 0,

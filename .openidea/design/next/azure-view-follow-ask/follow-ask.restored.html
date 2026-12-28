@@ -450,7 +450,7 @@
                     <b class="clip" style="flex: 1" title="Replay 2 dead letters?">Replay 2 dead letters?</b>
                     <span class="env" data-env="nonprod">nonprod</span>
                   </header>
-                  <pre class="code" style="overflow:hidden" data-keep=""><span class="sx" data-keep="">az</span><span data-keep=""> pipelines run --name service-bus-dead-letters --parameters environment=nonprod topic=sbt-fulfilment subscription=sbts-orders</span></pre>
+                  <pre class="code" style="overflow:hidden" data-keep=""><span class="sx" data-keep="">az</span><span data-keep=""> pipelines run --name bus-dead-letters --parameters environment=nonprod topic=sbt-fulfilment subscription=sbts-orders</span></pre>
                   <dl class="kv">
                     <dt>Does</dt>
                     <dd>Sends both again, to sbts-orders only</dd>
@@ -526,7 +526,7 @@
                     <b style="font-weight: 400; color: var(--fg-strong); white-space: nowrap">Replay 2 dead letters</b>
                     <span class="clip">you said Not Now: “after the fix is in”</span>
                   </span>
-                  <span class="cl" style="overflow: hidden; text-overflow: ellipsis" data-keep="" title="az pipelines run --name service-bus-dead-letters --parameters environment=nonprod topic=sbt-fulfilment subscription=sbts-orders"><span class="sx" data-keep="">az</span><span data-keep=""> pipelines run --name service-bus-dead-letters --parameters environment=nonprod topic=sbt-fulfilment subscription=sbts-orders</span></span>
+                  <span class="cl" style="overflow: hidden; text-overflow: ellipsis" data-keep="" title="az pipelines run --name bus-dead-letters --parameters environment=nonprod topic=sbt-fulfilment subscription=sbts-orders"><span class="sx" data-keep="">az</span><span data-keep=""> pipelines run --name bus-dead-letters --parameters environment=nonprod topic=sbt-fulfilment subscription=sbts-orders</span></span>
                 </span>
                 <button class="ib" aria-label="Open the Messages" title="Open the Messages">
                   <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">

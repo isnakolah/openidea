@@ -19,7 +19,7 @@
       "states": [
         { "id": "usual", "title": "Usual", "height": 906 },
         { "id": "logs", "title": "Logs", "height": 906 },
-        { "id": "certdb", "title": "Certdb", "height": 906 },
+        { "id": "ordersdb", "title": "Ordersdb", "height": 906 },
         { "id": "half", "title": "Half", "height": 906 },
         { "id": "line-only", "title": "Line only", "height": 906 }
       ]

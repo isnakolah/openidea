@@ -69,13 +69,13 @@
                     <span></span>
                     <span class="cel mono" role="cell"><span class="clip" title="10:47:10">10:47:10</span></span>
                     <span class="cel mono" role="cell"><span class="clip" title="x2k4p">x2k4p</span></span>
-                    <span class="cel mono" role="cell"><span class="clip" title="GET /api/v1/scopes/‹4410› → 200 in 38 ms">GET /api/v1/scopes/‹4410› → 200 in 38 ms</span></span>
+                    <span class="cel mono" role="cell"><span class="clip" title="GET /api/v1/orders/‹4410› → 200 in 38 ms">GET /api/v1/orders/‹4410› → 200 in 38 ms</span></span>
                   </div>
                   <div class="tr lit" data-r="lead" role="row">
                     <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
                     <span class="cel mono" role="cell"><span class="clip" title="10:47:08">10:47:08</span></span>
                     <span class="cel mono" role="cell"><span class="clip" title="m7d2q">m7d2q</span></span>
-                    <span class="cel mono" role="cell"><span class="clip" title="Slow query on certdb · 1,604 ms">Slow query on certdb · 1,604 ms</span></span>
+                    <span class="cel mono" role="cell"><span class="clip" title="Slow query on ordersdb · 1,604 ms">Slow query on ordersdb · 1,604 ms</span></span>
                   </div>
                   <div class="tr lit" data-r="lead" role="row">
                     <span></span>
@@ -433,13 +433,13 @@
         <div class="mid">
           <section class="isl held" style="flex: 1" aria-label="Query" data-r="lead">
             <div class="tabs">
-              <button class="tab"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><ellipse cx="8" cy="3.75" rx="5" ry="1.9"></ellipse><path d="M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8"></path></svg>certdb</button>
-              <button class="tab" aria-current="page" title="The Lead’s query on certdb"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><ellipse cx="8" cy="3.75" rx="5" ry="1.9"></ellipse><path d="M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8"></path></svg>certdb<span class="qm"><span class="fwf" aria-label="The Lead reads this" data-r="lead" role="img" title="The Lead reads this"><svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13"><path d="M4 14.25V2.25"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path></svg></span></span></button>
+              <button class="tab"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><ellipse cx="8" cy="3.75" rx="5" ry="1.9"></ellipse><path d="M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8"></path></svg>ordersdb</button>
+              <button class="tab" aria-current="page" title="The Lead’s query on ordersdb"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><ellipse cx="8" cy="3.75" rx="5" ry="1.9"></ellipse><path d="M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8"></path></svg>ordersdb<span class="qm"><span class="fwf" aria-label="The Lead reads this" data-r="lead" role="img" title="The Lead reads this"><svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13"><path d="M4 14.25V2.25"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path></svg></span></span></button>
               <span style="flex: 1"></span>
               <span class="asr">Read only</span>
               <span class="env" data-env="nonprod">nonprod</span>
             </div>
-            <div class="cbk" style="flex: none; border-radius: 0; background: none;overflow:hidden" data-keep=""><div class="cin" data-keep=""><div class="cdl lit" data-keep="" data-r="lead"><span class="no" data-keep="">1</span><span class="tx" data-keep=""><span class="sk" data-keep="">SELECT</span><span data-keep=""> id, organization_id, holder_name, holder_email, expires_at</span></span></div><div class="cdl lit" data-keep="" data-r="lead"><span class="no" data-keep="">2</span><span class="tx" data-keep=""><span class="sk" data-keep="">FROM</span><span data-keep=""> certificates</span></span></div><div class="cdl lit" data-keep="" data-r="lead"><span class="no" data-keep="">3</span><span class="tx" data-keep=""><span class="sk" data-keep="">WHERE</span><span data-keep=""> expires_at &lt; </span><span class="sf" data-keep="">now</span><span data-keep="">() + </span><span class="sk" data-keep="">interval</span><span data-keep=""> </span><span class="ss" data-keep="">'30 days'</span></span></div><div class="cdl lit" data-keep="" data-r="lead"><span class="no" data-keep="">4</span><span class="tx" data-keep=""><span class="sk" data-keep="">ORDER</span><span data-keep=""> </span><span class="sk" data-keep="">BY</span><span data-keep=""> expires_at;</span></span></div></div></div>
+            <div class="cbk" style="flex: none; border-radius: 0; background: none;overflow:hidden" data-keep=""><div class="cin" data-keep=""><div class="cdl lit" data-keep="" data-r="lead"><span class="no" data-keep="">1</span><span class="tx" data-keep=""><span class="sk" data-keep="">SELECT</span><span data-keep=""> id, customer_id, holder_name, holder_email, expires_at</span></span></div><div class="cdl lit" data-keep="" data-r="lead"><span class="no" data-keep="">2</span><span class="tx" data-keep=""><span class="sk" data-keep="">FROM</span><span data-keep=""> certificates</span></span></div><div class="cdl lit" data-keep="" data-r="lead"><span class="no" data-keep="">3</span><span class="tx" data-keep=""><span class="sk" data-keep="">WHERE</span><span data-keep=""> expires_at &lt; </span><span class="sf" data-keep="">now</span><span data-keep="">() + </span><span class="sk" data-keep="">interval</span><span data-keep=""> </span><span class="ss" data-keep="">'30 days'</span></span></div><div class="cdl lit" data-keep="" data-r="lead"><span class="no" data-keep="">4</span><span class="tx" data-keep=""><span class="sk" data-keep="">ORDER</span><span data-keep=""> </span><span class="sk" data-keep="">BY</span><span data-keep=""> expires_at;</span></span></div></div></div>
             <div class="sh" style="height: 32px; padding: 0 12px; border-top: 1px solid var(--border-content)">
               <h2>41 of 41 rows</h2>
               <span class="n">2 columns masked</span>
@@ -449,7 +449,7 @@
                 <div class="tr th" role="row">
                   <span></span>
                   <span role="columnheader">id</span>
-                  <span role="columnheader">organization_id</span>
+                  <span role="columnheader">customer_id</span>
                   <span role="columnheader">holder_name</span>
                   <span role="columnheader">holder_email</span>
                   <span role="columnheader">expires_at</span>
@@ -527,7 +527,7 @@
           </button>
           <a class="cnt" href="#" title="List the steps">Step 11 of 11</a>
           <span class="cap">
-            <b class="clip" title="certdb, 1 query">certdb, 1 query</b>
+            <b class="clip" title="ordersdb, 1 query">ordersdb, 1 query</b>
             <span class="clip" title="41 rows match, no error">41 rows match, no error</span>
           </span>
           <span class="prog">Working</span>
@@ -564,7 +564,7 @@
               </svg>
             </a>
           </span>
-          <span class="path clip">Database <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">certdb</span></span>
+          <span class="path clip">Database <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">ordersdb</span></span>
           <span class="end"><span class="bi">main</span></span>
         </footer>
       </div>
@@ -826,7 +826,7 @@
             </div>
             <div class="stg">
               <div class="app" aria-label="The page" role="region">
-                <header><b>Orders</b><i>Orders</i><i class="on">Certificates</i><i>Scopes</i></header>
+                <header><b>Orders</b><i>Orders</i><i class="on">Certificates</i><i>Reports</i></header>
                 <div class="apb">
                   <div class="aph">
                     <h1>Certificates that expire soon</h1>
@@ -960,11 +960,11 @@
               </button>
             </div>
             <div class="stps">
-              <a class="rl" href="#" title="HTTP 5xx and App errors: 3 alerts fire">
+              <a class="rl" href="#" title="HTTP 5xx and API errors: 3 alerts fire">
                 <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
                   <path d="M4.5 12.5h7a3 3 0 0 0 .4-5.97A4 4 0 0 0 4.2 7.1 2.75 2.75 0 0 0 4.5 12.5Z"></path>
                 </svg>
-                <span class="clip">HTTP 5xx and App errors</span>
+                <span class="clip">HTTP 5xx and API errors</span>
                 <time>10:45</time>
               </a>
               <a class="rl" href="#" title="api, failures by revision: all on r-0f3a2">
@@ -1031,12 +1031,12 @@
                 <span class="clip">Runs #51941 and #51938</span>
                 <time>10:49</time>
               </a>
-              <a class="rl" href="#" title="certdb, 1 query: 41 rows match, no error">
+              <a class="rl" href="#" title="ordersdb, 1 query: 41 rows match, no error">
                 <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
                   <ellipse cx="8" cy="3.75" rx="5" ry="1.9"></ellipse>
                   <path d="M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8"></path>
                 </svg>
-                <span class="clip">certdb, 1 query</span>
+                <span class="clip">ordersdb, 1 query</span>
                 <time>10:49</time>
               </a>
               <a class="rl" href="#" title="GET /api/v1/certificates: nonprod answers 500">
@@ -1099,7 +1099,7 @@
             </svg>
           </button>
           <span class="tks">
-            <a class="tk" aria-label="Step 1, HTTP 5xx and App errors" data-s="seen" href="#" title="1, 10:45 HTTP 5xx and App errors"></a>
+            <a class="tk" aria-label="Step 1, HTTP 5xx and API errors" data-s="seen" href="#" title="1, 10:45 HTTP 5xx and API errors"></a>
             <a class="tk" aria-label="Step 2, api, failures by revision" data-s="seen" href="#" title="2, 10:45 api, failures by revision"></a>
             <a class="tk" aria-label="Step 3, Changes since 10:30" data-s="seen" href="#" title="3, 10:45 Changes since 10:30"></a>
             <a class="tk" aria-label="Step 4, az containerapp logs show" data-s="stop" href="#" title="4, 10:46 az containerapp logs show"></a>
@@ -1109,7 +1109,7 @@
             <a class="tk" aria-label="Step 8, Certificates:Issuer" data-s="seen" href="#" title="8, 10:48 Certificates:Issuer"></a>
             <a class="tk" aria-label="Step 9, History of Certificates:Issuer" data-s="seen" href="#" title="9, 10:48 History of Certificates:Issuer"></a>
             <a class="tk" aria-label="Step 10, Runs #51941 and #51938" data-s="seen" href="#" title="10, 10:49 Runs #51941 and #51938"></a>
-            <a class="tk" aria-label="Step 11, certdb, 1 query" data-s="seen" href="#" title="11, 10:49 certdb, 1 query"></a>
+            <a class="tk" aria-label="Step 11, ordersdb, 1 query" data-s="seen" href="#" title="11, 10:49 ordersdb, 1 query"></a>
             <a class="tk" aria-label="Step 12, GET /api/v1/certificates" data-s="seen" href="#" title="12, 10:50 GET /api/v1/certificates"></a>
             <a class="tk" aria-current="step" aria-label="Step 13, GET /api/v1/certificates" data-s="seen" href="#" title="13, 10:50 GET /api/v1/certificates"></a>
             <a class="tk" aria-label="Step 14, 2 dead letters" data-s="seen" href="#" title="14, 10:51 2 dead letters"></a>

@@ -79,7 +79,7 @@
       <section class="isl" style="flex: 1" aria-label="certificates">
         <div class="etabs">
           <button class="tab" aria-current="page"><svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14"><rect height="10.5" rx="1" width="11.5" x="2.25" y="2.75"></rect><path d="M2.25 6.25h11.5M6.5 6.25v7"></path></svg>certificates<span class="mk" aria-label="Waits for you" data-s="wait" role="img" title="Waits for you"></span></button>
-          <button class="tab"><svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14"><ellipse cx="8" cy="3.75" rx="5" ry="1.9"></ellipse><path d="M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8"></path></svg>certdb</button>
+          <button class="tab"><svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14"><ellipse cx="8" cy="3.75" rx="5" ry="1.9"></ellipse><path d="M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8"></path></svg>ordersdb</button>
           <span style="flex: 1"></span>
           <span class="env" data-env="local">local</span>
         </div>
@@ -106,7 +106,7 @@
               <div class="tr th" role="row">
                 <span></span>
                 <span role="columnheader">id</span>
-                <span role="columnheader">organization_id</span>
+                <span role="columnheader">customer_id</span>
                 <span role="columnheader">holder_name</span>
                 <span role="columnheader">expires_at</span>
                 <span role="columnheader">rotation_due_at</span>
@@ -357,20 +357,20 @@
         </button>
       </div>
       <div class="tree" aria-label="Data sources" role="group">
-        <button class="nd" style="padding-left: 6px" aria-current="false" data-r="lead" title="certdb in nonprod, read-only">
+        <button class="nd" style="padding-left: 6px" aria-current="false" data-r="lead" title="ordersdb in nonprod, read-only">
           <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
             <ellipse cx="8" cy="3.75" rx="5" ry="1.9"></ellipse>
             <path d="M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8"></path>
           </svg>
-          <span class="clip">certdb</span>
+          <span class="clip">ordersdb</span>
           <span class="env" data-env="nonprod">nonprod</span>
         </button>
-        <button class="nd" style="padding-left: 6px" aria-current="false" data-r="lead" title="certdb in the local container">
+        <button class="nd" style="padding-left: 6px" aria-current="false" data-r="lead" title="ordersdb in the local container">
           <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
             <ellipse cx="8" cy="3.75" rx="5" ry="1.9"></ellipse>
             <path d="M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8"></path>
           </svg>
-          <span class="clip">certdb</span>
+          <span class="clip">ordersdb</span>
           <span class="env" data-env="local">local</span>
         </button>
         <button class="nd" style="padding-left: 22px" aria-current="false" data-r="lead" title="public">
@@ -403,11 +403,11 @@
           <span class="ty">bigint</span>
           <span class="flg">Builder</span>
         </button>
-        <button class="nd lit" style="padding-left: 54px" aria-current="false" data-r="builder" title="organization_id">
+        <button class="nd lit" style="padding-left: 54px" aria-current="false" data-r="builder" title="customer_id">
           <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
             <path d="M5 2.75h6v10.5H5ZM5 6.25h6"></path>
           </svg>
-          <span class="clip">organization_id</span>
+          <span class="clip">customer_id</span>
           <span class="ty">bigint</span>
         </button>
         <button class="nd lit" style="padding-left: 54px" aria-current="false" data-r="builder" title="holder_id">
@@ -431,11 +431,11 @@
           <span class="clip">holder_email</span>
           <span class="ty">text</span>
         </button>
-        <button class="nd lit" style="padding-left: 54px" aria-current="false" data-r="builder" title="scope_id">
+        <button class="nd lit" style="padding-left: 54px" aria-current="false" data-r="builder" title="order_id">
           <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
             <path d="M5 2.75h6v10.5H5ZM5 6.25h6"></path>
           </svg>
-          <span class="clip">scope_id</span>
+          <span class="clip">order_id</span>
           <span class="ty">bigint</span>
         </button>
         <button class="nd lit" style="padding-left: 54px" aria-current="false" data-r="builder" title="expires_at">
@@ -459,19 +459,19 @@
           </svg>
           <span class="clip">ix_certificates_rotation_due_at</span>
         </button>
-        <button class="nd" style="padding-left: 38px" aria-current="false" data-r="lead" title="organizations">
+        <button class="nd" style="padding-left: 38px" aria-current="false" data-r="lead" title="customers">
           <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
             <rect height="10.5" rx="1" width="11.5" x="2.25" y="2.75"></rect>
             <path d="M2.25 6.25h11.5M6.5 6.25v7"></path>
           </svg>
-          <span class="clip">organizations</span>
+          <span class="clip">customers</span>
         </button>
-        <button class="nd" style="padding-left: 38px" aria-current="false" data-r="lead" title="scopes">
+        <button class="nd" style="padding-left: 38px" aria-current="false" data-r="lead" title="orders">
           <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
             <rect height="10.5" rx="1" width="11.5" x="2.25" y="2.75"></rect>
             <path d="M2.25 6.25h11.5M6.5 6.25v7"></path>
           </svg>
-          <span class="clip">scopes</span>
+          <span class="clip">orders</span>
         </button>
         <button class="nd" style="padding-left: 38px" aria-current="false" data-r="lead" title="__EFMigrationsHistory">
           <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
@@ -480,12 +480,12 @@
           </svg>
           <span class="clip">__EFMigrationsHistory</span>
         </button>
-        <button class="nd" style="padding-left: 6px" aria-current="false" data-r="lead" title="certdb in dev">
+        <button class="nd" style="padding-left: 6px" aria-current="false" data-r="lead" title="ordersdb in dev">
           <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
             <ellipse cx="8" cy="3.75" rx="5" ry="1.9"></ellipse>
             <path d="M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8"></path>
           </svg>
-          <span class="clip">certdb</span>
+          <span class="clip">ordersdb</span>
           <span class="env" data-env="dev">dev</span>
         </button>
       </div>

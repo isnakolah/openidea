@@ -28,7 +28,7 @@
             <ellipse cx="8" cy="3.75" rx="5" ry="1.9"></ellipse>
             <path d="M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8"></path>
           </svg>
-          <h3>certdb</h3>
+          <h3>ordersdb</h3>
           <span style="flex: 1"></span>
           <span class="env" data-env="nonprod">nonprod</span>
           <button class="ib" aria-label="Swap the Two Sides" title="Swap the Two Sides">
@@ -43,7 +43,7 @@
           </button>
         </div>
         <div style="flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 12px; min-height: 0">
-          <div class="cbk" style="overflow:hidden" data-keep=""><div class="cin" data-keep=""><div class="cdl lit" data-keep="" data-r="lead"><span class="no" data-keep="">1</span><span class="tx" data-keep=""><span class="sk" data-keep="">SELECT</span><span data-keep=""> id, organization_id, holder_name, holder_email, expires_at</span></span><span class="flg">Lead</span></div><div class="cdl lit" data-keep="" data-r="lead"><span class="no" data-keep="">2</span><span class="tx" data-keep=""><span class="sk" data-keep="">FROM</span><span data-keep=""> certificates</span></span></div><div class="cdl lit" data-keep="" data-r="lead"><span class="no" data-keep="">3</span><span class="tx" data-keep=""><span class="sk" data-keep="">WHERE</span><span data-keep=""> expires_at &lt; </span><span class="sf" data-keep="">now</span><span data-keep="">() + </span><span class="sk" data-keep="">interval</span><span data-keep=""> </span><span class="ss" data-keep="">'30 days'</span></span></div><div class="cdl lit" data-keep="" data-r="lead"><span class="no" data-keep="">4</span><span class="tx" data-keep=""><span class="sk" data-keep="">ORDER</span><span data-keep=""> </span><span class="sk" data-keep="">BY</span><span data-keep=""> expires_at;</span></span></div></div></div>
+          <div class="cbk" style="overflow:hidden" data-keep=""><div class="cin" data-keep=""><div class="cdl lit" data-keep="" data-r="lead"><span class="no" data-keep="">1</span><span class="tx" data-keep=""><span class="sk" data-keep="">SELECT</span><span data-keep=""> id, customer_id, holder_name, holder_email, expires_at</span></span><span class="flg">Lead</span></div><div class="cdl lit" data-keep="" data-r="lead"><span class="no" data-keep="">2</span><span class="tx" data-keep=""><span class="sk" data-keep="">FROM</span><span data-keep=""> certificates</span></span></div><div class="cdl lit" data-keep="" data-r="lead"><span class="no" data-keep="">3</span><span class="tx" data-keep=""><span class="sk" data-keep="">WHERE</span><span data-keep=""> expires_at &lt; </span><span class="sf" data-keep="">now</span><span data-keep="">() + </span><span class="sk" data-keep="">interval</span><span data-keep=""> </span><span class="ss" data-keep="">'30 days'</span></span></div><div class="cdl lit" data-keep="" data-r="lead"><span class="no" data-keep="">4</span><span class="tx" data-keep=""><span class="sk" data-keep="">ORDER</span><span data-keep=""> </span><span class="sk" data-keep="">BY</span><span data-keep=""> expires_at;</span></span></div></div></div>
           <section class="sec" aria-label="Rows">
             <div class="sh">
               <h2>Rows</h2>
@@ -102,7 +102,7 @@
           </svg>
         </button>
         <a class="cnt" href="#" title="List the steps">Step 11 of 11</a>
-        <span class="cap"><b class="clip" title="certdb, 1 query">certdb, 1 query</b><span class="clip" title=""></span></span>
+        <span class="cap"><b class="clip" title="ordersdb, 1 query">ordersdb, 1 query</b><span class="clip" title=""></span></span>
         <span class="prog">Now</span>
         <button class="btn">Hold</button>
         <a class="ib" aria-label="Stop Following" href="#" title="Stop Following (⌃⌥F)">
@@ -127,9 +127,9 @@
             <span class="clip">Certificates:Issuer</span>
             <time>10:48</time>
           </button>
-          <button class="rl" aria-current="step" title="certdb, 1 query">
+          <button class="rl" aria-current="step" title="ordersdb, 1 query">
             <span class="no">11</span>
-            <span class="clip">certdb, 1 query</span>
+            <span class="clip">ordersdb, 1 query</span>
             <time>10:49</time>
           </button>
         </div>

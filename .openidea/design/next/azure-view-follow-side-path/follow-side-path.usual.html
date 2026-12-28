@@ -112,13 +112,13 @@
                     <span></span>
                     <span class="cel mono" role="cell"><span class="clip" title="10:47:10">10:47:10</span></span>
                     <span class="cel mono" role="cell"><span class="clip" title="x2k4p">x2k4p</span></span>
-                    <span class="cel mono" role="cell"><span class="clip" title="GET /api/v1/scopes/‹4410› → 200 in 38 ms">GET /api/v1/scopes/‹4410› → 200 in 38 ms</span></span>
+                    <span class="cel mono" role="cell"><span class="clip" title="GET /api/v1/orders/‹4410› → 200 in 38 ms">GET /api/v1/orders/‹4410› → 200 in 38 ms</span></span>
                   </div>
                   <div class="tr lit" data-r="lead" role="row">
                     <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
                     <span class="cel mono" role="cell"><span class="clip" title="10:47:08">10:47:08</span></span>
                     <span class="cel mono" role="cell"><span class="clip" title="m7d2q">m7d2q</span></span>
-                    <span class="cel mono" role="cell"><span class="clip" title="Slow query on certdb · 1,604 ms">Slow query on certdb · 1,604 ms</span></span>
+                    <span class="cel mono" role="cell"><span class="clip" title="Slow query on ordersdb · 1,604 ms">Slow query on ordersdb · 1,604 ms</span></span>
                   </div>
                   <div class="tr lit" data-r="lead" role="row">
                     <span class="mk" aria-label="Failing" data-s="bad" role="img" title="Failing"></span>
@@ -182,20 +182,20 @@
                     <circle cx="8" cy="8" r="5.75"></circle>
                     <path d="m4 4 8 8"></path>
                   </svg>
-                  <span class="cl" data-keep="" title="psql -h psql-orders-np-eus -d certdb -c &quot;select count(*) from certificates&quot;"><span class="sx" data-keep="">psql</span><span data-keep=""> -h psql-orders-np-eus -d certdb -c </span><span class="ss" data-keep="">"select count(*) from certificates"</span></span>
+                  <span class="cl" data-keep="" title="psql -h psql-orders-np-eus -d ordersdb -c &quot;select count(*) from certificates&quot;"><span class="sx" data-keep="">psql</span><span data-keep=""> -h psql-orders-np-eus -d ordersdb -c </span><span class="ss" data-keep="">"select count(*) from certificates"</span></span>
                   <span>Not run</span>
                 </div>
                 <div class="told">
                   <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
                     <path d="M3 3.5h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H7L4 14v-2.5H3a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1Z"></path>
                   </svg>
-                  <span class="clip" style="flex: 1" title="Ask certdb with execute_sql_query">Ask certdb with execute_sql_query</span>
+                  <span class="clip" style="flex: 1" title="Ask ordersdb with execute_sql_query">Ask ordersdb with execute_sql_query</span>
                 </div>
                 <div class="told">
                   <svg style="color: var(--success)" aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
                     <path d="m3.5 8.5 3 3 6-7"></path>
                   </svg>
-                  <span class="clip" style="flex: 1" title="Asked certdb: 1 query, 1 row, read only">Asked certdb: 1 query, 1 row, read only</span>
+                  <span class="clip" style="flex: 1" title="Asked ordersdb: 1 query, 1 row, read only">Asked ordersdb: 1 query, 1 row, read only</span>
                   <span class="asr">11:12</span>
                 </div>
               </div>
@@ -212,22 +212,22 @@
             </div>
             <div style="flex: 1; display: flex; min-height: 0">
               <div style="flex: none; width: 184px; padding: 4px 6px; border-right: 1px solid var(--border-content)">
-                <button class="rl" aria-current="step" title="psql-orders-np-eus, certdb">
+                <button class="rl" aria-current="step" title="psql-orders-np-eus, ordersdb">
                   <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
                     <ellipse cx="8" cy="3.75" rx="5" ry="1.9"></ellipse>
                     <path d="M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8"></path>
                   </svg>
-                  <span class="clip">certdb</span>
+                  <span class="clip">ordersdb</span>
                   <span class="env" data-env="nonprod">nonprod</span>
                 </button>
                 <button class="rl" style="padding-left: 26px" title="certificates"><span class="clip">certificates</span></button>
-                <button class="rl" style="padding-left: 26px" title="organizations"><span class="clip">organizations</span></button>
-                <button class="rl" title="certdb in the local container">
+                <button class="rl" style="padding-left: 26px" title="customers"><span class="clip">customers</span></button>
+                <button class="rl" title="ordersdb in the local container">
                   <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
                     <ellipse cx="8" cy="3.75" rx="5" ry="1.9"></ellipse>
                     <path d="M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8"></path>
                   </svg>
-                  <span class="clip">certdb</span>
+                  <span class="clip">ordersdb</span>
                   <span class="env" data-env="local">local</span>
                 </button>
               </div>
@@ -260,7 +260,7 @@
               </svg>
             </a>
           </span>
-          <span class="path clip">Database <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">certdb</span></span>
+          <span class="path clip">Database <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">ordersdb</span></span>
           <span class="end"><span class="bi">main</span></span>
         </footer>
       </div>
@@ -299,7 +299,7 @@
                   <span class="cl" data-keep="" title="./scripts/smoke.sh --env nonprod --timeout 30 --report artifacts/smoke-nonprod.json"><span data-keep="">./</span><span class="sx" data-keep="">scripts</span><span data-keep="">/smoke.sh --env nonprod --timeout </span><span class="sn" data-keep="">30</span><span data-keep=""> --report artifacts/smoke-nonprod.json</span></span>
                   <span>Stopped, 1 request seen</span>
                 </div>
-                <div class="cbk" style="overflow:hidden" data-keep=""><div class="cin" data-keep=""><div class="cdl" data-keep=""><span class="no" data-keep="">1</span><span class="tx" data-keep=""><span class="sc" data-keep="">#!/usr/bin/env bash</span></span><span style="position: sticky; right: 6px; margin-left: auto; padding-left: 12px" data-keep=""></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">2</span><span class="tx" data-keep=""><span class="sx" data-keep="">set</span><span data-keep=""> -euo pipefail</span></span><span style="position: sticky; right: 6px; margin-left: auto; padding-left: 12px" data-keep=""><span class="chip">ran</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">3</span><span class="tx" data-keep=""><span class="sx" data-keep="">curl</span><span data-keep=""> -sf </span><span class="ss" data-keep="">"$API/healthz"</span></span><span style="position: sticky; right: 6px; margin-left: auto; padding-left: 12px" data-keep=""><span class="chip" style="color: var(--warning)">sent, then stopped</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">4</span><span class="tx" style="opacity: .55" data-keep=""><span class="sx" data-keep="">curl</span><span data-keep=""> -sf </span><span class="ss" data-keep="">"$API/api/v1/certificates?expiringWithin=30"</span></span><span style="position: sticky; right: 6px; margin-left: auto; padding-left: 12px" data-keep=""><span class="chip">not run</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">5</span><span class="tx" style="opacity: .55" data-keep=""><span class="sx" data-keep="">curl</span><span data-keep=""> -sf </span><span class="ss" data-keep="">"$API/api/v1/certificates/8812"</span></span><span style="position: sticky; right: 6px; margin-left: auto; padding-left: 12px" data-keep=""><span class="chip">not run</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">6</span><span class="tx" style="opacity: .55" data-keep=""><span class="sx" data-keep="">curl</span><span data-keep=""> -sf </span><span class="ss" data-keep="">"$API/api/v1/certificates/8812/scopes"</span></span><span style="position: sticky; right: 6px; margin-left: auto; padding-left: 12px" data-keep=""><span class="chip">not run</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">7</span><span class="tx" style="opacity: .55" data-keep=""><span class="sx" data-keep="">curl</span><span data-keep=""> -sf </span><span class="ss" data-keep="">"$API/api/v1/scopes/4410"</span></span><span style="position: sticky; right: 6px; margin-left: auto; padding-left: 12px" data-keep=""><span class="chip">not run</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">8</span><span class="tx" style="opacity: .55" data-keep=""><span class="sx" data-keep="">curl</span><span data-keep=""> -sf </span><span class="ss" data-keep="">"$API/api/v1/organizations/1042"</span></span><span style="position: sticky; right: 6px; margin-left: auto; padding-left: 12px" data-keep=""><span class="chip">not run</span></span></div></div></div>
+                <div class="cbk" style="overflow:hidden" data-keep=""><div class="cin" data-keep=""><div class="cdl" data-keep=""><span class="no" data-keep="">1</span><span class="tx" data-keep=""><span class="sc" data-keep="">#!/usr/bin/env bash</span></span><span style="position: sticky; right: 6px; margin-left: auto; padding-left: 12px" data-keep=""></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">2</span><span class="tx" data-keep=""><span class="sx" data-keep="">set</span><span data-keep=""> -euo pipefail</span></span><span style="position: sticky; right: 6px; margin-left: auto; padding-left: 12px" data-keep=""><span class="chip">ran</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">3</span><span class="tx" data-keep=""><span class="sx" data-keep="">curl</span><span data-keep=""> -sf </span><span class="ss" data-keep="">"$API/healthz"</span></span><span style="position: sticky; right: 6px; margin-left: auto; padding-left: 12px" data-keep=""><span class="chip" style="color: var(--warning)">sent, then stopped</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">4</span><span class="tx" style="opacity: .55" data-keep=""><span class="sx" data-keep="">curl</span><span data-keep=""> -sf </span><span class="ss" data-keep="">"$API/api/v1/certificates?expiringWithin=30"</span></span><span style="position: sticky; right: 6px; margin-left: auto; padding-left: 12px" data-keep=""><span class="chip">not run</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">5</span><span class="tx" style="opacity: .55" data-keep=""><span class="sx" data-keep="">curl</span><span data-keep=""> -sf </span><span class="ss" data-keep="">"$API/api/v1/certificates/8812"</span></span><span style="position: sticky; right: 6px; margin-left: auto; padding-left: 12px" data-keep=""><span class="chip">not run</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">6</span><span class="tx" style="opacity: .55" data-keep=""><span class="sx" data-keep="">curl</span><span data-keep=""> -sf </span><span class="ss" data-keep="">"$API/api/v1/certificates/8812/orders"</span></span><span style="position: sticky; right: 6px; margin-left: auto; padding-left: 12px" data-keep=""><span class="chip">not run</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">7</span><span class="tx" style="opacity: .55" data-keep=""><span class="sx" data-keep="">curl</span><span data-keep=""> -sf </span><span class="ss" data-keep="">"$API/api/v1/orders/4410"</span></span><span style="position: sticky; right: 6px; margin-left: auto; padding-left: 12px" data-keep=""><span class="chip">not run</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">8</span><span class="tx" style="opacity: .55" data-keep=""><span class="sx" data-keep="">curl</span><span data-keep=""> -sf </span><span class="ss" data-keep="">"$API/api/v1/customers/1042"</span></span><span style="position: sticky; right: 6px; margin-left: auto; padding-left: 12px" data-keep=""><span class="chip">not run</span></span></div></div></div>
                 <div class="told">
                   <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
                     <path d="M3 3.5h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H7L4 14v-2.5H3a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1Z"></path>
@@ -366,7 +366,7 @@
                 <div class="tr lit" data-r="builder" role="row">
                   <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
                   <span class="cel mono" role="cell"><span class="clip" title="GET">GET</span></span>
-                  <span class="cel mono" role="cell"><span class="clip" title="/api/v1/certificates/8812/scopes">/api/v1/certificates/8812/scopes</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="/api/v1/certificates/8812/orders">/api/v1/certificates/8812/orders</span></span>
                   <span class="cel num" role="cell"><span class="clip" title="200">200</span></span>
                   <span class="cel num" role="cell"><span class="clip" title="33 ms">33 ms</span></span>
                   <span class="cel num" role="cell"><span class="clip" title="14:20">14:20</span></span>
@@ -374,7 +374,7 @@
                 <div class="tr lit" data-r="builder" role="row">
                   <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
                   <span class="cel mono" role="cell"><span class="clip" title="GET">GET</span></span>
-                  <span class="cel mono" role="cell"><span class="clip" title="/api/v1/scopes/4410">/api/v1/scopes/4410</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="/api/v1/orders/4410">/api/v1/orders/4410</span></span>
                   <span class="cel num" role="cell"><span class="clip" title="200">200</span></span>
                   <span class="cel num" role="cell"><span class="clip" title="38 ms">38 ms</span></span>
                   <span class="cel num" role="cell"><span class="clip" title="14:20">14:20</span></span>
@@ -382,7 +382,7 @@
                 <div class="tr lit" data-r="builder" role="row">
                   <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
                   <span class="cel mono" role="cell"><span class="clip" title="GET">GET</span></span>
-                  <span class="cel mono" role="cell"><span class="clip" title="/api/v1/organizations/1042">/api/v1/organizations/1042</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="/api/v1/customers/1042">/api/v1/customers/1042</span></span>
                   <span class="cel num" role="cell"><span class="clip" title="200">200</span></span>
                   <span class="cel num" role="cell"><span class="clip" title="35 ms">35 ms</span></span>
                   <span class="cel num" role="cell"><span class="clip" title="14:20">14:20</span></span>

@@ -78,13 +78,13 @@
     <div class="eds">
       <section class="isl held" style="flex: 1" aria-label="Query" data-r="lead">
         <div class="etabs">
-          <button class="tab" aria-current="false" title="Your own query on certdb"><svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14"><ellipse cx="8" cy="3.75" rx="5" ry="1.9"></ellipse><path d="M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8"></path></svg>certdb</button>
-          <button class="tab" aria-current="page" title="The Lead’s query on certdb. You can read it, not type in it"><svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14"><ellipse cx="8" cy="3.75" rx="5" ry="1.9"></ellipse><path d="M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8"></path></svg>certdb<span class="qm"><span class="fwf" aria-label="The Lead’s query" data-r="lead" role="img" title="The Lead’s query"><svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13"><path d="M4 14.25V2.25"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path></svg></span></span></button>
+          <button class="tab" aria-current="false" title="Your own query on ordersdb"><svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14"><ellipse cx="8" cy="3.75" rx="5" ry="1.9"></ellipse><path d="M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8"></path></svg>ordersdb</button>
+          <button class="tab" aria-current="page" title="The Lead’s query on ordersdb. You can read it, not type in it"><svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14"><ellipse cx="8" cy="3.75" rx="5" ry="1.9"></ellipse><path d="M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8"></path></svg>ordersdb<span class="qm"><span class="fwf" aria-label="The Lead’s query" data-r="lead" role="img" title="The Lead’s query"><svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13"><path d="M4 14.25V2.25"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path></svg></span></span></button>
           <span style="flex: 1"></span>
           <span class="env" data-env="nonprod">nonprod</span>
         </div>
         <div class="tools" aria-label="Query Console" role="toolbar"><span class="ro"><svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14"><circle cx="8" cy="8" r="5.5"></circle><path d="M8 5v3l2 1.5"></path></svg><span class="mono">10:49:12</span></span><span class="ro" title="SELECT and EXPLAIN only, for you and for every agent"><svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14"><rect height="6.5" rx="1" width="9" x="3.5" y="7"></rect><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"></path></svg>Read-only</span><span class="clip" style="flex: 1" title="Signed in with Microsoft Entra">As you</span></div>
-        <div class="cbk" style="flex: none; border-radius: 0; background: none;overflow:hidden" data-keep=""><div class="cin" data-keep=""><div class="cdl lit" data-keep="" data-r="lead"><span class="no" data-keep="">1</span><span class="tx" data-keep=""><span class="sk" data-keep="">SELECT</span><span data-keep=""> id, organization_id, holder_name, holder_email, expires_at</span></span></div><div class="cdl lit" data-keep="" data-r="lead"><span class="no" data-keep="">2</span><span class="tx" data-keep=""><span class="sk" data-keep="">FROM</span><span data-keep=""> certificates</span></span></div><div class="cdl lit" data-keep="" data-r="lead"><span class="no" data-keep="">3</span><span class="tx" data-keep=""><span class="sk" data-keep="">WHERE</span><span data-keep=""> expires_at &lt; </span><span class="sf" data-keep="">now</span><span data-keep="">() + </span><span class="sk" data-keep="">interval</span><span data-keep=""> </span><span class="ss" data-keep="">'30 days'</span></span></div><div class="cdl lit" data-keep="" data-r="lead"><span class="no" data-keep="">4</span><span class="tx" data-keep=""><span class="sk" data-keep="">ORDER</span><span data-keep=""> </span><span class="sk" data-keep="">BY</span><span data-keep=""> expires_at;</span></span></div></div></div>
+        <div class="cbk" style="flex: none; border-radius: 0; background: none;overflow:hidden" data-keep=""><div class="cin" data-keep=""><div class="cdl lit" data-keep="" data-r="lead"><span class="no" data-keep="">1</span><span class="tx" data-keep=""><span class="sk" data-keep="">SELECT</span><span data-keep=""> id, customer_id, holder_name, holder_email, expires_at</span></span></div><div class="cdl lit" data-keep="" data-r="lead"><span class="no" data-keep="">2</span><span class="tx" data-keep=""><span class="sk" data-keep="">FROM</span><span data-keep=""> certificates</span></span></div><div class="cdl lit" data-keep="" data-r="lead"><span class="no" data-keep="">3</span><span class="tx" data-keep=""><span class="sk" data-keep="">WHERE</span><span data-keep=""> expires_at &lt; </span><span class="sf" data-keep="">now</span><span data-keep="">() + </span><span class="sk" data-keep="">interval</span><span data-keep=""> </span><span class="ss" data-keep="">'30 days'</span></span></div><div class="cdl lit" data-keep="" data-r="lead"><span class="no" data-keep="">4</span><span class="tx" data-keep=""><span class="sk" data-keep="">ORDER</span><span data-keep=""> </span><span class="sk" data-keep="">BY</span><span data-keep=""> expires_at;</span></span></div></div></div>
         <div class="tools" style="border-top: 1px solid var(--border-content)" aria-label="Result actions" role="toolbar">
           <b style="padding: 0 6px; font-weight: 600; color: var(--fg-strong)">41 of 41 rows</b>
           <span class="ro" title="holder_name and holder_email are personal data. You and the agents see the same">2 columns masked</span>
@@ -107,7 +107,7 @@
               <div class="tr th" role="row">
                 <span role="columnheader"></span>
                 <span role="columnheader">id</span>
-                <span role="columnheader">organization_id</span>
+                <span role="columnheader">customer_id</span>
                 <span role="columnheader">holder_name</span>
                 <span role="columnheader">holder_email</span>
                 <span role="columnheader">expires_at</span>
@@ -397,12 +397,12 @@
         </button>
       </div>
       <div class="tree" aria-label="Data sources" role="group">
-        <button class="nd" style="padding-left: 6px" aria-current="false" data-r="lead" title="certdb in nonprod, read-only">
+        <button class="nd" style="padding-left: 6px" aria-current="false" data-r="lead" title="ordersdb in nonprod, read-only">
           <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
             <ellipse cx="8" cy="3.75" rx="5" ry="1.9"></ellipse>
             <path d="M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8"></path>
           </svg>
-          <span class="clip">certdb</span>
+          <span class="clip">ordersdb</span>
           <span class="env" data-env="nonprod">nonprod</span>
         </button>
         <button class="nd" style="padding-left: 22px" aria-current="false" data-r="lead" title="public">
@@ -418,19 +418,19 @@
           </svg>
           <span class="clip">certificates</span>
         </button>
-        <button class="nd" style="padding-left: 38px" aria-current="false" data-r="lead" title="organizations">
+        <button class="nd" style="padding-left: 38px" aria-current="false" data-r="lead" title="customers">
           <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
             <rect height="10.5" rx="1" width="11.5" x="2.25" y="2.75"></rect>
             <path d="M2.25 6.25h11.5M6.5 6.25v7"></path>
           </svg>
-          <span class="clip">organizations</span>
+          <span class="clip">customers</span>
         </button>
-        <button class="nd" style="padding-left: 38px" aria-current="false" data-r="lead" title="scopes">
+        <button class="nd" style="padding-left: 38px" aria-current="false" data-r="lead" title="orders">
           <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
             <rect height="10.5" rx="1" width="11.5" x="2.25" y="2.75"></rect>
             <path d="M2.25 6.25h11.5M6.5 6.25v7"></path>
           </svg>
-          <span class="clip">scopes</span>
+          <span class="clip">orders</span>
         </button>
         <button class="nd" style="padding-left: 38px" aria-current="false" data-r="lead" title="__EFMigrationsHistory">
           <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
@@ -439,20 +439,20 @@
           </svg>
           <span class="clip">__EFMigrationsHistory</span>
         </button>
-        <button class="nd" style="padding-left: 6px" aria-current="false" data-r="lead" title="certdb in dev">
+        <button class="nd" style="padding-left: 6px" aria-current="false" data-r="lead" title="ordersdb in dev">
           <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
             <ellipse cx="8" cy="3.75" rx="5" ry="1.9"></ellipse>
             <path d="M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8"></path>
           </svg>
-          <span class="clip">certdb</span>
+          <span class="clip">ordersdb</span>
           <span class="env" data-env="dev">dev</span>
         </button>
-        <button class="nd" style="padding-left: 6px" aria-current="false" data-r="lead" title="certdb in the local container">
+        <button class="nd" style="padding-left: 6px" aria-current="false" data-r="lead" title="ordersdb in the local container">
           <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
             <ellipse cx="8" cy="3.75" rx="5" ry="1.9"></ellipse>
             <path d="M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8"></path>
           </svg>
-          <span class="clip">certdb</span>
+          <span class="clip">ordersdb</span>
           <span class="env" data-env="local">local</span>
         </button>
       </div>
@@ -522,7 +522,7 @@
       </a>
       <button class="cnt" title="List the steps">Step 11 of 11</button>
       <span class="cap">
-        <b class="clip" title="certdb, 1 query">certdb, 1 query</b>
+        <b class="clip" title="ordersdb, 1 query">ordersdb, 1 query</b>
         <span class="clip" title="41 rows match, no error">41 rows match, no error</span>
       </span>
       <span class="prog">Working on this step</span>
@@ -560,7 +560,7 @@
         </svg>
       </a>
     </span>
-    <span class="path clip">Database <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">certdb, nonprod</span></span>
+    <span class="path clip">Database <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">ordersdb, nonprod</span></span>
     <span class="end"><span class="bi">main</span><span class="bi">2 agents work</span></span>
   </footer>
 </div>

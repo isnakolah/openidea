@@ -205,3 +205,4 @@ before and now have their diff: `factory-commit/commit-left`, `factory-commit/co
 - Not shown yet: that a further pass changes nothing. The second pass was stopped by order; `pnpm design:capture --check` tells it.
 - `own_book` failed on Game studio (6b6e4fdf8) over a text, "Look book: lamp light". The test took it for an address; it now asks for `book:` without a blank behind it.
 - `FollowMode` and `FollowCost` are sorted in. `acr-shared-d-eus` is a sample.
+- Azure: Agents, followed, again from the renamed boards: 41 pages, 114 states, 3.2 MB, 25 s; `FollowMode` and `FollowCost` are in. 6 looked at. None of the old sample names is left in it.
