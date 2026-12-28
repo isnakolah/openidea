@@ -194,3 +194,14 @@ Every cargo call has `CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO
 - Held by the coordinator: every group of the Azure boards, until sample names in them are renamed. "Agents, followed" is converted again then.
 - `Network` was stopped for two things: addresses of a private network (10.30/10.40/10.50, made by the board's own script) and one host in a
   button, the storage account `storders…eus001` at `blob.core.windows.net` (the word "orders" inside it does not stand alone, so it is no sample).
+
+## The last capture pass
+
+524 screens, 1,275 s, none failed, 17 not alike as before. 492 drawings changed: 443 only lose a left-over `tabindex="-1"`. Three were taken too early
+before and now have their diff: `factory-commit/commit-left`, `factory-commit/commit-secret`, `factory-changes/changes-unified`. The rest is spacing, focus and small measures.
+
+- The capture waits until nothing is loaded any more (400 ms without a request and without a change).
+- A picture inside a drawing that looks like the book's keeps the book's file. Sheets, and the rules of the editor's sheet, keep the book's order. **Departure:** a changed order of sheets in the product does not reach the book by itself.
+- Not shown yet: that a further pass changes nothing. The second pass was stopped by order; `pnpm design:capture --check` tells it.
+- `own_book` failed on Game studio (6b6e4fdf8) over a text, "Look book: lamp light". The test took it for an address; it now asks for `book:` without a blank behind it.
+- `FollowMode` and `FollowCost` are sorted in. `acr-shared-d-eus` is a sample.

@@ -666,6 +666,9 @@ function copyAttributes(el: Element, copy: Element, cut: Cut) {
     } else if (name === "href") copy.setAttribute(name, "#");
     else if (name.startsWith("data-")) {
       if (name === "data-keep" || cut.attributes.has(name)) copy.setAttribute(name, value);
+    } else if (name === "tabindex" && value === "-1" && !matches(el, ":focus")) {
+      // The IDE leaves it on whatever once had the focus.
+      continue;
     } else if (name !== "contenteditable" && (!BEHAVIOUR.has(name) || cut.attributes.has(name))) {
       copy.setAttribute(name, value);
     }

@@ -77,7 +77,7 @@
         ]
       }
     ],
-    "samples": ["ORD", "acrsharednpeus"],
+    "samples": ["ORD", "acrsharednpeus", "acr-shared-d-eus"],
     "ideas": ["Explorations"],
     "statesOf": {
       "MainVolume": "Main",
@@ -469,6 +469,7 @@
     "why": "Follow for agents in Azure, the database, requests, the browser and the terminal.",
     "boards": [
       "FollowParts",
+      "FollowMode",
       "FollowCard",
       "FollowOffer",
       "FollowAzure",
@@ -495,6 +496,7 @@
       "FollowThen",
       "FollowTrail",
       "FollowRecord",
+      "FollowCost",
       "FollowDay",
       "FollowLead",
       "FollowTask",
@@ -508,7 +510,7 @@
       "FollowWatchIdea",
       "FollowWebIdea"
     ],
-    "samples": ["ORD", "acrsharednpeus"],
+    "samples": ["ORD", "acrsharednpeus", "acr-shared-d-eus"],
     "ideas": ["Explorations"],
     "unsure": [
       {

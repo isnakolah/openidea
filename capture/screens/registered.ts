@@ -4,7 +4,7 @@
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { isRepeated, type LeftOut, type Registry } from "../complete.ts";
 import { expect, act, idOf, openWorkbench, USUAL, WINDOW, wordsOf, type Screen } from "./screen.ts";
 
@@ -74,6 +74,14 @@ export async function openScene(page: Page, name: string): Promise<void> {
   await expect(page.locator("html[data-factory-scene=open]")).toHaveCount(1, { timeout: 20_000 });
 }
 
+/** The page and the area around it both ask for the focus as they load; the page is to have it. */
+const holdFocus = (part: Locator) =>
+  expect(async () => {
+    await part.focus();
+    await part.page().waitForTimeout(500);
+    await expect(part).toBeFocused({ timeout: 100 });
+  }).toPass();
+
 function scenes(registry: Registry, groups: readonly string[]): Screen[] {
   if (groups.length !== registry.scenes.length) {
     throw new Error(
@@ -94,7 +102,10 @@ function scenes(registry: Registry, groups: readonly string[]): Screen[] {
         part: "[data-toolwindow-frame]",
         orPopup: true,
         covers: [`scene:${name}`],
-        open: (page: Page) => openScene(page, name),
+        open: async (page: Page) => {
+          await openScene(page, name);
+          if (name === "Retro") await holdFocus(page.getByRole("heading", { name: "Looking back" }));
+        },
         states: [USUAL],
       })),
   );

@@ -22,7 +22,12 @@ fn the_repositorys_own_book_is_whole() {
                 let html = drawing(&root, &spot).unwrap();
                 let size = (state.width.unwrap_or(frame.width), state.height.unwrap_or(frame.height));
                 let document = compose(&root, &shared, page, &html, size).unwrap_or_else(|e| panic!("{spot}: {e}"));
-                assert!(!document.contains("book:"), "{spot} still names a file of the book");
+                // "Look book: lamp light" is a text; an address has no blank behind the colon.
+                let mut named = document.match_indices("book:").map(|(at, found)| &document[at + found.len()..]);
+                assert!(
+                    named.all(|rest| rest.starts_with(char::is_whitespace)),
+                    "{spot} still names a file of the book"
+                );
             }
         }
     }

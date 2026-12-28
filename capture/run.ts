@@ -11,7 +11,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, write
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { chromium, type Browser } from "@playwright/test";
+import { chromium, type Browser, type Page } from "@playwright/test";
 import { differing, draw, freshPage, isAlike, pictureOf, proofPage, startServer } from "./browser.ts";
 import { changes, isSameDrawing, isSamePage } from "./compare.ts";
 import { completeness, everything, floatingFiles, readRegistry, type Completeness, type LeftOut } from "./complete.ts";
@@ -110,7 +110,32 @@ const spots = (files: readonly string[]) =>
 
 const secrets = privateWords(thisComputer(ROOT));
 
+/** The same picture comes out a little different each time. One that looks like the book's is the book's. */
+async function withKnownPictures(page: Page, spot: string, shot: Shot): Promise<Shot> {
+  const [group, frame, state] = spot.split("/");
+  const file = path.join(ROOT, BOOK, "built", group!, `${frame}.${state}.html`);
+  if (!existsSync(file) || !shot.pictures.length) return shot;
+  const named = (html: string) => [
+    ...new Set([...html.matchAll(/book:pictures\/([\w-]+\.png)/g)].map(([, name]) => name!)),
+  ];
+  const [now, before] = [named(shot.html), named(readFileSync(file, "utf8"))];
+  if (now.length !== before.length) return shot;
+  let { html, pictures } = shot;
+  for (const [i, name] of now.entries()) {
+    const picture = pictures.find((one) => one.name === name);
+    const old = path.join(ROOT, BOOK, "pictures", before[i]!);
+    if (!picture || !existsSync(old)) continue;
+    const bytes = readFileSync(old);
+    // oxlint-disable-next-line no-await-in-loop -- one page, one picture at a time
+    if ((await differing(page, Buffer.from(picture.base64, "base64"), bytes)) > 0) continue;
+    html = html.replaceAll(`book:pictures/${name}`, `book:pictures/${before[i]}`);
+    pictures = pictures.map((one) => (one === picture ? { name: before[i]!, base64: bytes.toString("base64") } : one));
+  }
+  return { ...shot, html, pictures };
+}
+
 async function capture(browser: Browser, address: string, screens: readonly Screen[]) {
+  const beside = await proofPage(browser);
   const failures: Failure[] = [];
   const loading: string[] = [];
   const pictures = new Map<string, Buffer>();
@@ -127,7 +152,10 @@ async function capture(browser: Browser, address: string, screens: readonly Scre
     try {
       for (const state of screen.states) {
         // oxlint-disable-next-line no-await-in-loop -- the states of a screen in turn; screens run side by side
-        const { shot, picture, spinner } = await draw(browser, address, screen, state);
+        const seen = await draw(browser, address, screen, state);
+        const { picture, spinner } = seen;
+        // oxlint-disable-next-line no-await-in-loop -- as above
+        const shot = await withKnownPictures(beside, `${screen.id}/${state.id}`, seen.shot);
         const found = privateIn(shot.html, secrets);
         if (found.length) throw new Error(`${state.id} shows ${found.join(" and ")}`);
         shots.push({ ...shot, sheets: shot.sheets.map(once) });
@@ -143,6 +171,7 @@ async function capture(browser: Browser, address: string, screens: readonly Scre
       if (done % 25 === 0) console.log(`${done} of ${screens.length}`);
     }
   });
+  await beside.context().close();
   return { taken: all.filter((one) => one !== null), failures, loading, pictures };
 }
 

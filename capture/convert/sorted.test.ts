@@ -16,7 +16,7 @@ describe("sorted.json", () => {
       ["Azure: Live in the board", 37],
       ["Azure: Popups", 60],
       ["Azure: Review", 49],
-      ["Azure: Agents, followed", 39],
+      ["Azure: Agents, followed", 41],
       ["Game studio", 73],
       ["Hover card", 2],
       ["Agent workbench", 1],
@@ -33,10 +33,10 @@ describe("sorted.json", () => {
     return entry.boards!.filter((board) => !inside.has(board));
   };
 
-  it("makes 248 pages of them, each with an id of its own", () => {
-    expect(next.map((entry) => pagesOf(entry).length)).toEqual([33, 55, 45, 39, 73, 2, 1]);
+  it("makes 250 pages of them, each with an id of its own", () => {
+    expect(next.map((entry) => pagesOf(entry).length)).toEqual([33, 55, 45, 41, 73, 2, 1]);
     const ids = next.flatMap((entry) => pagesOf(entry).map((board) => pageId(entry.topic, board)));
-    expect(new Set(ids).size).toBe(248);
+    expect(new Set(ids).size).toBe(250);
   });
 
   it("has eight choices, each between the plan and one idea", () => {

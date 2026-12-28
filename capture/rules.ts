@@ -81,6 +81,16 @@ export function together(screens: readonly (readonly RawSheet[])[]): RawSheet[] 
   }));
 }
 
+/**
+ * `now` in the order of `before`, the book's: which part of the app loads first is chance, and must not move the
+ * lines of a sheet. What is new stands behind the one it follows.
+ */
+export function asBefore(now: readonly string[], before: readonly string[], keyOf = (one: string) => one): string[] {
+  const mine = new Map(now.map((one) => [keyOf(one), one]));
+  const order = joined(new Set(before.map(keyOf)), [...mine.keys()]);
+  return [...order].flatMap((key) => mine.get(key) ?? []);
+}
+
 /** The rules of a sheet in the book's form: each ends with a `}` at the start of a line. */
 export const blocks = (css: string) => css.match(/[^]*?^\}\n/gm) ?? [];
 
