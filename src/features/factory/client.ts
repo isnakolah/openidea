@@ -2,11 +2,15 @@
 import { call, commands, isErrorKind, isTauri } from "@/platform/ipc";
 import type {
   CleanupReceipt,
+  DesignApprove,
+  DesignApproved,
   DesignDifferences,
   DesignDrawing,
   DesignDrawingOf,
   DesignDrawRequest,
+  DesignFoundations,
   DesignRead,
+  DesignTakenBack,
   DesignVersion,
   FactoryAction,
   FactoryCoverage,
@@ -92,10 +96,18 @@ export interface FactoryClient {
   drawingVersions(spot: string): Promise<DesignVersion[]>;
   /** What a state changes in the built one it was copied from. */
   designDifference(spot: string): Promise<DesignDifferences>;
+  /** Makes the stories of what is approved, all or none of them; without a factory the approval is kept. */
+  designApprove(approve: DesignApprove): Promise<DesignApproved>;
+  /** Takes a whole story back, by the id of its approval, until work on it has begun. */
+  designTakeBack(approval: string): Promise<DesignTakenBack>;
+  /** Who wants a feature, and why; an empty sentence removes it. */
+  designStory(group: string, story: string): Promise<void>;
   /** Copies and brings back drawings; no markup passes through the window. */
   draw(request: DesignDrawRequest): Promise<FactoryReceipt>;
   /** Asks a window to draw built screens, all without names; the job's number. */
   capture(wanted: { screens: string[]; find: boolean }): Promise<number>;
+  /** Reads the colours, type and spacing of the project's code into the book. */
+  foundations(): Promise<DesignFoundations>;
   skills(): Promise<Skill[]>;
   search(query: MemoryQuery): Promise<MemoryHit[]>;
   retros(): Promise<Retro[]>;
@@ -233,8 +245,13 @@ const hostClient: FactoryClient = {
   drawing: (of) => call(commands.factoryDesignDrawing(of)),
   drawingVersions: (spot) => call(commands.factoryDesignVersions(spot)),
   designDifference: (spot) => call(commands.factoryDesignDifference(spot)),
+  // One id per press: a retry after a lost answer makes no second story.
+  designApprove: (approve) => call(commands.factoryDesignApprove({ id: crypto.randomUUID(), approve })),
+  designTakeBack: (approval) => call(commands.factoryDesignTakeBack(approval)),
+  designStory: async (group, story) => void (await call(commands.factoryDesignStory(group, story))),
   draw: (request) => call(commands.factoryDesignDraw(request)),
   capture: (wanted) => call(commands.factoryDesignCapture(wanted)),
+  foundations: () => call(commands.factoryDesignFoundations()),
   skills: () => call(commands.factorySkills()),
   search: (query) => call(commands.factorySearch(query)),
   retros: () => call(commands.factoryRetros()),

@@ -111,7 +111,7 @@ fn no(value: &bool) -> bool {
 pub struct SavedBook {
     pub format: u32,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    groups: Vec<SavedTitle>,
+    groups: Vec<SavedGroup>,
     /// Without it: a command when there is a `capture`, else pictures.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     built: Option<DesignBuiltBy>,
@@ -119,8 +119,19 @@ pub struct SavedBook {
     capture: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     samples: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    foundations: Option<Foundations>,
+    #[serde(default, rename = "foundationsLeft", skip_serializing_if = "Vec::is_empty")]
+    foundations_left: Vec<DesignFoundationsLeft>,
     #[serde(flatten)]
     rest: Rest,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum Foundations {
+    /// The colours, type and spacing of the project were read into the entries.
+    Read,
 }
 
 /// `screens/<page>/<frame>.json`.
@@ -225,6 +236,18 @@ pub struct SavedOpening {
 
 /// A group or a row.
 #[derive(Serialize, Deserialize)]
+struct SavedGroup {
+    id: String,
+    title: String,
+    #[serde(default, skip_serializing_if = "unsaid")]
+    story: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    parts: Vec<SavedTitle>,
+    #[serde(flatten)]
+    rest: Rest,
+}
+
+#[derive(Serialize, Deserialize)]
 struct SavedTitle {
     id: String,
     title: String,
@@ -238,6 +261,8 @@ pub struct SavedPage {
     title: String,
     #[serde(default, skip_serializing_if = "unsaid")]
     group: Option<String>,
+    #[serde(default, skip_serializing_if = "unsaid")]
+    part: Option<String>,
     #[serde(default)]
     place: Number,
     #[serde(default, skip_serializing_if = "no")]
@@ -421,10 +446,17 @@ struct SavedLeftTask {
 impl SavedBook {
     pub fn of(book: &DesignBook, path: &str) -> Self {
         let at = Place { path };
-        let groups = book.groups.iter().map(|g| SavedTitle {
+        let part = |g: &DesignGroup, p: &DesignRow| SavedTitle {
+            rest: at.kept(&book.unknown, &format!("groups/{}/parts/{}", g.id, p.id)),
+            id: p.id.clone(),
+            title: p.title.clone(),
+        };
+        let groups = book.groups.iter().map(|g| SavedGroup {
             rest: at.kept(&book.unknown, &format!("groups/{}", g.id)),
             id: g.id.clone(),
             title: g.title.clone(),
+            story: said(g.story.clone()),
+            parts: g.parts.iter().map(|p| part(g, p)).collect(),
         });
         Self {
             format: FORMAT,
@@ -433,6 +465,8 @@ impl SavedBook {
                 .then_some(book.built_by),
             capture: said(book.capture.clone()),
             samples: book.samples.clone(),
+            foundations: book.foundations_read.then_some(Foundations::Read),
+            foundations_left: book.foundations_left.clone(),
             rest: at.kept(&book.unknown, ""),
         }
     }
@@ -441,13 +475,20 @@ impl SavedBook {
         let at = Place { path };
         for g in self.groups {
             at.keep(&mut book.unknown, &format!("groups/{}", g.id), g.rest);
-            book.groups.push(DesignGroup { id: g.id, title: g.title });
+            let mut parts = Vec::with_capacity(g.parts.len());
+            for p in g.parts {
+                at.keep(&mut book.unknown, &format!("groups/{}/parts/{}", g.id, p.id), p.rest);
+                parts.push(DesignRow { id: p.id, title: p.title });
+            }
+            book.groups.push(DesignGroup { id: g.id, title: g.title, story: said(g.story), parts });
         }
         at.keep(&mut book.unknown, "", self.rest);
         book.capture = said(self.capture);
         book.built_said = self.built.is_some();
         book.built_by = self.built.unwrap_or_else(|| DesignBuiltBy::usual(book.capture.as_deref()));
         book.samples = self.samples;
+        book.foundations_read = self.foundations.is_some();
+        book.foundations_left = self.foundations_left;
     }
 }
 
@@ -647,6 +688,7 @@ impl SavedPage {
         Self {
             title: page.title.clone(),
             group: said(page.group.clone()),
+            part: said(page.part.clone()),
             place: Number(page.place),
             own_styles: page.own_styles,
             rows: rows.collect(),
@@ -706,6 +748,9 @@ impl SavedPage {
             standing: None,
             copy_of: said(self.copy_of),
             problem: None,
+            part: said(self.part),
+            approval: None,
+            differences: 0,
         };
         (page, frames)
     }

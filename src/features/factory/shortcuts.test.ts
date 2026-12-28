@@ -7,6 +7,7 @@ const BOUND: Record<string, [string[], string[]]> = {
   "factory.board.open": [["Meta+1"], ["Alt+1"]],
   "factory.message": [["Meta+L"], ["Ctrl+L"]],
   "factory.task.back": [["Meta+["], ["Ctrl+Alt+Left"]],
+  "factory.design.makeTask": [["Meta+Enter"], ["Ctrl+Enter"]],
   "factory.design.actualSize": [["Meta+0"], ["Ctrl+0"]],
   "factory.design.zoomIn": [["Meta+="], ["Ctrl+="]],
   "factory.design.zoomOut": [["Meta+-"], ["Ctrl+-"]],

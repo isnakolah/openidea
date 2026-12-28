@@ -100,10 +100,12 @@ export const frame = (
   ...over,
 });
 
-const standingNow = ({ shelf, choice, task, standing }: DesignPage): DesignStanding | null => {
+export const standingNow = ({ shelf, choice, task, approval, standing }: DesignPage): DesignStanding | null => {
   if (shelf === "built") return null;
   if (choice?.state === "open") return "offered";
   if (task) return standing === "building" || standing === "built" ? standing : "task";
+  // Kept until there is a factory to make its story.
+  if (approval) return "task";
   return choice ? "chosen" : "drawn";
 };
 
@@ -735,7 +737,13 @@ export function applyDesign(book: DesignBook, action: FactoryAction): { book: De
       return next({ pages: [...book.pages.filter((p) => !action.pages.includes(p.id)), ...moved] });
     }
     case "designGroups":
-      return next({ groups: action.groups });
+      // What is sent without its sentence or its parts keeps them.
+      return next({
+        groups: action.groups.map((g) => {
+          const old = book.groups.find((b) => b.id === g.id);
+          return old ? { ...g, story: g.story ?? old.story, parts: g.parts ?? old.parts } : g;
+        }),
+      });
     case "designFramesMove": {
       const to = new Map(action.moves.map((m) => [m.frame, m]));
       return next({

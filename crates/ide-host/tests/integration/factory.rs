@@ -1021,8 +1021,9 @@ async fn a_capture_goes_from_the_button_to_the_book() {
         }
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
-    let job = job.expect("a window gets it");
-    assert_eq!(asked.await.unwrap().unwrap(), job.job);
+    let asked = asked.await.unwrap();
+    let job = job.unwrap_or_else(|| panic!("no window got it: {asked:?}"));
+    assert_eq!(asked.unwrap(), job.job);
     assert!(job.main && job.may_start, "the person asked");
 
     let drop = json!({

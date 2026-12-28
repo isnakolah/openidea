@@ -683,8 +683,11 @@ fn put_on_board(c: &mut Change<'_>, new: NewTask, from_design: bool) -> IdeResul
         return Err(IdeError::invalid("A task needs a title"));
     }
     goal::may_add(c, !new.fixes.is_empty())?;
-    // One that was set aside does not keep its design from being built.
-    let counts = |t: &TaskRecord| t.card.state != TaskState::Done && !(from_design && t.is_aside());
+    // One that was set aside does not keep its design from being built, and a feature may have several
+    // stories. A sub-task goes by the story it is in.
+    let is_part = from_design && new.parent.is_some();
+    let other_story = |t: &TaskRecord| from_design && (t.is_aside() || crate::design::builds(c.state, t.card.id));
+    let counts = |t: &TaskRecord| !is_part && t.card.state != TaskState::Done && !other_story(t);
     let same = c.state.tasks.values().find(|t| counts(t) && t.card.title.eq_ignore_ascii_case(&title));
     if let Some(same) = same {
         return Err(IdeError::new(
@@ -751,7 +754,7 @@ fn put_on_board(c: &mut Change<'_>, new: NewTask, from_design: bool) -> IdeResul
     if let Some(from_task) = from_task.filter(|t| Some(*t) != new.parent) {
         connect(c, id, LinkKind::DiscoveredDuring, from_task, message, None, &by)?;
     }
-    if c.is_lead() {
+    if c.is_lead() && !is_part {
         let why = match from_task {
             Some(t) => format!("It came up in #{t}."),
             None if from_design => "Its design is ready.".into(),
@@ -2674,7 +2677,24 @@ pub(super) fn report(
             }
         }
         let mut carried = false;
+        let line = crate::design::line(c.state, id, &result.check);
         match result.state {
+            // The comparison is the recorded run of a design.
+            CheckState::Passed if line == Some(Some(0)) => {
+                result.note.get_or_insert_with(|| crate::design::MATCHES.into());
+            }
+            CheckState::Passed if line == Some(None) => {
+                return Err(IdeError::invalid(format!(
+                    "“{text}” can't pass before it was held beside its design. Call design_compare first."
+                )));
+            }
+            CheckState::Passed if line.is_some() => {
+                let open = line.flatten().unwrap_or_default();
+                let differ = if open == 1 { "one thing differs".to_owned() } else { format!("{open} things differ") };
+                return Err(IdeError::invalid(format!(
+                    "“{text}” can't pass: {differ} from its design. Report it failed, or the person says it looks right."
+                )));
+            }
             // Whether an answer holds is judged, not run, and so is what using the product was like; then
             // the judgement is what is recorded.
             CheckState::Passed if result.proof.is_empty() && task.finds && result.note.is_some() => {}

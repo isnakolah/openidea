@@ -1,0 +1,6 @@
+.mark {
+  --icon-color: var(--success);
+  display: flex;
+  flex: none;
+  color: var(--success);
+}

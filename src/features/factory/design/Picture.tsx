@@ -9,7 +9,7 @@ import { editorService } from "@/workbench/contributions";
 import { worded } from "../shared/hostWords";
 import { useDrawing } from "./drawings";
 import { FRAME_SANDBOX, frameDocument } from "./frameDocument";
-import { sizeOf, spotOf, stateOf, typeFacts, versionsOf } from "./model";
+import { firstFamily, sizeOf, spotOf, stateOf, typeOf, versionsOf, weightWord } from "./model";
 import { useDesign } from "./state";
 import type { Size } from "./viewport";
 import styles from "./Picture.module.css";
@@ -42,10 +42,11 @@ const Paper = memo(function Paper({ html, title, size, scale, live, tabIndex = -
   );
 });
 
-/** A file of the project; the book is the main checkout's, whatever this window shows. */
-export function openBookFile(path: string) {
+/** A file of the project, at a line from 1; the book is the main checkout's, whatever this window shows. */
+export function openBookFile(path: string, line: number | null = null) {
   const root = projectIdentity(useProject.getState().project);
-  void editorService().openFile(root ? `${root}/${path}` : path, { focus: true });
+  const at = line === null ? {} : { selection: { line: line - 1, col: 0 } };
+  void editorService().openFile(root ? `${root}/${path}` : path, { focus: true, ...at });
 }
 
 /** Why a drawing can't be shown, with the file to look at. */
@@ -218,8 +219,30 @@ export function KeptPicture({
   );
 }
 
-/** The entry's CSS `font`; where the design's own typeface is not installed, the system's. */
-export const fontOf = (entry: DesignEntry) => (entry.value ? `${entry.value}, system-ui, sans-serif` : undefined);
+/** Larger type is drawn at this size; its value stays true. */
+const LARGEST = 48;
+
+/**
+ * The entry as it is set. A size, a weight or a line height is only a part of a font, so the rest is that of
+ * plain text in `family`; where the design's own typeface is not installed, the system's.
+ */
+export function fontOf(entry: DesignEntry, family: string | null = null): CSSProperties {
+  const facts = typeOf(entry);
+  const inFamily = (own: string | null) => (own ? `${own}, system-ui, sans-serif` : "system-ui, sans-serif");
+  const fontSize = facts.px === undefined ? 13 : Math.min(facts.px, LARGEST);
+  switch (facts.part) {
+    case "style":
+      return { font: inFamily(entry.value), ...(facts.px! > LARGEST && { fontSize, lineHeight: 1.35 }) };
+    case "family":
+      return { fontFamily: inFamily(entry.value) };
+    case "size":
+      return { fontFamily: inFamily(family), fontSize, lineHeight: 1.35, fontWeight: 400 };
+    case "weight":
+      return { fontFamily: inFamily(family), fontSize: 19, lineHeight: 1.35, fontWeight: facts.weight };
+    case "lineHeight":
+      return { fontFamily: inFamily(family), fontSize, lineHeight: facts.line, fontWeight: 400 };
+  }
+}
 
 const colourStyle = (entry: DesignEntry): CSSProperties => ({ backgroundColor: entry.value ?? undefined });
 
@@ -230,7 +253,7 @@ export function EntryPicture({ entry, box, crop }: { entry: DesignEntry; box: Si
   if (entry.kind === "colour") return <span className={styles.swatch} style={{ ...box, ...colourStyle(entry) }} />;
   if (entry.kind === "type")
     return (
-      <span className={styles.type} style={{ ...box, font: fontOf(entry) }}>
+      <span className={styles.type} style={{ ...box, ...fontOf(entry) }}>
         {entry.name}
       </span>
     );
@@ -268,9 +291,12 @@ export function EntryPicture({ entry, box, crop }: { entry: DesignEntry; box: Si
   );
 }
 
-/** "15 semibold", "8px", "#1f4e55": an entry's value in words. */
+/** "15/20 semibold", "8px", "Inter", "#1f4e55": an entry's value in words. */
 export function useEntryValue(entry: DesignEntry): string {
   const tx = useTx();
-  const type = entry.kind === "type" ? typeFacts(entry.value) : null;
-  return type ? `${type.size} ${tx(type.weight)}` : (entry.value ?? "");
+  const type = entry.kind === "type" ? typeOf(entry) : null;
+  if (type?.part === "family") return firstFamily(entry.value);
+  if (type?.part !== "style") return entry.value ?? "";
+  const line = type.line ? `/${type.line.replace(/px$/, "")}` : "";
+  return `${type.px}${line} ${tx(weightWord(type.weight!))}`;
 }

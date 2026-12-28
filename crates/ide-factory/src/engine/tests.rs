@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 mod on_word;
 mod repositories;
+mod stories;
 
 /// An active project with a Lead and a number of Builders and Testers.
 pub(crate) fn project(builders: u32, testers: u32) -> State {
@@ -364,7 +365,10 @@ pub(crate) fn check(state: &State) {
             );
         }
         for k in t.checks.iter().filter(|k| k.state == CheckState::Passed) {
-            assert!(!k.proof.is_empty() || t.finds && k.note.is_some(), "#{id}: “{}” passed without proof", k.text);
+            // The comparison proves the line of a design.
+            let compared = crate::design::builds(state, id) && k.note.is_some();
+            let shown = !k.proof.is_empty() || compared || t.finds && k.note.is_some();
+            assert!(shown, "#{id}: “{}” passed without proof", k.text);
         }
         if t.started_ms.is_some() {
             assert!(t.checks_locked, "#{id} started with open checks");

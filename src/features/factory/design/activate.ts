@@ -2,18 +2,18 @@ import { createElement } from "react";
 import { registerActions } from "@/platform/actions";
 import { getContext } from "@/platform/context";
 import { t, tx } from "@/platform/i18n";
-import type { DesignFrame, DesignKind, DesignPage, FactorySnapshot } from "@/platform/ipc";
+import type { DesignFrame, DesignKind, FactorySnapshot } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { copyText, lazyComponent } from "@/ui";
 import { editorService, registerAgentSide, registerEditorKind } from "@/workbench/contributions";
 import { chooseItem, promptInput } from "@/workbench/inputDialogs";
 import { openWorkView, registerWorkView } from "../board/workViews";
 import { useFactory } from "../store";
-import { approveAll, canApproveAny } from "./approve";
 import { bookClosed, keepBesideWork } from "./besideWork";
+import { featureOf, featuresOn, type Feature, type Wanted } from "./features";
 import { COMMENTS_SIDE, DESIGN_KIND, toggleComments } from "./kind";
 import { commentsOn, framesOn, isEditable, isOpen, stateOf } from "./model";
-import { captureOf, nextSteps, openTask, screensOf } from "./standing";
+import { askApproval, captureOf, featureSteps, nextSteps, screensOf, type NextStep } from "./standing";
 import {
   addGroup,
   addPage,
@@ -26,6 +26,7 @@ import {
   isCapturing,
   loadBook,
   openComment,
+  openFeature,
   openOnCanvas,
   openPage,
   pageNow,
@@ -34,6 +35,7 @@ import {
   setNarrow,
   setPageRows,
   shelfOf,
+  shownFeature,
   showShelf,
   spotNow,
   startDesign,
@@ -52,11 +54,13 @@ const WorkDesign = lazyComponent(() => import("./WorkDesign").then((m) => m.Work
 const CommentsPanel = lazyComponent(() => import("./CommentsPanel").then((m) => m.CommentsPanel));
 const CommentsActions = lazyComponent(() => import("./CommentsPanel").then((m) => m.CommentsActions));
 
-/** What to show in the tab: a page, an entry on its canvas, or a comment. */
+/** What to show in the tab: a page, a feature, an entry on its canvas, or a comment. */
 interface OpenDesignArg {
   /** False: the keyboard stays where it is. */
   focus?: boolean;
   page?: string;
+  /** By the id of its group; all of Coming Next is shown when that is gone. */
+  feature?: string;
   entry?: string;
   comment?: string;
 }
@@ -71,6 +75,7 @@ interface OpenWorkArg {
 interface AboutArg {
   page?: string;
   frame?: string;
+  feature?: string;
 }
 
 const pageFor = (arg: unknown) => {
@@ -93,18 +98,48 @@ const listedGroup = () => {
   return book?.groups.find((g) => g.id === listed);
 };
 
-const makeStep = (arg: unknown) => {
-  const { book } = useDesign.getState();
-  const page = pageFor(arg);
-  // The box is the last step wherever it is offered; while an option has to be chosen it says so.
-  return book && page && nextSteps(book, page).find((s) => s.approves && s.why === undefined);
+/** The feature an action names, or the one with the cursor in the list, or the one shown. */
+const featureNow = (arg: unknown): Feature | undefined => {
+  const s = useDesign.getState();
+  const about = (arg ?? {}) as AboutArg;
+  if (!s.book || about.page !== undefined || about.frame !== undefined) return undefined;
+  const id = about.feature ?? (getContext().factoryDesignList ? s.listed : shownFeature(s)?.id);
+  return featuresOn(s.book).find((f) => f.id === id);
 };
 
-/** The pages selected in the list while it has the keyboard, when an action names none and they are several. */
-const pickedPages = (arg: unknown): DesignPage[] => {
-  const { book, picked } = useDesign.getState();
-  if (!book || picked.length < 2 || !getContext().factoryDesignList || (arg as AboutArg | undefined)?.page) return [];
-  return book.pages.filter((p) => picked.includes(p.id));
+/** As `featureNow`, else the feature of the design the action is about. */
+const featureFor = (arg: unknown): Feature | undefined => {
+  const { book } = useDesign.getState();
+  const page = pageFor(arg);
+  return featureNow(arg) ?? (book && page ? featureOf(book, page.id) : undefined);
+};
+
+/** A step of the feature or the design an action is about, by its icon: each step has its own. */
+const stepFor = (arg: unknown, icon: NextStep["icon"]): NextStep | undefined => {
+  const { book } = useDesign.getState();
+  const feature = featureNow(arg);
+  const page = feature ? undefined : pageFor(arg);
+  if (!book) return undefined;
+  return (feature ? featureSteps(book, feature) : page ? nextSteps(book, page) : []).find((s) => s.icon === icon);
+};
+
+/** What Approve is about: what is named, what is selected together in the list, else what is shown. */
+const wantedFor = (arg: unknown): Wanted | undefined => {
+  const about = (arg ?? {}) as AboutArg;
+  const named = about.page !== undefined || about.frame !== undefined || about.feature !== undefined;
+  const { picked } = useDesign.getState();
+  if (!named && picked) return picked;
+  const feature = featureNow(arg);
+  // The designs without a group are approved one by one.
+  if (feature) return feature.group && feature.pages.length ? { groups: [feature.id], pages: [] } : undefined;
+  const page = pageFor(arg);
+  return page?.shelf === "next" && page.problem === null ? { groups: [], pages: [page.id] } : undefined;
+};
+
+/** A comment, a name or a search is being typed in the tab: its keys are its own. */
+const isTyping = () => {
+  const { factoryDesignList, factoryDesignCanvas } = getContext();
+  return (!!factoryDesignList || !!factoryDesignCanvas) && !!document.activeElement?.matches("input, textarea");
 };
 
 const canEdit = (arg: unknown) => isEditable(pageFor(arg));
@@ -232,13 +267,14 @@ export function activateDesign(): () => void {
         when: hasFactory,
         keywords: ["design book", "canvas", "screens", "colours"],
         run: async ({ arg }) => {
-          const { page, entry, comment, focus = true } = (arg ?? {}) as OpenDesignArg;
+          const { page, feature, entry, comment, focus = true } = (arg ?? {}) as OpenDesignArg;
           await editorService().openInput({ kind: DESIGN_KIND, key: DESIGN_KIND }, { focus });
           if (comment || entry) wantBook();
           if (!useDesign.getState().book && (comment || entry)) await loadBook();
           if (comment) openComment(comment);
           else if (entry) openOnCanvas(entry);
           else if (page) openPage(page);
+          else if (feature !== undefined) openFeature(feature);
         },
       },
       {
@@ -334,7 +370,7 @@ export function activateDesign(): () => void {
       },
       {
         id: "factory.design.findPage",
-        title: "Find in Pages",
+        title: "Find in Designs",
         category: "Software Factory",
         when: hasFactory,
         keywords: ["design", "frame", "search"],
@@ -432,31 +468,73 @@ export function activateDesign(): () => void {
         icon: "check",
         when: hasFactory,
         keywords: ["make it a task", "board", "build"],
-        enabled: ({ arg }) => {
-          const several = pickedPages(arg);
-          if (several.length) return canApproveAny(useDesign.getState().book!, several);
-          return makeStep(arg) !== undefined;
-        },
+        keyWhen: "factoryDesignList || factoryDesignCanvas",
+        enabled: ({ arg }) => !isTyping() && wantedFor(arg) !== undefined,
         run: async ({ arg }) => {
-          const several = pickedPages(arg);
-          const step = makeStep(arg);
-          const fromList = !!getContext().factoryDesignList;
-          await openDesign();
-          if (several.length)
-            await approveAll(
-              several.map((p) => p.id),
-              fromList,
-            );
-          else step?.run(null, fromList);
+          const wanted = wantedFor(arg);
+          const { factoryDesignList, factoryDesignCanvas } = getContext();
+          if (!factoryDesignList && !factoryDesignCanvas) await openDesign();
+          if (wanted) askApproval(wanted, null, !!factoryDesignList);
         },
       },
       {
         id: "factory.design.openTask",
-        title: "Open the Task",
+        title: "Open the Story",
         category: "Software Factory",
+        icon: "open-in-tool-window",
         when: hasFactory,
-        enabled: ({ arg }) => typeof pageFor(arg)?.task?.number === "number",
-        run: ({ arg }) => openTask(pageFor(arg)!.task!.number!),
+        enabled: ({ arg }) => stepFor(arg, "open-in-tool-window") !== undefined,
+        run: ({ arg }) => stepFor(arg, "open-in-tool-window")?.run(null),
+      },
+      {
+        id: "factory.design.takeBack",
+        title: "Take Back the Approval",
+        category: "Software Factory",
+        icon: "undo",
+        when: hasFactory,
+        enabled: ({ arg }) => stepFor(arg, "undo") !== undefined,
+        run: ({ arg }) => stepFor(arg, "undo")?.run(null),
+      },
+      {
+        id: "factory.design.choose",
+        title: "Choose",
+        category: "Software Factory",
+        icon: "scale",
+        when: hasFactory,
+        keywords: ["design", "options"],
+        enabled: ({ arg }) => stepFor(arg, "scale") !== undefined,
+        run: async ({ arg }) => {
+          const step = stepFor(arg, "scale");
+          await openDesign();
+          step?.run(null);
+        },
+      },
+      {
+        id: "factory.design.compare",
+        title: "Compare with What Was Built",
+        category: "Software Factory",
+        icon: "diff",
+        when: hasFactory,
+        enabled: ({ arg }) => stepFor(arg, "diff") !== undefined,
+        run: async ({ arg }) => {
+          const step = stepFor(arg, "diff");
+          await openDesign();
+          step?.run(null);
+        },
+      },
+      {
+        id: "factory.design.changeStory",
+        title: "Change the Story",
+        category: "Software Factory",
+        icon: "edit",
+        when: hasFactory,
+        enabled: ({ arg }) => featureFor(arg)?.group != null,
+        run: async ({ arg }) => {
+          const { id } = featureFor(arg)!;
+          await openDesign();
+          openFeature(id);
+          useDesign.setState({ telling: true });
+        },
       },
       {
         id: "factory.design.nextState",

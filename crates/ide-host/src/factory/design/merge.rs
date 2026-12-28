@@ -337,10 +337,20 @@ impl Merge<'_> {
             (self.out.built_by, self.out.built_said) = (book.built_by, book.built_said);
             self.out.capture.clone_from(&book.capture);
             self.out.samples.clone_from(&book.samples);
+            self.out.foundations_read = book.foundations_read;
+            self.out.foundations_left.clone_from(&book.foundations_left);
             self.out.groups.clone_from(ours);
         } else if !self.is_alike(BOOK) {
             let new: Vec<_> = ours.iter().filter(|g| self.out.groups.iter().all(|t| t.id != g.id)).cloned().collect();
             self.out.groups.extend(new);
+            // The files lead here too. What only one side has of a group stays.
+            for g in &mut self.out.groups {
+                let Some(mine) = ours.iter().find(|m| m.id == g.id) else { continue };
+                g.story = g.story.take().or_else(|| mine.story.clone());
+                let more = mine.parts.iter().filter(|p| g.parts.iter().all(|t| t.id != p.id)).cloned();
+                let more: Vec<_> = more.collect();
+                g.parts.extend(more);
+            }
             // Who fills Built is one choice, and the files lead. What is accepted as made up adds up.
             for sample in &self.state.design.samples {
                 if !self.out.samples.iter().any(|s| s.eq_ignore_ascii_case(sample)) {

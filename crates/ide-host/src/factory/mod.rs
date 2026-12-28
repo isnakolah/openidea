@@ -788,13 +788,18 @@ impl FactoryService {
         }
         let root = paths.root.clone();
         Factory::turn_off(paths).await?;
-        for project in host.projects().iter().filter(|p| !p.light && host.factory.home(p) == root) {
-            project.sink.emit(IdeEvent::FactoryChanged { revision: 0, tasks: Vec::new(), network: false });
-        }
+        host.factory.tell_without(host, &root);
         host.factory.left(host, &root);
         // They are made again when it reads the next time.
         reading::copies::clean(host, &root, &[]).await;
         Self::sync_boot(host).await
+    }
+
+    /// Tells the windows of a project without a factory that something of it is another one now.
+    pub(crate) fn tell_without(&self, host: &Host, root: &Path) {
+        for project in host.projects().iter().filter(|p| !p.light && self.home(p) == root) {
+            project.sink.emit(IdeEvent::FactoryChanged { revision: 0, tasks: Vec::new(), network: false });
+        }
     }
 
     async fn sync_boot(host: &Arc<Host>) -> IdeResult<()> {
@@ -946,6 +951,9 @@ pub fn is_design(action: &FactoryAction) -> bool {
             | A::DesignPutBack { .. }
             | A::DesignDraw { .. }
             | A::DesignMakeTask { .. }
+            | A::DesignStory { .. }
+            | A::DesignApprove { .. }
+            | A::DesignTakeBack { .. }
             | A::DesignHold { .. }
             | A::DesignComment { .. }
             | A::DesignReply { .. }

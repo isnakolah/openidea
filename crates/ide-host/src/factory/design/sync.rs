@@ -3,17 +3,17 @@
 //! One look at a time per project, whoever asks for it: a batch of the watcher, the runner every 30
 //! seconds, or a change in the app. While Git is in the middle of something nothing is read or written.
 
-use super::bring;
 use super::drawings::Cache;
 use super::merge::{Base, Mine, merge, styles_of};
 use super::{FOLDER, gather};
+use super::{approvals, bring};
 use crate::factory::landing;
 use crate::factory::runner::Running;
 use crate::ops::blocking;
 use ide_core::error::ErrorKind;
 use ide_core::{CancellationToken, IdeError, IdeResult};
 use ide_design::files::from_file;
-use ide_design::{Beginning, MOST_DRAWING, Read, digest, is_built_side, reread, written};
+use ide_design::{Beginning, DesignFoundations, MOST_DRAWING, Read, digest, is_built_side, reread, written};
 use ide_factory::design::{self as engine, drew, note};
 use ide_factory::{
     Actor, Change, DESIGN_FILES, DesignBook, DesignShelf, DesignStanding, DesignTrouble, Drawings, Factory,
@@ -568,8 +568,8 @@ pub(super) async fn look(
     Ok(Looked::Done)
 }
 
-const GIT_IS_BUSY: &str =
-    "Git is in the middle of a merge or rebase in the project. Draw when it is finished. Nothing was changed.";
+pub(super) const GIT_IS_BUSY: &str =
+    "Git is in the middle of a merge or rebase in the project. Try again when it is finished. Nothing was changed.";
 
 /// Whether someone who draws has waited long enough for Git.
 fn is_over(began: Instant, now: Instant) -> bool {
@@ -723,6 +723,9 @@ pub async fn start(factory: &Factory, paths: &FactoryPaths, cancel: Cancellation
     if let Err(e) = blocking(move || landing::keep_own_files(&root, own)).await {
         tracing::debug!("factory: the lines of an earlier version: {}", e.message);
     }
+    let root = paths.root.clone();
+    let begins = !factory.read(|s| has_book(&s.design)).await?
+        && blocking(move || Ok(!root.join(FOLDER).join("book.json").exists())).await?;
     let desk = desk(paths);
     loop {
         let looked = {
@@ -736,6 +739,12 @@ pub async fn start(factory: &Factory, paths: &FactoryPaths, cancel: Cancellation
         if looked == Looked::Done {
             let mut memory = desk.work.lock().await;
             if fill(factory, paths, &mut memory).await? == Looked::Done {
+                // Only now the record knows every page.
+                made(factory, paths, &mut memory).await?;
+                drop(memory);
+                if begins && let Err(e) = foundations(Some(factory), paths, &cancel).await {
+                    tracing::warn!("factory: the colours, type and spacing of the project: {}", e.message);
+                }
                 return Ok(());
             }
         }
@@ -744,6 +753,78 @@ pub async fn start(factory: &Factory, paths: &FactoryPaths, cancel: Cancellation
             () = tokio::time::sleep(BUSY) => {}
         }
     }
+}
+
+/// Makes the stories that were approved without a factory, and writes which designs have a task now.
+async fn made(factory: &Factory, paths: &FactoryPaths, memory: &mut Memory) -> IdeResult<()> {
+    if approvals::make(factory, paths).await? { look(factory, paths, memory, None).await.map(drop) } else { Ok(()) }
+}
+
+/// Reads the project's own colours, type and spacing into the book's files, also without a factory. The
+/// record takes them in like a change from Git.
+pub async fn foundations(
+    factory: Option<&Factory>,
+    paths: &FactoryPaths,
+    cancel: &CancellationToken,
+) -> IdeResult<DesignFoundations> {
+    if let Some(factory) = factory
+        && !factory.is_writer().await
+    {
+        return Err(IdeError::unavailable(
+            "Another OpenIDEA works on this factory now. Try again in a moment. Nothing was changed.",
+        ));
+    }
+    let desk = desk(paths);
+    let mut memory = desk.work.lock().await;
+    if let Some(factory) = factory {
+        look_now(factory, paths, &mut memory).await?;
+    }
+    fill_from_code(factory, paths, &mut memory, cancel).await
+}
+
+/// The reading itself, for files and a record that agree.
+pub(super) async fn fill_from_code(
+    factory: Option<&Factory>,
+    paths: &FactoryPaths,
+    memory: &mut Memory,
+    cancel: &CancellationToken,
+) -> IdeResult<DesignFoundations> {
+    let (root, data, cancel) = (paths.root.clone(), paths.data.clone(), cancel.clone());
+    let (filled, own) = blocking(move || {
+        if is_busy(&root) {
+            return Err(IdeError::unavailable(GIT_IS_BUSY));
+        }
+        let was = digest_at(&root, super::BOOK)?;
+        let filled = ide_design::foundations::fill(&root, &root, &cancel)?;
+        let is_ours = was.is_some() && was.as_deref() == load(&data).disk(super::BOOK);
+        let book = if is_ours { ide_design::read(&root)?.map(|read| read.book) } else { None };
+        Ok((filled, book))
+    })
+    .await?;
+    let Some(factory) = factory else { return Ok(filled) };
+    // The app wrote `book.json` itself. Taken for a change from outside, it would lead over what a person
+    // chose here meanwhile.
+    if let Some(book) = own {
+        factory
+            .record(|c| {
+                c.state.design.foundations_read = book.foundations_read;
+                c.state.design.foundations_left = book.foundations_left;
+                Ok(())
+            })
+            .await?;
+        let (root, data) = (paths.root.clone(), paths.data.clone());
+        blocking(move || {
+            let mut base = load(&data);
+            let disk = digest_at(&root, super::BOOK)?;
+            if let Some(same) = base.files.get_mut(super::BOOK) {
+                same.disk = disk;
+            }
+            save(&data, &base)
+        })
+        .await?;
+    }
+    look(factory, paths, memory, None).await?;
+    Ok(filled)
 }
 
 /// Brings files and record in line. Call after a change of the book. While Git is busy the change is on
@@ -776,7 +857,14 @@ pub fn on_disk(running: &Arc<Running>) {
             let began = Instant::now();
             let looked = {
                 let mut memory = desk.work.lock().await;
-                look(&running.factory, &running.paths(), &mut memory, None).await
+                let looked = look(&running.factory, &running.paths(), &mut memory, None).await;
+                // One that was approved just as the factory started.
+                if matches!(looked, Ok(Looked::Done))
+                    && let Err(e) = made(&running.factory, &running.paths(), &mut memory).await
+                {
+                    tracing::warn!("factory: the approved designs: {}", e.message);
+                }
+                looked
             };
             match looked {
                 Ok(Looked::Busy) => {

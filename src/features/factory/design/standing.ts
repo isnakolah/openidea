@@ -1,12 +1,15 @@
-/** Where a page of Coming Next stands, in words, and what comes next for it. */
+/** Where a design of Coming Next stands, and its feature, in words, and what comes next for them. */
 import { executeAction } from "@/platform/actions";
 import { tx } from "@/platform/i18n";
 import type { DesignBook, DesignPage, DesignStanding } from "@/platform/ipc";
 import { copyText, type IconName, type StatusKind } from "@/ui";
+import { notifications } from "@/workbench/contributions";
 import { withNames } from "../shared/names";
 import type { Tone } from "../shared/ui";
-import { framesOn, isToChoose, lettersOf, screenOf } from "./model";
-import { capture, onlyToRead, openPage, sayWhyOff, useDesign } from "./state";
+import { takeBack } from "./approve";
+import { wantedPages, type Feature, type Wanted } from "./features";
+import { framesOn, isToChoose, lettersOf, screenOf, spotOf } from "./model";
+import { capture, openPage, sayWhyOff, useDesign } from "./state";
 
 export interface Standing {
   text: string;
@@ -23,19 +26,46 @@ const LOOKS: Record<DesignStanding, Omit<Standing, "text">> = {
   built: { icon: "done", tone: "success" },
 };
 
-function words({ standing, choice, task }: DesignPage): string {
-  const number = task?.number ?? null;
+/** The story a design is in; for a design of a big one not the sub-task that builds it. */
+const numberOf = (page: DesignPage): number | null => page.approval?.story ?? page.task?.number ?? null;
+
+/** Approved while there is no factory: the approval waits with the project. */
+export const isKept = (page: DesignPage): boolean => page.approval?.kept === true;
+
+/** A task of another copy of the project is for this design. */
+export const isElsewhere = (page: DesignPage): boolean =>
+  page.standing === "task" && !isKept(page) && numberOf(page) === null;
+
+/** What the capture found that is not as drawn, and nobody accepted. */
+export const differencesOf = (page: DesignPage): number => page.differences ?? 0;
+
+/** Until a Builder has picked the story up. */
+const canTakeBack = (page: DesignPage): boolean => page.approval?.canTakeBack === true;
+
+const builtWords = (number: number | string, count: number) =>
+  count === 0
+    ? tx`Built by #${number}`
+    : count === 1
+      ? tx`Built by #${number}, 1 difference`
+      : tx`Built by #${number}, ${count} differences`;
+
+function words(page: DesignPage): string {
+  const { standing, choice } = page;
+  const number = numberOf(page);
   switch (standing) {
     case "offered":
       return tx("Waits for your choice");
     case "chosen":
       return tx`${choice?.chosen ?? ""} is chosen`;
     case "task":
+      if (isKept(page)) return tx("Approved, waits for the factory");
       return number === null ? tx("A task of another copy") : tx`Approved: #${number}`;
     case "building":
       return tx`Being built by #${number ?? ""}`;
     case "built":
-      return tx`Built by #${number ?? ""}. Waits for the capture`;
+      return differencesOf(page)
+        ? builtWords(number ?? "", differencesOf(page))
+        : tx`Built by #${number ?? ""}. Waits for the capture`;
     default:
       return tx("Drawn");
   }
@@ -47,18 +77,159 @@ export const standingOf = (page: DesignPage): Standing => ({
   ...LOOKS[page.standing ?? "drawn"],
 });
 
-/** What a button of a step says beside its name: why it can't be done, else what it does. */
-export const stepTip = ({ label, tip, why }: NextStep): string => [label, why ?? tip].filter(Boolean).join("\n");
+/** As `standingOf`, and that a design has no drawing. */
+export const standingIn = (book: DesignBook, page: DesignPage): Standing =>
+  page.standing === "drawn" && undrawn(book, page) ? { text: tx("Not drawn yet"), ...LOOKS.drawn } : standingOf(page);
+
+const counted = (count: number, one: string, more: string) => (count === 1 ? one : more);
+
+export const designsText = (count: number) => counted(count, tx("1 design"), tx`${count} designs`);
+export const differencesText = (count: number) => counted(count, tx("1 difference"), tx`${count} differences`);
+export const featuresText = (count: number) => counted(count, tx("1 feature"), tx`${count} features`);
+export const waitText = (count: number) =>
+  counted(count, tx`${count} waits for your choice`, tx`${count} wait for your choice`);
+
+const having = (pages: readonly DesignPage[], standing: DesignStanding) =>
+  pages.filter((p) => p.standing === standing && !isElsewhere(p));
+
+const allDifferences = (pages: readonly DesignPage[]) => pages.reduce((n, p) => n + differencesOf(p), 0);
+
+/** Where a feature stands: what waits for the person first, then what is under way. */
+export function standingOfFeature({ pages }: Pick<Feature, "pages">): Standing {
+  const [offered, building, approved, built] = (["offered", "building", "task", "built"] as const).map((s) =>
+    having(pages, s),
+  ) as [DesignPage[], DesignPage[], DesignPage[], DesignPage[]];
+  if (offered.length) return { text: waitText(offered.length), ...LOOKS.offered };
+  if (building.length) {
+    const count = building.length;
+    return { text: counted(count, tx`${count} is being built`, tx`${count} are being built`), ...LOOKS.building };
+  }
+  if (approved.length) return standingOf(approved.find((p) => !isKept(p)) ?? approved[0]!);
+  if (pages.length && built.length === pages.length)
+    return { text: withNames(builtWords(numberOf(built[0]!) ?? "", allDifferences(built))), ...LOOKS.built };
+  return { text: designsText(pages.length), ...LOOKS.drawn };
+}
+
+/** "2", and "1/2" once one of them is being built or built. */
+export function countOf({ pages }: Pick<Feature, "pages">): string {
+  const built = having(pages, "built").length;
+  return built || having(pages, "building").length ? `${built}/${pages.length}` : String(pages.length);
+}
+
+/** What stands beside the words of a feature. */
+export function besideFeature({ pages }: Pick<Feature, "pages">): string | null {
+  const [built, total] = [having(pages, "built").length, pages.length];
+  if (built === total && total > 0) return allDifferences(pages) ? null : designsText(total);
+  if (built || having(pages, "building").length) return tx`${built} of ${total} built`;
+  if (having(pages, "offered").length) return designsText(total);
+  const approved = having(pages, "task").filter((p) => !isKept(p));
+  return approved.length && approved.every(canTakeBack) ? tx("Waits to be picked up") : null;
+}
+
+/** The kinds the list counts and filters by. */
+export type Show = "ready" | "offered" | "approved" | "building" | "built";
+
+export const SHOWS: readonly { show: Show; label: string; icon: StatusKind }[] = [
+  { show: "ready", label: "Can be approved", icon: LOOKS.drawn.icon },
+  { show: "offered", label: "Waits for you", icon: LOOKS.offered.icon },
+  { show: "approved", label: "Approved", icon: LOOKS.task.icon },
+  { show: "building", label: "Being built", icon: LOOKS.building.icon },
+  { show: "built", label: "Built", icon: LOOKS.built.icon },
+];
+
+/** The kind of a design; `null` for one that is not drawn or can't be read. */
+export function showOf(book: DesignBook, page: DesignPage): Show | null {
+  switch (page.standing) {
+    case "offered":
+    case "building":
+    case "built":
+      return page.standing;
+    case "task":
+      return "approved";
+    default:
+      return blockedBy(book, page) ? null : "ready";
+  }
+}
+
+// ---------------------------------------------------------------------------
+// What stands in the way of an approval
+
+export interface Blocked {
+  /** In the list of what is left out. */
+  reason: string;
+  /** As a sentence of its own. */
+  said: string;
+  /** What the person can do about it. */
+  step: NextStep | null;
+}
+
+const openStep = (page: DesignPage): NextStep => ({
+  label: tx("Open"),
+  icon: "arrow-right",
+  run: () => openPage(page.id),
+});
+
+const chooseStep = (page: DesignPage): NextStep => ({
+  label: tx("Choose"),
+  icon: "scale",
+  look: "word",
+  run: () => openPage(page.id),
+});
+
+/** The first frame without a drawing, or the page itself when it has no frame. */
+const undrawn = (book: DesignBook, page: DesignPage) => {
+  const frames = framesOn(book, page);
+  return frames.length ? frames.find((f) => !f.states.length || f.states.some((s) => s.digest === null)) : page;
+};
+
+/** Why a design can't be approved, in the factory's own order (`design/task.rs`). */
+export function blockedBy(book: DesignBook, page: DesignPage): Blocked | null {
+  const same = (reason: string, step: NextStep | null): Blocked => ({ reason, said: reason, step });
+  if (page.problem !== null) return same(tx("This page can't be read. Nothing on it was changed."), openStep(page));
+  if (isToChoose(page))
+    return {
+      reason: tx("Choose an option first"),
+      said: tx("Choose an option first."),
+      step: chooseStep(page),
+    };
+  if (undrawn(book, page)) return same(tx("Has no drawing yet"), openStep(page));
+  const number = numberOf(page);
+  if (page.standing === "built") return same(withNames(tx`Built by #${number ?? ""} already`), null);
+  if (page.standing === "task" || page.standing === "building") {
+    if (isKept(page)) return same(standingOf(page).text, null);
+    if (number !== null) return same(withNames(tx`Approved: #${number} already`), null);
+  }
+  return null;
+}
+
+/** Answers a press on Approve where nothing can be approved: the first reason, and its step. */
+export function sayBlocked(page: DesignPage, { said, step }: Blocked) {
+  notifications().notify({
+    level: "warning",
+    key: "factory.design.blocked",
+    title: page.title,
+    body: said,
+    verbatim: true,
+    userInitiated: true,
+    system: false,
+    actions: step ? [{ label: step.label, run: () => step.run(null) }] : [],
+  });
+}
+
+// ---------------------------------------------------------------------------
+// The next steps
 
 export interface NextStep {
   label: string;
+  /** Its name where nothing beside it says what it is about. */
+  alone?: string;
   icon: IconName;
+  /** In the head: an icon, the word, or the word as the main button. */
+  look?: "word" | "primary";
   /** What it does, in one line. */
   tip?: string;
   /** Why it can't be done yet. */
   why?: string;
-  /** It makes the design a task. */
-  approves?: true;
   /**
    * `from`: the button that was pressed; what opens is placed at it and gives the keyboard back to it.
    * `toList`: without a button, the list takes the keyboard afterwards.
@@ -66,76 +237,120 @@ export interface NextStep {
   run: (from: HTMLElement | null, toList?: boolean) => void;
 }
 
+/** What a button of a step says beside its name: why it can't be done, else what it does. */
+export const stepTip = ({ label, tip, why }: NextStep): string => [label, why ?? tip].filter(Boolean).join("\n");
+
 /** A step that is off says why. */
 export const pressStep = ({ why, run }: NextStep, from: HTMLElement) =>
   why === undefined ? run(from) : sayWhyOff(why);
 
-/** What approving does. */
-export const approveTip = () => tx("The design becomes a task on the Work board, and the factory builds it.");
-
-const approve = (book: DesignBook, page: DesignPage): NextStep => ({
-  label: tx("Approve"),
-  icon: "check",
-  tip: approveTip(),
-  why: whyNot(book, page),
-  approves: true,
-  run: (anchor, toList = false) => {
-    // From a menu there is no button left to stand at: the page's own head has one.
-    if (!anchor) openPage(page.id);
-    useDesign.setState({ making: { page: page.id, anchor, toList } });
-  },
-});
-
-/** Rule 3 of the plan, as the factory says it too. */
-export const chooseFirst = () => tx("Choose an option first. A design with an open choice can't be built.");
-/** One batch at a time, so that the tasks keep the order of the list. */
+/** One approval at a time, so that the board keeps the order of the list. */
 export const approvingNow = () => tx("Designs are being approved. Wait until that is done.");
 export const anotherCopy = () => tx("Another copy of this project has a task for this design.");
 
-/** A task of this factory builds the page, or has built it. */
-export const isApproved = ({ standing, task }: DesignPage): boolean =>
-  standing === "built" || ((standing === "task" || standing === "building") && (task?.number ?? null) !== null);
+const busy = () => (useDesign.getState().approving ? approvingNow() : undefined);
 
-/** The first frame without a drawing. */
-export const undrawn = (book: DesignBook, page: DesignPage) =>
-  framesOn(book, page).find((f) => !f.states.length || f.states.some((s) => s.digest === null));
-
-/** Why a page can't be approved now, in the factory's words and order (`design/task.rs`). */
-export function whyNot(book: DesignBook, page: DesignPage): string | undefined {
-  const reading = onlyToRead();
-  if (reading !== undefined) return reading;
-  if (page.problem !== null) return tx("This page can't be read. Nothing on it was changed.");
-  if (isToChoose(page)) return chooseFirst();
-  const missing = framesOn(book, page).length ? undrawn(book, page) : page;
-  if (missing) return tx`${missing.title} has no drawing yet.`;
-  if (!isApproved(page)) return useDesign.getState().approving ? approvingNow() : undefined;
-  return page.standing === "built"
-    ? standingOf(page).text
-    : withNames(tx`#${page.task?.number ?? ""} builds this design already.`);
+/** Opens the box for what is wanted, or says why none of it can be approved. */
+export function askApproval(wanted: Wanted, anchor: HTMLElement | null, toList = false) {
+  const { book, approving } = useDesign.getState();
+  const pages = book ? wantedPages(book, wanted) : [];
+  if (!book || !pages.length) return;
+  if (approving) return sayWhyOff(approvingNow());
+  const blocked = pages.map((page) => ({ page, by: blockedBy(book, page) }));
+  const [first] = blocked;
+  if (first?.by && blocked.every(({ by }) => by)) return sayBlocked(first.page, first.by);
+  useDesign.setState({ view: "canvas", making: { ...wanted, anchor, toList } });
 }
 
-/** What can be done with a page now; the first one is its next step. */
+const approveStep = (wanted: Wanted, over: Partial<NextStep> = {}): NextStep => ({
+  label: tx("Approve"),
+  icon: "check",
+  why: busy(),
+  run: (anchor, toList) => askApproval(wanted, anchor, toList),
+  ...over,
+});
+
+/** Each story goes back as a whole. */
+const takeBackStep = (title: string, pages: readonly DesignPage[]): NextStep => ({
+  label: tx("Take Back the Approval"),
+  icon: "undo",
+  why: busy(),
+  run: () => void takeBack(title, [...new Set(pages.flatMap((p) => p.approval?.id ?? []))]),
+});
+
+const storyStep = (number: number): NextStep => ({
+  label: tx("Open the Story"),
+  icon: "open-in-tool-window",
+  run: () => openTask(number),
+});
+
+/** The first drawing that was not built as it is drawn, beside what was built. */
+export function openDifferences(book: DesignBook, page: DesignPage) {
+  const seen = page.built?.frames.find((f) => f.differences.length > 0);
+  const frame = book.frames.find((f) => f.id === seen?.frame) ?? framesOn(book, page)[0];
+  if (!frame) return;
+  openPage(page.id);
+  const state = frame.states.find((s) => s.id === seen?.state) ?? frame.states[0];
+  useDesign.setState({ compare: { of: "built", id: spotOf(frame, state) } });
+}
+
+const compareStep = (book: DesignBook, page: DesignPage): NextStep => ({
+  label: tx("Compare with What Was Built"),
+  icon: "diff",
+  run: () => openDifferences(book, page),
+});
+
+/** What can be done with a design now; the first one is its next step. */
 export function nextSteps(book: DesignBook, page: DesignPage): NextStep[] {
   if (page.shelf !== "next" || page.problem !== null) return [];
+  const approve = () => approveStep({ groups: [], pages: [page.id] }, { alone: tx("Approve This Design") });
+  const number = numberOf(page);
   switch (page.standing) {
     case "offered":
-      return [{ label: tx("Choose"), icon: "scale", run: () => openPage(page.id) }, approve(book, page)];
+      return [chooseStep(page), approve()];
     case "task":
-    case "building": {
-      const number = page.task?.number ?? null;
-      // Another copy's task can't be opened here, but this one may have a task of its own.
-      if (number === null) return [approve(book, page)];
+    case "building":
+      // Another copy's task can't be opened here, but this one may have a story of its own.
+      if (isElsewhere(page)) return [approve()];
       return [
-        { label: tx("Open the Task"), icon: "open-in-tool-window", run: () => openTask(number) },
-        approve(book, page),
+        ...(canTakeBack(page) ? [takeBackStep(page.title, [page])] : []),
+        ...(number === null ? [] : [storyStep(number)]),
       ];
-    }
     case "built":
-      return captureStep(book, page);
+      if (!differencesOf(page)) return captureStep(book, page);
+      return [compareStep(book, page), ...(number === null ? [] : [storyStep(number)])];
     default:
-      return [approve(book, page)];
+      return [approve()];
   }
 }
+
+/** The step on the row of a design; one without a drawing has none. */
+export const rowStep = (book: DesignBook, page: DesignPage): NextStep | undefined =>
+  (page.standing === "drawn" || page.standing === "chosen") && undrawn(book, page)
+    ? undefined
+    : nextSteps(book, page)[0];
+
+/** Approve while anything can be approved, then what is to be chosen, taken back, opened or compared. */
+export function featureSteps(book: DesignBook, { id, pages, group }: Feature): NextStep[] {
+  const approve = () => approveStep({ groups: [id], pages: [] }, { look: "primary" });
+  const [offered] = having(pages, "offered");
+  const back = pages.filter(canTakeBack);
+  const under = [...having(pages, "building"), ...having(pages, "task"), ...having(pages, "built")];
+  const story = under.map(numberOf).find((n) => n !== null);
+  const different = having(pages, "built").find((p) => differencesOf(p) > 0);
+  const steps = [
+    // The designs without a group are no feature: they are approved one by one.
+    ...(group && pages.some((p) => !blockedBy(book, p)) ? [approve()] : []),
+    ...(offered ? [chooseStep(offered)] : []),
+    ...(back.length ? [takeBackStep(group?.title ?? tx("Other"), back)] : []),
+    ...(story == null ? [] : [storyStep(story)]),
+    ...(different ? [{ ...compareStep(book, different), alone: tx("Compare"), look: "word" as const }] : []),
+  ];
+  return steps.length || !group || !pages.length ? steps : [approve()];
+}
+
+/** For what is chosen together in the list. */
+export const severalStep = (wanted: Wanted): NextStep => approveStep(wanted, { look: "primary" });
 
 /** How the built screens come to Built, by the way the project has chosen. */
 function captureStep(book: DesignBook, page: DesignPage): NextStep[] {
@@ -164,7 +379,7 @@ export const screensOf = (book: DesignBook, page: DesignPage): string[] => [
 export const captureOf = (book: DesignBook, page?: DesignPage): string | null =>
   book.capture?.replace("{frames}", () => (page ? screensOf(book, page).join(",") : "")) ?? null;
 
-/** What stands beside the words: how much is drawn, the letters, the option chosen, or what the capture lacks. */
+/** What stands beside the words: how much is drawn, the letters, the option chosen, or what it waits for. */
 export function besideStanding(book: DesignBook, page: DesignPage): string | null {
   const frames = framesOn(book, page);
   switch (page.standing) {
@@ -177,6 +392,8 @@ export function besideStanding(book: DesignBook, page: DesignPage): string | nul
       return page.choice && lettersOf(page.choice, (a, b) => tx`${a} or ${b}`);
     case "chosen":
       return page.choice?.options.find((o) => o.letter === page.choice!.chosen)?.title ?? null;
+    case "task":
+      return !isKept(page) && canTakeBack(page) ? tx("Waits to be picked up") : null;
     case "built": {
       const lacks = frames.filter((f) => {
         const built = book.frames.find((b) => b.id === screenOf(f));

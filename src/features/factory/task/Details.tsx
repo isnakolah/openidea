@@ -13,6 +13,7 @@ import type {
   OwnWork,
   TaskCard,
   TaskDetail,
+  TaskStory,
   TicketWork,
   WorkHost,
   WorkPullRequest,
@@ -43,11 +44,12 @@ import { NeedsYou } from "../shared/NeedsYou";
 import { needsOf, type Need } from "../shared/needs";
 import { approvalsMissing, buildOf, buildWords, pullRequestLine, pullRequestState } from "../shared/pullRequest";
 import { PersonFace, RoleFace } from "../shared/RoleFace";
+import { isStory, StoryMark } from "../shared/StoryMark";
 import { JiraStatus as JiraStatusMark, TaskStatus } from "../shared/TaskStatus";
 import { isUnplaced, repositoriesOf, repositoryId } from "../shared/repository";
 import { taskOfTicket, ticketOf } from "../shared/ticketSummary";
 import { nameOfWork, openWork, takeOff, takeOffLabel, workOn } from "../shared/ticketWork";
-import { TaskRef } from "../shared/ui";
+import { TaskRef, voiceOf } from "../shared/ui";
 import { useFactory } from "../store";
 import { placesOf, showTab as showActivity, writeToJira } from "./activityState";
 import { sheetLine } from "./commit/sheet";
@@ -522,13 +524,18 @@ function useWorkRows(detail: TaskDetail, needs: readonly Need[], factory: Factor
 }
 
 /** A task with sub-tasks has no branch, checks or pull request of its own. */
-function PartsWork({ total }: { total: number }) {
+/** `designs`: they are the parts of a story, not work in several repositories. */
+function PartsWork({ total, designs }: { total: number; designs: boolean }) {
   const tx = useTx();
   return (
     <section aria-label={tx("Where the work is")}>
       <Heading>{tx("Where the work is")}</Heading>
       <p className={styles.said}>
-        {total === 1 ? tx("In its sub-task.") : tx`In its ${total} sub-tasks, one repository each.`}
+        {total === 1
+          ? tx("In its sub-task.")
+          : designs
+            ? tx`In its ${total} sub-tasks.`
+            : tx`In its ${total} sub-tasks, one repository each.`}
       </p>
     </section>
   );
@@ -975,6 +982,42 @@ function InJira({
   );
 }
 
+// ------------------------------------------------------------------------------------ the design
+
+/** Where a story comes from: the feature that was approved, by whom and when. */
+function OfDesign({ story, card }: { story: TaskStory; card: TaskCard }) {
+  const tx = useTx();
+  const { feature, approvedBy, approvedAtMs } = story;
+  const approved = [approvedBy && tx(voiceOf(approvedBy)), approvedAtMs > 0 && clockOrDay(approvedAtMs)]
+    .filter(Boolean)
+    .join(t("factory.comma"));
+  return (
+    <section aria-label={tx("Design")}>
+      <Heading>{tx("Design")}</Heading>
+      <dl className={styles.group}>
+        {isStory(card) && (
+          <Row label={tx("Type")}>
+            <StoryMark />
+            <span>{tx("Story")}</span>
+          </Row>
+        )}
+        <Row label={tx("Feature")}>
+          {feature ? (
+            <Link run={() => void executeAction("factory.design.open", { feature: feature.id })}>{feature.title}</Link>
+          ) : (
+            <span className={styles.muted}>{tx("Other")}</span>
+          )}
+        </Row>
+        {approved && (
+          <Row label={tx("Approved")}>
+            <span>{approved}</span>
+          </Row>
+        )}
+      </dl>
+    </section>
+  );
+}
+
 // ------------------------------------------------------------------------------------ linked
 
 /** Epic or parent first, then Jira's links, then what the board itself knows. */
@@ -1312,12 +1355,13 @@ export function Details({ page, over, onClose }: { page: PageOf; over: boolean; 
         {own ? (
           <OwnFound own={own} />
         ) : parts ? (
-          <PartsWork total={parts.total} />
+          <PartsWork total={parts.total} designs={detail?.story != null} />
         ) : page.kind === "task" ? (
           <TaskWork detail={page.detail} needs={needs} factory={factory} />
         ) : (
           page.kind === "ticket" && <TicketFound ticket={page.key} card={page.card} factory={factory} />
         )}
+        {page.kind === "task" && page.detail.story && <OfDesign story={page.detail.story} card={page.detail.card} />}
         {key && (
           <InJira
             page={page}

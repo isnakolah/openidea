@@ -521,6 +521,9 @@ pub fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
         | A::DesignPutBack { .. }
         | A::DesignDraw { .. }
         | A::DesignMakeTask { .. }
+        | A::DesignStory { .. }
+        | A::DesignApprove { .. }
+        | A::DesignTakeBack { .. }
         | A::DesignEntryFrom { .. }
         | A::DesignHold { .. }
         | A::DesignComment { .. }
@@ -538,11 +541,32 @@ pub fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
     }
 }
 
-/// Adds the task that builds a design and answers its number. What it says comes from the design, so
-/// it may ask for more checks than the Lead would name.
-pub(crate) fn add_from_design(c: &mut Change<'_>, task: NewTask) -> IdeResult<u32> {
-    work::add_from_design(c, task)?;
-    c.task.ok_or_else(|| IdeError::internal("the new task has no number"))
+/// Adds the story that builds designs, with a sub-task for each of `parts`, each after the one before it.
+/// Answers their numbers. What they say comes from the designs, so they may ask for more checks than the
+/// Lead would name.
+pub(crate) fn add_story(c: &mut Change<'_>, story: NewTask, parts: Vec<NewTask>) -> IdeResult<(u32, Vec<u32>)> {
+    let add = |c: &mut Change<'_>, task: NewTask| {
+        work::add_from_design(c, task)?;
+        c.task.ok_or_else(|| IdeError::internal("the new task has no number"))
+    };
+    let id = add(c, story)?;
+    let mut made: Vec<u32> = Vec::with_capacity(parts.len());
+    for part in parts {
+        let after = made.last().copied().into_iter().collect();
+        made.push(add(c, NewTask { parent: Some(id), after, ..part })?);
+    }
+    if !made.is_empty() {
+        parts::divide(c, id, &made)?;
+        c.task = Some(id);
+        c.made = Some(id.to_string());
+        c.next = Some(format!("The first sub-task of #{id} starts when its turn comes and there is room."));
+    }
+    Ok((id, made))
+}
+
+/// Takes a story nobody has begun off the board, with its sub-tasks.
+pub(crate) fn take_story_back(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
+    work::set_aside(c, id, "You took it back.")
 }
 
 /// Tells whoever builds `id` something in the task's conversation. While somebody else has the task,

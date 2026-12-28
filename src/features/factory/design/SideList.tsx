@@ -17,8 +17,9 @@ import {
   kindOf,
   WHOLE_BOOK,
 } from "./model";
+import type { Feature } from "./features";
 import { PageTree, troubleOf } from "./PageTree";
-import { standingOf } from "./standing";
+import { standingIn } from "./standing";
 import { openEntry, openPage, pageOf, setNarrow, shelfOf, showsOptions, useDesign, useSideList } from "./state";
 import styles from "./Design.module.css";
 
@@ -125,13 +126,13 @@ export function BookList({ book }: { book: DesignBook }) {
   );
 }
 
-export function CanvasList({ book }: { book: DesignBook }) {
+export function CanvasList({ book, feature }: { book: DesignBook; feature: Feature | undefined }) {
   const id = useDesign(pageOf);
   const narrow = useSideList((s) => s.narrow);
   if (id === WHOLE_BOOK) return <WholeList book={book} />;
   const page = book.pages.find((p) => p.id === id);
   if (narrow) return <Strip book={book} page={page} />;
-  return <Wide book={book} page={page} />;
+  return <Wide book={book} page={page} feature={feature} />;
 }
 
 /** What is in the book, while the canvas shows all of it. */
@@ -144,7 +145,7 @@ function WholeList({ book }: { book: DesignBook }) {
   const total = String(entriesOf(book).length);
   return (
     <List label={tx("What is in the book")}>
-      {!narrow && book.pages.length > 0 && <PageTree book={book} current={null} />}
+      {!narrow && book.pages.length > 0 && <PageTree book={book} />}
       <Group title={book.pages.length ? "Design book" : "First version"}>
         <Row
           icon="layers"
@@ -189,7 +190,7 @@ function PageLetters({ book, current }: { book: DesignBook; current: string | nu
             icon="document"
             name={p.title}
             on={p.id === current}
-            said={[standingOf(p).text, troubleOf(p, tx)].filter(Boolean).join(", ") || undefined}
+            said={[standingIn(book, p).text, troubleOf(p, tx)].filter(Boolean).join(", ") || undefined}
             dot={isToChoose(p) || p.problem !== null || p.copyOf !== null}
             onClick={() => openPage(p.id)}
           />
@@ -217,11 +218,19 @@ function Strip({ book, page }: { book: DesignBook; page: DesignPage | undefined 
   );
 }
 
-function Wide({ book, page }: { book: DesignBook; page: DesignPage | undefined }) {
+function Wide({
+  book,
+  page,
+  feature,
+}: {
+  book: DesignBook;
+  page: DesignPage | undefined;
+  feature: Feature | undefined;
+}) {
   const tx = useTx();
   return (
-    <List label={tx("Pages and frames")} pages>
-      <PageTree book={book} current={page?.id ?? null} />
+    <List label={tx("Designs")} pages>
+      <PageTree book={book} page={page?.id} feature={feature?.id} />
       <WholeBookRow book={book} />
       {page && (
         <div className={styles.here}>

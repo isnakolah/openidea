@@ -33,6 +33,7 @@ const SCREENS = {
     "ReposBoard ReposBoardDark ReposPlace ReposPlaceLight ReposNew ReposNewLight ReposNewNarrow ReposNewUntried ReposNewNowhere ReposNewTrying ReposNewTryingLight ReposNewFailed ReposNewFailedLight ReposTeam ReposTeamLight ReposTeamEdit ReposTeamNarrow ReposTeamEditNarrow ReposFirst ReposFirstLight ReposReading ReposReadingLight ReposList ReposListLight ReposChanged ReposChangedDark ReposAlone ReposAloneLight ReposNarrow ReposNarrowLight ReposUpgrade ReposUpgradeDark ReposModel ReposModelLight ReposModelNarrow ReposOne ReposOneLight ReposOneNarrow ReposOneHome ReposOneFar ReposEvidence ReposEvidenceLight ReposEvidenceNarrow ReposEvidenceHalf ReposEvidenceNoAccess ReposEvidenceMoved ReposLearned ReposLearnedLight ReposWrong ReposWrongLight ReposWrongNarrow ReposWrongUncounted",
   brief:
     "BriefClear BriefClearDark BriefWaits BriefWaitsLight BriefUnread BriefUnreadDark BriefNarrow BriefReading BriefFailed BriefApproved BriefCard BriefCardLight BriefSubTasks BriefSubTasksLight BriefParent BriefParentLight",
+  stories: "StoryCard StoryBig StoryPickedUp StoryPage StoryPageBig",
 };
 
 async function open(page: Page, screen: string) {

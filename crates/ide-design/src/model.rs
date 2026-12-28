@@ -37,6 +37,17 @@ ipc! {
     }
 }
 ipc! { enum DesignKind { Colour, Type, Spacing, Component, Screen, Asset } }
+
+ipc! {
+    /// What the reading of the project's code left out of one kind.
+    struct DesignFoundationsLeft {
+        kind: DesignKind,
+        /// Over the limit: those the code uses least.
+        left: u32,
+        /// The privacy scan stopped them.
+        withheld: u32,
+    }
+}
 ipc! { enum DesignState { InUse, Proposed, Drawing, Retired } }
 ipc! { #[derive(Default)] enum CommentState { #[default] Open, Drawing, Changed, Resolved } }
 ipc! { enum ChoiceState { Open, Chosen } }
@@ -89,6 +100,15 @@ ipc! {
         opening: DesignOpening,
         /// Words the privacy scan accepts.
         samples: Vec<String>,
+        /// The project's colours, type and spacing were read into the entries, also when it has none.
+        #[serde(default, skip_serializing_if = "no")]
+        foundations_read: bool,
+        /// The kinds of which the project has more than the book took.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        foundations_left: Vec<DesignFoundationsLeft>,
+        /// The lines of the tokens in their files, by entry. Only worked out to be shown.
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        token_lines: BTreeMap<String, u32>,
         trouble: Vec<DesignTrouble>,
         /// Who is on the canvas now, and where.
         present: Vec<DesignPresence>,
@@ -194,7 +214,20 @@ ipc! {
         fresh: bool,
     }
 }
-ipc! { struct DesignGroup { id: String, title: String } }
+ipc! {
+    /// A feature: designs that belong together.
+    #[derive(Default)]
+    struct DesignGroup {
+        id: String,
+        title: String,
+        /// Who wants this and why, in one sentence.
+        #[serde(default)]
+        story: Option<String>,
+        /// Its parts, in order: the row titles of the feature's canvas.
+        #[serde(default)]
+        parts: Vec<DesignRow>,
+    }
+}
 ipc! { struct DesignRow { id: String, title: String } }
 ipc! {
     /// A file that could not be taken as it is. It is never written over.
@@ -229,8 +262,35 @@ ipc! {
         copy_of: Option<String>,
         /// Why its file can't be read. Nothing on it can be changed then.
         problem: Option<String>,
+        /// Id of a part of its group.
+        #[serde(default)]
+        part: Option<String>,
+        /// Worked out like `standing`, and in no file.
+        #[serde(default)]
+        approval: Option<DesignApproval>,
+        /// Differences the last comparison left open. Worked out too.
+        #[serde(default)]
+        differences: u32,
     }
 }
+ipc! {
+    /// That a page is to be built, as somebody said.
+    struct DesignApproval {
+        /// Names it when it is taken back.
+        id: String,
+        /// The story on the board; `None` while the approval is kept.
+        story: Option<u32>,
+        /// There is no factory yet.
+        kept: bool,
+        /// "You" or a member's name; `None` for a task of an earlier version.
+        by: Option<String>,
+        #[specta(type = Option<Num>)]
+        at_ms: Option<f64>,
+        picked_up: Option<DesignPickedUp>,
+        can_take_back: bool,
+    }
+}
+ipc! { struct DesignPickedUp { by: String, #[specta(type = Num)] at_ms: f64 } }
 ipc! {
     /// The task that builds a page.
     struct DesignTask {

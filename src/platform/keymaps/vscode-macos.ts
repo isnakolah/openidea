@@ -645,6 +645,7 @@ export const vscodeMacos: Record<string, string[]> = {
   "factory.board.open": ["Meta+1"],
   "factory.message": ["Meta+L"],
   "factory.task.back": ["Meta+["],
+  "factory.design.makeTask": ["Meta+Enter"],
   "factory.design.actualSize": ["Meta+0"],
   "factory.design.zoomIn": ["Meta+="],
   "factory.design.zoomOut": ["Meta+-"],

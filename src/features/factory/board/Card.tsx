@@ -17,6 +17,7 @@ import { Button, Icon, IconButton, RepositoryName, tooltipAttrs, type IconName }
 import { CountText, mo } from "@/ui/motion";
 import { AzureChip } from "../azure/AzureChip";
 import { isFollowable } from "../follow/rows";
+import { comesAfter, designsLine, designsOf, lookAsDrawn } from "../shared/designsOf";
 import { age, clockOrDay, duration, when } from "../shared/format";
 import { FollowButton } from "../shared/FollowButton";
 import { worded } from "../shared/hostWords";
@@ -25,6 +26,7 @@ import { nameOf, plainNames, titleBeside } from "../shared/names";
 import { closedOnWord } from "../shared/onWord";
 import { isElsewhere, repositoryName } from "../shared/repository";
 import { RoleFace } from "../shared/RoleFace";
+import { isStory, StoryMark } from "../shared/StoryMark";
 import { JiraStatus, TaskStatus } from "../shared/TaskStatus";
 import { calledIn } from "../shared/mentions";
 import type { CardMark } from "../setup/plan/foundCard";
@@ -98,14 +100,19 @@ export const Card = memo(function Card(props: CardProps) {
   );
   const parent = useFactory((s) => (s.factory ? parentOf(card, s.factory) : null));
   // One line says where it is and what it is a part of. A ticket of Jira's says it beside its status.
-  const placed = where !== null || (!done && !mirror && parent !== null);
-  const behind = useFactory((s) => (s.factory ? waitsBehind(card, s.factory).join(", ") : ""));
+  // What builds designs says it beside its number, and has its line for what comes before it.
+  const designs = designsOf(card);
+  const above = done || designs ? parent : null;
+  const placed = where !== null || (!done && !mirror && !designs && parent !== null);
+  const after = useFactory((s) => (designs && s.factory ? comesAfter(card, s.factory) : null));
+  const behind = useFactory((s) => (s.factory && !designs ? waitsBehind(card, s.factory).join(", ") : ""));
   // Why Jira made no ticket for a sub-task is said nowhere else on the board.
   const unnamed = isPart(card) && !card.ticket && card.line !== "";
   // On the board only; before the factory starts nobody is at work.
   const canFollow = useFactory((s) => !!onMenu && !!s.factory && isFollowable(s.factory, card));
   // What came back says why, which is more than what its Builder does about it.
-  const line = (running && !failed && doing(card, who)) || card.line;
+  const line =
+    (failed ? null : designsLine(card, after, tx)) ?? ((running && !failed && doing(card, who)) || card.line);
   // Of what the team does not have, how long it lies there; a change since the person looked says its own time.
   const changed = outside && !update ? lastChange(card) : null;
   const text = (one: boolean) => (
@@ -151,7 +158,8 @@ export const Card = memo(function Card(props: CardProps) {
       }
     >
       <div className={styles.top}>
-        <Refs id={`${about}-ref`} card={card} member={who?.member ?? null} mark={mark} parent={done ? parent : null} />
+        {isStory(card) && <StoryMark id={`${about}-kind`} />}
+        <Refs id={`${about}-ref`} card={card} member={who?.member ?? null} mark={mark} parent={above} />
         <span className={styles.grow} />
         {done && isKnown(card.sinceMs) && <span className={styles.when}>{clockOrDay(card.sinceMs)}</span>}
         {canFollow && (
@@ -177,7 +185,7 @@ export const Card = memo(function Card(props: CardProps) {
         className={styles.open}
         tabIndex={tabbable ? 0 : -1}
         aria-current={selected ? "true" : undefined}
-        aria-describedby={`${about}-ref ${about}-body`}
+        aria-describedby={`${isStory(card) ? `${about}-kind ` : ""}${about}-ref ${about}-body`}
         onFocus={onSelect ? () => onSelect(card) : undefined}
       >
         {title}
@@ -186,7 +194,7 @@ export const Card = memo(function Card(props: CardProps) {
         {placed && (
           <span className={styles.where}>
             {where !== null && <RepositoryName name={where} />}
-            {!mirror && parent && <ParentLink parent={parent} />}
+            {!mirror && !above && parent && <ParentLink parent={parent} />}
           </span>
         )}
         {ask ? (
@@ -610,10 +618,16 @@ function CardTag({ card, unsized, stuck }: Pick<CardProps, "card" | "unsized" | 
   return card.state === "planned" && !unsized ? tag(tx(SIZES[card.size])) : null;
 }
 
-/** How far it is: its sub-tasks where it has some, else its checks. */
+/** How far it is: its sub-tasks where it has some, else its designs or its checks. */
 function Progress({ card, about }: { card: TaskCard; about?: string }) {
   const tx = useTx();
   const parts = partsOf(card);
+  const designs = designsOf(card);
+  if (!parts && designs) {
+    const { built, total } = designs;
+    const failed = Math.min(card.checksFailed, total - built);
+    return <Ring total={total} passed={built} failed={failed} label={lookAsDrawn(designs, tx)} />;
+  }
   if (!parts) return <CheckRing card={card} about={about} />;
   const { done, total } = parts;
   return <Ring total={total} passed={done} label={tx`${done} of ${total} sub-tasks done`} />;

@@ -1,12 +1,12 @@
 /** The Book view: every design the project has, with its versions, its parts and where it is used. */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import clsx from "clsx";
 import { t, useTx } from "@/platform/i18n";
 import type { DesignBook, DesignEntry, DesignFrame, DesignKind, DesignVersion } from "@/platform/ipc";
-import { Button, EmptyState, IconButton, showContextMenu, type MenuItem } from "@/ui";
+import { Button, EmptyState, IconButton, showContextMenu, tooltipAttrs, type MenuItem } from "@/ui";
 import { clock, day } from "../shared/format";
 import { memberWord } from "../shared/mentions";
-import { voiceOf, Tag } from "../shared/ui";
+import { voiceOf } from "../shared/ui";
 import { addFiles } from "./addFiles";
 import {
   earlierVersions,
@@ -14,28 +14,22 @@ import {
   findEntries,
   findPages,
   groupsOn,
+  inFileOrder,
   isOpen,
   KINDS,
   kindOf,
   pagesOn,
   partsOf,
+  placeOf,
   sizeOf,
+  spacingGroups,
   usersOf,
   versionsOf,
 } from "./model";
 import { EntryPicture, fontOf, FrameTop, KeptPicture, useEntryValue } from "./Picture";
 import { change, openEntry, openFrame, openOnCanvas, openPage, useDesign, writeAt } from "./state";
+import { EntryState, LeftOut, Nothing, PlaceLink, TokenGroups, TokenPicture } from "./Tokens";
 import styles from "./Book.module.css";
-
-function EntryState({ entry }: { entry: DesignEntry }) {
-  const tx = useTx();
-  if (entry.state === "inUse") return <Tag tone="success">{tx("In use")}</Tag>;
-  return entry.state === "retired" ? (
-    <Tag>{tx("Retired")}</Tag>
-  ) : (
-    <Tag tone="accent">{tx(entry.state === "drawing" ? "Drawing" : "Proposed")}</Tag>
-  );
-}
 
 /** "375 px · 2 comments". */
 function useFacts(entry: DesignEntry): string {
@@ -47,7 +41,9 @@ function useFacts(entry: DesignEntry): string {
         .length ?? 0,
   );
   const comments = count === 0 ? null : count === 1 ? tx("1 comment") : tx`${count} comments`;
-  return [value || (entry.width ? `${entry.width} px` : null), comments].filter(Boolean).join(" · ");
+  const lines = useDesign((s) => s.book?.tokenLines);
+  const place = entry.kind === "colour" ? placeOf(entry, lines)?.short : null;
+  return [value || (entry.width ? `${entry.width} px` : null), place, comments].filter(Boolean).join(" · ");
 }
 
 const HEIGHT = 172;
@@ -115,8 +111,7 @@ function EntryCard({ entry, on, width }: { entry: DesignEntry; on: boolean; widt
   const facts = useFacts(entry);
   const card = useRef<HTMLButtonElement>(null);
   const near = useNear(card);
-  const small = entry.kind === "colour" || entry.kind === "type" || entry.kind === "spacing";
-  const height = small ? LOW : HEIGHT;
+  const height = entry.kind === "colour" ? LOW : HEIGHT;
   return (
     <button
       ref={card}
@@ -137,7 +132,12 @@ function EntryCard({ entry, on, width }: { entry: DesignEntry; on: boolean; widt
         <b>{entry.name}</b>
         <EntryState entry={entry} />
       </span>
-      <span className={styles.facts}>{facts}</span>
+      <span
+        className={styles.facts}
+        {...(entry.kind === "colour" && tooltipAttrs(entry.path ?? undefined, undefined, true))}
+      >
+        {facts}
+      </span>
     </button>
   );
 }
@@ -153,7 +153,7 @@ function Foundations({ book }: { book: DesignBook }) {
     return colours.filter((e) => kept.has(e));
   }, [book, colours]);
   const type = entriesOf(book, "type").filter((e) => usersOf(book, e.id).length > 0);
-  const spacing = entriesOf(book, "spacing");
+  const spacing = spacingGroups(entriesOf(book, "spacing"))[0]?.entries ?? [];
   if (!colours.length && !type.length && !spacing.length) return null;
   return (
     <section aria-label={tx("Foundations in use")}>
@@ -187,7 +187,7 @@ function Foundations({ book }: { book: DesignBook }) {
 function TypeFact({ entry }: { entry: DesignEntry }) {
   return (
     <button type="button" className={styles.fact} onClick={() => openEntry(entry.id, "type")}>
-      <b style={{ font: fontOf(entry) }}>{entry.name}</b>
+      <b style={fontOf(entry)}>{entry.name}</b>
       {useEntryValue(entry)}
     </button>
   );
@@ -254,20 +254,28 @@ export function BookView({ book, query }: { book: DesignBook; query: string }) {
       <div ref={list} className={styles.entries}>
         {parts && <Foundations book={book} />}
         {(found || kind === "screen") && <BuiltScreens book={book} width={width} only={screens} />}
-        {(kind === "screen" && onBuilt.size > 0 && !found ? kinds.filter((g) => g.entries.length) : kinds).map((g) => (
-          <section key={g.kind} aria-label={tx(kindOf(g.kind).title)}>
-            <h3>{tx(kindOf(g.kind).title)}</h3>
-            {g.entries.length ? (
-              <div className={styles.grid}>
-                {g.entries.map((e) => (
-                  <EntryCard key={e.id} entry={e} on={e.id === selected} width={width} />
-                ))}
-              </div>
-            ) : (
-              <p className={styles.none}>{tx("Nothing here yet. It appears when a design is made or added.")}</p>
-            )}
-          </section>
-        ))}
+        {(kind === "screen" && onBuilt.size > 0 && !found ? kinds.filter((g) => g.entries.length) : kinds).map((g) =>
+          g.entries.length > 0 && (g.kind === "type" || g.kind === "spacing") ? (
+            <Fragment key={g.kind}>
+              {!found && <LeftOut book={book} kind={g.kind} />}
+              <TokenGroups book={book} kind={g.kind} entries={g.entries} />
+            </Fragment>
+          ) : (
+            <section key={g.kind} aria-label={tx(kindOf(g.kind).title)}>
+              <h3>{tx(kindOf(g.kind).title)}</h3>
+              {!found && <LeftOut book={book} kind={g.kind} />}
+              {g.entries.length ? (
+                <div className={styles.grid}>
+                  {(g.kind === "colour" ? inFileOrder(g.entries, book.tokenLines) : g.entries).map((e) => (
+                    <EntryCard key={e.id} entry={e} on={e.id === selected} width={width} />
+                  ))}
+                </div>
+              ) : (
+                <Nothing key={g.kind} book={book} kind={g.kind} />
+              )}
+            </section>
+          ),
+        )}
         {found && !found.length && !screens?.size && (
           <EmptyState title={tx`Nothing in the book matches “${query.trim()}”`} />
         )}
@@ -285,7 +293,10 @@ export function BookView({ book, query }: { book: DesignBook; query: string }) {
 function EntryDetail({ book, entry }: { book: DesignBook; entry: DesignEntry }) {
   const tx = useTx();
   const frame = book.frames.find((f) => f.id === entry.frame);
-  const earlier = earlierVersions(entry);
+  // What is read from the code has its history there.
+  const isToken = entry.kind === "colour" || entry.kind === "type" || entry.kind === "spacing";
+  const earlier = isToken ? [] : earlierVersions(entry);
+  const place = placeOf(entry, book.tokenLines);
   const users = usersOf(book, entry.id);
   const notes = versionsOf(entry).filter((v) => v.note);
   const value = useEntryValue(entry);
@@ -296,7 +307,9 @@ function EntryDetail({ book, entry }: { book: DesignBook; entry: DesignEntry }) 
     useDesign.setState({ compare: { of: "entry", id: entry.id, digest: version?.digest ?? null } });
   const more = (): MenuItem[] => [
     { label: "Open on the Canvas", run: () => openOnCanvas(entry.id) },
-    { label: "Earlier Drawings", disabled: !earlier.length, run: () => compare(null) },
+    ...(isToken
+      ? []
+      : [{ label: "Earlier Drawings", disabled: !earlier.length, run: () => compare(null) } satisfies MenuItem]),
     { kind: "separator" },
     entry.state === "retired"
       ? { label: "Use Again", run: () => retire("inUse", tx("In use again")) }
@@ -323,7 +336,11 @@ function EntryDetail({ book, entry }: { book: DesignBook; entry: DesignEntry }) 
         />
         <IconButton icon="close" title="Close" onClick={() => useDesign.setState({ entry: null })} />
       </header>
-      <DetailPicture entry={entry} />
+      {isToken && entry.kind !== "colour" ? (
+        <TokenPicture book={book} entry={entry} />
+      ) : (
+        <DetailPicture entry={entry} />
+      )}
       <dl>
         {entry.value && entry.kind !== "screen" && <Fact name={tx("Value")}>{value}</Fact>}
         {partsOf(book, entry).map((g) => (
@@ -336,7 +353,11 @@ function EntryDetail({ book, entry }: { book: DesignBook; entry: DesignEntry }) 
             <Entries entries={users} />
           </Fact>
         )}
-        {entry.path && <Fact name={t("factory.from")}>{entry.path}</Fact>}
+        {place && (
+          <Fact name={t("factory.from")}>
+            <PlaceLink place={place} whole />
+          </Fact>
+        )}
       </dl>
       {earlier.length > 0 && (
         <section aria-label={tx("Earlier Drawings")}>

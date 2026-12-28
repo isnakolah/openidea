@@ -42,6 +42,7 @@ import { TRACKERS } from "../shared/trackers";
 import { columnOf } from "../task/ticketModel";
 import { waits } from "../design/work";
 import { comment, keepAnswer, onComment } from "./comments";
+import { approveDesigns, takeBackDesigns, writeStory } from "./approve";
 import { applyDesign, applyDraw, captureSample, drawingOf, SAMPLE_TASK } from "./design";
 import { onBrief } from "./brief";
 import { pausedTeam } from "./people";
@@ -1158,6 +1159,13 @@ function openSetup(): { scene: Scene; setup: Setup; put: (next: Partial<Setup>) 
   return { scene, setup: scene.setup, put };
 }
 
+/** The scene that answers, when it has a design book; with or without a factory. */
+async function withBook(): Promise<Scene & { design: DesignBook }> {
+  const scene = currentScene();
+  // The same object: what is written to it is what the scene has.
+  return scene?.design ? (scene as Scene & { design: DesignBook }) : missing("design book");
+}
+
 /** Answers from the scene as it is; `sampleClient` asks the scene's own answers first. */
 const own: FactoryClient = {
   snapshot: async () => currentScene()?.factory ?? null,
@@ -1504,6 +1512,9 @@ const own: FactoryClient = {
       sources: [],
     };
   },
+  designApprove: async (approve) => approveDesigns(await withBook(), { id: crypto.randomUUID(), approve }),
+  designTakeBack: async (approval) => takeBackDesigns(await withBook(), approval),
+  designStory: async (group, story) => writeStory(await withBook(), group, story),
   capture: async ({ screens }) => {
     const book = currentScene()?.design ?? (await missing("design book"));
     return captureSample(book, screens);
@@ -1522,6 +1533,14 @@ const own: FactoryClient = {
       next: null,
       repeated: false,
     };
+  },
+  // The entries of the sample are its foundations.
+  foundations: async () => {
+    const scene = currentScene();
+    if (!scene?.design) return missing("design book");
+    const found = scene.design.entries.filter((e) => ["colour", "type", "spacing"].includes(e.kind)).length;
+    scene.design = { ...scene.design, foundationsRead: true };
+    return { found, new: 0, changed: 0, gone: 0, own: found, left: 0, withheld: 0 };
   },
   skills: async () => currentScene()?.skills ?? [],
   search: async () => currentScene()?.hits ?? [],

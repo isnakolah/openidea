@@ -88,6 +88,15 @@
   color: var(--danger);
 }
 
+.count {
+  flex: none;
+  min-width: 34px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
 /* One under the other, so that the repositories read as a column. */
 .where {
   display: flex;

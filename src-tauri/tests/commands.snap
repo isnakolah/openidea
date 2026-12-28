@@ -589,6 +589,7 @@ factory_commit_undo                          trusted            project_host bin
 factory_connection_evidence                  always             project_host bindings async
 factory_coverage                             always             project_host bindings async
 factory_design                               always             project_host bindings async
+factory_design_approve                       trusted            project_host bindings async
 factory_design_capture                       trusted            project_host bindings async
 factory_design_capture_claim                 trusted            project_host bindings async
 factory_design_capture_end                   trusted            project_host bindings async
@@ -596,6 +597,9 @@ factory_design_capture_put                   trusted            project_host bin
 factory_design_difference                    always             project_host bindings async
 factory_design_draw                          trusted            project_host bindings async
 factory_design_drawing                       always             project_host bindings async
+factory_design_foundations                   trusted            project_host bindings async
+factory_design_story                         trusted            project_host bindings async
+factory_design_take_back                     trusted            project_host bindings async
 factory_design_versions                      always             project_host bindings async
 factory_edit_diff                            always             project_host bindings async
 factory_flow_run                             always             project_host bindings async

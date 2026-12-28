@@ -184,6 +184,22 @@ ipc! {
         /// It is worked on in its parts and not by itself.
         #[serde(default)]
         parts: Option<Parts>,
+        /// Also of a tracker's ticket. Worked out whenever the card is shown, like `designs`.
+        #[serde(default)]
+        kind: Option<TaskKind>,
+        /// The designs it builds; of a story with sub-tasks those of all of them.
+        #[serde(default)]
+        designs: Option<CardDesigns>,
+    }
+}
+ipc! { enum TaskKind { Story } }
+ipc! {
+    struct CardDesigns {
+        /// Look as drawn.
+        built: u32,
+        total: u32,
+        /// Title of the one that is being built.
+        now: Option<String>,
     }
 }
 ipc! {
@@ -1055,6 +1071,40 @@ ipc! {
         /// What it left behind where it was moved from, oldest first.
         #[serde(default)]
         left: Vec<Left>,
+        /// Of a story, and of each of its sub-tasks.
+        #[serde(default)]
+        story: Option<TaskStory>,
+    }
+}
+ipc! {
+    /// The approved designs a task builds.
+    struct TaskStory {
+        /// As it was when it was approved; `None` for "Other".
+        feature: Option<StoryFeature>,
+        approved_by: String,
+        #[specta(type = Num)]
+        approved_at_ms: f64,
+        /// Of a sub-task only its own.
+        designs: Vec<StoryDesign>,
+    }
+}
+ipc! { struct StoryFeature { id: String, title: String } }
+ipc! {
+    struct StoryDesign {
+        page: String,
+        /// As it was when it was approved.
+        title: String,
+        /// Screens to build.
+        screens: u32,
+        /// The task that builds it: the story or a sub-task.
+        task: u32,
+        /// [`TaskCheck::id`] of its acceptance line in that task.
+        check: Option<String>,
+        /// Where that line stands.
+        state: CheckState,
+        /// `page/frame/state` to show; `None` when it has left Coming Next.
+        picture: Option<String>,
+        differences: u32,
     }
 }
 ipc! { enum TicketMover { You, Lead, Outside } }
@@ -3930,7 +3980,8 @@ pub enum FactoryAction {
         pages: Vec<String>,
         group: Option<String>,
     },
-    /// The whole list of groups, in order. One without an id is new.
+    /// The whole list of groups, in order. One without an id is new. A story or parts that are left out
+    /// stay as they are.
     DesignGroups {
         groups: Vec<DesignGroup>,
     },
@@ -3964,6 +4015,20 @@ pub enum FactoryAction {
         size: Option<TaskSize>,
         #[serde(default)]
         again: bool,
+    },
+    /// Who wants a group's designs and why. Empty takes it away.
+    DesignStory {
+        group: String,
+        story: String,
+    },
+    /// Makes designs user stories, all of them or none. The stories are known by `id`.
+    DesignApprove {
+        id: String,
+        approve: DesignApprove,
+    },
+    /// The person: the story leaves the board, while nobody has begun it.
+    DesignTakeBack {
+        approval: String,
     },
     DesignHold {
         frame: String,
@@ -4055,6 +4120,65 @@ pub struct DesignPageChange {
     pub rows: Option<Vec<DesignRow>>,
     /// The person looked at both halves of a conflict and keeps this one as a page of its own.
     pub copy_settled: Option<bool>,
+    /// Id of a part of its group. Empty takes it out of its part.
+    pub part: Option<String>,
+}
+/// Which designs are approved, and as how many stories.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DesignApprove {
+    /// Features, by group id.
+    pub groups: Vec<String>,
+    /// Designs, by page id. Those of a feature named in `groups` narrow it to them.
+    pub pages: Vec<String>,
+    /// One story for each design.
+    pub each: bool,
+    /// Unticked: not in this story.
+    pub leave_out: Vec<String>,
+    /// Else by the number of frames. Not used when there are sub-tasks.
+    pub size: Option<TaskSize>,
+    /// Also when another copy of the project has a task for it.
+    pub again: bool,
+}
+ipc! {
+    struct DesignApproveRequest {
+        id: String,
+        approve: DesignApprove,
+    }
+}
+ipc! {
+    struct DesignApproved {
+        /// In list order.
+        stories: Vec<DesignApprovedStory>,
+        /// Could not be approved, without those that were unticked.
+        left_out: Vec<DesignLeftOut>,
+        /// There is no factory yet: the stories come when it starts.
+        kept: bool,
+    }
+}
+ipc! {
+    struct DesignApprovedStory {
+        /// Names it when it is taken back.
+        approval: String,
+        title: String,
+        /// `None` while it is kept.
+        number: Option<u32>,
+        designs: Vec<String>,
+    }
+}
+ipc! { enum DesignLeftOutWhy { Unreadable, Choice, NoDrawing, Approved, Built, Elsewhere } }
+ipc! {
+    struct DesignLeftOut {
+        page: String,
+        title: String,
+        why: DesignLeftOutWhy,
+        /// The task that builds it, or has built it.
+        number: Option<u32>,
+    }
+}
+ipc! {
+    /// What approves the same designs once more.
+    struct DesignTakenBack { again: DesignApprove }
 }
 /// What to change about a frame; the rest stays. An empty text takes `caption`, `row`, `option` or
 /// `becomes` away.

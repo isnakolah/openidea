@@ -287,6 +287,21 @@ fn more_than_a_limit() {
 }
 
 #[test]
+fn a_page_stands_in_a_part_of_its_group() {
+    let book = |parts: &str| {
+        format!(
+            "{{\n  \"format\": 2,\n  \"groups\": [\n    {{ \"id\": \"factory\", \"title\": \"F\", \"parts\": [{parts}] }}\n  ]\n}}\n"
+        )
+    };
+    let page = PAGE.replacen("\"place\"", "\"part\": \"top\",\n  \"place\"", 1);
+    let top = "{ \"id\": \"top\", \"title\": \"Top\" }";
+    let with_parts = |parts: &str| with(&[("book.json", &book(parts)), (NEXT, &page)]);
+    wants(&with_parts(""), true, NEXT, "the part \"top\" is not one of its group");
+    assert!(!with_parts(top).iter().any(|f| f.text.contains("the part")));
+    wants(&with_parts(&format!("{top}, {top}")), true, "book.json", "two parts of \"factory\"");
+}
+
+#[test]
 fn the_written_form_is_asked_for_and_put_right() {
     let loose = "<div class=\"board__bar\"><p>One</p></div>";
     let dir =

@@ -61,7 +61,7 @@ const presentOn = (book: DesignBook, page: string) => book.present.filter((p) =>
 // ---------------------------------------------------------------------------
 // The tools under the canvas
 
-function zoomItems(): MenuItem[] {
+export function zoomItems(): MenuItem[] {
   const run = (f: (c: NonNullable<ReturnType<typeof canvasControls>>) => void) => () => {
     const c = canvasControls();
     if (c) f(c);
@@ -82,7 +82,7 @@ export function addItems(): MenuItem[] {
 }
 
 /** `adds`: something can be put on this canvas; on Built only the capture does. */
-function CanvasTools({ adds, view }: { adds: boolean; view: View }) {
+export function CanvasTools({ adds, view }: { adds: boolean; view: View }) {
   const tx = useTx();
   const tool = useDesign((s) => s.tool);
   const [open, setOpen] = useState(false);

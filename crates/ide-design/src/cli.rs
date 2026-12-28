@@ -8,7 +8,7 @@ use crate::draw::{
     self, BecomesInput, CaptionInput, DrawInput, EntryInput, PageInput, ReadInput, RowInput, StateInput,
 };
 use crate::{DesignBook, DesignBuiltBy, DesignScreen, DesignShelf, FOLDER, Shared, Spot, private, screens};
-use ide_core::{IdeError, IdeResult};
+use ide_core::{CancellationToken, IdeError, IdeResult};
 use std::io::{Read as _, Write};
 use std::path::{Path, PathBuf};
 
@@ -26,7 +26,7 @@ usage: {name} <command> [options]
   new --page P --title T --size 980x40 --parts <file or -> [--box <classes>] [--css <file>]
        [--becomes page/frame] [--state T] [--option A]
        parts: a list of markup and {\"from\": \"page/frame\", \"part\": \".a__b\"}
-  page [<id>] [--title T] [--group G] [--row T --frames a,b] [--caption TEXT --frame f]
+  page [<id>] [--title T] [--group G] [--story TEXT] [--part T] [--row T --frames a,b] [--caption TEXT --frame f]
        [--becomes page/frame --frame f] [--rename-state f/s --to T] [--entry NAME --frame f [--kind screen]]
        [--remove [f | f/s]]
   show <spot> [--out <file>]         one whole document to look at
@@ -34,6 +34,8 @@ usage: {name} <command> [options]
   screens                            the screens the browser captures
   screens add <page/frame> --title T --page P --address /orders [--width 1280] [--group G]
        more states, steps and parts: edit the file it names
+  foundations                        reads colours, type and spacing from the project's code
+       --from <folder>               the code is there, and not around the book
   check                              whether the app will take the book
   fix                                writes every file in its one form
   take <folder> --shelf built|next [--only page/frame,…]
@@ -267,6 +269,12 @@ fn answer(args: Vec<String>, to: &mut To<'_>) -> IdeResult<bool> {
                 to.say(&screens_text(&book))?;
             }
         }
+        "foundations" => {
+            let code = args.take("from").map_or_else(|| root.clone(), PathBuf::from);
+            args.done()?;
+            let filled = crate::foundations::fill(&root, &code, &CancellationToken::new())?;
+            to.say(&filled.told())?;
+        }
         "check" => {
             args.done()?;
             return check(&root, to);
@@ -351,7 +359,14 @@ fn listed(text: &str) -> Vec<String> {
 
 fn page_input(args: &mut Args) -> IdeResult<PageInput> {
     let page = if args.plain.is_empty() { None } else { Some(args.plain.remove(0)) };
-    let mut asked = PageInput { page, title: args.take("title"), group: args.take("group"), ..PageInput::default() };
+    let mut asked = PageInput {
+        page,
+        title: args.take("title"),
+        group: args.take("group"),
+        story: args.take("story"),
+        part: args.take("part"),
+        ..PageInput::default()
+    };
     if let Some(title) = args.take("row") {
         asked.row = Some(RowInput { title, frames: args.take("frames").map(|f| listed(&f)).unwrap_or_default() });
     }

@@ -13,6 +13,7 @@ import { CodeText } from "../shared/ui";
 import { useFactory } from "../store";
 import { useKnownTicket } from "./jira";
 import { keyOf, type PageOf } from "./pageOf";
+import { DesignLine } from "./DesignLine";
 import { didFor, expectedOf, facesOf, worksOf, type Did } from "./standing";
 import { openTaskSubView, useTaskSubViews, type TaskSubView, type TaskSubViewEntry } from "./taskViews";
 import { criteriaOf } from "./ticketModel";
@@ -264,16 +265,21 @@ function TaskCriteria({ detail, issue }: { detail: TaskDetail; issue: JiraIssue 
           </small>
         </header>
         <ul className={styles.list}>
-          {works.map(({ check, state }) => (
-            <Row
-              key={check.id}
-              check={check}
-              state={state}
-              detail={detail}
-              factory={factory}
-              added={added.has(check.id)}
-            />
-          ))}
+          {works.map(({ check, state }) => {
+            const design = detail.story?.designs.find((d) => d.check === check.id && d.task === detail.card.id);
+            return design ? (
+              <DesignLine key={check.id} design={design} state={state} mark={<StateIcon state={state} />} />
+            ) : (
+              <Row
+                key={check.id}
+                check={check}
+                state={state}
+                detail={detail}
+                factory={factory}
+                added={added.has(check.id)}
+              />
+            );
+          })}
         </ul>
         {unchecked.map(({ what, why }) => (
           <p key={what} className={styles.unchecked}>

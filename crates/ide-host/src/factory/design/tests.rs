@@ -1,4 +1,4 @@
-use super::sync::{Looked, load, look, save, wait};
+use super::sync::{Looked, fill_from_code, load, look, save, wait};
 use super::*;
 use ide_core::CancellationToken;
 use ide_factory::{
@@ -468,7 +468,7 @@ async fn entries_meet_one_by_one() {
 async fn groups_of_both_are_kept_the_disks_first() {
     let shop = Shop::new().await;
     let mine = |c: &mut ide_factory::Change<'_>| {
-        c.state.design.groups.insert(0, DesignGroup { id: "mine".into(), title: "Mine".into() });
+        c.state.design.groups.insert(0, DesignGroup { id: "mine".into(), title: "Mine".into(), ..Default::default() });
         Ok(())
     };
     shop.factory.record(mine).await.unwrap();
@@ -1108,10 +1108,7 @@ fn a_project_starts_with_what_it_has() {
     let (_data, drawings) = store();
     let got = gather::project(dir.path(), &drawings, &CancellationToken::new()).unwrap();
     let has = |kind, name: &str| got.entries.iter().find(|e| e.kind == kind && e.name == name);
-    assert_eq!(has(DesignKind::Colour, "brand").unwrap().value.as_deref(), Some("#345"));
-    assert_eq!(has(DesignKind::Colour, "accent").unwrap().value.as_deref(), Some("#345"));
-    assert!(has(DesignKind::Spacing, "space-2").is_some() && has(DesignKind::Type, "font-body").is_some());
-    assert!(got.entries.iter().all(|e| e.name != "z" && e.name != "old"));
+    assert!(has(DesignKind::Colour, "brand").is_none(), "`foundations` reads the tokens");
     assert_eq!(got.entries.iter().filter(|e| e.kind == DesignKind::Component).count(), 1);
     let screens: Vec<_> = got.entries.iter().filter(|e| e.kind == DesignKind::Screen).collect();
     assert_eq!((screens.len(), screens[0].width, screens[0].height), (1, Some(20), Some(10)));
@@ -1201,13 +1198,63 @@ async fn a_new_book_begins_for_the_browser_with_what_was_found() {
     assert!(shop.file("screens/open.json").is_file() && shop.file("screens/home/home.json").is_file());
     let book = shop.book().await;
     assert_eq!((book.built_by, book.capture.clone()), (DesignBuiltBy::Browser, None));
-    assert!(book.entries.iter().any(|e| e.value.as_deref() == Some("#345")), "what was found is there too");
+    let accent = book.entries.iter().find(|e| e.value.as_deref() == Some("#345")).expect("what was found is there too");
+    assert!(accent.captured && accent.path.as_deref() == Some("src/tokens.css"));
     assert_eq!(book.screens.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["home/home"]);
 
     // The next start finds a book and changes nothing.
     let there = shop.all();
     shop.start().await;
     assert_eq!((shop.all(), shop.book().await), (there, book));
+}
+
+#[tokio::test]
+async fn a_book_that_is_there_gets_its_foundations_when_somebody_asks() {
+    let shop = Shop::with(&files()).await;
+    std::fs::create_dir_all(shop.paths.root.join("src")).unwrap();
+    let css = ":root { --accent: #456; --line: #333; --fs-ui: 13px; --space-2: 8px; }\n";
+    std::fs::write(shop.paths.root.join("src/tokens.css"), css).unwrap();
+    shop.start().await;
+    assert!(!shop.file("entries/type.json").exists(), "nothing is written because the book was opened");
+
+    let cancel = CancellationToken::new();
+    let filled = foundations(Some(&shop.factory), &shop.paths, &cancel).await.unwrap();
+    // The shop has an accent of its own.
+    assert_eq!((filled.found, filled.new, filled.own), (3, 3, 1));
+    let book = shop.book().await;
+    let value = |id: &str| book.entries.iter().find(|e| e.id == id).and_then(|e| e.value.clone());
+    assert_eq!((value("accent").as_deref(), value("fs-ui").as_deref()), (Some("#345"), Some("13px")));
+
+    // Also without a factory, and a second reading changes nothing.
+    let there = shop.all();
+    let again = foundations(None, &shop.paths, &cancel).await.unwrap();
+    assert_eq!((again.found, again.new, again.changed, again.gone), (3, 0, 0, 0));
+    assert_eq!(shop.all(), there);
+}
+
+#[tokio::test]
+async fn what_a_person_chose_while_the_code_was_read_stays() {
+    let shop = Shop::with(&files()).await;
+    std::fs::create_dir_all(shop.paths.root.join("src")).unwrap();
+    std::fs::write(shop.paths.root.join("src/tokens.css"), ":root { --line: #333; --fs-ui: 13px; }\n").unwrap();
+    shop.start().await;
+    assert_ne!(shop.book().await.built_by, DesignBuiltBy::Pictures);
+    let desk = desk(&shop.paths);
+    let mut memory = desk.work.lock().await;
+    let choose = |c: &mut ide_factory::Change<'_>| {
+        c.state.design.built_by = DesignBuiltBy::Pictures;
+        c.state.design.built_said = true;
+        Ok(())
+    };
+    shop.factory.record(choose).await.unwrap();
+    let filled = fill_from_code(Some(&shop.factory), &shop.paths, &mut memory, &CancellationToken::new()).await;
+    assert_eq!(filled.unwrap().new, 2);
+    drop(memory);
+    let book = shop.book().await;
+    assert_eq!((book.built_by, book.foundations_read), (DesignBuiltBy::Pictures, true));
+    assert!(book.entries.iter().any(|e| e.id == "fs-ui"));
+    let text = shop.text("book.json").unwrap();
+    assert!(text.contains("\"built\": \"pictures\"") && text.contains("foundations"), "{text}");
 }
 
 #[tokio::test]
@@ -1454,3 +1501,5 @@ async fn a_frame_is_not_put_back_over_another_or_without_its_drawings() {
     let refused = puts_back(&shop, "work-board", "bar").await.unwrap_err();
     assert!(refused.message.contains("Only the capture"), "{}", refused.message);
 }
+
+mod stories;

@@ -587,6 +587,7 @@ export const intellijWindows: Record<string, string[]> = {
   "factory.board.open": ["Alt+1"],
   "factory.message": ["Ctrl+L"],
   "factory.task.back": ["Ctrl+Alt+Left"],
+  "factory.design.makeTask": ["Ctrl+Enter"],
   "factory.design.actualSize": ["Ctrl+0"],
   "factory.design.zoomIn": ["Ctrl+="],
   "factory.design.zoomOut": ["Ctrl+-"],

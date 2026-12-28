@@ -4818,6 +4818,7 @@ dependencies = [
  "dom_query",
  "ide-core",
  "ide-vfs",
+ "ignore",
  "jiff",
  "regex",
  "serde",

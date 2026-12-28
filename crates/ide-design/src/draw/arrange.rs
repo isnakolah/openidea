@@ -16,6 +16,10 @@ pub struct PageInput {
     pub title: Option<String>,
     /// The id or title of a group; one that is not there is made. Empty: none.
     pub group: Option<String>,
+    /// Who wants the page's group and why, in one sentence. Empty: none.
+    pub story: Option<String>,
+    /// The id or title of a part of its group; one that is not there is made. Empty: none.
+    pub part: Option<String>,
     pub row: Option<RowInput>,
     pub caption: Option<CaptionInput>,
     pub rename_state: Option<StateInput>,
@@ -126,6 +130,12 @@ pub fn arrange(root: &Path, book: &DesignBook, asked: &PageInput) -> IdeResult<A
     if let Some(group) = &asked.group {
         work.group(&id, group.trim())?;
     }
+    if let Some(story) = &asked.story {
+        work.story(&id, story)?;
+    }
+    if let Some(part) = &asked.part {
+        work.part(&id, part.trim())?;
+    }
     if let Some(row) = &asked.row {
         work.row(&id, row)?;
     }
@@ -191,7 +201,11 @@ impl Work<'_> {
                 Some(group) => group.id.clone(),
                 None => {
                     let id = free(&slug(name, "group"), |id| self.book.groups.iter().any(|g| g.id == id));
-                    self.book.groups.push(DesignGroup { id: id.clone(), title: name.to_owned() });
+                    self.book.groups.push(DesignGroup {
+                        id: id.clone(),
+                        title: name.to_owned(),
+                        ..DesignGroup::default()
+                    });
                     id
                 }
             })
@@ -203,9 +217,43 @@ impl Work<'_> {
         if at.group != group {
             at.group = group;
             at.place = place;
+            at.part = None;
         }
         let said = if name.is_empty() { format!("{page} is in no group.") } else { format!("{page} is in {name}.") };
         self.said.push(said);
+        Ok(())
+    }
+
+    fn group_of(&mut self, page: &str) -> IdeResult<&mut DesignGroup> {
+        let group = self.page(page)?.group.clone();
+        let known = self.book.groups.iter_mut().find(|g| Some(&g.id) == group.as_ref());
+        known.ok_or_else(|| IdeError::invalid(format!("{page} is in no group. Give it one with `group`")))
+    }
+
+    fn story(&mut self, page: &str, text: &str) -> IdeResult<()> {
+        let group = self.group_of(page)?;
+        group.story = one_line(text);
+        let is = if group.story.is_some() { "is set" } else { "is gone" };
+        let said = format!("The story of {} {is}.", group.title);
+        self.said.push(said);
+        Ok(())
+    }
+
+    fn part(&mut self, page: &str, name: &str) -> IdeResult<()> {
+        if name.is_empty() {
+            self.page(page)?.part = None;
+            self.said.push(format!("{page} is in no part."));
+            return Ok(());
+        }
+        let parts = &mut self.group_of(page)?.parts;
+        let known = parts.iter().find(|p| p.id == name || p.title.eq_ignore_ascii_case(name)).map(|p| p.id.clone());
+        let id = known.unwrap_or_else(|| {
+            let id = free(&slug(name, "part"), |id| parts.iter().any(|p| p.id == id));
+            parts.push(DesignRow { id: id.clone(), title: name.to_owned() });
+            id
+        });
+        self.page(page)?.part = Some(id);
+        self.said.push(format!("{page} is in the part \"{name}\"."));
         Ok(())
     }
 
@@ -372,6 +420,11 @@ impl Work<'_> {
             }
         }
     }
+}
+
+/// A sentence without line breaks; `None` when nothing is said.
+pub fn one_line(text: &str) -> Option<String> {
+    Some(text.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|t| !t.is_empty())
 }
 
 /// `bar`, `bar/usual` or the whole name of something on this page.

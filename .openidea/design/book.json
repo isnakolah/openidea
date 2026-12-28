@@ -20,5 +20,9 @@
   ],
   "built": "command",
   "capture": "pnpm design:capture --only {frames}",
-  "samples": ["ORD", "Acme", "Contoso", "Orders", "noor", "dev"]
+  "samples": ["ORD", "Acme", "Contoso", "Orders", "noor", "dev"],
+  "foundations": "read",
+  "foundationsLeft": [
+    { "kind": "colour", "left": 300, "withheld": 0 }
+  ]
 }

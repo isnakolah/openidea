@@ -165,6 +165,16 @@ impl Check<'_> {
             if !groups.insert(&g.id) {
                 self.bad(BOOK, None, format!("two groups are called \"{}\"", g.id));
             }
+            let mut parts = HashSet::new();
+            for p in &g.parts {
+                if !is_id(&p.id) {
+                    let text = format!("\"{}\" can't be a part's id: a to z, 0 to 9 and \"-\"", p.id);
+                    self.bad(BOOK, None, text);
+                }
+                if !parts.insert(&p.id) {
+                    self.bad(BOOK, None, format!("two parts of \"{}\" are called \"{}\"", g.id, p.id));
+                }
+            }
         }
         for l in &self.book.left {
             let path = format!("left/{}.json", l.page);
@@ -224,6 +234,12 @@ impl Check<'_> {
             self.named.insert(path.clone());
             if let Some(group) = page.group.as_ref().filter(|g| !book.groups.iter().any(|b| b.id == **g)) {
                 self.bad(&path, None, format!("the group \"{group}\" is not in {BOOK}"));
+            }
+            if let Some(part) = &page.part {
+                let group = book.groups.iter().find(|g| Some(&g.id) == page.group.as_ref());
+                if !group.is_some_and(|g| g.parts.iter().any(|p| p.id == *part)) {
+                    self.bad(&path, None, format!("the part \"{part}\" is not one of its group in {BOOK}"));
+                }
             }
             let mut rows = HashSet::new();
             for r in &page.rows {
