@@ -421,6 +421,98 @@ async fn multi_root_workspace_keeps_first_operation_get_workspace_roots_instruct
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn tools_held_back_have_a_line_in_the_instructions_and_a_game_gets_its_own_up_front() {
+    struct Places {
+        project: PathBuf,
+        tools: Vec<&'static str>,
+        game: bool,
+    }
+    impl ToolRegistry for Places {
+        fn projects(&self) -> Vec<PathBuf> {
+            vec![self.project.clone()]
+        }
+        fn tools(&self, _: &Path) -> Result<Vec<Tool>, String> {
+            Ok(self.tools.iter().map(|name| named(name)).collect())
+        }
+        fn is_game(&self, folder: &Path) -> bool {
+            self.game && folder == self.project
+        }
+        fn call(&self, _: &Path, _: &str, _: &str, _: ide_mcp::CancellationToken) -> Result<String, ToolCallError> {
+            Ok("ok".into())
+        }
+    }
+
+    let mut s = setup();
+    let project = s.project.clone();
+    for game in [false, true] {
+        let tools = vec!["replace_in_file", "browser_navigate", "game_run"];
+        restart(&mut s, Places { project: project.clone(), tools, game });
+        let init = rpc(&s, "initialize", json!({})).await;
+        let instructions = init["result"]["instructions"].as_str().unwrap();
+        assert!(instructions.contains("search for `browser`"), "{instructions}");
+        assert!(!instructions.contains("send_request"), "it isn't listed here: {instructions}");
+        assert_eq!(instructions.matches("Every tool takes `projectPath`").count(), 1, "{instructions}");
+        let list = rpc(&s, "tools/list", json!({})).await;
+        let up_front: Vec<bool> = list["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| t["_meta"]["anthropic/alwaysLoad"] == true)
+            .collect();
+        assert_eq!(up_front, [true, false, game], "{list}");
+    }
+}
+
+/// Some clients cut a server's instructions at 2,048 characters.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_longest_instructions_fit_a_client_that_cuts_them() {
+    struct Attached(PathBuf);
+    impl ToolRegistry for Attached {
+        fn projects(&self) -> Vec<PathBuf> {
+            vec![self.0.clone()]
+        }
+        fn has_attached_projects(&self, _: &Path) -> bool {
+            true
+        }
+        fn tools(&self, _: &Path) -> Result<Vec<Tool>, String> {
+            Ok(vec![named("browser_navigate"), named("send_request")])
+        }
+        fn call(&self, _: &Path, _: &str, _: &str, _: ide_mcp::CancellationToken) -> Result<String, ToolCallError> {
+            Ok("ok".into())
+        }
+    }
+
+    let mut s = setup();
+    let length = |path: &Path| path.display().to_string().chars().count();
+    let base = s.project.clone();
+    s.project = base.join("p".repeat(120 - length(&base) - 1));
+    assert_eq!(length(&s.project), 120);
+    std::fs::create_dir_all(&s.project).unwrap();
+    let book = s.project.join(".openidea/design");
+    std::fs::create_dir_all(&book).unwrap();
+    std::fs::write(book.join("book.json"), "{}").unwrap();
+    let project = s.project.clone();
+    restart(&mut s, Attached(project));
+
+    let init = rpc(&s, "initialize", json!({})).await;
+    let instructions = init["result"]["instructions"].as_str().unwrap();
+    let size = instructions.chars().count();
+    assert!(size <= 2_048, "{size} characters: {instructions}");
+    // What a longer path would cut off comes last.
+    let order = [
+        "Every tool takes `projectPath`",
+        "search for `browser`",
+        "search for `request`",
+        "`openidea design list`",
+        "This workspace has other projects",
+        "`search_symbol`",
+        "need the project open",
+    ];
+    let at: Vec<_> = order.iter().map(|text| instructions.find(text)).collect();
+    assert!(at.iter().all(Option::is_some) && at.is_sorted(), "{at:?}: {instructions}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn tools_list_routes_through_tools_for_session_with_session_nonce() {
     struct SessionGated(PathBuf);
     impl ToolRegistry for SessionGated {

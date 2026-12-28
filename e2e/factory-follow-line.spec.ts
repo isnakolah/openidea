@@ -14,10 +14,14 @@ async function open(page: Page, scene: string, width = 1440, height = 900) {
 const line = (page: Page) => page.getByRole("region", { name: "What you follow" });
 const look = (page: Page) => page.getByRole("region", { name: "A look at what happens" });
 const followTab = (page: Page) => page.getByRole("tab", { name: /^Follow/ });
+/** The keyboard comes into the tab a moment after it opens, and Escape is the tab's. */
+const inFollow = (page: Page) => expect(page.locator("[data-factory-follow]:focus-within")).toBeAttached();
 const activeTab = (page: Page) => page.getByRole("tab", { selected: true }).first();
+const bar = (page: Page) => page.locator("footer > [data-status-item]").first();
+const followSwitch = (page: Page) => bar(page).getByRole("button", { name: "Follow", exact: true });
 const code = (page: Page) => page.locator(".cm-content").filter({ hasText: "record Shop" });
 
-/** What Search Everywhere, a card or the shortcut runs; the shortcut differs with the keymap. */
+/** What Search Everywhere or a card runs. */
 const run = (page: Page, id: string, arg?: unknown) =>
   page.evaluate(
     async ([action, given]) => {
@@ -80,15 +84,16 @@ test("a look opens above the line, and closes, with the keyboard", async ({ page
   done();
 });
 
-test("the key goes to Follow and back, and the title bar goes with it", async ({ page }) => {
+test("Escape goes from Follow back to one's own tab, and the title bar goes with it", async ({ page }) => {
   const done = await open(page, "FollowModel");
   const place = page.locator("header [data-work-place]");
   const own = await place.textContent();
-  await run(page, "agents.toggleFollow");
+  await run(page, "factory.follow.open", { task: 52 });
   await expect(followTab(page)).toHaveAttribute("aria-selected", "true");
   await expect(line(page)).toHaveCount(0);
   await expect(place).toContainText("ORD-733");
-  await run(page, "agents.toggleFollow");
+  await inFollow(page);
+  await page.keyboard.press("Escape");
   await expect(activeTab(page)).toContainText("Shop.cs");
   await expect(line(page)).toBeVisible();
   await expect(place).toHaveText(own!);
@@ -99,7 +104,8 @@ test("Stop Following takes the line and the tab away, and Undo brings back the l
   const done = await open(page, "FollowModel");
   await run(page, "factory.follow.open", { task: 52 });
   await expect(followTab(page)).toBeVisible();
-  await run(page, "agents.toggleFollow");
+  await inFollow(page);
+  await page.keyboard.press("Escape");
   await line(page).getByRole("button", { name: "Stop Following" }).click();
   await expect(line(page)).toHaveCount(0);
   await expect(followTab(page)).toHaveCount(0);
@@ -109,15 +115,46 @@ test("Stop Following takes the line and the tab away, and Undo brings back the l
   done();
 });
 
-test("a window that opens again has its line back, Behind, and no tab", async ({ page }) => {
+test("a window that opens again follows nobody, and the switch still knows who was chosen", async ({ page }) => {
   const first = await open(page, "FollowModel");
   await expect(line(page)).toBeVisible();
   first();
   // The board alone: this scene follows nothing by itself.
   const done = await open(page, "LightBoard");
-  await expect(line(page)).toContainText("ORD-733");
-  await expect(line(page).getByRole("button", { name: "2 new" })).toBeVisible();
+  await expect(followSwitch(page)).toHaveAttribute("aria-pressed", "false");
+  await expect(line(page)).toHaveCount(0);
   await expect(followTab(page)).toHaveCount(0);
+  done();
+});
+
+test("the switch is first in the status bar, follows the Lead, and says who else can be followed", async ({ page }) => {
+  const done = await open(page, "LightBoard");
+  await expect(bar(page)).toHaveAttribute("data-status-item", "agents.follow");
+  await expect(followSwitch(page)).toHaveAttribute("aria-pressed", "false");
+  await followSwitch(page).click();
+  await expect(followSwitch(page)).toHaveAttribute("aria-pressed", "true");
+  await expect(bar(page).getByRole("img", { name: "Lead" })).toBeVisible();
+  await expect(followTab(page)).toHaveAttribute("aria-selected", "true");
+
+  const who = bar(page).getByRole("button", { name: "Who to Follow" });
+  await who.focus();
+  await page.keyboard.press("Enter");
+  const menu = page.getByRole("menu", { name: "Who to Follow" });
+  await expect(menu.getByRole("menuitemcheckbox", { name: "Lead", exact: true })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(who).toBeFocused();
+  await who.click();
+  await menu.getByRole("menuitemcheckbox", { name: "Everyone", exact: true }).click();
+  await expect(bar(page).getByRole("img", { name: "Everyone" })).toBeVisible();
+
+  await followSwitch(page).click();
+  await expect(followSwitch(page)).toHaveAttribute("aria-pressed", "false");
+  await expect(followTab(page)).toHaveCount(0);
+  await expect(line(page)).toHaveCount(0);
   done();
 });
 
@@ -126,7 +163,9 @@ test("two windows of one project follow different tasks", async ({ page, context
   const second = await context.newPage();
   const alsoDone = await open(second, "FollowModel");
   await run(second, "factory.follow.open", { task: 49 });
-  await run(second, "agents.toggleFollow");
+  await expect(followTab(second)).toHaveAttribute("aria-selected", "true");
+  await inFollow(second);
+  await second.keyboard.press("Escape");
   await expect(line(second)).toContainText("#49");
   await expect(line(page)).toContainText("ORD-733");
   done();

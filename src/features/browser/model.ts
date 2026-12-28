@@ -469,15 +469,6 @@ export function tileOf(url: string, title: string): { letter: string; tone: numb
   return { letter: (text[0] ?? "").toUpperCase(), tone: hash % 4 };
 }
 
-/** `3/6` from Claude's `step` argument, when it is a sane done/total. */
-export function stepOf(value: unknown): string | null {
-  const m = typeof value === "string" ? /^\s*(\d{1,3})\s*(?:\/|of)\s*(\d{1,3})\s*$/.exec(value) : null;
-  if (!m) return null;
-  const done = Number(m[1]);
-  const total = Number(m[2]);
-  return total > 0 && done <= total ? `${done}/${total}` : null;
-}
-
 /** A saved tab: its address and whose it is. Pages load again when first shown. */
 export interface SavedTab {
   url: string;

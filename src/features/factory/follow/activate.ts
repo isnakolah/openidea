@@ -11,7 +11,7 @@ import { factoryFollower } from "./key";
 import { FOLLOW_KIND, type Target } from "./kind";
 import { isBehind } from "./model";
 import { hasParts, isFollowable } from "./rows";
-import { catchUp, leaveFollow, startFollowStore, stopFollowing, useFollow } from "./store";
+import { catchUp, closeFollow, startFollowStore, useFollow } from "./store";
 
 const CATEGORY = "Software Factory";
 
@@ -129,11 +129,7 @@ export function activateFollow(): () => void {
       keepAlive: true,
       // The tab limit would end the following without a word.
       keepsState: true,
-      onClose: () => {
-        // A task that is done just goes.
-        leaveFollow();
-        stopFollowing();
-      },
+      onClose: closeFollow,
     }),
     registerStageLine(FollowLine, useFollowsHere),
     registerFollower(factoryFollower),

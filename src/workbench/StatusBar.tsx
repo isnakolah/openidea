@@ -28,21 +28,22 @@ import styles from "./StatusBar.module.css";
 import { tx, txPart } from "@/platform/i18n";
 
 const NEWS = "workbench.news";
+/** The Follow switch never moves: before the notice, which comes and goes. */
+const FOLLOW = "agents.follow";
+const firstAtLeft = (id: string) => (id === FOLLOW ? 2 : id === NEWS ? 1 : 0);
 /** Items that say where the person is: a notice takes their place while it shows. */
 const PATHS: ReadonlySet<string> = new Set(["editor.breadcrumbs", "factory.crumbs"]);
 
 /**
  * Orders status items: on both sides a higher priority sits closer to the
  * window edge, so left items sort descending and right items ascending.
- * The notice is the first at the left, where the path is without it.
+ * The Follow switch is the first at the left, then the notice, where the path is without it.
  */
 export function orderStatusItems(items: Iterable<StatusItemContribution>) {
   const all = [...items];
   const left = all
     .filter((i) => i.align === "left")
-    .sort(
-      (a, b) => Number(b.id === NEWS) - Number(a.id === NEWS) || b.priority - a.priority || a.id.localeCompare(b.id),
-    );
+    .sort((a, b) => firstAtLeft(b.id) - firstAtLeft(a.id) || b.priority - a.priority || a.id.localeCompare(b.id));
   const right = all
     .filter((i) => i.align === "right")
     .sort((a, b) => a.priority - b.priority || a.id.localeCompare(b.id));

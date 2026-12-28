@@ -10,9 +10,10 @@ use std::time::Duration;
 /// The argument that names the project a call is for; the server routes the call by it.
 pub(crate) const PROJECT_PATH: &str = "projectPath";
 
-/// The schema of [`PROJECT_PATH`], which every tool takes.
+/// The schema of [`PROJECT_PATH`], which every tool takes: a few words, as the server's
+/// instructions give the whole rule once.
 pub(crate) fn project_path() -> Value {
-    json!({ "type": "string", "description": "Any directory inside a project that is open in a window or served in the background. Defaults to the connection's project (`?project=`) or the only one open in a window." })
+    json!({ "type": "string", "description": "Folder in another project to work in" })
 }
 
 pub struct Call {

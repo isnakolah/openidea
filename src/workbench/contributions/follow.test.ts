@@ -1,5 +1,12 @@
-import { afterEach, expect, it } from "vitest";
-import { follower, provideWindowFollow, registerFollower, windowFollows, type Follower } from "./follow";
+import { afterEach, expect, it, vi } from "vitest";
+import {
+  follower,
+  leaveWindowFollow,
+  provideWindowFollow,
+  registerFollower,
+  windowFollows,
+  type Follower,
+} from "./follow";
 
 const one = (id: string, takes: boolean): Follower => ({
   id,
@@ -8,6 +15,11 @@ const one = (id: string, takes: boolean): Follower => ({
   toggle: () => {},
   turn: () => {},
   pause: { enabled: () => false, toggled: () => false, run: () => {} },
+  works: () => false,
+  choices: () => [],
+  leave: () => {},
+  takeOver: () => {},
+  subscribe: () => () => {},
 });
 
 let disposers: (() => void)[] = [];
@@ -31,4 +43,11 @@ it("asks whether the window's own agent has something to follow", () => {
   disposers = [provideWindowFollow(() => false)];
   first();
   expect(windowFollows()).toBe(false);
+});
+
+it("tells the window's own agent that somebody else is followed", () => {
+  const leave = vi.fn();
+  disposers = [provideWindowFollow(() => true, leave)];
+  leaveWindowFollow();
+  expect(leave).toHaveBeenCalledOnce();
 });

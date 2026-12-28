@@ -2,9 +2,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentTask } from "@/bindings";
 import { getAction, registerActions } from "@/platform/actions";
-import { registerFollower, windowFollows, type Follower } from "@/workbench/contributions";
+import {
+  leaveWindowFollow,
+  registerFollower,
+  windowFollows,
+  type FollowChoice,
+  type Follower,
+} from "@/workbench/contributions";
 
-const pacer = vi.hoisted(() => ({ goBack: vi.fn(), turnStep: vi.fn() }));
+const pacer = vi.hoisted(() => ({ startFollowing: vi.fn(), turnStep: vi.fn() }));
 vi.mock("./pacer", async (original) => ({ ...(await original<object>()), ...pacer }));
 vi.mock("./controller", () => ({ activateFollowController: () => () => {}, revealStagedEdit: vi.fn() }));
 vi.mock("../live", () => ({ activateLive: () => () => {} }));
@@ -37,6 +43,11 @@ const other = {
   toggle: vi.fn(),
   turn: vi.fn(),
   pause: { enabled: vi.fn(() => false), toggled: vi.fn(() => false), run: vi.fn() },
+  works: vi.fn(() => true),
+  choices: vi.fn((): FollowChoice[] => []),
+  leave: vi.fn(),
+  takeOver: vi.fn(),
+  subscribe: vi.fn(() => () => {}),
 } satisfies Follower;
 
 let disposers: (() => void)[] = [];
@@ -54,16 +65,26 @@ afterEach(() => {
 });
 
 describe("with nobody else to follow", () => {
-  it("go to the agent of the window, and away from it", () => {
+  it("switch following the agent of the window on, and off", () => {
+    expect(getAction("agents.toggleFollow")!.toggled!()).toBe(false);
     void run("agents.toggleFollow");
-    expect(pacer.goBack).toHaveBeenCalledOnce();
-    useFollow.setState({ follow: FOLLOWING });
+    expect(pacer.startFollowing).toHaveBeenCalledOnce();
+    useFollow.setState({ on: true, follow: FOLLOWING });
     expect(getAction("agents.toggleFollow")!.toggled!()).toBe(true);
     void run("agents.toggleFollow");
-    expect(useFollow.getState().follow).toEqual(AWAY);
+    expect(useFollow.getState()).toMatchObject({ on: false, open: false, follow: AWAY });
     void run("agents.followPreviousChange");
     void run("agents.followNextChange");
     expect(pacer.turnStep.mock.calls).toEqual([[-1], [1]]);
+  });
+
+  it("have nothing to switch on while nobody works", () => {
+    expect(enabled("agents.toggleFollow")).toBe(true);
+    chat("ready");
+    useFollow.setState({ active: false, open: false });
+    expect(enabled("agents.toggleFollow")).toBe(false);
+    useFollow.setState({ on: true });
+    expect(enabled("agents.toggleFollow")).toBe(true);
   });
 
   it("take the lead from it", () => {
@@ -84,7 +105,11 @@ describe("with nobody else to follow", () => {
 });
 
 describe("with somebody else who takes them", () => {
-  beforeEach(() => void disposers.push(registerFollower(other)));
+  beforeEach(() => {
+    other.toggled.mockReturnValue(true);
+    other.works.mockReturnValue(true);
+    disposers.push(registerFollower(other));
+  });
 
   it("leave the window's agent alone", () => {
     void run("agents.toggleFollow");
@@ -93,7 +118,7 @@ describe("with somebody else who takes them", () => {
     expect(getAction("agents.toggleFollow")!.toggled!()).toBe(true);
     expect(other.toggle).toHaveBeenCalledOnce();
     expect(other.turn.mock.calls).toEqual([[-1], [1]]);
-    expect(pacer.goBack).not.toHaveBeenCalled();
+    expect(pacer.startFollowing).not.toHaveBeenCalled();
     expect(pacer.turnStep).not.toHaveBeenCalled();
   });
 
@@ -111,10 +136,30 @@ describe("with somebody else who takes them", () => {
     expect(other.pause.run).not.toHaveBeenCalled();
   });
 
-  it("go back to the window's agent when the other lets go of them", () => {
-    other.takes.mockReturnValue(false);
+  it("follow the other by default, and a session that was picked", () => {
+    other.toggled.mockReturnValue(false);
     void run("agents.toggleFollow");
-    expect(pacer.goBack).toHaveBeenCalledOnce();
-    other.takes.mockReturnValue(true);
+    expect(other.toggle).toHaveBeenCalledOnce();
+    useFollow.setState({ picked: "t" });
+    void run("agents.toggleFollow");
+    expect(other.toggle).toHaveBeenCalledOnce();
+    expect(pacer.startFollowing).toHaveBeenCalledOnce();
+  });
+
+  it("follow the window's agent when nobody of the other works", () => {
+    other.toggled.mockReturnValue(false);
+    other.works.mockReturnValue(false);
+    void run("agents.toggleFollow");
+    expect(pacer.startFollowing).toHaveBeenCalledOnce();
+    expect(other.toggle).not.toHaveBeenCalled();
+  });
+
+  it("follow one at a time", () => {
+    void run("agents.followSession", "t");
+    expect(other.leave).toHaveBeenCalledOnce();
+    expect(pacer.startFollowing).toHaveBeenCalledOnce();
+    useFollow.setState({ on: true });
+    leaveWindowFollow();
+    expect(useFollow.getState()).toMatchObject({ on: false, picked: null });
   });
 });

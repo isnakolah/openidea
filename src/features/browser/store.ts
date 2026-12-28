@@ -35,12 +35,11 @@ const RECENT_CAP = 8;
 const SAVE_MS = 300;
 const STORAGE_PREFIX = "openidea.browserTabs.v1:";
 
-/** Claude using a tab: who, what it does now (`clicking Execute`) and how far along it is (`3/6`). */
+/** Claude using a tab: who, and what it does now (`clicking Execute`). */
 export interface AgentUse {
   taskId: string | null;
   title: string;
   doing: string | null;
-  step: string | null;
 }
 
 /** Claude asks to click and type in one of the user's tabs; until they answer it only reads it. */

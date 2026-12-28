@@ -57,6 +57,15 @@ describe("status bar ordering", () => {
     expect(right.map((i) => i.id)).toEqual(["d", "e", "c"]);
   });
 
+  it("keeps the Follow switch first, before a notice", () => {
+    const { left } = orderStatusItems([
+      item("remote", "left", 900),
+      item("workbench.news", "left", 0),
+      item("agents.follow", "left", 0),
+    ]);
+    expect(left.map((i) => i.id)).toEqual(["agents.follow", "workbench.news", "remote"]);
+  });
+
   it("renders registered items in order", () => {
     const disposers = [
       registerStatusItem(item("caret", "right", 20)),

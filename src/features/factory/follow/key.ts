@@ -1,25 +1,95 @@
-/** What the keys of Follow do while the factory has them: there and back, a step back or on, stop at the next step. */
+/**
+ * The factory behind the Follow switch and its keys: on and off, who can be followed, a step back or on,
+ * stop at the next step.
+ */
 import { tx } from "@/platform/i18n";
 import type { FactorySnapshot, Member, TaskCard } from "@/platform/ipc";
-import { notifications, windowFollows, type Follower } from "@/workbench/contributions";
+import {
+  maybeEditorService,
+  notifications,
+  windowFollows,
+  type FollowChoice,
+  type Follower,
+} from "@/workbench/contributions";
 import { calledIn } from "../shared/mentions";
 import { nameOf } from "../shared/names";
 import { act, onlyHere, useFactory } from "../store";
-import { backToWork, isTabInFront, openFollow, showFollow, whatIsInFront } from "./go";
+import { isTabInFront, openFollow, stopAndClose } from "./go";
+import { FOLLOW_KIND, type Target } from "./kind";
 import { turnLook } from "./looked";
 import { standingOf } from "./model";
 import { followRows } from "./rows";
-import { turn, useFollow } from "./store";
+import { follow, isOn, letGo, same, turn, useFollow, whomToFollow } from "./store";
 
 function takes(): boolean {
   if (!useFactory.getState().factory) return false;
   return useFollow.getState().target !== null || isTabInFront() || !windowFollows();
 }
 
-function toggle(): void {
-  if (isTabInFront()) void backToWork();
-  else if (useFollow.getState().target) void showFollow();
-  else void openFollow(whatIsInFront());
+const LEAD: Target = { type: "lead" };
+
+const toggle = (): void => void (isOn() ? stopAndClose() : openFollow(whomToFollow()));
+
+/** The factory of this window, unless another tool runs the project. */
+function team(): FactorySnapshot | null {
+  const { factory } = useFactory.getState();
+  return factory && factory.external !== "inspect" ? factory : null;
+}
+
+function works(): boolean {
+  const factory = team();
+  return !!factory && !factory.paused && standingOf(factory, null, []).is !== "nobody";
+}
+
+/** The Lead, each task somebody works on, and everyone. */
+function choices(): FollowChoice[] {
+  const factory = team();
+  if (!factory) return [];
+  const { target } = useFollow.getState();
+  const whom = (isOn() && target) || whomToFollow();
+  const choice = (to: Target, over: Pick<FollowChoice, "id" | "label" | "action" | "role" | "icon">): FollowChoice => ({
+    ...over,
+    current: to.type === "everyone" ? whom.type === "everyone" : same(to, whom),
+    follow: () => void openFollow(to),
+  });
+  const tasks = followRows(factory, []).flatMap(({ card, member, group, number }) => {
+    if (!card || number === null || group === "waits") return [];
+    const called = nameOf(card);
+    const label = `${calledIn(member.name, factory.members)}, ${called}`;
+    return [
+      choice(
+        { type: "task", task: card.id },
+        { id: `task:${card.id}`, label, action: tx`Follow ${called}`, role: member.role },
+      ),
+    ];
+  });
+  return [
+    choice(LEAD, { id: "lead", label: tx("Lead"), action: tx("Follow the Lead"), role: "lead" }),
+    ...tasks,
+    choice(
+      { type: "everyone" },
+      { id: "everyone", label: tx("Everyone"), action: tx("Follow Everyone"), icon: "people" },
+    ),
+  ];
+}
+
+function leave(): void {
+  if (!useFollow.getState().target) return;
+  letGo();
+  void maybeEditorService()?.closeInput?.(FOLLOW_KIND);
+}
+
+function subscribe(changed: () => void): () => void {
+  const offFactory = useFactory.subscribe((s, before) => {
+    if (s.factory !== before.factory) changed();
+  });
+  const offFollow = useFollow.subscribe((s, before) => {
+    if (s.target !== before.target) changed();
+  });
+  return () => {
+    offFactory();
+    offFollow();
+  };
 }
 
 interface AtWork {
@@ -67,7 +137,7 @@ async function setHeld({ factory, card, member }: AtWork, hold: boolean): Promis
 export const factoryFollower: Follower = {
   id: "factory",
   takes,
-  toggled: isTabInFront,
+  toggled: isOn,
   toggle,
   turn: (by) => (isTabInFront() ? turn(by) : turnLook(by)),
   pause: {
@@ -78,4 +148,9 @@ export const factoryFollower: Follower = {
       if (now) void setHeld(now, !now.isHeld);
     },
   },
+  works,
+  choices,
+  leave,
+  takeOver: () => follow(LEAD),
+  subscribe,
 };

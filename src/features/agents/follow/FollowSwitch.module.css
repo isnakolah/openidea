@@ -1,0 +1,19 @@
+.switch {
+  display: inline-flex;
+  align-items: center;
+}
+.switch button:disabled {
+  pointer-events: none;
+}
+.switch .toggle[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--followed, var(--accent)) 24%, transparent);
+  color: var(--followed, var(--accent));
+}
+.face {
+  display: inline-flex;
+  flex: none;
+  margin-inline-start: var(--space-1);
+}
+.switch .arrow {
+  width: 16px;
+}

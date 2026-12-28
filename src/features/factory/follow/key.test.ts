@@ -15,7 +15,8 @@ import { lead, member } from "../sample/people";
 import { card, decision, tableForTwo } from "../sample/table";
 import { useFactory } from "../store";
 import { activateFollow } from "./activate";
-import { showFollow } from "./go";
+import { backToWork, openFollow, showFollow } from "./go";
+import { factoryFollower } from "./key";
 import { FOLLOW_KIND, followInput } from "./kind";
 import { resetLook } from "./looked";
 import { follow, showStep, useFollow } from "./store";
@@ -132,44 +133,106 @@ describe("who has the keys", () => {
   });
 });
 
-describe("the Follow key", () => {
-  it("follows the task in front, and goes back to the tab before", async () => {
+describe("the Follow switch", () => {
+  const done = () => cards.map((c) => (c.id === 52 ? { ...c, state: "done" as const } : c));
+  const current = () =>
+    factoryFollower
+      .choices()
+      .filter((c) => c.current)
+      .map((c) => c.id);
+
+  it("follows the Lead, whatever is in front, and stops", async () => {
     tabs = [TASK, BOARD];
-    follower()!.toggle();
+    expect(factoryFollower.toggled()).toBe(false);
+    factoryFollower.toggle();
     await settled();
-    expect(target()).toEqual({ type: "task", task: 52 });
+    expect(target()).toEqual({ type: "lead" });
+    expect(factoryFollower.toggled()).toBe(true);
     expect(inFront()).toBe(FOLLOW_KIND);
-    follower()!.toggle();
+    factoryFollower.toggle();
     await settled();
+    expect(target()).toBeNull();
     expect(inFront()).toBe("factory.task");
+    expect(tabs.map((t) => t.kind)).not.toContain(FOLLOW_KIND);
+  });
+
+  it("offers the Lead, each task somebody works on, and everyone", () => {
+    expect(factoryFollower.choices().map((c) => [c.id, c.label, c.action])).toEqual([
+      ["lead", "Lead", "Follow the Lead"],
+      ["task:52", "Builder 5, ORD-733", "Follow ORD-733"],
+      ["task:49", "Builder 1, #49", "Follow #49"],
+      ["everyone", "Everyone", "Follow Everyone"],
+    ]);
+    expect(current()).toEqual(["lead"]);
+  });
+
+  it("follows the one chosen last again, and the Lead once that is done", async () => {
+    factoryFollower
+      .choices()
+      .find((c) => c.id === "task:52")!
+      .follow();
+    await settled();
     expect(target()).toEqual({ type: "task", task: 52 });
+    factoryFollower.toggle();
+    await settled();
+    expect(current()).toEqual(["task:52"]);
+    factoryFollower.toggle();
+    await settled();
+    expect(target()).toEqual({ type: "task", task: 52 });
+    factoryFollower.toggle();
+    await settled();
+    useFactory.setState({ factory: factory({ cards: done() }) });
+    expect(current()).toEqual(["lead"]);
   });
 
-  it.each([
-    ["a file of the project", FILE],
-    ["a task nobody is on", input("factory.task", { task: 47, view: "place" })],
-  ])("follows everyone from %s", async (_, tab) => {
-    tabs = [tab, BOARD];
-    follower()!.toggle();
-    await settled();
-    expect(target()).toEqual({ type: "everyone" });
+  it("has nobody to follow while the factory is paused, or runs in another tool", () => {
+    expect(factoryFollower.works()).toBe(true);
+    useFactory.setState({ factory: factory({ paused: true }) });
+    expect(factoryFollower.works()).toBe(false);
+    useFactory.setState({ factory: factory({ external: "inspect" } as never) });
+    expect(factoryFollower.works()).toBe(false);
+    expect(factoryFollower.choices()).toEqual([]);
   });
 
-  it("goes to what is followed already, not to the task in front", async () => {
-    follow({ type: "task", task: 49 });
-    tabs = [TASK];
-    follower()!.toggle();
+  it("goes without a word, with its tab, when a session is followed", async () => {
+    factoryFollower.toggle();
     await settled();
-    expect(target()).toEqual({ type: "task", task: 49 });
-    expect(inFront()).toBe(FOLLOW_KIND);
+    factoryFollower.leave();
+    await settled();
+    expect(target()).toBeNull();
+    expect(notify).not.toHaveBeenCalled();
+    expect(closeInput).toHaveBeenCalledWith(FOLLOW_KIND);
+  });
+
+  it("takes over from a session with the Lead, and opens nothing", () => {
+    factoryFollower.takeOver();
+    expect(target()).toEqual({ type: "lead" });
+    expect(openInput).not.toHaveBeenCalled();
+  });
+
+  it("stops the window's own agent being followed", async () => {
+    const leaves = vi.fn();
+    disposers.push(provideWindowFollow(() => true, leaves));
+    factoryFollower.toggle();
+    await settled();
+    expect(leaves).toHaveBeenCalled();
+  });
+});
+
+describe("back to one's own work", () => {
+  it("goes to the tab before, and what is followed stays", async () => {
+    tabs = [TASK, BOARD];
+    await openFollow({ type: "lead" });
+    await backToWork();
+    expect(inFront()).toBe("factory.task");
+    expect(target()).toEqual({ type: "lead" });
   });
 
   it("goes to the board when no other tab is open", async () => {
     const run = vi.fn();
     disposers.push(registerActions([{ id: "factory.board.open", title: "Work", run }]));
     tabs = [followInput({ type: "everyone" })];
-    follower()!.toggle();
-    await settled();
+    await backToWork();
     expect(run).toHaveBeenCalledOnce();
   });
 });
@@ -272,13 +335,20 @@ describe("the actions", () => {
     expect(target()).toEqual({ type: "everyone", partsOf: 57 });
   });
 
-  it("leave a followed task that gets done open to its line", async () => {
+  it("start from what is in front when nobody is named", async () => {
+    tabs = [TASK, BOARD];
+    await executeAction("factory.follow.open");
+    expect(target()).toEqual({ type: "task", task: 52 });
+  });
+
+  it("go on with the Lead when the followed task gets done", async () => {
     await executeAction("factory.follow.open", { task: 52 });
     const done = cards.map((c) => (c.id === 52 ? { ...c, state: "done" as const } : c));
     useFactory.setState({ factory: factory({ cards: done }) });
     openInput.mockClear();
+    expect(target()).toEqual({ type: "lead" });
     await showFollow();
-    expect(openInput).toHaveBeenCalledWith(followInput({ type: "task", task: 52 }), expect.anything());
+    expect(openInput).toHaveBeenCalledWith(followInput({ type: "lead" }), expect.anything());
   });
 
   it("open at a step, and at a moment", async () => {

@@ -3823,6 +3823,7 @@ mod tests {
         let all = list(None);
         let design: Vec<&Tool> = all.iter().filter(|t| t.name.starts_with("design_")).collect();
         let names: Vec<&str> = design.iter().map(|t| t.name.as_str()).collect();
+        assert!(!names.iter().any(|name| ide_mcp::descriptors::up_front(name, false)), "they wait for a tool search");
         assert_eq!(
             names,
             ["design_read", "design_draw", "design_page", "design_comment", "design_offer", "design_compare"]

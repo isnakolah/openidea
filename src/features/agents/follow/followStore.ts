@@ -5,7 +5,7 @@
  */
 import type { Text } from "@codemirror/state";
 import { create } from "zustand";
-import { AWAY, FOLLOWING, isFollowing, type FollowState } from "./followState";
+import { AWAY, isFollowing, type FollowState } from "./followState";
 import type { EditTarget } from "./model";
 import type { AgentMark } from "./ranges";
 import type { Step } from "./steps";
@@ -62,6 +62,8 @@ export const readingLeft = (r: Reading, now = Date.now()) =>
   Math.max(0, r.left - (r.since === null ? 0 : now - r.since));
 
 interface FollowStore {
+  /** Follow is switched on. Only the user does that, and it is off again after a restart. */
+  on: boolean;
   follow: FollowState;
   /** The task followed. */
   task: string | null;
@@ -101,7 +103,8 @@ interface FollowStore {
 }
 
 export const useFollow = create<FollowStore>(() => ({
-  follow: FOLLOWING,
+  on: false,
+  follow: AWAY,
   task: null,
   picked: null,
   inPlace: null,
@@ -125,6 +128,20 @@ export const useFollow = create<FollowStore>(() => ({
 /** Whether the followed session's steps turn in its Live view. */
 export const isInPlace = (s: Pick<FollowStore, "inPlace" | "task"> = useFollow.getState()) =>
   s.inPlace !== null && s.inPlace === s.task;
+
+/**
+ * Whether the steps turn by themselves: the switch is on, or they turn in a Live view. Without
+ * it a step shows only when the user asks for that one.
+ */
+export const goesAlong = (s: Pick<FollowStore, "on" | "inPlace" | "task"> = useFollow.getState()) =>
+  s.on || isInPlace(s);
+
+/** The switch, off: the page the user is on stays. A Live view on screen keeps its steps. */
+export function switchOff() {
+  const s = useFollow.getState();
+  if (isInPlace(s)) useFollow.setState({ on: false });
+  else useFollow.setState({ on: false, follow: AWAY, held: false, reading: null, open: false, opened: null });
+}
 
 /** The Live views on screen, the one shown last at the end. */
 let places: { session: string }[] = [];
@@ -175,6 +192,8 @@ export function holdStep() {
 export function lookAway(what: string | null) {
   const s = useFollow.getState();
   if (!s.open) return;
+  // One step was looked at, without following.
+  if (!goesAlong(s)) return useFollow.setState({ follow: AWAY, held: false, open: false, opened: null });
   // Everything was read and the agent is done: they simply moved on.
   if (!s.active && s.at === (s.steps.at(-1)?.id ?? null)) return useFollow.setState({ open: false });
   useFollow.setState({ follow: AWAY, opened: what });
@@ -234,7 +253,8 @@ export function resetFollow() {
   saved.clear();
   places = [];
   useFollow.setState({
-    follow: FOLLOWING,
+    on: false,
+    follow: AWAY,
     task: null,
     picked: null,
     inPlace: null,

@@ -43,19 +43,21 @@ pub(crate) const NOT_OPEN: i64 = -32001;
 const WINDOW_GUIDANCE: &str = " Tools that run commands, debug, or use editors or the Problems view need the project \
 open in a window: if it isn't, ask the user to open it in OpenIDEA. Language-server tools need no window, but a \
 trusted project.";
+/// The rule of the argument every tool takes, whose own description is a few words.
+const PROJECT_PATH_GUIDANCE: &str = " Every tool takes `projectPath`: any directory inside a project (attached ones \
+too) open in a window or served in the background. Without it: the connection's project (`?project=`), or the \
+only one open in a window.";
 /// Concise guidance included in `initialize.instructions` steering agents toward IDE-exclusive
 /// LSP, refactoring, and diagnostic tools rather than plain-text search/replace fallbacks.
-const CODE_INSIGHT_GUIDANCE: &str = " For code navigation, refactoring, and diagnostics, prefer \
-OpenIDEA's language-server tools over text search or plain-text replacement: use `search_symbol`, \
-`get_symbol_info`, `find_references`, `find_implementations`, `get_call_hierarchy`, and \
-`get_type_hierarchy` to inspect code semantically; `rename_refactoring`, `reformat_file`, and \
-`optimize_imports` for type-safe edits; and `check_files` for fast incremental diagnostics after edits. \
-Language-server tools wait up to `timeout` for the server to load the project: when one times out, find the usages \
-with `search_text` and edit by hand, and after 3 timeouts in a row stop using them in this session.";
+const CODE_INSIGHT_GUIDANCE: &str = " For code, prefer the language-server tools over text search or plain-text \
+replacement: `search_symbol`, `get_symbol_info`, `find_references`, `find_implementations`, `get_call_hierarchy`, and \
+`get_type_hierarchy` to read it; `rename_refactoring`, `reformat_file`, and `optimize_imports` for type-safe edits; \
+and `check_files` for diagnostics after edits. They wait up to `timeout` for the project to load: when one times out, \
+find the usages with `search_text` and edit by hand, and after 3 timeouts in a row stop using them.";
 
 /// Included in `initialize.instructions` only when the project has a design book. Every session pays for it.
-const DESIGN_GUIDANCE: &str = " This project keeps its design in the book in `.openidea/design`: before you change or \
-propose how something looks, list it with `openidea design list` and read its README.md.";
+const DESIGN_GUIDANCE: &str = " Design book, in `.openidea/design`: before changing or proposing how something looks, \
+run `openidea design list` and read its README.md.";
 /// What a project with a design book has, from its root.
 const DESIGN_BOOK: &str = ".openidea/design/book.json";
 
@@ -190,17 +192,8 @@ impl ProjectSession<'_> {
             "initialize" => Ok(self.initialize(&params)),
             "ping" => Ok(json!({})),
             "tools/list" => {
-                let tools = match self.project() {
-                    Ok(project) => self
-                        .registry
-                        .tools_for_session(&project, self.session_nonce)
-                        .map_err(|e| RpcError::new(NOT_OPEN, e))?,
-                    Err(_) => match self.session_nonce.and_then(|n| self.registry.tools_for_session_nonce(n)) {
-                        Some(tools) => tools,
-                        None => self.registry.tools_without_project(),
-                    },
-                };
-                Ok(json!({ "tools": tools.iter().map(tool_json).collect::<Vec<_>>() }))
+                let game = self.own_folder().is_some_and(|folder| self.registry.is_game(&folder));
+                Ok(json!({ "tools": self.listed()?.iter().map(|t| tool_json(t, game)).collect::<Vec<_>>() }))
             }
             "tools/call" => self.call(params, cancel),
             SERVES_FOLDER => {
@@ -219,6 +212,26 @@ impl ProjectSession<'_> {
         }
     }
 
+    /// The connection's project, or an agent session's own checkout, even while no window shows it
+    /// yet (a worktree the window is moving onto): its calls wait for it rather than name another
+    /// project.
+    fn own_folder(&self) -> Option<PathBuf> {
+        self.project().ok().or_else(|| self.session_nonce.and(self.project).map(PathBuf::from))
+    }
+
+    /// The tools the connection lists.
+    fn listed(&self) -> Result<Vec<Tool>, RpcError> {
+        match self.project() {
+            Ok(project) => {
+                self.registry.tools_for_session(&project, self.session_nonce).map_err(|e| RpcError::new(NOT_OPEN, e))
+            }
+            Err(_) => Ok(self
+                .session_nonce
+                .and_then(|n| self.registry.tools_for_session_nonce(n))
+                .unwrap_or_else(|| self.registry.tools_without_project())),
+        }
+    }
+
     fn initialize(&self, params: &Value) -> Value {
         if let Some(name) = params.pointer("/clientInfo/name").and_then(Value::as_str) {
             let mut requests = self.requests.0.lock().unwrap();
@@ -226,9 +239,7 @@ impl ProjectSession<'_> {
                 requests.clients.insert(self.scope.into(), name.chars().take(128).collect());
             }
         }
-        // An agent session's own checkout, even while no window shows it yet (a worktree the
-        // window is moving onto): its calls wait for it rather than name another project.
-        let own = self.project().ok().or_else(|| self.session_nonce.and(self.project).map(PathBuf::from));
+        let own = self.own_folder();
         let has_book = own.as_ref().is_some_and(|root| root.join(DESIGN_BOOK).is_file());
         let design_guidance = if has_book { DESIGN_GUIDANCE } else { "" };
         let (about, workspace_guidance, without_project) = match own {
@@ -239,15 +250,14 @@ impl ProjectSession<'_> {
                  `get_workspace_roots`: its `projectRoot` is the project this connection serves and the \
                  default base for paths, and its `roots` are every project in the IDE workspace. That is \
                  the scope to search and read, not a list of projects to change; it doesn't change your \
-                 working directory or permissions. Pass another root as `projectPath` to reach that \
-                 project. Call it again when the user switches projects or attaches one.",
+                 working directory or permissions. Call it again when the user switches projects or attaches one.",
                 "",
             ),
             Some(root) => (
                 format!("the project OpenIDEA serves at {}", root.display()),
                 " Call `get_workspace_roots` when checking for attached projects in a multi-root \
                  workspace, when asked about workspace roots, or after the user switches or attaches a \
-                 project; pass another root as `projectPath` to reach an attached project.",
+                 project.",
                 "",
             ),
             None => (
@@ -258,13 +268,20 @@ impl ProjectSession<'_> {
                  OpenIDEA serves, in every call, `get_workspace_roots` included.",
             ),
         };
+        let listed = self.listed().unwrap_or_default();
+        let places: String = crate::descriptors::PLACES
+            .iter()
+            .filter(|(tool, _)| listed.iter().any(|t| t.name == *tool))
+            .map(|(_, line)| *line)
+            .collect();
+        // A client may cut the text at 2,048 characters: what a cut may lose comes last.
         initialize(
             params,
             "OpenIDEA",
             format!(
                 "Built-in OpenIDEA tools for {about}: they see the files as the IDE has them and, \
-                 for a project open in a window, its editors.{workspace_guidance}{CODE_INSIGHT_GUIDANCE}\
-                 {WINDOW_GUIDANCE}{design_guidance}{without_project}"
+                 for a project open in a window, its editors.{without_project}{PROJECT_PATH_GUIDANCE}{places}\
+                 {design_guidance}{workspace_guidance}{CODE_INSIGHT_GUIDANCE}{WINDOW_GUIDANCE}"
             ),
         )
     }
@@ -373,7 +390,7 @@ fn private_request(
     match method {
         "initialize" => Ok(initialize(&params, tools.name(), String::new())),
         "ping" => Ok(json!({})),
-        "tools/list" => Ok(json!({ "tools": tools.tools().iter().map(tool_json).collect::<Vec<_>>() })),
+        "tools/list" => Ok(json!({ "tools": tools.tools().iter().map(|t| tool_json(t, false)).collect::<Vec<_>>() })),
         "tools/call" => {
             let name = params
                 .get("name")
@@ -474,7 +491,7 @@ fn tool_content(text: String, is_error: bool) -> Value {
     result
 }
 
-fn tool_json(tool: &Tool) -> Value {
+fn tool_json(tool: &Tool, game: bool) -> Value {
     let mut value = json!({
         "name": tool.name, "description": tool.description, "inputSchema": tool.input_schema,
         "annotations": { "readOnlyHint": tool.read_only, "destructiveHint": tool.destructive },
@@ -484,7 +501,7 @@ fn tool_json(tool: &Tool) -> Value {
     }
     // Claude Code defers MCP tools behind its tool search; the ones an agent edits, runs and
     // commits with stay in its prompt.
-    if crate::descriptors::descriptor(&tool.name).is_some_and(|d| d.core) {
+    if crate::descriptors::up_front(&tool.name, game) {
         value["_meta"] = json!({ "anthropic/alwaysLoad": true });
     }
     value
@@ -518,9 +535,11 @@ mod tests {
             read_only: false,
             destructive: false,
         };
-        assert_eq!(tool_json(&tool("replace_in_file"))["_meta"], json!({ "anthropic/alwaysLoad": true }));
-        assert!(tool_json(&tool("search_regex")).get("_meta").is_none());
-        assert!(tool_json(&tool("a_plugin_tool")).get("_meta").is_none());
+        assert_eq!(tool_json(&tool("replace_in_file"), false)["_meta"], json!({ "anthropic/alwaysLoad": true }));
+        assert_eq!(tool_json(&tool("game_run"), true)["_meta"], json!({ "anthropic/alwaysLoad": true }));
+        for name in ["search_regex", "a_plugin_tool", "browser_navigate", "send_request", "game_run"] {
+            assert!(tool_json(&tool(name), false).get("_meta").is_none(), "{name}");
+        }
     }
 
     #[test]

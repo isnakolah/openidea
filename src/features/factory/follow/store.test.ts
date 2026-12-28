@@ -8,8 +8,10 @@ import { startFactoryStore, useFactory } from "../store";
 import { isBehind, newSteps } from "./model";
 import {
   catchUp,
+  enterFollow,
   follow,
   hold,
+  isOn,
   leaveFollow,
   loadEarlier,
   setLook,
@@ -19,6 +21,7 @@ import {
   stopFollowing,
   turn,
   useFollow,
+  whomToFollow,
 } from "./store";
 import { body, running, step } from "./testing";
 import type { FollowEvent, FollowTarget, StepPage, WorkStep } from "./types";
@@ -342,7 +345,8 @@ describe("what is followed", () => {
     stopFollowing();
     expect(state().target).toBeNull();
     expect(client.cancel).toHaveBeenCalledWith(request);
-    expect(localStorage.getItem(KEY)).toBeNull();
+    expect(JSON.parse(localStorage.getItem(KEY)!)).toMatchObject({ target: { type: "task", task: 52 } });
+    expect(isOn()).toBe(false);
     const [{ title, actions }] = notify.mock.calls[0]!;
     expect(title).toBe("You no longer follow #52. The work goes on.");
     actions[0].run();
@@ -350,10 +354,10 @@ describe("what is followed", () => {
     expect(state()).toMatchObject({ target: { type: "task", task: 52 }, at: 2, seen: 3 });
   });
 
-  it("goes without a word when the task is gone", () => {
+  it("goes on with the Lead, without a word, when the task is gone", () => {
     live();
     useFactory.setState({ factory: factory([cards[1]!]) });
-    expect(state().target).toBeNull();
+    expect(state().target).toEqual({ type: "lead" });
     expect(notify).not.toHaveBeenCalled();
   });
 
@@ -363,20 +367,52 @@ describe("what is followed", () => {
     expect(state().target).toEqual({ type: "task", task: 52 });
   });
 
-  it("goes after a look once the task is done", () => {
+  const finished = () => useFactory.setState({ factory: factory([{ ...cards[0]!, state: "done" }, cards[1]!]) });
+
+  it("is the Lead again when the task is done", () => {
     live();
+    enterFollow();
     leaveFollow();
-    useFactory.setState({ factory: factory([{ ...cards[0]!, state: "done" }]) });
-    expect(state().target).not.toBeNull();
+    finished();
+    expect(state().target).toEqual({ type: "lead" });
+    expect(whomToFollow()).toEqual({ type: "lead" });
+    expect(isOn()).toBe(true);
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("stays in front of whoever looks at it, and goes on with the Lead when they leave", () => {
+    live();
+    enterFollow();
+    finished();
+    expect(state().target).toEqual({ type: "task", task: 52 });
+    leaveFollow();
+    expect(state().target).toEqual({ type: "lead" });
+    follow({ type: "task", task: 49 });
     setLook(true);
-    expect(state().target).not.toBeNull();
+    useFactory.setState({ factory: factory([{ ...cards[1]!, state: "done" }]) });
+    expect(state().target).toEqual({ type: "task", task: 49 });
     setLook(false);
+    expect(state().target).toEqual({ type: "lead" });
+  });
+
+  it("looks back at a task that is done without switching anything", () => {
+    finished();
+    follow({ type: "task", task: 52 });
+    enterFollow();
+    expect(isOn()).toBe(false);
+    leaveFollow();
     expect(state().target).toBeNull();
+    follow({ type: "task", task: 49 });
+    follow({ type: "task", task: 52 });
+    enterFollow();
+    expect(isOn()).toBe(true);
+    leaveFollow();
+    expect(state().target).toEqual({ type: "task", task: 49 });
   });
 });
 
 describe("over a reload", () => {
-  it("comes back behind, at the step that was seen", () => {
+  it("follows nobody, and keeps who was chosen", () => {
     live();
     stop();
     expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({
@@ -384,10 +420,12 @@ describe("over a reload", () => {
       seen: 3,
       atMs: expect.any(Number),
     });
+    calls.length = 0;
     stop = startFollowStore();
-    tellSteps(upTo(6));
-    expect(state()).toMatchObject({ at: 3, shown: 3, seen: 3 });
-    expect(isBehind(state())).toBe(true);
+    expect(state().target).toBeNull();
+    expect(isOn()).toBe(false);
+    expect(calls).toHaveLength(0);
+    expect(whomToFollow()).toEqual({ type: "task", task: 52 });
   });
 
   it("does not trip over something else in the storage", () => {
@@ -412,5 +450,9 @@ it("clears everything with the project, and comes back with it", () => {
   open(ROOT);
   useFactory.setState({ factory: factory() });
   expect(state().target).toEqual({ type: "task", task: 52 });
+  // Behind, at the step that was seen.
+  tellSteps(upTo(6));
+  expect(state()).toMatchObject({ at: 3, shown: 3, seen: 3 });
+  expect(isBehind(state())).toBe(true);
   stopFactory();
 });

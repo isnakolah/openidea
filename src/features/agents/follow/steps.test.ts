@@ -56,6 +56,14 @@ describe("steps", () => {
     ]);
   });
 
+  it("are called after their latest call when the agent said nothing", () => {
+    const query = (title: string) => tool({ surface: "database", title });
+    const [run] = stepsOf([user(), query("Run a"), query("Run b")]);
+    expect(run).toMatchObject({ title: "Run b", why: "" });
+    const [said] = stepsOf([user(), say("Now the tests."), edit("/p/a"), edit("/p/a", { title: "Edit again" })]);
+    expect(said!.title).toBe("Now the tests");
+  });
+
   it("leave out a number the agent gave the step", () => {
     expect(captionOf("**Step 1:** Adds remove(id). It says whether one went.")).toEqual({
       title: "Adds remove(id)",

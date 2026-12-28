@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentEntry, AgentTask } from "@/bindings";
+import { agentMayReveal } from "@/platform/agentReveal";
 import { getFileDecoration, provideEditorService, type EditorService } from "@/workbench/contributions";
 
 const mocks = vi.hoisted(() => ({ files: new Set<string>() }));
@@ -22,9 +23,9 @@ vi.mock("@/bindings", async (original) => {
 });
 import { useAgents } from "../store";
 import { activateFollowController } from "./controller";
-import { isFollowing } from "./followState";
-import { resetFollow, useFollow } from "./followStore";
-import { goBack, skipToNow } from "./pacer";
+import { AWAY, FOLLOWING, isFollowing } from "./followState";
+import { resetFollow, switchOff, useFollow } from "./followStore";
+import { goBack, goToStep, skipToNow, startFollowing } from "./pacer";
 import type { ToolEntry } from "./model";
 
 const A = "/w/a.ts";
@@ -51,8 +52,10 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 const openFile = vi.fn(async (_path: string, _options?: unknown) => {});
 let dispose: (() => void) | null = null;
 
-function start(entries: AgentEntry[] = [user]) {
+/** The window with Follow switched on; `on` false: as it opens. */
+function start(entries: AgentEntry[] = [user], on = true) {
   setEntries(entries);
+  useFollow.setState({ on });
   dispose = activateFollowController();
 }
 
@@ -160,6 +163,54 @@ describe("following at the user's pace", () => {
     skipToNow();
     setEntries([user, edit("e1", A, "completed"), edit("e2", NEW, "failed")]);
     expect(useFollow.getState().at).toBe("e1");
+  });
+});
+
+describe("with Follow off", () => {
+  it("moves nothing while the agent works, over messages and turns", async () => {
+    vi.useFakeTimers();
+    for (const f of [A, NEW]) mocks.files.add(f);
+    start([user], false);
+    setEntries([user, edit("e1", A, "completed")]);
+    await vi.advanceTimersByTimeAsync(60_000);
+    setEntries([user, edit("e1", A, "completed"), user, edit("e2", NEW, "completed")]);
+    await vi.advanceTimersByTimeAsync(60_000);
+    onTab?.({ kind: "file", path: A });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(openFile).not.toHaveBeenCalled();
+    expect(useFollow.getState()).toMatchObject({ on: false, open: false, follow: AWAY, at: "e2", furthest: "e2" });
+    expect(agentMayReveal()).toBe(false);
+  });
+
+  it("goes to what the agent does now when it is switched on, and stays when switched off", async () => {
+    vi.useFakeTimers();
+    for (const f of [A, NEW]) mocks.files.add(f);
+    start([user], false);
+    setEntries([user, edit("e1", A, "completed")]);
+    startFollowing();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(opened().at(-1)).toBe(A);
+    expect(useFollow.getState()).toMatchObject({ open: true, follow: FOLLOWING, at: "e1" });
+    switchOff();
+    openFile.mockClear();
+    setEntries([user, edit("e1", A, "completed"), edit("e2", NEW, "completed")]);
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(openFile).not.toHaveBeenCalled();
+    expect(useFollow.getState().open).toBe(false);
+  });
+
+  it("shows the one step the user asks for, and goes no further", async () => {
+    vi.useFakeTimers();
+    for (const f of [A, NEW]) mocks.files.add(f);
+    start([user], false);
+    setEntries([user, edit("e1", A, "completed")]);
+    goToStep("e1");
+    await vi.advanceTimersByTimeAsync(10);
+    expect(opened().at(-1)).toBe(A);
+    setEntries([user, edit("e1", A, "completed"), edit("e2", NEW, "completed")]);
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(opened()).not.toContain(NEW);
+    expect(useFollow.getState()).toMatchObject({ on: false, at: "e1" });
   });
 });
 

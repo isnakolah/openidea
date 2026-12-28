@@ -66,7 +66,7 @@ whether it is live (keeps connections open), so don't sleep or poll before readi
 isn't running, the IDE starts it first and waits until it answers. Any other site asks the user first; say why you \
 need it in `reason`. It opens in your own tab (your first call opens one); the user's tabs stay theirs. Then read the \
 page with browser_read.",
-        |call| run(call, &["url", "reason", "tab", "step"]),
+        |call| run(call, &["url", "reason", "tab"]),
     )
     .write()
     .param(Param::required("url", ParamType::String, "The page to open, e.g. https://localhost:5001/swagger"))
@@ -76,7 +76,6 @@ page with browser_read.",
         "Why you open it, in one sentence the user sees when the site needs their approval",
     ))
     .param(tab_param())
-    .param(step_param())
 }
 
 fn read() -> Tool {
@@ -104,20 +103,18 @@ field\"), best first, with their refs.",
 fn click() -> Tool {
     Tool::new(
         "browser_click",
-        "Clicks an element of the built-in browser's page by ref, as a real mouse click; the user sees your pointer \
-move to it. When the click opens another page, the answer comes once that page is ready and says how it loaded. If \
+        "Clicks an element of the built-in browser's page by ref, as a real mouse click. When the click opens another page, the answer comes once that page is ready and says how it loaded. If \
 the user takes over the browser, the call answers that they did: wait for them to hand it back.",
-        |call| run(call, &["ref", "element", "tab", "step"]),
+        |call| run(call, &["ref", "element", "tab"]),
     )
     .write()
     .param(Param::required("ref", ParamType::String, "The element's ref from browser_read or browser_find, e.g. e12"))
     .param(Param::optional(
         "element",
         ParamType::String,
-        "What the element is, in a few words the user sees (\"Try it out\")",
+        "Its name in a few words, for the permission question (\"Try it out\")",
     ))
     .param(tab_param())
-    .param(step_param())
 }
 
 fn type_text() -> Tool {
@@ -126,7 +123,7 @@ fn type_text() -> Tool {
         "Replaces the text of a field on the built-in browser's page (by ref) with `text`; for a dropdown, picks the \
 option with that label. Password and verification-code fields are refused: those are always the user's to type, so \
 ask them to.",
-        |call| run(call, &["ref", "text", "element", "tab", "step"]),
+        |call| run(call, &["ref", "text", "element", "tab"]),
     )
     .write()
     .param(Param::required("ref", ParamType::String, "The field's ref from browser_read or browser_find"))
@@ -134,17 +131,16 @@ ask them to.",
     .param(Param::optional(
         "element",
         ParamType::String,
-        "What the field is, in a few words the user sees (\"the request body\")",
+        "Its name in a few words, for the permission question (\"the request body\")",
     ))
     .param(tab_param())
-    .param(step_param())
 }
 
 fn screenshot() -> Tool {
     Tool::new(
         "browser_screenshot",
-        "A screenshot of the page in the built-in browser, as the user sees it. Prefer browser_read for what the page \
-says; take a screenshot to check layout or show the user a step.",
+        "A screenshot of the page in the built-in browser. Prefer browser_read for what the page \
+says; take a screenshot to check layout.",
         |call| run(call, &["tab"]),
     )
     .param(tab_param())
@@ -180,14 +176,6 @@ fn tab_param() -> Param {
     )
 }
 
-fn step_param() -> Param {
-    Param::optional(
-        "step",
-        ParamType::String,
-        "Where you are in the steps you planned, as done/total (\"3/6\"); the user sees it on your tab",
-    )
-}
-
 fn tabs() -> Tool {
     Tool::new(
         "browser_tabs",
@@ -203,7 +191,7 @@ fn tab_new() -> Tool {
         "browser_tab_new",
         "Opens a new tab of your own in the built-in browser and makes it your current tab; with `url`, loads it \
 (like browser_navigate). The user's tab stays on screen when they are using it.",
-        |call| run(call, &["url", "reason", "step"]),
+        |call| run(call, &["url", "reason"]),
     )
     .write()
     .param(Param::optional("url", ParamType::String, "The page to open in the new tab"))
@@ -212,7 +200,6 @@ fn tab_new() -> Tool {
         ParamType::String,
         "Why you open it, in one sentence the user sees when the site needs their approval",
     ))
-    .param(step_param())
 }
 
 fn tab_select() -> Tool {

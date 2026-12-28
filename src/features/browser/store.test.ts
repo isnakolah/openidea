@@ -102,7 +102,7 @@ describe("the pages of a checkout", () => {
     const second = await opened("http://localhost:4174/");
     selectTab(first);
     const { view } = tabOf(first);
-    updateTab(first, { agent: { taskId: "s1", title: "", doing: null, step: null }, tookOver: true });
+    updateTab(first, { agent: { taskId: "s1", title: "", doing: null }, tookOver: true });
     claudeTabs.set("s1", first);
 
     loadWorkspaceTabs("/orders-733", "/orders");
@@ -227,7 +227,7 @@ describe("past the pages there is memory for", () => {
     const keys = await many(12);
     selectTab(keys[0]!);
     useBrowser.setState({ embedded: keys[1]! });
-    updateTab(keys[2]!, { agent: { taskId: "s1", title: "", doing: null, step: null } });
+    updateTab(keys[2]!, { agent: { taskId: "s1", title: "", doing: null } });
     keys.push(await shown(12, { select: false }));
     expect(asleep(keys)).toEqual([keys[3]]);
   });

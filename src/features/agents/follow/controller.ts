@@ -30,6 +30,7 @@ import { AWAY, FOLLOWING, isFollowing } from "./followState";
 import {
   atLatest,
   clearTasks,
+  goesAlong,
   holdStep,
   isInPlace,
   lookAway,
@@ -60,6 +61,7 @@ import {
 } from "./model";
 import { currentStep, goToStep, readyForNext, setLeading, stopPacer, tick } from "./pacer";
 import { ReadBatcher } from "./readBatch";
+import { followTheTeam } from "./who";
 import { frameStep, isOwnMove, openQuietly, resetShowing, showStep } from "./showStep";
 import { sessionSteps } from "./sessionSteps";
 import { clearSnapshots, keepSnapshot } from "./snapshots";
@@ -262,7 +264,7 @@ export function activateFollowController(): () => void {
       if (isInPlace(f)) return;
       const step = currentStep(f);
       // Back on the file of the step they left: they are with it again, at leisure.
-      if (!isFollowing(f.follow) && step?.place === "code" && input.kind === "file" && input.path === step.path)
+      if (f.on && !isFollowing(f.follow) && step?.place === "code" && input.kind === "file" && input.path === step.path)
         return goToStep(step.id, true);
       lookAway(input.path ? fileName(input.path) : null);
     });
@@ -275,6 +277,7 @@ export function activateFollowController(): () => void {
     const place = own && steps.some((s) => s.id === own.at) ? own : null;
     const latest = steps.at(-1)?.id ?? null;
     const at = place?.at ?? latest;
+    const along = placed || useFollow.getState().on;
     if (placed && steps.length) left.delete(task);
     useFollow.setState({
       task,
@@ -283,8 +286,8 @@ export function activateFollowController(): () => void {
       furthest: place ? place.furthest : at,
       held: place?.held ?? false,
       reading: at === latest ? wasRead(at) : null,
-      follow: FOLLOWING,
-      open: !!at && (busy || placed),
+      follow: along ? FOLLOWING : AWAY,
+      open: !!at && along && (busy || placed),
       opened: null,
     });
   };
@@ -333,7 +336,7 @@ export function activateFollowController(): () => void {
       patch.steps = steps;
       const now = turnsOf(entries ?? []);
       if (now > turns) {
-        // A new message: what came before it is read, and the user is with the agent again.
+        // A new message: what came before it is read, and whoever follows is with the agent again.
         const before = steps.findLast((x) => x.turn < now)?.id ?? null;
         Object.assign(patch, {
           at: before,
@@ -343,14 +346,20 @@ export function activateFollowController(): () => void {
           open: false,
           opened: null,
         });
-        if (!isFollowing(f.follow)) patch.follow = FOLLOWING;
+        patch.follow = goesAlong(f) ? FOLLOWING : AWAY;
       } else if (f.at !== null && !steps.some((x) => x.id === f.at)) {
         // The step shown turned out to be none (its call failed): the one before it.
         const i = f.steps.findIndex((x) => x.id === f.at);
         patch.at = steps[Math.min(i, steps.length) - 1]?.id ?? null;
       }
       turns = now;
-      if (busy && steps.length > f.steps.length) patch.open = true;
+      if (goesAlong(f)) {
+        if (busy && steps.length > f.steps.length) patch.open = true;
+      } else if (!(patch.open ?? f.open)) {
+        // Nobody follows: there is nothing to catch up with.
+        const newest = steps.at(-1)?.id ?? null;
+        Object.assign(patch, { at: newest, furthest: newest });
+      }
     }
     if (busy !== f.active) patch.active = busy;
     // The turn is over, of the task followed or of one the user went on from.
@@ -436,6 +445,7 @@ export function activateFollowController(): () => void {
 
   const leavePlace = () => {
     const f = useFollow.getState();
+    if (!f.on) return useFollow.setState({ follow: AWAY, open: false });
     if (!f.task || !f.active) return useFollow.setState({ follow: FOLLOWING, open: false });
     const input = maybeEditorService()?.activeInput?.();
     const step = currentStep(f);
@@ -450,6 +460,12 @@ export function activateFollowController(): () => void {
       sync();
       return frame(useFollow.getState());
     }
+    if (prev.on && !next.on && !isInPlace(next)) {
+      stopPacer();
+      resetShowing();
+    }
+    // The session they chose is done and read: the Lead again, where there is one.
+    if (prev.open && !next.open && next.on && next.picked && !next.active && followTheTeam()) return;
     if (next.follow !== prev.follow) {
       const s = useAgents.getState();
       const followed = next.task ? s.tasks.get(next.task) : undefined;
@@ -504,7 +520,9 @@ export function activateFollowController(): () => void {
   setLeading(() => isPaused(useFollow.getState().task));
   setAgentGuide(() => {
     const f = useFollow.getState();
-    return f.task !== null && f.active;
+    if (f.task !== null && f.active) return true;
+    // Not followed, an agent opens nothing in front of the user.
+    return !f.on && [...useAgents.getState().tasks.values()].some((t) => isBusy(t.status));
   });
   const offYours = shareYours();
   const offYoursFrame = useYours.subscribe(() => frame(useFollow.getState()));

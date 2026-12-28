@@ -177,8 +177,8 @@ fn still_running(ids: &[RunId]) -> Value {
 fn run_tests() -> Tool {
     Tool::new(
         "run_tests",
-        "Runs tests in the IDE's Run tool window, where the user watches them in the test tree, and returns \
-structured results: per run its `status`, `counts` and the tests, failed ones first, each with `suite`, `test`, \
+        "Runs tests in the IDE's Run tool window and returns structured results: per run its \
+`status`, `counts` and the tests, failed ones first, each with `suite`, `test`, \
 `status`, the failure `message` and its `location` (file and 1-based line) when the framework reports one.
 Pass a test configuration's `configurationName` (from get_run_configurations), or `filePath` + `line` of a test or \
 test file (from get_run_configurations with filePath) to run the tests there.

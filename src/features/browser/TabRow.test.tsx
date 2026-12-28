@@ -82,7 +82,7 @@ it("names the marks of its tabs and of the address, and leaves the tabs their na
   const failed = openTab({ url: "http://localhost:4174/" });
   updateTab(failed, { title: "Orders", error: "refused" });
   const used = openTab({ url: "http://localhost:4175/" });
-  updateTab(used, { title: "Menu", agent: { taskId: "s1", title: "", doing: null, step: null } });
+  updateTab(used, { title: "Menu", agent: { taskId: "s1", title: "", doing: null } });
   openTab({ url: "https://orders.example.test/" });
   render(<TabRow sizeLabel="" />);
   expect(screen.getByRole("img", { name: "Secure connection" })).toBeInTheDocument();

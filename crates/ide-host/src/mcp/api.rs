@@ -74,7 +74,7 @@ Without `request` it is the last one sent. Tokens, passwords, cookies and SQL va
 fn send_request() -> Tool {
     Tool::new(
         "send_request",
-        "Sends a request to the project's API from the Endpoints window, where the user follows it. Use it for every \
+        "Sends a request to the project's API from the Endpoints window. Use it for every \
 request to the project's API: curl, wget, httpie and scripts that call it are caught and sent from here instead. The \
 IDE fills what you leave out: the address, the sign-in, path values (it creates what the endpoint needs first) and \
 required fields. Returns the status, time, body and an id for get_request_details.",
@@ -101,7 +101,7 @@ fn run_flow() -> Tool {
     Tool::new(
         "run_flow",
         "Runs a flow (a `.http` file of steps) against the running API and waits for it: each step's status, time, \
-failed checks with expected and actual values, and where it stopped. The user sees it in the Run tool window.",
+failed checks with expected and actual values, and where it stopped.",
         |call| run(call, &["path", "from"]),
     )
     .write()

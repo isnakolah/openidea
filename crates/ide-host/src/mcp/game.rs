@@ -55,6 +55,13 @@ pub fn works_in_session_folder(tool: &str) -> bool {
     tool.starts_with("game_")
 }
 
+/// Whether `folder` is in a game's project, so that its agents get the game's tools up front.
+pub fn is_game(folder: &Path) -> bool {
+    // A session can start in a folder inside its checkout.
+    let top = folder.ancestors().find(|dir| dir.join(".git").exists());
+    std::iter::once(folder).chain(top).any(|dir| build::find_game(dir).is_some())
+}
+
 /// The folder the caller works in: its worktree, else the project.
 fn folder(call: &Call) -> &Path {
     call.caller_session.as_ref().map_or(call.root(), |c| &c.cwd)
@@ -174,7 +181,7 @@ fn run_game() -> Tool {
     Tool::new(
         "game_run",
         "Compiles the project's Godot game (its C#, when it has any), imports new assets and runs it. In the project's \
-own folder it runs in the IDE's Game tab, where the user watches and plays it; in a worktree it runs out of sight, on \
+own folder it runs in the IDE's Game tab; in a worktree it runs out of sight, on \
 your copy only. A running game is replaced by the new version: what play had changed goes on, everything else, and all \
 you edited, is the new version's. The answer says what did not come along; game_stop first gives a fresh start. A build that fails answers with the compiler's errors, and the last version that worked goes on \
 running. Then check your change with game_screenshot, game_output and game_test.",
@@ -914,6 +921,20 @@ mod tests {
         assert!(
             steps_to_input(&json!([]), 60).is_err() && steps_to_input(&json!([{ "keys": [], "ms": 0 }]), 60).is_err()
         );
+    }
+
+    #[test]
+    fn a_game_project_is_known_from_any_folder_of_its_checkout() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (game, shop) = (tmp.path().join("tide"), tmp.path().join("shop"));
+        for dir in [game.join(".git"), game.join("game/levels"), game.join("docs/art"), shop.join(".git")] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        std::fs::write(game.join("game/project.godot"), "").unwrap();
+        for folder in [game.clone(), game.join("game"), game.join("docs/art")] {
+            assert!(is_game(&folder), "{}", folder.display());
+        }
+        assert!(!is_game(&shop), "the game beside it is another project's");
     }
 
     #[test]

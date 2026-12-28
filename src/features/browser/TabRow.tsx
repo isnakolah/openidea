@@ -175,7 +175,7 @@ function OtherTab({ tab, icon }: { tab: BrowserTab; icon: boolean }) {
   );
 }
 
-/** Inside the address field: Claude driving (with its step), asking or stopped, or that the tab is the user's. */
+/** Inside the address field: Claude driving, asking or stopped, or that the tab is the user's. */
 function ClaudeChip({ tab }: { tab: BrowserTab }) {
   const tx = useTx();
   if (tab.request)
@@ -202,16 +202,14 @@ function ClaudeChip({ tab }: { tab: BrowserTab }) {
       </span>
     );
   if (!tab.agent) return null;
-  const { doing, step } = tab.agent;
-  const [done, total] = (step ?? "").split("/");
-  const detail = ["Claude", step ? tx`step ${done} of ${total}` : "", doing ?? ""].filter(Boolean);
+  const { doing } = tab.agent;
+  const detail = ["Claude", doing ?? ""].filter(Boolean).join(" · ");
   return (
-    <span className={styles.chip} role="status" title={detail.join(" · ")} aria-label={detail.join(" · ")}>
+    <span className={styles.chip} role="status" title={detail} aria-label={detail}>
       <Icon name="agent-claude" size={10} />
       <b className={styles.chipName} aria-hidden="true">
         Claude
       </b>
-      {step && <span aria-hidden="true">{step}</span>}
     </span>
   );
 }

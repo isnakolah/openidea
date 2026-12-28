@@ -1058,16 +1058,13 @@ pub fn execute_run_configuration() -> Tool {
         "Run either an existing run configuration by name or a temporary run configuration created from a code location \
 (`filePath` + `line`) in the current project, then wait up to specified timeout for it to finish.
 
-Use this tool with either a configuration name returned by `get_run_configurations`, or with a run point
-(`filePath` + `line`) returned by `get_run_configurations(filePath = ...)`.
+Pass either a `configurationName` returned by `get_run_configurations`, or the `filePath` and `line` of a run point
+returned by `get_run_configurations(filePath = ...)`, never both.
 
 Optional launch overrides (`programArguments`, `workingDirectory`, `envs`) are applied only for this run and are not persisted.
 Do not pass these override parameters unless you explicitly need to change the configured launch values for this run.
-Missing/null override parameters keep existing run configuration values unchanged.
-For string overrides (`programArguments`, `workingDirectory`), missing/null or empty string (`\"\"`) keeps the existing value unchanged.
-Pass a whitespace-only string such as `\" \"` to clear an existing value for this launch.
-
-Pass either `configurationName`, or `filePath` together with `line`. These modes are mutually exclusive.
+A missing or null override keeps the configured value; for `programArguments` and `workingDirectory` so does an empty
+string (`\"\"`). Pass a whitespace-only string such as `\" \"` to clear one for this launch.
 
 Behavior:
 - When `waitForExit=true`, waits up to `timeout` milliseconds for process termination. If the timeout expires,
@@ -1080,7 +1077,7 @@ In OpenIDEA the user is asked first, except by OpenIDEA's own agent sessions, wh
 working in a worktree runs the configuration there; `programArguments` replace the program's own arguments and keep \
 what it runs (the main class and VM options of `java`, the script of `python`; appended to a command that is one \
 shell line, such as `npm run dev`); the run appears in the Run tool \
-window like a run the user started, with its console and Stop; while it is still running, the result carries `runId`, \
+window; while it is still running, the result carries `runId`, \
 which `stop_run` stops; `stoppedByUser` says that the user stopped it; output files are private and deleted after a day.",
         |call| async move {
             let target = execution_target(

@@ -143,11 +143,6 @@ describe("Claude and the browser's tabs", () => {
     expect(orderedTabs().filter((t) => t.claudes)).toHaveLength(1);
   });
 
-  it("shows its progress through the steps on its tab", async () => {
-    await runAgentTool("browser_navigate", { url: "http://localhost:3001/login", step: "3/6" }, CHAT);
-    expect(orderedTabs()[0]!.agent?.step).toBe("3/6");
-  });
-
   it("reads the user's tab but doesn't click in it, and never in a pinned one", async () => {
     const mine = openTab({ url: "http://localhost:3001/orders" });
     const click = (await runAgentTool("browser_click", { ref: "e1", tab: mine }, CHAT)) as string;

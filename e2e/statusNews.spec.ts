@@ -1,4 +1,4 @@
-/** The notice in the status bar: where the path was, and whole but for its words when the window is narrow. */
+/** The notice in the status bar: where the path was, beside the Follow switch, and whole but for its words when the window is narrow. */
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
@@ -50,9 +50,15 @@ for (const { scene, says, buttons } of SCENES)
       for (const name of [...buttons, "Dismiss"])
         await expect(notice.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
       await expect.poll(() => parts(page)).toMatchObject({ restCut: [], apart: true, inBar: true, height: 22 });
-      // It stands where the path was, at the edge of the island.
+      // It stands where the path was, right after the Follow switch, which stays first.
       await expect(crumbs(page)).toBeHidden();
-      expect((await notice.boundingBox())!.x).toBeLessThan(10);
+      const first = page.locator("footer > [data-status-item]").first();
+      await expect(first).toHaveAttribute("data-status-item", "agents.follow");
+      const follow = (await first.boundingBox())!;
+      expect(follow.x).toBeLessThanOrEqual(10);
+      const gap = (await notice.boundingBox())!.x - (follow.x + follow.width);
+      expect(gap).toBeGreaterThanOrEqual(-0.5);
+      expect(gap).toBeLessThan(12);
       if (scene === "NoticeNarrow" && width < 1440) expect((await parts(page)).wordsCut).toBe(true);
       if (scene === "Notice") expect((await parts(page)).wordsCut).toBe(false);
       done();

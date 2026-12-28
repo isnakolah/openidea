@@ -3,7 +3,7 @@ import { EditorView, type GutterMarker } from "@codemirror/view";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { gutterLaneMarkers, remoteChange } from "@/editor/api";
 import { followEditorExtensions, markEdit, revealMove } from "./editor";
-import { AWAY } from "./followState";
+import { AWAY, FOLLOWING } from "./followState";
 import { clearTasks, resetFollow, savedMarks, useFollow } from "./followStore";
 import { FRESH_MS } from "./ranges";
 
@@ -184,6 +184,8 @@ describe("revealing the followed agent's change", () => {
   /** The followed task's edit tool ended at `now`: the file reloads after that. */
   function ended(now: number) {
     useFollow.setState({
+      on: true,
+      follow: FOLLOWING,
       task: "t1",
       targets: new Map([[PATH, { task: "t1", running: false, endedAt: now }]]),
       styles: new Map([["t1", { label: "Claude Code", color: "var(--agent-claude)", icon: "agent-claude" }]]),

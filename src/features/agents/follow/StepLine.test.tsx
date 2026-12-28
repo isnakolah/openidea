@@ -11,6 +11,7 @@ vi.mock("./showStep", () => ({ showStep: vi.fn(async () => {}) }));
 import { claimYours, useYours } from "@/platform/yours";
 import { applyPauseState, usePause } from "../pause";
 import { useAgents } from "../store";
+import { FOLLOWING } from "./followState";
 import { lookAway, resetFollow, useFollow } from "./followStore";
 import { StageLine, StepLine } from "./StepLine";
 import type { Step } from "./steps";
@@ -36,7 +37,17 @@ beforeEach(() => {
       ],
     ]),
   });
-  useFollow.setState({ task: "t", active: true, open: true, steps, at: "a", furthest: "a", pace: "read" });
+  useFollow.setState({
+    on: true,
+    follow: FOLLOWING,
+    task: "t",
+    active: true,
+    open: true,
+    steps,
+    at: "a",
+    furthest: "a",
+    pace: "read",
+  });
 });
 afterEach(() => {
   resetFollow();
@@ -129,6 +140,39 @@ describe("the step line", () => {
     expect(screen.getByText("First")).toBeTruthy();
     click("Skip to Now");
     expect(screen.getByRole("button", { name: "Review Changes" })).toBeTruthy();
+  });
+
+  it("shows the title made from the call alone when the agent said nothing", () => {
+    const call = {
+      type: "tool",
+      id: "c",
+      title: "Edit orders.ts",
+      kind: "edit",
+      status: "completed",
+      locations: [],
+      diffs: [],
+    };
+    const bare = { ...step("c", "Edit orders.ts"), why: "", path: "/p/orders.ts", calls: [call] } as unknown as Step;
+    useFollow.setState({ steps: [bare], at: "c", furthest: "c", active: false });
+    const { container } = render(<StepLine />);
+    expect(screen.getByText("Edit orders.ts")).toBeTruthy();
+    expect(container).not.toHaveTextContent(/Changed|Editing/);
+    expect(container.querySelector("[class*=why]")).toBeNull();
+  });
+
+  it("stops following from the line", () => {
+    render(<StepLine />);
+    click("Stop Following");
+    expect(useFollow.getState()).toMatchObject({ on: false, open: false });
+    expect(screen.queryByTestId("step-line")).toBeNull();
+  });
+
+  it("turns by hand, and has nothing to stop, when one step is looked at with Follow off", () => {
+    useFollow.setState({ on: false, held: true });
+    render(<StepLine />);
+    expect(screen.queryByRole("button", { name: "Stop Following" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Next Step" }).length).toBeGreaterThan(0);
   });
 
   it("is not there without steps to turn", () => {

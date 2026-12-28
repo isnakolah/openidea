@@ -171,7 +171,7 @@ function Typing({ members, detail }: { members: readonly Member[]; detail: TaskD
         <RoleFace role={m.role} size={16} />
         <span {...tooltipAttrs(m.activity ?? undefined, undefined, true)}>{doingNow(tx, m.called, m.activity!)}</span>
         <Dots />
-        {canFollow && <FollowButton to={{ task }} called={m.called} iconSize={14} keyed />}
+        {canFollow && <FollowButton to={{ task }} called={m.called} iconSize={14} />}
       </p>
     ));
 }

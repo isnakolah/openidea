@@ -466,13 +466,13 @@ async function insteadOfCommand(args: Args, agent: string | null): Promise<strin
     return JSON.stringify({
       sent: true,
       ...answer,
-      note: "Not run as a command: sent from the Endpoints window, where the user follows it. Use send_request next time.",
+      note: "Not run as a command: sent from the Endpoints window. Use send_request next time.",
     });
   }
   const names = read.flatMap((r) => (r ? [`${r.method} ${r.path.replace(/^(?:https?:\/\/)?[^/]+/, "") || "/"}`] : []));
   return JSON.stringify({
     refused:
-      `Not run: requests to this project's API are sent with send_request, so the user can follow them in "Claude's requests". ` +
+      `Not run: requests to this project's API are sent with send_request. ` +
       `Send ${[...new Set(names)].join(", ") || "them"} with it, one at a time, and read each answer before the next.`,
   });
 }

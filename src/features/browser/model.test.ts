@@ -27,7 +27,6 @@ import {
   rowLayout,
   securityBadge,
   shortUrl,
-  stepOf,
   PAGE_CAP,
   testClock,
 } from "./model";
@@ -307,14 +306,6 @@ describe("tab rules", () => {
     expect(tabAfterClose(["a", "b", "c"], "c", "c")).toBe("b");
     expect(tabAfterClose(["a", "b", "c"], "c", "a")).toBe("a");
     expect(tabAfterClose(["a"], "a", "a")).toBeNull();
-  });
-
-  it("reads Claude's step only when it is a sane done/total", () => {
-    expect(stepOf("3/6")).toBe("3/6");
-    expect(stepOf(" 2 of 5 ")).toBe("2/5");
-    expect(stepOf("7/6")).toBeNull();
-    expect(stepOf("soon")).toBeNull();
-    expect(stepOf(3)).toBeNull();
   });
 });
 

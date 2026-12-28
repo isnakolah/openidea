@@ -8,7 +8,7 @@ import { isCancelled, isErrorKind, nextRequestId, type RequestId, type TaskCard 
 import { isolateListeners } from "@/platform/isolateListeners";
 import { useProject } from "@/platform/project";
 import { useRemote } from "@/platform/remote";
-import { notifications } from "@/workbench/contributions";
+import { leaveWindowFollow, notifications } from "@/workbench/contributions";
 import { now } from "../shared/format";
 import { worded } from "../shared/hostWords";
 import { taskName } from "../shared/names";
@@ -45,20 +45,48 @@ const get = useFollow.getState;
 const set = useFollow.setState;
 
 // ---------------------------------------------------------------------------
-// Kept over a reload
+// The switch
+
+const LEAD: Target = { type: "lead" };
+/** Who the switch follows: what the person chose last, until that is done. */
+let chosen: Target = LEAD;
+/** Set while a task that was over already is looked at: what was followed before it, `null` for nothing. */
+let back: Target | null | undefined;
+/** The tab shows. */
+let inTab = false;
+
+/** Whether the switch is on. A look back at what is done leaves it as it was. */
+export const isOn = (): boolean => get().target !== null && back !== null;
+
+const isOver = (target: Target | null): boolean => {
+  if (target?.type !== "task") return false;
+  const card = cardOf(target.task);
+  return !card || card.state === "done";
+};
+
+export const whomToFollow = (): Target => (isOver(chosen) ? LEAD : chosen);
+
+// ---------------------------------------------------------------------------
+// Kept: who was chosen. That they are followed is kept only while the window goes to another project and back.
 
 const keyOf = (root: string) => `openidea.factory.follow:${root}`;
+/** The projects this window follows in. */
+const followedIn = new Set<string>();
 const rootNow = () => useProject.getState().project?.root ?? null;
 
 function save(): void {
   const root = rootNow();
   if (root === null) return;
   const { target, seen, seenMs } = get();
+  if (target && back !== undefined) return;
+  if (target) followedIn.add(root);
+  else followedIn.delete(root);
   try {
-    if (target) localStorage.setItem(keyOf(root), JSON.stringify({ target, seen, atMs: seenMs }));
+    if (target || !same(chosen, LEAD))
+      localStorage.setItem(keyOf(root), JSON.stringify({ target: chosen, seen, atMs: seenMs }));
     else localStorage.removeItem(keyOf(root));
   } catch {
-    // Without storage it is followed until the window closes.
+    // Without storage the choice lasts until the window closes.
   }
 }
 
@@ -283,7 +311,7 @@ function failed(e: unknown): void {
     return set({ lost: tx("The host has to be updated before its steps can be followed.") });
   }
   const { target } = get();
-  if (isErrorKind(e, "notFound") && target?.type === "task" && !cardOf(target.task)) return letGo();
+  if (isErrorKind(e, "notFound") && target?.type === "task" && !cardOf(target.task)) return finish();
   again(worded(e instanceof Error ? e.message : String(e)));
 }
 
@@ -357,7 +385,7 @@ function asFollowed(target: Target): Target {
   return card && hasParts(card) ? { type: "everyone", partsOf: card.id } : target;
 }
 
-const same = (a: Target, b: Target | null): boolean =>
+export const same = (a: Target, b: Target | null): boolean =>
   a.type === b?.type &&
   taskOf(a) === taskOf(b) &&
   (a.type !== "everyone" || b.type !== "everyone" || a.partsOf === b.partsOf);
@@ -369,6 +397,7 @@ function begin(state: Partial<FollowState>): void {
   isRefused = false;
   disconnect();
   set({ ...NOTHING, ...state });
+  if (isOn()) leaveWindowFollow();
   save();
   connect();
 }
@@ -376,13 +405,30 @@ function begin(state: Partial<FollowState>): void {
 /** Starts or changes. What is followed already goes on where it is. */
 export function follow(target: Target): void {
   const wanted = asFollowed(target);
-  if (!same(wanted, get().target)) begin({ target: wanted, seenMs: now() });
+  const { target: before } = get();
+  if (same(wanted, before)) return;
+  if (wanted.type === "task" && cardOf(wanted.task)?.state === "done") back = back === undefined ? before : back;
+  else {
+    back = undefined;
+    chosen = wanted;
+  }
+  begin({ target: wanted, seenMs: now() });
+}
+
+/** What was followed is done: the Lead again. After a look back, what was followed before it. */
+function finish(): void {
+  const to = back === undefined ? LEAD : back;
+  if (back === undefined) chosen = LEAD;
+  back = undefined;
+  if (to) begin({ target: to, seenMs: now() });
+  else letGo();
 }
 
 /** Nothing is followed any more, without a word. */
-function letGo(): void {
+export function letGo(): void {
   wish = null;
   steering++;
+  back = undefined;
   disconnect();
   set(NOTHING);
   save();
@@ -397,12 +443,17 @@ function stoppedText(target: Target): string {
 export function stopFollowing(): void {
   const { target, at, seen, seenMs, list } = get();
   if (!target) return;
+  const wasBack = back;
   letGo();
+  const undo = () => {
+    back = wasBack;
+    begin({ target, at, seen, seenMs, list });
+  };
   notifications().notify({
     level: "info",
     title: stoppedText(target),
     key: "factory.follow.stopped",
-    actions: [{ label: "Undo", undo: true, run: onlyHere(() => begin({ target, at, seen, seenMs, list })) }],
+    actions: [{ label: "Undo", undo: true, run: onlyHere(undo) }],
   });
 }
 
@@ -445,15 +496,27 @@ const isDone = (): boolean => {
   return target?.type === "task" && cardOf(target.task)?.state === "done";
 };
 
+export const enterFollow = (): void => void (inTab = true);
+
 /** The tab is left: the picture is held. A task that is done was looked at once, and goes. */
 export function leaveFollow(): void {
-  if (isDone()) letGo();
+  if (!inTab) return;
+  inTab = false;
+  if (isDone()) finish();
   else hold();
+}
+
+/** The tab is closed, which ends the following. A task that is done just goes. */
+export function closeFollow(): void {
+  inTab = false;
+  if (isDone()) return back === undefined ? letGo() : finish();
+  hold();
+  stopFollowing();
 }
 
 export function setLook(look: boolean): void {
   const wasOpen = get().look;
-  if (wasOpen && !look && isDone()) return letGo();
+  if (wasOpen && !look && isDone()) return finish();
   set({ look });
 }
 
@@ -472,12 +535,15 @@ function onFactory(): void {
   if (root !== null && root !== restored) {
     restored = root;
     const was = get().target ? null : kept(root);
+    if (was?.target) chosen = was.target;
     // Behind: the line counts what came since.
-    if (was) return begin({ ...was, at: was.target?.type === "everyone" ? null : was.seen });
+    if (was && followedIn.has(root)) return begin({ ...was, at: was.target?.type === "everyone" ? null : was.seen });
   }
   const { target } = get();
   if (!target) return;
-  if (target.type === "task" && !cardOf(target.task)) return letGo();
+  if (target.type === "task" && !cardOf(target.task)) return finish();
+  // Whoever looks at it goes on looking; it goes when they leave.
+  if (isDone() && back === undefined && !inTab && !get().look) return finish();
   const wanted = asFollowed(target);
   if (!same(wanted, target)) return follow(wanted);
   if (request === null && retry === null && !isRefused) connect();
@@ -489,6 +555,8 @@ function clear(): void {
   steering++;
   isRefused = false;
   restored = null;
+  chosen = LEAD;
+  back = undefined;
   disconnect();
   set(NOTHING);
 }
@@ -512,7 +580,7 @@ function onClosing(): void {
   save();
 }
 
-/** Takes up what this window followed, and keeps following through lost connections and changes of the project. */
+/** Takes up whom this window follows, and keeps following through lost connections and changes of the project. */
 export function startFollowStore(): () => void {
   const offFactory = useFactory.subscribe((s, before) => {
     if (s.factory !== before.factory) onFactory();
@@ -539,5 +607,7 @@ export function startFollowStore(): () => void {
     document.removeEventListener("visibilitychange", onVisible);
     window.removeEventListener("pagehide", onClosing);
     clear();
+    inTab = false;
+    followedIn.clear();
   };
 }

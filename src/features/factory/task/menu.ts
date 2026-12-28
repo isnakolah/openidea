@@ -148,7 +148,7 @@ export function taskMenu(detail: TaskDetail, factory: FactorySnapshot, jiraUrl: 
             },
           ]
         : []),
-      ...(isFollowable(factory, card) ? [{ ...followItem({ task }, true), icon: "follow" } as MenuItem] : []),
+      ...(isFollowable(factory, card) ? [{ ...followItem({ task }), icon: "follow" } as MenuItem] : []),
       ...(recording
         ? [
             {

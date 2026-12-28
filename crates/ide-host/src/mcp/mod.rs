@@ -371,6 +371,9 @@ impl ToolRegistry for Registry {
         let trusted = self.lists_as_trusted(root)?;
         Ok(tools_for(&self.0, root, trusted))
     }
+    fn is_game(&self, folder: &Path) -> bool {
+        game::is_game(folder)
+    }
     fn has_attached_projects(&self, root: &Path) -> bool {
         let window = self.window(root).ok().flatten();
         let main = window.as_ref().map_or(root, |(_, project)| &project.root);
@@ -776,6 +779,54 @@ mod tests {
             for arg in d.path_arg.into_iter().chain(d.line_arg) {
                 assert!(props.get(arg).is_some(), "{}: no argument {arg}", d.name);
             }
+        }
+    }
+
+    /// Characters of a tool in an agent's context: its name, description and compact schema.
+    fn size(tool: &ide_mcp::Tool) -> usize {
+        tool.name.chars().count() + tool.description.chars().count() + tool.input_schema.to_string().chars().count()
+    }
+
+    #[test]
+    fn each_place_keeps_to_its_limit_of_characters() {
+        let groups = super::tool_groups(true);
+        for (place, most) in
+            [("Browser", 7_800), ("HTTP Client", 9_600), ("Terminal", 1_900), ("Database", 6_900), ("Game", 14_900)]
+        {
+            let (_, tools) = groups.iter().find(|(group, _)| *group == place).unwrap();
+            let size: usize = tools.iter().map(|t| size(&t.metadata)).sum();
+            assert!(size <= most, "{place}: {size} characters, at most {most}. Shorten a description before the limit");
+        }
+    }
+
+    #[test]
+    fn what_every_session_carries_keeps_to_its_limit_of_characters() {
+        // A project that is no game and has no ticket workflow.
+        const MOST: usize = 32_600;
+        let tools = super::tools(true);
+        let carried: Vec<_> = tools
+            .iter()
+            .map(|t| &t.metadata)
+            .filter(|t| ide_mcp::descriptors::up_front(&t.name, false))
+            .filter(|t| !super::workflow::NAMES.contains(&t.name.as_str()))
+            .collect();
+        let size: usize = carried.iter().map(|t| size(t)).sum();
+        let names: Vec<&str> = carried.iter().map(|t| t.name.as_str()).collect();
+        assert!(size <= MOST, "{size} characters up front, at most {MOST}: {names:?}");
+    }
+
+    /// Some clients cut the description of a tool that loads up front at 2,048 characters.
+    #[test]
+    fn no_description_up_front_is_longer_than_a_client_keeps() {
+        for tool in super::tools(true) {
+            let t = &tool.metadata;
+            if !ide_mcp::descriptors::up_front(&t.name, true) {
+                continue;
+            }
+            // Lists the data of every kind of card. Only in a project with the ticket workflow.
+            let most = if t.name == "workflow_card" { 4_096 } else { 2_048 };
+            let size = t.description.chars().count();
+            assert!(size <= most, "{}: {size} characters, at most {most}", t.name);
         }
     }
 

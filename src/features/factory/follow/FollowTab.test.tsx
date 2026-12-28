@@ -100,7 +100,7 @@ beforeEach(() => {
   provideNotificationService({ notify } as never);
   useProject.setState({ project: { root: "/work/orders", name: "orders" } as ProjectInfo });
   offActions = registerActions(
-    ["agents.toggleFollow", "factory.resume", "factory.limits.open", "factory.starts.now", "factory.task.restart"].map(
+    ["factory.board.open", "factory.resume", "factory.limits.open", "factory.starts.now", "factory.task.restart"].map(
       (id) => ({ id, title: id, run: ({ arg }) => ran(id, arg) }),
     ),
   );
@@ -273,7 +273,9 @@ describe("keys", () => {
     expect(button("Write to the Builder 5")).toHaveFocus();
     expect(ran).not.toHaveBeenCalled();
     press("Escape");
-    expect(ran).toHaveBeenCalledWith("agents.toggleFollow", undefined);
+    await settle();
+    expect(ran).toHaveBeenCalledWith("factory.board.open", undefined);
+    expect(useFollow.getState().target).toEqual(LATE);
   });
 });
 

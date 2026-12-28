@@ -33,7 +33,7 @@ import { activateFollowController } from "./controller";
 import { AWAY, FOLLOWING } from "./followState";
 import { holdPlace, resetFollow, useFollow, type HeldPlace } from "./followStore";
 import type { ToolEntry } from "./model";
-import { turnStep } from "./pacer";
+import { startFollowing, turnStep } from "./pacer";
 import { stepText } from "./snapshots";
 import { stepsOf } from "./steps";
 
@@ -188,6 +188,7 @@ it("doesn't count a look at another tab as going away", () => {
 });
 
 it("opens nothing over the file someone went to from a Live view", async () => {
+  useFollow.setState({ on: true });
   mocks.files.set("/own/a.ts", "x");
   const own: HeldPlace = holdPlace("mine");
   works("mine", [user, edit("e1", "/own/a.ts")]);
@@ -197,6 +198,19 @@ it("opens nothing over the file someone went to from a Live view", async () => {
   works("mine", [user, edit("e1", "/own/a.ts"), edit("e2", "/own/b.ts")]);
   await settle();
   expect(useFollow.getState()).toMatchObject({ task: "mine", follow: AWAY, opened: "notes.ts" });
+  nothingMoved();
+});
+
+it("turns the steps of a Live view with Follow off, and leaves none under the work after it", async () => {
+  mocks.files.set("/own/a.ts", "x");
+  const own = holdPlace("mine");
+  works("mine", [user, edit("e1", "/own/a.ts")]);
+  expect(useFollow.getState()).toMatchObject({ on: false, open: true, at: "e1", follow: FOLLOWING });
+  own.leave();
+  await settle();
+  works("mine", [user, edit("e1", "/own/a.ts"), edit("e2", "/own/b.ts")]);
+  await settle();
+  expect(useFollow.getState()).toMatchObject({ on: false, open: false, follow: AWAY });
   nothingMoved();
 });
 
@@ -211,6 +225,7 @@ it("finds the step someone held again when they come back", async () => {
 });
 
 it("shows a session of this checkout in the editors while its Live view is not on screen", async () => {
+  startFollowing();
   mocks.files.set("/own/a.ts", "x");
   works("mine", [user, edit("e1", "/own/a.ts")]);
   await settle();

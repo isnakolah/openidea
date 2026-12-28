@@ -129,6 +129,8 @@ export function stepsOf(entries: readonly AgentEntry[]): Step[] {
   let turn = 0;
   let said = "";
   let caption: { title: string; why: string } | null = null;
+  // Without words of the agent a step is called after its latest call.
+  let named = false;
   for (const e of entries) {
     if (e.type === "user") {
       if (!e.steered) turn++;
@@ -155,10 +157,12 @@ export function stepsOf(entries: readonly AgentEntry[]): Step[] {
     const same = place === "code" ? last?.path === path : JOINED.has(place);
     if (last && !own && last.turn === turn && last.place === place && same) {
       last.calls.push(e);
+      if (!named) last.title = e.title;
       last.running ||= toolRunning(e);
       continue;
     }
     if (own) caption = own;
+    named = !!own;
     out.push({
       id: e.id,
       turn,

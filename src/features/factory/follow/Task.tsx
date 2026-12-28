@@ -254,10 +254,12 @@ export function Task({ factory, card, row, fixed, saying, onSay, writeButton, on
             )}
             <More card={card} member={present} fixed={fixed} who={who} />
           </div>
-          <p className={styles.sayLine}>
-            {say}
-            {next && <span> {t("factory.follow.next", { next: next.replace(/[.。]$/, "") })}</span>}
-          </p>
+          {(say || next) && (
+            <p className={styles.sayLine}>
+              {say}
+              {next && <span> {t("factory.follow.next", { next: next.replace(/[.。]$/, "") })}</span>}
+            </p>
+          )}
         </div>
       </header>
       {isNewest && (

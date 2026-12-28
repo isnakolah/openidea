@@ -3,9 +3,7 @@
  * no focus, no caret and no scroll of somebody who reads.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
-import { shortcutLabel } from "@/platform/keymap";
 import { isPopupOpen } from "@/ui";
 import type { EditorInput } from "@/workbench/contributions";
 import { isFixed } from "../board/model";
@@ -14,6 +12,7 @@ import { landOn, useKeyboardFromTab } from "../shared/pageFocus";
 import { useFactory } from "../store";
 import { Everyone } from "./Everyone";
 import styles from "./follow.module.css";
+import { backToWork } from "./go";
 import type { FollowData, Target } from "./kind";
 import { standingOf } from "./model";
 import { Nobody } from "./Nobody";
@@ -29,7 +28,7 @@ const WRITES = "input, textarea, select, [contenteditable]:not([contenteditable=
 /** Below this width the steps are behind their button; the style has the same number. */
 const NARROW = 860;
 
-const goBack = () => void executeAction("agents.toggleFollow");
+const goBack = () => void backToWork();
 
 /** The arrow keys go through the rows of Everyone. */
 function moveInRows(page: HTMLElement, by: 1 | -1): void {
@@ -155,16 +154,7 @@ export function FollowTab({ input }: { input: EditorInput }) {
         if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) isInside.current = false;
       }}
     >
-      {!(isNobody && isAll) && (
-        <Who
-          rows={rows}
-          factory={factory}
-          target={target}
-          onPick={pick}
-          onLeave={goBack}
-          leaveKey={shortcutLabel("agents.toggleFollow")}
-        />
-      )}
+      {!(isNobody && isAll) && <Who rows={rows} factory={factory} target={target} onPick={pick} onLeave={goBack} />}
       {isNobody ? (
         <Nobody factory={factory} fixed={fixed} onPick={pick} />
       ) : isAll ? (

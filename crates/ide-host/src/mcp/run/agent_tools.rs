@@ -23,11 +23,11 @@ const BUSY_TAIL_LINES: usize = 20;
 
 pub(crate) const NAME: &str =
     "Tab name. OpenIDEA shows the tab as `_agent_<name>`; passing the prefixed name works too.";
-pub(crate) const SEQUENCE: &str = "\n\nUsing the same name for every command of one task reuses its tab: a name whose command \
-has finished starts the next command in the same tab. A name whose command is still running is refused (with that \
+pub(crate) const SEQUENCE: &str = "\n\nUse the same name for every command of one task: once its command has finished, the next \
+one starts in the same tab. A name whose command is still running is refused (with that \
 command and its last output); stop it with `stop_run` first or use another name. Nothing is stopped implicitly.";
-pub(crate) const INTERVENTIONS: &str = "\n\nThe user sees every tab and can type into it, rerun or stop its command, or close \
-it. Results then carry `interventions` (for example `User input: …` or `The user reran this command at …`) and \
+pub(crate) const INTERVENTIONS: &str = "\n\nThe user can type into a tab, rerun or stop its command, or close it. \
+Results then carry `interventions` (for example `User input: …`) and \
 `advice`: unless the user asked otherwise, stop what you are doing, tell the user you received the intervention and \
 wait for their confirmation before you continue.";
 pub(crate) const OUTPUT: &str = "\n\nThe command runs on pipes, not a terminal, so programs print plain lines (no progress \
@@ -246,7 +246,7 @@ confirmation). Waits up to `timeout` milliseconds (default {RUN_TIMEOUT_MS}) for
 output matches `pattern`; a command still running then keeps running, and `wait_for_run`, `read_run_output`, \
 `get_run_status`, `send_run_input` and `stop_run` follow it up by name. A server, watcher or app never finishes: to \
 start one, pass `pattern` for the line it prints once ready (e.g. `Listening on|Started .* in|ready in`) rather than \
-a long `timeout`, so the call returns as soon as it is up. Returns the tab's status (`state`: starting, running, stopping, succeeded, failed, \
+a long `timeout`. Returns the tab's status (`state`: starting, running, stopping, succeeded, failed, \
 crashed, stoppedByAgent, stoppedByUser or startFailed; `exitCode`; `crash` with the signal or exception of a crashed \
 process) and its output so far.{OUTPUT}{SEQUENCE}{INTERVENTIONS}"
         ),
@@ -499,7 +499,7 @@ pub fn send_run_input() -> Tool {
         "Writes to the input of the running command of an agent tab, which runs on pipes: `text` as it is, then \
 `keys` in order: Enter (a line break), Tab, Ctrl+C (stops the command, as `stop_run` does) and Ctrl+D (ends its \
 input). Terminal keys (arrows, Escape, Backspace, Ctrl+Z…) are refused. To answer a prompt, pass the answer as \
-`text` and `keys: [\"Enter\"]`. The user sees the command's output in the tab. Returns the tab's status.",
+`text` and `keys: [\"Enter\"]`. Returns the tab's status.",
         |call| async move {
             let run = find(&call)?;
             let text = call.opt_str("text")?.unwrap_or_default();

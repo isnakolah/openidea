@@ -47,6 +47,14 @@
 .shrink[data-status-item="workbench.news"] {
   margin-inline-start: calc(-1 * var(--space-1-5));
 }
+.shrink[data-status-item="agents.follow"] ~ .shrink[data-status-item="workbench.news"] {
+  margin-inline-start: 0;
+}
+/* The bar reckons with this width (StatusBar.tsx): the icon, the arrow and the item's own padding. */
+.shrink[data-status-item="agents.follow"] {
+  flex: none;
+  min-width: 40px;
+}
 .shrink[data-status-item="workbench.news"]:not(.away) ~ .shrink {
   flex-shrink: 1000;
 }

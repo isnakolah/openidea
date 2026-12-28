@@ -63,7 +63,9 @@ export function LeadMarks({ task }: { task: AgentTask }) {
       : pause?.held?.yours && yours
         ? tx`Claude waits for ${yours.label}. Give It Back`
         : away
-          ? tx`Go to Claude, ${ahead} steps ahead`
+          ? ahead > 0
+            ? tx`Go to Claude, ${ahead} steps ahead`
+            : tx("Go to Claude")
           : leads === "agent"
             ? tx("Claude leads and you are with it")
             : tx("Claude has finished");
@@ -82,7 +84,7 @@ export function LeadMarks({ task }: { task: AgentTask }) {
         type="button"
         className={styles.agent}
         aria-label={agentLabel}
-        {...tooltipAttrs(agentLabel, shortcutLabel(leads === "you" ? "agents.togglePause" : "agents.toggleFollow"))}
+        {...tooltipAttrs(agentLabel, leads === "you" ? shortcutLabel("agents.togglePause") : undefined)}
         onClick={onAgent}
       >
         <span className={styles.disc}>

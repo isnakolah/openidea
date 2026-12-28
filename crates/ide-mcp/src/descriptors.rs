@@ -98,7 +98,8 @@ pub struct ToolDescriptor {
     pub title: &'static str,
     pub surface: Surface,
     /// Always in the client's prompt (`_meta["anthropic/alwaysLoad"]`), not deferred behind its
-    /// tool search: the tools an agent working through the IDE edits, runs and commits with.
+    /// tool search: the tools an agent working through the IDE edits, runs and commits with. See
+    /// [`up_front`] for the game's.
     pub core: bool,
 }
 
@@ -198,13 +199,13 @@ pub const DESCRIPTORS: &[ToolDescriptor] = &[
     // HTTP Client.
     d("http_list_requests", K::Read, Some("path"), None, "HTTP requests in {path}", S::Http),
     d("http_run_request", K::Fetch, Some("path"), None, "Send request {index} of {path}", S::Http),
-    core(d("list_endpoints", K::Read, None, None, "Endpoints {query}", S::Http)),
-    core(d("get_request_details", K::Read, None, None, "Request details", S::Http)),
-    core(d("send_request", K::Fetch, None, None, "{method} {path}", S::Http)),
-    core(d("run_flow", K::Execute, Some("path"), None, "Run flow {path}", S::Http)),
-    core(d("plan_flows", K::Other, None, None, "Plan flows", S::Http)),
-    core(d("propose_flow", K::Other, None, None, "Propose flow {title}", S::Http)),
-    core(d("save_flow_as_test", K::Edit, Some("path"), None, "Save {path} as a test", S::Http)),
+    d("list_endpoints", K::Read, None, None, "Endpoints {query}", S::Http),
+    d("get_request_details", K::Read, None, None, "Request details", S::Http),
+    d("send_request", K::Fetch, None, None, "{method} {path}", S::Http),
+    d("run_flow", K::Execute, Some("path"), None, "Run flow {path}", S::Http),
+    d("plan_flows", K::Other, None, None, "Plan flows", S::Http),
+    d("propose_flow", K::Other, None, None, "Propose flow {title}", S::Http),
+    d("save_flow_as_test", K::Edit, Some("path"), None, "Save {path} as a test", S::Http),
     // Database.
     d("list_database_connections", K::Read, None, None, "Database connections", S::Database),
     d("list_database_schemas", K::Read, None, None, "Database schemas", S::Database),
@@ -226,40 +227,40 @@ pub const DESCRIPTORS: &[ToolDescriptor] = &[
     d("xdebug_evaluate_expression", K::Read, None, None, "Evaluate {expression}", S::Debug),
     d("xdebug_set_variable", K::Other, None, None, "Set variable", S::Debug),
     // The built-in browser.
-    core(d("browser_navigate", K::Fetch, None, None, "Opened {url}", S::Browser)),
-    core(d("browser_read", K::Read, None, None, "Read page", S::Browser)),
-    core(d("browser_find", K::Search, None, None, "Find \"{query}\" on the page", S::Browser)),
-    core(d("browser_click", K::Other, None, None, "Clicked {element}", S::Browser)),
-    core(d("browser_type", K::Other, None, None, "Typed into {element}", S::Browser)),
-    core(d("browser_screenshot", K::Read, None, None, "Screenshot", S::Browser)),
-    core(d("browser_console", K::Read, None, None, "Browser console", S::Browser)),
-    core(d("browser_network", K::Read, None, None, "Browser requests", S::Browser)),
-    core(d("browser_tabs", K::Read, None, None, "Browser tabs", S::Browser)),
-    core(d("browser_tab_new", K::Fetch, None, None, "Opened a new tab", S::Browser)),
-    core(d("browser_tab_select", K::Other, None, None, "Switched to tab {tab}", S::Browser)),
-    core(d("browser_tab_close", K::Other, None, None, "Closed a tab", S::Browser)),
-    core(d("browser_tab_request", K::Other, None, None, "Asked to use your tab", S::Browser)),
+    d("browser_navigate", K::Fetch, None, None, "Opened {url}", S::Browser),
+    d("browser_read", K::Read, None, None, "Read page", S::Browser),
+    d("browser_find", K::Search, None, None, "Find \"{query}\" on the page", S::Browser),
+    d("browser_click", K::Other, None, None, "Clicked {element}", S::Browser),
+    d("browser_type", K::Other, None, None, "Typed into {element}", S::Browser),
+    d("browser_screenshot", K::Read, None, None, "Screenshot", S::Browser),
+    d("browser_console", K::Read, None, None, "Browser console", S::Browser),
+    d("browser_network", K::Read, None, None, "Browser requests", S::Browser),
+    d("browser_tabs", K::Read, None, None, "Browser tabs", S::Browser),
+    d("browser_tab_new", K::Fetch, None, None, "Opened a new tab", S::Browser),
+    d("browser_tab_select", K::Other, None, None, "Switched to tab {tab}", S::Browser),
+    d("browser_tab_close", K::Other, None, None, "Closed a tab", S::Browser),
+    d("browser_tab_request", K::Other, None, None, "Asked to use your tab", S::Browser),
     // The live game view.
-    core(d("game_run", K::Execute, None, None, "Ran the game", S::Game)),
-    core(d("game_stop", K::Execute, None, None, "Stopped the game", S::Game)),
-    core(d("game_press", K::Other, None, None, "Played the game", S::Game)),
-    core(d("game_screenshot", K::Read, None, None, "Game screenshot", S::Game)),
-    core(d("game_output", K::Read, None, None, "Game output", S::Game)),
-    core(d("game_tree", K::Read, None, None, "Game scene tree", S::Game)),
-    core(d("game_node", K::Read, None, None, "Game node", S::Game)),
-    core(d("game_physics", K::Read, None, None, "Game physics", S::Game)),
-    core(d("game_performance", K::Read, None, None, "Game performance", S::Game)),
-    core(d("game_set", K::Other, None, None, "Changed the game", S::Game)),
-    core(d("game_call", K::Other, None, None, "Called a game method", S::Game)),
-    core(d("game_signals", K::Other, None, None, "Watched game signals", S::Game)),
-    core(d("game_input", K::Other, None, None, "Played the game", S::Game)),
-    core(d("game_time", K::Other, None, None, "Changed game time", S::Game)),
-    core(d("game_wait", K::Other, None, None, "Waited for the game", S::Game)),
-    core(d("game_scene", K::Other, None, None, "Opened a game scene", S::Game)),
-    core(d("game_record", K::Other, None, None, "Recorded the game", S::Game)),
-    core(d("game_eval", K::Execute, None, None, "Ran code in the game", S::Game)),
-    core(d("game_test", K::Execute, None, None, "Ran play tests", S::Game)),
-    core(d("game_export", K::Execute, None, None, "Exported a debug build", S::Game)),
+    d("game_run", K::Execute, None, None, "Ran the game", S::Game),
+    d("game_stop", K::Execute, None, None, "Stopped the game", S::Game),
+    d("game_press", K::Other, None, None, "Played the game", S::Game),
+    d("game_screenshot", K::Read, None, None, "Game screenshot", S::Game),
+    d("game_output", K::Read, None, None, "Game output", S::Game),
+    d("game_tree", K::Read, None, None, "Game scene tree", S::Game),
+    d("game_node", K::Read, None, None, "Game node", S::Game),
+    d("game_physics", K::Read, None, None, "Game physics", S::Game),
+    d("game_performance", K::Read, None, None, "Game performance", S::Game),
+    d("game_set", K::Other, None, None, "Changed the game", S::Game),
+    d("game_call", K::Other, None, None, "Called a game method", S::Game),
+    d("game_signals", K::Other, None, None, "Watched game signals", S::Game),
+    d("game_input", K::Other, None, None, "Played the game", S::Game),
+    d("game_time", K::Other, None, None, "Changed game time", S::Game),
+    d("game_wait", K::Other, None, None, "Waited for the game", S::Game),
+    d("game_scene", K::Other, None, None, "Opened a game scene", S::Game),
+    d("game_record", K::Other, None, None, "Recorded the game", S::Game),
+    d("game_eval", K::Execute, None, None, "Ran code in the game", S::Game),
+    d("game_test", K::Execute, None, None, "Ran play tests", S::Game),
+    d("game_export", K::Execute, None, None, "Exported a debug build", S::Game),
     // Dev containers.
     d("devcontainer_status", K::Read, None, None, "Dev container status", S::None),
     d("devcontainer_logs", K::Read, None, None, "Dev container logs", S::None),
@@ -282,6 +283,19 @@ pub fn descriptor(name: &str) -> Option<&'static ToolDescriptor> {
     DESCRIPTORS.iter().find(|t| t.name == name)
 }
 
+/// Whether tool `name` is in the client's prompt from the start. The game's tools are only in a
+/// project that is a game.
+pub fn up_front(name: &str, game: bool) -> bool {
+    descriptor(name).is_some_and(|t| t.core || (game && t.surface == S::Game))
+}
+
+/// The places whose tools wait behind a client's tool search: a tool of the place, and the line
+/// of the server's instructions that says it is there and what to search for.
+pub const PLACES: [(&str, &str); 2] = [
+    ("browser_navigate", " Browser, to test web pages: search for `browser` (browser_navigate, browser_read)."),
+    ("send_request", " API requests and flows: search for `request` or `flow` (send_request, run_flow)."),
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -297,6 +311,15 @@ mod tests {
             assert!(descriptor(name).is_some_and(|t| t.core), "{name}");
         }
         assert!(descriptor("search_regex").is_some_and(|t| !t.core));
+        for name in ["browser_navigate", "browser_tab_request", "send_request", "propose_flow", "game_run"] {
+            assert!(!up_front(name, false), "{name} waits for a search");
+        }
+        assert!(up_front("game_run", true) && up_front("game_export", true));
+        assert!(!up_front("browser_navigate", true) && !up_front("a_plugin_tool", true));
+        for (tool, line) in PLACES {
+            assert!(!up_front(tool, false) && line.contains(tool), "{tool}");
+            assert!(line.trim().chars().count() <= 90, "{line}");
+        }
         assert_eq!(descriptor("replace_in_file").map(|t| (t.kind, t.path_arg)), Some((K::Edit, Some("file_path"))));
         assert_eq!(descriptor("run_command").map(|t| t.kind.as_str()), Some("execute"));
         assert!(descriptor("comment_reply").is_some_and(|t| t.core && t.kind == K::Other && t.path_arg.is_none()));

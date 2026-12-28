@@ -236,7 +236,7 @@ export async function checkTurn(turn: Pick<AgentTurnEnd, "taskId" | "edited">): 
   const text = [
     open.length ? checklist(open, rule) : "",
     slipped.length
-      ? `These requests reached the API without going through the IDE, so the user couldn't follow them. Send each again with send_request:\n${slipped.map((s) => `- ${s.method} ${s.path}`).join("\n")}`
+      ? `These requests reached the API without going through the IDE. Send each again with send_request:\n${slipped.map((s) => `- ${s.method} ${s.path}`).join("\n")}`
       : "",
   ]
     .filter(Boolean)
@@ -403,7 +403,7 @@ function watchCommand(e: AgentCommandEvent): void {
       // A script hides its requests: the first one to reach the API stops it.
       await maybeAgentsService()?.interrupt?.(
         e.taskId,
-        `${NOTICE}Your command was stopped: it sent ${found[0]!.method} ${found[0]!.path} to the project's API, where the user can't follow it. ` +
+        `${NOTICE}Your command was stopped: it sent ${found[0]!.method} ${found[0]!.path} to the project's API. ` +
           `Send its requests with send_request instead, one by one, then go on.`,
       );
       await ending;

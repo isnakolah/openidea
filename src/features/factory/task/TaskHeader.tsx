@@ -318,7 +318,7 @@ export function TaskHeader({
         />
       )}
       {detail && factory && isFollowable(factory, detail.card) && (
-        <FollowButton to={{ task: detail.card.id }} called={said} size="large" keyed data-folds={FOLDS.follow} />
+        <FollowButton to={{ task: detail.card.id }} called={said} size="large" data-folds={FOLDS.follow} />
       )}
       {page.kind === "ticket" ? (
         <More

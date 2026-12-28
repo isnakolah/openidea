@@ -72,7 +72,7 @@ const second = [
   edit("e2", STORE, STORE_TEXT, STORE_NEW, 2),
 ];
 
-/** The workbench with a chat that follows, and two others beside it in the list. */
+/** The workbench with a chat at work, and two others beside it in the list. Follow is off, as in every new window. */
 async function start(page: Page, theme: "light" | "dark") {
   await page.evaluate(
     async ({ theme, tasks, files, user }) => {
@@ -116,6 +116,9 @@ async function start(page: Page, theme: "light" | "dark") {
   await expect(page.getByRole("textbox", { name: "Message", exact: true })).toBeVisible();
 }
 
+const followSwitch = (page: Page) =>
+  page.locator("footer [data-status-item='agents.follow']").getByRole("button", { name: "Follow", exact: true });
+
 /** The agent did `entries` so far, and the files read `files` now. */
 const works = (page: Page, entries: AgentEntry[], files: [string, string][]) =>
   page.evaluate(
@@ -138,6 +141,7 @@ for (const theme of ["light", "dark"] as const) {
     const shot = (name: string) =>
       page.screenshot({ path: testInfo.outputPath(`${name}-${theme}.png`), animations: "disabled" });
     await start(page, theme);
+    await followSwitch(page).click();
     const line = page.getByTestId("step-line");
     await works(page, first, [[HANDLER, START.replace(OLD, NEW)]]);
     await expect(line).toContainText("Refuses a title that is already taken");
@@ -173,6 +177,7 @@ for (const theme of ["light", "dark"] as const) {
     const shot = (name: string) =>
       page.screenshot({ path: testInfo.outputPath(`${name}-${theme}.png`), animations: "disabled" });
     await start(page, theme);
+    await followSwitch(page).click();
     await works(page, first, [[HANDLER, START.replace(OLD, NEW)]]);
     const line = page.getByTestId("step-line");
     await expect(line).toBeVisible();
@@ -203,3 +208,27 @@ for (const theme of ["light", "dark"] as const) {
     await shot("5-sessions");
   });
 }
+
+test("nothing opens by itself until Follow is switched on, and again once it is off", async ({ workbench: page }) => {
+  await start(page, "dark");
+  const line = page.getByTestId("step-line");
+  const steps = page.getByRole("tab", { name: /todo-(handler|store)/ });
+  await expect(followSwitch(page)).toHaveAttribute("aria-pressed", "false");
+  await works(page, first, [[HANDLER, START.replace(OLD, NEW)]]);
+  // Long enough for a step to have opened its file.
+  await page.waitForTimeout(500);
+  await expect(line).toHaveCount(0);
+  await expect(steps).toHaveCount(0);
+
+  await followSwitch(page).click();
+  await expect(followSwitch(page)).toHaveAttribute("aria-pressed", "true");
+  await expect(line).toContainText("Refuses a title that is already taken");
+  await expect(page.getByRole("tab", { name: /todo-handler/ })).toHaveAttribute("aria-selected", "true");
+
+  await line.getByRole("button", { name: "Stop Following" }).click();
+  await expect(followSwitch(page)).toHaveAttribute("aria-pressed", "false");
+  await expect(line).toHaveCount(0);
+  await works(page, second, [[STORE, STORE_NEW]]);
+  await page.waitForTimeout(500);
+  await expect(page.getByRole("tab", { name: /todo-store/ })).toHaveCount(0);
+});

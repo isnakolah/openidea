@@ -136,6 +136,8 @@ Notes on what they do:
 
 **Settings › Agents › MCP › IDE Server › Exposed IDE Tools** lists every tool by area as the page opens. Clear a tool's checkbox (or an area's, for all of its tools) and apply to stop offering it: clients no longer see it in `tools/list`, and a call to it is refused. The choice is kept in `disabledTools` under `[mcpServer]` in the global `settings.toml`.
 
+Clients with a tool search, such as Claude Code, load only part of the tools at the start: those for editing, running, building, testing, the terminal and Git, and the game tools when the project is a Godot game. The others, such as the browser, API testing and database tools, cost only their name until the agent searches for them. The server's instructions say that the browser and the API testing tools are there. Clients without a tool search list every tool as before.
+
 ## Commands in the Run tool window
 
 `run_command` runs a shell command line in a tab of the Run tool window, with the shell of **Settings › Tools › Terminal**. The agent names the tab and OpenIDEA shows it as `_agent_<name>`, so you see the output as it comes and can type into the command, rerun it or stop it like any run.

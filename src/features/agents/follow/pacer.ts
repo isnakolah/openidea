@@ -4,7 +4,7 @@
  */
 import { showStep } from "./showStep";
 import { isFollowing, FOLLOWING } from "./followState";
-import { atLatest, readingLeft, useFollow } from "./followStore";
+import { atLatest, goesAlong, readingLeft, useFollow } from "./followStore";
 import { readTime, stepOfCall, type Step } from "./steps";
 
 /** The user has the lead: the steps stand still, but for the one they asked for. */
@@ -26,7 +26,7 @@ export const stepsAhead = (s = useFollow.getState()): number => s.steps.length -
 
 /** Whether a new step would show at once: the user is with the agent and has read what is there. */
 export function readyForNext(s = useFollow.getState()): boolean {
-  if (!isFollowing(s.follow) || s.held || !visible() || !atLatest(s)) return false;
+  if (!goesAlong(s) || !isFollowing(s.follow) || s.held || !visible() || !atLatest(s)) return false;
   if (leading()) return asked;
   if (s.pace !== "read") return s.pace === "live";
   return !s.reading || s.reading.id !== s.at || readingLeft(s.reading) === 0;
@@ -41,7 +41,7 @@ export function goToStep(id: string, hold = false) {
   useFollow.setState({
     at: id,
     furthest: i > indexOf(s.steps, s.furthest) ? id : s.furthest,
-    held: hold && s.pace !== "manual",
+    held: (hold || !goesAlong(s)) && s.pace !== "manual",
     follow: FOLLOWING,
     open: true,
     opened: null,
@@ -76,6 +76,14 @@ export function goBack() {
   else useFollow.setState({ follow: FOLLOWING, opened: null });
 }
 
+/** The switch, on: to what the agent does now, and on with it. */
+export function startFollowing() {
+  useFollow.setState({ on: true });
+  const { steps } = useFollow.getState();
+  if (steps.length) skipToNow();
+  else useFollow.setState({ follow: FOLLOWING, held: false, opened: null });
+}
+
 /** Shows the step that made call `id`, if it is one. */
 export function goToCall(id: string): boolean {
   const step = stepOfCall(useFollow.getState().steps, id);
@@ -93,7 +101,7 @@ export function tick(now = Date.now()) {
   const i = indexOf(s.steps, s.at);
   const step = s.steps[i];
   const next = s.steps[i + 1];
-  const going = isFollowing(s.follow) && !s.held && visible();
+  const going = goesAlong(s) && isFollowing(s.follow) && !s.held && visible();
   if (going && next && leading() && asked) return goToStep(next.id);
   const runs = going && !leading();
   if (runs && next && s.pace === "live") return goToStep(s.steps.at(-1)!.id);

@@ -3004,9 +3004,12 @@ async fn launch_arguments_follow_the_tool_profile() {
     assert_eq!(flag(&args, "--append-system-prompt"), Some(with_questions(Some(WORKBENCH_PROMPT)).as_str()));
     assert!(WORKBENCH_PROMPT.contains("prepare_commit") && WORKBENCH_PROMPT.contains("replace_in_file"));
     assert!(WORKBENCH_PROMPT.contains("Only Explore subagents run"));
-    // Voice: one-line steps, a short end-of-turn list, more only on request; the question
-    // shape doesn't lengthen other replies.
-    assert!(WORKBENCH_PROMPT.contains("A step is one line") && WORKBENCH_PROMPT.contains("at most about five"));
+    // Voice: a short end-of-turn list, more only on request; the question shape doesn't lengthen
+    // other replies. The IDE titles the steps from the calls, so nothing asks for captions.
+    assert!(WORKBENCH_PROMPT.contains("took the lead") && WORKBENCH_PROMPT.contains("at most about five"));
+    for asks in ["caption", "before each edit", "step by step"] {
+        assert!(!WORKBENCH_PROMPT.contains(asks) && !IDE_PROMPT.contains(asks), "{asks}");
+    }
     assert!(WORKBENCH_PROMPT.contains("asks you to expound"));
     assert!(QUESTION_PROMPT.contains("not the length of your other replies"));
     assert_eq!(args.iter().filter(|a| *a == "--append-system-prompt").count(), 1);

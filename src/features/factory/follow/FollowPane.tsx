@@ -5,7 +5,7 @@ import { lazyComponent } from "@/ui";
 import { usePaneShown, type EditorInput } from "@/workbench/contributions";
 import { resetLook } from "./looked";
 import { isBehind } from "./model";
-import { catchUp, leaveFollow, useFollow } from "./store";
+import { catchUp, enterFollow, leaveFollow, useFollow } from "./store";
 
 const FollowTab = lazyComponent<{ input: EditorInput }>(() => import("./FollowTab").then((m) => m.FollowTab));
 
@@ -15,6 +15,7 @@ export const useFollowPane = create<{ shown: number }>(() => ({ shown: 0 }));
 function entered(): void {
   useFollowPane.setState((s) => ({ shown: s.shown + 1 }));
   resetLook();
+  enterFollow();
   const s = useFollow.getState();
   if (s.look) useFollow.setState({ look: false });
   // Nothing happened meanwhile: it goes on with what comes.

@@ -54,7 +54,6 @@ function Line({ target, factory }: { target: Target; factory: FactorySnapshot })
   const step = turned && inView ? inView : newest;
   const isOpen = look && step !== null && target.type !== "everyone";
   const file = openFileOf(newest, factory, root, maybeEditorService()?.openPaths?.() ?? []);
-  const keys = shortcutLabel("agents.toggleFollow");
   const tip = file
     ? tx`Open Follow. It also changes ${file}, which you have open. Your file stays as it is.`
     : tx("Open Follow");
@@ -66,7 +65,7 @@ function Line({ target, factory }: { target: Target; factory: FactorySnapshot })
         <span className={clsx(styles.mark, styles[line.is], line.is === "live" && !lost && breathing)}>
           <Icon name="follow" />
         </span>
-        <button type="button" className={styles.open} onClick={open} {...tooltipAttrs(tip, keys, true)}>
+        <button type="button" className={styles.open} onClick={open} {...tooltipAttrs(tip, undefined, true)}>
           {line.who && <RoleFace role={line.who.role} title={calledIn(line.who.name, factory.members)} />}
           <span className={clsx(styles.name, line.isTask && styles.ref)}>{line.name}</span>
           <span className={styles.doing} {...mo("follow:doing", undefined, { value: line.doing })}>
@@ -94,7 +93,13 @@ function Line({ target, factory }: { target: Target; factory: FactorySnapshot })
             onClick={toggleLook}
           />
         )}
-        <IconButton size="small" icon="close" title="Stop Following" action="factory.follow.stop" />
+        <IconButton
+          size="small"
+          icon="close"
+          title="Stop Following"
+          shortcut={shortcutLabel("agents.toggleFollow")}
+          action="factory.follow.stop"
+        />
       </div>
       {/* Steps come too often to be read aloud; that it waits, failed or is done is said once. */}
       <span role="status" className={styles.srOnly}>

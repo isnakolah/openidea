@@ -127,6 +127,10 @@ pub trait ToolRegistry: Send + Sync + 'static {
     /// The tools callable for `project` (one of [`Self::projects`] or a root
     /// [`Self::resolve`] gave). `Err` says why there are none (an unsupported project).
     fn tools(&self, project: &Path) -> Result<Vec<Tool>, String>;
+    /// Whether `folder` is in a game's project: only there are the game's tools up front.
+    fn is_game(&self, _folder: &Path) -> bool {
+        false
+    }
     /// Whether `project` has other trusted projects attached to its workspace.
     fn has_attached_projects(&self, _project: &Path) -> bool {
         false

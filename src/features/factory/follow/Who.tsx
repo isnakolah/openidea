@@ -62,11 +62,9 @@ interface WhoProps {
   target: Target;
   onPick: (target: Target) => void;
   onLeave: () => void;
-  /** The key that goes back. */
-  leaveKey: string | undefined;
 }
 
-export function Who({ rows, factory, target, onPick, onLeave, leaveKey }: WhoProps) {
+export function Who({ rows, factory, target, onPick, onLeave }: WhoProps) {
   const tx = useTx();
   const summary = useSummary(rows, factory.paused);
   const all = target.type === "everyone";
@@ -100,7 +98,7 @@ export function Who({ rows, factory, target, onPick, onLeave, leaveKey }: WhoPro
         icon="hide"
         title="Back to My Work, and keep following"
         aria-label="Back to My Work"
-        shortcut={leaveKey}
+        shortcut="Esc"
         onClick={onLeave}
       />
     </div>

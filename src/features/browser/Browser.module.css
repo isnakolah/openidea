@@ -545,7 +545,7 @@ button.startRow:hover {
   --tile: var(--warning);
 }
 
-/* Claude's chip in the address field: "Claude 3/6", "Paused", "Claude asks". */
+/* Claude's chip in the address field: "Claude", "Paused", "Claude asks". */
 .chip {
   flex: none;
   display: inline-flex;

@@ -21,7 +21,6 @@ import {
   isLoopback,
   loadResult,
   networkResult,
-  stepOf,
   tabsResult,
   type LoadReport,
 } from "./model";
@@ -128,13 +127,12 @@ function openClaudeTab(agent: AgentRef | null, url: string | null = null): strin
 }
 
 /** Claude has the tab: its chip shows, and the user's first click or key in the page takes over. */
-async function claim(key: string, agent: AgentRef | null, doing: string | null, step: unknown): Promise<number> {
+async function claim(key: string, agent: AgentRef | null, doing: string | null): Promise<number> {
   const view = await ensureView(key);
   const use: AgentUse = {
     taskId: agent?.taskId ?? null,
     title: agent?.title ?? "",
     doing,
-    step: stepOf(step) ?? tabOf(key).agent?.step ?? null,
   };
   updateTab(key, { agent: use });
   // Claude is at work again: the tab it was stopped in no longer says so.
@@ -324,7 +322,6 @@ async function navigate(args: Record<string, unknown>, agent: AgentRef | null, f
     taskId: agent?.taskId ?? null,
     title: agent?.title ?? "",
     doing,
-    step: stepOf(args.step),
   });
   if (config) {
     const app = await ensureApp(config, url, () => {
@@ -342,7 +339,7 @@ async function navigate(args: Record<string, unknown>, agent: AgentRef | null, f
   const opened = key === null;
   if (key === null) key = openClaudeTab(agent);
   await reveal();
-  const view = await claim(key, agent, tx`opening ${hostLabel(url)}`, args.step);
+  const view = await claim(key, agent, tx`opening ${hostLabel(url)}`);
   const state = await browserNative.navigate(view, url, true);
   doneDoing(key);
   const tab = tabOf(key);
@@ -431,7 +428,7 @@ async function act(tool: "click" | "type", args: Record<string, unknown>, agent:
       : element
         ? tx`typing into ${element}`
         : tx("typing");
-  const view = await claim(key, agent, doing, args.step);
+  const view = await claim(key, agent, doing);
   const pill = tx`Claude · ${doing}`;
   const animate = !reducedMotion();
   const before = tabOf(key).load;

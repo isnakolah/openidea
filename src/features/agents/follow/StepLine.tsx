@@ -19,7 +19,16 @@ import { canPause, stepTask, usePause } from "../pause";
 import { LeadMarks } from "../sessions/LeadMarks";
 import { useAgents } from "../store";
 import { isFollowing } from "./followState";
-import { atLatest, isInPlace, readingLeft, setFollowPace, useFollow, type FollowPace } from "./followStore";
+import {
+  atLatest,
+  goesAlong,
+  isInPlace,
+  readingLeft,
+  setFollowPace,
+  switchOff,
+  useFollow,
+  type FollowPace,
+} from "./followStore";
 import { askForStep, continueSteps, goBack, goToStep, skipToNow, stepsAhead, turnStep } from "./pacer";
 import { fileName, toolTarget } from "./model";
 import { PLACE_LABEL, placeInTurn, type Step } from "./steps";
@@ -229,7 +238,9 @@ function Caption({ line }: { line: Line }) {
   } else if (!why && step?.place === "code" && step.path) {
     const file = fileName(step.path);
     const at = toolTarget(step.calls.at(-1)!)?.line ?? null;
-    if (!working) why = tx`Changed ${file}`;
+    // The title made from the call names the file already.
+    if (title.includes(file)) why = "";
+    else if (!working) why = tx`Changed ${file}`;
     else why = at === null ? tx`Editing ${file}` : tx`Editing ${file}, line ${at + 1}`;
   }
   return (
@@ -251,7 +262,7 @@ function Controls({ line }: { line: Line }) {
   const progress = useProgress();
   const ahead = useFollow((s) => stepsAhead(s));
   const held = useFollow((s) => s.held);
-  const pace = useFollow((s) => s.pace);
+  const byHand = useFollow((s) => s.pace === "manual" || !goesAlong(s));
   const active = useFollow((s) => s.active);
   if (state === "lead")
     return (
@@ -285,7 +296,7 @@ function Controls({ line }: { line: Line }) {
       <Button size="small" className={styles.main} onClick={() => reviewChanges(task)}>
         Review Changes
       </Button>
-    ) : pace === "manual" ? (
+    ) : byHand ? (
       <Button size="small" variant="primary" className={styles.main} disabled={ahead === 0} onClick={() => turnStep(1)}>
         Next Step
       </Button>
@@ -323,6 +334,7 @@ export function StepLine({ inside = false }: { inside?: boolean }) {
   const line = useLine(inside);
   const first = useFollow((s) => !s.steps.length || s.at === null || s.steps[0]!.id === s.at);
   const latest = useFollow((s) => atLatest(s));
+  const on = useFollow((s) => s.on);
   if (!line) return null;
   return (
     <section
@@ -353,6 +365,15 @@ export function StepLine({ inside = false }: { inside?: boolean }) {
       <Caption line={line} />
       <Controls line={line} />
       <LineMenu task={line.task} inside={inside} />
+      {on && !inside && (
+        <IconButton
+          icon="close"
+          size="small"
+          title="Stop Following"
+          shortcut={shortcutLabel("agents.toggleFollow")}
+          onClick={switchOff}
+        />
+      )}
     </section>
   );
 }

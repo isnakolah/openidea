@@ -336,7 +336,7 @@ fn terminal_run() -> Tool {
         "terminal_run",
         &format!(
             "Types a shell command line into this session's own tab of OpenIDEA's Terminal tool window (named for \
-the session, started on first use; the user sees it and can type into it too) and waits up to `waitSeconds` (default \
+the session, started on first use; the user can type into it too) and waits up to `waitSeconds` (default \
 {DEFAULT_WAIT_SECS}, at most {MAX_WAIT_SECS}) for it to finish. Returns its `exitCode` and `output` (the last \
 {MAX_OUTPUT_CHARS} characters; `truncated` when cut). A command still running then keeps running: `terminal_read` \
 follows it. The shell stays between calls, so `export`, `source` and activated environments carry over. Use it for \
