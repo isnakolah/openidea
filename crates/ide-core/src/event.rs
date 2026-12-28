@@ -287,6 +287,10 @@ pub enum IdeEvent {
         #[serde(default)]
         network: bool,
     },
+    /// The built side of the project's design book is to be drawn: the first window that claims the job has it.
+    DesignCapture {
+        job: u32,
+    },
     /// Project data source settings changed; reload the Database tree.
     DbSourcesChanged,
     /// HTTP requests of the project being sent, by the user or an agent: see [`crate::http_run`].

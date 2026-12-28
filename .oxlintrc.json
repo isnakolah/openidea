@@ -15,6 +15,7 @@
     "src/bindings.ts",
     "src/editor/core/cm/angular/parser*.ts",
     "src/editor/core/cm/astro/parser*.ts",
+    "design/*/canvas-source",
     "fixtures",
     "vendor",
     "plugins",

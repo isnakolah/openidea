@@ -62,6 +62,8 @@ pub struct Change<'a> {
     pub contents: BTreeMap<String, String>,
     /// The ticket a linking answer names, as the host read it in the tracker.
     pub ticket: Option<Ticket>,
+    /// The host stored the drawings this change names, or compared the frames in it ([`crate::Factory::draw`]).
+    pub drawn: bool,
     /// Effects that have not ended yet.
     pub open: Vec<Effect>,
     /// Open effects that lost their point and need not run.
@@ -88,6 +90,7 @@ impl<'a> Change<'a> {
             facts: None,
             contents: BTreeMap::new(),
             ticket: None,
+            drawn: false,
             open: Vec::new(),
             dropped: BTreeSet::new(),
             recommitted: None,

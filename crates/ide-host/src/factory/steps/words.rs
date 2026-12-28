@@ -652,11 +652,42 @@ pub(super) fn of_board(name: &str, args: &Value, ground: &Ground<'_>) -> Option<
             draft.body.output = ["why", "reason"].iter().find_map(|key| text(key)).map(clean);
             draft
         }
-        "design_save" | "design_offer" | "design_compare" => {
-            new(WorkStepKind::Other, StepVerb::Use, Some(clean("Designs")))
+        "design_read" => new(WorkStepKind::Read, StepVerb::Read, Some(clean(DESIGN))),
+        "design_draw" => {
+            let new_one = text("new").or_else(|| text("as"));
+            let title = new_one.or_else(|| text("title")).map(str::to_owned);
+            let title = title.or_else(|| text("at").or_else(|| text("copy")).map(frame_word));
+            let verb = if new_one.is_some() || text("copy").is_some() { StepVerb::Write } else { StepVerb::Edit };
+            new(WorkStepKind::Other, verb, Some(clean(title.as_deref().unwrap_or(DESIGN))))
         }
+        "design_page" => new(WorkStepKind::Other, StepVerb::Edit, Some(clean(DESIGN))),
+        "design_compare" => new(WorkStepKind::Review, StepVerb::Review, Some(clean(DESIGN))),
+        // A Tester only looks, unless it gives a picture.
+        "design_capture" => {
+            let is_picture = text("picture").is_some();
+            let looks = args.get("check").and_then(Value::as_bool) == Some(true) || ground.role == Role::Tester;
+            if looks && !is_picture {
+                return Some(new(WorkStepKind::Review, StepVerb::Review, Some(clean(DESIGN))));
+            }
+            let added = args.get("add").and_then(|add| add.get("title")).and_then(Value::as_str);
+            let title = added.or_else(|| text("title")).map(str::to_owned);
+            let title = title.or_else(|| match args.get("screens")?.as_array()?.as_slice() {
+                [one] => one.as_str().map(frame_word),
+                _ => None,
+            });
+            new(WorkStepKind::Other, StepVerb::Write, Some(clean(title.as_deref().unwrap_or(DESIGN))))
+        }
+        "design_offer" => new(WorkStepKind::Other, StepVerb::Use, Some(clean("Designs"))),
         _ => return None,
     })
+}
+
+/// What is drawn on or looked at when no frame has a name.
+const DESIGN: &str = "the design";
+
+/// The frame of `page/frame/state`, as a person would call it.
+fn frame_word(spot: &str) -> String {
+    readable(spot.split('/').nth(1).unwrap_or(spot))
 }
 
 fn note(of: &Value, path: &str, ground: &Ground<'_>) -> Option<StepNote> {

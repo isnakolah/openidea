@@ -159,9 +159,60 @@ pub fn python_lib_dir(tools_root: &Path, name: &str) -> PathBuf {
 }
 
 /// Every directory a managed tool's executables can live in (existing or not,
-/// so a `PATH` computed at startup also covers tools installed later).
+/// so a `PATH` computed at startup also covers tools installed later), then the one
+/// of the IDE's own command.
 pub fn tools_bin_dirs(app_data: &Path) -> Vec<PathBuf> {
-    bin_dirs_in(&tools_dir(app_data), Platform::current())
+    let mut dirs = bin_dirs_in(&tools_dir(app_data), Platform::current());
+    dirs.push(command_dir(app_data));
+    dirs
+}
+
+/// Where [`write_command`] puts `openidea`.
+fn command_dir(app_data: &Path) -> PathBuf {
+    app_data.join("bin")
+}
+
+/// Writes the script that makes `openidea` a command of every terminal and agent the IDE
+/// starts, whether or not the user installed it for their own. It runs `exe` with `args`
+/// before what it is given. Left alone when it says so already.
+pub fn write_command(app_data: &Path, exe: &Path, args: &[&str]) -> IdeResult<PathBuf> {
+    write_command_as(app_data, exe, args, cfg!(windows))
+}
+
+fn write_command_as(app_data: &Path, exe: &Path, args: &[&str], windows: bool) -> IdeResult<PathBuf> {
+    let program = exe.to_str().filter(|exe| !exe.contains(['\r', '\n']) && !(windows && exe.contains('"')));
+    let program = program.ok_or_else(|| IdeError::invalid("The path of OpenIDEA can't be written in a script"))?;
+    let args: String = args.iter().map(|arg| format!(" {arg}")).collect();
+    let (name, text) = if windows {
+        let chcp = "\"%SystemRoot%\\System32\\chcp.com\"";
+        let program = program.replace('%', "%%");
+        let lines = [
+            "@echo off".to_owned(),
+            "setlocal DisableDelayedExpansion".to_owned(),
+            format!("for /f \"tokens=2 delims=:\" %%c in ('{chcp}') do set \"_openidea_codepage=%%c\""),
+            format!("{chcp} 65001 >nul"),
+            format!("\"{program}\"{args} %*"),
+            "set \"_openidea_exit=%errorlevel%\"".to_owned(),
+            format!("{chcp} %_openidea_codepage% >nul"),
+            "exit /b %_openidea_exit%".to_owned(),
+        ];
+        ("openidea.cmd", lines.map(|line| line + "\r\n").concat())
+    } else {
+        ("openidea", format!("#!/bin/sh\nexec '{}'{args} \"$@\"\n", program.replace('\'', "'\\''")))
+    };
+    let dir = command_dir(app_data);
+    let path = dir.join(name);
+    if std::fs::read(&path).is_ok_and(|now| now == text.as_bytes()) {
+        archive::make_executable(&path)?;
+        return Ok(path);
+    }
+    std::fs::create_dir_all(&dir)?;
+    // Beside it and then in its place: another process may be running it.
+    let mut file = tempfile::NamedTempFile::new_in(&dir)?;
+    std::io::Write::write_all(&mut file, text.as_bytes())?;
+    archive::make_executable(file.path())?;
+    file.persist(&path).map_err(|e| IdeError::from(e.error))?;
+    Ok(path)
 }
 
 fn bin_dirs_in(root: &Path, platform: Platform) -> Vec<PathBuf> {
@@ -2342,6 +2393,45 @@ fn clear_quarantine(dir: &Path) {
     }
     #[cfg(not(target_os = "macos"))]
     let _ = dir;
+}
+
+#[cfg(test)]
+mod command_tests {
+    use super::*;
+
+    #[test]
+    fn the_command_is_behind_the_tools_on_the_path() {
+        let dirs = tools_bin_dirs(Path::new("/data"));
+        assert_eq!(dirs.last(), Some(&PathBuf::from("/data/bin")));
+        assert_eq!(dirs.iter().filter(|dir| **dir == Path::new("/data/bin")).count(), 1);
+    }
+
+    #[test]
+    fn a_script_follows_the_executable() {
+        let data = tempfile::tempdir().unwrap();
+        let first = write_command_as(data.path(), Path::new("/Apps/Noor's IDE/openidea"), &["--cli"], false).unwrap();
+        assert_eq!(first, data.path().join("bin/openidea"));
+        let text = std::fs::read_to_string(&first).unwrap();
+        assert_eq!(text, "#!/bin/sh\nexec '/Apps/Noor'\\''s IDE/openidea' --cli \"$@\"\n");
+        write_command_as(data.path(), Path::new("/srv/openidea-server"), &[], false).unwrap();
+        assert_eq!(std::fs::read_to_string(&first).unwrap(), "#!/bin/sh\nexec '/srv/openidea-server' \"$@\"\n");
+        assert_eq!(std::fs::read_dir(data.path().join("bin")).unwrap().count(), 1);
+
+        let windows = write_command_as(data.path(), Path::new(r"C:\100%\openidea.exe"), &["--cli"], true).unwrap();
+        assert!(windows.ends_with("openidea.cmd"));
+        let text = std::fs::read_to_string(windows).unwrap();
+        assert!(text.contains("\r\n\"C:\\100%%\\openidea.exe\" --cli %*\r\n"), "{text}");
+        assert!(write_command_as(data.path(), Path::new("/a\nb"), &[], false).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_script_hands_over_its_arguments_and_exit_code() {
+        let data = tempfile::tempdir().unwrap();
+        let path = write_command(data.path(), Path::new("/bin/sh"), &["-c", "'exit $#'", "x"]).unwrap();
+        let status = Command::new(path).args(["design", "two words"]).status().unwrap();
+        assert_eq!(status.code(), Some(2));
+    }
 }
 
 #[cfg(test)]

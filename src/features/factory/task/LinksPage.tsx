@@ -61,13 +61,15 @@ function LinkCard({ link }: { link: Pick<TaskLink, "task" | "title" | "message" 
   );
 }
 
+const NO_CARDS: readonly TaskCard[] = [];
+
 function Side({
   title,
   about,
   links,
   kinds,
   empty,
-  family = [],
+  family = NO_CARDS,
   relation = "",
 }: {
   title: string;

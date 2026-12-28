@@ -10,7 +10,7 @@ import { executeAction, registerActions } from "@/platform/actions";
 import { agentMayReveal } from "@/platform/agentReveal";
 import { setContext } from "@/platform/context";
 import { tx } from "@/platform/i18n";
-import { isTauri } from "@/platform/ipc";
+import { isTauri, onIdeEvent } from "@/platform/ipc";
 import { openInDefaultBrowser, setLinkOpener } from "@/platform/openUrl";
 import { guessOs } from "@/platform/osInfo";
 import { projectIdentity, useProject } from "@/platform/project";
@@ -164,9 +164,12 @@ async function startApp(arg: unknown) {
   await executeAction("run.runAndOpen", config.id);
 }
 
-/** Whether a link can show here: the page is a native view of a project window on macOS. */
+/** The page is a native view of a project window on macOS. */
+const hasPages = () => isTauri() && !isWebMode() && guessOs() === "macos" && !!useProject.getState().project;
+
+/** Whether a link can show here. */
 function canOpenLinks(): boolean {
-  if (!isTauri() || isWebMode() || guessOs() !== "macos" || !useProject.getState().project) return false;
+  if (!hasPages()) return false;
   // The page would load under a dialog that holds the window.
   return !document.querySelector('[aria-modal="true"]');
 }
@@ -716,6 +719,13 @@ export function activate() {
         },
       },
     ]),
+  );
+
+  // Where no page can be drawn the job is left to another window, or the host says that there is none.
+  disposers.push(
+    onIdeEvent("designCapture", ({ job }) => {
+      if (hasPages()) void import("./capture/job").then(({ capture }) => capture(job));
+    }),
   );
 
   setLinkOpener(openLink);

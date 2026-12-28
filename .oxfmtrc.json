@@ -26,9 +26,13 @@
     "**/*.toml",
     "fixtures",
     "vendor",
-    "design",
+    "/design",
+    ".openidea/design",
     "plugins/*/web",
-    "crates/**/tests/fixtures"
+    "crates/**/tests/fixtures",
+    "crates/ide-design/tests/data",
+    "crates/ide-browser/src/js/capture.js",
+    "crates/ide-browser/src/js/capture-start.js"
   ],
   "overrides": [
     {

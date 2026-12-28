@@ -431,7 +431,8 @@ fn items<'a>(state: &'a State, mut each: impl FnMut(Item<'a>)) {
         item.files = entry.path.iter().map(String::as_str).collect();
         each(item);
     }
-    let page_task = |page: &str| state.design.pages.iter().find(|p| p.id == page).and_then(|p| p.task);
+    let page_task =
+        |page: &str| state.design.pages.iter().find(|p| p.id == page).and_then(|p| crate::design::own_task(state, p));
     for p in &state.design.pages {
         let mut text = p.title.clone();
         let mut at = 0.0;
@@ -442,13 +443,13 @@ fn items<'a>(state: &'a State, mut each: impl FnMut(Item<'a>)) {
                 text.push_str(&format!(" · {}: {}, {}", o.letter, o.title, o.tradeoff));
             }
         }
-        each(Item::new(format!("design-page:{}", p.id), MemoryKind::Design, text, at).on(p.task));
+        each(Item::new(format!("design-page:{}", p.id), MemoryKind::Design, text, at).on(page_task(&p.id)));
     }
     for c in &state.design.comments {
         for m in &c.messages {
             each(
                 Item::new(format!("design-comment:{}", c.id), MemoryKind::Design, m.text.as_str(), m.at_ms)
-                    .by(&m.author)
+                    .by(&m.by)
                     .on(page_task(&c.page)),
             );
         }

@@ -1,5 +1,5 @@
 /** The comments on designs: threads of the page on the canvas, or of every page. */
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { t, useTx } from "@/platform/i18n";
 import type { DesignComment } from "@/platform/ipc";
 import { EmptyState, IconButton, Menu, SegmentedControl, type MenuItem } from "@/ui";
@@ -19,7 +19,6 @@ import {
   wantBook,
   writeAt,
 } from "./state";
-import { useState } from "react";
 import styles from "./Comments.module.css";
 
 const NONE: DesignComment[] = [];
@@ -31,7 +30,7 @@ export function CommentsActions() {
   const book = useDesign((s) => s.book);
   const author = useDesign((s) => s.author);
   const members = useMembers();
-  const authors = [...new Set(book?.comments.flatMap((c) => c.messages.map((m) => m.author)))].sort();
+  const authors = [...new Set(book?.comments.flatMap((c) => c.messages.map((m) => m.by)))].sort();
   const items: MenuItem[] = [
     { label: "Everyone", checked: author === null, run: () => useDesign.setState({ author: null }) },
     ...authors.map((a): MenuItem => ({
@@ -87,7 +86,7 @@ export function CommentsPanel() {
   const resolved = here.filter((c) => !isOpen(c));
   // A resolved comment closes the list of open ones: what was just settled stays in reach.
   const shown = (filter === "all" ? book.comments : filter === "resolved" ? resolved : [...open, ...resolved.slice(-1)])
-    .filter((c) => author === null || c.messages.some((m) => m.author === author))
+    .filter((c) => author === null || c.messages.some((m) => m.by === author))
     .sort(byState);
   const titles = new Map(book.pages.map((p) => [p.id, p.title]));
   return (

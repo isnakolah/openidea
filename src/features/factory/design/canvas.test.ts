@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { anchorAt, pinOnScreen, placeOf } from "./anchor";
-import { FRAME_POLICY, FRAME_SANDBOX, frameDocument, pictureUrl } from "./frameDocument";
+import { FRAME_POLICY, FRAME_SANDBOX, frameDocument } from "./frameDocument";
 import { snapMove } from "./snap";
 import {
   boundsOf,
@@ -155,12 +155,6 @@ describe("a frame's document", () => {
     expect(doc.querySelector("b")!.getAttribute("style")).toBe("color:red");
     expect([...doc.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual([null, "#top"]);
     expect([...doc.images].map((i) => i.getAttribute("src"))).toEqual([null, "data:image/png;base64,AA"]);
-  });
-
-  it("draws kept pictures as images", () => {
-    expect(pictureUrl({ mime: "image/png", text: null, base64: "AA" })).toBe("data:image/png;base64,AA");
-    expect(pictureUrl({ mime: "text/plain", text: "<svg></svg>", base64: null })).toMatch(/^data:image\/svg\+xml/);
-    expect(pictureUrl({ mime: "text/html", text: "<b>Pay</b>", base64: null })).toBeNull();
   });
 });
 

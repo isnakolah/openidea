@@ -163,15 +163,27 @@ const WORDS: Record<StepVerb, readonly [now: Say, past: Say]> = {
 };
 
 const OF_A_FILE: ReadonlySet<StepVerb> = new Set(["read", "edit", "write", "delete", "review", "note"]);
+/** What the host calls the design book: its own words, not a name. */
+const DESIGN = "the design";
+const inWords = (step: WorkStep, tx: Tx): WorkStep =>
+  step.object === DESIGN ? { ...step, object: tx("the design") } : step;
+/** A name has a space before it in a Chinese sentence, a Chinese word has none. */
+const joined = (text: string) => text.replace(/(\p{Script=Han}) (?=\p{Script=Han})/gu, "$1");
+
 /** While the texts are held back, the path still tells which file it is. */
 const withFile = (step: WorkStep): WorkStep =>
   step.object === null && step.path && OF_A_FILE.has(step.verb)
     ? { ...step, object: step.path.slice(step.path.lastIndexOf("/") + 1) }
     : step;
 
+function sentence(step: WorkStep, tense: 0 | 1, tx: Tx): string {
+  const text = WORDS[step.verb][tense](inWords(withFile(step), tx), tx);
+  return step.object === DESIGN ? joined(text) : text;
+}
+
 /** A newer host may know more verbs: then the object stands alone. */
 const say = (step: WorkStep, tense: 0 | 1, tx: Tx): string =>
-  Object.hasOwn(WORDS, step.verb) ? WORDS[step.verb][tense](withFile(step), tx) : (named(step) ?? "");
+  Object.hasOwn(WORDS, step.verb) ? sentence(step, tense, tx) : (named(step) ?? "");
 
 /** "Edits OrderService.cs". */
 export const doing = (step: WorkStep, tx: Tx): string => say(step, 0, tx);

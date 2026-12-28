@@ -1,6 +1,10 @@
 //! The software factory of the window's project (`crate::factory`, `ide-factory`).
 
 use crate::Host;
+use crate::factory::design::{
+    self, DesignCaptureJob, DesignCaptureWanted, DesignCaptured, DesignDifferences, DesignDrawRequest, DesignDrawing,
+    DesignDrawingOf, DesignRawFile, DesignRead,
+};
 use crate::factory::flow_runs::{self, FactoryFlowRun};
 use crate::factory::models::{self, FactoryModels};
 use crate::factory::push_check::{self, FactoryPushHold, FactoryPushTags};
@@ -15,11 +19,11 @@ use ide_command::command;
 use ide_core::{IdeError, IdeResult, IpcPath, RequestId};
 use ide_coverage::CoverageSuite;
 use ide_factory::{
-    Actor, CleanupReceipt, ConnectionEvidence, DesignBook, Factory, FactoryAction, FactoryHost, FactoryKind,
-    FactoryPaths, FactoryReceipt, FactoryRequest, FactorySnapshot, FirstCommitFile, Health, HostKind, MemoryHit,
-    MemoryQuery, Network, OwnCommitDone, OwnCommitPlan, Proof, RepositoryId, RepositorySource, Retro, Setup,
-    SetupCommand, SetupEdit, SetupLook, SetupStart, Skill, Standup, StandupRange, StartUndo, State, TaskCommentsRead,
-    TaskDetail, TriedCommand, secrets,
+    Actor, CleanupReceipt, ConnectionEvidence, DesignScheme, DesignScreen, DesignVersion, Factory, FactoryAction,
+    FactoryHost, FactoryKind, FactoryPaths, FactoryReceipt, FactoryRequest, FactorySnapshot, FirstCommitFile, Health,
+    HostKind, MemoryHit, MemoryQuery, Network, OwnCommitDone, OwnCommitPlan, Proof, RepositoryId, RepositorySource,
+    Retro, Setup, SetupCommand, SetupEdit, SetupLook, SetupStart, Skill, Standup, StandupRange, StartUndo, State,
+    TaskCommentsRead, TaskDetail, TriedCommand, secrets,
 };
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -217,6 +221,14 @@ pub(super) async fn act(
         crate::factory::on_word::undo(host, root, factory, &request.action, &step).await?;
     }
     let drawn = crate::factory::is_design(&request.action);
+    if let FactoryAction::DesignSampleAdd { spot, line } = &request.action {
+        // Only this process knows what stands there.
+        design::accept(factory, paths, spot, *line).await?;
+        crate::factory::design_changed(factory, paths).await;
+        let revision = factory.read(|s| s.revision).await?;
+        return Ok(FactoryReceipt { revision, task: None, message: None, made: None, next: None, repeated: false });
+    }
+    let fills = matches!(request.action, FactoryAction::DesignBuiltBySet { .. });
     if let FactoryAction::StartReview { pull_request } = &request.action {
         reviewing::reviewable(host, root, *pull_request).await?;
     }
@@ -240,7 +252,12 @@ pub(super) async fn act(
             FactoryAction::AddRepository { .. } | FactoryAction::ReadRepositories { .. } | FactoryAction::TakeIn { .. }
         );
     committer::check(factory, &request.action).await?;
-    let receipt = factory.act(Actor::Person, request).await?;
+    let puts_back = matches!(request.action, FactoryAction::DesignPutBack { .. });
+    let receipt = if puts_back {
+        design::put_back(factory, paths, request).await?
+    } else {
+        factory.act(Actor::Person, request).await?
+    };
     // It is added by now, and says itself what is missing.
     if let (Some(found), Some(id)) = (found, &receipt.made)
         && let Err(e) = repositories::added(host, &home, factory, id, found).await
@@ -261,6 +278,9 @@ pub(super) async fn act(
     }
     if drawn {
         crate::factory::design_changed(factory, paths).await;
+    }
+    if fills && let Err(e) = design::filled(factory, paths).await {
+        tracing::warn!("factory: the files of the design book: {}", e.message);
     }
     Ok(receipt)
 }
@@ -494,9 +514,86 @@ pub async fn factory_projects(host: &Arc<Host>) -> IdeResult<Vec<FactoryProject>
     Ok(listed.into_iter().map(project).collect())
 }
 
+/// The design book as it is shown. Without the book when it is still the one called `known`.
 #[command(trust = always)]
-pub async fn factory_design(host: &Arc<Host>, window: &str) -> IdeResult<DesignBook> {
-    host.factory.required(host, window).await?.read(|s| s.design.clone()).await
+pub async fn factory_design(host: &Arc<Host>, window: &str, known: Option<String>) -> IdeResult<DesignRead> {
+    let (factory, paths) = designs(host, window).await?;
+    design::read(&factory, &paths, known.as_deref()).await
+}
+
+async fn designs(host: &Arc<Host>, window: &str) -> IdeResult<(Factory, FactoryPaths)> {
+    Ok((host.factory.required(host, window).await?, host.factory.paths(host, window)?))
+}
+
+/// One drawing of the design book as a whole still document.
+#[command(trust = always)]
+pub async fn factory_design_drawing(host: &Arc<Host>, window: &str, of: DesignDrawingOf) -> IdeResult<DesignDrawing> {
+    let (factory, paths) = designs(host, window).await?;
+    design::drawing(&factory, &paths, of).await
+}
+
+/// Earlier drawings of a state that this computer kept, the newest first.
+#[command(trust = always)]
+pub async fn factory_design_versions(host: &Arc<Host>, window: &str, spot: String) -> IdeResult<Vec<DesignVersion>> {
+    let factory = host.factory.required(host, window).await?;
+    design::versions(&factory, &spot).await
+}
+
+/// What a state changes of the built screen it was copied from.
+#[command(trust = always)]
+pub async fn factory_design_difference(host: &Arc<Host>, window: &str, spot: String) -> IdeResult<DesignDifferences> {
+    let (factory, paths) = designs(host, window).await?;
+    design::difference(&factory, &paths, &spot).await
+}
+
+/// Copies a frame, adds a state or brings an earlier drawing back.
+#[command(trust = trusted)]
+pub async fn factory_design_draw(host: &Arc<Host>, window: &str, draw: DesignDrawRequest) -> IdeResult<FactoryReceipt> {
+    let (factory, paths) = designs(host, window).await?;
+    design::drawn(&factory, &paths, draw).await
+}
+
+/// Asks the windows of this project to draw screens of the product as it is now, or to look for new ones.
+/// Answers the job once a window has it.
+#[command(trust = trusted)]
+pub async fn factory_design_capture(host: &Arc<Host>, window: &str, wanted: DesignCaptureWanted) -> IdeResult<u32> {
+    let (factory, paths) = designs(host, window).await?;
+    design::asked(host, &factory, &paths, wanted).await
+}
+
+/// The job, for the first window that asks for it.
+#[command(trust = trusted)]
+pub async fn factory_design_capture_claim(
+    host: &Arc<Host>,
+    window: &str,
+    job: u32,
+) -> IdeResult<Option<DesignCaptureJob>> {
+    Ok(design::claimed(&designs(host, window).await?.1, job))
+}
+
+/// Files of what was drawn, by their names in the drop.
+#[command(trust = trusted)]
+pub async fn factory_design_capture_put(
+    host: &Arc<Host>,
+    window: &str,
+    job: u32,
+    files: Vec<DesignRawFile>,
+) -> IdeResult<()> {
+    design::sent(&designs(host, window).await?.1, job, files).await
+}
+
+/// Takes what was sent into the design book. `scheme`: the one it was drawn in, where the book named none.
+#[command(trust = trusted)]
+pub async fn factory_design_capture_end(
+    host: &Arc<Host>,
+    window: &str,
+    job: u32,
+    found: Vec<DesignScreen>,
+    problem: Option<String>,
+    scheme: Option<DesignScheme>,
+) -> IdeResult<DesignCaptured> {
+    let (factory, paths) = designs(host, window).await?;
+    design::ended(&factory, &paths, job, found, problem, scheme).await
 }
 
 #[command(trust = always)]
@@ -791,13 +888,6 @@ pub async fn factory_cleanup_preview(host: &Arc<Host>, window: &str) -> IdeResul
     host.factory.cleanup_preview(host, window).await
 }
 
-/// An earlier content of a drawing or entry of the design book; `None` when it was not kept.
-#[command(trust = always)]
-pub async fn factory_design_version(host: &Arc<Host>, window: &str, digest: String) -> IdeResult<Option<String>> {
-    let root = host.factory.paths(host, window)?.root;
-    host.blocking(move || crate::factory::design::version(&root, &digest)).await
-}
-
 /// The unified diff of an edit made by hand.
 #[command(trust = always)]
 pub async fn factory_edit_diff(host: &Arc<Host>, window: &str, edit: String) -> IdeResult<String> {
@@ -844,6 +934,14 @@ ide_command::domain!(
     factory_hosts,
     factory_projects,
     factory_design,
+    factory_design_drawing,
+    factory_design_versions,
+    factory_design_difference,
+    factory_design_draw,
+    factory_design_capture,
+    factory_design_capture_claim,
+    factory_design_capture_put,
+    factory_design_capture_end,
     factory_skills,
     factory_search,
     factory_retros,
@@ -871,5 +969,4 @@ ide_command::domain!(
     factory_ticket_work_history,
     factory_cleanup_preview,
     factory_edit_diff,
-    factory_design_version,
 );

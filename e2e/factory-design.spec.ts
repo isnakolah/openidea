@@ -1,4 +1,4 @@
-/** The Design view of the Work tab: choosing with a note, notes on the chosen one, and what was built beside it. */
+/** Designs: what the person decides about one in the Work tab, and the shelves of the design book. */
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
@@ -170,5 +170,184 @@ test("nothing is cut off beside a wide tool window", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Add a Note" })).toBeInViewport({ ratio: 0.99 });
   await page.getByRole("button", { name: "Choose B", exact: true }).scrollIntoViewIfNeeded();
   await expect(page.getByRole("button", { name: "Choose B", exact: true })).toBeInViewport();
+  done();
+});
+
+const pages = (page: Page) => page.getByRole("tree", { name: "Pages" });
+const canvasOf = (page: Page, name: string) => page.getByRole("region", { name: `Design canvas, page ${name}` });
+
+test("Built is only looked at, and a page of it is copied to Coming Next", async ({ page }) => {
+  const done = await open(page, "DesignBuiltShelf");
+  await expect(pages(page).getByRole("treeitem", { name: "Booking", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add Designs…" })).toHaveCount(0);
+  await pages(page).getByRole("treeitem", { name: "Booking", exact: true }).click({ button: "right" });
+  await expect(page.getByRole("menuitem", { name: "Rename…" })).toHaveCount(0);
+  await page.getByRole("menuitem", { name: "Copy to Coming Next" }).click();
+  await expect(page.getByRole("radio", { name: /^Coming Next/ })).toBeChecked();
+  await expect(page.getByRole("button", { name: "State shown, Checkout" })).toBeVisible();
+  done();
+});
+
+test("the list is walked, searched and left with the keyboard", async ({ page }) => {
+  const done = await open(page, "DesignNext");
+  const list = pages(page);
+  await list.focus();
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+  await expect(canvasOf(page, "Where Pay goes")).toBeVisible();
+  await list.focus();
+  await page.keyboard.type("menu");
+  await expect(page.getByRole("textbox", { name: "Find in Pages" })).toHaveValue("menu");
+  await page.keyboard.press("Enter");
+  await expect(canvasOf(page, "Website")).toBeVisible();
+  await page.getByRole("textbox", { name: "Find in Pages" }).focus();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(canvasOf(page, "Website")).toBeFocused();
+  done();
+});
+
+test("a page is renamed and moved from the keyboard", async ({ page }) => {
+  const done = await open(page, "DesignNext");
+  await pages(page).focus();
+  await page.keyboard.press("Alt+Shift+ArrowUp");
+  await expect(pages(page).getByRole("treeitem").nth(2)).toHaveAccessibleName(/^Tip at checkout/);
+  await page.keyboard.press("F2");
+  await page.getByRole("textbox", { name: "Name of Tip at checkout" }).fill("Tips");
+  await page.keyboard.press("Enter");
+  await expect(pages(page).getByRole("treeitem", { name: /^Tips/ })).toBeVisible();
+  await expect(pages(page)).toBeFocused();
+  done();
+});
+
+test("a page is dragged into another group", async ({ page }) => {
+  const done = await open(page, "DesignNext");
+  const row = (name: RegExp) => pages(page).getByRole("treeitem", { name });
+  const from = (await row(/^Tip at checkout/).boundingBox())!;
+  const to = (await row(/^Table plan/).boundingBox())!;
+  await page.mouse.move(from.x + 60, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 60, to.y + to.height / 2, { steps: 6 });
+  await page.mouse.move(to.x + 60, to.y + to.height - 2, { steps: 3 });
+  await page.mouse.up();
+  await expect(pages(page).getByRole("treeitem").last()).toHaveAccessibleName(/^Tip at checkout/);
+  done();
+});
+
+test("the state of a frame is switched beside its title, and with a key", async ({ page }) => {
+  const done = await open(page, "DesignNext");
+  const canvas = canvasOf(page, "Tip at checkout");
+  await canvas.getByRole("button", { name: "Checkout", exact: true }).focus();
+  await page.keyboard.press("Tab");
+  const chip = page.getByRole("button", { name: "State shown, Checkout" });
+  await expect(chip).toBeFocused();
+  await canvas.getByRole("button", { name: "Checkout", exact: true }).press("Enter");
+  await page.keyboard.press("Alt+.");
+  await expect(chip).toHaveText(/Card declined/);
+  await page.keyboard.press("Alt+,");
+  await expect(chip).toHaveText(/Usual/);
+  done();
+});
+
+test("a proposal stands beside the built screen at every width", async ({ page }) => {
+  const done = await open(page, "DesignChanges");
+  const over = page.getByRole("region", { name: /beside the built screen$/ });
+  await expect(over.locator("iframe")).toHaveCount(2);
+  await expect(over.getByRole("complementary", { name: "What Changed" })).toContainText("To pay now, with the tip");
+  await page.setViewportSize({ width: 760, height: 700 });
+  await expect(over.getByRole("complementary", { name: "What Changed" })).toBeInViewport();
+  await over.focus();
+  await page.keyboard.press("Escape");
+  await expect(over).toHaveCount(0);
+  done();
+});
+
+test("the box of an approval gives the keyboard back", async ({ page }) => {
+  const done = await open(page, "DesignNext");
+  await pages(page)
+    .getByRole("treeitem", { name: /^Where Pay goes/ })
+    .click();
+  const make = page.locator("header").getByRole("button", { name: "Approve" });
+  await make.press("Enter");
+  const box = page.getByRole("dialog", { name: "Approve" });
+  await expect(box).toContainText("Design of Where Pay goes: B, Pay under the summary");
+  await page.keyboard.press("Escape");
+  await expect(box).toHaveCount(0);
+  await expect(make).toBeFocused();
+  done();
+});
+
+test("a group is approved from the keyboard, with one question", async ({ page }) => {
+  const done = await open(page, "DesignNext");
+  const guests = pages(page).getByRole("treeitem", { name: /^For guests/ });
+  await guests.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Approve All in Group" }).press("Enter");
+  await expect(page.getByText("1 design was approved").first()).toBeVisible();
+  await expect(pages(page).getByRole("treeitem", { name: /^Where Pay goes, Approved: #/ })).toBeVisible();
+  await expect(pages(page)).toBeFocused();
+  done();
+});
+
+const bar = (page: Page) => page.getByRole("toolbar", { name: "Design book" });
+
+test("a capture is asked for and followed without leaving its button", async ({ page }) => {
+  const done = await open(page, "DesignLeftOut");
+  const capture = bar(page).getByRole("button", { name: "Capture", exact: true });
+  await capture.press("Enter");
+  await expect(page.getByRole("progressbar", { name: "Capture" })).toBeVisible();
+  await expect(capture).toBeFocused();
+  await expect(page.getByText("6 the same")).toBeVisible({ timeout: 10_000 });
+  await expect(capture).toBeFocused();
+  done();
+});
+
+test("what looks private is accepted from the keyboard", async ({ page }) => {
+  const done = await open(page, "DesignLeftOut");
+  const left = page.getByRole("region", { name: "Left out" });
+  await expect(left).toContainText("2 screens were left out");
+  await left.getByRole("button", { name: "Accept as Sample" }).first().press("Enter");
+  await expect(left).toContainText("1 screen was left out");
+  await expect(left.getByRole("button", { name: "Accept as Sample" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(bar(page).getByRole("button", { name: "Capture", exact: true })).toBeFocused();
+  done();
+});
+
+test("a running capture says how far it is at every width", async ({ page }) => {
+  const done = await open(page, "DesignCapturing");
+  for (const width of [1400, 760]) {
+    // oxlint-disable-next-line no-await-in-loop
+    await page.setViewportSize({ width, height: 700 });
+    // oxlint-disable-next-line no-await-in-loop
+    await expect(page.getByText("3 of 5")).toBeInViewport({ ratio: 0.99 });
+    // oxlint-disable-next-line no-await-in-loop
+    await expect(bar(page).getByRole("button", { name: "Capture", exact: true })).toBeInViewport({ ratio: 0.99 });
+  }
+  done();
+});
+
+test("Built without a drawing offers to find the screens", async ({ page }) => {
+  const done = await open(page, "DesignBuiltEmpty");
+  await expect(page.getByText("Nothing is captured yet")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Find Screens" }).last()).toBeVisible();
+  done();
+});
+
+test("how Built is filled is changed in a box that gives the keyboard back", async ({ page }) => {
+  const done = await open(page, "DesignPictures");
+  await expect(bar(page).getByText("Pictures come from the Tester")).toBeVisible();
+  const more = bar(page).getByRole("button", { name: "More", exact: true });
+  await more.press("Enter");
+  await page.getByRole("menuitem", { name: "How Built Is Filled…" }).press("Enter");
+  const box = page.getByRole("dialog", { name: "How Built Is Filled" });
+  await expect(box).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(more).toBeFocused();
+  await more.press("Enter");
+  await page.getByRole("menuitem", { name: "How Built Is Filled…" }).press("Enter");
+  await box.getByRole("radio", { name: "The browser" }).check();
+  await box.getByRole("button", { name: "Save" }).press("Enter");
+  await expect(box).toHaveCount(0);
+  await expect(bar(page).getByRole("button", { name: "Capture", exact: true })).toBeVisible();
   done();
 });

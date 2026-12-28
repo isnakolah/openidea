@@ -7,6 +7,7 @@
 //! * `--mcp-stdio`: MCP stdio bridge.
 //! * `--agent-exec <tool> [args…]`: runs an agent's build, test or run command in the IDE.
 //! * `factory <command>`: the software factory of a project (see `ide_host::factory::cli`).
+//! * `design <command>`: the design book of a project (see `ide_design::cli`).
 //! * `--connect <host> <port>`: TCP relay over stdin/stdout.
 
 use ide_host::catalogue::TrustClass;
@@ -33,6 +34,7 @@ usage:
   openidea-server pair [--timeout <sec>] [--no-qr]
   openidea-server devices [list | revoke <device-id>]
   openidea-server factory <command>   (openidea-server factory help)
+  openidea-server design <command>    (openidea-server design --help)
   openidea-server --web [options] [<project>]
   openidea-server --stdio
   openidea-server --mobile-stdio
@@ -225,6 +227,9 @@ fn main() {
         let code = runtime.block_on(Box::pin(run_factory_cli(&server_home(), &args[1..])));
         std::process::exit(code);
     }
+    if args.first().is_some_and(|a| a == "design") {
+        std::process::exit(ide_design::cli::run(args[1..].to_vec(), "openidea-server design"));
+    }
     if args.iter().any(|a| a == "--version") {
         println!("openidea-server {} (protocol {})", env!("CARGO_PKG_VERSION"), rpc::PROTOCOL_VERSION);
         return;
@@ -394,6 +399,11 @@ fn init_process_env(base: &std::path::Path) {
     ide_host::shell_env::inherit_login_shell_env("openidea-server");
     let data_dir = base.join("data");
     ide_tools::extend_process_path(&data_dir);
+    // `openidea design` for the agents and terminals started here.
+    let command = std::env::current_exe().map_err(ide_core::IdeError::from);
+    if let Err(e) = command.and_then(|exe| ide_tools::write_command(&data_dir, &exe, &[])) {
+        tracing::warn!("cannot write the openidea command: {}", e.message);
+    }
     ide_dap::adapter::set_tools_root(ide_tools::tools_dir(&data_dir));
     ide_sdk::java::add_jdk_root(&ide_tools::jdk::jdks_dir(&data_dir));
 }

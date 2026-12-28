@@ -15,6 +15,15 @@
 .frame .live {
   pointer-events: auto;
 }
+.none {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  background: var(--bg-island);
+  color: var(--fg);
+}
 .crop {
   position: relative;
   display: block;
@@ -24,10 +33,6 @@
   display: flex;
   align-items: center;
   justify-content: center;
-}
-.image {
-  display: block;
-  object-fit: contain;
 }
 .swatch {
   display: block;

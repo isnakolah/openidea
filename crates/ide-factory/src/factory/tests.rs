@@ -75,6 +75,7 @@ fn setup(found: Vec<FoundTask>) -> Setup {
         progress: None,
         share: None,
         model_picks: vec![],
+        design: SetupDesign::default(),
     }
 }
 

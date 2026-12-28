@@ -8,6 +8,7 @@
 //! and left as it is.
 
 use crate::change::KeptProof;
+use crate::drawings::Drawings;
 use crate::model::*;
 use crate::network::{NetworkChange, NetworkRepository, Reading, RepositoryLink};
 use crate::state::{Actor, Effect, EffectOutcome, State, TaskRecord};
@@ -21,12 +22,14 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+mod design_rows;
+
 pub const DATABASE: &str = "factory.sqlite3";
 const LOCK: &str = "factory.lock";
 /// Marks the file as a factory's record ("OIFA").
 const APPLICATION: i64 = 0x4F49_4641;
 /// Grows with every change of the tables or of what the items mean.
-const SCHEMA: i64 = 3;
+const SCHEMA: i64 = 4;
 
 /// The record as it was in format `from`, for going back to an OpenIDEA that reads no later one.
 pub fn kept_name(from: i64) -> String {
@@ -229,6 +232,9 @@ where
     Ok(())
 }
 
+/// Earlier drawings of one state, an item for each.
+const DESIGN_VERSIONS: &str = "designVersions";
+
 /// Every list of the record that is stored item by item; the rest is one item of its own, so a
 /// new field of [`State`] is never forgotten.
 macro_rules! lists {
@@ -257,6 +263,7 @@ macro_rules! lists {
 /// The record without its lists, as JSON. They are taken out and put back.
 fn rest(state: &mut State) -> IdeResult<String> {
     let tasks = std::mem::take(&mut state.tasks);
+    let versions = std::mem::take(&mut state.design_local.versions);
     let mut held = State::new("", "", "");
     macro_rules! swap {
         ($kind:expr, $($field:ident).+, $id:expr) => {
@@ -267,6 +274,7 @@ fn rest(state: &mut State) -> IdeResult<String> {
     let text = json(state);
     lists!(swap);
     state.tasks = tasks;
+    state.design_local.versions = versions;
     let text = text?;
     serde_json::from_str::<State>(&text).map_err(|e| IdeError::invalid(format!("This change can't be stored: {e}")))?;
     Ok(text)
@@ -292,6 +300,16 @@ fn writes(before: Option<&State>, after: &mut State) -> IdeResult<Vec<Write>> {
     }
     for id in old.tasks.keys().filter(|id| !after.tasks.contains_key(id)) {
         out.push(Write { kind: "task", id: id.to_string(), position: 0, json: None });
+    }
+    let (then, now) = (&old.design_local.versions, &after.design_local.versions);
+    for (spot, versions) in now.iter().filter(|(spot, versions)| then.get(*spot) != Some(*versions)) {
+        let text = json(versions)?;
+        serde_json::from_str::<Vec<DesignVersion>>(&text)
+            .map_err(|e| IdeError::invalid(format!("The versions of {spot} can't be stored: {e}")))?;
+        out.push(Write { kind: DESIGN_VERSIONS, id: spot.clone(), position: 0, json: Some(text) });
+    }
+    for spot in then.keys().filter(|spot| !now.contains_key(*spot)) {
+        out.push(Write { kind: DESIGN_VERSIONS, id: spot.clone(), position: 0, json: None });
     }
     out.push(Write { kind: "project", id: "project".into(), position: 0, json: Some(rest(after)?) });
     Ok(out)
@@ -430,17 +448,29 @@ impl Store {
             self.load().await?;
         }
         for from in first..SCHEMA {
-            // What is new in a format has a default, so the items stay as they are. Its number tells an
-            // older OpenIDEA that it can't read what is written from now on.
+            // What is new in formats 2 and 3 has a default, so the items stay as they are. The number tells
+            // an older OpenIDEA that it can't read what is written from now on.
             let step = match from {
                 1 => "PRAGMA user_version = 2",
                 // Kinds of items and steps an older one doesn't know: repositories beside home.
                 2 => "PRAGMA user_version = 3",
+                // Drawings are files, and the design's rows only name them.
+                3 => "PRAGMA user_version = 4",
                 _ => return Err(unreadable(&self.path, &format!("unknown record format {from}"))),
             };
             let copy = self.keep(from, from == first).await?;
             let name = copy.file_name().unwrap_or_default().to_string_lossy().into_owned();
+            let rows = if from == 3 { self.design_rows().await? } else { Vec::new() };
             let mut tx = self.conn.begin().await.map_err(|e| db_error(&self.path, &e))?;
+            if from == 3 {
+                sqlx::query("DELETE FROM item WHERE kind LIKE 'design%'")
+                    .execute(&mut *tx)
+                    .await
+                    .map_err(|e| db_error(&self.path, &e))?;
+            }
+            for row in &rows {
+                put(&mut tx, row).await.map_err(|e| db_error(&self.path, &e))?;
+            }
             sqlx::query(step).execute(&mut *tx).await.map_err(|e| db_error(&self.path, &e))?;
             // The person hears of the oldest copy: it is the one the OpenIDEA they come from reads.
             sqlx::query("INSERT OR IGNORE INTO meta (key, value) VALUES ('upgraded', ?)")
@@ -457,6 +487,19 @@ impl Store {
             );
         }
         Ok(())
+    }
+
+    /// The design's rows and the project's as format 4 has them. The drawings they name are files before
+    /// this answers, so a step that is cut off after it has only stored them early.
+    async fn design_rows(&mut self) -> IdeResult<Vec<Write>> {
+        let (Loaded { mut state, .. }, texts) = self.load_with_drawings().await?;
+        let drawings = Drawings::new(self.path.parent().unwrap_or(&self.path));
+        for text in &texts {
+            drawings.put(text)?;
+        }
+        let mut rows = writes(None, &mut state)?;
+        rows.retain(|row| row.kind == "project" || row.kind.starts_with("design"));
+        Ok(rows)
     }
 
     /// Copies the record beside itself before its format changes, with what is still in its journal.
@@ -546,7 +589,7 @@ impl Store {
                     .await?;
             }
             sqlx::query("PRAGMA application_id = 1330202177").execute(&mut *tx).await?;
-            sqlx::query("PRAGMA user_version = 3").execute(&mut *tx).await?;
+            sqlx::query("PRAGMA user_version = 4").execute(&mut *tx).await?;
             Ok::<_, sqlx::Error>(())
         };
         run.await.map_err(|e| db_error(&path, &e))?;
@@ -556,10 +599,20 @@ impl Store {
     }
 
     pub async fn load(&mut self) -> IdeResult<Loaded> {
+        Ok(self.load_with_drawings().await?.0)
+    }
+
+    /// The record, and the drawings that a format before 4 had in it. From format 4 on they are files.
+    async fn load_with_drawings(&mut self) -> IdeResult<(Loaded, Vec<String>)> {
         let path = self.path.clone();
         let fail = |e: sqlx::Error| db_error(&path, &e);
         // One read transaction: a reader never sees half of the writer's change.
         let mut tx = self.conn.begin().await.map_err(fail)?;
+        let format: i64 = sqlx::query("PRAGMA user_version")
+            .fetch_one(&mut *tx)
+            .await
+            .and_then(|row| row.try_get(0))
+            .map_err(fail)?;
         let rows = sqlx::query("SELECT kind, id, json FROM item ORDER BY kind, position, id")
             .fetch_all(&mut *tx)
             .await
@@ -570,7 +623,8 @@ impl Store {
             lists.entry(kind).or_default().push((row.try_get(1).map_err(fail)?, row.try_get(2).map_err(fail)?));
         }
         let project = lists.remove("project").and_then(|mut v| v.pop());
-        let Some((_, project)) = project else { return Err(unreadable(&path, "the project itself is missing")) };
+        let Some((_, mut project)) = project else { return Err(unreadable(&path, "the project itself is missing")) };
+        let old = if format < 4 { Some(design_rows::take(&path, &mut lists, &mut project)?) } else { None };
         let mut state: State = parse(&path, "project", &project)?;
         macro_rules! read {
             ($kind:expr, $($field:ident).+, $id:expr) => {
@@ -583,6 +637,10 @@ impl Store {
         for (id, text) in lists.remove("task").unwrap_or_default() {
             let task: TaskRecord = parse(&path, &format!("task {id}"), &text)?;
             state.tasks.insert(task.card.id, task);
+        }
+        for (spot, text) in lists.remove(DESIGN_VERSIONS).unwrap_or_default() {
+            let versions = parse(&path, &format!("versions of {spot}"), &text)?;
+            state.design_local.versions.insert(spot, versions);
         }
         if let Some(kind) = lists.keys().next() {
             return Err(unreadable(&path, &format!("unknown items of kind {kind}")));
@@ -626,7 +684,9 @@ impl Store {
                 _ => {}
             }
         }
-        Ok(Loaded { state, effects, proof, closed })
+        // Last: a version from before is as old as the last sign of life.
+        let drawings = old.map_or_else(Vec::new, |old| design_rows::raise(&mut state, old));
+        Ok((Loaded { state, effects, proof, closed }, drawings))
     }
 
     /// The stored revision, for readers that follow the writer.
@@ -779,6 +839,18 @@ impl Store {
     }
 }
 
+async fn put(tx: &mut SqliteConnection, item: &Write) -> Result<(), sqlx::Error> {
+    let query = match &item.json {
+        Some(text) => sqlx::query("INSERT OR REPLACE INTO item (kind, id, position, json) VALUES (?, ?, ?, ?)")
+            .bind(item.kind)
+            .bind(&item.id)
+            .bind(item.position)
+            .bind(text),
+        None => sqlx::query("DELETE FROM item WHERE kind = ? AND id = ?").bind(item.kind).bind(&item.id),
+    };
+    query.execute(&mut *tx).await.map(drop)
+}
+
 async fn write(tx: &mut SqliteConnection, path: &Path, commit: &mut Commit<'_>) -> IdeResult<()> {
     let items = writes(commit.before, commit.after)?;
     let event = &commit.event;
@@ -796,24 +868,7 @@ async fn write(tx: &mut SqliteConnection, path: &Path, commit: &mut Commit<'_>) 
     let revision = commit.after.revision;
     let run = async {
         for item in &items {
-            match &item.json {
-                Some(text) => {
-                    sqlx::query("INSERT OR REPLACE INTO item (kind, id, position, json) VALUES (?, ?, ?, ?)")
-                        .bind(item.kind)
-                        .bind(&item.id)
-                        .bind(item.position)
-                        .bind(text)
-                        .execute(&mut *tx)
-                        .await?;
-                }
-                None => {
-                    sqlx::query("DELETE FROM item WHERE kind = ? AND id = ?")
-                        .bind(item.kind)
-                        .bind(&item.id)
-                        .execute(&mut *tx)
-                        .await?;
-                }
-            }
+            put(tx, item).await?;
         }
         let seq =
             sqlx::query("INSERT INTO event (revision, at_ms, actor, what, detail, tasks) VALUES (?, ?, ?, ?, ?, ?)")
@@ -988,13 +1043,13 @@ mod tests {
 
         let newer = tempfile::tempdir().unwrap();
         let mut store = created(newer.path(), &mut State::new("p", "P", "web")).await;
-        sqlx::query("PRAGMA user_version = 4").execute(&mut store.conn).await.unwrap();
+        sqlx::query("PRAGMA user_version = 5").execute(&mut store.conn).await.unwrap();
         drop(store);
         let error = Store::open(newer.path()).await.err().unwrap();
         assert_eq!(error.kind, ErrorKind::Unavailable);
         assert_eq!(
             error.message,
-            "This factory was last run by a newer OpenIDEA (record format 4, this one reads 3). \
+            "This factory was last run by a newer OpenIDEA (record format 5, this one reads 4). \
              Update OpenIDEA to open it. Nothing was changed."
         );
     }
@@ -1049,7 +1104,8 @@ mod tests {
             "leftPatch",
         ];
         let new_in_2 = new_in_2.iter().copied().chain(["card.own"]).filter(|_| format < 2);
-        let new = new_in_2.chain(["card.repository", "workspace.on", "sheetContents", "sheetIncluded"]);
+        let new_in_3 = ["card.repository", "workspace.on", "sheetContents", "sheetIncluded"];
+        let new = new_in_2.chain(new_in_3.into_iter().filter(|_| format < 3));
         for field in new.map(|f| format!("$.{f}")) {
             sqlx::query("UPDATE item SET json = json_remove(json, ?) WHERE kind = 'task'")
                 .bind(field)
@@ -1059,14 +1115,20 @@ mod tests {
         }
         let new_in_2 = ["$.startedMs", "$.outward", "$.delegation.commit", "$.delegation.ownFiles"];
         let new = new_in_2.into_iter().filter(|_| format < 2);
-        for field in new.chain(["$.repositories", "$.network", "$.connections", "$.notices"]) {
+        let new_in_3 = ["$.repositories", "$.network", "$.connections", "$.notices"];
+        let new = new.chain(new_in_3.into_iter().filter(|_| format < 3));
+        for field in new.chain(["$.designLocal"]) {
             sqlx::query("UPDATE item SET json = json_remove(json, ?) WHERE kind = 'project'")
                 .bind(field)
                 .execute(&mut store.conn)
                 .await
                 .unwrap();
         }
-        let number = if format == 1 { "PRAGMA user_version = 1" } else { "PRAGMA user_version = 2" };
+        let number = match format {
+            1 => "PRAGMA user_version = 1",
+            2 => "PRAGMA user_version = 2",
+            _ => "PRAGMA user_version = 3",
+        };
         sqlx::query(number).execute(&mut store.conn).await.unwrap();
         store.conn.close().await.unwrap();
         state.alive_ms = 7.0;
@@ -1108,7 +1170,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_record_of_an_older_format_is_read_as_it_is_and_gets_the_new_one_from_the_writer() {
-        for format in [1, 2] {
+        for format in [1, 2, 3] {
             becomes_the_newest(format).await;
         }
     }
@@ -1137,6 +1199,11 @@ mod tests {
         let told = after.iter().position(|r| r.starts_with("meta") && r.contains("upgraded")).unwrap();
         after.remove(told);
         assert!(after.iter().all(|r| !r.contains("upgraded")));
+        // The project's own row says what is new in format 4.
+        let project = |rows: &mut Vec<String>| rows.retain(|r| !r.starts_with(r#"item ["project""#));
+        let mut before = before;
+        project(&mut before);
+        project(&mut after);
         assert_eq!((format_of(&file).await, after), (SCHEMA, before));
         for from in 1..SCHEMA {
             let copy = dir.path().join(kept_name(from));

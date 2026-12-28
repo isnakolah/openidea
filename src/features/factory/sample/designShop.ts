@@ -25,10 +25,10 @@ export const shopTexts: Record<string, string> = {
 };
 
 const NOTES: readonly DesignComment[] = [
-  comment("n1", "p-closed", "f-closed-a", 1, [1, 0.148], "open", [
+  comment("n1", "closed", "closed/over-menu", 1, [1, 0.148], "open", [
     ["Designer", "15:10", "The banner uses the warning colour the app already has for sold-out dishes."],
   ]),
-  comment("n2", "p-closed", "f-closed-a", 2, [0, 0.912], "open", [
+  comment("n2", "closed", "closed/over-menu", 2, [0, 0.912], "open", [
     ["You", "15:12", "Keep the button. Ordering for tomorrow is the point."],
   ]),
 ];
@@ -38,6 +38,7 @@ const matches: DesignBuilt = {
   picture: "shop-built",
   checked: "Checked at 393 and 320 px wide, and with large text.",
   differences: [],
+  frames: [],
   by: "Tester-1",
   atMs: at("22:30"),
   accepted: false,
@@ -50,8 +51,8 @@ const differs: DesignBuilt = {
 
 const closed = (stage: ShopStage): DesignPage => {
   const chosen = stage !== "options";
-  return page("p-closed", "Shop closed message", {
-    task: 52,
+  return page("closed", "Shop closed message", {
+    task: { number: 52, title: "Say when the shop is closed" },
     choice: {
       question: "Which one do we build?",
       options: [
@@ -66,6 +67,7 @@ const closed = (stage: ShopStage): DesignPage => {
       state: chosen ? "chosen" : "open",
       chosen: chosen ? "A" : null,
       by: chosen ? "You" : null,
+      note: null,
       mix: null,
       atMs: chosen ? at("15:09") : null,
     },
@@ -92,30 +94,36 @@ export function shopDesign(stage: ShopStage): DesignBook {
     over: Partial<DesignFrame> = {},
   ) => frame(id, on, title, [column * 340, 0, width, height], html, over);
   return {
-    revision: 12,
+    groups: [],
     entries: [],
     pages: [
       closed(stage),
-      page("p-photo", "Photo menu", { task: 45, inUse: true }),
-      page("p-plan", "Table plan", { task: 43, inUse: true }),
-      page("p-deposit", "Deposit at booking", { task: 50 }),
+      page("photo-menu", "Photo menu", { task: { number: 45, title: "Photo menu" }, standing: "built" }),
+      page("table-plan", "Table plan", { task: { number: 43, title: "Table plan" }, standing: "built" }),
+      page("deposit", "Deposit at booking", { task: { number: 50, title: "Deposit at booking" } }),
     ],
     frames: [
-      drawn("f-closed-sketch", "p-closed", "The Lead’s sketch", 0, pages.closedSketch, {
-        note: "What the screen has to say, before anyone draws it.",
+      drawn("sketch", "closed", "The Lead’s sketch", 0, pages.closedSketch, {
+        caption: "What the screen has to say, before anyone draws it.",
       }),
-      drawn("f-closed-a", "p-closed", "Closed, over the menu", 1, pages.closedBanner, { option: "A" }),
-      drawn("f-closed-b", "p-closed", "Closed, on its own page", 2, pages.closedPage, { option: "B" }),
-      drawn("f-photo-menu", "p-photo", "Menu", 0, pages.photoMenu),
-      drawn("f-photo-closed", "p-photo", "Menu, closed", 1, pages.closedBanner),
-      drawn("f-photo-plan", "p-photo", "Menu, no dishes", 2, pages.closedPage),
-      drawn("f-plan", "p-plan", "Tonight", 0, pages.tablePlan),
-      drawn("f-plan-empty", "p-plan", "No bookings", 1, pages.closedPage),
+      drawn("over-menu", "closed", "Closed, over the menu", 1, pages.closedBanner, { option: "A" }),
+      drawn("own-page", "closed", "Closed, on its own page", 2, pages.closedPage, { option: "B" }),
+      drawn("menu", "photo-menu", "Menu", 0, pages.photoMenu),
+      drawn("closed", "photo-menu", "Menu, closed", 1, pages.closedBanner),
+      drawn("no-dishes", "photo-menu", "Menu, no dishes", 2, pages.closedPage),
+      drawn("tonight", "table-plan", "Tonight", 0, pages.tablePlan),
+      drawn("no-bookings", "table-plan", "No bookings", 1, pages.closedPage),
     ],
     comments: stage === "options" ? [] : [...NOTES],
+    left: [],
+    builtBy: "pictures",
+    capture: null,
+    screens: [],
+    opening: { run: null, scheme: null, clock: null, fresh: false },
+    samples: [],
+    trouble: [],
     present: [],
     history: [],
-    savedMs: at("15:06"),
   };
 }
 

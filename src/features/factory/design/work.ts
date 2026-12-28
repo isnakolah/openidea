@@ -1,10 +1,14 @@
 /** Which designs the Work tab shows, where each stands, and what is shown of it now. */
 import { create } from "zustand";
+import { tx } from "@/platform/i18n";
 import type {
   DesignBook,
   DesignBuilt,
+  DesignBuiltFrame,
   DesignComment,
+  DesignDifference,
   DesignFrame,
+  DesignFrameState,
   DesignOption,
   DesignPage,
   FactorySnapshot,
@@ -12,8 +16,8 @@ import type {
   TaskCard,
   TaskDetail,
 } from "@/platform/ipc";
-import { isToChoose } from "./model";
-import { boundsOf, type Size } from "./viewport";
+import { isToChoose, sizeOf, stateOf } from "./model";
+import { boundsOf, type Rect, type Size } from "./viewport";
 
 /** From what is asked to what was built. A page without options goes from the brief to its design. */
 export type WorkStep = "brief" | "options" | "chosen" | "built";
@@ -33,18 +37,41 @@ export const comparedNow = (page: DesignPage, card: TaskCard | undefined): Desig
   return now !== null && page.built?.candidate === now ? page.built : null;
 };
 
-export const cardOf = (factory: FactorySnapshot | null | undefined, page: DesignPage): TaskCard | undefined =>
-  page.task === null
-    ? undefined
-    : (factory?.cards.find((c) => c.id === page.task) ?? factory?.setAside.find((c) => c.id === page.task));
+/** What was found beside each other, and what the Tester named. */
+export const differencesIn = (built: DesignBuilt): number =>
+  built.frames.reduce((sum, f) => sum + f.differences.length, built.differences.length);
+
+/** Two pictures have no elements to compare: how much of them differs, or that they have another size. */
+export function pictureSaid({ was, now }: DesignDifference): string {
+  const text = now ?? was ?? "";
+  const share = /^([\d.]+)% of the picture$/.exec(text)?.[1];
+  if (share) return tx`${share}% of the picture differs`;
+  const [, designed, built] = /^another size, (.+) → (.+)$/.exec(text) ?? [];
+  return designed && built ? tx`Another size: ${designed} → ${built}` : text;
+}
+
+/** Nothing is left to judge: it matches, or the person said it looks right. */
+export const isRight = (built: DesignBuilt) => built.accepted || differencesIn(built) === 0;
+
+/** The number of the task that builds it; a task of another copy of the project has none here. */
+export const taskOf = (page: DesignPage): number | null => page.task?.number ?? null;
+
+export const cardOf = (factory: FactorySnapshot | null | undefined, page: DesignPage): TaskCard | undefined => {
+  const task = taskOf(page);
+  if (task === null) return undefined;
+  return factory?.cards.find((c) => c.id === task) ?? factory?.setAside.find((c) => c.id === task);
+};
 
 const optionFrames = (book: DesignBook, page: DesignPage, letter: string) =>
   book.frames.filter((f) => f.page === page.id && f.option === letter);
 
-/** The drawings that are built: the chosen option's, or all of a page that has no options. */
+/** The drawings that are built: the chosen option's first, then those that belong to no option. */
 export const chosenFrames = (book: DesignBook, page: DesignPage): DesignFrame[] => {
-  if (!page.choice) return book.frames.filter((f) => f.page === page.id);
-  return page.choice.chosen === null ? [] : optionFrames(book, page, page.choice.chosen);
+  const all = book.frames.filter((f) => f.page === page.id);
+  if (!page.choice) return all;
+  const { chosen } = page.choice;
+  if (chosen === null) return [];
+  return [...all.filter((f) => f.option === chosen), ...all.filter((f) => f.option === null)];
 };
 
 /** What was drawn before the options. */
@@ -117,17 +144,58 @@ const CHOICE_LINE = "Design of ";
 export const briefOf = (detail: TaskDetail) => detail.includes.filter((line) => !line.startsWith(CHOICE_LINE));
 
 // ---------------------------------------------------------------------------
+// States
+
+/** Which state each frame shows, by the frame's id; the canvas and the Work tab show the same one. */
+type StatesShown = Readonly<Record<string, string>>;
+
+/** A frame in the state that is shown, with that state's size. */
+export interface Shown extends Rect {
+  frame: DesignFrame;
+  /** Only a frame that could not be read has none. */
+  state: DesignFrameState | undefined;
+}
+
+export function shownOf(frame: DesignFrame, states: StatesShown): Shown {
+  const state = stateOf(frame, states[frame.id]);
+  return { frame, state, x: frame.x, y: frame.y, ...sizeOf(frame, state) };
+}
+
+/** A note without a state is about the frame, whatever it shows. */
+export const isOnState = (note: DesignComment, { frame, state }: Shown) =>
+  note.frame === frame.id && (note.frameState === null || note.frameState === state?.id);
+
+/** What the comparison found where the frame shows this state. */
+export const builtFrameOf = (built: DesignBuilt | null, { frame, state }: Shown): DesignBuiltFrame | undefined =>
+  built?.frames.find((f) => f.frame === frame.id && f.state === state?.id);
+
+// ---------------------------------------------------------------------------
 // Sizes
 
+/** How far each one moves so that a state larger than its frame covers no neighbour. */
+function pushed(shown: readonly Shown[], at: "x" | "y", size: "width" | "height"): Map<string, number> {
+  const by = new Map<string, number>();
+  for (const s of [...shown].sort((a, b) => a[at] - b[at])) {
+    const before = shown.filter((o) => o !== s && o.frame[at] + o.frame[size] <= s.frame[at]);
+    by.set(s.frame.id, Math.max(0, ...before.map((o) => (by.get(o.frame.id) ?? 0) + o[size] - o.frame[size])));
+  }
+  return by;
+}
+
 /** Several frames as they lie to each other, from their common corner. */
-export function arranged(
-  frames: readonly DesignFrame[],
-): Size & { frames: { frame: DesignFrame; x: number; y: number }[] } {
-  const area = boundsOf(frames) ?? { x: 0, y: 0, width: 0, height: 0 };
+export function arranged(shown: readonly Shown[]): Size & { frames: Shown[] } {
+  const right = pushed(shown, "x", "width");
+  const down = pushed(shown, "y", "height");
+  const placed = shown.map((s) => ({
+    ...s,
+    x: s.x + right.get(s.frame.id)!,
+    y: s.y + down.get(s.frame.id)!,
+  }));
+  const area = boundsOf(placed) ?? { x: 0, y: 0, width: 0, height: 0 };
   return {
     width: area.width,
     height: area.height,
-    frames: frames.map((frame) => ({ frame, x: frame.x - area.x, y: frame.y - area.y })),
+    frames: placed.map((s) => ({ ...s, x: s.x - area.x, y: s.y - area.y })),
   };
 }
 
@@ -183,6 +251,8 @@ interface WorkUi {
   step: WorkStep | null;
   /** The drawing of several that is shown large. */
   frame: string | null;
+  /** The built screen a design started from is shown beside it, with what differs. */
+  changes: boolean;
   /** `null` fits the stage. */
   zoom: number | null;
   /** The note that is answered. */
@@ -191,7 +261,15 @@ interface WorkUi {
   lit: string | null;
 }
 
-const FRESH: WorkUi = { page: null, step: null, frame: null, zoom: null, note: null, lit: null };
+const FRESH: WorkUi = {
+  page: null,
+  step: null,
+  frame: null,
+  changes: false,
+  zoom: null,
+  note: null,
+  lit: null,
+};
 
 export const useWorkDesign = create<WorkUi>(() => FRESH);
 

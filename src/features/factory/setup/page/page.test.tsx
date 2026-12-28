@@ -114,6 +114,7 @@ const setup = (over: Partial<Setup> = {}): Setup =>
     external: "none",
     error: null,
     facts: facts(),
+    design: { by: "browser", capture: null },
     talk: [],
     found: [
       found("closed", "Refuse orders after closing", { key: "ORD-733", order: 0 }),
@@ -570,6 +571,7 @@ describe("the facts", () => {
       follow: "Follows: CLAUDE.md, 1 skill",
       tickets: "Tickets: Jira, 5 of 31 for you",
       left: "Left alone: 2 folders of yours",
+      design: "Design: In .openidea/design. Built is filled by the browser",
     });
   });
 
@@ -677,6 +679,46 @@ describe("the facts", () => {
     await press(/^Limits/);
     await act(async () => fireEvent.click(item(/^Set Each Limit/)));
     expect(executeAction).toHaveBeenCalledWith("factory.manage.edit", expect.objectContaining({ what: "limits" }));
+  });
+});
+
+describe("the fact about designs", () => {
+  const design = (over: Partial<Setup["design"]>) => setup({ design: { by: "browser", capture: null, ...over } });
+  const says = (of: Setup) =>
+    factGroups(of, look())
+      .flat()
+      .find((f) => f.id === "design")!.value;
+
+  it("says what fills Built", () => {
+    expect(says(design({ by: "pictures" }))).toBe("In .openidea/design. Built is filled by the Tester’s pictures");
+    expect(says(design({ by: "command", capture: "pnpm design:capture" }))).toBe(
+      "In .openidea/design. Built is filled by pnpm design:capture",
+    );
+  });
+
+  it("is changed in a menu; a command only where the project has one", async () => {
+    const now = design({});
+    await show(now);
+    client.setupEdit.mockResolvedValue({ ...design({ by: "pictures" }), revision: now.revision + 1 });
+    await press(/^Design/);
+    expect(item(/^A Command of the Project/).getAttribute("aria-disabled")).toBe("true");
+    await act(async () => fireEvent.click(item(/^The Tester’s Pictures/)));
+    expect(client.setupEdit).toHaveBeenCalledWith(now.revision, { type: "setDesign", by: "pictures", capture: null });
+  });
+
+  it("can go back to the command it had", async () => {
+    const now = design({ by: "command", capture: "pnpm design:capture" });
+    await show(now);
+    client.setupEdit.mockResolvedValue({ ...design({ by: "browser" }), revision: now.revision + 1 });
+    await press(/^Design/);
+    await act(async () => fireEvent.click(item(/^The Browser Draws/)));
+    await press(/^Design/);
+    await act(async () => fireEvent.click(item(/^pnpm design:capture/)));
+    expect(client.setupEdit).toHaveBeenLastCalledWith(now.revision + 1, {
+      type: "setDesign",
+      by: "command",
+      capture: "pnpm design:capture",
+    });
   });
 });
 

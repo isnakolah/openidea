@@ -292,7 +292,7 @@ pub(super) mod tests {
         };
         serde_json::from_value(json!({
             "id": "shop", "revision": 1, "reading": false, "sources": [], "found": [], "corrections": [],
-            "questions": [], "kind": ide_factory::kinds::built_in()[0],
+            "questions": [], "kind": ide_factory::kinds::built_in()[0], "design": { "by": "browser", "capture": null },
             "host": { "kind": "thisComputer", "name": "here", "connected": true, "asOfMs": 0.0, "enforcesLimits": false },
             "plan": { "revision": 1, "outcome": "A shop", "summary": "", "firstWorking": "", "riskiest": "",
                       "inScope": [], "later": [], "outOfScope": [], "text": "", "changes": [] },

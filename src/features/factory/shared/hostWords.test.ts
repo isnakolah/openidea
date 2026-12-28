@@ -18,8 +18,9 @@ const keyOf = (rule: Rule) => (typeof rule === "string" ? rule : rule[0]);
 const patternOf = (rule: Rule) => (typeof rule === "string" ? rule : rule[1]);
 
 const CRATES = new URL("../../../../crates/", import.meta.url);
-/** The factory, the runs and builds its agents start, and the games it plays. */
+/** The factory, its design book, the runs and builds its agents start, and the games it plays. */
 const sources = [
+  "ide-design/src/",
   "ide-factory/src/",
   "ide-game/src/",
   "ide-host/src/factory/",
@@ -29,6 +30,12 @@ const sources = [
   readdirSync(new URL(dir, CRATES), { recursive: true, encoding: "utf8" })
     .filter((f) => f.endsWith(".rs"))
     .map((f) => readFileSync(new URL(dir + f, CRATES), "utf8")),
+);
+/** What the window says of a capture, which the host only hands on. */
+sources.push(
+  ...["capture/inpage.ts", "src/features/browser/capture/job.ts", "src/features/browser/capture/drop.ts"].map((file) =>
+    readFileSync(new URL(`../${file}`, CRATES), "utf8"),
+  ),
 );
 
 afterEach(() => setLocale("en"));
@@ -61,6 +68,10 @@ describe("the list of sentences", () => {
     const gone = RULES.flatMap((rule) => pieces(rule).filter((piece) => !isSaid(piece.split(" "))));
     expect(gone).toEqual([]);
   });
+});
+
+it("calls Built by its name only", () => {
+  expect(worded("“Order list” is on the Built shelf. #47 built it.")).toBe("“Order list” is in Built. #47 built it.");
 });
 
 it("calls the processor in English as the pages do, and leaves what somebody wrote", () => {
@@ -271,6 +282,25 @@ describe("in Chinese", () => {
       "The project is made for .NET 9, and this computer has 8.0.404.": "此项目面向 .NET 9，而此计算机上有 8.0.404。",
       "You took Pull request 90 off Card deposits. Where does it belong?":
         "你已将 Pull request 90 从 Card deposits 中移除。它属于哪里？",
+    }));
+
+  it("says what the design book refuses, and what is wrong with its files", () =>
+    says({
+      "Only the capture changes what is built. Copy the frame to Coming Next and change it there.":
+        "只有截取会更改已构建的内容。请将画框复制到“即将推出”，再在那里更改。",
+      "#47 builds this design already.": "#47 已在构建此设计。",
+      "Set #47 aside first.": "请先搁置 #47。",
+      "Card form has no drawing yet.": "“Card form”还没有绘图。",
+      "This page can't be read. Fix .openidea/design/next/checkout/page.json first.":
+        "无法读取此页面。请先修复 .openidea/design/next/checkout/page.json。",
+      "Git left a conflict in this file.": "Git 在此文件中留下了冲突。",
+      ".openidea/design/book.json: Git left a conflict in this file.":
+        ".openidea/design/book.json：Git 在此文件中留下了冲突。",
+      "The drawing is 640 KB. At most 512 KB are shown.": "绘图为 640 KB，最多显示 512 KB。",
+      'The frame "bar" has two states called "usual".': "画框“bar”有两个名为“usual”的状态。",
+      "The design changed: Card form, Empty.": "设计已更改：Card form, Empty。",
+      "“Add a Task from a Ticket” is on the Built shelf. #47 built it.":
+        "“Add a Task from a Ticket”已进入“已构建”。由 #47 构建。",
     }));
 
   it("says why a start can be undone or not", () =>
@@ -1206,7 +1236,6 @@ describe("in Chinese", () => {
   it("says the design book", () =>
     says({
       "Designer 1 is drawing Menu. Leave a comment on it instead.": "设计师 1 正在绘制 Menu。请改为在上面留下评论。",
-      "The drawing is over 2 MB. Make its pictures smaller.": "绘图超过 2 MB。请缩小其中的图片。",
       "That frame is on another page": "该画框位于另一页",
       "A comment needs a place": "评论需要一个位置",
       "A choice needs at least two designs": "至少需要两个设计才能选择",
@@ -1215,7 +1244,35 @@ describe("in Chinese", () => {
       "There is nothing to choose on this page": "此页没有可选择的内容",
       "No files were given": "未提供文件",
       "The design book was written by a newer OpenIDEA": "设计手册由更新版本的 OpenIDEA 写入",
-      "That is not a version of a design": "这不是某个设计的版本",
+      "Reads the design": "正在读取设计",
+      "Edits the design": "正在编辑设计",
+      "Reviews the design": "正在审查设计",
+      "The capture needs this project open in OpenIDEA on a Mac.": "截取需要在 Mac 上的 OpenIDEA 中打开此项目。",
+      "You said that Built is filled by the browser": "你将“已构建”设为由浏览器填充",
+      "You said that Built is filled by `pnpm design:capture`": "你将“已构建”设为由 `pnpm design:capture` 填充",
+      "title: it is empty.": "title：内容为空。",
+      "You approved Card form: #47": "你批准了 Card form：#47",
+      "You made Card form a task: #47": "你批准了 Card form：#47",
+      "Card form has its place on the page now. Nothing was put back.":
+        "Card form 现在占用了它在页面上的位置。没有恢复任何内容。",
+      "The row Card form was in is gone. Nothing was put back.": "Card form 所在的行已不存在。没有恢复任何内容。",
+      "A drawing of Card form is not kept any more, so it can't be put back.":
+        "Card form 的一个绘图已不再保留，因此无法恢复。",
+      "Card form becomes checkout/form already": "Card form 已对应 checkout/form",
+      "You put Card form back": "你恢复了 Card form",
+      "Card form stands where Two was. Move it first.": "Card form 位于 Two 原来的位置。请先移动它。",
+      "This frame is not kept any more, so it can't be put back.": "此画框已不再保留，因此无法恢复。",
+      "It answered 500.": "它返回了 500。",
+      "Opened /login instead of /orders. Sign in once in the built-in browser.":
+        "打开的是 /login，而不是 /orders。请在内置浏览器中登录一次。",
+      "State refund: No button “Refund”. Closest: button “Refund ORD-123”":
+        "状态 refund：没有 button “Refund”。最接近的是：button “Refund ORD-123”",
+      "button “Pay” is behind dialog": "button “Pay” 被 dialog 挡住",
+      "orders/list, state usual: something still loads.": "orders/list，状态 usual：仍有内容在加载。",
+      "The product does not run here, and this capture may not start it. Start it first.":
+        "产品没有在此运行，而此次截取不能启动它。请先启动产品。",
+      "states: a screen has 1 to 24, not 30.": "states：一个界面有 1 到 24 个状态，而不是 30 个。",
+      "a ticket whose prefix is not among the book's samples": "前缀不在手册示例中的工单",
     }));
 
   it("says when a member or a step gives way", () =>

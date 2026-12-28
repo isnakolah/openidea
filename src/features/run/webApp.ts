@@ -8,10 +8,10 @@ import { create } from "zustand";
 import { executeAction, getAction } from "@/platform/actions";
 import { call, commands, type IdeError, type RunConfig } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
-import { useWebRunConfigs, type WebRunConfig } from "@/workbench/contributions";
+import { useWebRunConfigs, type WebAppService, type WebRunConfig } from "@/workbench/contributions";
 import { upsertConfig } from "./configs";
 import { dotnetCommand } from "./dotnetTypes";
-import type { Place } from "./places";
+import { worktreeAt, type Place } from "./places";
 import {
   adoptTemporary,
   isLive,
@@ -21,6 +21,7 @@ import {
   saveUserConfigs,
   selectConfig,
   startRun,
+  stopSession,
   useRun,
   type RunSession,
 } from "./store";
@@ -407,6 +408,29 @@ export function liveAppOf(configId: string, place: Place = null): WebApp | undef
     (a) => a.configId === configId && a.place === place && a.answered,
   );
 }
+
+const TAIL = 10;
+
+/** The web apps for features that need one running and don't show it. */
+export const webApps: WebAppService = {
+  urlAt: (configId, place) => liveAppOf(configId, worktreeAt(place))?.url ?? null,
+  runAt: (configId, place) => {
+    const at = worktreeAt(place);
+    const [last] = useRun
+      .getState()
+      .sessions.filter((s) => s.config.id === configId && placeOfSession(s) === at)
+      .sort((a, b) => Number(isLive(b)) - Number(isLive(a)) || b.startedAt - a.startedAt);
+    if (!last) return null;
+    return {
+      session: last.id,
+      running: isLive(last),
+      tail: consoleTexts(last.id)
+        .filter((line) => line.trim())
+        .slice(-TAIL),
+      stop: () => stopSession(last.id),
+    };
+  },
+};
 
 /**
  * "Run and open" (the browser's empty page): opens the app of `configId` in the IDE browser,

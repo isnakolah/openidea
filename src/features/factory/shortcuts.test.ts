@@ -10,6 +10,15 @@ const BOUND: Record<string, [string[], string[]]> = {
   "factory.design.actualSize": [["Meta+0"], ["Ctrl+0"]],
   "factory.design.zoomIn": [["Meta+="], ["Ctrl+="]],
   "factory.design.zoomOut": [["Meta+-"], ["Ctrl+-"]],
+  "factory.design.renamePage": [
+    ["F2", "Shift+F6"],
+    ["F2", "Shift+F6"],
+  ],
+  "factory.design.removePage": [["Backspace", "Delete"], ["Delete"]],
+  "factory.design.pageUp": [["Alt+Shift+Up"], ["Alt+Shift+Up"]],
+  "factory.design.pageDown": [["Alt+Shift+Down"], ["Alt+Shift+Down"]],
+  "factory.design.nextState": [["Alt+."], ["Alt+."]],
+  "factory.design.previousState": [["Alt+,"], ["Alt+,"]],
 };
 
 const before = useKeymap.getState();

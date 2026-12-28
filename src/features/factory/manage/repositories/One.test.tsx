@@ -21,13 +21,13 @@ vi.mock("@/editor/lineTokens", () => ({ previewColors: async () => null }));
 const asked = vi.spyOn(sampleClient, "act");
 const notify = vi.fn<NotificationService["notify"]>();
 
-function use(scene: Scene): void {
+function put(scene: Scene): void {
   setScene(scene);
   useFactory.setState({ factory: scene.factory });
 }
 
 async function show(name: string, part: string): Promise<void> {
-  use(reposOneScenes[name]!());
+  put(reposOneScenes[name]!());
   useSection.setState({ section: "repos", part });
   render(
     <>
@@ -107,7 +107,7 @@ describe("one repository", () => {
     const { network } = scene as WithKnowledge;
     const repositories = network!.repositories.map((r) => (r.owner ? { ...r, owner: { ...r.owner, why } } : r));
     const told = { ...scene, network: { ...network!, repositories } } as Scene;
-    use(told);
+    put(told);
     useSection.setState({ section: "repos", part: "payments" });
     render(<FactoryView />);
     const owner = (await screen.findByText("Owner")).closest("div");
@@ -151,7 +151,7 @@ describe("what the team learned", () => {
   });
 
   it("stands on the page of the task that learned it, until it is taken back", async () => {
-    use(reposOneScenes.ReposLearned!());
+    put(reposOneScenes.ReposLearned!());
     render(<LearnedInTask task={REFUND} />);
     const kept = await screen.findByRole("list", { name: "What was learned" });
     expect(kept).toHaveTextContent("Kept for payments: A deposit given back has no receipt");
@@ -162,7 +162,7 @@ describe("what the team learned", () => {
 
   it("asks for nothing and shows nothing where home is alone", () => {
     const read = vi.spyOn(sampleClient, "network");
-    use(reposPageScenes.ReposAlone!());
+    put(reposPageScenes.ReposAlone!());
     const { container } = render(<LearnedInTask task={REFUND} />);
     expect(container).toBeEmptyDOMElement();
     expect(read).not.toHaveBeenCalled();

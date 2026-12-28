@@ -5,9 +5,11 @@
 //! ([`policy`]), how a page reads as elements with refs ([`elements`]), which fields only the
 //! user types into ([`secrets`]), the capped console and network logs ([`buffers`]), W3C trace
 //! ids ([`trace`]), when a page is ready ([`load`]), the project's private browsing profile ([`profile`]), site data
-//! ([`site_data`]) and the scripts the view runs ([`scripts`]).
+//! ([`site_data`]), the scripts the view runs ([`scripts`]) and those that capture a page for the
+//! design book ([`capture`]).
 
 pub mod buffers;
+pub mod capture;
 pub mod elements;
 pub mod events;
 pub mod load;

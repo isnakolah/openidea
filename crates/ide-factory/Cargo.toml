@@ -9,6 +9,7 @@ license.workspace = true
 blake3.workspace = true
 globset.workspace = true
 ide-core.workspace = true
+ide-design.workspace = true
 ide-vfs.workspace = true
 jiff.workspace = true
 serde.workspace = true

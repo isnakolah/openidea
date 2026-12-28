@@ -26,8 +26,11 @@ use std::sync::Arc;
 /// Names the merge of a candidate in the history, so that a repeated landing finds it.
 const TRAILER: &str = "Factory-Landing";
 const SUITES: &str = "suites.json";
-/// What the factory itself writes into the project.
-const OWN: [&str; 2] = [ide_factory::policy::AGREEMENT, super::design::FOLDER];
+/// What the factory itself writes into the project. The design book is the project's.
+const OWN: [&str; 1] = [ide_factory::policy::AGREEMENT];
+const DESIGN: &str = super::design::FOLDER;
+const BOOK: &str = "book.json";
+const TWICE: &str = "Run the capture again: two tasks changed the same built screens.";
 /// Stands before our lines in `info/exclude`: only what follows it is ours to take away.
 const EXCLUDED: &str = "# OpenIDEA: the factory's own files stay out of the history";
 /// The same before the line for what is known about the repositories.
@@ -59,6 +62,8 @@ pub(crate) struct Suite {
 enum Merge {
     /// The copy holds the merge; its commit.
     Made(String),
+    /// The same, but both sides had changed the same built screens of the design book.
+    Twice(String),
     /// Files that could not be merged, and the conflict itself.
     Conflict { files: Vec<String>, diff: String },
 }
@@ -145,8 +150,9 @@ pub async fn integrate(
         merge(root, &copy, &from, &with, &message)
     })
     .await?;
+    let is_twice = matches!(merged, Merge::Twice(_));
     let commit = match merged {
-        Merge::Made(commit) => commit,
+        Merge::Made(commit) | Merge::Twice(commit) => commit,
         Merge::Conflict { files, diff } => {
             let bytes = diff.len() as f64;
             let digest = running.factory.keep_proof(diff.into_bytes(), "text/plain").await?;
@@ -243,11 +249,8 @@ pub async fn integrate(
             // It only shows them as changes.
             tracing::warn!("the factory's own files in {}: {}", root.display(), e.message);
         }
-        if own_files == OwnFiles::KeptOut {
-            return Ok(commit);
-        }
         let folder = git::project_folder(root)?;
-        with_own_files(root, &copy.join(folder), knowledge)
+        with_own_files(root, &copy.join(folder), own_files, knowledge)
     })
     .await?;
     let rechecked = played.rechecked(task, &tests, tested.is_some());
@@ -255,6 +258,7 @@ pub async fn integrate(
         remember_suite(&places.data, &Suite { commit: commit.clone(), ..now });
     }
 
+    let home = places.root.clone();
     let found = Found { commit: commit.clone(), rechecked, suite, unsteady, unchecked: played.told() };
     let (copy, target, saved) = (stage, branch.clone(), found.clone());
     super::blocking(move || {
@@ -267,6 +271,19 @@ pub async fn integrate(
         Ok(())
     })
     .await?;
+    if is_twice {
+        super::design::split(running, &home, &changed);
+        let told = running.factory.record(|c| {
+            ide_factory::design::note(c, TWICE);
+            Ok(())
+        });
+        if let Err(e) = told.await {
+            tracing::warn!("factory: the design's history: {}", e.message);
+        }
+    }
+    // Later, when the task is done on record: its page can leave Coming Next then.
+    super::design::on_disk(running);
+    super::design::when_running(running);
     Ok(landed(found))
 }
 
@@ -989,12 +1006,44 @@ fn merge(root: &Path, stage: &Path, head: &str, candidate: &Candidate, message: 
     }
     let conflicts = git::text(stage, &["diff", "--name-only", "--diff-filter=U", "-z"])?;
     let files: Vec<String> = conflicts.split('\0').filter(|f| !f.is_empty()).map(str::to_owned).collect();
+    let project = git::project_folder(root)?;
+    if let Some(is_twice) = settle_design(stage, &project, head, &candidate.commit, &files)? {
+        let mut args: Vec<&str> = identity.iter().map(String::as_str).collect();
+        args.extend(["commit", "--no-verify", "--quiet", "-m", message]);
+        git::text(stage, &args)?;
+        let commit = git::head(stage)?;
+        return Ok(if is_twice { Merge::Twice(commit) } else { Merge::Made(commit) });
+    }
     let diff = conflict_diff(stage)?;
     git::run(stage, &["merge", "--abort"])?;
     if files.is_empty() {
         return Err(IdeError::unavailable(format!("Git could not merge it: {} {}", out.stderr, out.stdout.trim())));
     }
     Ok(Merge::Conflict { files, diff })
+}
+
+/// The path in the design book of a file of the repository; `project` is the project's folder in it.
+fn in_design<'a>(path: &'a str, project: &str) -> Option<&'a str> {
+    let path = if project.is_empty() { path } else { path.strip_prefix(project)?.strip_prefix('/')? };
+    path.strip_prefix(DESIGN)?.strip_prefix('/')
+}
+
+/// Whether the capture writes it. Comments on a built screen are everyone's.
+fn is_captured(path: &str) -> bool {
+    ide_design::is_built_side(path) && !super::design::is_comment(path)
+}
+
+/// Solves a merge that conflicts only in the design book. The capture writes built screens again anyway, so
+/// the candidate's are taken; the rest is settled in [`with_design`]. Answers whether there were built
+/// ones, and `None` when something else is in the way.
+fn settle_design(stage: &Path, project: &str, head: &str, of: &str, files: &[String]) -> IdeResult<Option<bool>> {
+    let designs: Option<Vec<&str>> = files.iter().map(|f| in_design(f, project)).collect();
+    let Some(designs) = designs.filter(|all| !all.is_empty()) else { return Ok(None) };
+    for (file, path) in files.iter().zip(&designs) {
+        as_in(stage, file, if is_captured(path) { of } else { head })?;
+    }
+    let is_solved = git::text(stage, &["ls-files", "--unmerged"])?.is_empty();
+    Ok(is_solved.then(|| designs.iter().any(|path| is_captured(path))))
 }
 
 /// Keeps the factory's own files out of what Git shows as changes, or lets it show them again, as
@@ -1007,7 +1056,7 @@ pub(crate) fn keep_own_files(root: &Path, own: OwnFiles) -> IdeResult<()> {
 /// (`own`), it needs no line of its own.
 pub(crate) fn keep_knowledge(root: &Path, own: OwnFiles, knowledge: OwnFiles) -> IdeResult<()> {
     let line = if own == OwnFiles::InHistory { knowledge } else { OwnFiles::InHistory };
-    exclude(root, |text, folder| marked(text, folder, line, KNOWLEDGE_EXCLUDED, &[&knowledge_folder()]))
+    exclude(root, |text, folder| marked(text, folder, line, KNOWLEDGE_EXCLUDED, &[&knowledge_folder()], &[]))
 }
 
 fn knowledge_folder() -> String {
@@ -1034,11 +1083,12 @@ fn exclude(root: &Path, change: impl FnOnce(&str, &str) -> String) -> IdeResult<
 
 /// The lines of `info/exclude` with ours for the project in `folder` added or taken away.
 fn excluded(text: &str, folder: &str, own: OwnFiles) -> String {
-    marked(text, folder, own, EXCLUDED, &OWN)
+    // Earlier versions kept the design book out as well.
+    marked(text, folder, own, EXCLUDED, &OWN, &[DESIGN])
 }
 
-/// `folders` under the line `ours_after`.
-fn marked(text: &str, folder: &str, own: OwnFiles, ours_after: &str, folders: &[&str]) -> String {
+/// `folders` under the line `ours_after`; those that are `gone` are taken away.
+fn marked(text: &str, folder: &str, own: OwnFiles, ours_after: &str, folders: &[&str], gone: &[&str]) -> String {
     let mut top = String::from("/");
     for letter in folder.chars() {
         if matches!(letter, '\\' | '*' | '?' | '[') {
@@ -1049,11 +1099,13 @@ fn marked(text: &str, folder: &str, own: OwnFiles, ours_after: &str, folders: &[
     if !folder.is_empty() {
         top.push('/');
     }
-    let ours: Vec<String> = folders.iter().map(|own| format!("{top}{own}/")).collect();
+    let line = |own: &&str| format!("{top}{own}/");
+    let ours: Vec<String> = folders.iter().map(line).collect();
+    let gone: Vec<String> = gone.iter().map(line).collect();
     let mut out: Vec<&str> = Vec::new();
     let mut after_mark = false;
     for line in text.lines() {
-        if after_mark && ours.iter().any(|o| o == line) {
+        if after_mark && ours.iter().chain(&gone).any(|o| o == line) {
             // Another project of the repository may have lines under the same mark.
             continue;
         }
@@ -1084,12 +1136,13 @@ fn marked(text: &str, folder: &str, own: OwnFiles, ours_after: &str, folders: &[
     lines
 }
 
-/// Adds the factory's own files, as they are now, to the merge in the copy: they enter the history
-/// with a version and never by themselves. Answers the commit that has them. Ignored ones stay out, and
-/// what is known about the repositories where `knowledge` says so.
-fn with_own_files(root: &Path, project: &Path, knowledge: OwnFiles) -> IdeResult<String> {
+/// Adds the design book and, where they enter the history, the factory's own files to the merge in the
+/// copy, as they are now: with a version, never by themselves. Answers the commit that has them. Ignored
+/// ones stay out, and what is known about the repositories where `knowledge` says so.
+fn with_own_files(root: &Path, project: &Path, own: OwnFiles, knowledge: OwnFiles) -> IdeResult<String> {
+    with_design(root, project)?;
     let kept_out = format!(":(exclude){}", knowledge_folder());
-    for folder in OWN {
+    for folder in OWN.into_iter().filter(|_| own == OwnFiles::InHistory) {
         let (from, to) = (root.join(folder), project.join(folder));
         // A link would bring in something else.
         if !std::fs::symlink_metadata(&from).is_ok_and(|m| m.is_dir()) {
@@ -1122,6 +1175,86 @@ fn with_own_files(root: &Path, project: &Path, knowledge: OwnFiles) -> IdeResult
         git::text(project, &args)?;
     }
     git::head(project)
+}
+
+/// Settles the design book in the merge file by file. What the branch captured is the branch's. All else
+/// is the main checkout's, also what is not committed there yet, and a task can't change it.
+fn with_design(root: &Path, project: &Path) -> IdeResult<()> {
+    let (top, folder) = (git::top(project)?, git::project_folder(project)?);
+    let whole = |path: &str| git::in_repository(&format!("{DESIGN}/{path}"), &folder);
+    let (head, branch) = ("HEAD^1", "HEAD^2");
+    let base = git::text(project, &["merge-base", head, branch])?.trim().to_owned();
+    let changed = git::text(&top, &["diff-tree", "-r", "-z", "--name-only", "--no-renames", &base, branch])?;
+    let changed: BTreeSet<&str> = changed.split('\0').filter_map(|p| in_design(p, &folder)).collect();
+
+    // Where the book is gone or a link, nothing is to be learned from it.
+    let home = root.join(DESIGN);
+    let is_there = std::fs::symlink_metadata(&home).is_ok_and(|m| m.is_dir());
+    let status = if is_there {
+        let whole = "--untracked-files=all";
+        git::text(root, &["--no-optional-locks", "status", "--porcelain", "-z", "--no-renames", whole, "--", DESIGN])?
+    } else {
+        String::new()
+    };
+    let here = git::project_folder(root)?;
+    let open: BTreeSet<&str> = status.split('\0').filter_map(|l| in_design(l.get(3..)?, &here)).collect();
+
+    let is_branchs = |path: &str| is_captured(path) && changed.contains(path);
+    let has_book = git::run(&top, &["rev-parse", "--verify", "--quiet", &format!("{head}:{}", whole(BOOK))])?.ok;
+    for path in changed.iter().filter(|p| !is_branchs(p) && !open.contains(*p)) {
+        // A book that began on the branch has its first file from there.
+        if *path != BOOK || has_book {
+            as_in(&top, &whole(path), head)?;
+        }
+    }
+    let mut copied = false;
+    for path in open.into_iter().filter(|p| !is_branchs(p)) {
+        let (from, to) = (home.join(path), project.join(DESIGN).join(path));
+        match std::fs::symlink_metadata(&from) {
+            Ok(m) if m.is_file() => {
+                if let Some(folder) = to.parent() {
+                    std::fs::create_dir_all(folder)?;
+                }
+                std::fs::copy(&from, &to)?;
+            }
+            Ok(_) => continue,
+            Err(_) if to.exists() => std::fs::remove_file(&to)?,
+            Err(_) => continue,
+        }
+        copied = true;
+    }
+    if changed.contains(BOOK) {
+        let of = |commit: &str| git::run(&top, &["show", &format!("{commit}:{}", whole(BOOK))]);
+        let (theirs, before) = (of(branch)?, of(&base)?);
+        let file = project.join(DESIGN).join(BOOK);
+        if let Ok(ours) = std::fs::read(&file)
+            && let Some(both) = with_groups(&ours, theirs.stdout.as_bytes(), before.stdout.as_bytes())
+        {
+            ide_vfs::write_atomic(&file, &both)?;
+            copied = true;
+        }
+    }
+    if copied {
+        git::text(project, &["add", "-A", "--", DESIGN])?;
+    }
+    Ok(())
+}
+
+/// `ours`, a `book.json`, with the groups that `theirs` has and `before` had not; `None` when that is none.
+fn with_groups(ours: &[u8], theirs: &[u8], before: &[u8]) -> Option<Vec<u8>> {
+    use serde_json::Value;
+    let read = |bytes: &[u8]| serde_json::from_slice::<Value>(bytes).ok();
+    let groups = |book: &Value| book["groups"].as_array().cloned().unwrap_or_default();
+    let has = |all: &[Value], group: &Value| all.iter().any(|g| g["id"] == group["id"]);
+    let mut book = read(ours)?;
+    let (mut all, earlier) = (groups(&book), read(before).map(|b| groups(&b)).unwrap_or_default());
+    let new: Vec<Value> = groups(&read(theirs)?).into_iter().filter(|g| !has(&earlier, g) && !has(&all, g)).collect();
+    if new.is_empty() {
+        return None;
+    }
+    all.extend(new);
+    book.as_object_mut()?.insert("groups".into(), Value::Array(all));
+    ide_design::written(BOOK, &serde_json::to_vec(&book).ok()?).ok()
 }
 
 fn copy_files(from: &Path, to: &Path) -> IdeResult<()> {
@@ -1175,7 +1308,7 @@ fn advance(root: &Path, branch: &str, from: &str, to: &str) -> IdeResult<()> {
         // Left by a landing that was cut off: the file already is what it is about to become.
         if state.starts_with([' ', '?']) && is_as_in(&checkout, path, to)? {
             there.push(path);
-        } else if own.iter().any(|f| Path::new(path).starts_with(f)) {
+        } else if own.iter().any(|f| Path::new(path).starts_with(f)) || in_design(path, &folder).is_some() {
             newer.push(path.to_owned());
         } else {
             in_the_way.push(path.to_owned());
@@ -1191,8 +1324,8 @@ fn advance(root: &Path, branch: &str, from: &str, to: &str) -> IdeResult<()> {
             in_the_way.join(", ")
         )));
     }
-    // The factory went on writing its own files meanwhile. The version gets what was tested, the
-    // folder keeps what is there now.
+    // The factory went on writing its own files and the design meanwhile. The version gets what was
+    // tested, the folder keeps what is there now. Only a built screen is as the branch captured it.
     let mut kept: Vec<(&String, Option<Vec<u8>>)> = Vec::new();
     for path in &newer {
         use std::io::ErrorKind::{NotADirectory, NotFound};
@@ -1218,7 +1351,19 @@ fn advance(root: &Path, branch: &str, from: &str, to: &str) -> IdeResult<()> {
             let _ = git::run(&checkout, &["--literal-pathspecs", "reset", "--quiet", "--", path]);
         }
     }
-    for (path, bytes) in kept {
+    for (path, mut bytes) in kept {
+        let design = in_design(path, &folder);
+        if moved.is_ok() && design.is_some_and(is_captured) {
+            continue;
+        }
+        if moved.is_ok() && design == Some(BOOK) {
+            let of = |commit: &str| {
+                let shown = git::run(&checkout, &["show", &format!("{commit}:{path}")]);
+                shown.map(|out| out.stdout).unwrap_or_default()
+            };
+            let both = |ours: &Vec<u8>| with_groups(ours, of(to).as_bytes(), of(from).as_bytes());
+            bytes = bytes.as_ref().and_then(both).or(bytes);
+        }
         let at = checkout.join(path);
         match bytes {
             Some(bytes) => ide_vfs::write_atomic(&at, &bytes).map(drop)?,
@@ -1318,7 +1463,7 @@ mod tests {
         fn merged(&self, candidate: &Candidate) -> (String, String) {
             let head = git::head(&self.root).unwrap();
             match merge(&self.root, &self.stage, &head, candidate, "Work\n\nFactory-Landing: #1A x\n").unwrap() {
-                Merge::Made(commit) => (head, commit),
+                Merge::Made(commit) | Merge::Twice(commit) => (head, commit),
                 Merge::Conflict { files, .. } => panic!("{files:?}"),
             }
         }
@@ -1400,7 +1545,7 @@ mod tests {
         let candidate = shop.candidate("a.txt", "two\n");
         let (head, _) = shop.merged(&candidate);
         shop.write(plan, "plan 2\n");
-        let to = with_own_files(&shop.root, &shop.stage, OwnFiles::KeptOut).unwrap();
+        let to = with_own_files(&shop.root, &shop.stage, OwnFiles::InHistory, OwnFiles::KeptOut).unwrap();
 
         // A folder in its place cannot be read as a file on any system.
         std::fs::remove_file(shop.root.join(plan)).unwrap();
@@ -1684,7 +1829,7 @@ mod tests {
 
         shop.git(&["worktree", "add", "-q", "--detach", &shop.stage.to_string_lossy(), &head]);
         git::text(&shop.stage, &["merge", "--no-ff", "-q", "-m", "landing", &commit]).unwrap();
-        let to = with_own_files(&shop.root, &shop.stage, OwnFiles::KeptOut).unwrap();
+        let to = with_own_files(&shop.root, &shop.stage, OwnFiles::InHistory, OwnFiles::KeptOut).unwrap();
         // The record moved on while the merge was tested.
         shop.write(".openidea/factory/plan.md", "plan 2\n");
         advance(&shop.root, "main", &head, &to).unwrap();
@@ -1710,6 +1855,222 @@ mod tests {
 
     fn status(shop: &Shop) -> String {
         shop.git(&["status", "--porcelain", "--untracked-files=all"])
+    }
+
+    const DRAWN: &str = "built/work-board/bar.usual.html";
+
+    impl Shop {
+        /// Writes a file of the design book.
+        fn draw(&self, path: &str, text: &str) {
+            let at = self.root.join(DESIGN).join(path);
+            std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+            std::fs::write(at, text).unwrap();
+        }
+        fn drawn(&self, path: &str) -> String {
+            self.read(&format!("{DESIGN}/{path}"))
+        }
+        fn landed(&self, path: &str) -> String {
+            self.git(&["show", &format!("HEAD:{DESIGN}/{path}")])
+        }
+        /// Commits everything. [`git::commit_all`] leaves out what is new under `.openidea/`.
+        fn commit(&self, message: &str) {
+            self.git(&["add", "-A"]);
+            self.git(&["commit", "-q", "-m", message]);
+        }
+        /// A committed book with one built screen and one page of Coming Next.
+        fn with_book(&self) {
+            self.draw("book.json", "{\n  \"format\": 2\n}\n");
+            self.draw(DRAWN, "<div>first</div>\n");
+            self.draw("built/work-board/list.usual.html", "<div>first list</div>\n");
+            self.draw("next/refunds/bar.usual.html", "<div>first idea</div>\n");
+            self.commit("book");
+        }
+        /// A candidate that writes these files of the book.
+        fn designs(&self, files: &[(&str, &str)]) -> Candidate {
+            self.git(&["checkout", "-q", "-b", "work"]);
+            files.iter().for_each(|(path, text)| self.draw(path, text));
+            self.commit("work");
+            let commit = git::head(&self.root).unwrap();
+            self.git(&["checkout", "-q", "main"]);
+            Candidate { commit, ..shop().candidate("a.txt", "two\n") }
+        }
+        /// Lands it, with the book of the main checkout as it is now.
+        fn land(&self, candidate: &Candidate, own: OwnFiles) {
+            let (head, _) = self.merged(candidate);
+            let to = with_own_files(&self.root, &self.stage, own, OwnFiles::InHistory).unwrap();
+            advance(&self.root, "main", &head, &to).unwrap();
+            assert_eq!(git::head(&self.root).unwrap(), to);
+        }
+    }
+
+    #[test]
+    fn a_landing_takes_built_from_the_branch_and_the_rest_from_the_main_checkout() {
+        for own in [OwnFiles::KeptOut, OwnFiles::InHistory] {
+            let shop = shop();
+            shop.with_book();
+            let candidate = shop.designs(&[
+                (DRAWN, "<div>of the branch</div>\n"),
+                ("next/refunds/bar.usual.html", "<div>of the branch</div>\n"),
+                ("next/of-the-branch/page.json", "{}\n"),
+                ("built/work-board/comments/c-1.json", "{\"of\": \"the branch\"}\n"),
+            ]);
+            shop.draw("next/refunds/bar.usual.html", "<div>second idea</div>\n");
+            shop.draw("next/late-orders/page.json", "{}\n");
+            shop.draw("built/work-board/comments/c-2.json", "{}\n");
+            shop.land(&candidate, own);
+
+            for (path, text) in [
+                (DRAWN, "<div>of the branch</div>"),
+                ("built/work-board/list.usual.html", "<div>first list</div>"),
+                ("next/refunds/bar.usual.html", "<div>second idea</div>"),
+                ("next/late-orders/page.json", "{}"),
+                ("built/work-board/comments/c-2.json", "{}"),
+            ] {
+                assert_eq!((shop.landed(path).as_str(), shop.drawn(path).trim_end()), (text, text), "{own:?} {path}");
+            }
+            let files = shop.git(&["ls-tree", "-r", "--name-only", "HEAD"]);
+            assert!(!files.contains("of-the-branch") && !files.contains("c-1.json"), "{files}");
+            assert_eq!(status(&shop), "", "nothing of the book is left to commit");
+        }
+    }
+
+    /// `commit_all` leaves out what the IDE makes by the same rule as the factory does.
+    #[test]
+    fn new_screens_a_builder_captured_land_with_its_work() {
+        let shop = shop();
+        shop.with_book();
+        shop.git(&["checkout", "-q", "-b", "work"]);
+        let new = ["screens/orders/list.json", "built/orders/list.usual.html", "styles/orders.css"];
+        new.iter().for_each(|path| shop.draw(path, &format!("{path}\n")));
+        shop.write(".openidea/changelists.json", "{}\n");
+        assert!(git::commit_all(&shop.root, "work").unwrap());
+        let commit = git::head(&shop.root).unwrap();
+        shop.git(&["checkout", "-q", "main"]);
+        let candidate = Candidate { commit, ..self::shop().candidate("a.txt", "two\n") };
+        shop.land(&candidate, OwnFiles::KeptOut);
+        for path in new {
+            assert_eq!((shop.landed(path).as_str(), shop.drawn(path).trim_end()), (path, path));
+        }
+        assert!(!shop.git(&["ls-tree", "-r", "--name-only", "HEAD"]).contains("changelists"));
+    }
+
+    #[test]
+    fn a_newer_capture_of_the_main_checkout_lands_where_the_branch_changed_nothing() {
+        let shop = shop();
+        shop.with_book();
+        let candidate = shop.designs(&[(DRAWN, "<div>of the branch</div>\n")]);
+        // Captured here, and in no commit yet: one screen again, one new, one gone.
+        shop.draw(DRAWN, "<div>captured here</div>\n");
+        shop.draw("built/work-board/late.usual.html", "<div>late</div>\n");
+        std::fs::remove_file(shop.root.join(DESIGN).join("built/work-board/list.usual.html")).unwrap();
+        shop.draw("styles/board.css", ".board__bar {}\n");
+        shop.land(&candidate, OwnFiles::KeptOut);
+
+        assert_eq!(shop.landed(DRAWN), "<div>of the branch</div>", "the branch changed this one");
+        assert_eq!(shop.drawn(DRAWN), "<div>of the branch</div>\n");
+        assert_eq!(shop.landed("built/work-board/late.usual.html"), "<div>late</div>");
+        assert_eq!(shop.landed("styles/board.css"), ".board__bar {}");
+        assert!(!shop.git(&["ls-tree", "-r", "--name-only", "HEAD"]).contains("list.usual.html"));
+        assert_eq!(status(&shop), "");
+    }
+
+    #[test]
+    fn a_group_the_branch_added_is_kept_beside_those_of_the_main_checkout() {
+        let book = |groups: &str| format!("{{\n  \"format\": 2,\n  \"groups\": [{groups}]\n}}\n");
+        let (shop_group, gone) = (r#"{ "id": "shop", "title": "Shop" }"#, r#"{ "id": "old", "title": "Old" }"#);
+        let (theirs, ours) = (r#"{ "id": "back", "title": "Back" }"#, r#"{ "id": "mail", "title": "Mail" }"#);
+        for open in [false, true] {
+            let shop = shop();
+            shop.with_book();
+            shop.draw(BOOK, &book(&[shop_group, gone].join(", ")));
+            shop.commit("groups");
+            let candidate = shop.designs(&[(BOOK, &book(&[shop_group, gone, theirs].join(", ")))]);
+            shop.draw(BOOK, &book(&[ours, shop_group].join(", ")));
+            if !open {
+                shop.commit("main went on");
+            }
+            shop.land(&candidate, OwnFiles::KeptOut);
+            for text in [shop.landed(BOOK), shop.drawn(BOOK)] {
+                let read: serde_json::Value = serde_json::from_str(&text).unwrap();
+                let ids: Vec<&str> =
+                    read["groups"].as_array().unwrap().iter().map(|g| g["id"].as_str().unwrap()).collect();
+                assert_eq!(ids, ["mail", "shop", "back"], "open: {open}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_book_that_moves_on_while_the_merge_is_tested_keeps_what_it_has() {
+        let shop = shop();
+        shop.with_book();
+        let group = |id: &str| format!("{{\"format\": 2, \"groups\": [{{\"id\": \"{id}\", \"title\": \"{id}\"}}]}}\n");
+        let candidate = shop.designs(&[(BOOK, &group("back")), (DRAWN, "<div>of the branch</div>\n")]);
+        let next = "next/refunds/bar.usual.html";
+        shop.draw(next, "<div>second idea</div>\n");
+        let (head, _) = shop.merged(&candidate);
+        let to = with_own_files(&shop.root, &shop.stage, OwnFiles::KeptOut, OwnFiles::InHistory).unwrap();
+        shop.draw(next, "<div>third idea</div>\n");
+        shop.draw(BOOK, &group("mail"));
+        advance(&shop.root, "main", &head, &to).unwrap();
+        assert_eq!(
+            (shop.landed(next).as_str(), shop.drawn(next).as_str()),
+            ("<div>second idea</div>", "<div>third idea</div>\n")
+        );
+        let book = shop.drawn(BOOK);
+        assert!(book.contains("mail") && book.contains("back"), "{book}");
+    }
+
+    #[test]
+    fn a_merge_that_conflicts_only_in_built_screens_goes_on() {
+        let shop = shop();
+        shop.with_book();
+        let candidate = shop.designs(&[(DRAWN, "<div>of the branch</div>\n")]);
+        shop.draw(DRAWN, "<div>of another task</div>\n");
+        shop.commit("landed meanwhile");
+        let head = git::head(&shop.root).unwrap();
+        let merged = merge(&shop.root, &shop.stage, &head, &candidate, "Work\n\nFactory-Landing: #1A x\n").unwrap();
+        assert!(matches!(merged, Merge::Twice(_)));
+        let to = with_own_files(&shop.root, &shop.stage, OwnFiles::KeptOut, OwnFiles::InHistory).unwrap();
+        advance(&shop.root, "main", &head, &to).unwrap();
+        assert_eq!(shop.landed(DRAWN), "<div>of the branch</div>");
+        assert_eq!(shop.git(&["log", "-1", "--format=%P"]), format!("{head} {}", candidate.commit));
+
+        // With code in the way as well it goes back to its Builder.
+        shop.git(&["checkout", "-q", "-b", "more"]);
+        shop.write("a.txt", "two\n");
+        shop.draw(DRAWN, "<div>more</div>\n");
+        shop.commit("more");
+        let more = Candidate { commit: git::head(&shop.root).unwrap(), ..candidate };
+        shop.git(&["checkout", "-q", "main"]);
+        shop.write("a.txt", "three\n");
+        shop.draw(DRAWN, "<div>again</div>\n");
+        shop.commit("main went on");
+        let head = git::head(&shop.root).unwrap();
+        let merged = merge(&shop.root, &shop.stage, &head, &more, "More").unwrap();
+        assert!(matches!(merged, Merge::Conflict { files, .. } if files.len() == 2));
+    }
+
+    #[test]
+    fn a_landing_puts_the_book_back_when_the_main_checkout_lost_its_folder() {
+        let shop = shop();
+        shop.with_book();
+        let candidate = shop.designs(&[("next/refunds/bar.usual.html", "<div>of the branch</div>\n")]);
+        shop.merged(&candidate);
+        std::fs::remove_dir_all(shop.root.join(DESIGN)).unwrap();
+        with_own_files(&shop.root, &shop.stage, OwnFiles::KeptOut, OwnFiles::InHistory).unwrap();
+        let at = |path: &str| std::fs::read_to_string(shop.stage.join(DESIGN).join(path)).unwrap();
+        assert_eq!(at("next/refunds/bar.usual.html"), "<div>first idea</div>\n");
+        assert_eq!(at(DRAWN), "<div>first</div>\n");
+    }
+
+    #[test]
+    fn the_line_an_earlier_version_kept_the_book_out_with_goes() {
+        let before = format!("mine.txt\n{EXCLUDED}\n/.openidea/factory/\n/.openidea/design/\n");
+        let kept = excluded(&before, "", OwnFiles::KeptOut);
+        assert_eq!(kept, format!("mine.txt\n{EXCLUDED}\n/.openidea/factory/\n"));
+        assert_eq!(excluded(&before, "", OwnFiles::InHistory), "mine.txt\n");
+        let own = "/.openidea/design/\n";
+        assert_eq!(excluded(own, "", OwnFiles::InHistory), own, "a line of the person stays");
     }
 
     #[test]
@@ -1739,7 +2100,7 @@ mod tests {
 
         keep_own_files(&shop.root, OwnFiles::InHistory).unwrap();
         assert_eq!(std::fs::read_to_string(&exclude).unwrap(), "# mine\nnotes.txt\n");
-        let to = with_own_files(&shop.root, &shop.stage, OwnFiles::KeptOut).unwrap();
+        let to = with_own_files(&shop.root, &shop.stage, OwnFiles::InHistory, OwnFiles::KeptOut).unwrap();
         advance(&shop.root, "main", &head, &to).unwrap();
         assert_eq!(shop.git(&["show", "HEAD:.openidea/factory/plan.md"]), "plan 1");
     }
@@ -1757,7 +2118,7 @@ mod tests {
             assert_eq!(status(&shop).contains("payments.toml"), chosen == OwnFiles::InHistory);
             assert!(status(&shop).contains("plan.md"), "the rest is shown");
 
-            let to = with_own_files(&shop.root, &shop.stage, chosen).unwrap();
+            let to = with_own_files(&shop.root, &shop.stage, OwnFiles::InHistory, chosen).unwrap();
             advance(&shop.root, "main", &head, &to).unwrap();
             let landed = shop.git(&["ls-tree", "-r", "--name-only", "HEAD"]);
             assert!(landed.contains("plan.md"), "{landed}");
@@ -2170,7 +2531,7 @@ mod tests {
                 assert_eq!(files, [path]);
                 diff
             }
-            Merge::Made(_) => panic!("both changed it"),
+            Merge::Made(_) | Merge::Twice(_) => panic!("both changed it"),
         }
     }
 

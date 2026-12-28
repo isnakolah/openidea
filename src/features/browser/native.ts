@@ -4,6 +4,7 @@
  */
 import { Channel } from "@tauri-apps/api/core";
 import { callDesktop } from "@/platform/ipc";
+import type { CaptureCall, DesignScheme } from "@/bindings";
 import type { Access, ConsoleEntry, LoadReport, LoadState, NetworkBody, NetworkEntry } from "./model";
 
 export type BrowserEvent =
@@ -48,6 +49,19 @@ export interface Frame {
   /** Of its corners. */
   radius?: number;
   zoom: number;
+}
+
+/** A page nobody sees, for a capture of the design book. */
+export interface CaptureView {
+  width: number;
+  height: number;
+  scheme: DesignScheme;
+  /** Without the project's cookies and storage. */
+  fresh: boolean;
+  /** Where chance starts. */
+  seed: number;
+  /** Milliseconds since 1970 the page's clock begins at; null: the real time. */
+  clock: number | null;
 }
 
 /** What the pane asks of a view: where it sits, and whether it shows. */
@@ -242,5 +256,9 @@ export const browserNative = {
   forgetSite: (site: string) => callDesktop<void>("browser_forget_site", { site }),
   allowedSites: () => callDesktop<string[]>("browser_allowed_sites", {}),
   setProjectPorts: (ports: number[]) => callDesktop<void>("browser_set_project_ports", { ports }),
+  /** `navigate` and `close` take the view it answers. */
+  captureOpen: (view: CaptureView) => callDesktop<number>("browser_capture_open", { ...view }),
+  /** Answers JSON; what the page objects to is an error in its own words. */
+  captureRun: (view: number, call: CaptureCall) => callDesktop<string>("browser_capture_run", { view, call }),
   openInSafari: (url: string) => callDesktop<void>("web_open", { url, browser: "safari" }),
 };

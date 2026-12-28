@@ -38,6 +38,7 @@ CLAUDE.local.md
 .claude/*
 !.claude/skills/
 .claude/skills/*
+!.claude/skills/design
 !.claude/skills/pr
 !.claude/skills/verify
 

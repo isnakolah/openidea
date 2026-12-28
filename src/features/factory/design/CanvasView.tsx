@@ -1,10 +1,9 @@
 /** The Canvas view of the Design tab: a page's frames, the whole book, or the options of a choice. */
-import { formatBinding, isMacHost } from "@/platform/keymap";
 import { useMemo, useRef, useState } from "react";
 import clsx from "clsx";
+import { formatBinding, isMacHost } from "@/platform/keymap";
 import { tx as translate, useTx } from "@/platform/i18n";
-import type { DesignBook, DesignChoice, DesignFrame, DesignPage } from "@/platform/ipc";
-import { notifications } from "@/workbench/contributions";
+import type { DesignBook, DesignChoice, DesignFrame, DesignFrameState, DesignPage } from "@/platform/ipc";
 import {
   Button,
   Icon,
@@ -15,6 +14,7 @@ import {
   showContextMenu,
   Slider,
   Toolbar,
+  tooltipAttrs,
   type MenuItem,
 } from "@/ui";
 import { when } from "../shared/format";
@@ -26,17 +26,34 @@ import {
   commentsOn,
   entriesOf,
   framesOn,
+  isEditable,
   isHeldByOther,
   kindOf,
   layOutBook,
   layOutOptions,
+  sizeOf,
+  spotOf,
+  stateOf,
   WHOLE_BOOK,
   type BookItem,
   type OptionGroup,
 } from "./model";
 import { EntryPicture, FramePicture } from "./Picture";
-import { change, openComment, openEntry, placed, useDesign, writeAt, type CompareMode } from "./state";
-import { boundsOf, toScreen, type Rect, type View } from "./viewport";
+import {
+  change,
+  draw,
+  openComment,
+  openEntry,
+  placed,
+  removeFrame,
+  removeState,
+  showState,
+  useDesign,
+  writeAt,
+  type CompareMode,
+} from "./state";
+import { StateSwitch } from "./StateSwitch";
+import { boundsOf, intersects, toScreen, type Rect, type View } from "./viewport";
 import styles from "./Canvas.module.css";
 
 const presentOn = (book: DesignBook, page: string) => book.present.filter((p) => p.page === page);
@@ -60,47 +77,15 @@ function zoomItems(): MenuItem[] {
   ];
 }
 
-export function addItems(page: string): MenuItem[] {
-  return [
-    { label: "Add From Files…", run: () => void addFiles() },
-    ...(page === WHOLE_BOOK ? [] : [{ label: "Empty Frame", run: () => void addFrame(page) } satisfies MenuItem]),
-  ];
+export function addItems(): MenuItem[] {
+  return [{ label: "Add From Files…", run: () => void addFiles() }];
 }
 
-/** An empty frame right of everything on the page, for a designer to draw in. */
-async function addFrame(page: string) {
-  const { book } = useDesign.getState();
-  const all = boundsOf(book?.frames.filter((f) => f.page === page) ?? []);
-  const frame: DesignFrame = {
-    id: crypto.randomUUID(),
-    page,
-    title: translate("New frame"),
-    note: null,
-    x: all ? Math.round(all.x + all.width + 60) : 32,
-    y: all ? Math.round(all.y) : 54,
-    width: 375,
-    height: 400,
-    html: "",
-    holder: null,
-    option: null,
-    entry: null,
-    revision: 0,
-  };
-  if (await putFrame(frame)) useDesign.setState({ selection: [frame.id] });
-}
-
-/** Saves a new frame and lets go of it: whoever saves a frame holds it. */
-async function putFrame(frame: DesignFrame): Promise<boolean> {
-  if (!(await change({ type: "designFrameSave", frame }))) return false;
-  await change({ type: "designHold", frame: frame.id, hold: false });
-  return true;
-}
-
-function CanvasTools({ page, view }: { page: string; view: View }) {
+/** `adds`: something can be put on this canvas; on Built only the capture does. */
+function CanvasTools({ adds, view }: { adds: boolean; view: View }) {
   const tx = useTx();
   const tool = useDesign((s) => s.tool);
-  const [open, setOpen] = useState<"add" | "zoom" | null>(null);
-  const add = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
   const zoom = useRef<HTMLButtonElement>(null);
   return (
     <div className={styles.tools} data-canvas-ui="">
@@ -126,30 +111,21 @@ function CanvasTools({ page, view }: { page: string; view: View }) {
           pressed={tool === "comment"}
           onClick={() => useDesign.setState({ tool: tool === "comment" ? "select" : "comment" })}
         />
-        <IconButton
-          ref={add}
-          size="large"
-          icon="plus"
-          title="Add a Frame, a Picture or a File"
-          aria-haspopup="menu"
-          aria-expanded={open === "add"}
-          onClick={() => setOpen("add")}
-        />
+        {adds && <IconButton size="large" icon="plus" title="Add Designs…" onClick={() => void addFiles()} />}
         <i className={styles.divider} aria-hidden="true" />
         <Button
           ref={zoom}
           size="small"
           variant="ghost"
           aria-haspopup="menu"
-          aria-expanded={open === "zoom"}
+          aria-expanded={open}
           aria-label={tx`Zoom, ${Math.round(view.zoom * 100)} %`}
-          onClick={() => setOpen("zoom")}
+          onClick={() => setOpen(true)}
         >
           {`${Math.round(view.zoom * 100)} %`}
         </Button>
       </Toolbar>
-      <Menu open={open === "add"} onClose={() => setOpen(null)} anchor={add} placement="top" items={addItems(page)} />
-      <Menu open={open === "zoom"} onClose={() => setOpen(null)} anchor={zoom} placement="top" items={zoomItems()} />
+      <Menu open={open} onClose={() => setOpen(false)} anchor={zoom} placement="top" items={zoomItems()} />
     </div>
   );
 }
@@ -157,103 +133,202 @@ function CanvasTools({ page, view }: { page: string; view: View }) {
 // ---------------------------------------------------------------------------
 // A page of frames
 
-async function removeFrame(frame: DesignFrame) {
-  if (!(await change({ type: "designFrameRemove", frame: frame.id }))) return;
-  notifications().notify({
-    level: "info",
-    title: translate`Removed ${frame.title}.`,
-    key: `design-remove-${frame.id}`,
-    system: false,
-    actions: [{ label: "Undo", undo: true, run: () => void putFrame({ ...frame, holder: null }) }],
+function frameItems(book: DesignBook, page: DesignPage, id: string): MenuItem[] {
+  const frame = book.frames.find((f) => f.id === id);
+  if (!frame) return [];
+  const { states, spread } = useDesign.getState();
+  const state = stateOf(frame, states[id]);
+  const entry = book.entries.find((e) => e.id === frame.entry || e.frame === frame.id);
+  const taken = isHeldByOther(frame);
+  const action = (name: string, over: { checked?: boolean; disabled?: boolean } = {}): MenuItem => ({
+    kind: "action",
+    action: `factory.design.${name}`,
+    arg: { frame: id },
+    icon: null,
+    ...over,
+  });
+  return [
+    { label: "Comment", shortcut: "C", run: () => writeAt(page.id, { frame: id, x: 0.5, y: 0.5 }) },
+    ...(frame.states.length > 1 ? [action("allStates", { checked: spread.includes(id) })] : []),
+    ...(state?.from ? [action("changes")] : []),
+    action("earlier"),
+    ...(entry
+      ? [{ label: "Show in the Book", run: () => openEntry(entry.id, entry.kind) } satisfies MenuItem]
+      : [action("makeEntry")]),
+    { kind: "separator" },
+    ...(page.shelf === "built" ? [action("copyToNext")] : []),
+    ...(page.shelf === "built" && book.builtBy === "browser" && book.screens?.some((s) => s.id === id)
+      ? [action("captureFrame")]
+      : []),
+    action("copyName"),
+    ...(isEditable(page)
+      ? ([
+          ...(state?.movedOn && state.from !== null
+            ? [
+                {
+                  label: "Copy Again from Built",
+                  run: () =>
+                    void draw({ type: "copy", from: state.from!, allStates: false, page: page.id, title: state.title }),
+                },
+              ]
+            : []),
+          { kind: "separator" },
+          action("caption", { disabled: taken }),
+          action("rowTitle", { disabled: taken }),
+          { kind: "separator" },
+          frame.holder === "You"
+            ? { label: "Let Go of the Frame", run: () => void change({ type: "designHold", frame: id, hold: false }) }
+            : {
+                label: "Hold the Frame",
+                disabled: taken,
+                run: () => void change({ type: "designHold", frame: id, hold: true }),
+              },
+          ...(frame.states.length > 1 && state
+            ? [{ label: "Remove State", danger: true, disabled: taken, run: () => void removeState(frame, state) }]
+            : []),
+          { label: "Remove Frame", danger: true, disabled: taken, run: () => void removeFrame(frame) },
+        ] satisfies MenuItem[])
+      : []),
+  ];
+}
+
+const SPREAD_GAP = 40;
+/** Room under a frame for the title over each of its states. */
+const SPREAD_TOP = 56;
+
+/** All states of a frame in a row under it, for looking only. */
+function spreadOf(frame: DesignFrame): CanvasNode[] {
+  let { x } = frame;
+  const shown = Math.max(...frame.states.map((s) => sizeOf(frame, s).height), frame.height);
+  return frame.states.map((state): CanvasNode => {
+    const node: CanvasNode = {
+      ...sizeOf(frame, state),
+      id: spotOf(frame, state),
+      x,
+      y: frame.y + shown + SPREAD_TOP,
+      title: state.title,
+      looks: true,
+      heavy: true,
+      content: <FrameCard frame={frame} state={state.id} />,
+    };
+    x += node.width + SPREAD_GAP;
+    return node;
   });
 }
 
-function frameItems(book: DesignBook, page: string, id: string): MenuItem[] {
-  const frame = book.frames.find((f) => f.id === id);
-  if (!frame) return [];
-  const entry = book.entries.find((e) => e.id === frame.entry || e.frame === frame.id);
-  const taken = isHeldByOther(frame);
-  return [
-    { label: "Comment", shortcut: "C", run: () => writeAt(page, { frame: id, x: 0.5, y: 0.5 }) },
-    ...(entry
-      ? ([
-          { label: "Show in the Book", run: () => openEntry(entry.id, entry.kind) },
-          {
-            label: "Earlier Versions",
-            disabled: !entry.versions.some((v) => v.number < entry.version),
-            run: () => useDesign.setState({ compare: { entry: entry.id, version: 0 } }),
-          },
-        ] satisfies MenuItem[])
-      : []),
-    { kind: "separator" },
-    frame.holder === "You"
-      ? { label: "Let Go of the Frame", run: () => void change({ type: "designHold", frame: id, hold: false }) }
-      : {
-          label: "Hold the Frame",
-          disabled: taken,
-          run: () => void change({ type: "designHold", frame: id, hold: true }),
-        },
-    { label: "Remove Frame", danger: true, disabled: taken, run: () => void removeFrame(frame) },
-  ];
+/** The title of a row stands over the frame that is first in it. */
+function headingsOf(page: DesignPage, frames: readonly DesignFrame[]): ReadonlyMap<string, string> {
+  return new Map(
+    page.rows.flatMap((row) => {
+      const [first] = frames.filter((f) => f.row === row.id).sort((a, b) => a.y - b.y || a.x - b.x);
+      return first && row.title ? [[first.id, row.title] as const] : [];
+    }),
+  );
+}
+
+function FrameTools({ frame, state }: { frame: DesignFrame; state: DesignFrameState | undefined }) {
+  const tx = useTx();
+  const since = tx("The product changed since");
+  return (
+    <>
+      {state?.movedOn && (
+        <span className={styles.changedSince} {...tooltipAttrs(since, undefined, true)}>
+          <Icon name="warning" size={14} label={since} />
+        </span>
+      )}
+      <StateSwitch frame={frame} value={state?.id ?? null} onChange={(id) => showState(frame.id, id)} />
+    </>
+  );
 }
 
 export function PageCanvas({ book, page }: { book: DesignBook; page: DesignPage }) {
   const tx = useTx();
   const moves = useDesign((s) => s.moves);
+  const states = useDesign((s) => s.states);
+  const spread = useDesign((s) => s.spread);
   const frames = useMemo(() => framesOn(book, page), [book, page]);
-  const pictures = useMemo(() => new Map(frames.map((f) => [f.id, <FrameCard key={f.id} frame={f} />])), [frames]);
-  const nodes = useMemo(
-    () =>
-      frames.map((frame): CanvasNode => {
-        const f = placed(frame, moves);
-        return {
-          id: f.id,
-          x: f.x,
-          y: f.y,
-          width: f.width,
-          height: f.height,
-          title: f.title,
-          note: f.note,
-          holder: f.holder,
-          movable: !isHeldByOther(f),
-          content: pictures.get(f.id),
-        };
-      }),
-    [frames, moves, pictures],
+  const editable = isEditable(page);
+  // Kept while frames are moved: a drawing is a whole document.
+  const pictures = useMemo(
+    () => new Map(frames.map((f) => [f.id, <FrameCard key={f.id} frame={f} state={states[f.id]} />])),
+    [frames, states],
   );
+  const looks = useMemo(
+    () => frames.filter((f) => spread.includes(f.id) && f.states.length > 1).map((f) => spreadOf(placed(f, moves))),
+    [frames, spread, moves],
+  );
+  const nodes = useMemo(() => {
+    const headings = headingsOf(page, frames);
+    const strips = looks.map((l) => boundsOf(l)!);
+    const own = frames.map((frame): CanvasNode => {
+      const f = placed(frame, moves);
+      const state = stateOf(f, states[f.id]);
+      const size = sizeOf(f, state);
+      return {
+        id: f.id,
+        x: f.x,
+        y: f.y,
+        ...size,
+        title: f.title,
+        caption: f.caption,
+        heading: headings.get(f.id),
+        tools: (f.states.length > 1 || state?.movedOn) && <FrameTools frame={f} state={state} />,
+        heavy: true,
+        holder: f.holder,
+        movable: editable && !isHeldByOther(f),
+        // What lies where the states are drawn makes room for them.
+        opacity: strips.some((s) => intersects(s, { x: f.x, y: f.y, ...size })) && !spread.includes(f.id) ? 0 : 1,
+        content: pictures.get(f.id),
+      };
+    });
+    return [...own, ...looks.flat()];
+  }, [page, frames, moves, states, pictures, looks, spread, editable]);
+  const comments = useMemo(() => {
+    const seen = new Map(nodes.map((n) => [n.id, n.opacity !== 0]));
+    return commentsOn(book, page.id).filter((c) => {
+      if (c.frame === null) return true;
+      const frame = frames.find((f) => f.id === c.frame);
+      // A pin is only where the state is on screen that it was put on.
+      return (
+        seen.get(c.frame) === true &&
+        (c.frameState === null || !frame || stateOf(frame, states[frame.id])?.id === c.frameState)
+      );
+    });
+  }, [book, page.id, nodes, frames, states]);
   return (
     <Canvas
       key={page.id}
       page={page.id}
       label={tx`Design canvas, page ${page.title}`}
       nodes={nodes}
-      comments={commentsOn(book, page.id)}
+      comments={comments}
       present={presentOn(book, page.id)}
+      look={boundsOf(looks.at(-1) ?? [])}
       onMenu={(e, node) =>
         showContextMenu(
           e,
-          node ? frameItems(book, page.id, node) : [...addItems(page.id), { kind: "separator" }, ...zoomItems()],
+          node
+            ? frameItems(book, page, node)
+            : [...(editable ? [...addItems(), { kind: "separator" } as const] : []), ...zoomItems()],
         )
       }
     >
       {(view) => (
         <>
-          {!frames.length && (
+          {!frames.length && page.problem === null && (
             <p className={styles.hint}>{tx("Nothing is drawn on this page yet. Say what you want with a comment.")}</p>
           )}
-          <CanvasTools page={page.id} view={view} />
+          <CanvasTools adds={editable} view={view} />
         </>
       )}
     </Canvas>
   );
 }
 
-function FrameCard({ frame }: { frame: DesignFrame }) {
+function FrameCard({ frame, state }: { frame: DesignFrame; state?: string }) {
   return (
     <span className={styles.paper}>
-      {frame.html ? (
-        <FramePicture html={frame.html} title={frame.title} width={frame.width} height={frame.height} />
-      ) : null}
+      <FramePicture frame={frame} state={state} />
     </span>
   );
 }
@@ -314,7 +389,7 @@ export function BookCanvas({ book }: { book: DesignBook }) {
                 },
                 { label: "Show in the Book", run: () => openEntry(entry.id, entry.kind) },
               ]
-            : [...addItems(WHOLE_BOOK), { kind: "separator" }, ...zoomItems()],
+            : [...addItems(), { kind: "separator" }, ...zoomItems()],
         );
       }}
       backdrop={sections.map((s) => (
@@ -331,7 +406,7 @@ export function BookCanvas({ book }: { book: DesignBook }) {
         </section>
       ))}
     >
-      {(view) => <CanvasTools page={WHOLE_BOOK} view={view} />}
+      {(view) => <CanvasTools adds view={view} />}
     </Canvas>
   );
 }
@@ -363,7 +438,8 @@ export function ChoiceCanvas({ book, page, choice }: { book: DesignBook; page: D
   const [through, setThrough] = useState(0);
   const [busy, setBusy] = useState(false);
   const one = mode === "one";
-  const groups = useMemo(() => layOutOptions(book, page, one), [book, page, one]);
+  const states = useDesign((s) => s.states);
+  const groups = useMemo(() => layOutOptions(book, page, one, states), [book, page, one, states]);
   const other = choice.options.find((o) => o.letter !== top)?.letter;
   const nodes = useMemo(() => {
     const strength = (letter: string) => (!one || letter === top ? 1 : letter === other ? through / 100 : 0);
@@ -377,23 +453,26 @@ export function ChoiceCanvas({ book, page, choice }: { book: DesignBook; page: D
         width: f.width,
         height: f.height,
         title: f.title,
-        titled: "none",
+        // Its option has the title; a frame only needs one when there is something to switch.
+        titled: f.states.length > 1 && strength(g.letter) === 1 ? "above" : "none",
+        tools: f.states.length > 1 && <FrameTools frame={f} state={stateOf(f, states[f.id])} />,
+        heavy: true,
         marked: choice.state === "chosen" ? g.letter === choice.chosen : g.letter === pick && !one,
         opacity: strength(g.letter),
         content: (
           <span className={styles.paper}>
             <FramePicture
-              html={f.html}
+              frame={f}
+              state={states[f.id]}
               title={`${g.letter}: ${f.title}`}
-              width={f.width}
-              height={f.height}
               live={mode === "try"}
+              tabIndex={mode === "try" ? 0 : -1}
             />
           </span>
         ),
       })),
     );
-  }, [groups, one, top, other, through, choice, pick, mode]);
+  }, [groups, one, top, other, through, choice, pick, mode, states]);
 
   const choose = async (option: string) => {
     setBusy(true);
@@ -418,9 +497,9 @@ export function ChoiceCanvas({ book, page, choice }: { book: DesignBook; page: D
         <>
           <div className={styles.question}>
             <h2>{choice.question}</h2>
-            {page.task !== null && (
+            {typeof page.task?.number === "number" && (
               <span data-canvas-ui="">
-                {tx("Feeds")} <Fed task={page.task} />
+                {tx("Feeds")} <Fed task={page.task.number} />
               </span>
             )}
             {choice.state === "chosen" && (
@@ -509,7 +588,10 @@ function OptionChrome({
   const strong = decided ? chosen : option.letter === pick;
   return (
     <section aria-label={tx`Option ${option.letter}, ${option.title}`}>
-      <div className={styles.optionHead} style={{ left: at.x, top: at.y - 34, width }}>
+      <div
+        className={styles.optionHead}
+        style={{ left: at.x, top: at.y - (group.frames.some((f) => f.states.length > 1) ? 56 : 34), width }}
+      >
         <span className={clsx(styles.letter, strong && styles.letterOn)}>{option.letter}</span>
         <b>{option.title}</b>
         {option.pick && <Tag tone="accent">{tx("Recommended")}</Tag>}

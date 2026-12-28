@@ -5,21 +5,27 @@
 use super::on_word::MoveTickets;
 use super::reading::architect;
 use super::runner::Running;
-use super::{brief, checks, committer, confine, flow_runs, gate, git, moved, permit, prompts, versions};
+use super::{brief, checks, committer, confine, design, flow_runs, gate, git, moved, permit, prompts, versions};
 use ide_agent::{AgentTaskFactory, FactoryCall, FactorySeats};
 use ide_core::{CancellationToken, IdeError, IdeResult};
+use ide_design::draw::{DrawInput, NewFrame, PageInput, ReadInput};
+use ide_design::{
+    CopyTo, DesignBuiltBy, DesignScreen, DesignScreenState, DesignStep, DesignTarget, Spot, WHOLE_BOOK, private, slug,
+};
 use ide_factory::line::Start;
 use ide_factory::{
     Actor, CheckResult, CheckState, CheckTest, ChoiceOption, CommitSheet, CommitState, DecisionKind, DecisionOption,
-    DeliveryState, DesignFrame, FactoryAction, FactoryReceipt, FactoryRequest, FailureCause, GrantState, HOME,
-    HealthSource, HoldReason, LeftDecision, LeftFile, MemberState, MemoryQuery, NewDecision, NewDefect, NewFinding,
-    NewTask, OverviewLine, Proof, ProofKind, ReviewTag, Role, RuleGroup, SecretKind, StandupLine, StandupText,
-    StartKind, State, TaskPriority, TaskSize, TaskState, engine, files, health, secrets,
+    DeliveryState, FactoryAction, FactoryReceipt, FactoryRequest, FailureCause, GrantState, HOME, HealthSource,
+    HoldReason, LeftDecision, LeftFile, MemberState, MemoryQuery, NewDecision, NewDefect, NewFinding, NewTask,
+    OverviewLine, Proof, ProofKind, ReviewTag, Role, RuleGroup, SecretKind, StandupLine, StandupText, StartKind, State,
+    TaskPriority, TaskSize, TaskState, engine, files, health, secrets,
 };
 use ide_mcp::Tool;
+use ide_run::RunConfig;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::path::{Component, Path};
 use std::sync::{Arc, Weak};
@@ -37,6 +43,8 @@ const AGAIN: &str = "Fix it and call board_built again.";
 const REPEATED: Duration = Duration::from_secs(60);
 /// Goes to Jira, so the host carries it out ([`super::on_word`]).
 const MOVE_TICKETS: &str = "moveTickets";
+/// The window a screen is captured in when nobody says how wide.
+const WIDE: f64 = 1280.0;
 /// What `board_lead` may ask for; everything else has its own tool or is the person's.
 const LEAD_ACTIONS: &[&str] = &[
     "editTask",
@@ -63,6 +71,7 @@ const LEAD_ACTIONS: &[&str] = &[
     "setSkill",
     "designChoose",
     "designMix",
+    "designMakeTask",
     "finishGoal",
     "remember",
     "forgetLesson",
@@ -78,7 +87,12 @@ pub struct Seats(pub(super) Weak<Running>);
 
 impl FactorySeats for Seats {
     fn tools(&self) -> Vec<Tool> {
-        list()
+        // Who calls is not known here, so a tool that only some may use is refused when it is called.
+        let built_by = self.0.upgrade().and_then(|running| {
+            let read = running.factory.read(|s| s.design.built_by);
+            running.runtime().block_on(super::erase(read)).ok()
+        });
+        list(built_by)
     }
 
     fn call(
@@ -159,18 +173,23 @@ fn tool(name: &str, description: &str, writes: bool, properties: Value, required
     }
 }
 
-fn list() -> Vec<Tool> {
+/// `built_by`: how the project fills its Built shelf, which decides what `design_capture` takes.
+fn list(built_by: Option<DesignBuiltBy>) -> Vec<Tool> {
     let text = |d: &str| json!({ "type": "string", "description": d });
     let number = |d: &str| json!({ "type": "integer", "description": d });
     let texts = |d: &str| json!({ "type": "array", "items": { "type": "string" }, "description": d });
     let one_of = |values: &[&str], d: &str| json!({ "type": "string", "enum": values, "description": d });
+    let flag = |d: &str| json!({ "type": "boolean", "description": d });
+    let word = || json!({ "type": "string" });
+    let object = |d: &str| json!({ "type": "object", "description": d });
+    let letter = || json!({ "type": "string", "enum": ["A", "B", "C", "D"] });
     let task = || number("The task's number");
     let person = |d: &str| {
         let how = "One or two plain sentences for the person, as if you were the one doing all of it (“I”). No names of \
                    the team, no check or candidate, no ids, paths, numbers of pixels or code.";
         text(&format!("{d} {how}"))
     };
-    vec![
+    let mut all = vec![
         tool(
             "board_read",
             "Reads the board. Without arguments: the goal, every open task, the team and what waits. With `task`: that task, \
@@ -688,6 +707,7 @@ fn list() -> Vec<Tool> {
              wouldAsk}; setModel {member, model, effort, reason}; replaceMember {member, reason}; addSpecialist {name, \
              responsibility, tools}; addCriterion {task, text}; assignEdit {edit, task}; recreateWorkspace {task}; cleanUp; \
              setSkill {skill, enabled, roles}; designChoose {page, option, note}; designMix {page, text}; \
+             designMakeTask {page, size, again} for the task that builds a design, `again` only when another copy of the project has one; \
              finishGoal {items: [{text, tasks, note}], note} with each line of the goal, the done tasks that prove it, and in note how \
              the person starts it (the factory then has the whole product tried by itself); remember {text, why, paths} for what the next one should know; forgetLesson {lesson}; \
              draftComment {ticket, text} for a comment the person posts on a Jira ticket; noteTouches {ticket, endpoints: [{method, path, \
@@ -707,48 +727,76 @@ fn list() -> Vec<Tool> {
         ),
         tool(
             "design_read",
-            "Reads the design book: colours, type, components, pages and open comments. With `frame`: that frame's HTML.",
+            "Reads the design book in parts. Nothing, or `query`: its pages. `at` a page: its frames, choice, comments. `at` \
+             page/frame[/state]: its outline, or one of `part`, `text`, `find`, `diff`, `whole`.",
             false,
-            json!({ "frame": text("A frame's id") }),
+            json!({
+                "query": word(), "at": word(), "part": text("A selector"), "text": text("Text of one element"),
+                "find": text("Text; answers selectors"), "diff": flag("Against the built screen"),
+                "whole": flag("Costs a lot"), "styles": text("A class"),
+                "brief": flag("What to build: your task, or `task`"), "task": { "type": "integer" }
+            }),
             &[],
         ),
         tool(
-            "design_save",
-            "Designer: saves a frame. Self-contained HTML and CSS without scripts. Without `frame` it is a new one on `page`.",
+            "design_draw",
+            "Lead, Designer: draws on Coming Next. One of: `copy` page/frame[/state] to `page`; `at` page/frame/state \
+             with `edits`, all or none, and `as` for a new state; `new` from `html` or `parts`. An edit: one place, `at` \
+             (selector) or `text` (occurs once), and one of `replace`, `inside`, `before`, `after` (markup or a part), \
+             `remove`: true, `to` (new text), `add`/`drop` (classes), `attribute` with `value`. A part: \
+             {from: \"page/frame/state\", part: \"selector\"}.",
             true,
             json!({
-                "frame": text("The frame to change"), "page": text("The page's id, or the title of a new page"),
-                "title": text("What it shows"), "html": text("The whole frame"),
-                "width": number("In pixels"), "height": number("In pixels"), "option": one_of(&["A", "B"], "When it is one of two options")
+                "copy": word(), "at": word(), "new": text("Its title"),
+                "page": text("Id, or title of a new one"), "states": text("all"),
+                "title": word(), "option": letter(),
+                "edits": { "type": "array", "items": { "type": "object" } },
+                "css": text("Rules for new__ classes"), "as": text("Its title"),
+                "width": { "type": "integer" }, "height": { "type": "integer" }, "html": word(),
+                "parts": { "type": "array", "items": { "type": ["string", "object"] } },
+                "box": text("Classes around the parts"), "becomes": text("Built page/frame"),
+                "state": text("First state's title")
             }),
-            &["title", "html"],
+            &[],
+        ),
+        tool(
+            "design_page",
+            "Lead, Designer: arranges a page of Coming Next. Without `page`, `title` makes one.",
+            true,
+            json!({
+                "page": word(), "title": word(), "group": word(),
+                "row": object("{title, frames: [frame]}"), "caption": object("{frame, text}"),
+                "rename_state": object("{state: frame/state, title}"), "becomes": object("{frame, screen: page/frame}"),
+                "entry": object("{frame, name, kind: component or screen}"),
+                "remove": text("page[/frame[/state]]")
+            }),
+            &[],
         ),
         tool(
             "design_comment",
-            "Comments on a page or frame, or answers a comment (`reply_to`).",
+            "Comments on a page or frame, or answers one (`reply_to` its id). `x`, `y`: 0 to 1 of the frame.",
             true,
             json!({
-                "text": text("The comment"), "page": text("The page's id"), "frame": text("The frame's id"),
-                "x": { "type": "number", "description": "0 to 1 of the frame's width" },
-                "y": { "type": "number", "description": "0 to 1 of the frame's height" }, "reply_to": text("A comment's id")
+                "text": word(), "page": word(), "frame": word(), "state": word(),
+                "x": { "type": "number" }, "y": { "type": "number" }, "reply_to": word()
             }),
             &["text"],
         ),
         tool(
             "design_offer",
-            "Designer: offers the options drawn on a page for a choice, with what each costs and your pick.",
+            "Lead, Designer: offers options drawn on a page, with your `pick`.",
             true,
             json!({
-                "page": text("The page's id"), "question": text("What is chosen"),
+                "page": word(), "question": word(),
                 "options": {
                     "type": "array",
                     "items": {
                         "type": "object",
                         "properties": {
-                            "letter": one_of(&["A", "B"], "The option"), "title": text("Its name"),
-                            "tradeoff": text("What it costs and gains"), "pick": { "type": "boolean" }
+                            "letter": letter(), "title": word(), "tradeoff": text("What it costs"),
+                            "pick": { "type": "boolean" }
                         },
-                        "required": ["letter", "title", "tradeoff"], "additionalProperties": false
+                        "required": ["letter", "title", "tradeoff"]
                     }
                 }
             }),
@@ -756,18 +804,49 @@ fn list() -> Vec<Tool> {
         ),
         tool(
             "design_compare",
-            "Tester, for a task that has a design: holds the candidate beside its design (design_read shows the page and its \
-             frames), says what differs and shows the person both.",
+            "Tester, Designer, Lead: compares what was built with its design and answers what differs.",
             true,
             json!({
-                "page": text("The page's id"),
-                "picture": text("The proof id of a screenshot of the same screen, from board_check"),
-                "checked": text("How you looked, in one short sentence: at which widths, with which text size"),
-                "differences": texts("What is not as designed, one short plain sentence each. Empty when it matches")
+                "page": word(), "picture": text("Screenshot's proof id, without a capture"),
+                "checked": text("How you looked; what doesn't matter"),
+                "differences": texts("What else you noticed. Empty: nothing")
             }),
-            &["page", "differences"],
+            &["page"],
         ),
-    ]
+    ];
+    all.extend(match built_by {
+        Some(DesignBuiltBy::Browser) => Some(tool(
+            "design_capture",
+            "Draws screens of the running product on the Built shelf and answers what changed. Builder: in your workspace; \
+             commit `.openidea/design/` after. Lead: in the main checkout. `add` first puts a new screen in the list. `check`, \
+             and always for the Tester: writes nothing, says what differs from the files. A step: {do: click | fill | press | \
+             wait, role, name, nth, text (fill), key (press)}.",
+            true,
+            json!({
+                "screens": texts("page/frame, as Built or `becomes` names them"),
+                "add": object(
+                    "{screen: page/frame, title, page: the page's title, address: /path?query, group, width (1280), height, \
+                     part: {role, name}, states: [{id, title, address, width, height, steps}]}"
+                ),
+                "check": { "type": "boolean" }
+            }),
+            &[],
+        )),
+        Some(DesignBuiltBy::Pictures) => Some(tool(
+            "design_capture",
+            "Tester: puts a screenshot or log you recorded on the Built shelf, under the name the design gives the screen. It \
+             shows there when this candidate has landed.",
+            true,
+            json!({
+                "screen": text("page/frame"), "state": text("Its id; else `usual`"), "title": text("The screen's"),
+                "picture": text("Proof id from board_check")
+            }),
+            &["screen", "title", "picture"],
+        )),
+        // Its own command draws it.
+        Some(DesignBuiltBy::Command) | None => None,
+    });
+    all
 }
 
 /// What one call of `board_comment` asks for.
@@ -998,24 +1077,11 @@ struct LeadAction {
     action: Value,
 }
 #[derive(Deserialize)]
-struct OfFrame {
-    frame: Option<String>,
-}
-#[derive(Deserialize)]
-struct SaveFrame {
-    frame: Option<String>,
-    page: Option<String>,
-    title: String,
-    html: String,
-    width: Option<f64>,
-    height: Option<f64>,
-    option: Option<String>,
-}
-#[derive(Deserialize)]
 struct CommentOn {
     text: String,
     page: Option<String>,
     frame: Option<String>,
+    state: Option<String>,
     x: Option<f64>,
     y: Option<f64>,
     reply_to: Option<String>,
@@ -1043,7 +1109,46 @@ struct Compared {
     page: String,
     picture: Option<String>,
     checked: Option<String>,
-    differences: Vec<String>,
+    /// `None`: nobody looked for any. Empty: there is none.
+    differences: Option<Vec<String>>,
+}
+/// What `design_capture` takes in either way. What goes together is said by [`wanted`].
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct Capture {
+    screens: Vec<String>,
+    add: Option<NewScreen>,
+    check: bool,
+    screen: Option<String>,
+    state: Option<String>,
+    title: Option<String>,
+    picture: Option<String>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NewScreen {
+    screen: String,
+    title: String,
+    page: String,
+    address: String,
+    group: Option<String>,
+    width: Option<f64>,
+    height: Option<f64>,
+    part: Option<DesignTarget>,
+    #[serde(default)]
+    states: Vec<NewState>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NewState {
+    /// Else made from the title, as a design makes its own.
+    id: Option<String>,
+    title: String,
+    address: Option<String>,
+    width: Option<f64>,
+    height: Option<f64>,
+    #[serde(default)]
+    steps: Vec<DesignStep>,
 }
 
 async fn call(
@@ -1073,7 +1178,39 @@ async fn call(
     let mut news: Option<(u32, Option<String>, Vec<Proof>)> = None;
     let action = match name {
         "board_read" => return super::erase(read(running, seat, role, args(arguments)?)).await,
-        "design_read" => return super::erase(design(running, args(arguments)?)).await,
+        "design_read" => {
+            let asked: ReadInput = args(arguments)?;
+            return super::erase(design::text(running, seat, asked)).await;
+        }
+        "design_draw" => {
+            let drawn = match drawing(args(arguments)?)? {
+                Drawing::Copy { from, all_states, to } => {
+                    super::erase(design::copy(running, actor, from, all_states, to)).await?
+                }
+                Drawing::Change(change) => super::erase(design::change(running, actor, change)).await?,
+                Drawing::New(frame) => super::erase(design::new_frame(running, actor, frame)).await?,
+            };
+            running.acted(&seat.member);
+            return Ok(drawn);
+        }
+        "design_page" => {
+            let asked: PageInput = args(arguments)?;
+            let arranged = super::erase(design::page(running, actor, asked)).await?;
+            running.acted(&seat.member);
+            return Ok(arranged);
+        }
+        "design_compare" => {
+            let Compared { page, picture, checked, differences } = args(arguments)?;
+            let asked = design::CompareAsk { page, picture, checked, differences };
+            let found = super::erase(design::compare(running, actor, seat, asked)).await?;
+            running.acted(&seat.member);
+            return Ok(found);
+        }
+        "design_capture" => {
+            let captured = super::erase(capture(running, session, seat, actor, role, arguments)).await?;
+            running.acted(&seat.member);
+            return Ok(captured);
+        }
         "board_proof" => return super::erase(evidence(running, seat, args(arguments)?)).await,
         "board_push" => {
             let _stop = running.stop_with(&cancel);
@@ -1277,21 +1414,7 @@ async fn call(
             }
             lead(action)?
         }
-        "design_save" => return super::erase(save(running, actor, seat, args(arguments)?)).await,
-        "design_comment" => {
-            let c: CommentOn = args(arguments)?;
-            match (c.reply_to, c.page) {
-                (Some(comment), _) => FactoryAction::DesignReply { comment, text: c.text },
-                (None, Some(page)) => FactoryAction::DesignComment {
-                    page,
-                    frame: c.frame,
-                    x: c.x.unwrap_or(0.5).clamp(0.0, 1.0),
-                    y: c.y.unwrap_or(0.5).clamp(0.0, 1.0),
-                    text: c.text,
-                },
-                (None, None) => return Err(IdeError::invalid("Name the page, or the comment you answer.")),
-            }
-        }
+        "design_comment" => on_design(args(arguments)?)?,
         "design_offer" => {
             let Offer { page, question, options } = args(arguments)?;
             let options = options
@@ -1299,10 +1422,6 @@ async fn call(
                 .map(|o| ChoiceOption { letter: o.letter, title: o.title, tradeoff: o.tradeoff, pick: o.pick })
                 .collect();
             FactoryAction::DesignOffer { page, question, options }
-        }
-        "design_compare" => {
-            let Compared { page, picture, checked, differences } = args(arguments)?;
-            FactoryAction::DesignCompare { page, picture, checked, differences }
         }
         _ => return Err(IdeError::not_found(format!("The board has no tool {name}"))),
     };
@@ -2508,105 +2627,402 @@ fn one(s: &State, id: u32, all: bool) -> IdeResult<String> {
 // ---------------------------------------------------------------------------------------------
 // Design
 
-async fn design(running: &Arc<Running>, OfFrame { frame }: OfFrame) -> IdeResult<String> {
-    running
-        .factory
-        .read(|s| {
-            let book = &s.design;
-            if let Some(id) = frame {
-                let f = book.frames.iter().find(|f| f.id == id);
-                let f = f.ok_or_else(|| IdeError::not_found(format!("There is no frame {id}")))?;
-                return Ok(format!("{} ({} × {}, revision {})\n{}", f.title, f.width, f.height, f.revision, f.html));
-            }
-            let mut out = String::from("In the book:\n");
-            for e in &book.entries {
-                let value = e.value.as_deref().or(e.path.as_deref()).unwrap_or_default();
-                let _ = writeln!(out, "- {:?} {} ({:?}, version {}) {value}", e.kind, e.name, e.state, e.version);
-            }
-            for p in &book.pages {
-                let task = p.task.map(|t| format!(", #{t}")).unwrap_or_default();
-                let chosen = p.choice.as_ref().and_then(|c| c.chosen.as_deref());
-                let chosen = chosen.map(|c| format!(", {c} is chosen")).unwrap_or_default();
-                let _ = writeln!(out, "\nPage {} {}{task}{chosen}", p.id, p.title);
-                for f in book.frames.iter().filter(|f| f.page == p.id) {
-                    let holder = f.holder.as_deref().map(|h| format!(", {} draws it", s.label(h))).unwrap_or_default();
-                    let option = f.option.as_deref().map(|o| format!(", option {o}")).unwrap_or_default();
-                    let _ = writeln!(out, "- frame {} {}{option}{holder}", f.id, f.title);
-                }
-                for c in
-                    book.comments.iter().filter(|c| c.page == p.id && c.state != ide_factory::CommentState::Resolved)
-                {
-                    for m in &c.messages {
-                        let _ = writeln!(out, "- comment {} by {}: {}", c.id, m.author, m.text.replace('\n', " "));
-                    }
-                }
-            }
-            Ok(out)
-        })
-        .await?
+/// What one call of `design_draw` does.
+#[derive(Debug, PartialEq)]
+enum Drawing {
+    Copy { from: Spot, all_states: bool, to: CopyTo },
+    Change(ide_design::Change),
+    New(NewFrame),
 }
 
-async fn save(running: &Arc<Running>, actor: Actor, seat: &AgentTaskFactory, f: SaveFrame) -> IdeResult<String> {
-    let old = running
-        .factory
-        .read(|s| f.frame.as_ref().map(|id| s.design.frames.iter().find(|x| x.id == *id).cloned()))
-        .await?;
-    let frame = match old {
-        Some(None) => return Err(IdeError::not_found("There is no such frame. Leave `frame` out for a new one.")),
-        Some(Some(old)) => DesignFrame {
-            title: f.title,
-            html: f.html,
-            width: f.width.unwrap_or(old.width),
-            height: f.height.unwrap_or(old.height),
-            option: f.option.or(old.option.clone()),
-            ..old
-        },
-        None => {
-            let wanted = f.page.ok_or_else(|| IdeError::invalid("Name the page the new frame goes on."))?;
-            let known = running
-                .factory
-                .read(|s| {
-                    let page = s.design.pages.iter().find(|p| p.id == wanted || p.title.eq_ignore_ascii_case(&wanted));
-                    page.map(|p| p.id.clone())
-                })
-                .await?;
-            let page = match known {
-                Some(page) => page,
-                None => {
-                    let add = FactoryAction::DesignPageAdd { title: wanted, task: seat.task };
-                    let made = running.factory.act(actor.clone(), request(add)).await?.made;
-                    made.ok_or_else(|| IdeError::internal("the new page has no id"))?
-                }
+/// One thing at a time: what belongs to another one is refused, so that nobody takes it for done.
+fn drawing(d: DrawInput) -> IdeResult<Drawing> {
+    const COPY: u8 = 1;
+    const CHANGE: u8 = 2;
+    const NEW: u8 = 4;
+    let (kind, name) = match (&d.copy, &d.at, &d.new) {
+        (Some(_), None, None) => (COPY, "copy"),
+        (None, Some(_), None) => (CHANGE, "at"),
+        (None, None, Some(_)) => (NEW, "new"),
+        _ => return Err(IdeError::invalid("Say one of `copy`, `at` and `new`.")),
+    };
+    let given = [
+        ("page", d.page.is_some(), COPY | NEW),
+        ("states", d.states.is_some(), COPY),
+        ("title", d.title.is_some(), COPY),
+        ("option", d.option.is_some(), COPY | NEW),
+        ("edits", !d.edits.is_empty(), CHANGE),
+        ("css", d.css.is_some(), CHANGE | NEW),
+        ("as", d.as_state.is_some(), CHANGE),
+        ("width", d.width.is_some(), NEW),
+        ("height", d.height.is_some(), NEW),
+        ("html", d.html.is_some(), NEW),
+        ("parts", !d.parts.is_empty(), NEW),
+        ("box", d.around.is_some(), NEW),
+        ("becomes", d.becomes.is_some(), NEW),
+        ("state", d.state.is_some(), NEW),
+    ];
+    if let Some((field, ..)) = given.iter().find(|(_, is_given, of)| *is_given && of & kind == 0) {
+        let instead = match (kind, *field) {
+            (COPY, "edits" | "css" | "as") => " Copy first, then change the copy with `at`.",
+            (CHANGE, "title" | "becomes" | "page" | "option") => " design_page names and arranges.",
+            _ => "",
+        };
+        return Err(IdeError::invalid(format!("`{field}` does not go with `{name}`.{instead}")));
+    }
+    let page = |page: Option<String>| {
+        page.ok_or_else(|| IdeError::invalid("Say which `page`: its id, or the title of a new one."))
+    };
+    if let Some(from) = d.copy {
+        if d.states.as_deref().is_some_and(|states| states != "all") {
+            return Err(IdeError::invalid("`states` is \"all\". For one state name it in `copy`."));
+        }
+        let to = CopyTo { page: page(d.page)?, title: d.title, option: d.option };
+        return Ok(Drawing::Copy { from: from.parse()?, all_states: d.states.is_some(), to });
+    }
+    if let Some(at) = d.at {
+        if d.edits.is_empty() && d.css.is_none() && d.as_state.is_none() {
+            return Err(IdeError::invalid("Say what changes: `edits`, `css` or `as`."));
+        }
+        let (spot, edits) = (at.parse()?, d.edits);
+        return Ok(Drawing::Change(ide_design::Change::Edit { spot, edits, css: d.css, as_state: d.as_state }));
+    }
+    let (Some(width), Some(height)) = (d.width, d.height) else {
+        return Err(IdeError::invalid("A new frame needs `width` and `height`."));
+    };
+    let parts = match (d.html, d.parts) {
+        (Some(html), parts) if parts.is_empty() => vec![ide_design::Part::Html(html)],
+        (None, parts) if !parts.is_empty() => parts,
+        _ => return Err(IdeError::invalid("A new frame is made of `html` or of `parts`.")),
+    };
+    Ok(Drawing::New(NewFrame {
+        page: page(d.page)?,
+        title: d.new.unwrap_or_default(),
+        width,
+        height,
+        parts,
+        around: d.around,
+        css: d.css,
+        becomes: d.becomes,
+        option: d.option,
+        state: d.state,
+    }))
+}
+
+/// What one call of `design_comment` asks for. A frame may be named alone, or with its state.
+fn on_design(c: CommentOn) -> IdeResult<FactoryAction> {
+    if let Some(comment) = c.reply_to {
+        return Ok(FactoryAction::DesignReply { comment, text: c.text });
+    }
+    let (mut page, mut frame, mut frame_state) = (c.page, c.frame, c.state);
+    // On the whole book it is an entry that is named.
+    if let Some(name) = frame.take_if(|_| page.as_deref() != Some(WHOLE_BOOK)) {
+        let spot: Spot = match &page {
+            Some(page) if !name.contains('/') => format!("{page}/{name}").parse()?,
+            _ => name.parse()?,
+        };
+        frame = Some(spot.frame_id());
+        frame_state = frame_state.or(spot.state);
+        page = page.or(Some(spot.page));
+    }
+    let page = page.ok_or_else(|| IdeError::invalid("Name the page, or the comment you answer."))?;
+    Ok(FactoryAction::DesignComment {
+        page,
+        frame,
+        frame_state,
+        x: c.x.unwrap_or(0.5).clamp(0.0, 1.0),
+        y: c.y.unwrap_or(0.5).clamp(0.0, 1.0),
+        text: c.text,
+    })
+}
+
+/// One call of `design_capture`. The answer says where something private stands and never repeats it, whoever
+/// worded it: a page of the product, a program that did not start.
+async fn capture(
+    running: &Arc<Running>,
+    session: &str,
+    seat: &AgentTaskFactory,
+    actor: Actor,
+    role: Role,
+    arguments: Value,
+) -> IdeResult<String> {
+    let about = |s: &State| (s.design.built_by, s.paused, s.design.opening.run.clone(), s.design.samples.clone());
+    let (built_by, paused, run, samples) = running.factory.read(about).await?;
+    let captured = async {
+        let mut ask = wanted(role, built_by, args(arguments)?)?;
+        if paused {
+            return Err(IdeError::unavailable(ide_factory::policy::PAUSED));
+        }
+        if let Some(given) = &ask.picture {
+            proofs(running, seat, std::slice::from_ref(&given.picture)).await?;
+        } else {
+            ask.may_start = super::erase(may_start(running, session, seat, run)).await?;
+        }
+        super::erase(design::capture(running, actor, seat, ask)).await
+    };
+    match captured.await {
+        Ok(text) => Ok(unsaid(&text, &samples)),
+        Err(mut e) => {
+            e.message = unsaid(&e.message, &samples);
+            Err(e)
+        }
+    }
+}
+
+/// `text` without secrets and without what the book would refuse as private.
+fn unsaid(text: &str, samples: &[String]) -> String {
+    let mut text = secrets::mask(text);
+    let words = private::listed().ok().flatten().unwrap_or_default();
+    for (_, _, value) in private::values(&text, samples, &words) {
+        if !value.is_empty() {
+            text = text.replace(&value, "…");
+        }
+    }
+    text
+}
+
+/// What `role` asks for with it, in the way this project fills Built. Every refusal says what to do instead.
+/// Whether the product may be started is not known yet: [`may_start`].
+fn wanted(role: Role, built_by: DesignBuiltBy, c: Capture) -> IdeResult<design::CaptureAsk> {
+    let no = |why: &str| Err(IdeError::invalid(why));
+    if !matches!(role, Role::Builder | Role::Specialist | Role::Tester | Role::Lead) {
+        return no("Builders, the Tester and the Lead capture. What is built you read with design_read.");
+    }
+    let named = |screen: &str| screen.parse::<Spot>().map(|spot| spot.frame_id());
+    match built_by {
+        DesignBuiltBy::Command => {
+            no("This project has a capture command of its own. design_read with `brief` names it: run that one.")
+        }
+        DesignBuiltBy::Pictures if role != Role::Tester => {
+            no("Built shows the Tester's pictures here, so there is nothing for you to capture. Go on without it.")
+        }
+        DesignBuiltBy::Pictures => {
+            if c.add.is_some() || c.check || !c.screens.is_empty() {
+                return no(
+                    "No browser draws this project. Give a proof you recorded: `screen`, `title` and `picture`.",
+                );
+            }
+            let (Some(screen), Some(title), Some(picture)) = (c.screen, c.title, c.picture) else {
+                return no("Give `screen` as page/frame, its `title`, and the proof id as `picture`.");
             };
-            // To the right of what is there.
-            let x = running
-                .factory
-                .read(|s| {
-                    let right = s.design.frames.iter().filter(|x| x.page == page).map(|x| x.x + x.width);
-                    right.fold(None, |a: Option<f64>, b| Some(a.map_or(b, |a| a.max(b)))).map_or(0.0, |r| r + 80.0)
-                })
-                .await?;
-            DesignFrame {
-                id: String::new(),
-                page,
-                title: f.title,
-                note: None,
-                x,
-                y: 0.0,
-                width: f.width.unwrap_or(1280.0),
-                height: f.height.unwrap_or(800.0),
-                html: f.html,
-                holder: None,
-                option: f.option,
-                entry: None,
-                revision: 0,
+            let state = slug(c.state.as_deref().unwrap_or_default(), "usual");
+            let picture = design::PictureAsk { screen: named(&screen)?, state, title, picture };
+            let screens = Vec::new();
+            Ok(design::CaptureAsk { screens, add: None, check: false, picture: Some(picture), may_start: false })
+        }
+        DesignBuiltBy::Browser => {
+            if c.picture.is_some() {
+                return no("The browser draws Built here. A screenshot goes to design_compare, as its `picture`.");
+            }
+            if c.screen.is_some() || c.state.is_some() || c.title.is_some() {
+                return no("Name what is there in `screens`. A new one goes in `add`, with its title and states.");
+            }
+            if c.add.is_some() && role == Role::Tester {
+                return no(
+                    "You look at what is there: name it in `screens`. A screen that Built lacks is the Builder's to add.",
+                );
+            }
+            if c.add.is_some() && c.check {
+                return no("`check` writes nothing and `add` does. Leave one of them out.");
+            }
+            let add = c.add.map(new_screen).transpose()?;
+            let mut screens: Vec<String> = Vec::new();
+            for screen in &c.screens {
+                let id = named(screen)?;
+                if !screens.contains(&id) && add.as_ref().is_none_or(|add| add.id != id) {
+                    screens.push(id);
+                }
+            }
+            if screens.is_empty() && add.is_none() {
+                return no("Name the `screens`, each as page/frame.");
+            }
+            let check = c.check || role == Role::Tester;
+            Ok(design::CaptureAsk { screens, add, check, picture: None, may_start: false })
+        }
+    }
+}
+
+/// The rest of the rules of the list are those of its files, and are checked where it is written.
+fn new_screen(new: NewScreen) -> IdeResult<DesignScreen> {
+    let addresses = new.states.iter().filter_map(|s| s.address.as_deref()).chain([new.address.as_str()]);
+    for address in addresses {
+        // It isn't repeated: a host may name an employer.
+        if !address.starts_with('/') || address.starts_with("//") {
+            return Err(IdeError::invalid("An `address` is the path and query only, such as /orders?page=2: no host."));
+        }
+    }
+    let mut states: Vec<DesignScreenState> = Vec::new();
+    for s in new.states {
+        let id = s.id.unwrap_or_else(|| slug(&s.title, "state"));
+        let NewState { title, address, width, height, steps, .. } = s;
+        states.push(DesignScreenState { id, title, address, width, height, steps });
+    }
+    if states.is_empty() {
+        let (id, title) = ("usual".into(), "Usual".into());
+        states.push(DesignScreenState { id, title, address: None, width: None, height: None, steps: Vec::new() });
+    }
+    Ok(DesignScreen {
+        id: new.screen.parse::<Spot>()?.frame_id(),
+        title: new.title,
+        page: new.page,
+        group: new.group,
+        row: None,
+        caption: None,
+        place: None,
+        address: new.address,
+        width: new.width.unwrap_or(WIDE),
+        height: new.height,
+        part: new.part,
+        states,
+        problem: None,
+    })
+}
+
+/// A capture starts the product when it doesn't run yet, outside the member's sandbox. What the member may not
+/// run itself is not run for it, and neither is what it can't be asked about. The window may find that the product
+/// runs already, so this is asked every time. `false`: only a product that runs may be used, and it is not
+/// started when it ends meanwhile.
+async fn may_start(
+    running: &Arc<Running>,
+    session: &str,
+    seat: &AgentTaskFactory,
+    run: Option<String>,
+) -> IdeResult<bool> {
+    let worktree = running.ground(session)?.worktree;
+    let (host, root, at) = (running.host()?, running.places.root.clone(), worktree.clone());
+    let (starting, is_named) = super::blocking(move || {
+        let all = match host.windows_for_root(&root).first() {
+            Some(window) => crate::ops::run::configs(&host, window)?,
+            None => {
+                let mut all = ide_run::detect(&root);
+                all.extend(ide_run::load_user_configs(&root)?);
+                all
+            }
+        };
+        // The branch may name another one than the main checkout does.
+        let folder = git::project_folder(&root).unwrap_or_default();
+        let project = git::in_checkout(&at, &folder);
+        let (_, opening, _) = ide_design::screens::read(&project);
+        let names: Vec<String> = [run, opening.run].into_iter().flatten().collect();
+        let is_here = |place: &str| [&at, &project].into_iter().any(|dir| versions::same(Path::new(place), dir));
+        let runs = host.processes.list().into_iter();
+        let live = runs.filter(|r| r.running && r.root.as_deref().is_some_and(is_here)).map(|r| r.config_id);
+        Ok(starts(&all, &names, &live.collect::<Vec<_>>()))
+    })
+    .await?;
+    let which = if is_named {
+        ""
+    } else {
+        "\nIt may be another one that serves the product: @Lead can have the person name it, in `run` of \
+         `.openidea/design/screens/open.json`."
+    };
+    let (lines, may_start) = to_ask(starting).map_err(|mut e| {
+        e.message.push_str(which);
+        e
+    })?;
+    for command in lines {
+        let call = FactoryCall {
+            tool: Some("Bash".into()),
+            input: json!({ "command": command }),
+            cwd: worktree.clone(),
+            ..Default::default()
+        };
+        running.permit(session, seat, &call).await.map_err(|mut e| {
+            e.message = format!("The capture may start `{command}`, and you may not run that. {}{which}", e.message);
+            e
+        })?;
+    }
+    Ok(may_start)
+}
+
+/// What starting one run configuration sets off.
+#[derive(Debug, PartialEq)]
+struct Starting {
+    name: String,
+    /// Its own command line, and those of what starts before it or with it.
+    lines: Vec<String>,
+    /// Something of it has no command line, so nobody can be asked whether it may run.
+    is_unknown: bool,
+    is_running: bool,
+}
+
+/// What can be started when the product is: the run configurations with one of `names`. Without a name that is
+/// there it can be any of them; the second answer says whether there was one. `live`: the ids of those that run
+/// in the checkout that is captured.
+fn starts(all: &[RunConfig], names: &[String], live: &[String]) -> (Vec<Starting>, bool) {
+    let is_there = |name: &String| all.iter().any(|c| c.name == *name);
+    let is_named = !names.is_empty() && names.iter().all(is_there);
+    let counts = |c: &&RunConfig| if is_named { names.contains(&c.name) } else { !c.is_test };
+    let known = |id: &str| all.iter().rev().find(|c| c.id == id);
+    // Found and saved ones may share an id: the saved one, which is last, counts.
+    let chosen = all.iter().filter(counts).filter(|c| known(&c.id).is_some_and(|last| std::ptr::eq(last, *c)));
+    let starting = chosen.map(|config| {
+        let (mut seen, mut lines, mut is_unknown) = (BTreeSet::new(), Vec::new(), false);
+        let mut open = vec![config];
+        while let Some(config) = open.pop() {
+            if !seen.insert(&config.id) {
+                continue;
+            }
+            let mut with_it: Vec<&String> = config.extras.compound.iter().collect();
+            for task in &config.extras.before_launch {
+                match task.kind.as_str() {
+                    "command" if !task.target.trim().is_empty() => lines.push(task.target.clone()),
+                    "run" => with_it.push(&task.target),
+                    "toolWindow" => {}
+                    // A build or a tool: what it runs is known only when it runs.
+                    _ => is_unknown = true,
+                }
+            }
+            for id in with_it {
+                match known(id) {
+                    Some(other) => open.push(other),
+                    None => is_unknown = true,
+                }
+            }
+            // The command may be a whole line already.
+            let command = config.command.trim();
+            if !command.is_empty() {
+                let words = std::iter::once(command.to_owned()).chain(config.args.iter().map(|a| in_shell(a)));
+                lines.push(words.collect::<Vec<_>>().join(" "));
+            } else if config.extras.compound.is_empty() {
+                is_unknown = true;
             }
         }
-    };
-    let receipt = running.factory.act(actor, request(FactoryAction::DesignFrameSave { frame })).await?;
-    super::design_changed(&running.factory, &running.paths()).await;
-    running.acted(&seat.member);
-    Ok(said(&receipt))
+        let parts = &config.extras.compound;
+        let is_running = live.contains(&config.id) || !parts.is_empty() && parts.iter().all(|id| live.contains(id));
+        Starting { name: config.name.clone(), lines, is_unknown, is_running }
+    });
+    (starting.collect(), is_named)
+}
+
+/// The command lines to ask about. What can't be asked about is not started by an agent: it has to run already,
+/// and then nothing is started: the second answer says whether something may be, once all lines are allowed.
+fn to_ask(starting: Vec<Starting>) -> IdeResult<(Vec<String>, bool)> {
+    if let Some(s) = starting.iter().find(|s| s.is_unknown && !s.is_running) {
+        return Err(IdeError::invalid(format!(
+            "The product does not run in this checkout, and the capture may not start it: its run configuration “{}” \
+             has no command the permit can be asked about. The person must start it first. Tell @Lead, go on with the \
+             rest, and call design_capture again when it runs.",
+            s.name
+        )));
+    }
+    let may_start = !starting.is_empty() && starting.iter().all(|s| !s.is_unknown);
+    let mut lines: Vec<String> = Vec::new();
+    for line in starting.into_iter().filter(|s| !s.is_unknown).flat_map(|s| s.lines) {
+        if !lines.contains(&line) {
+            lines.push(line);
+        }
+    }
+    Ok((lines, may_start))
+}
+
+/// An argument as a shell takes it for one word.
+fn in_shell(argument: &str) -> String {
+    let is_plain = |c: char| c.is_alphanumeric() || "-_./:=@%+,".contains(c);
+    if !argument.is_empty() && argument.chars().all(is_plain) {
+        return argument.to_owned();
+    }
+    format!("'{}'", argument.replace('\'', "'\\''"))
 }
 
 /// What the person wrote goes to the team of another task, with where it comes from.
@@ -3148,9 +3564,720 @@ mod tests {
         assert_eq!(there(), sent);
     }
 
+    /// A small book: one built screen of two states, and the sheets it names.
+    fn put_book(root: &Path) {
+        let bar = "<div class=\"board__bar\">\n  <button class=\"Button__button\">New Order</button>\n</div>\n";
+        let page = json!({
+            "title": "Work Board",
+            "place": 10,
+            "frames": [{
+                "id": "bar", "title": "Bar above the board", "x": 0, "y": 0, "width": 980, "height": 40,
+                "states": [{ "id": "usual", "title": "Usual" }, { "id": "paused", "title": "Paused" }]
+            }]
+        });
+        let book = json!({ "format": 2, "capture": "pnpm capture --only {frames}", "samples": ["ORD", "Acme"] });
+        for (path, content) in [
+            ("book.json", format!("{book:#}\n").as_str()),
+            ("styles/order.txt", "tokens\nbase\nButton\nboard\n"),
+            ("styles/tokens.css", ":root {\n  --space-4: 4px;\n}\n"),
+            ("styles/base.css", "/* src/styles/global.css */\nbody {\n  margin: 0;\n}\n"),
+            ("styles/Button.css", "/* src/ui/Button.module.css */\n.Button__button {\n  border: 0;\n}\n"),
+            ("styles/board.css", "/* src/board/board.module.css */\n.board__bar {\n  display: flex;\n}\n"),
+            ("built/work-board/page.json", format!("{page:#}\n").as_str()),
+            ("built/work-board/bar.usual.html", bar),
+            ("built/work-board/bar.paused.html", bar),
+        ] {
+            let path = root.join(ide_design::FOLDER).join(path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, content).unwrap();
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_designer_reads_copies_and_changes_on_coming_next_only() {
+        struct Stop(Arc<Running>);
+        impl Drop for Stop {
+            fn drop(&mut self) {
+                self.0.halt();
+            }
+        }
+        let p = super::super::versions::tests::project();
+        put_book(&p.root);
+        let base = p.dir.path().join("host");
+        std::fs::create_dir_all(&base).unwrap();
+        let host = crate::Host::new(crate::HostConfig::for_test(&base)).shared();
+        let places = super::super::resources::Places {
+            root: p.root.clone(),
+            data: p.dir.path().join("data"),
+            worktrees: p.worktrees.clone(),
+            tag: String::new(),
+        };
+        let paths = ide_factory::FactoryPaths { root: places.root.clone(), data: places.data.clone() };
+        let factory = ide_factory::Factory::activate(paths, super::super::on_word::tests::setup()).await.unwrap();
+        let builder = factory
+            .record(|c| {
+                let like = c.state.members[0].clone();
+                let (name, role) = ("Designer".to_owned(), Role::Designer);
+                // Who has no place in the team is taken off it again.
+                let place = c.state.team[0].clone();
+                c.state.team.push(ide_factory::RoleSetup { role, count: 1, ..place });
+                c.state.members.push(ide_factory::Member { label: name.clone(), name, role, task: None, ..like });
+                Ok(c.state.members.iter().find(|m| m.role == Role::Builder).unwrap().name.clone())
+            })
+            .await
+            .unwrap();
+        let running = Running::start(&host, factory, places, "orders".into(), false);
+        let _stop = Stop(running.clone());
+        design::start(&running.factory, &running.paths(), CancellationToken::new()).await.unwrap();
+
+        let ask = async |member: &str, name: &str, args: Value| {
+            let seat = AgentTaskFactory {
+                project: "orders".into(),
+                member: member.into(),
+                role: "designer".into(),
+                task: None,
+                candidate: None,
+                rules: None,
+            };
+            let call = call(&running, "s1", &seat, name, args, CancellationToken::new());
+            super::super::erase(call).await.map_err(|e| e.message)
+        };
+        let built =
+            |name: &str| std::fs::read(p.root.join(ide_design::FOLDER).join("built/work-board").join(name)).unwrap();
+        let before = (built("page.json"), built("bar.usual.html"));
+
+        let pages = ask("Designer", "design_read", json!({})).await.unwrap();
+        assert!(pages.contains("work-board \"Work Board\": bar"), "{pages}");
+        let outline = ask("Designer", "design_read", json!({ "at": "work-board/bar" })).await.unwrap();
+        assert!(outline.contains("button.Button__button") && !outline.contains("<button"), "{outline}");
+
+        // The Built shelf is the capture's.
+        let add = json!([{ "at": ".Button__button", "after": "<button class=\"Button__button\">Refund…</button>" }]);
+        for (tool, args) in [
+            ("design_draw", json!({ "at": "work-board/bar/usual", "edits": add })),
+            ("design_draw", json!({ "copy": "work-board/bar", "page": "work-board" })),
+            ("design_draw", json!({ "new": "Bar", "page": "work-board", "width": 9, "height": 9, "html": "<p>x</p>" })),
+            ("design_page", json!({ "page": "work-board", "title": "Orders" })),
+            ("design_page", json!({ "remove": "work-board/bar" })),
+        ] {
+            let refused = ask("Designer", tool, args.clone()).await.unwrap_err();
+            assert!(refused.contains("Only the capture changes what is built. Copy the frame"), "{args}: {refused}");
+        }
+        assert_eq!((built("page.json"), built("bar.usual.html")), before);
+
+        let copied = json!({ "copy": "work-board/bar", "page": "Refund an Order" });
+        let said = ask("Designer", "design_draw", copied).await.unwrap();
+        assert!(said.contains("refund-an-order/bar/usual") && !said.contains("<div"), "{said}");
+        let changed = json!({ "at": "refund-an-order/bar/usual", "edits": add });
+        let said = ask("Designer", "design_draw", changed).await.unwrap();
+        assert!(said.contains("Saved. 1 change to refund-an-order/bar") && said.len() < 1_300, "{said}");
+        let narrow =
+            json!({ "at": "refund-an-order/bar/usual", "as": "Narrow", "edits": [{ "text": "Refund…", "to": "…" }] });
+        ask("Designer", "design_draw", narrow).await.unwrap();
+        let wrong = json!({ "at": "refund-an-order/bar/usual", "edits": [{ "at": ".gone", "remove": true }] });
+        assert!(ask("Designer", "design_draw", wrong).await.is_err());
+        let new = json!({ "new": "Asks first", "page": "refund-an-order", "width": 400, "height": 80, "box": "board__bar",
+                          "parts": [{ "from": "work-board/bar", "part": ".Button__button" }, "<p>Refund ORD-123?</p>"] });
+        ask("Designer", "design_draw", new).await.unwrap();
+        let row = json!({ "page": "refund-an-order", "row": { "title": "The board", "frames": ["bar"] } });
+        ask("Designer", "design_page", row).await.unwrap();
+
+        let page = ask("Designer", "design_read", json!({ "at": "refund-an-order" })).await.unwrap();
+        for there in ["Row \"The board\"", "usual, narrow", "asks-first"] {
+            assert!(page.contains(there), "{there}: {page}");
+        }
+        let diff = ask("Designer", "design_read", json!({ "at": "refund-an-order/bar", "diff": true })).await.unwrap();
+        assert!(diff.contains("changed from work-board/bar/usual") && diff.contains("Refund…"), "{diff}");
+        let next = p.root.join(ide_design::FOLDER).join("next/refund-an-order");
+        let kept = std::fs::read_to_string(next.join("bar.narrow.html")).unwrap();
+        assert!(kept.contains("New Order"), "{kept}");
+
+        // Whoever builds comments; the Lead makes it a task.
+        let more = json!({ "copy": "work-board/bar", "page": "refund-an-order" });
+        let refused = ask(&builder, "design_draw", more).await.unwrap_err();
+        assert!(refused.contains("Only a Designer or the Lead draws"), "{refused}");
+        let build = json!({ "action": { "type": "designMakeTask", "page": "refund-an-order" } });
+        let said = ask("Lead", "board_lead", build).await.unwrap();
+        let task = running.factory.read(|s| s.design_local.tasks["refund-an-order"]).await.unwrap();
+        assert!(said.contains(&format!("#{task} starts")), "{said}");
+        let brief = ask("Lead", "design_read", json!({ "brief": true, "task": task })).await.unwrap();
+        assert!(brief.contains("Design of Refund an Order.") && brief.contains("src/ui/Button.module.css"), "{brief}");
+        assert_eq!((built("page.json"), built("bar.usual.html")), before);
+    }
+
+    #[test]
+    fn one_call_draws_one_thing() {
+        let of = |v: Value| args::<DrawInput>(v).and_then(drawing);
+        let Drawing::Copy { from, all_states, to } =
+            of(json!({ "copy": "work-board/bar", "page": "Refunds", "states": "all", "option": "C" })).unwrap()
+        else {
+            panic!("a copy")
+        };
+        assert_eq!((from.to_string().as_str(), all_states), ("work-board/bar", true));
+        assert_eq!((to.page.as_str(), to.title, to.option.as_deref()), ("Refunds", None, Some("C")));
+
+        let edits = json!([
+            { "at": ".board__bar", "inside": { "from": "work-board/bar/usual", "part": ".Button__button" } },
+            { "text": "New Order", "to": "Order" },
+            { "at": "button", "add": ["new__wide"], "drop": "Button__button" },
+            { "at": "button", "attribute": "title", "value": "Adds an order" }
+        ]);
+        let changed = of(
+            json!({ "at": "refunds/bar/usual", "edits": edits, "css": ".new__wide { width: 100%; }", "as": "Wide" }),
+        );
+        let Drawing::Change(ide_design::Change::Edit { spot, edits, css: Some(_), as_state }) = changed.unwrap() else {
+            panic!("a change")
+        };
+        assert_eq!(
+            (spot.to_string().as_str(), edits.len(), as_state.as_deref()),
+            ("refunds/bar/usual", 4, Some("Wide"))
+        );
+
+        let of_html = json!({ "new": "Empty", "page": "refunds", "width": 400, "height": 80, "html": "<p>Nothing</p>",
+                              "becomes": "refunds/empty", "state": "Empty" });
+        let Drawing::New(frame) = of(of_html).unwrap() else { panic!("a new frame") };
+        assert_eq!((frame.parts.len(), frame.width, frame.becomes.as_deref()), (1, 400.0, Some("refunds/empty")));
+        let of_parts = json!({ "new": "Row", "page": "refunds", "width": 400, "height": 80, "box": "board__bar",
+                               "parts": ["<p>Noor Bakr</p>", { "from": "work-board/bar", "text": "New Order" }] });
+        let Drawing::New(frame) = of(of_parts).unwrap() else { panic!("a new frame") };
+        assert_eq!((frame.parts.len(), frame.around.as_deref()), (2, Some("board__bar")));
+
+        for (call, said) in [
+            (json!({}), "one of `copy`, `at` and `new`"),
+            (json!({ "copy": "a/b", "at": "a/b/c" }), "one of `copy`, `at` and `new`"),
+            (json!({ "copy": "a/b" }), "which `page`"),
+            (json!({ "copy": "a/b", "page": "c", "edits": [{ "at": "p", "remove": true }] }), "Copy first"),
+            (json!({ "copy": "a/b", "page": "c", "states": "paused" }), "`states` is \"all\""),
+            (json!({ "copy": "a", "page": "c" }), "page/frame"),
+            (json!({ "at": "a/b/c" }), "Say what changes"),
+            (json!({ "at": "a/b/c", "title": "x" }), "design_page"),
+            (json!({ "new": "x", "page": "c", "html": "<p>x</p>" }), "`width` and `height`"),
+            (json!({ "new": "x", "page": "c", "width": 9, "height": 9 }), "`html` or of `parts`"),
+            (json!({ "new": "x", "page": "c", "width": 9, "height": 9, "frame": "y" }), "frame"),
+        ] {
+            let refused = of(call.clone()).unwrap_err().message;
+            assert!(refused.contains(said), "{call}: {refused}");
+        }
+    }
+
+    #[test]
+    fn a_comment_finds_its_frame_and_state() {
+        let of = |v: Value| on_design(args(v).unwrap());
+        let on = |frame: &str, state: Option<&str>| (Some(frame.to_owned()), state.map(str::to_owned));
+        for (call, at) in [
+            (json!({ "page": "refunds", "text": "x" }), (None, None)),
+            (json!({ "page": "refunds", "frame": "bar", "text": "x" }), on("refunds/bar", None)),
+            (json!({ "frame": "refunds/bar/narrow", "text": "x" }), on("refunds/bar", Some("narrow"))),
+            (json!({ "frame": "refunds/bar", "state": "empty", "text": "x" }), on("refunds/bar", Some("empty"))),
+        ] {
+            let said = of(call.clone()).unwrap();
+            let FactoryAction::DesignComment { page, frame, frame_state, x, .. } = said else { panic!("{call}") };
+            assert_eq!((page.as_str(), (frame, frame_state), x), ("refunds", at, 0.5), "{call}");
+        }
+        let entry = of(json!({ "page": "book", "frame": "accent", "text": "x" })).unwrap();
+        assert!(matches!(entry, FactoryAction::DesignComment { frame: Some(f), .. } if f == "accent"));
+        let answer = of(json!({ "reply_to": "c-1a2b3c4d", "text": "x" })).unwrap();
+        assert!(matches!(answer, FactoryAction::DesignReply { .. }));
+        assert!(of(json!({ "text": "x" })).unwrap_err().message.contains("Name the page"));
+    }
+
+    #[test]
+    fn what_is_read_arranged_offered_and_compared_fits_its_schema() {
+        for asked in [
+            json!({}),
+            json!({ "query": "board" }),
+            json!({ "at": "a/b", "part": ".c" }),
+            json!({ "at": "a/b", "text": "New" }),
+            json!({ "at": "a/b", "find": "New" }),
+            json!({ "at": "a/b", "diff": true }),
+            json!({ "at": "a/b", "whole": true }),
+            json!({ "styles": "board__bar" }),
+            json!({ "brief": true, "task": 4 }),
+        ] {
+            assert!(args::<ReadInput>(asked.clone()).is_ok(), "{asked}");
+        }
+        for asked in [
+            json!({ "title": "Refunds", "group": "Orders" }),
+            json!({ "page": "a", "row": { "title": "Empty", "frames": ["b"] } }),
+            json!({ "page": "a", "row": { "title": "Empty" } }),
+            json!({ "page": "a", "caption": { "frame": "b", "text": "Why" } }),
+            json!({ "page": "a", "rename_state": { "state": "b/c", "title": "Narrow" } }),
+            json!({ "page": "a", "becomes": { "frame": "b", "screen": "c/d" } }),
+            json!({ "page": "a", "entry": { "frame": "b", "name": "Bar", "kind": "component" } }),
+            json!({ "remove": "a/b/c" }),
+        ] {
+            assert!(args::<PageInput>(asked.clone()).is_ok(), "{asked}");
+        }
+        assert!(args::<ReadInput>(json!({ "frame": "a/b" })).is_err());
+        let offer =
+            json!({ "page": "a", "question": "Which?", "options": [{ "letter": "D", "title": "x", "tradeoff": "y" }] });
+        assert_eq!(args::<Offer>(offer).unwrap().options[0].letter, "D");
+        // Nobody looked is another thing than nothing differs.
+        assert_eq!(args::<Compared>(json!({ "page": "a" })).unwrap().differences, None);
+        assert_eq!(args::<Compared>(json!({ "page": "a", "differences": [] })).unwrap().differences, Some(vec![]));
+    }
+
+    /// Every field the inputs know is in the schema, and the schema has no other.
+    #[test]
+    fn the_schemas_of_the_design_are_true_and_short() {
+        let all = list(None);
+        let design: Vec<&Tool> = all.iter().filter(|t| t.name.starts_with("design_")).collect();
+        let names: Vec<&str> = design.iter().map(|t| t.name.as_str()).collect();
+        assert_eq!(
+            names,
+            ["design_read", "design_draw", "design_page", "design_comment", "design_offer", "design_compare"]
+        );
+        let size: usize = design
+            .iter()
+            .map(|t| {
+                let sent = json!({ "name": t.name, "description": t.description, "inputSchema": t.input_schema });
+                sent.to_string().chars().count()
+            })
+            .sum();
+        assert!(size <= MOST_SCHEMA, "{size} characters");
+
+        let of = |name: &str| design.iter().find(|t| t.name == name).unwrap().input_schema["properties"].clone();
+        let value = |schema: &Value| match schema["type"].as_str() {
+            Some("integer" | "number") => json!(1),
+            Some("boolean") => json!(true),
+            Some("array") => json!([]),
+            _ => json!("x"),
+        };
+        for name in ["design_read", "design_draw"] {
+            for (field, schema) in of(name).as_object().unwrap() {
+                let one = json!({ field.as_str(): value(schema) });
+                let fits = if name == "design_read" {
+                    args::<ReadInput>(one).map(|_| ())
+                } else {
+                    args::<DrawInput>(one).map(|_| ())
+                };
+                assert!(fits.is_ok(), "{name}.{field}: {fits:?}");
+            }
+        }
+    }
+
+    /// Every agent pays for these in every session: about 1,100 tokens.
+    const MOST_SCHEMA: usize = 4_400;
+
+    #[test]
+    fn a_design_becomes_a_task_when_the_lead_says_so() {
+        let mut state = orders();
+        state.delegation.lead_may_add_tasks = true;
+        let drawn = ide_factory::DesignFrameState {
+            id: "usual".into(),
+            title: "Usual".into(),
+            digest: Some("d".into()),
+            ..Default::default()
+        };
+        state.design.pages.push(ide_factory::DesignPage {
+            id: "refunds".into(),
+            title: "Refund an order".into(),
+            ..Default::default()
+        });
+        state.design.frames.push(ide_factory::DesignFrame {
+            id: "refunds/bar".into(),
+            page: "refunds".into(),
+            title: "Bar".into(),
+            states: vec![drawn],
+            ..Default::default()
+        });
+        let make = || lead(json!({ "type": "designMakeTask", "page": "refunds", "size": "small" })).unwrap();
+        let offer = |chosen: Option<&str>| ide_factory::DesignChoice {
+            question: "Where?".into(),
+            options: vec![],
+            state: if chosen.is_some() { ide_factory::ChoiceState::Chosen } else { ide_factory::ChoiceState::Open },
+            chosen: chosen.map(str::to_owned),
+            by: None,
+            note: None,
+            mix: None,
+            at_ms: None,
+        };
+        assert!(allowed(&state, Role::Lead, &make()) && !allowed(&state, Role::Builder, &make()));
+
+        state.design.pages[0].choice = Some(offer(None));
+        let mut trial = state.clone();
+        let lead = the_lead();
+        let mut change = ide_factory::Change::new(&mut trial, &lead, 1.0);
+        let refused = engine::apply(&mut change, make()).unwrap_err().message;
+        assert!(refused.starts_with("Choose an option first."), "{refused}");
+
+        state.design.pages[0].choice = Some(offer(Some("B")));
+        act(&mut state, &the_lead(), make());
+        let task = &state.tasks[&state.design_local.tasks["refunds"]];
+        assert_eq!((task.card.title.as_str(), task.card.size), ("Refund an order", TaskSize::Small));
+    }
+
+    const WAYS: [Option<DesignBuiltBy>; 4] =
+        [None, Some(DesignBuiltBy::Browser), Some(DesignBuiltBy::Pictures), Some(DesignBuiltBy::Command)];
+
+    /// A session pays only for what works in its project.
+    #[test]
+    fn the_capture_is_offered_where_the_ide_draws_or_the_tester_does() {
+        let fields = |built_by| {
+            let all = list(built_by);
+            let found: Vec<&Tool> = all.iter().filter(|t| t.name == "design_capture").collect();
+            assert!(found.len() < 2);
+            found.first().map(|t| {
+                let sent = json!({ "name": t.name, "description": t.description, "inputSchema": t.input_schema });
+                let size = sent.to_string().chars().count();
+                assert!(size <= 1_000, "{built_by:?}: {size} characters");
+                t.input_schema["properties"].as_object().unwrap().keys().cloned().collect::<BTreeSet<_>>()
+            })
+        };
+        let of = |names: &[&str]| Some(names.iter().map(|n| (*n).to_owned()).collect::<BTreeSet<_>>());
+        assert_eq!(
+            WAYS.map(fields),
+            [None, of(&["screens", "add", "check"]), of(&["screen", "state", "title", "picture"]), None,]
+        );
+        // The others are the same everywhere.
+        let rest = |built_by| {
+            let all = list(built_by).into_iter().filter(|t| t.name != "design_capture");
+            all.map(|t| t.name).collect::<Vec<_>>()
+        };
+        assert!(WAYS.into_iter().all(|way| rest(way) == rest(None)));
+    }
+
+    fn capture_of(role: Role, built_by: DesignBuiltBy, asked: Value) -> IdeResult<design::CaptureAsk> {
+        wanted(role, built_by, args(asked)?)
+    }
+
+    #[test]
+    fn a_capture_is_asked_for_by_name() {
+        use DesignBuiltBy::Browser;
+        let named = json!({ "screens": ["orders/list", "orders/list/empty", "orders/detail"] });
+        for (role, check) in
+            [(Role::Builder, false), (Role::Specialist, false), (Role::Lead, false), (Role::Tester, true)]
+        {
+            let ask = capture_of(role, Browser, named.clone()).unwrap();
+            assert_eq!(ask.screens, ["orders/list", "orders/detail"]);
+            assert_eq!((ask.check, ask.add.is_none(), ask.picture.is_none()), (check, true, true), "{role:?}");
+        }
+        let looks = json!({ "screens": ["orders/list"], "check": true });
+        assert!(capture_of(Role::Builder, Browser, looks).unwrap().check);
+    }
+
+    #[test]
+    fn a_new_screen_goes_in_with_one_small_call() {
+        use DesignBuiltBy::Browser;
+        let small =
+            json!({ "add": { "screen": "orders/list", "title": "Orders", "page": "Orders", "address": "/orders" } });
+        let add = capture_of(Role::Builder, Browser, small).unwrap().add.unwrap();
+        assert_eq!(
+            (add.id.as_str(), add.address.as_str(), add.width, add.height),
+            ("orders/list", "/orders", 1280.0, None)
+        );
+        assert_eq!((add.states.len(), add.states[0].id.as_str()), (1, "usual"));
+
+        let whole = json!({
+            "screens": ["orders/list", "orders/detail"],
+            "add": {
+                "screen": "orders/list", "title": "Orders", "page": "Orders", "group": "Shop", "address": "/orders",
+                "width": 980, "part": { "role": "main", "name": "Orders" },
+                "states": [
+                    { "title": "Usual" },
+                    { "id": "narrow", "title": "Narrow", "width": 390 },
+                    { "title": "Refund is open", "address": "/orders?page=2", "steps": [
+                        { "do": "click", "role": "button", "name": "Refund ORD-123", "nth": 2 },
+                        { "do": "fill", "role": "textbox", "name": "Why", "text": "Broken" },
+                        { "do": "press", "key": "Enter" },
+                        { "do": "wait", "role": "dialog", "name": "Refund an order" }
+                    ] }
+                ]
+            }
+        });
+        let ask = capture_of(Role::Lead, Browser, whole).unwrap();
+        assert_eq!(ask.screens, ["orders/detail"], "the new one is captured anyway");
+        let add = ask.add.unwrap();
+        let ids: Vec<&str> = add.states.iter().map(|s| s.id.as_str()).collect();
+        assert_eq!((ids, add.states[1].width), (vec!["usual", "narrow", "refund-is-open"], Some(390.0)));
+        assert_eq!((add.states[2].steps.len(), add.group.as_deref()), (4, Some("Shop")));
+        assert!(matches!(&add.states[2].steps[0], DesignStep::Click(at) if at.nth == Some(2)));
+    }
+
+    #[test]
+    fn a_proof_of_the_tester_becomes_a_frame() {
+        let bag = json!({ "screen": "inventory/bag", "title": "Bag", "picture": "p1" });
+        let ask = capture_of(Role::Tester, DesignBuiltBy::Pictures, bag.clone()).unwrap();
+        let picture = ask.picture.unwrap();
+        assert_eq!((picture.screen.as_str(), picture.state.as_str()), ("inventory/bag", "usual"));
+        assert_eq!((picture.title.as_str(), picture.picture.as_str()), ("Bag", "p1"));
+        assert!(ask.screens.is_empty() && ask.add.is_none() && !ask.check);
+        let mut full = bag;
+        full["state"] = json!("full");
+        assert_eq!(capture_of(Role::Tester, DesignBuiltBy::Pictures, full).unwrap().picture.unwrap().state, "full");
+    }
+
+    #[test]
+    fn a_refused_capture_says_what_to_do_instead() {
+        use DesignBuiltBy::{Browser, Command, Pictures};
+        let screens = json!({ "screens": ["orders/list"] });
+        let picture = json!({ "screen": "orders/list", "title": "Orders", "picture": "p1" });
+        let add = json!({ "screen": "orders/list", "title": "Orders", "page": "Orders", "address": "/orders" });
+        for (role, built_by, asked, said) in [
+            (Role::Designer, Browser, screens.clone(), "design_read"),
+            (Role::Reviewer, Browser, screens.clone(), "design_read"),
+            (Role::Builder, Command, screens.clone(), "names it: run that one"),
+            (Role::Tester, Command, screens.clone(), "names it: run that one"),
+            (Role::Builder, Pictures, screens.clone(), "Go on without it"),
+            (Role::Lead, Pictures, picture.clone(), "Go on without it"),
+            (Role::Tester, Pictures, screens.clone(), "Give a proof"),
+            (Role::Tester, Pictures, json!({ "screen": "orders/list" }), "the proof id as `picture`"),
+            (Role::Tester, Browser, picture, "design_compare"),
+            (Role::Tester, Browser, json!({ "add": add }), "is the Builder's to add"),
+            (Role::Builder, Browser, json!({ "add": add, "check": true }), "Leave one of them out"),
+            (Role::Builder, Browser, json!({ "screen": "orders/list" }), "in `screens`"),
+            (Role::Builder, Browser, json!({}), "Name the `screens`"),
+            (Role::Builder, Browser, json!({ "screens": ["orders"] }), "page/frame"),
+            (Role::Builder, Browser, json!({ "frames": ["orders/list"] }), "frames"),
+        ] {
+            let refused = capture_of(role, built_by, asked.clone()).unwrap_err().message;
+            assert!(refused.contains(said), "{role:?} {built_by:?} {asked}: {refused}");
+        }
+        for address in ["https://shop.initech.dev/orders", "//shop.initech.dev", "orders"] {
+            let mut new = add.clone();
+            new["address"] = json!(address);
+            let of_state = json!({ "add": { "screen": "a/b", "title": "x", "page": "x", "address": "/",
+                                            "states": [{ "title": "Usual", "address": address }] } });
+            for asked in [json!({ "add": new }), of_state] {
+                let refused = capture_of(Role::Builder, Browser, asked).unwrap_err().message;
+                assert!(refused.contains("no host") && !refused.contains("initech"), "{refused}");
+            }
+        }
+    }
+
+    #[test]
+    fn an_answer_never_repeats_what_is_private() {
+        let mail = ["ida", "initech.dev"].join("@");
+        let token = ["gh", "p_a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8"].concat();
+        let said = format!("orders/list: no button “Refund”. Closest: “{mail}”, {}-7, ORD-123. {token}", "SHOP");
+        let told = unsaid(&said, &[]);
+        assert!(!told.contains(&mail) && !told.contains("SHOP-7") && !told.contains(&token), "{told}");
+        assert!(told.starts_with("orders/list: no button “Refund”.") && told.contains("ORD-123"), "{told}");
+        assert!(unsaid(&said, &["SHOP".to_owned()]).contains("SHOP-7"), "the book's own sample");
+    }
+
+    fn to_run(id: &str, command: &str, args: &[&str]) -> RunConfig {
+        RunConfig {
+            id: format!("user:{id}"),
+            name: id.into(),
+            kind: "shell".into(),
+            command: command.into(),
+            args: args.iter().map(|a| (*a).to_owned()).collect(),
+            cwd: None,
+            env: Default::default(),
+            detected: false,
+            is_test: false,
+            debug_adapter: None,
+            allow_parallel: false,
+            extras: ide_run::RunExtras::default(),
+        }
+    }
+
+    #[test]
+    fn all_that_starting_the_product_runs_is_asked_about() {
+        let task = |kind: &str, target: &str| ide_run::BeforeLaunchTask {
+            kind: kind.into(),
+            target: target.into(),
+            project_dir: None,
+        };
+        let mut shop = to_run("Shop", "node", &["server.mjs", "--title", "Ida's shop; now"]);
+        shop.extras.before_launch =
+            vec![task("command", "npm run seed"), task("run", "user:Stock"), task("toolWindow", "run")];
+        // It names the one that waits for it: this ends.
+        let mut stock = to_run("Stock", "npm run stock", &[]);
+        stock.extras.compound = vec!["user:Shop".into()];
+        let mut tests = to_run("Tests", "npm", &["test"]);
+        tests.is_test = true;
+        let all = [shop, stock, tests, to_run("Far", "ssh", &["example.com"])];
+
+        let asked = |names: &[String]| {
+            let (starting, is_named) = starts(&all, names, &[]);
+            let (lines, may_start) = to_ask(starting).unwrap();
+            assert!(may_start, "each has a command");
+            (lines, is_named)
+        };
+        let (lines, is_named) = asked(&["Shop".into()]);
+        assert!(is_named);
+        assert_eq!(lines, ["npm run seed", "node server.mjs --title 'Ida'\\''s shop; now'", "npm run stock"]);
+        // Nobody said which, or the name is of none that is here: all that is no test.
+        for names in [vec![], vec!["Gone".to_owned()], vec!["Shop".to_owned(), "Gone".to_owned()]] {
+            let (lines, is_named) = asked(&names);
+            assert!(!is_named && lines.len() == 4 && lines.contains(&"ssh example.com".into()), "{names:?}: {lines:?}");
+            assert!(!lines.contains(&"npm test".into()));
+        }
+    }
+
+    #[test]
+    fn what_cannot_be_asked_about_has_to_run_already() {
+        let bare = to_run("Server", "", &[]);
+        let mut built = to_run("Built", "node", &["server.mjs"]);
+        built.extras.before_launch =
+            vec![ide_run::BeforeLaunchTask { kind: "build".into(), target: String::new(), project_dir: None }];
+        let mut both = to_run("Both", "", &[]);
+        both.extras.compound = vec!["user:Server".into(), "user:Shop".into()];
+        let mut lost = to_run("Lost", "", &[]);
+        lost.extras.compound = vec!["user:Gone".into()];
+        let all = [bare, built, both, lost, to_run("Shop", "node", &["shop.mjs"])];
+        let ask = |name: &str, live: &[&str]| {
+            let live: Vec<String> = live.iter().map(|id| format!("user:{id}")).collect();
+            to_ask(starts(&all, &[name.to_owned()], &live).0).map_err(|e| e.message)
+        };
+        for name in ["Server", "Built", "Both", "Lost"] {
+            let refused = ask(name, &["Shop"]).unwrap_err();
+            assert!(
+                refused.contains(&format!("“{name}”")) && refused.contains("The person must start it first"),
+                "{refused}"
+            );
+            assert_eq!(ask(name, &[name]), Ok((vec![], false)), "{name} runs: it is used and never started");
+        }
+        assert_eq!(ask("Both", &["Server", "Shop"]), Ok((vec![], false)), "all its parts run");
+        // One with a command is asked about in any case.
+        assert_eq!(ask("Shop", &["Shop"]), Ok((vec!["node shop.mjs".to_owned()], true)));
+        // Any of them may be meant, so one that can't be asked about is enough.
+        let some = [to_run("Server", "", &[]), to_run("Shop", "node", &["shop.mjs"])];
+        let (lines, may_start) = to_ask(starts(&some, &[], &["user:Server".to_owned()]).0).unwrap();
+        assert_eq!((lines.len(), may_start), (1, false));
+        assert_eq!(to_ask(vec![]).unwrap(), (vec![], false), "nobody was asked");
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_capture_starts_only_what_its_member_may_run() {
+        struct Stop(Arc<Running>);
+        impl Drop for Stop {
+            fn drop(&mut self) {
+                self.0.halt();
+            }
+        }
+        let mut p = super::super::versions::tests::project();
+        let at = p.worktree(1);
+        put_book(&at);
+        let configs = [
+            to_run("Shop", "node", &["server.mjs"]),
+            to_run("Far", "ssh", &["example.com"]),
+            to_run("Server", "", &[]),
+        ];
+        ide_run::save_user_configs(&p.root, &configs).unwrap();
+        let base = p.dir.path().join("host");
+        std::fs::create_dir_all(&base).unwrap();
+        let host = crate::Host::new(crate::HostConfig::for_test(&base)).shared();
+        let places = super::super::resources::Places {
+            root: p.root.clone(),
+            data: p.dir.path().join("data"),
+            worktrees: p.worktrees.clone(),
+            tag: String::new(),
+        };
+        let paths = ide_factory::FactoryPaths { root: places.root.clone(), data: places.data.clone() };
+        let factory = ide_factory::Factory::activate(paths, super::super::on_word::tests::setup()).await.unwrap();
+        let builder = factory
+            .record(|c| {
+                let member = c.state.members.iter_mut().find(|m| m.role == Role::Builder).unwrap();
+                member.task = Some(1);
+                let name = member.name.clone();
+                let mut task = ide_factory::state::TaskRecord::new(1, "Refund an order", c.now_ms);
+                task.card.state = TaskState::Building;
+                let until_ms = c.now_ms + 3_600_000.0;
+                task.lease = Some(ide_factory::state::Lease { member: name.clone(), generation: 1, until_ms });
+                c.state.tasks.insert(1, task);
+                c.touch(1);
+                Ok(name)
+            })
+            .await
+            .unwrap();
+        let running = Running::start(&host, factory, places, "orders".into(), false);
+        let _stop = Stop(running.clone());
+        let way = async |built_by: DesignBuiltBy, run: &str| {
+            let run = run.to_owned();
+            // The branch has the same file as the main checkout.
+            let open = at.join(ide_design::FOLDER).join("screens/open.json");
+            std::fs::create_dir_all(open.parent().unwrap()).unwrap();
+            std::fs::write(open, format!("{{\n  \"run\": \"{run}\"\n}}\n")).unwrap();
+            let set = running.factory.record(move |c| {
+                c.state.design.built_by = built_by;
+                c.state.design.opening.run = Some(run);
+                Ok(())
+            });
+            set.await.unwrap();
+        };
+
+        // A session in the task's workspace. It is idle, so no agent starts.
+        let agents = host.automations.factory_agents(&host, &p.root).unwrap();
+        agents.attach_factory(Arc::new(Seats(Arc::downgrade(&running))));
+        let seat = AgentTaskFactory {
+            project: "orders".into(),
+            member: builder,
+            role: "builder".into(),
+            task: Some(1),
+            candidate: None,
+            rules: None,
+        };
+        let request = ide_agent::NewAgentTask {
+            project_root: Some(ide_core::IpcPath(at.clone())),
+            prompt: ide_agent::AgentPrompt { text: "Refund an order".into(), ..Default::default() },
+            provider: "claude".into(),
+            isolation: ide_agent::Isolation::Local,
+            idle: true,
+            ..Default::default()
+        };
+        let made = agents.create_member(request, "Builder".into(), seat.clone(), String::new()).await.unwrap();
+        running.sit(&seat.member, &made.id);
+        let add = async || {
+            let asked = json!({ "add": { "screen": "orders/list", "title": "Orders", "page": "Orders", "address": "/orders" } });
+            let call = call(&running, &made.id, &seat, "design_capture", asked, CancellationToken::new());
+            super::super::erase(call).await.unwrap_or_else(|e| e.message)
+        };
+        let listed = |root: &Path| root.join(ide_design::FOLDER).join("screens/orders/list.json").exists();
+
+        let may = async |name: &str| {
+            let asked = super::super::erase(may_start(&running, &made.id, &seat, Some(name.to_owned())));
+            asked.await.map_err(|e| e.message)
+        };
+
+        way(DesignBuiltBy::Browser, "Far").await;
+        let refused = add().await;
+        assert!(refused.contains("may start `ssh example.com`") && refused.contains("board_access"), "{refused}");
+        assert!(!listed(&at), "nothing is written before it is refused");
+
+        // Nobody can be asked about this one: the person starts it, and in this checkout.
+        way(DesignBuiltBy::Browser, "Server").await;
+        let start = |place: &Path| {
+            let options = ide_run::StartOptions { place: Some(place.to_path_buf()), ..Default::default() };
+            let config = to_run("Server", "sleep", &["60"]);
+            host.processes.start(&p.root, &config, &options, Arc::new(ide_core::NullSink), Box::new(|_| {})).unwrap()
+        };
+        let elsewhere = cfg!(unix).then(|| start(&p.root));
+        let refused = add().await;
+        assert!(refused.contains("“Server”") && refused.contains("The person must start it first"), "{refused}");
+        assert!(!listed(&at), "nothing is written before it is refused");
+        if let Some(elsewhere) = elsewhere {
+            let here = start(&at);
+            assert_eq!(may("Server").await, Ok(false), "it is used, never started");
+            let said = add().await;
+            assert!(said.contains("needs this project open in OpenIDEA"), "{said}");
+            assert!(listed(&at));
+            std::fs::remove_file(at.join(ide_design::FOLDER).join("screens/orders/list.json")).unwrap();
+            for run in [elsewhere, here] {
+                host.processes.stop(run.id).unwrap();
+            }
+        }
+
+        // It may run this one. No window is there to draw it, which it hears at once.
+        way(DesignBuiltBy::Browser, "Shop").await;
+        assert_eq!(may("Shop").await, Ok(true));
+        let said = add().await;
+        assert!(said.contains("needs this project open in OpenIDEA"), "{said}");
+        assert!(listed(&at) && !listed(&p.root), "the list of its own branch");
+
+        for (built_by, offers) in [(DesignBuiltBy::Browser, true), (DesignBuiltBy::Command, false)] {
+            way(built_by, "Shop").await;
+            let seats = Seats(Arc::downgrade(&running));
+            let all = tokio::task::spawn_blocking(move || seats.tools()).await.unwrap();
+            assert_eq!(all.iter().any(|t| t.name == "design_capture"), offers, "{built_by:?}");
+        }
+    }
+
     #[test]
     fn every_schema_names_its_required_arguments() {
-        for tool in list() {
+        for tool in WAYS.into_iter().flat_map(list) {
             let required = tool.input_schema["required"].as_array().unwrap();
             assert!(
                 required.iter().all(|r| tool.input_schema["properties"].get(r.as_str().unwrap()).is_some()),

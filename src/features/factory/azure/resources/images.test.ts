@@ -59,10 +59,7 @@ describe("images in use, from revisions", () => {
     expect(images.map((i) => i.repository)).toEqual(["orders-api", "orders-bff"]);
     const api = images[0]!;
     expect(api.digest).toBe("sha256:aaa");
-    expect(api.runs.map((r) => `${r.env}/${r.app}`)).toEqual([
-      "dev/ca-orders-d-eus-api",
-      "prod/ca-orders-p-eus-api",
-    ]);
+    expect(api.runs.map((r) => `${r.env}/${r.app}`)).toEqual(["dev/ca-orders-d-eus-api", "prod/ca-orders-p-eus-api"]);
     expect(api.since).toBe("2026-12-26T10:00:00Z");
     expect(images[1]!.tag).toBe("2026.12.19.1");
   });

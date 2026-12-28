@@ -4,6 +4,7 @@ import type {
   CommitSheet,
   Decision,
   Delivery,
+  DesignBook,
   FactoryAction,
   FactoryReceipt,
   FactorySnapshot,
@@ -40,7 +41,7 @@ import { cardOfTicket } from "../shared/ticketSummary";
 import { columnOf } from "../task/ticketModel";
 import { waits } from "../design/work";
 import { comment, keepAnswer, onComment } from "./comments";
-import { applyDesign } from "./design";
+import { applyDesign, applyDraw, captureSample, drawingOf, SAMPLE_TASK } from "./design";
 import { onBrief } from "./brief";
 import { pausedTeam } from "./people";
 import { applyHealth, healthOf, noHealth, waitingIn, withMembers } from "./health";
@@ -1117,6 +1118,8 @@ function edited(setup: Setup, edit: SetupEdit): Setup {
       return { ...setup, delegation: edit.delegation };
     case "setPlan":
       return { ...setup, plan: edit.plan };
+    case "setDesign":
+      return { ...setup, design: { by: edit.by, capture: edit.by === "command" ? edit.capture : null } };
     default:
       return setup;
   }
@@ -1326,6 +1329,7 @@ const own: FactoryClient = {
       scene.design = applied.book;
       next = { ...next, designsWaiting: applied.book.pages.filter(waits).length };
       made = applied.made;
+      if (action.type === "designMakeTask") task = SAMPLE_TASK;
     } else if (action.type === "answerProposal" && ofLookBack(scene, action.proposal)) {
       scene.retros = scene.retros!.map((r) => ({
         ...r,
@@ -1465,7 +1469,48 @@ const own: FactoryClient = {
   kinds: async () => [currentScene()?.factory?.kind].filter((k) => k !== undefined),
   hosts: async () => currentScene()?.hosts ?? [],
   projects: async () => currentScene()?.projects ?? [],
-  design: async () => currentScene()?.design ?? missing("design book"),
+  design: async (known) => {
+    const book = currentScene()?.design ?? (await missing("design book"));
+    const stamp = stampOf(book);
+    return { stamp, book: stamp === known ? null : book };
+  },
+  // The factory finds nothing without a book, and says so in place of the drawing.
+  drawing: async (of) => drawingOf(currentScene()?.design, of),
+  drawingVersions: async (spot) => currentScene()?.designVersions?.[spot] ?? [],
+  designDifference: async (spot) => {
+    const scene = currentScene();
+    const found = scene?.designChanges?.[spot];
+    if (found) return found;
+    const on = scene?.design?.frames.find((f) => spot === f.id || spot.startsWith(`${f.id}/`));
+    const state = on?.states.find((s) => spot === `${on.id}/${s.id}`) ?? on?.states[0];
+    return {
+      from: state?.from ?? null,
+      movedOn: state?.movedOn ?? false,
+      differences: [],
+      css: "",
+      tokens: [],
+      sources: [],
+    };
+  },
+  capture: async ({ screens }) => {
+    const book = currentScene()?.design ?? (await missing("design book"));
+    return captureSample(book, screens);
+  },
+  draw: async (request) => {
+    const scene = currentScene();
+    if (!scene?.design || !scene.factory) return missing("design book");
+    const applied = applyDraw(scene.design, request);
+    scene.design = applied.book;
+    scene.factory = { ...scene.factory, revision: scene.factory.revision + 1 };
+    return {
+      revision: scene.factory.revision,
+      task: null,
+      message: null,
+      made: applied.made,
+      next: null,
+      repeated: false,
+    };
+  },
   skills: async () => currentScene()?.skills ?? [],
   search: async () => currentScene()?.hits ?? [],
   retros: async () => currentScene()?.retros ?? [],
@@ -1620,6 +1665,15 @@ const own: FactoryClient = {
 type Answer = (this: FactoryClient, ...asked: unknown[]) => unknown;
 
 /** Each call asks the scene's own answers first; one of those can hand on to the sample's with `this`. */
+const stamps = new WeakMap<DesignBook, string>();
+let stamped = 0;
+/** A book is never changed in place, so each one is a state of its own. */
+function stampOf(book: DesignBook): string {
+  let stamp = stamps.get(book);
+  if (!stamp) stamps.set(book, (stamp = `sample-${++stamped}`));
+  return stamp;
+}
+
 export const sampleClient = Object.fromEntries(
   Object.entries(own).map(([name, answer]) => [
     name,

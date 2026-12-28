@@ -19,6 +19,7 @@ import {
   urlAtPort,
   urlFromOutput,
   useWebApps,
+  webApps,
   withOpensIn,
 } from "./webApp";
 
@@ -241,6 +242,23 @@ describe("one configuration in the project and in a worktree", () => {
     expect(liveAppOf(config.id)).toBeUndefined();
     expect(liveAppOf(config.id, LATE)?.url).toBe(theirs);
     expect(useWebRunConfigs.getState().configs).toMatchObject([{ id: config.id, url: own, running: false }]);
+  });
+
+  it("says where an app answers and what runs, by checkout", async () => {
+    const config = dotnet();
+    answering.delete(own);
+    const mine = session(config, { root: ROOT });
+    useRun.setState({
+      configs: [config],
+      sessions: [inTree(config), mine, session(config, { id: "old", root: ROOT, status: "finished", startedAt: 9 })],
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(webApps.urlAt(config.id, LATE)).toBe(theirs);
+    // It runs and does not answer yet.
+    expect(webApps.urlAt(config.id, null)).toBeNull();
+    expect(webApps.runAt(config.id, null)).toMatchObject({ session: mine.id, running: true, tail: [] });
+    expect(webApps.runAt(config.id, LATE)).toMatchObject({ session: `late-${config.id}`, running: true });
+    expect(webApps.runAt("npm:other", null)).toBeNull();
   });
 
   it("does not take a worktree's address for the project's run", async () => {

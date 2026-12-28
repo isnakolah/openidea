@@ -203,9 +203,16 @@ pub fn identity(dir: &Path) -> IdeResult<Vec<String>> {
 }
 
 /// Whether the IDE put this new file there by itself (change lists, the shelf, their `.gitignore`):
-/// it does so in every folder that is opened, and it is nobody's work.
+/// it does so in every folder that is opened, and it is nobody's work. The design book is work: a
+/// screen that is captured for the first time goes along with what changed it.
 pub fn made_by_ide(path: &str) -> bool {
-    path.split('/').rev().skip(1).any(|part| part == ide_core::project_dir::DIR)
+    path.split('/').rev().skip(1).any(|part| part == ide_core::project_dir::DIR) && !in_design_book(path)
+}
+
+/// Whether `path` is a file of a design book, of the project at the top or of one in a folder.
+fn in_design_book(path: &str) -> bool {
+    let book = format!("{}/", super::design::FOLDER);
+    path.starts_with(&book) || path.contains(&format!("/{book}"))
 }
 
 /// The part of [`made_by_ide`] a folder can lose without losing anything; a shelf is work.
@@ -220,7 +227,12 @@ pub fn says_nothing(path: &str) -> bool {
 pub fn commit_all(dir: &Path, message: &str) -> IdeResult<bool> {
     let ours = format!(":(exclude,top,glob)**/{}/**", ide_core::project_dir::DIR);
     text(dir, &["add", "-A", "--", ":(top)", &ours])?;
-    text(dir, &["add", "-u", "--", ":(top)"])?;
+    // Without a path: one that matches nothing yet is an error.
+    text(dir, &["add", "-u"])?;
+    let new = text(dir, &["ls-files", "-z", "--others", "--exclude-standard", "--full-name", ":(top)"])?;
+    for path in new.split('\0').filter(|path| in_design_book(path)) {
+        text(dir, &["add", "--", &format!(":(top,literal){path}")])?;
+    }
     if run(dir, &["diff", "--cached", "--quiet"])?.ok {
         return Ok(false);
     }
@@ -517,6 +529,31 @@ mod tests {
         assert_eq!(uncommitted(at, "").unwrap(), [".openidea/kept.json", "b.txt"], "a tracked file counts");
         assert!(commit_all(at, "work").unwrap());
         assert_eq!(text(at, &["show", "--name-only", "--format=", "HEAD"]).unwrap(), ".openidea/kept.json\nb.txt");
+    }
+
+    #[test]
+    fn new_files_of_the_design_book_are_work() {
+        for path in [
+            ".openidea/design/built/orders/list.usual.html",
+            "web/.openidea/design/screens/orders/list.json",
+            ".openidea/design/.gitattributes",
+        ] {
+            assert!(!made_by_ide(path), "{path}");
+        }
+        for path in [".openidea/changelists.json", "web/.openidea/shelf/one.patch", ".openidea/designs/a.txt"] {
+            assert!(made_by_ide(path), "{path}");
+        }
+
+        let dir = tempfile::tempdir().unwrap();
+        let at = dir.path();
+        text(at, &["init", "-q", "-b", "main"]).unwrap();
+        let drawn = ".openidea/design/built/orders/list.usual.html";
+        std::fs::create_dir_all(at.join(drawn).parent().unwrap()).unwrap();
+        std::fs::write(at.join(drawn), "<p>Orders</p>\n").unwrap();
+        std::fs::write(at.join(".openidea/changelists.json"), "{}").unwrap();
+        assert_eq!(uncommitted(at, "").unwrap(), [drawn]);
+        assert!(commit_all(at, "captured").unwrap());
+        assert_eq!(text(at, &["show", "--name-only", "--format=", "HEAD"]).unwrap(), drawn);
     }
 
     #[test]

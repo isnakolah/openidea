@@ -54,6 +54,20 @@ On macOS and Linux the app runs in WebKit, and the supported floor is Safari 15.
 
 To bring a position into view, dispatch CodeMirror's `EditorView.scrollIntoView`; to animate there, use `smoothScrollIntoView` from `src/editor/core/cm/smoothScroll.ts`. Don't work out a `scrollTop` from `lineBlockAt` or `coordsAtPos` once and scroll to it: CodeMirror estimates the height of lines it hasn't drawn, so wrapped lines and diff alignment spacers between here and a far position move it after the scroll has started.
 
+## The design book
+
+`.openidea/design/` holds what the product looks like (`built/`) and what is proposed (`next/`).
+
+- **Propose there first.** Copy the built screen with `pnpm design copy`, change the copy, and run `pnpm design:check`.
+  `pnpm design --help` lists the commands, and the `design` skill has an example.
+- **After a change people see, run `pnpm design:capture`** and commit what it changed. `--only <page>/<frame>` takes single
+  screens, `--check` only compares, and `--list` names the screens that are not captured yet. It needs Rust and
+  `pnpm exec playwright install chromium`.
+- Never edit `built/`, `styles/` or `icons.html` by hand. After a conflict there, run the capture again.
+- Use sample data only: the book is public.
+
+In CI, **Design book** checks the files. **Design capture** compares Built with the product and only reports.
+
 ## Verifying UI changes
 
 Run the app (`pnpm tauri dev`) and check the change in both the dark and light themes. PRs that change what users see need before/after screenshots, and multi-step interactions a recording; see [Contribution workflow](/en/contribute/workflow).

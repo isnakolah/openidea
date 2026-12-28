@@ -4810,6 +4810,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "ide-design"
+version = "0.1.63"
+dependencies = [
+ "base64 0.22.1",
+ "blake3",
+ "dom_query",
+ "ide-core",
+ "ide-vfs",
+ "jiff",
+ "regex",
+ "serde",
+ "serde_json",
+ "specta",
+ "tempfile",
+ "uuid",
+]
+
+[[package]]
 name = "ide-docker"
 version = "0.1.63"
 dependencies = [
@@ -4865,6 +4883,7 @@ dependencies = [
  "blake3",
  "globset",
  "ide-core",
+ "ide-design",
  "ide-vfs",
  "jiff",
  "parking_lot 0.12.5",
@@ -4981,6 +5000,7 @@ dependencies = [
  "ide-coverage",
  "ide-dap",
  "ide-db",
+ "ide-design",
  "ide-docker",
  "ide-extension",
  "ide-factory",
@@ -8077,6 +8097,7 @@ dependencies = [
  "ide-core",
  "ide-dap",
  "ide-db",
+ "ide-design",
  "ide-docker",
  "ide-drag-out",
  "ide-extension",

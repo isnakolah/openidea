@@ -1,0 +1,10 @@
+{
+  "name": "openidea-fixture-shop-web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "OpenIDEA QA fixture: a small shop served by Node, to fill the design book from",
+  "type": "module",
+  "scripts": {
+    "dev": "node server.mjs"
+  }
+}

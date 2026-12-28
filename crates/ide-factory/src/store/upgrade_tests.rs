@@ -1,4 +1,4 @@
-//! A factory of the versions that wrote formats 1 and 2, opened with this one.
+//! A factory of the versions that wrote formats 1 to 3, opened with this one.
 
 use super::*;
 use crate::engine::tests::{check, landing, project};
@@ -59,7 +59,7 @@ const NEW: &[(&str, &[&str])] = &[
     ),
 ];
 
-/// What neither version before this one wrote.
+/// What neither version before format 3 wrote.
 const NEW_IN_3: &[(&str, &[&str])] = &[
     (
         "task",
@@ -99,6 +99,9 @@ const NEW_IN_3: &[(&str, &[&str])] = &[
         ],
     ),
 ];
+
+/// What no version before format 4 wrote. Its design rows are other ones: [`old_design`].
+const NEW_IN_4: &[(&str, &[&str])] = &[("project", &["designLocal"])];
 
 fn strip(value: &mut Value, path: &str) {
     let (first, rest) = path.split_once('.').map_or((path, None), |(a, b)| (a, Some(b)));
@@ -517,7 +520,8 @@ async fn earlier_in(data: &Path, state: &mut State, format: i64) {
     store.keep_proof("d1", &KeptProof { mime: "text/plain".into(), bytes: 3.0, at_ms: now - HOUR }).await.unwrap();
     store.alive(now - HOUR, false).await.unwrap();
     let earlier = NEW.iter().filter(|_| format == 1);
-    for (kind, paths) in earlier.chain(NEW_IN_3) {
+    let before_3 = NEW_IN_3.iter().filter(|_| format < 3);
+    for (kind, paths) in earlier.chain(before_3).chain(NEW_IN_4) {
         for (id, mut item) in items(&mut store, kind).await {
             paths.iter().for_each(|path| strip(&mut item, path));
             sqlx::query("UPDATE item SET json = ? WHERE kind = ? AND id = ?")
@@ -529,7 +533,11 @@ async fn earlier_in(data: &Path, state: &mut State, format: i64) {
                 .unwrap();
         }
     }
-    let number = if format == 1 { "PRAGMA user_version = 1" } else { "PRAGMA user_version = 2" };
+    let number = match format {
+        1 => "PRAGMA user_version = 1",
+        2 => "PRAGMA user_version = 2",
+        _ => "PRAGMA user_version = 3",
+    };
     sqlx::query(number).execute(&mut store.conn).await.unwrap();
     store.conn.close().await.unwrap();
 }
@@ -1068,14 +1076,14 @@ async fn a_factory_of_format_2_opens_with_all_of_it_at_home() {
     assert_eq!(factory.take_upgrade().await.unwrap(), Some(paths.data.join(kept_name(2))));
     drop(factory);
 
-    assert_eq!(all_copies(&paths.data), [kept_name(2)]);
+    assert_eq!(all_copies(&paths.data), [kept_name(2), kept_name(3)]);
     let copy = paths.data.join(kept_name(2));
     assert_eq!((format_of(&copy).await, all_items(&copy).await), (2, old));
     assert_eq!(format_of(&file).await, SCHEMA);
 }
 
 #[tokio::test]
-async fn from_format_1_both_steps_keep_their_copy_and_the_oldest_is_named() {
+async fn from_format_1_every_step_keeps_its_copy_and_the_oldest_is_named() {
     let dir = tempfile::tempdir().unwrap();
     let paths = paths(dir.path());
     earlier(&paths.data, &mut at_work(now_ms())).await;
@@ -1084,8 +1092,8 @@ async fn from_format_1_both_steps_keep_their_copy_and_the_oldest_is_named() {
     is_at_home(&state(&factory).await);
     assert_eq!(factory.take_upgrade().await.unwrap(), Some(paths.data.join(kept_name(1))));
     drop(factory);
-    assert_eq!(all_copies(&paths.data), [kept_name(1), kept_name(2)]);
-    for format in [1, 2] {
+    assert_eq!(all_copies(&paths.data), [kept_name(1), kept_name(2), kept_name(3)]);
+    for format in [1, 2, 3] {
         let copy = paths.data.join(kept_name(format));
         assert_eq!((format_of(&copy).await, all_items(&copy).await), (format, old.clone()));
     }
@@ -1191,4 +1199,379 @@ async fn a_repository_and_its_task_are_stored_and_read_back() {
     drop(factory);
     let after = state(&open(&paths).await).await;
     assert_eq!((after.repositories, after.tasks[&1].repository()), (vec![payments], Some("payments")));
+}
+
+// ---------------------------------------------------------------------------------------------
+// The design of format 3
+
+/// A drawing as the files have it already, one they put in another form, one that they can't take, and a
+/// whole document.
+const TIDY: &str = "<section>Menu</section>\n";
+const LOOSE: &str = "<div   class=' a  b '><p>Tips</p></div>";
+const REFUSED: &str = "<div><script>run()</script></div>";
+const WHOLE: &str =
+    "<!doctype html><html><head><style>p { color: teal; }</style></head><body><p>Home</p></body></html>";
+
+fn old_frame(id: &str, page: &str, html: &str, over: Value) -> (&'static str, Value) {
+    let mut frame = json!({
+        "id": id, "page": page, "title": "Narrow", "note": "Drawing now", "x": 40.0, "y": 0.0, "width": 375.0,
+        "height": 600.0, "html": html, "holder": null, "option": null, "entry": null, "revision": 3,
+    });
+    merge(&mut frame, over);
+    ("designFrame", frame)
+}
+
+fn old_note(author: &str, text: &str, at: f64) -> Value {
+    json!({
+        "id": "dm-1", "task": 5, "kind": "text", "author": author, "text": text, "atMs": at, "editedMs": null,
+        "earlier": [], "replyTo": null, "round": null, "candidate": null, "proof": [], "grant": null,
+        "decision": null, "change": null, "links": [], "about": null, "deliveries": [],
+    })
+}
+
+/// The rows of a design as the version before wrote them.
+fn old_design(at: f64) -> Vec<(&'static str, Value)> {
+    let version = |number: u32, content: &str| json!({ "number": number, "atMs": at, "by": "Designer", "note": "First", "digest": ide_design::digest(content) });
+    let entry = |id: &str, over: Value| {
+        let mut entry = json!({
+            "id": id, "kind": "screen", "name": "Menu", "state": "inUse", "version": 1, "value": null, "frame": null,
+            "uses": [], "width": 375, "comments": 1, "versions": [], "path": null,
+        });
+        merge(&mut entry, over);
+        ("designEntry", entry)
+    };
+    vec![
+        (
+            "designPage",
+            json!({
+                "id": "page-1a2b3c4d5e6f", "title": "Two languages", "task": 5, "inUse": true,
+                "choice": {
+                    "question": "Which one?", "state": "chosen", "chosen": "B", "by": "You", "mix": null, "atMs": at,
+                    "options": [
+                        { "letter": "A", "title": "Tabs", "tradeoff": "Short", "pick": false },
+                        { "letter": "B", "title": "A switch", "tradeoff": "Clear", "pick": true },
+                    ],
+                },
+                "built": { "candidate": "A", "picture": "d1", "checked": "At 393 px", "differences": ["The button is grey"],
+                    "by": "Tester-1", "atMs": at, "accepted": false },
+            }),
+        ),
+        (
+            "designPage",
+            json!({ "id": "page-first", "title": "Everything", "task": null, "inUse": true, "choice": null }),
+        ),
+        old_frame("frame-a", "page-1a2b3c4d5e6f", TIDY, json!({ "title": "Tabs", "option": "A", "holder": "You" })),
+        old_frame(
+            "frame-b",
+            "page-1a2b3c4d5e6f",
+            LOOSE,
+            json!({ "title": "Switch", "option": "B", "entry": "design-1" }),
+        ),
+        old_frame("frame-c", "page-1a2b3c4d5e6f", REFUSED, json!({ "title": "Switch" })),
+        old_frame("frame-d", "page-first", WHOLE, json!({ "title": "Home" })),
+        entry(
+            "design-1",
+            json!({ "frame": "frame-b", "version": 2, "uses": ["read-1"],
+            "versions": [version(1, "an earlier one"), version(2, LOOSE)] }),
+        ),
+        entry(
+            "read-1",
+            json!({ "kind": "colour", "name": "Teal", "value": "#0a7", "versions": [version(1, "#0a7")],
+            "path": "src/tokens.css" }),
+        ),
+        entry("design-2", json!({ "name": "Booking", "version": 0, "path": "design/booking.html" })),
+        (
+            "designComment",
+            json!({
+                "id": "comment-1", "page": "page-1a2b3c4d5e6f", "frame": "frame-b", "number": 1, "x": 0.5, "y": 0.25,
+                "state": "drawing", "messages": [old_note("You", "Bigger", at), old_note("Designer", "On it", at + 5000.0)],
+            }),
+        ),
+        (
+            "designComment",
+            json!({
+                "id": "comment-2", "page": "book", "frame": "read-1", "number": 1, "x": 0.5, "y": 0.5, "state": "open",
+                "messages": [old_note("You", "Too pale", at)],
+            }),
+        ),
+    ]
+}
+
+/// A factory of `format` that has a design.
+async fn with_design(data: &Path, format: i64) -> State {
+    let mut before = at_work(now_ms());
+    earlier_in(data, &mut before, format).await;
+    let at = 1_780_489_600_250.0;
+    let mut store = Store::connect(&Store::path(data), false).await.unwrap();
+    for (i, (kind, row)) in old_design(at).iter().enumerate() {
+        sqlx::query("INSERT INTO item (kind, id, position, json) VALUES (?, ?, ?, ?)")
+            .bind(*kind)
+            .bind(row["id"].as_str().unwrap())
+            .bind(i as i64)
+            .bind(row.to_string())
+            .execute(&mut store.conn)
+            .await
+            .unwrap();
+    }
+    let line = |text: &str, at: f64| json!({ "text": text, "task": 5, "message": null, "atMs": at });
+    let book = json!({
+        "revision": 9, "entries": [], "pages": [], "frames": [], "comments": [], "savedMs": at,
+        "present": [{ "member": "You", "page": "page-first", "frame": "frame-d", "x": 1.0, "y": 2.0 }],
+        "history": [line("You chose B", at + 1.0), line("Designer drew Narrow", at)],
+    });
+    sqlx::query("UPDATE item SET json = json_set(json, '$.design', json(?)) WHERE kind = 'project'")
+        .bind(book.to_string())
+        .execute(&mut store.conn)
+        .await
+        .unwrap();
+    store.conn.close().await.unwrap();
+    before
+}
+
+/// Everything of [`old_design`] is there, in the shape of today.
+fn has_the_design(state: &State) {
+    let (book, local) = (&state.design, &state.design_local);
+    let page = book.pages.iter().find(|p| p.id == "two-languages").unwrap();
+    assert_eq!((page.title.as_str(), page.own_styles, page.shelf), ("Two languages", true, DesignShelf::Next));
+    let choice = page.choice.as_ref().unwrap();
+    assert_eq!((choice.chosen.as_deref(), choice.options.len()), (Some("B"), 2));
+    assert_eq!(crate::design::own_task(state, page), Some(5));
+    assert_eq!(page.task.as_ref().unwrap().title, "Menu in two languages");
+    let built = &local.built[&page.id];
+    assert_eq!(
+        (built.differences.as_slice(), built.picture.as_deref()),
+        (&["The button is grey".to_owned()][..], Some("d1"))
+    );
+    assert!(book.pages.iter().any(|p| p.id == "everything" && p.title == "Everything"));
+
+    let frame = |id: &str| book.frames.iter().find(|f| f.id == id).unwrap_or_else(|| panic!("{id} is lost"));
+    let b = frame("two-languages/switch");
+    assert_eq!((b.option.as_deref(), b.entry.as_deref(), b.x, b.width), (Some("B"), Some("design-1"), 40.0, 375.0));
+    assert_eq!((b.states.len(), b.states[0].id.as_str(), b.states[0].title.as_str()), (1, "usual", "Usual"));
+    assert_eq!(frame("two-languages/tabs").holder.as_deref(), Some("You"));
+    frame("two-languages/switch-2");
+    frame("everything/home");
+    assert_eq!(book.frames.len(), 4);
+
+    let entry = |id: &str| book.entries.iter().find(|e| e.id == id).unwrap_or_else(|| panic!("{id} is lost"));
+    let first = entry("design-1");
+    assert_eq!((first.frame.as_deref(), first.uses.as_slice()), (Some(b.id.as_str()), &["read-1".to_owned()][..]));
+    assert_eq!(first.versions.len(), 2);
+    assert_eq!(Some(&first.versions[1].digest), b.states[0].digest.as_ref(), "it shows what it showed");
+    assert_eq!(entry("read-1").value.as_deref(), Some("#0a7"));
+    assert_eq!(crate::design::unread(state), [("design-2".to_owned(), "design/booking.html".to_owned())]);
+
+    assert_eq!(b.caption.as_deref(), Some("Drawing now"));
+    let comment = |old: &str| {
+        let id = format!("c-{}", &ide_design::digest(old)[..8]);
+        book.comments.iter().find(|c| c.id == id).unwrap_or_else(|| panic!("{old} is lost"))
+    };
+    let c = comment("comment-1");
+    assert_eq!((c.frame.as_ref(), c.state, c.y), (Some(&b.id), CommentState::Drawing, 0.25));
+    let said: Vec<_> = c.messages.iter().map(|m| (m.by.as_str(), m.text.as_str(), m.at_ms)).collect();
+    assert_eq!(said, [("You", "Bigger", 1_780_489_600_000.0), ("Designer", "On it", 1_780_489_605_000.0)]);
+    let c = comment("comment-2");
+    assert_eq!((c.page.as_str(), c.frame.as_deref()), ("book", Some("read-1")));
+    let lines: Vec<&str> = book.history.iter().take(2).map(|l| l.text.as_str()).collect();
+    assert_eq!(lines, ["Designer drew Narrow", "You chose B"], "the newest last");
+}
+
+/// The drawing each frame shows, and the one it had.
+fn has_the_drawings(data: &Path, state: &State) {
+    let drawings = Drawings::new(data);
+    for (frame, html) in [("/tabs", TIDY), ("/switch", LOOSE), ("/switch-2", REFUSED), ("/home", WHOLE)] {
+        let f = state.design.frames.iter().find(|f| f.id.ends_with(frame)).unwrap();
+        let shown = f.states[0].digest.clone().unwrap();
+        let now = drawings.get(&shown).unwrap_or_else(|| panic!("{frame} has no drawing"));
+        assert_eq!(f.states[0].bytes as usize, now.len(), "{frame}");
+        let was = crate::design::versions(state, &format!("{}/usual", f.id));
+        assert_eq!(was.len(), 1, "{frame}");
+        assert_eq!(drawings.get(&was[0].digest).as_deref(), Some(html), "{frame}: not a letter is lost");
+        for word in ["Menu", "Tips", "Home"].iter().filter(|w| html.contains(*w)) {
+            assert!(now.contains(word), "{frame}: {now}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_design_from_before_opens_with_all_of_it_and_its_drawings_are_files() {
+    for format in [1, 2, 3] {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = paths(dir.path());
+        let before = with_design(&paths.data, format).await;
+        let file = Store::path(&paths.data);
+        let old = all_items(&file).await;
+
+        // Who only looks sees the same book and writes nothing.
+        let looked = Store::look(&paths.data).await.unwrap().unwrap();
+        has_the_design(&looked);
+        assert!(!paths.data.join("drawings").exists());
+
+        let factory = open(&paths).await;
+        let after = state(&factory).await;
+        check(&after);
+        has_the_design(&after);
+        has_the_drawings(&paths.data, &after);
+        assert_eq!((&after.design_local, &after.design.frames), (&looked.design_local, &looked.design.frames));
+        assert_eq!(after.tasks.len(), before.tasks.len());
+        assert_eq!(factory.take_upgrade().await.unwrap(), Some(paths.data.join(kept_name(format))));
+        factory.close().await.unwrap();
+        drop(factory);
+
+        // No drawing is in the record any more, and the copy has every row as it was.
+        for (kind, id, item) in all_items(&file).await {
+            assert!(!item.to_string().contains("<section>") && item.get("html").is_none(), "{kind} {id}");
+        }
+        let copy = paths.data.join(kept_name(3));
+        assert_eq!((format_of(&copy).await, all_items(&copy).await), (3, old));
+
+        // The next start reads what this one wrote, and clears none of its drawings.
+        let factory = open(&paths).await;
+        let again = state(&factory).await;
+        has_the_design(&again);
+        has_the_drawings(&paths.data, &again);
+        assert_eq!((&again.design_local, &again.design.entries), (&after.design_local, &after.design.entries));
+    }
+}
+
+#[tokio::test]
+async fn the_step_to_format_4_can_be_cut_off_anywhere() {
+    for stop in ["half a copy", "copied", "drawings stored", "new format"] {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = paths(dir.path());
+        with_design(&paths.data, 3).await;
+        let file = Store::path(&paths.data);
+        let old = all_items(&file).await;
+        let mut store = Store::open(&paths.data).await.unwrap().unwrap();
+        match stop {
+            "half a copy" => {
+                std::fs::write(paths.data.join(format!("{}.part", kept_name(3))), b"SQLite fo").unwrap();
+            }
+            "copied" => drop(store.keep(3, true).await.unwrap()),
+            "drawings stored" => {
+                store.keep(3, true).await.unwrap();
+                store.design_rows().await.unwrap();
+            }
+            _ => store.migrate().await.unwrap(),
+        }
+        store.conn.close().await.unwrap();
+        assert_eq!(format_of(&file).await, if stop == "new format" { 4 } else { 3 }, "{stop}");
+
+        let factory = open(&paths).await;
+        let after = state(&factory).await;
+        has_the_design(&after);
+        has_the_drawings(&paths.data, &after);
+        drop(factory);
+        assert_eq!(all_copies(&paths.data), [kept_name(3)], "{stop}");
+        assert_eq!(all_items(&paths.data.join(kept_name(3))).await, old, "{stop}");
+    }
+}
+
+#[tokio::test]
+async fn a_design_whose_drawings_cannot_be_stored_stays_in_format_3() {
+    let dir = tempfile::tempdir().unwrap();
+    let paths = paths(dir.path());
+    with_design(&paths.data, 3).await;
+    let file = Store::path(&paths.data);
+    let old = all_items(&file).await;
+    std::fs::write(paths.data.join("drawings"), b"in the way").unwrap();
+    assert!(Factory::open(paths.clone()).await.is_err());
+    assert_eq!((format_of(&file).await, all_items(&file).await), (3, old));
+    std::fs::remove_file(paths.data.join("drawings")).unwrap();
+    let after = state(&open(&paths).await).await;
+    has_the_design(&after);
+    has_the_drawings(&paths.data, &after);
+}
+
+#[tokio::test]
+async fn earlier_drawings_are_rows_of_their_own_and_go_with_their_last_version() {
+    let dir = tempfile::tempdir().unwrap();
+    let paths = paths(dir.path());
+    with_design(&paths.data, 3).await;
+    let factory = open(&paths).await;
+    let digest = factory.drawings().put("<p>An earlier one</p>\n").unwrap();
+    let named = digest.clone();
+    factory
+        .record(move |c| {
+            crate::design::drew(c, "menu/list/usual", Some(&named));
+            Ok(())
+        })
+        .await
+        .unwrap();
+    let rows = |all: &[(String, String, Value)]| -> Vec<String> {
+        all.iter().filter(|(kind, ..)| kind == DESIGN_VERSIONS).map(|(_, id, _)| id.clone()).collect()
+    };
+    let file = Store::path(&paths.data);
+    assert!(rows(&all_items(&file).await).contains(&"menu/list/usual".to_owned()));
+    let unnamed = factory.drawings().put("<p>Nobody names it</p>\n").unwrap();
+    factory.close().await.unwrap();
+    drop(factory);
+
+    let factory = open(&paths).await;
+    assert_eq!(crate::design::versions(&state(&factory).await, "menu/list/usual")[0].digest, digest);
+    assert!(factory.drawings().get(&digest).is_some());
+    assert!(factory.drawings().get(&unnamed).is_none(), "it is cleared at the start");
+    factory
+        .record(|c| {
+            c.state.design_local.versions.remove("menu/list/usual");
+            Ok(())
+        })
+        .await
+        .unwrap();
+    assert!(!rows(&all_items(&file).await).contains(&"menu/list/usual".to_owned()));
+}
+
+#[tokio::test]
+async fn starting_over_puts_the_drawings_aside_with_the_record() {
+    let dir = tempfile::tempdir().unwrap();
+    let paths = paths(dir.path());
+    with_design(&paths.data, 3).await;
+    drop(open(&paths).await);
+    std::fs::write(paths.data.join(crate::DESIGN_FILES), b"{}").unwrap();
+    std::fs::write(paths.data.join("off"), b"").unwrap();
+    Factory::start_over(&paths).await.unwrap();
+    let aside = std::fs::read_dir(paths.data.join("replaced")).unwrap().next().unwrap().unwrap().path();
+    for name in ["drawings", crate::DESIGN_FILES] {
+        assert!(!paths.data.join(name).exists() && aside.join(name).exists(), "{name}");
+    }
+}
+
+#[tokio::test]
+async fn a_design_that_the_project_has_in_files_of_that_time_is_one_book_with_the_record() {
+    let dir = tempfile::tempdir().unwrap();
+    let paths = paths(dir.path());
+    with_design(&paths.data, 3).await;
+    // The same book as the version before wrote it to the project.
+    let folder = paths.root.join(ide_design::FOLDER);
+    std::fs::create_dir_all(folder.join("frames")).unwrap();
+    let mut book = json!({ "entries": [], "pages": [], "frames": [], "comments": [] });
+    for (kind, mut row) in old_design(1_780_489_600_250.0) {
+        if kind == "designEntry" && row["version"] == json!(0) {
+            continue;
+        }
+        if kind == "designFrame" {
+            let file = folder.join(format!("frames/{}.html", row["id"].as_str().unwrap()));
+            std::fs::write(file, row["html"].as_str().unwrap()).unwrap();
+            strip(&mut row, "html");
+        }
+        let list = match kind {
+            "designEntry" => "entries",
+            "designPage" => "pages",
+            "designFrame" => "frames",
+            _ => "comments",
+        };
+        book[list].as_array_mut().unwrap().push(row);
+    }
+    std::fs::write(folder.join("book.json"), json!({ "format": 1, "book": book }).to_string()).unwrap();
+    let read = ide_design::old::bring(&paths.root).unwrap().unwrap();
+
+    let factory = open(&paths).await;
+    let made = factory.record(move |c| Ok(crate::design::join_files(c, read))).await.unwrap();
+    assert_eq!(made, Vec::<String>::new(), "nothing is there twice");
+    let after = state(&factory).await;
+    assert_eq!((after.design.pages.len(), after.design.frames.len(), after.design.comments.len()), (2, 4, 2));
+    let page = after.design.pages.iter().find(|p| p.id == "two-languages").unwrap();
+    assert_eq!(crate::design::own_task(&after, page), Some(5), "the files had no word of it");
+    let switch = crate::design::versions(&after, "two-languages/switch/usual");
+    assert_eq!(factory.drawings().get(&switch[0].digest).as_deref(), Some(LOOSE));
 }

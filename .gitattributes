@@ -1,0 +1,4 @@
+# The design book is compared byte for byte, so it has the same line ends on every system.
+.openidea/design/** text eol=lf
+.openidea/design/pictures/** binary
+.openidea/design/fonts/** binary

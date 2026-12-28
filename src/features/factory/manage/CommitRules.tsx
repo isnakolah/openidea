@@ -50,10 +50,14 @@ const lastLines = (): Choice<Rules["lastLine"]>[] => [
   { value: "coAuthored", name: "Co-authored-by", note: tx("names the agent that wrote it") },
 ];
 
-const ownFiles = (): Choice<ReturnType<typeof ownFilesOf>>[] => [
-  { value: "keptOut", name: tx("Kept out of the history") },
-  { value: "inHistory", name: tx("In the history with each version") },
-];
+/** `.openidea/factory`. The design book is committed like the project's other files, whichever is chosen. */
+const ownFiles = (): Choice<ReturnType<typeof ownFilesOf>>[] => {
+  const note = tx("the agreement only. The design book is the project's");
+  return [
+    { value: "keptOut", name: tx("Kept out of the history"), note },
+    { value: "inHistory", name: tx("In the history with each version"), note },
+  ];
+};
 
 export function CommitRules({ delegation, edit }: { delegation: Delegation; edit: Editing | null }) {
   const tx = useTx();

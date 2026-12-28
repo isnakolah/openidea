@@ -575,6 +575,66 @@ pub struct Step {
     pub ended_ms: Option<f64>,
 }
 
+/// A picture or log the Tester recorded, as a state of a screen on the Built shelf once `candidate` lands.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DesignPicture {
+    /// `page/frame`
+    pub screen: String,
+    pub state: String,
+    pub title: String,
+    /// Its digest among the proof.
+    pub proof: String,
+    pub task: u32,
+    pub candidate: String,
+}
+
+/// A frame that was taken off its page, with all that is needed to put it back as it was.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DesignRemoved {
+    pub frame: DesignFrame,
+    /// How many frames of its page stood before it.
+    pub at: usize,
+    /// Frames that lay over it already.
+    pub over: Vec<String>,
+    /// Comments that were on it, with their state.
+    pub comments: Vec<(String, Option<String>)>,
+    /// Entries it drew.
+    pub entries: Vec<String>,
+    /// The fields of its part of `page.json` that this version does not know.
+    pub unknown: BTreeMap<String, BTreeMap<String, serde_json::Value>>,
+    /// The built drawings its states were copied from, by path in the book. The host notes them before it
+    /// deletes the files; until then `None`.
+    pub firsts: Option<BTreeMap<String, String>>,
+}
+
+/// What a factory knows of the design book beside its files.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DesignLocal {
+    /// Eight letters the factory made for itself. A page in the files names the factory whose task
+    /// builds it by this word. Empty until it is needed.
+    pub word: String,
+    /// The task that builds a page, by the page's id.
+    pub tasks: BTreeMap<String, u32>,
+    /// Earlier drawings by `page/frame/state`, the newest last ([`crate::Drawings`] has them).
+    pub versions: BTreeMap<String, Vec<DesignVersion>>,
+    /// How what was built looks beside its design, by the page's id.
+    pub built: BTreeMap<String, DesignBuilt>,
+    /// Entries whose file the host still has to read.
+    pub adding: BTreeSet<String>,
+    /// How Built is to be filled, as the review says it. Gone once the files say it.
+    pub way: Option<SetupDesign>,
+    pub pictures: Vec<DesignPicture>,
+    /// Frames that can be put back, the last removed at the end.
+    pub removed: Vec<DesignRemoved>,
+    /// Files of frames that were put back and are still to be written: path in the book and digest.
+    pub firsts: BTreeMap<String, String>,
+    /// Every listed screen was captured once.
+    pub captured: bool,
+}
+
 /// The project's record.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -605,7 +665,11 @@ pub struct State {
     pub edits: Vec<ManualEdit>,
     pub sources: Vec<Source>,
     pub skills: Vec<Skill>,
+    /// The design book as its files have it. It holds no drawing: a state names the digest of its own.
     pub design: DesignBook,
+    /// What of the design belongs to this computer only and is in no file of the project.
+    #[serde(default)]
+    pub design_local: DesignLocal,
     pub retros: Vec<Retro>,
     pub usage: Usage,
     /// What spending, reservations and undoable settings are counted from ([`crate::limits`]).
@@ -707,16 +771,8 @@ impl State {
             edits: Vec::new(),
             sources: Vec::new(),
             skills: Vec::new(),
-            design: DesignBook {
-                revision: 0,
-                entries: Vec::new(),
-                pages: Vec::new(),
-                frames: Vec::new(),
-                comments: Vec::new(),
-                present: Vec::new(),
-                history: Vec::new(),
-                saved_ms: None,
-            },
+            design: DesignBook::default(),
+            design_local: DesignLocal::default(),
             retros: Vec::new(),
             usage: Usage {
                 spend_usd: meter.clone(),

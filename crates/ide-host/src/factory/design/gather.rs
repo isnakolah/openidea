@@ -1,13 +1,15 @@
-//! Reads what the project already has of a design: tokens, components, screens and pictures.
+//! Reads what the project already has of a design: tokens, components, screens and pictures. What it
+//! draws of them goes to the drawings of the factory, in the form the book has.
 
 use crate::factory::discovery::files;
+use crate::factory::git;
 use base64::Engine as _;
 use ide_core::{CancellationToken, IdeResult};
-use ide_factory::DesignKind;
-use ide_factory::design::{Gathered, GatheredEntry, MOST_HTML, kind_of, name_of};
+use ide_factory::design::{Gathered, GatheredDrawing, GatheredEntry, MOST_DRAWING, kind_of, name_of};
 use ide_factory::setup::{is_secret_file, scrub};
-use serde_json::Value;
-use std::collections::BTreeMap;
+use ide_factory::{DesignKind, Drawings};
+use serde_json::{Value, json};
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::Path;
 
@@ -49,11 +51,142 @@ fn escape(text: &str) -> String {
     text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 
-/// A page that can show itself and load nothing.
-fn closed_page(body: &str) -> String {
-    format!(
-        "<!doctype html><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'\">{body}"
-    )
+/// A whole document as one drawing of the book: the way a book of format 1 is brought over. Nothing in it
+/// runs, and nothing is loaded from outside.
+pub(super) fn fragment(document: &str) -> IdeResult<String> {
+    let temp = tempfile::tempdir()?;
+    let folder = temp.path().join(ide_design::FOLDER);
+    let page = json!({ "id": "p", "title": "P" });
+    let frame = json!({ "id": "f", "page": "p", "title": "F", "x": 0, "y": 0, "width": 1, "height": 1 });
+    let book = json!({ "format": 1, "book": { "pages": [page], "frames": [frame] } });
+    std::fs::create_dir_all(folder.join("frames"))?;
+    std::fs::write(folder.join("book.json"), book.to_string())?;
+    std::fs::write(folder.join("frames/f.html"), document)?;
+    let brought = ide_design::old::read(temp.path())?.unwrap_or_else(|| unreachable!("format 1 was written"));
+    let (mut drawing, mut pictures) = (String::new(), Vec::new());
+    for (path, bytes) in brought.files {
+        if path.ends_with(".html") {
+            drawing = String::from_utf8_lossy(&bytes).into_owned();
+        } else {
+            pictures.push((path, bytes));
+        }
+    }
+    // The capture keeps the book's pictures, so those of this one stay in it.
+    for (path, bytes) in pictures {
+        let kind = match ext(&path).as_str() {
+            "jpg" => "jpeg".to_owned(),
+            "svg" => "svg+xml".to_owned(),
+            other => other.to_owned(),
+        };
+        let data = base64::engine::general_purpose::STANDARD.encode(bytes);
+        drawing = drawing.replace(&format!("book:{path}"), &format!("data:image/{kind};base64,{data}"));
+    }
+    ide_design::tidy(&drawing)
+}
+
+// ---------------------------------------------------------------------------------------------
+// How the book begins
+
+/// The project's own capture: a script of that very name in its `package.json`, run by its package manager.
+pub fn capture_command(root: &Path) -> Option<String> {
+    let manifest: Value = serde_json::from_slice(&std::fs::read(root.join("package.json")).ok()?).ok()?;
+    manifest["scripts"].get("design:capture")?.as_str().filter(|script| !script.trim().is_empty())?;
+    let has = |file: &str| root.join(file).is_file();
+    let run = if has("pnpm-lock.yaml") {
+        "pnpm design:capture"
+    } else if has("yarn.lock") {
+        "yarn design:capture"
+    } else if has("bun.lockb") || has("bun.lock") {
+        "bun run design:capture"
+    } else {
+        // Without the two dashes npm keeps the rest for itself.
+        "npm run design:capture --"
+    };
+    Some(format!("{run} --only {{frames}}"))
+}
+
+/// The run configuration that serves the product: the only one with an address of its own, else the first
+/// that is no test.
+pub(super) fn serving(root: &Path) -> Option<String> {
+    let mut all = ide_run::load_user_configs(root).unwrap_or_default();
+    all.extend(ide_run::detect(root));
+    all.retain(|c| !c.is_test);
+    let has_address = |c: &&ide_run::RunConfig| {
+        let says = |text: &str| ["http://", "https://", "localhost:", "--port"].iter().any(|w| text.contains(w));
+        c.env.keys().any(|key| matches!(key.as_str(), "PORT" | "ASPNETCORE_URLS" | "SERVER_PORT"))
+            || says(&c.command)
+            || c.args.iter().any(|arg| says(arg))
+    };
+    let mut with = all.iter().filter(has_address);
+    let only = with.next().filter(|_| with.next().is_none());
+    only.or_else(|| all.first()).map(|c| c.name.clone())
+}
+
+/// The most of these words that a book begins with.
+const MOST_SAMPLES: usize = 30;
+
+/// Words the privacy scan may let through because everyone who has the project reads them already: owner and
+/// name of its repository where its manifest or README says them, and prefixes of tickets that three files
+/// have. Only what is committed counts, never a remote, a branch or an account.
+pub(super) fn samples(root: &Path) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut add = |word: &str| {
+        let is_word =
+            (2..=60).contains(&word.len()) && word.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c));
+        if is_word && out.len() < MOST_SAMPLES && !out.iter().any(|w| w.eq_ignore_ascii_case(word)) {
+            out.push(word.to_owned());
+        }
+    };
+    let Ok(folder) = git::project_folder(root) else { return out };
+    let committed = |file: &str| {
+        let object = format!("HEAD:{}", git::in_repository(file, &folder));
+        let bytes = git::contents(root, &[&object]).ok()?.pop()??;
+        String::from_utf8(bytes).ok()
+    };
+    if let Some(json) = committed("package.json").and_then(|t| serde_json::from_str::<Value>(&t).ok()) {
+        let said = &json["repository"];
+        let said = said.as_str().or_else(|| said["url"].as_str()).unwrap_or_default();
+        match repository_of(said) {
+            Some((owner, name)) => [owner, name].into_iter().for_each(&mut add),
+            // `owner/name` alone is GitHub's.
+            None if !said.contains(':') => said.splitn(2, '/').for_each(&mut add),
+            None => {}
+        }
+    }
+    for file in ["Cargo.toml", "pyproject.toml"] {
+        let text = committed(file).unwrap_or_default();
+        let named = text.lines().filter(|l| l.trim_start().to_ascii_lowercase().starts_with("repository"));
+        named.filter_map(repository_of).flat_map(|(owner, name)| [owner, name]).for_each(&mut add);
+    }
+    const TICKET: &str = "[A-Z][A-Z0-9]{1,9}-[0-9]{1,6}";
+    let args = ["grep", "-I", "-o", "-w", "-z", "-E", TICKET, "HEAD", "--", ".", ":(exclude).openidea"];
+    if let Ok(found) = git::run(root, &args) {
+        let mut files: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+        for line in found.stdout.lines() {
+            let Some((file, ticket)) = line.split_once('\0') else { continue };
+            let Some((prefix, _)) = ticket.rsplit_once('-') else { continue };
+            files.entry(prefix).or_default().insert(file);
+        }
+        files.iter().filter(|(_, files)| files.len() >= 3).for_each(|(prefix, _)| add(prefix));
+    }
+    if let Some(text) = ["README.md", "Readme.md", "readme.md", "README"].iter().find_map(|file| committed(file)) {
+        for link in text.split("https://").skip(1) {
+            repository_of(link).into_iter().flat_map(|(owner, name)| [owner, name]).for_each(&mut add);
+        }
+    }
+    out
+}
+
+/// Owner and name in an address of a public host of repositories.
+fn repository_of(text: &str) -> Option<(&str, &str)> {
+    let at = ["github.com", "gitlab.com", "bitbucket.org", "codeberg.org"]
+        .iter()
+        .find_map(|host| Some(text.find(host)? + host.len()))?;
+    let mut parts =
+        text[at..].strip_prefix(['/', ':'])?.split(|c: char| !(c.is_ascii_alphanumeric() || "-_.".contains(c)));
+    let (owner, name) = (parts.next()?, parts.next()?);
+    let name = name.strip_suffix(".git").unwrap_or(name).trim_end_matches('.');
+    (!owner.is_empty() && !name.is_empty()).then_some((owner, name))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -160,7 +293,7 @@ fn tokens(path: &str, text: &str) -> Vec<Token> {
 /// A picture of a token file: its colours, type and distances.
 fn swatches(tokens: &[Token]) -> String {
     let mut body = String::from(
-        "<style>body{font:13px system-ui;margin:24px;display:grid;grid-template-columns:repeat(4,1fr);gap:16px}i{display:block;height:48px;border:1px solid #8884;border-radius:6px;margin-bottom:6px}small{opacity:.7}</style>",
+        "<div class=\"swatches\"><style>.swatches{font:13px system-ui;padding:24px;display:grid;grid-template-columns:repeat(4,1fr);gap:16px}i{display:block;height:48px;border:1px solid #8884;border-radius:6px;margin-bottom:6px}small{opacity:.7}</style>",
     );
     for t in tokens.iter().take(MOST_TOKENS) {
         // Only a plain value may stand in a style.
@@ -172,27 +305,12 @@ fn swatches(tokens: &[Token]) -> String {
         };
         let _ = write!(body, "<div>{swatch}<b>{}</b><br><small>{}</small></div>", escape(&t.name), escape(&t.value));
     }
-    closed_page(&body)
+    body.push_str("</div>");
+    body
 }
 
 // ---------------------------------------------------------------------------------------------
 // Pictures and pages
-
-/// Without the tags that could send the page elsewhere.
-fn without_http_equiv(html: &str) -> String {
-    const NAME: &str = "http-equiv";
-    // ASCII only, so the places stay the same.
-    let lower = html.to_ascii_lowercase();
-    let mut out = String::with_capacity(html.len());
-    let mut from = 0;
-    while let Some(at) = lower[from..].find(NAME).map(|at| at + from) {
-        out.push_str(&html[from..at]);
-        out.push_str("data-was");
-        from = at + NAME.len();
-    }
-    out.push_str(&html[from..]);
-    out
-}
 
 struct Drawn {
     html: String,
@@ -210,12 +328,11 @@ fn draw(root: &Path, path: &str) -> Result<Drawn, String> {
     let bytes = std::fs::read(&full).map_err(|e| format!("{path}: {e}"))?;
     match ext(path).as_str() {
         "html" | "htm" => {
-            let html = String::from_utf8_lossy(&bytes);
-            let page = closed_page(&without_http_equiv(&html));
-            if page.len() > MOST_HTML {
-                return Err(format!("{path} is larger than {} MB", MOST_HTML >> 20));
+            let html = fragment(&String::from_utf8_lossy(&bytes)).map_err(|e| format!("{path}: {}", e.message))?;
+            if html.len() > MOST_DRAWING {
+                return Err(format!("{path} is larger than {} KB", MOST_DRAWING >> 10));
             }
-            Ok(Drawn { html: page, width: 1280, height: 800 })
+            Ok(Drawn { html, width: 1280, height: 800 })
         }
         "svg" => {
             let (width, height) = svg_size(&String::from_utf8_lossy(&bytes)).unwrap_or((240, 240));
@@ -231,7 +348,7 @@ fn draw(root: &Path, path: &str) -> Result<Drawn, String> {
             let mime = reader.format().map(|f| f.to_mime_type()).ok_or_else(|| format!("{path} is not a picture"))?;
             let decoded = reader.decode().map_err(|e| format!("{path} can't be read: {e}"))?;
             let (width, height) = (decoded.width(), decoded.height());
-            if width <= WIDEST && bytes.len() * 4 / 3 < MOST_HTML - 4096 {
+            if width <= WIDEST && bytes.len() * 4 / 3 < MOST_DRAWING - 4096 {
                 return Ok(Drawn { html: picture(path, mime, &bytes)?, width, height });
             }
             for widest in [WIDEST, 1000, 600] {
@@ -250,12 +367,11 @@ fn draw(root: &Path, path: &str) -> Result<Drawn, String> {
 /// As an image: a drawing in it can run no script and load nothing.
 fn picture(path: &str, mime: &str, bytes: &[u8]) -> Result<String, String> {
     let data = base64::engine::general_purpose::STANDARD.encode(bytes);
-    let body = format!(
-        "<style>body{{margin:0}}img{{display:block;width:100%}}</style><img alt=\"{}\" src=\"data:{mime};base64,{data}\">",
+    let html = format!(
+        "<div><img alt=\"{}\" style=\"display:block;width:100%\" src=\"data:{mime};base64,{data}\"></div>",
         escape(&name_of(path))
     );
-    let page = closed_page(&body);
-    if page.len() > MOST_HTML { Err(format!("{path} is too large to keep")) } else { Ok(page) }
+    if html.len() > MOST_DRAWING - 1024 { Err(format!("{path} is too large to keep")) } else { Ok(html) }
 }
 
 fn svg_size(svg: &str) -> Option<(u32, u32)> {
@@ -282,16 +398,23 @@ fn svg_size(svg: &str) -> Option<(u32, u32)> {
 // ---------------------------------------------------------------------------------------------
 
 fn entry(kind: DesignKind, name: String, path: &str) -> GatheredEntry {
-    GatheredEntry { kind, name, value: None, html: None, width: None, height: None, path: path.into(), entry: None }
+    GatheredEntry { kind, name, value: None, drawing: None, width: None, height: None, path: path.into(), entry: None }
 }
 
-fn drawn(kind: DesignKind, path: &str, d: Drawn) -> GatheredEntry {
-    GatheredEntry {
-        html: Some(d.html),
+/// The entry of something that is shown, with its drawing in `drawings`.
+fn drawn(drawings: &Drawings, kind: DesignKind, path: &str, d: &Drawn) -> Result<GatheredEntry, String> {
+    let refused = |e: ide_core::IdeError| format!("{path}: {}", e.message);
+    let html = ide_design::tidy(&d.html).map_err(refused)?;
+    if html.len() > MOST_DRAWING {
+        return Err(format!("{path} is too large to keep"));
+    }
+    let digest = drawings.put(&html).map_err(refused)?;
+    Ok(GatheredEntry {
+        drawing: Some(GatheredDrawing { digest, bytes: html.len() as u32 }),
         width: Some(d.width),
         height: Some(d.height),
         ..entry(kind, name_of(path), path)
-    }
+    })
 }
 
 fn token(t: Token, path: &str) -> GatheredEntry {
@@ -308,11 +431,27 @@ fn component(path: &str) -> Option<&str> {
     (in_place && known && !is_test(path) && stem.starts_with(|c: char| c.is_ascii_uppercase())).then_some(stem)
 }
 
+/// Whether a design tool wrote it, or it is in a folder one of them keeps: its boards are templates and no
+/// screens. `boards` are the folders that have a `canvas.json`.
+fn is_board(path: &str, boards: &BTreeSet<&str>) -> bool {
+    let folders = path.match_indices('/').map(|(at, _)| &path[..at]);
+    path.to_ascii_lowercase().ends_with(".dc.html")
+        || boards.contains("")
+        || folders.into_iter().any(|folder| boards.contains(folder))
+}
+
 /// What the whole project has. Everything left out is said.
-pub(super) fn project(root: &Path, cancel: &CancellationToken) -> IdeResult<Gathered> {
+pub(super) fn project(root: &Path, drawings: &Drawings, cancel: &CancellationToken) -> IdeResult<Gathered> {
     let listing = files::list(root, cancel)?;
     let mut out = Gathered::default();
-    let mut paths: Vec<&String> = listing.paths.iter().filter(|p| !is_secret_file(p) && !is_test(p)).collect();
+    let of_boards = listing.paths.iter().filter_map(|p| match p.rsplit_once('/') {
+        Some((folder, "canvas.json")) => Some(folder),
+        None if p == "canvas.json" => Some(""),
+        _ => None,
+    });
+    let boards: BTreeSet<&str> = of_boards.collect();
+    let is_ours = |p: &str| !is_secret_file(p) && !is_test(p) && !p.starts_with(super::FOLDER) && !is_board(p, &boards);
+    let mut paths: Vec<&String> = listing.paths.iter().filter(|p| is_ours(p)).collect();
     // The project's own design is near its top, and a token file says so in its name.
     let is_token_file = |p: &str| {
         let name = p.rsplit('/').next().unwrap_or(p).to_ascii_lowercase();
@@ -358,10 +497,10 @@ pub(super) fn project(root: &Path, cancel: &CancellationToken) -> IdeResult<Gath
                 *more += 1;
                 continue;
             }
-            match draw(root, path) {
-                Ok(d) => {
+            match draw(root, path).and_then(|d| drawn(drawings, kind, path, &d)) {
+                Ok(entry) => {
                     *count += 1;
-                    out.entries.push(drawn(kind, path, d));
+                    out.entries.push(entry);
                 }
                 Err(why) => out.skipped.push(format!("Left out: {why}")),
             }
@@ -381,7 +520,11 @@ pub(super) fn project(root: &Path, cancel: &CancellationToken) -> IdeResult<Gath
 }
 
 /// Reads added files (entry id and path); the second part says why some can't be shown.
-pub(super) fn added(root: &Path, wanted: &[(String, String)]) -> (Gathered, Vec<(String, String)>) {
+pub(super) fn added(
+    root: &Path,
+    drawings: &Drawings,
+    wanted: &[(String, String)],
+) -> (Gathered, Vec<(String, String)>) {
     let mut out = Gathered::default();
     let mut failed = Vec::new();
     let real_root = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
@@ -401,22 +544,22 @@ pub(super) fn added(root: &Path, wanted: &[(String, String)]) -> (Gathered, Vec<
                 failed.push((id.clone(), format!("No colours, type or spacing were found in {path}")));
                 continue;
             }
-            let html = swatches(&list);
-            out.entries.push(GatheredEntry {
-                html: Some(html),
-                width: Some(720),
-                height: Some(120 + 90 * (list.len() as u32).div_ceil(4)),
-                entry: Some(id.clone()),
-                ..entry(DesignKind::Colour, name_of(path), path)
-            });
+            let height = 120 + 90 * (list.len() as u32).div_ceil(4);
+            match drawn(drawings, DesignKind::Colour, path, &Drawn { html: swatches(&list), width: 720, height }) {
+                Ok(shown) => out.entries.push(GatheredEntry { entry: Some(id.clone()), ..shown }),
+                Err(why) => {
+                    failed.push((id.clone(), why));
+                    continue;
+                }
+            }
             out.entries.extend(list.into_iter().take(MOST_TOKENS).map(|t| token(t, path)));
             continue;
         }
         match kind_of(path)
             .ok_or_else(|| format!("{path} can't be shown"))
-            .and_then(|kind| Ok((kind, draw(root, path)?)))
+            .and_then(|kind| drawn(drawings, kind, path, &draw(root, path)?))
         {
-            Ok((kind, d)) => out.entries.push(GatheredEntry { entry: Some(id.clone()), ..drawn(kind, path, d) }),
+            Ok(shown) => out.entries.push(GatheredEntry { entry: Some(id.clone()), ..shown }),
             Err(why) => failed.push((id.clone(), why)),
         }
     }

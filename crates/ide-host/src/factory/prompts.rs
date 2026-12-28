@@ -4,12 +4,13 @@
 use super::brief;
 use super::craft;
 use super::reading::architect::Asked;
+use ide_factory::design;
 use ide_factory::engine::{self, learn};
 use ide_factory::state::TaskRecord;
 use ide_factory::{
-    BriefState, CandidateState, CheckState, CodePlace, ConnectionKind, Delivery, DeliveryState, HOME, HealthAbout,
-    HealthSuggestion, Member, MemberState, Message, MessageKind, PullRequestReview, ReadState, RepositoryLink, Role,
-    Skill, State, TalkAbout, TalkPlace, Verdict, health, policy, skills,
+    BriefState, CandidateState, CheckState, CodePlace, ConnectionKind, Delivery, DeliveryState, DesignBuiltBy, HOME,
+    HealthAbout, HealthSuggestion, Member, MemberState, Message, MessageKind, PullRequestReview, ReadState,
+    RepositoryLink, Role, Skill, State, TalkAbout, TalkPlace, Verdict, health, policy, skills,
 };
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
@@ -44,6 +45,11 @@ pub fn rules(state: &State, member: &Member) -> String {
     let mut hash = blake3::Hasher::new();
     for text in [ALL, craft::EVERYONE, GAME, PULL_REQUEST, duties(member.role), craft::of(member.role)] {
         hash.update(text.as_bytes());
+    }
+    // How Built is filled decides what design_capture takes, and a session keeps the tools it began with.
+    hash.update(on_built(state, member.role).as_bytes());
+    if matches!(member.role, Role::Builder | Role::Specialist) {
+        hash.update(to_capture(state).as_bytes());
     }
     if super::review::by_pull_request(state, repository_of(state, member)) {
         hash.update(b"pull request");
@@ -152,6 +158,7 @@ pub fn role(state: &State, member: &Member, workspace: &Path) -> String {
     out.extend(about_repositories(state, member).iter().copied());
     out.push('\n');
     out.push_str(duties(member.role));
+    out.push_str(on_built(state, member.role));
     out.push_str(craft::of(member.role));
     if !member.responsibility.trim().is_empty() {
         let _ = write!(out, "\nYour responsibility here: {}\n", member.responsibility.trim());
@@ -248,6 +255,7 @@ Builder commits a test for each check, so don't ask for one.
 - Name in may_touch what the task needs, whole folders rather than single files, with its tests and its documentation.
 - What nobody knows yet (which library, why it is slow) is a task with findings: true first; its answer reaches the tasks \
 that come after it. Only payment, sign-in, other people's data and deleting for good also get a Reviewer; say so in the task.
+- A design that is ready becomes a task with board_lead designMakeTask; choose first (designChoose) when it has options.
 - What only a person can say (how it feels, looks or reads) goes in person_judges of the task, never in a check.
 - Build at the size of what was asked. Testers report what else a user would run into. A defect against a line keeps the \
 goal open: add a task with its id in `fixes`. An extra holds nothing up: leave it for the person to choose. Only the person can \
@@ -343,8 +351,6 @@ in the project, give the command. The same tests run again on the merged result.
 flow against it and keeps every step. When one fails, find the line that goes wrong and name it in `at` of board_result.
 - Then use the product as a person would, for a few minutes: the way in, the usual thing, empty, wrong, twice, a small window, \
 after a restart. Look at what comes out, the words too. Write no test programs for this.
-- When the task has a design, take a screenshot of the same screen at the same width with board_check, and hold it beside the \
-chosen design with design_compare before you report. A difference somebody would notice is one you name there.
 - Report once with board_result: every check with its state and the proof ids. Failed: note says what you did and what \
 happened, expected what should have, cause what is wrong. The program being absent, a port in use or a limit of this computer is \
 cause: environment, not the Builder's fault. Never pass a check you did not see pass.
@@ -355,13 +361,57 @@ style, no wishes, nothing about the code.
 ";
 
 const DESIGNER: &str = "\
-You are a Designer. The design book is the project's one source for how things look (design_read).
-- Draw screens and components as frames with design_save: self-contained HTML and CSS, no scripts, no outside files, from \
-the colours, type and components in the book. Show the empty, long, error and narrow cases that matter.
-- One hand per frame: comment on a frame someone else holds.
-- When there are real alternatives, draw two and offer them with design_offer: what each costs, and your pick.
-- Answer comments on the frame they are about.
+You are a Designer. The design book is the project's one source for how things look. Built is what the product is; only the \
+capture writes it. You draw on Coming Next.
+- Start from what is built: design_draw with copy. Then change the pieces that change. Never write a screen again that you can copy.
+- Read in parts: design_read gives the outline, then the part you name. Ask for the whole file only when nothing else helps.
+- Use the classes, tokens and icons that are there. New styles go in css, named new__something, with the book's tokens.
+- Show the states that matter: empty, long, error, narrow. A state is another state plus a few changes.
+- Say in `becomes` which screen a new frame will be.
+- One hand per frame: comment on a frame someone else holds. Real alternatives: draw them as options and offer them with \
+design_offer: what each costs, and your pick.
+- Look at your difference (design_read with diff) before you say you are done. Answer comments on the frame they are about.
 - If your task changes files, commit them and hand over with board_built.
+";
+
+/// What a member is told besides its duties, by the way this project fills its Built shelf.
+fn on_built(state: &State, role: Role) -> &'static str {
+    match (role, state.design.built_by) {
+        (Role::Tester, DesignBuiltBy::Browser) => TESTER_BROWSER,
+        (Role::Tester, DesignBuiltBy::Pictures) => TESTER_PICTURES,
+        (Role::Tester, DesignBuiltBy::Command) => TESTER_COMMAND,
+        (Role::Designer, DesignBuiltBy::Pictures) => DESIGNER_PICTURES,
+        (Role::Lead, DesignBuiltBy::Browser) => LEAD_BROWSER,
+        _ => "",
+    }
+}
+
+const TESTER_BROWSER: &str = "\
+- When the task has a design: design_read with brief, then design_capture with `check` for its screens, then design_compare, before \
+you report. It compares each frame in the same state and width. Name what somebody would notice, and say in `checked` which \
+differences are only sample data. If there is no window, take a screenshot of the same screen at the same width and give it to \
+design_compare as `picture`.
+";
+
+const TESTER_PICTURES: &str = "\
+- When the task has a design: design_read with brief, then record a screenshot of each of its screens with board_check, or the run \
+itself where the product only prints. Give each to design_capture under the name and state the design gives it. Then tell \
+design_compare in `differences` what somebody would notice, an empty list when nothing, before you report.
+";
+
+const TESTER_COMMAND: &str = "\
+- When the task has a design: design_read with brief, run its capture command with --check through board_check, then \
+design_compare, before you report. It compares each frame in the same state and width. Name what somebody would notice, and say in \
+`checked` which differences are only sample data. Without a capture take a screenshot of the same screen at the same width and give \
+it as `picture`.
+";
+
+const DESIGNER_PICTURES: &str = "\
+- Built holds pictures here. Copy one and put your elements over it, or draw anew with css of your own.
+";
+
+const LEAD_BROWSER: &str = "\
+- A screen people use and Built lacks: add it with design_capture when it exists. Don't make a task for it.
 ";
 
 const ARCHITECT: &str = "\
@@ -756,6 +806,11 @@ fn answers(state: &State, record: &TaskRecord) -> Vec<String> {
     brief.iter().flat_map(|b| &b.questions).filter_map(said).collect()
 }
 
+/// Whether the task builds a page of the design book.
+fn has_design(state: &State, record: &TaskRecord) -> bool {
+    state.design.pages.iter().any(|page| design::own_task(state, page) == Some(record.card.id))
+}
+
 /// The task as its worker needs it.
 pub fn task(state: &State, record: &TaskRecord) -> String {
     let mut out = format!("#{} {}\n", record.card.id, record.card.title);
@@ -780,6 +835,9 @@ pub fn task(state: &State, record: &TaskRecord) -> String {
         let _ = writeln!(out, "Goal:\n{}", quoted(&record.goal));
     }
     list(&mut out, "The person answered before it began", &answers(state, record));
+    if has_design(state, record) {
+        out.push_str("It has a design: design_read with brief.\n");
+    }
     list(&mut out, "Includes", &record.includes);
     list(&mut out, "Not part of it", &record.excludes);
     list(&mut out, "May touch", &record.may_touch);
@@ -1180,6 +1238,10 @@ pub fn work(state: &State, member: &Member, record: &TaskRecord, cut: bool, mark
         }
         _ => "Commit your work and hand it over with board_built.",
     };
+    if matches!(member.role, Role::Builder | Role::Specialist) && !record.finds && has_design(state, record) {
+        out.push_str(TO_DESIGN);
+        out.push_str(to_capture(state));
+    }
     if member.role == Role::Builder && state.has_others() && !record.finds {
         out.push_str(ELSEWHERE);
         let known = state.repositories.iter().map(|r| format!("`{}`", r.id));
@@ -1189,6 +1251,35 @@ pub fn work(state: &State, member: &Member, record: &TaskRecord, cut: bool, mark
     let _ = write!(out, "\n{end}\n{}", marker(mark));
     out
 }
+
+/// For whoever builds a task that was made from a design.
+const TO_DESIGN: &str = "\
+\nThis task has a design. Read it first: design_read with brief. Build that: the difference to the built screen names what \
+changes, the class names say which file it is in. Use the tokens and parts it names; write no new ones for what they cover.
+When you must depart from it, say each place and why in your hand-over, under “Not as designed”.\n";
+
+/// How whoever builds brings the built screens along, by the way this project fills Built.
+fn to_capture(state: &State) -> &'static str {
+    match state.design.built_by {
+        DesignBuiltBy::Browser => CAPTURE_BROWSER,
+        DesignBuiltBy::Pictures => CAPTURE_PICTURES,
+        // The brief names it only when there is one.
+        DesignBuiltBy::Command if state.design.capture.is_none() => "",
+        DesignBuiltBy::Command => CAPTURE_COMMAND,
+    }
+}
+
+const CAPTURE_BROWSER: &str = "\
+Before you hand over, call design_capture with the screens of the design and commit what it wrote under `.openidea/design/`. Never \
+write there by hand. A new screen: give it with `add`, under the name the design gives it, with the states and widths of the \
+design. If it says there is no window, go on: the Tester takes a screenshot.\n";
+
+const CAPTURE_PICTURES: &str = "\
+Change nothing under `.openidea/design/`: the Tester puts pictures of what you built there.\n";
+
+const CAPTURE_COMMAND: &str = "\
+Before you hand over, run the capture command the brief names and commit what it wrote under `.openidea/design/`. Never write \
+there by hand. A new screen goes into the capture's list first, under the name the design gives it.\n";
 
 const ELSEWHERE: &str = "\
 \nWhen the code shows that this has to be done in another repository, don't work around it here and don't change that one: say \
@@ -1646,6 +1737,127 @@ mod tests {
         }
         let begins = role(&state, &of_role(&state, Role::Tester), Path::new("/w"));
         assert!(begins.contains("use the build command board_read names"), "{begins}");
+    }
+
+    #[test]
+    fn only_a_task_with_a_design_speaks_of_it() {
+        let mut state = orders();
+        for id in [4, 5] {
+            state.tasks.insert(id, TaskRecord::new(id, "Refund an order", 0.0));
+        }
+        let word = design::word(&mut state);
+        state.design.pages.push(ide_factory::DesignPage {
+            id: "refunds".into(),
+            title: "Refund an order".into(),
+            task: Some(ide_factory::DesignTask { number: None, title: "Refund an order".into(), factory: word }),
+            ..Default::default()
+        });
+        state.design_local.tasks.insert("refunds".into(), 4);
+        let said = |state: &State, of, id| work(state, &of_role(state, of), &state.tasks[&id], false, "m1");
+        let line = "It has a design: design_read with brief.";
+
+        let with = said(&state, Role::Builder, 4);
+        assert!(with.contains(line) && with.contains("“Not as designed”"), "{with}");
+        let without = said(&state, Role::Builder, 5);
+        assert!(!without.contains("design") && !without.contains("capture"), "{without}");
+        // Who tests reads that there is one; how to build it is not for them.
+        let tester = said(&state, Role::Tester, 4);
+        assert!(tester.contains(line) && !tester.contains("Not as designed"), "{tester}");
+    }
+
+    /// Each way of filling Built with a command where there is one.
+    fn filled(by: DesignBuiltBy) -> State {
+        let mut state = orders();
+        state.design.built_by = by;
+        state.design.capture = (by == DesignBuiltBy::Command).then(|| "pnpm capture --only {frames}".into());
+        state
+    }
+
+    #[test]
+    fn whoever_builds_a_design_hears_what_brings_the_built_screens() {
+        use DesignBuiltBy::{Browser, Command, Pictures};
+        for (by, said, not) in [
+            (Browser, "call design_capture with the screens of the design and commit", "capture command"),
+            (Pictures, "Change nothing under `.openidea/design/`", "design_capture"),
+            (Command, "run the capture command the brief names and commit", "design_capture"),
+        ] {
+            let mut state = filled(by);
+            for id in [4, 5] {
+                state.tasks.insert(id, TaskRecord::new(id, "Refund an order", 0.0));
+            }
+            let word = design::word(&mut state);
+            state.design.pages.push(ide_factory::DesignPage {
+                id: "refunds".into(),
+                title: "Refund an order".into(),
+                task: Some(ide_factory::DesignTask { number: None, title: "Refund an order".into(), factory: word }),
+                ..Default::default()
+            });
+            state.design_local.tasks.insert("refunds".into(), 4);
+            let told = |role, id| work(&state, &of_role(&state, role), &state.tasks[&id], false, "m1");
+            let text = told(Role::Builder, 4);
+            assert!(text.contains(said) && !text.contains(not), "{by:?}: {text}");
+            for other in [told(Role::Builder, 5), told(Role::Tester, 4)] {
+                assert!(!other.contains(said), "{by:?}: {other}");
+            }
+        }
+        let mut none = filled(Command);
+        none.design.capture = None;
+        assert_eq!(to_capture(&none), "", "the brief names none");
+        // Without a window the work goes on.
+        assert!(CAPTURE_BROWSER.contains("no window, go on") && CAPTURE_BROWSER.contains("`add`"));
+    }
+
+    #[test]
+    fn who_tests_draws_and_leads_is_told_how_built_is_filled() {
+        use DesignBuiltBy::{Browser, Command, Pictures};
+        let begins = |by, of| {
+            let mut state = filled(by);
+            let like = state.members[0].clone();
+            state.members.push(Member { name: "Designer".into(), role: Role::Designer, ..like });
+            role(&state, &of_role(&state, of), Path::new("/w"))
+        };
+        for (of, by, said) in [
+            (Role::Tester, Browser, Some("then design_capture with `check` for its screens")),
+            (Role::Tester, Pictures, Some("Give each to design_capture under the name and state")),
+            (Role::Tester, Command, Some("run its capture command with --check through board_check")),
+            (Role::Lead, Browser, Some("Built lacks: add it with design_capture")),
+            (Role::Lead, Pictures, None),
+            (Role::Lead, Command, None),
+            (Role::Designer, Pictures, Some("Built holds pictures here")),
+            (Role::Designer, Browser, None),
+            (Role::Designer, Command, None),
+        ] {
+            let text = begins(by, of);
+            assert_eq!(said.is_some_and(|said| text.contains(said)), said.is_some(), "{of:?} {by:?}: {text}");
+            let others = [TESTER_BROWSER, TESTER_PICTURES, TESTER_COMMAND, LEAD_BROWSER, DESIGNER_PICTURES];
+            let told = others.iter().filter(|other| text.contains(**other)).count();
+            assert_eq!(told, usize::from(said.is_some()), "{of:?} {by:?}: one way only");
+        }
+        for text in [TESTER_BROWSER, TESTER_PICTURES, TESTER_COMMAND] {
+            assert!(text.contains("design_compare") && text.contains("before you report"), "{text}");
+        }
+    }
+
+    #[test]
+    fn another_way_to_fill_built_begins_new_sessions_of_those_it_concerns() {
+        let named = |by, of| {
+            let state = filled(by);
+            rules(&state, &of_role(&state, of))
+        };
+        for of in [Role::Lead, Role::Builder, Role::Tester] {
+            let (browser, pictures) = (named(DesignBuiltBy::Browser, of), named(DesignBuiltBy::Pictures, of));
+            assert_ne!(browser, pictures, "{of:?}");
+            assert_eq!(browser, named(DesignBuiltBy::Browser, of));
+        }
+    }
+
+    #[test]
+    fn who_draws_begins_with_what_is_built() {
+        for text in [LEAD, BUILDER, TESTER, DESIGNER, TO_DESIGN] {
+            assert!(!text.contains("design_save"), "{text}");
+        }
+        assert!(DESIGNER.contains("design_draw with copy") && DESIGNER.contains("only the capture writes it"));
+        assert!(LEAD.contains("designMakeTask"));
     }
 
     #[test]

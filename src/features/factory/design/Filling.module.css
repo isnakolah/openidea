@@ -1,0 +1,151 @@
+/* How Built is filled: its tools in the bar, how far a capture is, and what it left. */
+.tools {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-1);
+  align-items: center;
+}
+.asks[aria-disabled="true"] {
+  opacity: 0.5;
+}
+.from {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.line {
+  display: flex;
+  flex: none;
+  gap: var(--space-3);
+  align-items: center;
+  min-height: 32px;
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-4);
+  border-bottom: 1px solid var(--border-content);
+}
+.line > svg {
+  flex: none;
+}
+.progress {
+  flex: 1 1 80px;
+  min-width: 40px;
+  max-width: 240px;
+}
+.screen {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.count {
+  flex: none;
+  color: var(--fg-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.words {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.result {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+  align-items: flex-start;
+  max-height: 40%;
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+  overflow: auto;
+  border-bottom: 1px solid var(--border-content);
+}
+.parts {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.parts p,
+.parts ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.head {
+  display: flex;
+  gap: var(--space-1-5);
+  align-items: center;
+  min-height: 22px;
+}
+.head > svg {
+  flex: none;
+}
+.rows li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  align-items: center;
+  min-height: 24px;
+}
+.rows b {
+  font-weight: 600;
+}
+.why {
+  flex: 1 1 200px;
+  min-width: 0;
+  color: var(--fg-secondary);
+  overflow-wrap: anywhere;
+}
+.output {
+  flex: 1 0 100%;
+  max-height: 170px;
+  margin: 0;
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  white-space: pre;
+}
+.quiet {
+  color: var(--fg-secondary);
+}
+
+.box {
+  width: 360px;
+  max-width: calc(100vw - 16px);
+  padding: var(--space-3);
+}
+.box form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.box h3,
+.box p {
+  margin: 0;
+}
+.box h3 {
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+.command {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: flex-end;
+}
+
+/* The bar has little room: what a button says is in its tooltip. */
+@container (max-width: 560px) {
+  .from,
+  .tools .label {
+    display: none;
+  }
+}

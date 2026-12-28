@@ -32,6 +32,7 @@ describe("the story of ORD-733", () => {
   it("has diffs whose lines are those that are counted", async () => {
     tellSteps({ 52: 14 });
     for (const step of (await all(52)).filter((s) => s.kind === "edit")) {
+      // oxlint-disable-next-line no-await-in-loop -- one diff after the other
       const { diff } = await sampleFollow.step(52, step.id);
       const lines = diff!.split("\n").slice(3);
       expect(lines.filter((l) => l.startsWith("+"))).toHaveLength(step.added!);

@@ -53,6 +53,17 @@ description: "前端 UI 代码的规则：设计 token、CSS Modules、图标、
 
 要让某个位置进入视野，派发 CodeMirror 的 `EditorView.scrollIntoView`；要以动画滚动过去，使用 `src/editor/core/cm/smoothScroll.ts` 中的 `smoothScrollIntoView`。不要用 `lineBlockAt` 或 `coordsAtPos` 一次性算出 `scrollTop` 再滚动过去：CodeMirror 对尚未绘制的行只估算高度，因此当前位置与远处目标之间的折行和 diff 对齐占位行会在滚动开始后让目标位置发生偏移。
 
+## 设计手册
+
+`.openidea/design/` 保存产品现在的样子（`built/`）和提议的设计（`next/`）。
+
+- **先在这里提议。** 用 `pnpm design copy` 复制已构建的界面，更改副本，然后运行 `pnpm design:check`。`pnpm design --help` 列出所有命令，`design` skill 中有示例。
+- **改变用户所见内容后，运行 `pnpm design:capture`**，并提交它更改的文件。`--only <page>/<frame>` 只截取指定的界面，`--check` 只做比较，`--list` 列出尚未截取的界面。它需要 Rust 和 `pnpm exec playwright install chromium`。
+- 不要手动编辑 `built/`、`styles/` 或 `icons.html`。这些文件出现冲突时，重新运行截取。
+- 只使用示例数据：手册是公开的。
+
+在 CI 中，**Design book** 检查文件，**Design capture** 将“已构建”与产品比较，只报告结果。
+
 ## 验证 UI 改动
 
 启动应用（`pnpm tauri dev`），在深色和浅色主题下都检查一遍。改变用户所见内容的 PR 需要前后对比截图，多步交互需要录屏；见[贡献流程](/zh/contribute/workflow)。

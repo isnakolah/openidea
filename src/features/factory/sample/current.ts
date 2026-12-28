@@ -5,6 +5,8 @@
 import type {
   CleanupReceipt,
   DesignBook,
+  DesignDifferences,
+  DesignVersion,
   FactoryCoverage,
   FactoryFlowRun,
   FactoryHost,
@@ -40,6 +42,10 @@ export interface Scene {
   /** What the Lead writes when it is asked for a comment, by ticket. */
   leadDrafts?: Record<string, string>;
   design?: DesignBook;
+  /** What designs change in the built screens, by the name of the state; without it nothing differs. */
+  designChanges?: Record<string, DesignDifferences>;
+  /** Earlier drawings of a state, by its name, newest first. */
+  designVersions?: Record<string, DesignVersion[]>;
   skills?: Skill[];
   retros?: Retro[];
   health?: Health;

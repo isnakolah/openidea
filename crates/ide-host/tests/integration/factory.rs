@@ -4,8 +4,8 @@
 use crate::common;
 use ide_agent::CustomAgentInput;
 use ide_factory::{
-    Actor, CandidateState, Factory, FactoryAction, FactoryRequest, GrantState, NewTask, Role, Setup, State,
-    TaskPriority, TaskSize, TaskState,
+    Actor, CandidateState, DesignBuiltBy, Factory, FactoryAction, FactoryRequest, GrantState, NewTask, Role, Setup,
+    State, TaskPriority, TaskSize, TaskState,
 };
 use ide_host::Host;
 use serde_json::json;
@@ -590,7 +590,7 @@ async fn a_project_opens_although_its_factory_can_not_be_updated() {
     }
     // The header of the file has the number of the format.
     let mut bytes = std::fs::read(&record).unwrap();
-    assert_eq!(bytes[60..64], [0, 0, 0, 3]);
+    assert_eq!(bytes[60..64], [0, 0, 0, 4]);
     bytes[63] = 1;
     std::fs::write(&record, &bytes).unwrap();
     let obstacle = data.join("factory.format1.sqlite3.part");
@@ -884,7 +884,7 @@ async fn undoing_the_start_leaves_the_project_as_it_was() {
     drop(factory);
     let at = state.tasks[&1].workspace.path.clone().unwrap().0;
     let changes = git(&shop.root, &["status", "--porcelain", "--untracked-files=all"]);
-    assert!(!changes.contains(".openidea/factory") && !changes.contains(".openidea/design"), "{changes}");
+    assert!(!changes.contains(".openidea/factory"), "{changes}");
     let plan = shop.root.join(".openidea/factory/plan.md");
     std::fs::write(&plan, "# My plan\n").unwrap();
 
@@ -900,6 +900,8 @@ async fn undoing_the_start_leaves_the_project_as_it_was() {
         assert!(tokio::time::Instant::now() < deadline, "{:?}", shown.kept_files);
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
+    let changes = git(&shop.root, &["status", "--porcelain", "--untracked-files=all"]);
+    assert!(changes.contains(".openidea/design/book.json"), "the design is the project's, to commit: {changes}");
     ops::factory_undo_start(&app, "main").await.unwrap();
 
     assert!(app.factory.of(&app, "main").await.unwrap().is_none());
@@ -973,4 +975,69 @@ async fn another_openidea_of_this_computer_does_not_run_it_too() {
     for host in [line, second, host] {
         end(host).await;
     }
+}
+
+/// A window hears of a capture, draws what it is given and hears what came of it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_capture_goes_from_the_button_to_the_book() {
+    use ide_host::factory::design::{DesignCaptureWanted, DesignRawFile};
+    use ide_host::ops::factory as ops;
+    let dir = tempfile::tempdir().unwrap();
+    let shop = Shop::new(dir.path());
+    let app = shop.host().await;
+    shop.activate(&app).await;
+    app.automations.start(&app);
+    app.factory.required(&app, "main").await.unwrap();
+    let act = async |action: FactoryAction| {
+        let id = format!("{:?}", std::time::Instant::now());
+        ops::factory_act(&app, "main", FactoryRequest { id, action }).await
+    };
+    let book = shop.root.join(".openidea/design");
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    while !book.join("README.md").exists() || !book.join("book.json").exists() {
+        assert!(std::time::Instant::now() < deadline, "the factory begins the book");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    let wanted = || DesignCaptureWanted { screens: Vec::new(), find: false };
+    act(FactoryAction::DesignBuiltBySet { by: DesignBuiltBy::Pictures, capture: None }).await.unwrap();
+    let refused = ops::factory_design_capture(&app, "main", wanted()).await.unwrap_err();
+    assert!(refused.message.contains("does not fill Built"), "{}", refused.message);
+    act(FactoryAction::DesignBuiltBySet { by: DesignBuiltBy::Browser, capture: None }).await.unwrap();
+    let list = r#"{ "title": "Orders", "page": "Orders", "address": "/orders", "width": 1280,
+        "states": [{ "id": "usual", "title": "Usual" }] }"#;
+    std::fs::create_dir_all(book.join("screens/orders")).unwrap();
+    std::fs::write(book.join("screens/orders/list.json"), list).unwrap();
+
+    let asked = {
+        let app = app.clone();
+        let wanted = DesignCaptureWanted { screens: vec!["orders/list".into()], find: false };
+        tokio::spawn(async move { ops::factory_design_capture(&app, "main", wanted).await })
+    };
+    // The number comes with the event; other tests of this process have theirs.
+    let mut job = None;
+    while job.is_none() && !asked.is_finished() {
+        for id in 1..100 {
+            job = job.or(ops::factory_design_capture_claim(&app, "main", id).await.unwrap());
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    let job = job.expect("a window gets it");
+    assert_eq!(asked.await.unwrap().unwrap(), job.job);
+    assert!(job.main && job.may_start, "the person asked");
+
+    let drop = json!({
+        "pages": [{ "id": "orders", "title": "Orders" }],
+        "frames": [{ "id": "orders/list", "title": "Orders", "width": 1280, "height": 800,
+            "states": [{ "id": "usual", "title": "Usual", "file": "0.html" }] }],
+    });
+    let file = |name: &str, text: String| DesignRawFile { name: name.into(), text: Some(text), base64: None };
+    let files = vec![file("0.html", "<div>\n  <p>ORD-123</p>\n</div>\n".into()), file("drop.json", drop.to_string())];
+    ops::factory_design_capture_put(&app, "main", job.job, files).await.unwrap();
+    let done = ops::factory_design_capture_end(&app, "main", job.job, Vec::new(), None, None).await.unwrap();
+    assert_eq!(done.new, ["orders/list/usual"], "{done:?}");
+    assert!(std::fs::read_to_string(book.join("built/orders/list.usual.html")).unwrap().contains("ORD-123"));
+
+    let sample = FactoryAction::DesignSampleAdd { spot: "orders/list/usual".into(), line: 2 };
+    assert!(act(sample).await.unwrap_err().message.contains("not known any more"), "nothing was left out");
+    end(app).await;
 }

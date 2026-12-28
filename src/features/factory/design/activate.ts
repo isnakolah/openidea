@@ -1,22 +1,45 @@
 import { createElement } from "react";
 import { registerActions } from "@/platform/actions";
+import { getContext } from "@/platform/context";
 import { t, tx } from "@/platform/i18n";
-import type { FactorySnapshot } from "@/platform/ipc";
+import type { DesignFrame, DesignKind, DesignPage, FactorySnapshot } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
-import { lazyComponent } from "@/ui";
+import { copyText, lazyComponent } from "@/ui";
 import { editorService, registerAgentSide, registerEditorKind } from "@/workbench/contributions";
+import { chooseItem, promptInput } from "@/workbench/inputDialogs";
 import { openWorkView, registerWorkView } from "../board/workViews";
 import { useFactory } from "../store";
+import { approveAll, canApproveAny } from "./approve";
 import { COMMENTS_SIDE, DESIGN_KIND, toggleComments } from "./kind";
-import { commentsOn, isOpen } from "./model";
+import { commentsOn, framesOn, isEditable, isOpen, stateOf } from "./model";
+import { captureOf, nextSteps, openTask, screensOf } from "./standing";
 import {
+  addGroup,
+  addPage,
+  askBuiltBy,
+  capture,
+  change,
+  changeFrame,
+  copyToNext,
+  frameNow,
+  isCapturing,
   loadBook,
   openComment,
   openOnCanvas,
   openPage,
+  pageNow,
   pageOf,
+  removePage,
   setNarrow,
+  setPageRows,
+  shelfOf,
+  showShelf,
+  spotNow,
   startDesign,
+  stepPage,
+  stepState,
+  toggleChanges,
+  toggleSpread,
   useDesign,
   useSideList,
   wantBook,
@@ -39,6 +62,124 @@ interface OpenDesignArg {
 interface OpenWorkArg {
   page?: string;
   step?: WorkStep;
+}
+
+/** What an action of a menu is about; without it, what is selected or shown. */
+interface AboutArg {
+  page?: string;
+  frame?: string;
+}
+
+const pageFor = (arg: unknown) => {
+  const about = (arg ?? {}) as AboutArg;
+  // A frame that was named stands for its page.
+  return pageNow(about.page ?? (about.frame ? about.frame.split("/")[0] : null));
+};
+
+const frameFor = (arg: unknown): DesignFrame | undefined => {
+  const { page, frame } = (arg ?? {}) as AboutArg;
+  if (frame) return useDesign.getState().book?.frames.find((f) => f.id === frame);
+  return page ? undefined : frameNow();
+};
+
+const shownState = (frame: DesignFrame | undefined) => frame && stateOf(frame, useDesign.getState().states[frame.id]);
+
+/** The group with the cursor in the list. */
+const listedGroup = () => {
+  const { book, listed } = useDesign.getState();
+  return book?.groups.find((g) => g.id === listed);
+};
+
+const makeStep = (arg: unknown) => {
+  const { book } = useDesign.getState();
+  const page = pageFor(arg);
+  // The box is the last step wherever it is offered; while an option has to be chosen it says so.
+  return book && page && nextSteps(book, page).find((s) => s.approves && s.why === undefined);
+};
+
+/** The pages selected in the list while it has the keyboard, when an action names none and they are several. */
+const pickedPages = (arg: unknown): DesignPage[] => {
+  const { book, picked } = useDesign.getState();
+  if (!book || picked.length < 2 || !getContext().factoryDesignList || (arg as AboutArg | undefined)?.page) return [];
+  return book.pages.filter((p) => picked.includes(p.id));
+};
+
+const canEdit = (arg: unknown) => isEditable(pageFor(arg));
+
+const byBrowser = () => useDesign.getState().book?.builtBy === "browser";
+
+/** A screen of Built that is on the list, so the browser can draw it again. */
+const listedScreen = (frame: DesignFrame | undefined) =>
+  useDesign.getState().book?.screens?.find((s) => s.id === frame?.id);
+
+/** Opens the tab, for an action that starts something in it from anywhere. */
+async function openDesign() {
+  await editorService().openInput({ kind: DESIGN_KIND, key: DESIGN_KIND }, { focus: true });
+  wantBook();
+  if (!useDesign.getState().book) await loadBook();
+}
+
+async function askCaption(frame: DesignFrame) {
+  const caption = await promptInput({
+    title: "Edit Caption…",
+    label: "One line under the title",
+    initial: frame.caption ?? "",
+    okLabel: "Save",
+    validate: () => null,
+  });
+  if (caption !== null && caption !== (frame.caption ?? "")) await changeFrame(frame.id, { caption });
+}
+
+/** The frame's row gets another title; a frame without one starts a row with those beside it. */
+async function askRowTitle(frame: DesignFrame) {
+  const page = pageNow(frame.page);
+  if (!page) return;
+  const row = page.rows.find((r) => r.id === frame.row);
+  const title = await promptInput({
+    title: "Row Title…",
+    label: "Stands above the first frame of the row",
+    initial: row?.title ?? "",
+    okLabel: "Save",
+    validate: () => null,
+  });
+  if (title === null || title === (row?.title ?? "")) return;
+  if (row) {
+    // Without a title there is no row to tell apart.
+    const rows = title ? page.rows.map((r) => (r === row ? { ...r, title } : r)) : page.rows.filter((r) => r !== row);
+    await setPageRows(page.id, rows);
+    return;
+  }
+  const id = `row-${crypto.randomUUID().slice(0, 8)}`;
+  if (!(await setPageRows(page.id, [...page.rows, { id, title }]))) return;
+  const { book } = useDesign.getState();
+  const beside = framesOn(book!, page).filter(
+    (f) => f.row === null && f.y < frame.y + frame.height && frame.y < f.y + f.height,
+  );
+  for (const f of beside)
+    // One after the other: each is a change of the same file.
+    // oxlint-disable-next-line no-await-in-loop
+    if (!(await changeFrame(f.id, { row: id }))) return;
+}
+
+/** What a drawing can be in the book. */
+const ENTRY_KINDS: readonly { kind: DesignKind; word: string }[] = [
+  { kind: "component", word: "Component" },
+  { kind: "screen", word: "Screen" },
+  { kind: "asset", word: "Asset" },
+];
+
+async function askEntry(frame: DesignFrame) {
+  const name = await promptInput({
+    title: "Add to the Book…",
+    label: "Name",
+    initial: frame.title,
+    okLabel: "Add",
+  });
+  if (!name) return;
+  const words = ENTRY_KINDS.map((k) => tx(k.word));
+  const word = await chooseItem({ title: "What is it?", items: words });
+  const kind = word === null ? undefined : ENTRY_KINDS[words.indexOf(word)]?.kind;
+  if (kind) await change({ type: "designEntryFrom", frame: frame.id, name, kind });
 }
 
 /** Says on the tab that options wait for the person. */
@@ -163,6 +304,302 @@ export function activateDesign(): () => void {
         when: "factoryDesignCanvas",
         keyWhen: "factoryDesignCanvas",
         run: () => canvas((c) => c.fit()),
+      },
+      {
+        id: "factory.design.showBuilt",
+        title: "Design: Built",
+        category: "Software Factory",
+        when: hasFactory,
+        keywords: ["captured", "screens"],
+        run: async () => {
+          await openDesign();
+          showShelf("built");
+        },
+      },
+      {
+        id: "factory.design.showNext",
+        title: "Design: Coming Next",
+        category: "Software Factory",
+        when: hasFactory,
+        keywords: ["proposals", "upcoming"],
+        run: async () => {
+          await openDesign();
+          showShelf("next");
+        },
+      },
+      {
+        id: "factory.design.findPage",
+        title: "Find in Pages",
+        category: "Software Factory",
+        when: hasFactory,
+        keywords: ["design", "frame", "search"],
+        run: async () => {
+          await openDesign();
+          setNarrow(false);
+          useDesign.setState((s) => ({ view: "canvas", finding: s.finding ?? "" }));
+        },
+      },
+      {
+        id: "factory.design.newPage",
+        title: "New Design Page…",
+        category: "Software Factory",
+        when: hasFactory,
+        enabled: () => useFactory.getState().factory != null,
+        run: async () => {
+          await openDesign();
+          await addPage();
+        },
+      },
+      {
+        id: "factory.design.newGroup",
+        title: "New Group of Pages…",
+        category: "Software Factory",
+        when: hasFactory,
+        enabled: () => useFactory.getState().factory != null,
+        run: async () => {
+          await openDesign();
+          await addGroup();
+        },
+      },
+      {
+        id: "factory.design.renamePage",
+        title: "Rename…",
+        category: "Software Factory",
+        when: hasFactory,
+        keyWhen: "factoryDesignList",
+        enabled: ({ arg, ctx }) => canEdit(arg) || (!!ctx.factoryDesignList && listedGroup() !== undefined),
+        run: ({ arg }) => {
+          const id = (arg as AboutArg | undefined)?.page ?? listedGroup()?.id ?? pageFor(arg)?.id;
+          if (!id) return;
+          const page = pageNow(id);
+          if (page && shelfOf(useDesign.getState()) !== page.shelf) showShelf(page.shelf);
+          setNarrow(false);
+          useDesign.setState({ view: "canvas", finding: null, renaming: id });
+        },
+      },
+      {
+        id: "factory.design.removePage",
+        title: "Remove Page",
+        category: "Software Factory",
+        when: hasFactory,
+        keyWhen: "factoryDesignList",
+        enabled: ({ arg }) => pageFor(arg)?.shelf === "next",
+        run: async ({ arg }) => removePage(pageFor(arg)!.id),
+      },
+      {
+        id: "factory.design.pageUp",
+        title: "Move Up",
+        category: "Software Factory",
+        when: hasFactory,
+        keyWhen: "factoryDesignList",
+        enabled: ({ arg }) => canEdit(arg),
+        run: async ({ arg }) => stepPage(pageFor(arg)!.id, -1),
+      },
+      {
+        id: "factory.design.pageDown",
+        title: "Move Down",
+        category: "Software Factory",
+        when: hasFactory,
+        keyWhen: "factoryDesignList",
+        enabled: ({ arg }) => canEdit(arg),
+        run: async ({ arg }) => stepPage(pageFor(arg)!.id, 1),
+      },
+      {
+        id: "factory.design.copyToNext",
+        title: "Copy to Coming Next",
+        category: "Software Factory",
+        when: hasFactory,
+        enabled: ({ arg }) => {
+          const page = pageFor(arg);
+          return page?.shelf === "built" && page.problem === null;
+        },
+        run: async ({ arg }) => {
+          const page = pageFor(arg)!;
+          const frame = frameFor(arg);
+          const { book } = useDesign.getState();
+          await copyToNext(frame?.title ?? page.title, frame ? [frame] : framesOn(book!, page));
+        },
+      },
+      {
+        id: "factory.design.makeTask",
+        title: "Approve Design",
+        category: "Software Factory",
+        icon: "check",
+        when: hasFactory,
+        keywords: ["make it a task", "board", "build"],
+        enabled: ({ arg }) => {
+          const several = pickedPages(arg);
+          if (several.length) return canApproveAny(useDesign.getState().book!, several);
+          return makeStep(arg) !== undefined;
+        },
+        run: async ({ arg }) => {
+          const several = pickedPages(arg);
+          const step = makeStep(arg);
+          const fromList = !!getContext().factoryDesignList;
+          await openDesign();
+          if (several.length)
+            await approveAll(
+              several.map((p) => p.id),
+              fromList,
+            );
+          else step?.run(null, fromList);
+        },
+      },
+      {
+        id: "factory.design.openTask",
+        title: "Open the Task",
+        category: "Software Factory",
+        when: hasFactory,
+        enabled: ({ arg }) => typeof pageFor(arg)?.task?.number === "number",
+        run: ({ arg }) => openTask(pageFor(arg)!.task!.number!),
+      },
+      {
+        id: "factory.design.nextState",
+        title: "Next State",
+        category: "Software Factory",
+        when: hasFactory,
+        keyWhen: "factoryDesignCanvas",
+        enabled: () => (frameNow()?.states.length ?? 0) > 1,
+        run: () => stepState(1),
+      },
+      {
+        id: "factory.design.previousState",
+        title: "Previous State",
+        category: "Software Factory",
+        when: hasFactory,
+        keyWhen: "factoryDesignCanvas",
+        enabled: () => (frameNow()?.states.length ?? 0) > 1,
+        run: () => stepState(-1),
+      },
+      {
+        id: "factory.design.allStates",
+        title: "All States",
+        category: "Software Factory",
+        when: hasFactory,
+        keyWhen: "factoryDesignCanvas",
+        enabled: ({ arg }) => (frameFor(arg)?.states.length ?? 0) > 1,
+        run: ({ arg }) => toggleSpread(frameFor(arg)!.id),
+      },
+      {
+        id: "factory.design.changes",
+        title: "What Changed",
+        category: "Software Factory",
+        icon: "diff",
+        when: hasFactory,
+        keyWhen: "factoryDesignCanvas",
+        enabled: ({ arg }) => !!shownState(frameFor(arg))?.from,
+        run: ({ arg }) => toggleChanges(frameFor(arg)!),
+      },
+      {
+        id: "factory.design.earlier",
+        title: "Earlier Drawings",
+        category: "Software Factory",
+        when: hasFactory,
+        enabled: ({ arg }) => frameFor(arg) !== undefined,
+        run: ({ arg }) => useDesign.setState({ compare: { of: "state", id: spotNow(frameFor(arg)!), digest: null } }),
+      },
+      {
+        id: "factory.design.caption",
+        title: "Edit Caption…",
+        category: "Software Factory",
+        when: hasFactory,
+        keyWhen: "factoryDesignCanvas",
+        enabled: ({ arg }) => frameFor(arg) !== undefined && canEdit(arg),
+        run: async ({ arg }) => askCaption(frameFor(arg)!),
+      },
+      {
+        id: "factory.design.rowTitle",
+        title: "Row Title…",
+        category: "Software Factory",
+        when: hasFactory,
+        keyWhen: "factoryDesignCanvas",
+        enabled: ({ arg }) => frameFor(arg) !== undefined && canEdit(arg),
+        run: async ({ arg }) => askRowTitle(frameFor(arg)!),
+      },
+      {
+        id: "factory.design.makeEntry",
+        title: "Add to the Book…",
+        category: "Software Factory",
+        when: hasFactory,
+        enabled: ({ arg }) => !!shownState(frameFor(arg))?.digest,
+        run: async ({ arg }) => askEntry(frameFor(arg)!),
+      },
+      {
+        id: "factory.design.copyName",
+        title: "Copy the Name for an Agent",
+        category: "Software Factory",
+        icon: "copy",
+        when: hasFactory,
+        enabled: ({ arg }) => (frameFor(arg) ?? pageFor(arg)) !== undefined,
+        run: async ({ arg }) => {
+          const frame = frameFor(arg);
+          await copyText(frame ? spotNow(frame) : pageFor(arg)!.id);
+        },
+      },
+      {
+        id: "factory.design.capture",
+        title: "Capture",
+        category: "Software Factory",
+        icon: "image",
+        when: hasFactory,
+        keywords: ["design", "built", "screens"],
+        enabled: () => byBrowser() && !isCapturing(),
+        run: async ({ arg }) => {
+          // Only a page that is named: without one all screens are drawn.
+          const page = (arg as AboutArg | undefined)?.page ? pageFor(arg) : undefined;
+          await openDesign();
+          if (!page) showShelf("built");
+          await capture(page && screensOf(useDesign.getState().book!, page));
+        },
+      },
+      {
+        id: "factory.design.captureFrame",
+        title: "Capture This Screen",
+        category: "Software Factory",
+        when: hasFactory,
+        enabled: ({ arg }) => byBrowser() && listedScreen(frameFor(arg)) !== undefined && !isCapturing(),
+        run: async ({ arg }) => capture([frameFor(arg)!.id]),
+      },
+      {
+        id: "factory.design.findScreens",
+        title: "Find Screens",
+        category: "Software Factory",
+        icon: "search",
+        when: hasFactory,
+        keywords: ["design", "links", "pages"],
+        enabled: () => byBrowser() && !isCapturing(),
+        run: async () => {
+          await openDesign();
+          showShelf("built");
+          await capture([], true);
+        },
+      },
+      {
+        id: "factory.design.builtBy",
+        title: "How Built Is Filled…",
+        category: "Software Factory",
+        when: hasFactory,
+        keywords: ["design", "capture", "browser", "pictures", "command"],
+        enabled: () => useFactory.getState().factory != null,
+        run: async () => {
+          await openDesign();
+          askBuiltBy();
+        },
+      },
+      {
+        id: "factory.design.copyCapture",
+        title: "Copy the Capture Command",
+        category: "Software Factory",
+        icon: "copy",
+        when: hasFactory,
+        enabled: () => {
+          const { book } = useDesign.getState();
+          return book?.builtBy === "command" && book.capture !== null;
+        },
+        run: async ({ arg }) => {
+          const page = pageFor(arg);
+          await copyText(captureOf(useDesign.getState().book!, page) ?? "");
+        },
       },
     ]),
   ];

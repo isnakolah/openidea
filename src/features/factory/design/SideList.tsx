@@ -2,24 +2,24 @@
 import type { ReactNode } from "react";
 import clsx from "clsx";
 import { useTx } from "@/platform/i18n";
-import type { DesignBook, DesignEntry, DesignPage } from "@/platform/ipc";
+import type { DesignBook, DesignEntry, DesignFrame, DesignPage } from "@/platform/ipc";
 import { Icon, IconButton, Spinner, tooltipAttrs } from "@/ui";
-import { taskName } from "../shared/names";
 import { showKind } from "./CanvasView";
 import {
   commentsOn,
   entriesOf,
   framesOn,
-  groupPages,
+  groupsOn,
   isHeldByOther,
   isOpen,
   isToChoose,
   KINDS,
   kindOf,
-  lettersOf,
   WHOLE_BOOK,
 } from "./model";
-import { openEntry, openPage, pageOf, setNarrow, showsOptions, useDesign, useSideList } from "./state";
+import { PageTree, troubleOf } from "./PageTree";
+import { standingOf } from "./standing";
+import { openEntry, openPage, pageOf, setNarrow, shelfOf, showsOptions, useDesign, useSideList } from "./state";
 import styles from "./Design.module.css";
 
 export function NarrowButton() {
@@ -67,22 +67,25 @@ function Row({ icon, name, letter, on, end, said, dot, onClick }: RowProps) {
   );
 }
 
-function Group({ title, children }: { title: string; children: ReactNode }) {
+/** `given`: the title is the person's own and shown as it is. */
+function Group({ title, given, children }: { title: string; given?: boolean; children: ReactNode }) {
   const tx = useTx();
+  const name = given ? title : tx(title);
   return (
-    <div role="group" aria-label={tx(title)} className={styles.group}>
+    <div role="group" aria-label={name} className={styles.group}>
       <span className={styles.groupTitle} aria-hidden="true">
-        {tx(title)}
+        {name}
       </span>
       {children}
     </div>
   );
 }
 
-function List({ label, children }: { label: string; children: ReactNode }) {
+/** `pages`: it holds the tree of pages, which scrolls by itself. */
+function List({ label, pages, children }: { label: string; pages?: boolean; children: ReactNode }) {
   const narrow = useSideList((s) => s.narrow);
   return (
-    <nav aria-label={label} className={clsx(styles.list, narrow && styles.narrow)}>
+    <nav aria-label={label} className={clsx(styles.list, narrow && styles.narrow, pages && styles.withPages)}>
       {children}
     </nav>
   );
@@ -123,21 +126,25 @@ export function BookList({ book }: { book: DesignBook }) {
 }
 
 export function CanvasList({ book }: { book: DesignBook }) {
-  const page = useDesign(pageOf);
-  const options = useDesign(showsOptions);
-  if (page === WHOLE_BOOK) return <WholeList book={book} />;
-  return <PageList book={book} page={book.pages.find((p) => p.id === page)!} options={options} />;
+  const id = useDesign(pageOf);
+  const narrow = useSideList((s) => s.narrow);
+  if (id === WHOLE_BOOK) return <WholeList book={book} />;
+  const page = book.pages.find((p) => p.id === id);
+  if (narrow) return <Strip book={book} page={page} />;
+  return <Wide book={book} page={page} />;
 }
 
 /** What is in the book, while the canvas shows all of it. */
 function WholeList({ book }: { book: DesignBook }) {
   const tx = useTx();
+  const narrow = useSideList((s) => s.narrow);
   const selection = useDesign((s) => s.selection);
   const kinds = new Set(book.entries.filter((e) => selection.includes(e.id)).map((e) => e.kind));
   const kind = kinds.size === 1 ? [...kinds][0] : null;
   const total = String(entriesOf(book).length);
   return (
     <List label={tx("What is in the book")}>
+      {!narrow && book.pages.length > 0 && <PageTree book={book} current={null} />}
       <Group title={book.pages.length ? "Design book" : "First version"}>
         <Row
           icon="layers"
@@ -162,122 +169,133 @@ function WholeList({ book }: { book: DesignBook }) {
           ) : null;
         })}
       </Group>
-      {book.pages.length > 0 && <PageRows book={book} pages={book.pages} current={null} />}
+      {narrow && <PageLetters book={book} current={null} />}
     </List>
   );
 }
 
-function PageRows({
-  book,
-  pages,
-  current,
-}: {
-  book: DesignBook;
-  pages: readonly DesignPage[];
-  current: string | null;
-}) {
+/** The pages of the shelf by their first letters, a line between the groups. */
+function PageLetters({ book, current }: { book: DesignBook; current: string | null }) {
   const tx = useTx();
-  return (
-    <Group title="Pages">
-      {pages.map((p) => {
-        const letters = p.choice && isToChoose(p) ? lettersOf(p.choice, (a, b) => tx`${a} or ${b}`) : null;
-        const said = letters ?? (p.inUse ? tx("In use") : p.task !== null ? taskName(p.task) : undefined);
-        return (
+  const shelf = useDesign(shelfOf);
+  return groupsOn(book, shelf)
+    .filter((g) => g.pages.length > 0)
+    .map(({ group, pages }) => (
+      <Group key={group?.id ?? ""} title={group?.title ?? "Pages"} given={group !== null}>
+        {pages.map((p) => (
           <Row
             key={p.id}
             letter
             icon="document"
             name={p.title}
             on={p.id === current}
-            end={letters && p.id !== current ? <b>{letters}</b> : said}
-            said={said}
-            dot={letters !== null}
+            said={[standingOf(p).text, troubleOf(p, tx)].filter(Boolean).join(", ") || undefined}
+            dot={isToChoose(p) || p.problem !== null || p.copyOf !== null}
             onClick={() => openPage(p.id)}
           />
-        );
-      })}
-      {commentsOn(book, WHOLE_BOOK).some(isOpen) && (
-        <Row letter icon="layers" name={tx("Design book")} onClick={() => openPage(WHOLE_BOOK)} />
-      )}
-    </Group>
+        ))}
+      </Group>
+    ));
+}
+
+/** The whole book stays in reach while something is asked on it. */
+function WholeBookRow({ book }: { book: DesignBook }) {
+  const tx = useTx();
+  return commentsOn(book, WHOLE_BOOK).some(isOpen) ? (
+    <Row letter icon="layers" name={tx("Design book")} onClick={() => openPage(WHOLE_BOOK)} />
+  ) : null;
+}
+
+function Strip({ book, page }: { book: DesignBook; page: DesignPage | undefined }) {
+  const tx = useTx();
+  return (
+    <List label={tx("Pages and frames")}>
+      <PageLetters book={book} current={page?.id ?? null} />
+      <WholeBookRow book={book} />
+      {page && <Frames book={book} page={page} />}
+    </List>
   );
 }
 
-function PageList({ book, page, options }: { book: DesignBook; page: DesignPage; options: boolean }) {
+function Wide({ book, page }: { book: DesignBook; page: DesignPage | undefined }) {
   const tx = useTx();
-  const selection = useDesign((s) => s.selection);
-  const narrow = useSideList((s) => s.narrow);
-  const groups = groupPages(book);
-  if (options)
-    return (
-      <List label={tx("Pages")}>
-        {groups.toChoose.length > 0 && (
-          <Group title="To choose">
-            {groups.toChoose.map((p) => {
-              const letters = lettersOf(p.choice!, (a, b) => tx`${a} or ${b}`);
-              return (
-                <Row
-                  key={p.id}
-                  letter
-                  icon="document"
-                  name={p.title}
-                  on={p.id === page.id}
-                  end={letters}
-                  said={letters}
-                  onClick={() => openPage(p.id)}
-                />
-              );
-            })}
-          </Group>
-        )}
-        <PageRows book={book} pages={groups.pages} current={null} />
-        {groups.chosen.length > 0 && (
-          <Group title="Chosen before">
-            {groups.chosen.map((p) => (
-              <Row
-                key={p.id}
-                letter
-                icon="document"
-                name={p.title}
-                on={p.id === page.id}
-                end={p.choice!.chosen}
-                said={tx`${p.choice!.chosen ?? ""} was chosen`}
-                onClick={() => openPage(p.id, true)}
-              />
-            ))}
-          </Group>
-        )}
-      </List>
-    );
-  const frames = framesOn(book, page);
   return (
-    <List label={tx("Pages and frames")}>
-      <PageRows book={book} pages={book.pages} current={page.id} />
-      <Group title="On this page">
-        {frames.map((f) => {
-          const entry = book.entries.find((e) => e.id === f.entry);
-          const held = isHeldByOther(f);
-          return (
-            <Row
-              key={f.id}
-              letter
-              icon={kindOf(entry?.kind ?? "screen").icon}
-              name={f.title}
-              on={selection.includes(f.id)}
-              end={held ? <Spinner size={12} /> : entry?.state === "inUse" ? tx("Book") : undefined}
-              said={held ? tx("Being drawn") : entry?.state === "inUse" ? tx("From the design book") : undefined}
-              onClick={() => useDesign.setState({ selection: [f.id] })}
-            />
-          );
-        })}
-      </Group>
+    <List label={tx("Pages and frames")} pages>
+      <PageTree book={book} current={page?.id ?? null} />
+      <WholeBookRow book={book} />
+      {page && (
+        <div className={styles.here}>
+          <Frames book={book} page={page} />
+        </div>
+      )}
+    </List>
+  );
+}
+
+/** What is on the page shown: its frames by row, and the way to the options one was chosen from. */
+function Frames({ book, page }: { book: DesignBook; page: DesignPage }) {
+  const tx = useTx();
+  const narrow = useSideList((s) => s.narrow);
+  const options = useDesign(showsOptions);
+  if (options)
+    return page.choice?.state === "chosen" ? (
+      <button type="button" className={styles.more} onClick={() => openPage(page.id)}>
+        {narrow ? (
+          <Icon name="arrow-left" size={14} label={tx("Show the chosen design")} />
+        ) : (
+          tx("Show the chosen design")
+        )}
+      </button>
+    ) : null;
+  const frames = framesOn(book, page);
+  const known = new Set(page.rows.map((r) => r.id));
+  const groups = [
+    { id: "", title: null, frames: frames.filter((f) => f.row === null || !known.has(f.row)) },
+    ...page.rows.map((r) => ({ id: r.id, title: r.title, frames: frames.filter((f) => f.row === r.id) })),
+  ].filter((g) => g.frames.length > 0);
+  return (
+    <>
+      {groups.map((g) => (
+        <Group key={g.id} title={g.title ?? "On this page"} given={g.title !== null}>
+          {g.frames.map((f) => (
+            <FrameRow key={f.id} book={book} frame={f} />
+          ))}
+        </Group>
+      ))}
       {page.choice && (
         <button type="button" className={styles.more} onClick={() => openPage(page.id, true)}>
-          {narrow ? <Icon name="scale" size={14} /> : tx("Show the options it was chosen from")}
+          {narrow ? (
+            <Icon name="scale" size={14} label={tx("Show the options it was chosen from")} />
+          ) : (
+            tx("Show the options it was chosen from")
+          )}
         </button>
       )}
-      <span className={styles.grow} />
-      <p className={styles.rule}>{tx("A frame that is being drawn cannot be moved. You can always comment on it.")}</p>
-    </List>
+    </>
+  );
+}
+
+function FrameRow({ book, frame }: { book: DesignBook; frame: DesignFrame }) {
+  const tx = useTx();
+  const on = useDesign((s) => s.selection.includes(frame.id));
+  const entry = book.entries.find((e) => e.id === frame.entry);
+  const held = isHeldByOther(frame);
+  const [end, said] = held
+    ? [<Spinner key="held" size={12} />, tx("Being drawn")]
+    : entry?.state === "inUse"
+      ? [tx("Book"), tx("From the design book")]
+      : frame.states.length > 1
+        ? [String(frame.states.length), tx`${frame.states.length} states`]
+        : [];
+  return (
+    <Row
+      letter
+      icon={kindOf(entry?.kind ?? "screen").icon}
+      name={frame.title}
+      on={on}
+      end={end}
+      said={said}
+      onClick={() => useDesign.setState({ selection: [frame.id] })}
+    />
   );
 }

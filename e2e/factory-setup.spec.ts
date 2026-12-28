@@ -89,7 +89,7 @@ for (const [scene, theme] of [
     const done = await open(page, scene);
     await expect(page.getByRole("heading", { name: "Ready to start" })).toBeVisible();
     await expect(button(page, /^Start on \d+ Tasks?/)).toBeVisible();
-    await expect(page.locator("[data-fact]")).toHaveCount(9);
+    await expect(page.locator("[data-fact]")).toHaveCount(10);
     // The three groups stand beside each other, each fact in a row of 26 px.
     const [build, tests, finish] = await Promise.all(
       ["build", "tests", "finish"].map(async (id) => (await fact(page, id).boundingBox())!),
@@ -148,7 +148,7 @@ test("after the start the strip shows what was found, until it is dismissed", as
   const strip = page.getByRole("region", { name: "The start", exact: true });
   await expect(strip).toContainText("Your files and branches are as they were.");
   await strip.getByRole("button", { name: "What Was Found" }).click();
-  await expect(strip.getByRole("listitem")).toHaveCount(9);
+  await expect(strip.getByRole("listitem")).toHaveCount(10);
   await strip.getByRole("button", { name: "Dismiss" }).click();
   await expect(strip).toHaveCount(0);
   done();

@@ -986,3 +986,62 @@ fn a_stopped_review_can_not_be_accepted() {
     conclude(&mut r);
     assert!(r.acceptable(r.setup.revision).is_ok(), "gone on with and read to the end");
 }
+
+#[test]
+fn built_is_filled_by_what_the_project_has() {
+    let way = |kind: &str, capture: Option<&str>| {
+        let kind = crate::kinds::built_in().into_iter().find(|k| k.id == kind).unwrap();
+        let way = design::way(&kind, capture);
+        (way.by, way.capture)
+    };
+    let command = "pnpm design:capture --only {frames}";
+    assert_eq!(way("web", None), (DesignBuiltBy::Browser, None));
+    for kind in ["service", "library", "game"] {
+        assert_eq!(way(kind, None), (DesignBuiltBy::Pictures, None), "{kind}");
+    }
+    assert_eq!(way("web", Some(command)), (DesignBuiltBy::Command, Some(command.to_owned())));
+    assert_eq!(way("web", Some(" ")), (DesignBuiltBy::Browser, None));
+}
+
+#[test]
+fn the_person_says_how_built_is_filled_and_it_outlives_another_reading() {
+    // Every kind of these tests has web pages.
+    let project = ProjectFacts { capture: Some("pnpm design:capture --only {frames}".into()), ..Default::default() };
+    let mut r = review(Evidence { project, ..Default::default() });
+    assert_eq!(r.setup.design.by, DesignBuiltBy::Command);
+
+    edit(&mut r, SetupEdit::SetDesign { by: DesignBuiltBy::Pictures, capture: Some("left over".into()) });
+    let pictures = SetupDesign { by: DesignBuiltBy::Pictures, capture: None };
+    assert_eq!(r.setup.design, pictures);
+    let kinds = kinds();
+    let rules = Rules { kinds: &kinds, files: &files };
+    r.evidence.project.capture = None;
+    r.conclude(&rules);
+    assert_eq!(r.setup.design, pictures);
+    edit(&mut r, SetupEdit::SetDesign { by: DesignBuiltBy::Browser, capture: None });
+    assert_eq!(r.setup.design.by, DesignBuiltBy::Browser);
+    assert_eq!(r.edits.iter().filter(|e| matches!(e, SetupEdit::SetDesign { .. })).count(), 1);
+
+    let revision = r.setup.revision;
+    let nothing = SetupEdit::SetDesign { by: DesignBuiltBy::Command, capture: Some("  ".into()) };
+    assert_eq!(r.edit(revision, nothing, &rules).unwrap_err().kind, ErrorKind::InvalidInput);
+    assert_eq!((r.setup.revision, r.setup.design.by), (revision, DesignBuiltBy::Browser));
+}
+
+#[test]
+fn a_book_that_is_there_already_says_how_it_is_filled() {
+    let says = SetupDesign { by: DesignBuiltBy::Pictures, capture: None };
+    let project = ProjectFacts { design: Some(says.clone()), ..Default::default() };
+    assert_eq!(review(Evidence { project, ..Default::default() }).setup.design, says);
+}
+
+#[test]
+fn a_review_of_the_version_before_gets_its_way_when_it_is_read() {
+    let r = review(Evidence::default());
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("setup.json");
+    let mut old = serde_json::to_value(&r).unwrap();
+    assert!(old["setup"].as_object_mut().unwrap().remove("design").is_some());
+    std::fs::write(&file, old.to_string()).unwrap();
+    assert_eq!(Review::load(&file).unwrap().unwrap().setup.design.by, DesignBuiltBy::Browser);
+}

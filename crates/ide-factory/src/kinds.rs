@@ -102,6 +102,13 @@ pub fn built_in() -> Vec<FactoryKind> {
         .collect()
 }
 
+impl FactoryKind {
+    /// Whether its product has web pages, which the browser can draw.
+    pub fn shows_pages(&self) -> bool {
+        self.surface == "browser"
+    }
+}
+
 /// A kind as a project writes it down.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

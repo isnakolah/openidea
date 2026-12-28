@@ -1,0 +1,22 @@
+[package]
+name = "ide-design"
+description = "The design book of a project: its files, their one written form, and what is drawn from them"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+base64.workspace = true
+blake3.workspace = true
+dom_query.workspace = true
+ide-core.workspace = true
+ide-vfs.workspace = true
+jiff.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+specta.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

@@ -4,7 +4,7 @@
  */
 import { openAzure } from "../open";
 import { envOverview, useAzure } from "../store";
-import { createIncident, ensureIncidents, openIncident, useIncidents } from "./store";
+import { createIncident, ensureIncidents, useIncidents } from "./store";
 
 export interface IncidentStart {
   title: string;
@@ -59,6 +59,3 @@ export async function startIncident(seed: IncidentStart): Promise<string | null>
     return null;
   }
 }
-
-/** The incident that is open now, if any: for a way back to it from anywhere. */
-export const currentIncident = () => openIncident(useIncidents.getState());

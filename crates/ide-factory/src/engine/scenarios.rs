@@ -2882,8 +2882,9 @@ fn twice(action: &FactoryAction) -> Twice {
         | A::UpdateSkill { .. }
         | A::RollBackSkill { .. }
         | A::ChooseSkill { .. }
-        | A::DesignFrameSave { .. }
         | A::DesignPageAdd { .. }
+        // A change of what the host stored: it is told again.
+        | A::DesignDraw { .. }
         | A::DesignComment { .. }
         | A::DesignReply { .. }
         | A::DesignMix { .. }
@@ -3001,12 +3002,22 @@ fn twice(action: &FactoryAction) -> Twice {
         | A::SetModel { .. }
         | A::ForgetLesson { .. }
         | A::SetSkill { .. }
-        | A::DesignFrameMove { .. }
+        | A::DesignPageChange { .. }
+        | A::DesignPageRemove { .. }
+        | A::DesignPagesOrder { .. }
+        | A::DesignGroups { .. }
+        | A::DesignFramesMove { .. }
+        | A::DesignFrameChange { .. }
         | A::DesignFrameRemove { .. }
+        | A::DesignPutBack { .. }
+        | A::DesignMakeTask { .. }
+        | A::DesignEntryFrom { .. }
         | A::DesignHold { .. }
         | A::DesignResolve { .. }
         | A::DesignChoose { .. }
-        | A::DesignAccept { .. } => Twice::Nothing,
+        | A::DesignAccept { .. }
+        | A::DesignBuiltBySet { .. }
+        | A::DesignSampleAdd { .. } => Twice::Nothing,
     }
 }
 

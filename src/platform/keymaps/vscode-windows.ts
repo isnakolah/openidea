@@ -95,6 +95,12 @@ export const vscodeWindows: Record<string, string[]> = {
   "factory.design.actualSize": ["Ctrl+0"],
   "factory.design.zoomIn": ["Ctrl+="],
   "factory.design.zoomOut": ["Ctrl+-"],
+  "factory.design.renamePage": ["F2"],
+  "factory.design.removePage": ["Delete"],
+  "factory.design.pageUp": ["Alt+Shift+Up"],
+  "factory.design.pageDown": ["Alt+Shift+Down"],
+  "factory.design.nextState": ["Alt+."],
+  "factory.design.previousState": ["Alt+,"],
   "agents.focusInput": ["Ctrl+L"],
   "agents.cycleEffort": ["Alt+T"],
   // Follow mode: Ctrl+Alt is AltGr on many Windows layouts.

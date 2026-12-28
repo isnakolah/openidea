@@ -1,0 +1,1002 @@
+[
+  {
+    "topic": "azure-view",
+    "folder": "design/azure-view/project",
+    "branch": "design/azure-view-round-2",
+    "group": "Azure: Live in the board",
+    "wanted": "next",
+    "why": "The second round of the Azure view: one control for time, a menu on every live thing, and ten new screens.",
+    "boards": [
+      "Main",
+      "MainVolume",
+      "Azure",
+      "AzurePast",
+      "Environments",
+      "Journey",
+      "Activity",
+      "Pipeline",
+      "Alerts",
+      "Incident",
+      "Logs",
+      "Delivery",
+      "Resources",
+      "App",
+      "Postgres",
+      "ServiceBus",
+      "Config",
+      "Registry",
+      "Redis",
+      "Storage",
+      "Network",
+      "Access",
+      "Cost",
+      "Settings",
+      "Local",
+      "Upcoming",
+      "Ask",
+      "Compare",
+      "Editor",
+      "Everywhere",
+      "Tools",
+      "States",
+      "StatesEmpty",
+      "Narrow",
+      "AzureIdea",
+      "UpcomingIdea",
+      "Signals"
+    ],
+    "choices": [
+      {
+        "question": "How is the whole system shown?",
+        "options": [
+          {
+            "board": "Azure",
+            "title": "A map",
+            "tradeoff": "Shows who calls whom. When something happened is on the time control, not on the map."
+          },
+          {
+            "board": "AzureIdea",
+            "title": "Lanes of time",
+            "tradeoff": "One lane per part, with a red line from the cause to what it broke. It loses who calls whom."
+          }
+        ]
+      },
+      {
+        "question": "How is what will hurt next shown?",
+        "options": [
+          {
+            "board": "Upcoming",
+            "title": "An agenda",
+            "tradeoff": "Reads faster and has the actions in sight. Gaps and crowded weeks are harder to see."
+          },
+          {
+            "board": "UpcomingIdea",
+            "title": "A calendar",
+            "tradeoff": "Five weeks, which show gaps and crowding better. The actions are one click away."
+          }
+        ]
+      }
+    ],
+    "samples": ["ORD", "acrsharednpeus"],
+    "ideas": ["Explorations"],
+    "statesOf": {
+      "MainVolume": "Main",
+      "AzurePast": "Azure"
+    },
+    "unsure": [
+      {
+        "boards": [
+          "Main",
+          "MainVolume",
+          "Azure",
+          "AzurePast",
+          "Environments",
+          "Journey",
+          "Pipeline",
+          "Alerts",
+          "Incident",
+          "Delivery",
+          "App",
+          "Postgres",
+          "ServiceBus",
+          "Config",
+          "Registry",
+          "Redis",
+          "Storage",
+          "Access",
+          "Cost",
+          "Settings",
+          "Local"
+        ],
+        "note": "The product has these pages. They are kept for the named parts that are missing. If the capture of the built page is enough, they can go."
+      },
+      {
+        "boards": ["AzureIdea", "UpcomingIdea"],
+        "note": "Ideas nobody has chosen. They are in, marked as ideas and not as the plan."
+      }
+    ]
+  },
+  {
+    "topic": "azure-view",
+    "folder": "design/azure-view/project",
+    "branch": "design/azure-view-round-2",
+    "group": "Azure: Popups",
+    "wanted": "next",
+    "why": "The standard for every popup, and what each gains.",
+    "boards": [
+      "PopHover",
+      "PopHoverMore",
+      "PopComplete",
+      "PopFixes",
+      "PopTargets",
+      "PopGutter",
+      "PopEditorTools",
+      "PopDebug",
+      "PopDiff",
+      "PopFind",
+      "PopHoverIdea",
+      "PopFixesIdea",
+      "PopDebugIdea",
+      "PopSystem",
+      "PopMenu",
+      "PopFields",
+      "PopNews",
+      "PopAsk",
+      "PopBoard",
+      "PopTask",
+      "PopTeam",
+      "PopSetup",
+      "PopSearch",
+      "PopSearchKinds",
+      "PopRecent",
+      "PopChoose",
+      "PopTitle",
+      "PopTargetsRun",
+      "PopStatus",
+      "PopTabs",
+      "PopStripe",
+      "PopProject",
+      "PopCommit",
+      "PopCommitMessage",
+      "PopLog",
+      "PopLogFilter",
+      "PopStash",
+      "PopReview",
+      "PopReviewMore",
+      "PopComposer",
+      "PopSession",
+      "PopSessionCards",
+      "PopRun",
+      "PopBuild",
+      "PopData",
+      "PopGrid",
+      "PopTerminal",
+      "PopLists",
+      "PopSettings",
+      "PopHttp",
+      "PopThread",
+      "PopReading",
+      "PopPlugins",
+      "PopWelcome",
+      "PopBoardIdea",
+      "PopGridIdea",
+      "PopLogIdea",
+      "PopNewsIdea",
+      "PopReadingIdea",
+      "PopStatusIdea"
+    ],
+    "choices": [
+      {
+        "question": "How are fixes offered?",
+        "options": [
+          {
+            "board": "PopFixes",
+            "title": "A list",
+            "tradeoff": "Every fix has a name to pick from. The change is seen beside the list."
+          },
+          {
+            "board": "PopFixesIdea",
+            "title": "In the text",
+            "tradeoff": "You step through the changes themselves, in the code. There is no list to see them all at once."
+          }
+        ]
+      },
+      {
+        "question": "How does a card on the board take an order?",
+        "options": [
+          {
+            "board": "PopBoard",
+            "title": "A menu",
+            "tradeoff": "Every action can be seen and found. The menu is long."
+          },
+          {
+            "board": "PopBoardIdea",
+            "title": "One line",
+            "tradeoff": "You say what should happen, and likely actions are offered as you type. You have to know what to say."
+          }
+        ]
+      },
+      {
+        "question": "What happens before something is lost or reaches others?",
+        "options": [
+          {
+            "board": "PopAsk",
+            "title": "A question",
+            "tradeoff": "Nothing happens before you agree. It stops you each time."
+          },
+          {
+            "board": "PopNewsIdea",
+            "title": "Undo",
+            "tradeoff": "It is done, and you have time to take it back. A question stays only where time cannot help."
+          }
+        ]
+      },
+      {
+        "question": "Where are the tools of a column in the data grid?",
+        "options": [
+          {
+            "board": "PopGrid",
+            "title": "A popup for each",
+            "tradeoff": "Sorting, filtering and hiding each have their own place, as today."
+          },
+          {
+            "board": "PopGridIdea",
+            "title": "In its head",
+            "tradeoff": "One popup sorts, filters, hides and shows the shape of the values. It holds much at once."
+          }
+        ]
+      },
+      {
+        "question": "What does the status bar show?",
+        "options": [
+          {
+            "board": "PopStatus",
+            "title": "An item for each thing",
+            "tradeoff": "Each fact has its place and its own popup. The bar is full."
+          },
+          {
+            "board": "PopStatusIdea",
+            "title": "One item",
+            "tradeoff": "It says the worst thing first, with everything else behind it. Every other fact is one click away."
+          }
+        ]
+      }
+    ],
+    "samples": ["ORD"],
+    "ideas": ["Explorations", "PopHoverIdea", "PopDebugIdea"],
+    "unsure": [
+      {
+        "boards": [
+          "PopHover",
+          "PopHoverMore",
+          "PopComplete",
+          "PopFixes",
+          "PopTargets",
+          "PopGutter",
+          "PopEditorTools",
+          "PopDebug",
+          "PopDiff",
+          "PopFind",
+          "PopHoverIdea",
+          "PopFixesIdea",
+          "PopDebugIdea",
+          "PopSystem",
+          "PopMenu",
+          "PopFields",
+          "PopNews",
+          "PopAsk",
+          "PopBoard",
+          "PopTask",
+          "PopTeam",
+          "PopSetup",
+          "PopSearch",
+          "PopSearchKinds",
+          "PopRecent",
+          "PopChoose",
+          "PopTitle",
+          "PopTargetsRun",
+          "PopStatus",
+          "PopTabs",
+          "PopStripe",
+          "PopProject",
+          "PopCommit",
+          "PopCommitMessage",
+          "PopLog",
+          "PopLogFilter",
+          "PopStash",
+          "PopReview",
+          "PopReviewMore",
+          "PopComposer",
+          "PopSession",
+          "PopSessionCards",
+          "PopRun",
+          "PopBuild",
+          "PopData",
+          "PopGrid",
+          "PopTerminal",
+          "PopLists",
+          "PopSettings",
+          "PopHttp",
+          "PopThread",
+          "PopReading",
+          "PopPlugins",
+          "PopWelcome",
+          "PopBoardIdea",
+          "PopGridIdea",
+          "PopLogIdea",
+          "PopNewsIdea",
+          "PopReadingIdea",
+          "PopStatusIdea"
+        ],
+        "note": "The popups exist, so by a strict reading most are built. They are kept because the owner asked for this rework and the standard is not in the product."
+      },
+      {
+        "boards": [
+          "PopTargets",
+          "PopGutter",
+          "PopDiff",
+          "PopTitle",
+          "PopLogFilter",
+          "PopReviewMore",
+          "PopSession",
+          "PopSessionCards",
+          "PopBuild",
+          "PopLists",
+          "PopReading"
+        ],
+        "note": "Mostly a restyle. If the owner wants only new abilities on the shelf, these go to Built."
+      },
+      {
+        "boards": [
+          "PopHoverIdea",
+          "PopFixesIdea",
+          "PopDebugIdea",
+          "PopBoardIdea",
+          "PopGridIdea",
+          "PopLogIdea",
+          "PopNewsIdea",
+          "PopReadingIdea",
+          "PopStatusIdea"
+        ],
+        "note": "Ideas nobody has chosen. They are in, marked as ideas and not as the plan."
+      }
+    ]
+  },
+  {
+    "topic": "azure-view",
+    "folder": "design/azure-view/project",
+    "branch": "design/azure-view-round-2",
+    "group": "Azure: Review",
+    "wanted": "next",
+    "why": "One window to read a change and decide on it, for a finished task and for a pull request.",
+    "boards": [
+      "PrWindow",
+      "PrRead",
+      "PrDesk",
+      "PrApproved",
+      "PrChecks",
+      "PrMerge",
+      "PrMergeHosts",
+      "PrMerged",
+      "PrFailed",
+      "PrConflict",
+      "PrEachPush",
+      "PrMeaning",
+      "PrNative",
+      "PrLarge",
+      "PrRounds",
+      "PrComment",
+      "PrThread",
+      "PrSend",
+      "PrUnderWay",
+      "PrBack",
+      "PrProof",
+      "PrAzure",
+      "PrGitHub",
+      "PrVote",
+      "PrFollow",
+      "PrEntry",
+      "PrTask",
+      "PrNotice",
+      "PrLists",
+      "PrQueue",
+      "PrDocked",
+      "PrDockedSplit",
+      "PrDockedOut",
+      "PrNarrow",
+      "PrNarrowSmall",
+      "PrKeys",
+      "PrSession",
+      "PrSessionTicket",
+      "PrStates",
+      "PrStatesChanged",
+      "PrStatesStuck",
+      "PrMateIdea",
+      "PrMergeIdea",
+      "PrPartIdea",
+      "PrPartWaitIdea",
+      "PrQueueIdea",
+      "PrRippleIdea",
+      "PrTourIdea",
+      "PrTryIdea"
+    ],
+    "choices": [
+      {
+        "question": "How are the changes that wait gone through?",
+        "options": [
+          {
+            "board": "PrQueue",
+            "title": "One review after the other",
+            "tradeoff": "Each opens in the window, and a vote is sent in two steps."
+          },
+          {
+            "board": "PrQueueIdea",
+            "title": "One question each",
+            "tradeoff": "Answered in place, with the line that decides it. A vote goes out with one press, and Undo."
+          }
+        ]
+      }
+    ],
+    "samples": ["ORD"],
+    "ideas": ["Explorations"],
+    "statesOf": {
+      "PrDockedSplit": "PrDocked",
+      "PrDockedOut": "PrDocked",
+      "PrSessionTicket": "PrSession"
+    },
+    "unsure": [
+      {
+        "boards": [
+          "PrMateIdea",
+          "PrMergeIdea",
+          "PrPartIdea",
+          "PrPartWaitIdea",
+          "PrQueueIdea",
+          "PrRippleIdea",
+          "PrTourIdea",
+          "PrTryIdea"
+        ],
+        "note": "Ideas nobody has chosen. They are in, marked as ideas and not as the plan."
+      }
+    ]
+  },
+  {
+    "topic": "azure-view",
+    "folder": "design/azure-view/project",
+    "branch": "design/azure-view-round-2",
+    "group": "Azure: Agents, followed",
+    "wanted": "next",
+    "why": "Follow for agents in Azure, the database, requests, the browser and the terminal.",
+    "boards": [
+      "FollowParts",
+      "FollowCard",
+      "FollowOffer",
+      "FollowAzure",
+      "FollowAcross",
+      "FollowMap",
+      "FollowApp",
+      "FollowLogs",
+      "FollowConfig",
+      "FollowRuns",
+      "FollowBus",
+      "FollowDatabase",
+      "FollowRequest",
+      "FollowRequests",
+      "FollowBrowser",
+      "FollowBrowserTake",
+      "FollowTerminal",
+      "FollowTerminalWork",
+      "FollowAsk",
+      "FollowSchema",
+      "FollowAskMany",
+      "FollowSidePath",
+      "FollowBusy",
+      "FollowGap",
+      "FollowThen",
+      "FollowTrail",
+      "FollowRecord",
+      "FollowDay",
+      "FollowLead",
+      "FollowTask",
+      "FollowReview",
+      "FollowSettings",
+      "FollowStates",
+      "FollowDataIdea",
+      "FollowGapIdea",
+      "FollowMapIdea",
+      "FollowSplitIdea",
+      "FollowWatchIdea",
+      "FollowWebIdea"
+    ],
+    "samples": ["ORD", "acrsharednpeus"],
+    "ideas": ["Explorations"],
+    "unsure": [
+      {
+        "boards": [
+          "FollowDataIdea",
+          "FollowGapIdea",
+          "FollowMapIdea",
+          "FollowSplitIdea",
+          "FollowWatchIdea",
+          "FollowWebIdea"
+        ],
+        "note": "Ideas nobody has chosen. They are in, marked as ideas and not as the plan."
+      }
+    ]
+  },
+  {
+    "topic": "azure-view",
+    "folder": "design/azure-view/project",
+    "branch": "design/azure-view-round-2",
+    "group": "Azure",
+    "wanted": "built",
+    "why": "The system map exists and six other boards show it. Its menu is new.",
+    "boards": ["Map"],
+    "unsure": [
+      {
+        "boards": ["Map"],
+        "note": "The one Azure board called built."
+      }
+    ]
+  },
+  {
+    "topic": "game-studio",
+    "folder": "design/game-studio/project",
+    "group": "Game studio",
+    "wanted": "next",
+    "why": "One round, never built. It is kept whole, because the screens are one loop.",
+    "boards": [
+      "Game",
+      "GamePaused",
+      "GamePointed",
+      "GamePack",
+      "GameSaid",
+      "GameWatch",
+      "GameKeep",
+      "GameKept",
+      "GameHands",
+      "GameNotes",
+      "GameFeel",
+      "GameCompare",
+      "GameXray",
+      "GameCatchUp",
+      "GameGoal",
+      "GameLike",
+      "GameTry",
+      "GameRuns",
+      "GameTimeline",
+      "GamePlaytests",
+      "GamePeople",
+      "GameDecision",
+      "GameExperiments",
+      "Main",
+      "Request",
+      "ArtTask",
+      "Team",
+      "Landing",
+      "PlanReadiness",
+      "PlanPlace",
+      "PlanSlice",
+      "PlanBrief",
+      "PlanRelease",
+      "DesignBible",
+      "DesignLooks",
+      "DesignBoard",
+      "DesignPaint",
+      "DesignStory",
+      "DesignStoryboard",
+      "DesignHud",
+      "World",
+      "WorldAgent",
+      "WorldEditor",
+      "WorldGreybox",
+      "WorldLight",
+      "WorldRoutes",
+      "Assets",
+      "AssetBoat",
+      "AssetBlender",
+      "AssetLamp",
+      "AssetKeeper",
+      "Asset2D",
+      "AssetLibrary",
+      "AssetGenerate",
+      "Sound",
+      "SoundBell",
+      "SoundPoint",
+      "SoundMix",
+      "SoundMusic",
+      "SoundClip",
+      "SoundNotes",
+      "NewGame",
+      "SetTools",
+      "SetEngine",
+      "SetLibraries",
+      "GameSmall",
+      "AgentAsks",
+      "ToolMissing",
+      "ToolCrashed",
+      "TooBig",
+      "ImportFailed",
+      "EmptyGame",
+      "OtherPlatform"
+    ],
+    "outerClass": "dark",
+    "pictures": ["design/game-studio/canvas-source/pics"],
+    "unsure": [
+      {
+        "boards": [
+          "Game",
+          "GamePaused",
+          "GamePointed",
+          "GamePack",
+          "GameSaid",
+          "GameWatch",
+          "GameKeep",
+          "GameKept",
+          "GameHands",
+          "GameNotes",
+          "GameFeel",
+          "GameCompare",
+          "GameXray",
+          "GameCatchUp",
+          "GameGoal",
+          "GameLike",
+          "GameTry",
+          "GameRuns",
+          "GameTimeline",
+          "GamePlaytests",
+          "GamePeople",
+          "GameDecision",
+          "GameExperiments",
+          "Main",
+          "Request",
+          "ArtTask",
+          "Team",
+          "Landing",
+          "PlanReadiness",
+          "PlanPlace",
+          "PlanSlice",
+          "PlanBrief",
+          "PlanRelease",
+          "DesignBible",
+          "DesignLooks",
+          "DesignBoard",
+          "DesignPaint",
+          "DesignStory",
+          "DesignStoryboard",
+          "DesignHud",
+          "World",
+          "WorldAgent",
+          "WorldEditor",
+          "WorldGreybox",
+          "WorldLight",
+          "WorldRoutes",
+          "Assets",
+          "AssetBoat",
+          "AssetBlender",
+          "AssetLamp",
+          "AssetKeeper",
+          "Asset2D",
+          "AssetLibrary",
+          "AssetGenerate",
+          "Sound",
+          "SoundBell",
+          "SoundPoint",
+          "SoundMix",
+          "SoundMusic",
+          "SoundClip",
+          "SoundNotes",
+          "NewGame",
+          "SetTools",
+          "SetEngine",
+          "SetLibraries",
+          "GameSmall",
+          "AgentAsks",
+          "ToolMissing",
+          "ToolCrashed",
+          "TooBig",
+          "ImportFailed",
+          "EmptyGame",
+          "OtherPlatform"
+        ],
+        "note": "The owner never said the set is done. It could also wait outside the shelf until they have looked at it."
+      }
+    ]
+  },
+  {
+    "topic": "game-studio",
+    "folder": "design/game-studio/project",
+    "group": "Game Studio",
+    "wanted": "dropped",
+    "why": "Dark twins of GamePointed, Main and AssetBoat. Every kept board is taken in dark, so they would appear twice.",
+    "boards": ["AssetBoatDark", "GameDark", "MainDark"],
+    "unsure": [
+      {
+        "boards": ["AssetBoatDark", "GameDark", "MainDark"],
+        "note": "If a light board does not turn dark, take these three instead of AssetBoat, GamePointed and Main."
+      }
+    ]
+  },
+  {
+    "topic": "symbol-hover-card-scenarios",
+    "folder": "design/symbol-hover-card-scenarios/project",
+    "group": "Hover card",
+    "wanted": "next",
+    "why": "The two cases that are not built: a line an agent changed, and why there is no information.",
+    "boards": ["MasterAgent", "MasterErrors"],
+    "unsure": [
+      {
+        "boards": ["MasterAgent", "MasterErrors"],
+        "note": "In because no such card was found in the code. The product may say the same in another place, such as the status bar."
+      }
+    ]
+  },
+  {
+    "topic": "agent-workbench",
+    "folder": "design/agent-workbench/other-screens",
+    "group": "Agent workbench",
+    "wanted": "next",
+    "why": "Links to a step, an artifact and a new task, and a question before a link from outside starts anything.",
+    "boards": ["DeepLinks"],
+    "unsure": [
+      {
+        "boards": ["DeepLinks"],
+        "note": "Drawn but never put on the canvas, so the owner may never have seen it. Nothing later covers it. It has no dark drawing."
+      }
+    ]
+  },
+  {
+    "topic": "symbol-hover-card",
+    "folder": "design/symbol-hover-card/project",
+    "group": "Editor",
+    "wanted": "dropped",
+    "why": "Options B to F were not chosen. A was drawn again in Hover card in every case."
+  },
+  {
+    "topic": "symbol-hover-card-scenarios",
+    "folder": "design/symbol-hover-card-scenarios/project",
+    "group": "Editor",
+    "wanted": "built",
+    "why": "The hover card is in the product."
+  },
+  {
+    "topic": "agent-workbench",
+    "folder": "design/agent-workbench/project",
+    "group": "Agents",
+    "wanted": "dropped",
+    "why": "Replaced by later rounds.",
+    "boards": ["Spec", "Main", "NewTask", "Switch"]
+  },
+  {
+    "topic": "agent-workbench",
+    "folder": "design/agent-workbench/other-screens",
+    "group": "Agents",
+    "wanted": "dropped",
+    "why": "Never on the canvas, and replaced by later rounds.",
+    "boards": ["MissionControl", "Trace"],
+    "unsure": [
+      {
+        "boards": ["MissionControl", "Trace"],
+        "note": "Neither was built as drawn. If a time line of one run is still wanted, Trace is its only drawing for a plain session."
+      }
+    ]
+  },
+  {
+    "topic": "agent-workbench",
+    "folder": "design/agent-workbench/project",
+    "group": "Agents",
+    "wanted": "built",
+    "why": "In the product."
+  },
+  {
+    "topic": "claude-live-session",
+    "folder": "design/claude-live-session/project",
+    "group": "Agents",
+    "wanted": "built",
+    "why": "In the product.",
+    "note": "Rests on labels, folders and specs. Single states were not checked."
+  },
+  {
+    "topic": "browser-and-reading",
+    "folder": "design/browser-and-reading/project",
+    "group": "Browser",
+    "wanted": "built",
+    "why": "In the product."
+  },
+  {
+    "topic": "ticket-to-pull-request",
+    "group": "Agents",
+    "wanted": "built",
+    "why": "In the product. The boards are only on a canvas.",
+    "note": "Called built from the names, the code and the guide; the boards were not opened. The least certain are Stage2-Plan, Net2-Remote and Term1-Color."
+  },
+  {
+    "topic": "chat-request-dock",
+    "folder": "design/chat-request-dock/project",
+    "group": "Agents",
+    "wanted": "built",
+    "why": "In the product.",
+    "note": "Rests on labels, folders and specs. Single states were not checked."
+  },
+  {
+    "topic": "api-testing",
+    "folder": "design/api-testing/project",
+    "group": "Requests",
+    "wanted": "built",
+    "why": "In the product.",
+    "note": "Rests on labels, folders and specs. Single states were not checked."
+  },
+  {
+    "topic": "run-toolbar",
+    "folder": "design/run-toolbar/project",
+    "group": "Window",
+    "wanted": "built",
+    "why": "In the product.",
+    "note": "Rests on labels, folders and specs. Single states were not checked."
+  },
+  {
+    "topic": "recent-sessions",
+    "folder": "design/recent-sessions/project",
+    "group": "Agents",
+    "wanted": "built",
+    "why": "In the product.",
+    "note": "Rests on labels, folders and specs. Single states were not checked. NotifyRules is a table of rules, and its timings were not compared."
+  },
+  {
+    "topic": "browser-tabs",
+    "folder": "design/browser-tabs/project",
+    "group": "Browser",
+    "wanted": "built",
+    "why": "In the product.",
+    "note": "Rests on labels, folders and specs. Single states were not checked."
+  },
+  {
+    "topic": "session-switcher",
+    "folder": "design/session-switcher/project",
+    "group": "Agents",
+    "wanted": "dropped",
+    "why": "Earlier sketches, and a picture of how it was before.",
+    "boards": ["Entry", "Main", "Naming", "Resume", "Smooth", "Today"]
+  },
+  {
+    "topic": "session-switcher",
+    "folder": "design/session-switcher/project",
+    "group": "Agents",
+    "wanted": "built",
+    "why": "In the product."
+  },
+  {
+    "topic": "follow-and-handover",
+    "folder": "design/follow-and-handover/project",
+    "group": "Agents",
+    "wanted": "dropped",
+    "why": "Three ways to show who leads. The first was chosen and built.",
+    "boards": ["Options"]
+  },
+  {
+    "topic": "follow-and-handover",
+    "folder": "design/follow-and-handover/project",
+    "group": "Agents",
+    "wanted": "built",
+    "why": "In the product."
+  },
+  {
+    "topic": "renew-driven-by-claude",
+    "folder": "design/renew-driven-by-claude/project",
+    "group": "Game Studio",
+    "wanted": "dropped",
+    "why": "The base is built. Values turned by hand come back in GameFeel.",
+    "note": "Its hand-tuned values are not built, and GameFeel is taken as the later word."
+  },
+  {
+    "topic": "top-and-bottom-bars",
+    "folder": "design/top-and-bottom-bars/other-screens",
+    "group": "Window",
+    "wanted": "dropped",
+    "why": "Working notes, and backgrounds that were not chosen.",
+    "boards": ["Backgrounds", "AccountBottom", "AccountTop", "NowAndAfter"]
+  },
+  {
+    "topic": "top-and-bottom-bars",
+    "folder": "design/top-and-bottom-bars/project",
+    "group": "Window",
+    "wanted": "built",
+    "why": "In the product."
+  },
+  {
+    "topic": "top-and-bottom-bars",
+    "folder": "design/top-and-bottom-bars/other-screens",
+    "group": "Window",
+    "wanted": "built",
+    "why": "In the product."
+  },
+  {
+    "topic": "game-factory-first-idea",
+    "folder": "design/game-factory-first-idea/project",
+    "group": "Game Studio",
+    "wanted": "dropped",
+    "why": "The first idea. Drawn again from the start in Game studio."
+  },
+  {
+    "topic": "software-factory",
+    "folder": "design/software-factory/first-round",
+    "group": "Software Factory",
+    "wanted": "dropped",
+    "why": "The first round. Replaced by the later pages, and for games by Game studio."
+  },
+  {
+    "topic": "software-factory",
+    "folder": "design/software-factory/canvas-source/v2/out/project",
+    "group": "Software Factory",
+    "wanted": "dropped",
+    "why": "Drawn again on Work board or in Welcome and create, or dropped.",
+    "boards": [
+      "Activation",
+      "Board",
+      "BoardDark",
+      "BoardEmpty",
+      "BoardLong",
+      "BoardSmall",
+      "Briefing",
+      "Delegation",
+      "DesignChoose",
+      "Enable",
+      "FirstBoard",
+      "GrantLedger",
+      "HostChoice",
+      "LeadOffline",
+      "NewFactory",
+      "OneAll",
+      "OneDark",
+      "OneDone",
+      "OneHome",
+      "OneLive",
+      "OneMap",
+      "OneNeeds",
+      "OneOther",
+      "OnePlanned",
+      "OneResult",
+      "Rebuild",
+      "Resources",
+      "SessionCard",
+      "StartHere",
+      "TaskBuilding",
+      "TaskDark",
+      "TaskDone",
+      "TaskHandoff",
+      "TaskHistory",
+      "TaskPassed",
+      "TaskPlanned",
+      "TaskReturn",
+      "TaskScope",
+      "TaskSmall",
+      "TaskTesting",
+      "TeamView",
+      "Welcome"
+    ],
+    "note": "A screen drawn again on Work board was put behind, the rest under built. Either way nothing is carried over."
+  },
+  {
+    "topic": "software-factory",
+    "folder": "design/software-factory/canvas-source/v2/out/project",
+    "group": "Software Factory",
+    "wanted": "built",
+    "why": "In the product.",
+    "note": "A screen drawn again on Work board was put behind, the rest under built. Either way nothing is carried over."
+  },
+  {
+    "topic": "work-board",
+    "folder": "design/work-board/project",
+    "group": "Software Factory",
+    "wanted": "built",
+    "why": "In the product. The boards are made by canvas-source/build.mjs.",
+    "note": "The proof is the folder, the sample scenes and the labels. The scenes were not compared with the boards one by one, so small parts may be missing."
+  },
+  {
+    "topic": "welcome-and-create",
+    "group": "Window",
+    "wanted": "built",
+    "why": "In the product. The boards are only on a canvas.",
+    "note": "Called built from the names, the code and the guide; the boards were not opened."
+  }
+]

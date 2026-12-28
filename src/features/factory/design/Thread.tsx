@@ -10,8 +10,8 @@ import { useMembers } from "../shared/people";
 import { Tag, TaskRef } from "../shared/ui";
 import { setDraft, useFactory } from "../store";
 import { Composer } from "./Composer";
-import { versionBefore, WHOLE_BOOK } from "./model";
-import { openComment, replyDraft, resolveComment, sendReply, useDesign } from "./state";
+import { spotOf, stateOf, versionBefore, WHOLE_BOOK } from "./model";
+import { openComment, replyDraft, resolveComment, sendReply, useDesign, type Compare } from "./state";
 import styles from "./Comments.module.css";
 
 /** A message's words with its mentions and task numbers marked. */
@@ -71,9 +71,9 @@ export function ThreadMessages({ comment }: { comment: DesignComment }) {
   const latest = comment.messages.at(-1)?.atMs ?? 0;
   const members = useMembers();
   return comment.messages.map((m) => (
-    <div key={m.id} className={styles.message}>
+    <div key={`${m.atMs}:${m.by}:${m.text}`} className={styles.message}>
       <div>
-        <b>{tx(calledIn(m.author, members))}</b>{" "}
+        <b>{tx(calledIn(m.by, members))}</b>{" "}
         <time dateTime={new Date(m.atMs).toISOString()}>
           {isToday(m.atMs, latest) ? clock(m.atMs) : `${day(m.atMs)}, ${clock(m.atMs)}`}
         </time>
@@ -85,10 +85,7 @@ export function ThreadMessages({ comment }: { comment: DesignComment }) {
   ));
 }
 
-/** What a change is held against: the entry as it was in an earlier version. */
-type Before = NonNullable<ReturnType<typeof useDesign.getState>["compare"]>;
-
-const showBefore = (compare: Before) => useDesign.setState({ compare });
+const showBefore = (compare: Compare) => useDesign.setState({ compare });
 
 /**
  * What the person can do with the comment. `onBefore` shows the version before it elsewhere than here;
@@ -100,7 +97,7 @@ export function ThreadActions({
   onResolved,
 }: {
   comment: DesignComment;
-  onBefore?: (before: Before) => void;
+  onBefore?: (before: Compare) => void;
   onResolved: () => void;
 }) {
   const tx = useTx();
@@ -113,13 +110,23 @@ export function ThreadActions({
     if (closed) reply.current?.focus({ preventScroll: true });
   }, [closed]);
   const draft = useFactory((s) => s.drafts[replyDraft(comment.id)] ?? "");
+  const frame = useDesign(({ book }) => book?.frames.find((f) => f.id === comment.frame));
   const entry = useDesign(({ book }) => {
-    const frame = book?.frames.find((f) => f.id === comment.frame);
     return book?.entries.find((e) => e.id === (frame?.entry ?? comment.frame) || (frame && e.frame === frame.id));
   });
   if (comment.state === "resolved") return null;
-  const before = entry && comment.state === "changed" ? versionBefore(entry, comment.messages[0]?.atMs) : undefined;
-  const theirs = comment.messages[0]?.author !== "You";
+  const atMs = comment.messages[0]?.atMs ?? null;
+  const version = entry && comment.state === "changed" ? versionBefore(entry, atMs ?? undefined) : undefined;
+  // A drawing has its own past; an entry without one on a page has its versions.
+  const before: Compare | null =
+    comment.state !== "changed"
+      ? null
+      : frame
+        ? { of: "state", id: spotOf(frame, stateOf(frame, comment.frameState)), digest: null, atMs }
+        : version
+          ? { of: "entry", id: entry!.id, digest: version.digest, atMs }
+          : null;
+  const theirs = comment.messages[0]?.by !== "You";
   const colour = entry?.kind === "colour" && theirs;
   const run = async (step: () => Promise<unknown>) => {
     setBusy(true);
@@ -171,7 +178,7 @@ export function ThreadActions({
         </Button>
       )}
       {before && (
-        <Button size="small" variant="ghost" onClick={() => onBefore({ entry: entry!.id, version: before.number })}>
+        <Button size="small" variant="ghost" onClick={() => onBefore(before)}>
           Show Before
         </Button>
       )}

@@ -6,8 +6,11 @@ import type {
   DesignComment,
   DesignEntry,
   DesignFrame,
+  DesignFrameState,
+  DesignGroup,
   DesignKind,
   DesignPage,
+  DesignShelf,
   DesignVersion,
 } from "@/platform/ipc";
 import { boundsOf, type Point, type Rect } from "./viewport";
@@ -56,17 +59,21 @@ export function partsOf(book: DesignBook, entry: DesignEntry): { kind: DesignKin
     .filter((g) => g.entries.length > 0);
 }
 
-const newestFirst = (a: DesignVersion, b: DesignVersion) => b.number - a.number;
+const newestFirst = (a: DesignVersion, b: DesignVersion) => b.atMs - a.atMs;
 
-/** Versions before the one in use, newest first. */
-export const earlierVersions = (entry: DesignEntry): DesignVersion[] =>
-  entry.versions.filter((v) => v.number < entry.version).sort(newestFirst);
+/** What this computer kept of an entry, newest first: the first one is how it is now. */
+export const versionsOf = (entry: DesignEntry): DesignVersion[] => [...entry.versions].sort(newestFirst);
+
+/** The versions before the one in use, newest first. */
+export const earlierVersions = (entry: DesignEntry): DesignVersion[] => versionsOf(entry).slice(1);
 
 /** What the entry looked like before `atMs` (a comment, say), else before its last change. */
-export const versionBefore = (entry: DesignEntry, atMs?: number): DesignVersion | undefined => {
-  const earlier = earlierVersions(entry);
-  return (atMs === undefined ? undefined : earlier.find((v) => v.atMs <= atMs)) ?? earlier[0];
-};
+export const versionBefore = (entry: DesignEntry, atMs?: number): DesignVersion | undefined =>
+  versionAt(earlierVersions(entry), atMs);
+
+/** Of versions with the newest first, the one that was there at `atMs`; without a time the newest. */
+export const versionAt = (versions: readonly DesignVersion[], atMs?: number | null): DesignVersion | undefined =>
+  (atMs == null ? undefined : versions.find((v) => v.atMs <= atMs)) ?? versions[0];
 
 /** "A or B", "A, B or C": the letters joined by the locale's own word. */
 export const lettersOf = (choice: DesignChoice, join: (first: string, last: string) => string) => {
@@ -75,15 +82,67 @@ export const lettersOf = (choice: DesignChoice, join: (first: string, last: stri
   return last === undefined ? "" : letters.length ? join(letters.join(", "), last) : last;
 };
 
-export const isToChoose = (page: DesignPage) => page.choice?.state === "open";
+// ---------------------------------------------------------------------------
+// Shelves, groups and states
 
-export function groupPages(book: DesignBook) {
-  return {
-    toChoose: book.pages.filter(isToChoose),
-    pages: book.pages.filter((p) => !isToChoose(p)),
-    chosen: book.pages.filter((p) => p.choice?.state === "chosen"),
-  };
+export const pagesOn = (book: DesignBook, shelf: DesignShelf) => book.pages.filter((p) => p.shelf === shelf);
+
+export interface PageGroup {
+  /** `null` for the pages without a group. */
+  group: DesignGroup | null;
+  pages: DesignPage[];
 }
+
+/** A shelf's pages by group, in the book's order; those without a group come last. A group of Built without pages is left out. */
+export function groupsOn(book: DesignBook, shelf: DesignShelf): PageGroup[] {
+  const pages = pagesOn(book, shelf);
+  const known = new Set(book.groups.map((g) => g.id));
+  const groups: PageGroup[] = book.groups
+    .map((group) => ({ group, pages: pages.filter((p) => p.group === group.id) }))
+    .filter((g) => g.pages.length > 0 || shelf === "next");
+  const rest = pages.filter((p) => p.group === null || !known.has(p.group));
+  return rest.length ? [...groups, { group: null, pages: rest }] : groups;
+}
+
+/** Whether a page can be changed here at all: only the capture changes Built, and a file nobody can read is left alone. */
+export const isEditable = (page: Pick<DesignPage, "shelf" | "problem"> | undefined) =>
+  page?.shelf === "next" && page.problem === null;
+
+/** The state shown: the one picked, else the first. A frame whose file can't be read has none. */
+export const stateOf = (frame: DesignFrame, picked?: string | null): DesignFrameState | undefined =>
+  frame.states.find((s) => s.id === picked) ?? frame.states[0];
+
+/** The name of a state in the whole book: `page/frame/state`. */
+export const spotOf = (frame: Pick<DesignFrame, "id">, state: Pick<DesignFrameState, "id"> | undefined) =>
+  state ? `${frame.id}/${state.id}` : frame.id;
+
+/** The frame and the state a spot names; `page/frame` means its first state. */
+export function atSpot(book: DesignBook, spot: string) {
+  const [page, name, id] = spot.split("/");
+  const frame = book.frames.find((f) => f.id === `${page}/${name}`);
+  return frame && { frame, state: stateOf(frame, id) };
+}
+
+/** A state's own size, else its frame's. */
+export const sizeOf = (frame: DesignFrame, state: DesignFrameState | undefined) => ({
+  width: state?.width ?? frame.width,
+  height: state?.height ?? frame.height,
+});
+
+/** The Built frame a proposal will be: as said, else the one it was copied from, else one of its own name. */
+export const screenOf = (frame: DesignFrame): string =>
+  frame.becomes ?? frame.states[0]?.from?.split("/").slice(0, 2).join("/") ?? frame.id;
+
+/** Pages and frames whose titles have every word of `query`, over both shelves. */
+export function findPages(book: DesignBook, query: string): { page: DesignPage; frames: DesignFrame[] }[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const has = (title: string) => words.every((w) => title.toLowerCase().includes(w));
+  return book.pages
+    .map((page) => ({ page, frames: book.frames.filter((f) => f.page === page.id && has(f.title)) }))
+    .filter(({ page, frames }) => frames.length > 0 || has(page.title));
+}
+
+export const isToChoose = (page: DesignPage) => page.choice?.state === "open";
 
 /** A page's frames on its canvas: once an option is chosen, the others stay in the history. */
 export const framesOn = (book: DesignBook, page: DesignPage | undefined): DesignFrame[] =>
@@ -245,10 +304,17 @@ const OPTION_TOP = 98;
 const OPTION_GAP = 56;
 
 /** Each option's frames as they lie to each other, the options beside each other or in one place. */
-export function layOutOptions(book: DesignBook, page: DesignPage, onePlace = false): OptionGroup[] {
+export function layOutOptions(
+  book: DesignBook,
+  page: DesignPage,
+  onePlace = false,
+  shown: Readonly<Record<string, string>> = {},
+): OptionGroup[] {
   let x = LEFT;
   return (page.choice?.options ?? []).map(({ letter }) => {
-    const frames = book.frames.filter((f) => f.page === page.id && f.option === letter);
+    const frames = book.frames
+      .filter((f) => f.page === page.id && f.option === letter)
+      .map((f) => ({ ...f, ...sizeOf(f, stateOf(f, shown[f.id])) }));
     const area = boundsOf(frames) ?? { x: 0, y: 0, width: 320, height: 200 };
     const group: OptionGroup = {
       letter,
@@ -261,4 +327,15 @@ export function layOutOptions(book: DesignBook, page: DesignPage, onePlace = fal
     if (!onePlace) x += area.width + OPTION_GAP;
     return group;
   });
+}
+
+/** A built screen, or a state of it, as a person knows it: by its titles. A name that is not known stays. */
+export function nameOfScreen(book: DesignBook, spot: string): string {
+  const [page, name, state] = spot.split("/");
+  const id = `${page}/${name}`;
+  const of = book.screens?.find((s) => s.id === id) ?? book.frames.find((f) => f.id === id);
+  if (!of) return spot;
+  const states: readonly { id: string; title: string }[] = of.states;
+  const shown = states.length > 1 ? states.find((s) => s.id === state)?.title : undefined;
+  return shown ? `${of.title}, ${shown}` : of.title;
 }

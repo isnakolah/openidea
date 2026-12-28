@@ -2,7 +2,7 @@
 import clsx from "clsx";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { tx, useTx } from "@/platform/i18n";
-import type { Setup } from "@/platform/ipc";
+import type { DesignBuiltBy, Setup } from "@/platform/ipc";
 import { Icon, Menu, tooltipAttrs, type MenuItem } from "@/ui";
 import { breathing, mo } from "@/ui/motion";
 import { change } from "../Review";
@@ -18,6 +18,7 @@ import {
   withFinish,
   type Fact,
   type Finish,
+  type MenuFact,
 } from "./factList";
 import styles from "./page.module.css";
 
@@ -65,6 +66,36 @@ const limitItems = (setup: Setup): MenuItem[] => [
   { label: "Set Each Limit…", run: () => change("limits", setup) },
 ];
 
+/** The three ways Built is filled; a command is one only when the project has it. */
+function designItems({ design }: Setup, command: string | null): MenuItem[] {
+  const item = (by: DesignBuiltBy, label: string, more: { disabled?: boolean; why?: string } = {}): MenuItem => ({
+    label,
+    verbatim: true,
+    checked: design?.by === by,
+    run: () => {
+      if (design?.by !== by) void editSetup({ type: "setDesign", by, capture: by === "command" ? command : null });
+    },
+    ...more,
+  });
+  return [
+    item("browser", tx("The Browser Draws the Screens")),
+    item("pictures", tx("The Tester’s Pictures")),
+    item(
+      "command",
+      command ?? tx("A Command of the Project"),
+      command === null
+        ? { disabled: true, why: tx("The project has no design:capture script. It can be named later in Design.") }
+        : {},
+    ),
+  ];
+}
+
+const MENU_TITLES: Readonly<Record<MenuFact, string>> = {
+  finish: "What happens to finished work",
+  limits: "How much runs at once",
+  design: "How Built Is Filled",
+};
+
 function Value({ fact, still }: { fact: Fact; still: boolean }) {
   return (
     <>
@@ -89,7 +120,11 @@ export function Facts({ setup, readOnly = false }: { setup: Setup; readOnly?: bo
   const look = useSetup((s) => s.look);
   const open = useSetup((s) => s.open);
   const root = useRef<HTMLDivElement>(null);
-  const [menu, setMenu] = useState<{ fact: "finish" | "limits"; anchor: HTMLElement } | null>(null);
+  const [menu, setMenu] = useState<{ fact: MenuFact; anchor: HTMLElement } | null>(null);
+  // The host forgets the command of a way that is not chosen; here it can be chosen again.
+  const chosen = setup.design?.capture ?? null;
+  const [command, setCommand] = useState(chosen);
+  if (chosen !== null && chosen !== command) setCommand(chosen);
   const still = readOnly || !setup.reading;
   const shown = open && "fact" in open ? open.fact : null;
 
@@ -177,8 +212,14 @@ export function Facts({ setup, readOnly = false }: { setup: Setup; readOnly?: bo
           open
           onClose={() => setMenu(null)}
           anchor={menu.anchor}
-          title={menu.fact === "finish" ? "What happens to finished work" : "How much runs at once"}
-          items={menu.fact === "finish" ? finishItems(setup, !!look?.canOpenPullRequests) : limitItems(setup)}
+          title={MENU_TITLES[menu.fact]}
+          items={
+            menu.fact === "finish"
+              ? finishItems(setup, !!look?.canOpenPullRequests)
+              : menu.fact === "limits"
+                ? limitItems(setup)
+                : designItems(setup, command)
+          }
         />
       )}
     </div>

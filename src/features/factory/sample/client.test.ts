@@ -26,14 +26,17 @@ it("applies a change of the design to the scene's book", async () => {
   setScene(scene);
   const frame = scene.design!.frames[0]!;
   const before = scene.factory!.revision;
-  const receipt = await sampleClient.act({ type: "designFrameMove", frame: frame.id, x: 7, y: 9 });
+  const receipt = await sampleClient.act({
+    type: "designFramesMove",
+    moves: [{ frame: frame.id, x: 7, y: 9 }],
+  });
   expect(receipt.revision).toBe(before + 1);
   expect(currentScene()!.design!.frames.find((f) => f.id === frame.id)).toMatchObject({ x: 7, y: 9 });
 });
 
 it("refuses a change of the design where there is none", async () => {
   setScene({ factory: tableForTwo() });
-  await expect(sampleClient.act({ type: "designFrameRemove", frame: "x" })).rejects.toThrow();
+  await expect(sampleClient.act({ type: "designFrameRemove", frame: "x", state: null })).rejects.toThrow();
 });
 
 it("opens the tasks beside the one a scene is about, with the card and the question of the board", async () => {
@@ -466,7 +469,12 @@ it("answers every call, or says what the scene does not have", async () => {
     kinds: () => c.kinds(),
     hosts: () => c.hosts(),
     projects: () => c.projects(),
-    design: () => c.design(),
+    design: () => c.design(null),
+    drawing: () => c.drawing({ type: "state", spot: "none/none/none" }),
+    drawingVersions: () => c.drawingVersions("none/none/none"),
+    designDifference: () => c.designDifference("none/none/none"),
+    capture: () => c.capture({ screens: ["none/none"], find: false }),
+    draw: () => c.draw({ type: "restore", spot: "none/none/none", digest: "none" }),
     skills: () => c.skills(),
     search: () => c.search({ text: "", task: null, person: null, sinceMs: null, untilMs: null, version: null }),
     models: () => c.models(false),
@@ -520,7 +528,17 @@ it("answers every call, or says what the scene does not have", async () => {
     await call().catch((e: unknown) => void (refused[name] = String(e)));
   for (const [name, why] of Object.entries(refused)) expect(why, name).toMatch(/The sample has no |can't move there/);
   // What this scene has no data for; a setup without facts has nothing to try.
-  const without = ["taskTrace", "standup", "design", "retroMake", "flowRun", "readFile", "restorePreview"];
+  const without = [
+    "taskTrace",
+    "standup",
+    "design",
+    "capture",
+    "draw",
+    "retroMake",
+    "flowRun",
+    "readFile",
+    "restorePreview",
+  ];
   const mayRefuse = [...without, "cleanupPreview", "ticketMove", "setupTry", "connectionEvidence"];
   expect(Object.keys(refused).filter((name) => !mayRefuse.includes(name))).toEqual([]);
   expect(currentScene()).toMatchObject({ factory: null, setup: null });

@@ -1087,6 +1087,15 @@ impl Host {
                     );
                     if let Some(host) = host.upgrade() {
                         crate::ops::build::files_changed(&host, &root, &changed, &batch.removed);
+                        let design = root.join(crate::factory::design::FOLDER);
+                        let mut paths = changed.iter().chain(&batch.removed).chain(&batch.ignored);
+                        // After a `.git` event too: what waited for a merge or rebase is written then.
+                        if paths.any(|p| p.starts_with(&design) || design.starts_with(p))
+                            || !batch.vcs.is_empty()
+                            || batch.rescan.is_some()
+                        {
+                            host.factory.design_on_disk(&root);
+                        }
                     }
                     // The project's settings file, edited outside the Settings UI (it may be ignored).
                     if let Some(file) = &settings_file

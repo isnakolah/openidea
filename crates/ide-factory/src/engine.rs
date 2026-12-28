@@ -509,11 +509,19 @@ pub fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
         A::SetSkill { .. } | A::UpdateSkill { .. } | A::RollBackSkill { .. } | A::ChooseSkill { .. } => {
             skills::apply(c, action)
         }
-        A::DesignFrameSave { .. }
-        | A::DesignFrameMove { .. }
+        A::DesignPageAdd { .. }
+        | A::DesignPageChange { .. }
+        | A::DesignPageRemove { .. }
+        | A::DesignPagesOrder { .. }
+        | A::DesignGroups { .. }
+        | A::DesignFramesMove { .. }
+        | A::DesignFrameChange { .. }
         | A::DesignFrameRemove { .. }
+        | A::DesignPutBack { .. }
+        | A::DesignDraw { .. }
+        | A::DesignMakeTask { .. }
+        | A::DesignEntryFrom { .. }
         | A::DesignHold { .. }
-        | A::DesignPageAdd { .. }
         | A::DesignComment { .. }
         | A::DesignReply { .. }
         | A::DesignResolve { .. }
@@ -522,8 +530,38 @@ pub fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
         | A::DesignOffer { .. }
         | A::DesignCompare { .. }
         | A::DesignAccept { .. }
+        | A::DesignBuiltBySet { .. }
+        | A::DesignSampleAdd { .. }
         | A::DesignEntrySave { .. }
         | A::DesignAdd { .. } => design::apply(c, action),
+    }
+}
+
+/// Adds the task that builds a design and answers its number. What it says comes from the design, so
+/// it may ask for more checks than the Lead would name.
+pub(crate) fn add_from_design(c: &mut Change<'_>, task: NewTask) -> IdeResult<u32> {
+    work::add_from_design(c, task)?;
+    c.task.ok_or_else(|| IdeError::internal("the new task has no number"))
+}
+
+/// Tells whoever builds `id` something in the task's conversation. While somebody else has the task,
+/// it is there for when they go on with it. The same words are not said twice before they were read.
+pub(crate) fn tell_builder(c: &mut Change<'_>, id: u32, text: &str) {
+    let waits = |d: &Delivery| matches!(d.state, DeliveryState::Queued | DeliveryState::ForInformation);
+    let unread = |m: &Message| m.deliveries.iter().all(waits);
+    let last = c.state.messages.iter().rev().find(|m| m.task == Some(id));
+    if last.is_some_and(|m| m.kind == MessageKind::Change && m.text == text && unread(m)) {
+        return;
+    }
+    let by = c.author();
+    let message = talk::say(c, Some(id), MessageKind::Change, &by, text);
+    let Some(task) = c.state.tasks.get(&id) else { return };
+    let builds =
+        |name: &&str| c.state.member(name).is_some_and(|m| m.state != MemberState::Gone && m.role != Role::Tester);
+    if let Some(holder) = task.holder().filter(builds).map(str::to_owned) {
+        talk::send(c, &message, &holder, Some(&holder), DeliveryState::Queued, None);
+    } else if let Some(builder) = task.candidate().map(|k| k.by.as_str()).filter(builds).map(str::to_owned) {
+        talk::deliver(c, &message, &builder, Some(&builder), DeliveryState::ForInformation, None);
     }
 }
 

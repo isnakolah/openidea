@@ -669,13 +669,23 @@ fn check_places(c: &Change<'_>, places: &[String]) -> IdeResult<()> {
 }
 
 pub(super) fn add(c: &mut Change<'_>, new: NewTask) -> IdeResult<()> {
+    put_on_board(c, new, false)
+}
+
+/// [`add`] for a task whose words come from a design and not from whoever asks for it.
+pub(super) fn add_from_design(c: &mut Change<'_>, new: NewTask) -> IdeResult<()> {
+    put_on_board(c, new, true)
+}
+
+fn put_on_board(c: &mut Change<'_>, new: NewTask, from_design: bool) -> IdeResult<()> {
     let title = new.title.trim().to_owned();
     if title.is_empty() {
         return Err(IdeError::invalid("A task needs a title"));
     }
     goal::may_add(c, !new.fixes.is_empty())?;
-    let same =
-        c.state.tasks.values().find(|t| t.card.state != TaskState::Done && t.card.title.eq_ignore_ascii_case(&title));
+    // One that was set aside does not keep its design from being built.
+    let counts = |t: &TaskRecord| t.card.state != TaskState::Done && !(from_design && t.is_aside());
+    let same = c.state.tasks.values().find(|t| counts(t) && t.card.title.eq_ignore_ascii_case(&title));
     if let Some(same) = same {
         return Err(IdeError::new(
             ErrorKind::AlreadyExists,
@@ -699,7 +709,9 @@ pub(super) fn add(c: &mut Change<'_>, new: NewTask) -> IdeResult<()> {
     };
     let may_touch = lines(new.may_touch);
     check_places(c, &may_touch)?;
-    few_checks(c, &new.checks, new.findings)?;
+    if !from_design {
+        few_checks(c, &new.checks, new.findings)?;
+    }
 
     let now = c.now_ms;
     let id = c.state.next_task.max(c.state.tasks.keys().max().map_or(1, |m| m + 1));
@@ -742,6 +754,7 @@ pub(super) fn add(c: &mut Change<'_>, new: NewTask) -> IdeResult<()> {
     if c.is_lead() {
         let why = match from_task {
             Some(t) => format!("It came up in #{t}."),
+            None if from_design => "Its design is ready.".into(),
             None => "Part of the plan.".into(),
         };
         let limit = c.state.limits.spend_usd;

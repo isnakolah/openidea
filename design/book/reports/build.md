@@ -1,0 +1,175 @@
+# Log: the one who builds and tests
+
+`cargo nextest` is not installed on this machine, so `cargo test` is used everywhere (CLAUDE.md allows it). Node 22.23.5,
+pnpm 11.28.12, Rust 1.100.0.
+
+## A
+
+- `pnpm install`: done, `pnpm-lock.yaml` unchanged.
+- `pnpm gen:capture`: wrote `capture.js` (60 KB) and `capture-start.js` (2.7 KB).
+
+## B. Rust
+
+**`ide-design`**: check clean after 1 fix; `cargo test`: 154 passed.
+- `src/cli.rs`: a replace had made `fn to.say` of `fn say`.
+- `tests/cli.rs`, `it_draws` (test changed): it wanted a clean check with two proposals for one screen, which section 9
+  calls bad. It now wants that finding, and a clean check once the page is removed.
+
+**`ide-factory`**: compiled as written; 798 passed, 1 ignored (it was before). The upgrade tests are among them. Read before
+running: `design_rows.rs` and `Store::migrate` copy the whole record first, store every drawing before the step, and change
+the rows in one transaction.
+
+**`ide-host`**: first run of `factory::{design,landing,undo_start,git}`: 145 passed, 7 failed. Fixes:
+- `design/merge.rs`, `tools.rs` (test): one borrow error each.
+- **`design/sync.rs`, `take`: a hand edit of a page's `page.css` (or of a file in `from/`) was written back to the old text.**
+  What the record would write was worked out before the new digests were noted. Now it is worked out after. Behaviour.
+- `design/merge.rs`, `pages`: a file that is none of the book's (`notes.txt`) in a page's folder kept a removed page alive.
+  Now only `.json`, `.css` and `.html` count. Section 2: files the app does not know are left alone. Behaviour.
+- `git.rs`, `commit_all` (tests only): `add -u` with a path fails in a repository without a file.
+- `on_word.rs`, `setup()` (test data): says that the browser fills Built, as a review of a web product does.
+- `design/tests.rs` (two tests changed): a redraw answers an open comment ("changed"), as it did before this round, so the
+  comment's file changes too.
+- Second run, all of `ide-host`: 3,546 passed, 6 failed. Two are this machine's: `build_project_compiles_deep_go_modules…`
+  (its Go is for Intel, no Rosetta) and `a_loose_java_file_shares_no_workspace…` (no Java). The other four, now passing:
+  - **`design/capture.rs`, `is_running`: looked for runs by the project, not by the checkout they run in.** A capture in a
+    worktree never found its running product, and one of a worktree counted for the main checkout. Behaviour.
+  - `tools.rs` (tests): the Designer gets a place in the team, the session its seat (`runner.rs`: `sit` is `pub(super)`),
+    the branch its `open.json`.
+  - `tests/integration/factory.rs`: the record's format is 4; the capture test starts the runner and waits for the book.
+
+**`ide-browser`, `ide-tools`, `ide-cli`, `ide-mcp`, `ide-core`, the app crate**: all passed; `src/bindings.ts` and
+`src-tauri/tests/commands.snap` written by their tests.
+
+**Clippy** (`--workspace --all-targets -D warnings`): clean. Fixes without a change of behaviour: six findings of style in
+`ide-design`, `ide-factory` and a test of `ide-host`; `FactoryAction::DesignDraw` holds its page in a `Box` (it made every
+action 568 bytes; the wire is the same).
+- `ide-design/src/model.rs`, `ide-browser/src/capture.rs`: the generated TypeScript of a screen's steps was wrong
+  (`{ click: { do: "click", … } }`; the wire has `{ do: "click", … }`). Two types now only say the written form.
+
+## C. Frontend
+
+- `pnpm typecheck`: 26 errors. Fields with a serde default are optional in the generated types; the page now has a default
+  for each (`screens ?? []`, Built filled by the Tester's pictures), as it has elsewhere.
+- `pnpm lint`: 11 errors of this round (loops that must wait in turn, an unused import) and 103 that were there before: 98
+  in `design/work-board/canvas-source` (pieces of pages, no modules; now in `ignorePatterns`) and 5 in the factory (fixed).
+- `pnpm format`: 61 files. `crates/ide-design/tests/data` is in `ignorePatterns`: those files are compared byte by byte.
+- `pnpm knip`: 17 unused exports, all there before; taken out.
+- Tests of `capture`: 5 failed. `left-out.json` names `BuiltBy.tsx`; the parts have a Spinner; three tests of `inpage` get
+  what jsdom lacks (an event's `view`, a font rule's `src`).
+- `textCatalog`: “Usual” is in both catalogs.
+- `src/platform/locales/actionTitles.test.ts` runs out of memory with Node's usual 4 GB. So does the commit before this
+  round (checked on a copy); it passes with 5 GB.
+
+**Change of plan (from the coordinator, during C):** the converter's grouping is being rewritten by its coder. From here on
+nothing under `capture/convert/` is fixed or formatted, and `pnpm design:convert` is not run in E; both belong to the
+second leg. Done there before the message: the formatter's pass, and in `run.ts`, `convert.ts` and `page.ts` comments for
+lint on loops that wait in turn (`page.ts` also names the picture's promise first).
+
+Free disk: 84 GB at the start, 25 GB while the workspace's tests build.
+
+**Tests, first runs:** `src/features/browser`, `src/features/run`, `i18n`, `webkitCompatibility`: 3,482 passed. `capture` with
+`textCatalog`: 411 passed, 9 skipped. `src/features/factory`: 3,138 passed, 8 failed; after the fixes its `design` and
+`sample` folders pass (214); the whole folder was not run again.
+- `design/shelves.test.tsx` (7): the test drew no `ContextMenuHost`, so no menu could show.
+- `sample/client.test.ts` (1): `capture` is among the calls this scene has no data for.
+
+**Stopped: disk.** `cargo test --workspace --no-fail-fast` built everything (10 m 31 s), and free disk fell to 21 GB, then
+17 GB, under the limit of 25 GB. The run was stopped before a result of any test was seen: **the whole workspace's tests have
+not run**, nor all of `ide-host` since its last fixes. This checkout's `target/` is 66 GB, 64 GB of it in `target/debug/build`.
+
+Open: `pnpm typecheck` had 1 error left (`browser/capture/job.test.ts`), which newly generated `src/bindings.ts` should
+settle; not confirmed. Not done: the rest of C, D, E. Nothing is committed.
+
+## Second leg
+
+Every cargo call has `CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0`; the limit is 20 GB free.
+
+- `cargo clean` in this checkout: 65.5 GB gone, 80 GB free. Clippy on the workspace: clean, 342 s, 78 GB free.
+- `cargo test --workspace --no-fail-fast`, before the coders' last changes: 14,678 passed, 49 failed, 58 GB free. 48 of them name
+  what this machine lacks: Subversion (32), `dotnet-counters` (5), `dotnet-trace` (3), `dotnet-t4` (1), a Java runtime (2), a
+  Go that runs (5: `/usr/local/go/bin/go` is `x86_64`, the machine is `arm64` without Rosetta, "Bad CPU type").
+- Left out with `--skip`: `a_loose_java_file_shares_no_workspace_or_build_settings_with_other_folders`. Before the host starts its
+  server it needs a JDK (`java_runtime::prepare`); without one it **downloads Temurin from the network**, and the test ends after
+  30 s. My two earlier runs of `ide-host` did run it, so they asked for that download; nothing of this repository is in the request.
+- `ide-factory/src/design/task.rs` and its test: the History line is "{who} approved {title}: #{id}", as `hostSentences.ts` has it.
+- `ide-design`, `take` and `check` with a drop's choice: 27 and 21 passed.
+- **B, final.** `cargo test --workspace --no-fail-fast`: 14,683 passed, 50 failed, 340 ignored, 1 skipped (above); 1,255 s, 55 GB free.
+  Of the 50: 48 are this machine's (above). `ide-agent`'s `a_copy_waits_until_the_texts_can_be_shown` fails on the commit before
+  this round too (run on a copy). `ide-host`'s `remote_focus_preserves_the_editor_for_following_plugin_events` failed once in this
+  run, passed in the run before and in 5 of 5 repeats: it depends on timing. Clippy clean, format clean, bindings and
+  command snapshot written.
+
+**C again**, with the coders' last work:
+- `capture/browser.ts`: a parameter called `document` hid the page's own. Renamed.
+- `design/work.test.tsx`: with the box open there are two buttons called Approve, as meant; the test asks for the open one.
+- By path: `capture`, texts, i18n, WebKit and icons 631 passed, 9 skipped; factory, browser and run 6,605 passed.
+- `pnpm test` (6 GB): 46,416 passed, 6 failed, 24 skipped. 5 fail with the same lists on the commit before this round (run on a
+  copy): `cssModules`, `desktopCursor`, `spacingScale`, two of `PlaceItem.test.tsx`. Left as they are. The sixth was ours: the
+  sample of a design read `--teal-500`, which nothing declares; now `--accent`. `pnpm build`: passed.
+- `actionTitles.test.ts` needs more than Node's 4 GB. It is older than this round.
+- `.oxfmtrc.json`: `design` left out every folder of that name, `src/features/factory/design` too. Now `/design`; 18 files of the
+  page formatted.
+
+## D. Playwright
+
+- `factory-design`, `factory-board`, `factory`: 448 passed, 1 failed in 8.8 min. `CaptureBar.tsx`, `BuiltBy.tsx`: after Escape in
+  "How Built Is Filled" the keyboard went to where it was before the design opened; it goes to More now.
+- `factory-design`, `-browser`, `-setup`, `-setup-plan`, `-changes`, `-follow`, `runConfigChooser`: 143 passed, 8 failed.
+  Three counted nine facts in `factory-setup.spec.ts`; section 14 adds Design as the tenth, so they count ten (test changed).
+  Five fail the same way on the commit before this round (run on a copy): two in `factory-follow`, three in `runConfigChooser`.
+- After the fixes `factory-design` and `factory-setup`: 52 passed.
+
+## E. The first real run
+
+- `pnpm design:capture --list`: 526 screens, 541 states; left out 475 by name (46 kinds of editor, 69 overlays and 342 files say "later").
+- `book.json`: `built` is `command`; `samples`: ORD, Acme, Contoso, Orders, noor.
+- Five screens, mended until they were right. Found and fixed:
+  - `capture/drop.ts`: sheets kept the path of this checkout and of the capture's server (`/Users/…`, `127.0.0.1`), because
+    `sourceOf` was never called. The capture's own private check stopped it: nothing was written. Test extended.
+  - `ide-design/src/take.rs`: an SVG that begins with a comment was "no picture".
+  - `ide-design/src/css.rs`: a rule whose class stands only inside `:where(…)` was left out of a drawing (paragraphs had the
+    browser's margins). Test added.
+  - `capture/inpage.ts`: the editor's sheet stood last instead of first, so it won over the product's (wrong font in a
+    composer); a text against a button got a blank ("#44 ,"); a part cut out of a dialog lost the colour it stands on. Test added.
+  - `capture/screens`: `expect` waits 30 s instead of 5; the narrow Welcome opens from a window that has room for the workbench.
+  - `capture/run.ts`: a failure says which locator was not found.
+- First full capture: 506 of 526 screens, 520 states, 1,210 s, 20 failed, 129 "not alike". Second try after the fixes below: 523 screens,
+  537 states, 1,397 s, 1 failed (mended after it), 17 "not alike" (0.6 to 2.5 %), book 52 GB free beside it.
+  - `capture/inpage.ts`: a size in `vh`/`vw` is written as it was (a part has a smaller window of its own: a text area and the game's
+    picture shrank); `translate` of a popup is undone (it was drawn outside its frame); what a frame (`iframe`) shows is kept as a
+    picture; `:is(:hover, :focus)` no longer marks a focused button as hovered.
+  - `capture/browser.ts`: in a scene the open dialog or popup is what is cut out, as section 9 says of dialogs (before, the board behind it
+    was drawn and the dialog lost); a scene without a tool window gives the whole window (13 new-project and welcome scenes failed);
+    a part that stands between two pixels is moved to a whole one.
+  - `capture/rules.ts`: a rule of a later screen stands behind the one it follows. At the end of the sheet it won over the
+    product's theme (code in a serif font).
+  - Recipes: invalidate caches, definition, line separator, background tasks, new project (narrow).
+  - `book.json`: "dev" is a sample too (the sample project's home folder is `/Users/dev`).
+  - Left out, with the reason: `ChangesReadme`, `ChangesOtherFiles`. **A fault of the product, older than this round:** the side-by-side
+    diff makes itself longer without end (108,000 px after some seconds, about 560 changes of the page a second). `DiffEditor.tsx`.
+  - Departure: `capture/compare.ts` takes two pixels as the same when the neighbour within one pixel is. Without it every dialog
+    whose text stands on half a pixel is "not alike". Test added.
+- The second full capture was stopped by the coordinator after about 15 minutes: the owner waits for the app. It runs again after the build.
+
+## F. The app for the owner
+
+- `pnpm dogfood:local --build-only`, release profile as the script has it, without the variables of the debug builds. The branch has all of `dogfood`.
+- First start of this build, read from the code and from the records (opened read only):
+  - `factory/<id>/factory.sqlite3` goes to record format 4. Before each step a whole copy is kept beside it (`factory.format2.sqlite3`,
+    `factory.format3.sqlite3`); drawings become files in `factory/<id>/drawings/`.
+  - A project's `.openidea/design/` of format 1 becomes format 2. `book.json`, `frames/` and `versions/` of old are deleted once the
+    new ones are written and read back. **In a project that does not keep them in git this is the only copy.**
+  - New: `bin/openidea` in the data folder.
+  - A build from before opens everything else. The factory itself it refuses ("last run by a newer OpenIDEA", nothing changed).
+- First try stopped after 140 s: the shell had a `CI` variable Tauri's command can't read. Without it: built in 864 s, 365 GB free. No code changed for it.
+- Built, not installed: `target/release/bundle/macos/openidea_dogfood.app`. `installDogfood` of `scripts/dogfood.ts` installs it without a build.
+  Its What's New lists the commits up to `ac97ceda7`; this round was not committed yet.
+
+## G. Before the commit of the product
+
+- `cargo test -p ide-design`: all passed except `own_book`, which found a fault of the capture (next line); without the book, as in this commit, it passes.
+  `cargo test -p ide-browser` 36, clippy of both crates clean, fmt, typecheck, lint, format, knip clean, vitest `capture` + `browser` + `factory/design`: 680 passed.
+- `capture/inpage.ts`: the pictures the editor's sheet names were not handed over, so `editor.css` named files the book did not have. Test
+  added. This is also in the script the app puts in a product (`capture.js`): **the built app has the script from before this fix**; it matters only
+  when a captured product uses CodeMirror.
+- Not run again since B, C and D: the whole workspace, the whole frontend suite, Playwright.

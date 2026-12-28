@@ -23,6 +23,7 @@ import {
   setOpensIn,
   switchLaunchProfile,
   trackWebApps,
+  webApps,
   type OpensIn,
 } from "./webApp";
 import { parseRemoteLocation, projectLocation } from "@/platform/remote";
@@ -40,6 +41,7 @@ import {
   provideRunConfigurationChecks,
   provideRunConfigurationLookup,
   provideRunOutput,
+  provideWebApps,
   registerDebugSessionExtension,
   registerMenuGroup,
   registerMenuSlotItem,
@@ -1918,6 +1920,8 @@ export function activate(): () => void {
     onSessionsChange: onRunSessionsChange,
   });
   disposers.push(() => provideRunOutput(undefined));
+  provideWebApps(webApps);
+  disposers.push(() => provideWebApps(undefined));
   disposers.push(provideRecordedTests(recordedTestReader));
   provideRunConfigurationLookup((kind, directory) => {
     const { project } = useProject.getState();

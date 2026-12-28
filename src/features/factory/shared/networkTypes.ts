@@ -3,7 +3,6 @@ import type { FactoryAction, NetworkNow } from "@/platform/ipc";
 
 export type {
   CodePlace,
-  ConnectionAnswer,
   ConnectionEvidence,
   ConnectionKind,
   GoodToKnow,
@@ -16,12 +15,10 @@ export type {
   NetworkRepository,
   Owner,
   Provided,
-  ReadState,
   ReadingEstimate,
   ReadingRun,
   RepositoryLink,
   Shown,
-  Whereabouts,
 } from "@/platform/ipc";
 
 export type WithNetwork = { network?: NetworkNow };

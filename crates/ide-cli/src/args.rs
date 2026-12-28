@@ -7,12 +7,15 @@ pub const USAGE: &str = "\
 Usage: openidea [options] [[--line <n>] [--column <n>] path[:line[:column]] ...]
        openidea diff <left> <right> [<base>]
        openidea ssh://<host>/<folder>
+       openidea design <command>
 
 Opens folders as projects and files in the editor of the running OpenIDEA,
 starting it if needed. Without paths, brings OpenIDEA to the front.
 Lines and columns start at 1; --line and --column apply to the next path.
 With a third file, diff compares left and right against it as their common base.
 With ssh://, opens a folder on a host of Settings > Tools > SSH Configurations.
+design works on the design book of the project around this folder; see
+openidea design --help. A folder of that name opens with openidea ./design.
 
 Options:
   --new-window   Open the files in a window of their own, not in an open project's
@@ -145,6 +148,13 @@ mod tests {
 
     fn at(path: &str, line: Option<u32>, column: Option<u32>) -> Target {
         Target { path: path.into(), line, column }
+    }
+
+    #[test]
+    fn a_folder_called_design_opens_as_the_help_says() {
+        assert!(USAGE.contains("openidea design <command>") && USAGE.contains("openidea ./design"));
+        let opened = Ok(Command::Open(vec![at("/work/./design", None, None)]));
+        assert_eq!(parse_in(&["./design"], &["/work/design"]), opened);
     }
 
     #[test]

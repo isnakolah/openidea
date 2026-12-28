@@ -394,6 +394,8 @@ function corrected(setup: Setup, edit: SetupEdit, replaced: Replaced): Setup {
       return { ...setup, delegation: edit.delegation };
     case "setPlan":
       return { ...setup, plan: edit.plan };
+    case "setDesign":
+      return { ...setup, design: { by: edit.by, capture: edit.by === "command" ? edit.capture : null } };
     default:
       return setup;
   }

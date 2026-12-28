@@ -1368,6 +1368,8 @@ function SvgIcon({ name, size = 16, className, style, label }: IconProps) {
       role={label ? "img" : undefined}
       aria-label={label}
       focusable="false"
+      // The capture of the design book (`capture/`) writes an icon as its name.
+      data-icon={import.meta.env.MODE === "development" ? name : undefined}
     />
   );
 }

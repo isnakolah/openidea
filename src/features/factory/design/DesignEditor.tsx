@@ -4,7 +4,8 @@ import { executeAction } from "@/platform/actions";
 import clsx from "clsx";
 import { useTx } from "@/platform/i18n";
 import { AgentsBar, useInAgentsTab } from "@/workbench/AgentsBar";
-import type { DesignBook } from "@/platform/ipc";
+import type { DesignBook, DesignPage, DesignShelf } from "@/platform/ipc";
+import { isLinkedCheckout, projectIdentity, useProject } from "@/platform/project";
 import {
   Button,
   EmptyState,
@@ -15,20 +16,38 @@ import {
   registerDropTarget,
   SearchField,
   SegmentedControl,
+  Select,
   Spinner,
+  tooltipAttrs,
 } from "@/ui";
 import { makeTitle, useProjectName } from "../setup/page/names";
-import { clock } from "../shared/format";
+import { worded } from "../shared/hostWords";
 import { useFactory } from "../store";
 import { addFiles, addPaths, isDesignFile } from "./addFiles";
 import { BookView, EmptyBook } from "./BookView";
+import { CaptureLine, CaptureTools, EmptyBuilt } from "./CaptureBar";
 import { BookCanvas, ChoiceCanvas, COMPARE_MODES, PageCanvas } from "./CanvasView";
 import { toggleComments } from "./kind";
 import { HistoryView } from "./HistoryView";
-import { commentsOn, entriesOf, isOpen, stepComment, WHOLE_BOOK } from "./model";
+import { commentsOn, entriesOf, isOpen, pagesOn, stateOf, stepComment, WHOLE_BOOK } from "./model";
+import { Making, Notices, PageHead } from "./PageHead";
+import { openBookFile } from "./Picture";
 import { BookList, CanvasList, NarrowButton } from "./SideList";
-import { loadBook, openComment, pageOf, showsOptions, useDesign, wantBook, type DesignView } from "./state";
-import { Versions } from "./Versions";
+import {
+  addPage,
+  frameNow,
+  loadBook,
+  openComment,
+  pageOf,
+  shelfOf,
+  showShelf,
+  showsOptions,
+  toggleChanges,
+  useDesign,
+  wantBook,
+  type DesignView,
+} from "./state";
+import { Comparison } from "./Versions";
 import styles from "./Design.module.css";
 
 const VIEWS: readonly { value: DesignView; label: string }[] = [
@@ -107,6 +126,7 @@ function Bar({
 }) {
   const tx = useTx();
   const view = useDesign((s) => s.view);
+  const shelf = useDesign(shelfOf);
   const inTab = useInAgentsTab();
   return (
     <AgentsBar>
@@ -118,7 +138,10 @@ function Bar({
           options={VIEWS}
           onChange={(view) => useDesign.setState({ view, compare: null })}
         />
+        {view === "canvas" && !isEmpty(book) && <ShelfSwitch book={book} />}
+        {view === "canvas" && shelf === "built" && <CaptureTools book={book} />}
         <span className={styles.grow} />
+        <MainCheckout />
         {view === "book" && !isEmpty(book) ? (
           <BookTools book={book} query={query} onQuery={onQuery} />
         ) : view === "canvas" ? (
@@ -126,6 +149,53 @@ function Bar({
         ) : null}
       </div>
     </AgentsBar>
+  );
+}
+
+const SHELVES: readonly { value: DesignShelf; label: string }[] = [
+  { value: "built", label: "Built" },
+  { value: "next", label: "Coming Next" },
+];
+
+/** Built or Coming Next, with how many pages each has; in a narrow bar a list to pick from. */
+function ShelfSwitch({ book }: { book: DesignBook }) {
+  const tx = useTx();
+  const shelf = useDesign(shelfOf);
+  return (
+    <>
+      <span className={styles.asSegments}>
+        <SegmentedControl
+          aria-label="Built or Coming Next"
+          value={shelf}
+          options={[
+            { value: "built", label: tx`Built · ${pagesOn(book, "built").length}` },
+            { value: "next", label: tx`Coming Next · ${pagesOn(book, "next").length}` },
+          ]}
+          onChange={showShelf}
+        />
+      </span>
+      <span className={styles.asSelect}>
+        <Select
+          variant="chip"
+          aria-label={tx("Built or Coming Next")}
+          value={shelf}
+          options={SHELVES.map(({ value, label }) => ({ value, label: tx(label) }))}
+          onChange={showShelf}
+        />
+      </span>
+    </>
+  );
+}
+
+/** The designs are the project's, whichever of its worktrees this window shows. */
+function MainCheckout() {
+  const tx = useTx();
+  const main = useProject((s) => (isLinkedCheckout(s.project) ? projectIdentity(s.project) : null));
+  if (main === null) return null;
+  return (
+    <span className={styles.checkout} {...tooltipAttrs(main.split(/[\\/]/).findLast(Boolean), undefined, true)}>
+      {tx("Design of the main checkout")}
+    </span>
   );
 }
 
@@ -168,11 +238,20 @@ function CanvasFacts({ book }: { book: DesignBook }) {
   const options = useDesign(showsOptions);
   const mode = useDesign((s) => s.compareMode);
   const commentsShown = useDesign((s) => s.commentsShown);
+  const changes = useDesign((s) => s.compare?.of === "built");
+  const frame = useDesign((s) => {
+    const on = frameNow(s);
+    return on && (s.compare?.of === "built" || stateOf(on, s.states[on.id])?.from) ? on : undefined;
+  });
   const open = commentsOn(book, page).filter(isOpen);
-  const asked = open.filter((c) => c.messages[0]?.author !== "You").length;
+  const asked = open.filter((c) => c.messages[0]?.by !== "You").length;
+  const what = frame && (
+    <IconButton icon="diff" title="What Changed" pressed={changes} onClick={() => toggleChanges(frame)} />
+  );
   if (options)
     return (
       <>
+        {what}
         <SegmentedControl
           aria-label="How to compare"
           value={mode}
@@ -208,18 +287,13 @@ function CanvasFacts({ book }: { book: DesignBook }) {
         </Button>
       ) : (
         <>
+          {what}
           <IconButton
             icon="toolwindow-comments"
             title="Design Comments"
             pressed={commentsShown}
             onClick={toggleComments}
           />
-          {book.savedMs !== null && (
-            <span className={styles.fact}>
-              <Icon name="check" size={14} />
-              {tx`Saved ${clock(book.savedMs)}`}
-            </span>
-          )}
         </>
       )}
     </>
@@ -230,13 +304,11 @@ function Body({ book, query }: { book: DesignBook; query: string }) {
   const view = useDesign((s) => s.view);
   const compare = useDesign((s) => s.compare);
   const pageId = useDesign(pageOf);
-  const options = useDesign(showsOptions);
   const reader = useFactory(
     (s) => s.factory?.members.find((m) => m.role === "designer" && m.state === "working")?.label ?? null,
   );
-  const compared = compare && book.entries.find((e) => e.id === compare.entry);
   const page = book.pages.find((p) => p.id === pageId);
-  if (isEmpty(book) && view === "book") return <EmptyBook reading={book.savedMs === null ? reader : null} />;
+  if (isEmpty(book) && view === "book") return <EmptyBook reading={book.history.length ? null : reader} />;
   return (
     <MotionGroup when={view} page={view} className={styles.body}>
       {view === "book" ? (
@@ -244,20 +316,70 @@ function Body({ book, query }: { book: DesignBook; query: string }) {
       ) : view === "canvas" && !isEmpty(book) ? (
         <CanvasList book={book} />
       ) : null}
-      <div className={styles.main}>
+      <div className={styles.stage}>
         {view === "book" ? (
           <BookView book={book} query={query} />
         ) : view === "history" ? (
           <HistoryView book={book} />
-        ) : page?.choice && options ? (
-          <ChoiceCanvas key={page.id} book={book} page={page} choice={page.choice} />
-        ) : page ? (
-          <PageCanvas book={book} page={page} />
         ) : (
-          <BookCanvas book={book} />
+          <div className={styles.canvasColumn}>
+            {page?.shelf === "next" && page.problem === null && <PageHead book={book} page={page} />}
+            <CaptureLine book={book} />
+            <Notices book={book} page={page} />
+            <OnCanvas book={book} page={page} whole={pageId === WHOLE_BOOK} />
+            <Making book={book} />
+          </div>
         )}
-        {compared && <Versions key={compared.id} book={book} entry={compared} version={compare.version} />}
+        {compare && view !== "history" && (
+          <Comparison key={`${compare.of}:${compare.id}`} book={book} compare={compare} />
+        )}
       </div>
     </MotionGroup>
+  );
+}
+
+function OnCanvas({ book, page, whole }: { book: DesignBook; page: DesignPage | undefined; whole: boolean }) {
+  const tx = useTx();
+  const options = useDesign(showsOptions);
+  if (whole) return <BookCanvas book={book} />;
+  if (!page) return <EmptyShelf book={book} />;
+  if (page.problem !== null) {
+    const path =
+      book.trouble.find((t) => t.page === page.id)?.path ?? `.openidea/design/${page.shelf}/${page.id}/page.json`;
+    return (
+      <EmptyState
+        title={tx("This page can't be read. Nothing on it was changed.")}
+        actions={<Button onClick={() => openBookFile(path)}>Open File</Button>}
+      >
+        {worded(page.problem)}
+      </EmptyState>
+    );
+  }
+  return page.choice && options ? (
+    <ChoiceCanvas key={page.id} book={book} page={page} choice={page.choice} />
+  ) : (
+    <PageCanvas book={book} page={page} />
+  );
+}
+
+/** The other shelf has pages, this one has none yet. */
+function EmptyShelf({ book }: { book: DesignBook }) {
+  const tx = useTx();
+  return useDesign(shelfOf) === "built" ? (
+    <EmptyBuilt book={book} />
+  ) : (
+    <EmptyState
+      title={tx("Nothing is coming next yet")}
+      actions={
+        <>
+          <Button onClick={() => showShelf("built")}>Built</Button>
+          <Button variant="ghost" onClick={() => void addPage()}>
+            New Design Page…
+          </Button>
+        </>
+      }
+    >
+      {tx("Copy a built screen to start a design.")}
+    </EmptyState>
   );
 }

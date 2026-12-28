@@ -21,8 +21,8 @@ use ide_core::{IdeError, IdeResult};
 use ide_factory::repositories::elsewhere;
 use ide_factory::store::{DATABASE, WriterLock};
 use ide_factory::{
-    DesignBook, Effect, EffectKind, Factory, FactoryPaths, OwnFiles, StartUndo, StartUndoKind, StartUndoLine, State,
-    files,
+    DesignBook, Drawings, Effect, EffectKind, Factory, FactoryPaths, OwnFiles, StartUndo, StartUndoKind, StartUndoLine,
+    State, files,
 };
 use ide_vcs::{Repo, Worktree};
 use ide_workspace::workflow;
@@ -248,7 +248,7 @@ fn plan(
     let named = |rel: String| if rel.is_empty() { AGREEMENT.to_owned() } else { format!("{AGREEMENT}/{rel}") };
     out.kept.extend(sorted.theirs.into_iter().map(named));
     if exists(&root.join(design::FOLDER)) && made.design {
-        let mark = own_design(root, &state.design).unwrap_or_default();
+        let mark = own_design(root, &places.data, &state.design).unwrap_or_default();
         out.design = mark.map(|mark| Going::new(&root.join(design::FOLDER), Some(mark), None));
         if out.design.is_none() {
             out.kept.insert(design::FOLDER.into());
@@ -583,23 +583,33 @@ fn mark_of_files(files: &BTreeMap<PathBuf, Vec<u8>>) -> String {
 
 /// The mark of the design book in the project, when it is exactly what the factory wrote from what
 /// it read there: nobody drew, commented or committed anything.
-fn own_design(root: &Path, book: &DesignBook) -> IdeResult<Option<String>> {
+fn own_design(root: &Path, data: &Path, book: &DesignBook) -> IdeResult<Option<String>> {
     let real = [".openidea", design::FOLDER];
     if real.iter().any(|p| !std::fs::symlink_metadata(root.join(p)).is_ok_and(|m| m.is_dir()))
-        || !book.frames.is_empty()
+        || book.pages.iter().any(|p| p.id != ide_factory::design::FIRST_PAGE)
         || !book.comments.is_empty()
         || !versions::listing(root, &["ls-files", "-z", "--", design::FOLDER])?.is_empty()
     {
         return Ok(None);
     }
     let again = tempfile::tempdir()?;
-    design::write_book(again.path(), book)?;
-    let (Some(there), Some(ours)) =
-        (contents(&root.join(design::FOLDER))?, contents(&again.path().join(design::FOLDER))?)
-    else {
-        return Ok(None);
-    };
-    Ok((there == ours).then(|| mark_of_files(&there)))
+    design::write_book(again.path(), book, &Drawings::new(data))?;
+    let Some(there) = contents(&root.join(design::FOLDER))? else { return Ok(None) };
+    let is_ours = || Ok::<_, IdeError>(contents(&again.path().join(design::FOLDER))?.is_some_and(|ours| ours == there));
+    // A factory of the version before wrote nothing beside the book itself.
+    if !is_ours()? {
+        let start = ide_design::Beginning {
+            built_by: book.built_by,
+            capture: book.capture.clone(),
+            samples: Vec::new(),
+            run: book.opening.run.clone(),
+        };
+        ide_design::screens::begin(again.path(), &start)?;
+        if !is_ours()? {
+            return Ok(None);
+        }
+    }
+    Ok(Some(mark_of_files(&there)))
 }
 
 // ---------------------------------------------------------------------------------------------

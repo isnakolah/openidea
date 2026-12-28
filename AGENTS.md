@@ -26,6 +26,8 @@ and metrics; `DESIGN.md` and `PRODUCT.md` describe the design system and who the
   Plugin docs: `plugins/README.md`, `plugins/themes.md`.
 - `java/` — JDT LS extension bundles (`java-usages`, `kotlin-bridge`) and the patched
   Lombok agent, embedded into the app by `ide-sdk` / `ide-tools`.
+- `.openidea/design/` — the design book: `built/` is written only by the capture, designs go in `next/`.
+  `crates/ide-design` reads, draws and checks it; `capture/` opens the product's screens and takes them.
 - `e2e/` — Playwright UI tests (`pnpm e2e`). `evals/` — code-intelligence evals (`pnpm eval`).
   `fixtures/` — sample projects per language for manual and automated testing.
 - `docs/` — the Mintlify documentation site (`docs.json` navigation, `en/` and `zh/` pages);
@@ -80,6 +82,8 @@ A change to what users see or how they interact must look and behave like the re
   (users, principles, accessibility) are the reference; `docs/en/contribute/guidelines/ui.mdx`
   has the code-level rules. Build from `src/ui/` primitives and workbench contributions;
   don't create a one-off control, colour or spacing when an existing one fits.
+- Draw a proposal in the design book first (the `design` skill). After changing what a screen shows, run
+  `pnpm design:capture` and commit what it changed.
 - Check every theme the change touches (at least Islands Light and Islands Dark) and narrow
   sizes (e.g. the Commit tool window at its default width, a small window). Long translated
   strings must not break the layout.
@@ -124,6 +128,7 @@ has the full checklist.
 ## Skills
 
 Shared agent skills live in `.agents/skills/` (`.claude/skills/` links to them):
+`design` proposes or changes a screen in the design book;
 `pr` prepares a pull request — checks to run, evidence for the kind of change, description;
 `verify` drives the running app through Tauri MCP and captures screenshot evidence.
 
@@ -150,6 +155,11 @@ Shared agent skills live in `.agents/skills/` (`.claude/skills/` links to them):
   `sudo DevToolsSecurity -enable`).
 - `pnpm test`, `pnpm e2e`, `pnpm lint`, `pnpm format:check`, `pnpm knip`, `pnpm typecheck`,
   `pnpm gen:bindings`.
+- `pnpm design <command>` — read, draw and check the design book (`pnpm design --help`). In every
+  other project the same commands are `openidea design <command>`; try those on `fixtures/shop-web/`.
+- `pnpm design:capture [--only <page>] [--check] [--list]` — take the product's screens into
+  Built; `--check` writes nothing and fails when it differs, `--list` names what is not captured yet.
+- `pnpm design:check` — is the design book in order (CI: `Design book`).
 - `pnpm perf` (UI interaction latency / frames / leaks), `pnpm perf:rust` (criterion
   benches vs budgets). Budgets: `perf/budgets.json`.
 - `pnpm eval [--only <id>] [--runs n] [--save-baseline]` — Java code intelligence (navigation,

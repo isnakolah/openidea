@@ -30,9 +30,9 @@ use ide_factory::line::Start;
 use ide_factory::repositories::elsewhere;
 use ide_factory::state::{Effect, EffectKind, EffectOutcome, TaskRecord};
 use ide_factory::{
-    Actor, DeliveryState, Factory, FactoryAction, FactoryPaths, FactoryRequest, LandingMode, Member, MemberState,
-    Message, MessageKind, Network, OutsideReading, PlanWindow, PullRequest, PullRequestState, RepositoryId, Role,
-    StartKind, State, TaskState, WorkspaceState, engine, secrets,
+    Actor, DeliveryState, DesignBuiltBy, DesignShelf, Factory, FactoryAction, FactoryPaths, FactoryRequest,
+    LandingMode, Member, MemberState, Message, MessageKind, Network, OutsideReading, PlanWindow, PullRequest,
+    PullRequestState, RepositoryId, Role, StartKind, State, TaskState, WorkspaceState, engine, secrets,
 };
 use parking_lot::Mutex;
 use std::collections::hash_map::Entry;
@@ -559,7 +559,7 @@ impl Running {
         self.seats.lock().get(member).map(|s| s.session.clone())
     }
 
-    fn sit(&self, member: &str, session: &str) {
+    pub(super) fn sit(&self, member: &str, session: &str) {
         let mut seats = self.seats.lock();
         if seats.get(member).is_none_or(|s| s.session != session) {
             seats.insert(member.to_owned(), Seated::new(session.to_owned()));
@@ -781,6 +781,9 @@ impl Running {
                     if measured.elapsed() >= MEASURE {
                         measured = Instant::now();
                         self.look(false);
+                        // Nobody watches the folder of a project without a window.
+                        design::on_disk(&self);
+                        design::when_running(&self);
                         if let Err(e) = erase(self.close_leftovers()).await {
                             tracing::warn!("factory: closing earlier sessions: {}", e.message);
                         }
@@ -1410,11 +1413,24 @@ impl Running {
             EffectKind::RestoreVersion { version } => {
                 let (version, id) = (*version, effect.id.clone());
                 let found = self.places_of_version(version).await.map_err(Stopped::when(&[ErrorKind::NotFound]))?;
+                let is_home = found.0.is_none();
                 let (places, state) = (found.1, self.factory.read(State::clone).await?);
+                let state_built_by = state.design.built_by;
+                let has_built = is_home && state.design.pages.iter().any(|p| p.shelf == DesignShelf::Built);
                 let restored = super::blocking(move || versions::restore(&places, &state, version, &id)).await;
                 // The version is gone, or the product is as it was in it.
                 let commit = restored.map_err(Stopped::when(&[ErrorKind::NotFound, ErrorKind::InvalidInput]))?;
                 erase(self.keep_version(None, &commit, Some(version))).await?;
+                if has_built {
+                    // Designs do not go back with the product.
+                    let note = went_back(version, state_built_by);
+                    let told = self.factory.record(|c| {
+                        ide_factory::design::note(c, note);
+                        Ok(())
+                    });
+                    told.await?;
+                    design::on_disk(self);
+                }
                 Ok(EffectOutcome::Restored { commit })
             }
             EffectKind::DescribePullRequest { candidate } => {
@@ -3858,6 +3874,18 @@ async fn blocking_step<T: Send + 'static>(
     super::blocking(move || Ok(f())).await?
 }
 
+/// What the design's history says after the product went back: Built is not part of a version.
+fn went_back(version: u32, built_by: DesignBuiltBy) -> String {
+    match built_by {
+        DesignBuiltBy::Browser | DesignBuiltBy::Command => {
+            format!("The product is as in Version {version}. Run the capture: Built still shows what came after.")
+        }
+        DesignBuiltBy::Pictures => {
+            format!("The product is as in Version {version}. Built still shows the pictures of what came after.")
+        }
+    }
+}
+
 /// How a step ended, for the record.
 fn ended(done: Result<EffectOutcome, Stopped>) -> EffectOutcome {
     done.unwrap_or_else(|e| EffectOutcome::Failed { reason: e.message })
@@ -3994,6 +4022,16 @@ fn stopped_word(state: &State, name: &str, end: TurnEnd, at_ms: f64) -> Option<M
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn going_back_says_that_built_stays_as_it_was() {
+        for by in [DesignBuiltBy::Browser, DesignBuiltBy::Command] {
+            assert!(went_back(3, by).contains("Version 3. Run the capture:"));
+        }
+        // Nobody can run one there.
+        let pictures = went_back(3, DesignBuiltBy::Pictures);
+        assert!(pictures.contains("Version 3. Built still shows") && !pictures.contains("Run the capture"));
+    }
 
     #[tokio::test]
     async fn a_task_says_when_a_pause_cut_its_member_off() {

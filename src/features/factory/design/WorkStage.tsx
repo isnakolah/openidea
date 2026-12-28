@@ -3,7 +3,15 @@ import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import clsx from "clsx";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
-import type { DesignBook, DesignComment, DesignFrame, DesignPage, TaskCard, TaskDetail } from "@/platform/ipc";
+import type {
+  DesignBook,
+  DesignBuilt,
+  DesignComment,
+  DesignFrame,
+  DesignPage,
+  TaskCard,
+  TaskDetail,
+} from "@/platform/ipc";
 import { Button, Icon, Input, tooltipAttrs } from "@/ui";
 import { askLeadAbout } from "../board/leadAsk";
 import { clock, day, now } from "../shared/format";
@@ -12,21 +20,34 @@ import { inOneVoice } from "../shared/voice";
 import { setDraft, useFactory } from "../store";
 import { mediaSource, useProof } from "../task/proof";
 import { Composer } from "./Composer";
-import { FramePicture } from "./Picture";
-import { change, newCommentDraft, useDesign } from "./state";
+import { DifferenceList, Differences } from "./Differences";
+import { MakeTask } from "./MakeTask";
+import { spotOf } from "./model";
+import { DocumentPicture, FramePicture, KeptPicture } from "./Picture";
+import { approveTip, standingOf, whyNot } from "./standing";
+import { change, newCommentDraft, showState, useDesign } from "./state";
+import { StateSwitch } from "./StateSwitch";
 import { StateWord, ThreadActions, ThreadMessages } from "./Thread";
 import type { Point, Size } from "./viewport";
 import {
   arranged,
   backDraft,
   briefOf,
+  builtFrameOf,
   builtPicture,
   changeDraft,
   comparedNow,
+  differencesIn,
+  isOnState,
+  isRight,
   notesOn,
+  pictureSaid,
+  shownOf,
   sketchOf,
+  taskOf,
   useWorkDesign,
   type OptionView,
+  type Shown,
   type StageFit,
 } from "./work";
 import styles from "./WorkDesign.module.css";
@@ -102,7 +123,12 @@ function Stage({ measured, fit, tight, level, words, about, className, children 
   );
 }
 
-const openNote = (id: string) => useWorkDesign.setState((s) => ({ note: s.note === id ? null : id }));
+/** Opens a note, with its frame in the state it was put on; the one that is open closes. */
+function openNote({ id, frame, frameState }: DesignComment) {
+  const opens = useWorkDesign.getState().note !== id;
+  useWorkDesign.setState({ note: opens ? id : null });
+  if (opens && frame !== null && frameState !== null) showState(frame, frameState);
+}
 
 /** A note and its pin are marked together, whichever of them is pointed at or has the keyboard. */
 const pointAt = (id: string) => {
@@ -121,14 +147,33 @@ const PHONE = 480;
 
 const NO_NOTES: readonly DesignComment[] = [];
 
+/** The built screen a design was copied from, as it was then. */
+function From({ shown: { frame, state, width, height }, scale }: { shown: Shown; scale: number }) {
+  const tx = useTx();
+  const box = { width: width * scale, height: height * scale };
+  return (
+    <span className={styles.drawing} style={box}>
+      <span className={clsx(styles.paper, width <= PHONE && styles.phone)}>
+        <KeptPicture
+          of={{ type: "from", spot: spotOf(frame, state) }}
+          digest={state!.from!}
+          title={tx`${frame.title}, as it was built`}
+          box={box}
+          natural={{ width, height }}
+        />
+      </span>
+    </span>
+  );
+}
+
 /** Drawings as they lie to each other, on their own paper, with the notes that were put on them. */
 function Drawing({
-  frames,
+  shown,
   scale,
   notes = NO_NOTES,
   children,
 }: {
-  frames: readonly DesignFrame[];
+  shown: readonly Shown[];
   scale: number;
   notes?: readonly DesignComment[];
   children?: ReactNode;
@@ -136,39 +181,31 @@ function Drawing({
   const tx = useTx();
   const open = useWorkDesign((s) => s.note);
   const marked = useMarked();
-  const area = arranged(frames);
-  if (!frames.length) return <span className={styles.missing}>{tx("Not drawn yet")}</span>;
+  const area = arranged(shown);
+  if (!shown.length) return <span className={styles.missing}>{tx("Not drawn yet")}</span>;
   return (
     <span className={styles.drawing} style={{ width: area.width * scale, height: area.height * scale }}>
-      {area.frames.map(({ frame, x, y }) => (
+      {area.frames.map((s) => (
         <span
-          key={frame.id}
-          className={clsx(styles.paper, frame.width <= PHONE && styles.phone)}
-          style={{ left: x * scale, top: y * scale }}
+          key={s.frame.id}
+          className={clsx(styles.paper, s.width <= PHONE && styles.phone)}
+          style={{ left: s.x * scale, top: s.y * scale }}
         >
-          <FramePicture
-            html={frame.html}
-            title={frame.title}
-            width={frame.width}
-            height={frame.height}
-            scale={scale}
-            live
-            tabIndex={-1}
-          />
+          <FramePicture frame={s.frame} state={s.state?.id} scale={scale} live tabIndex={-1} />
         </span>
       ))}
-      {area.frames.flatMap(({ frame, x, y }) =>
+      {area.frames.flatMap((s) =>
         notes
-          .filter((c) => c.frame === frame.id)
+          .filter((c) => isOnState(c, s))
           .map((c) => (
             <button
               key={c.id}
               type="button"
               className={clsx(styles.pin, marked(c.id) && styles.pinOn, c.state === "resolved" && styles.pinDone)}
-              style={{ left: (x + c.x * frame.width) * scale, top: (y + c.y * frame.height) * scale }}
+              style={{ left: (s.x + c.x * s.width) * scale, top: (s.y + c.y * s.height) * scale }}
               aria-label={tx`Note ${c.number}`}
               aria-pressed={open === c.id}
-              onClick={() => openNote(c.id)}
+              onClick={() => openNote(c)}
               {...pointAt(c.id)}
               {...tooltipAttrs(tx`Note ${c.number}`, undefined, true)}
             >
@@ -191,7 +228,7 @@ function Caption({ title, children }: { title: ReactNode; children?: ReactNode }
 }
 
 /** What was asked, by whom, and what the Designer did with it. */
-function Notes({ notes }: { notes: readonly DesignComment[] }) {
+function Notes({ notes, shown }: { notes: readonly DesignComment[]; shown: readonly Shown[] }) {
   const tx = useTx();
   const open = useWorkDesign((s) => s.note);
   const marked = useMarked();
@@ -205,6 +242,9 @@ function Notes({ notes }: { notes: readonly DesignComment[] }) {
     <ul ref={list} className={styles.notes} aria-label={tx("Notes on the design")}>
       {notes.map((c) => {
         const on = open === c.id;
+        const at = shown.find((s) => s.frame.id === c.frame);
+        // Its pin is not on the design while another state is shown.
+        const other = at && !isOnState(c, at) && at.frame.states.find((s) => s.id === c.frameState);
         return (
           <li key={c.id} data-open={on || undefined} data-marked={marked(c.id) || undefined} {...pointAt(c.id)}>
             <button
@@ -213,7 +253,7 @@ function Notes({ notes }: { notes: readonly DesignComment[] }) {
               className={clsx(styles.mark, c.state === "resolved" && styles.pinDone)}
               aria-label={tx`Answer note ${c.number}`}
               aria-expanded={on}
-              onClick={() => openNote(c.id)}
+              onClick={() => openNote(c)}
               {...tooltipAttrs(tx`Answer note ${c.number}`, undefined, true)}
             >
               {c.number}
@@ -221,6 +261,7 @@ function Notes({ notes }: { notes: readonly DesignComment[] }) {
             <div className={styles.thread}>
               <ThreadMessages comment={c} />
               <StateWord comment={c} />
+              {other && <span className={styles.onState}>{other.title}</span>}
             </div>
             {(on || c.state === "changed") && (
               // What is done with a note opens it: its next step stays in reach.
@@ -261,7 +302,9 @@ export function BriefStage({
 }: StageProps & { book: DesignBook; detail: TaskDetail | undefined }) {
   const tx = useTx();
   const sketch = sketchOf(book, page);
+  const states = useDesign((s) => s.states);
   const lines = detail ? briefOf(detail) : [];
+  const task = taskOf(page);
   return (
     <Stage
       measured={measured}
@@ -281,16 +324,18 @@ export function BriefStage({
           )}
           {page.task === null ? (
             <p>{tx("No task asked for this design. It was started in the design book.")}</p>
+          ) : task === null ? (
+            <p>{standingOf(page).text}</p>
           ) : (
-            <span className={styles.from}>{tx`From ${cameFrom(page.task, detail)}`}</span>
+            <span className={styles.from}>{tx`From ${cameFrom(task, detail)}`}</span>
           )}
         </>
       }
     >
       {sketch && (
         <div className={styles.column}>
-          <Drawing frames={[sketch]} scale={scale} />
-          <Caption title={sketch.title}>{sketch.note}</Caption>
+          <Drawing shown={[shownOf(sketch, states)]} scale={scale} />
+          <Caption title={sketch.title}>{sketch.caption}</Caption>
         </div>
       )}
     </Stage>
@@ -310,6 +355,7 @@ export function OptionsStage({
 }: StageProps & { options: readonly OptionView[]; onChosen: (letter: string) => void }) {
   const tx = useTx();
   const [busy, setBusy] = useState(false);
+  const states = useDesign((s) => s.states);
   const place = changeDraft(page.id);
   const words = useFactory((s) => s.drafts[place] ?? "");
   const [writing, setWriting] = useState(false);
@@ -385,13 +431,25 @@ export function OptionsStage({
       <Stage measured={measured} fit={fit} level about={decided ? undefined : choice.question}>
         {options.map(({ option, frames, notes }) => {
           const chosen = decided && choice.chosen === option.letter;
+          const shown = frames.map((f) => shownOf(f, states));
+          const switched = shown.filter((s) => s.frame.states.length > 1);
           return (
             <section
               key={option.letter}
               className={styles.column}
               aria-label={tx`Option ${option.letter}, ${option.title}`}
             >
-              <Drawing frames={frames} scale={scale} notes={notes} />
+              <Drawing shown={shown} scale={scale} notes={notes} />
+              {switched.length > 0 && (
+                <div className={styles.switches}>
+                  {switched.map(({ frame, state }) => (
+                    <span key={frame.id}>
+                      {frames.length > 1 && <span className={styles.frameName}>{frame.title}</span>}
+                      <StateSwitch frame={frame} value={state!.id} onChange={(id) => showState(frame.id, id)} />
+                    </span>
+                  ))}
+                </div>
+              )}
               <Caption title={`${option.letter}. ${option.title}`}>{option.tradeoff}</Caption>
               <div data-cue="" className={styles.decide}>
                 {chosen ? (
@@ -411,7 +469,7 @@ export function OptionsStage({
                   </Button>
                 )}
               </div>
-              <Notes notes={notes} />
+              <Notes notes={notes} shown={shown} />
             </section>
           );
         })}
@@ -429,9 +487,20 @@ export function ChosenStage({
   fit,
   book,
   page,
-  frame,
-}: StageProps & { book: DesignBook; frame: DesignFrame | undefined }) {
+  shown,
+  changes,
+}: StageProps & {
+  book: DesignBook;
+  shown: Shown | undefined;
+  /** Beside the built screen it was copied from. */
+  changes: boolean;
+}) {
   const tx = useTx();
+  const [making, setMaking] = useState(false);
+  const make = useRef<HTMLButtonElement>(null);
+  // Approve is off while several are being approved.
+  useDesign((s) => s.approving);
+  const why = whyNot(book, page);
   const [placing, setPlacing] = useState(false);
   const [at, setAt] = useState<Point | null>(null);
   const spot = useRef<HTMLButtonElement>(null);
@@ -448,8 +517,36 @@ export function ChosenStage({
     setAt(null);
     add.current?.focus({ preventScroll: true });
   };
+  const frame = shown?.frame;
+  const drawings = shown ? [shown] : [];
   const notes = notesOn(book, frame ? [frame] : [], page.id);
   const letter = page.choice?.chosen;
+  const drawing = (
+    <Drawing shown={drawings} scale={scale} notes={notes}>
+      {placing && !at && (
+        <button
+          ref={spot}
+          type="button"
+          className={styles.spot}
+          aria-label={tx("Place the note here")}
+          onClick={(e) => {
+            const area = e.currentTarget.getBoundingClientRect();
+            // Pressed with the keyboard there is no place: the middle.
+            if (e.detail === 0 || !area.width || !area.height) return setAt({ x: 0.5, y: 0.5 });
+            setAt({ x: (e.clientX - area.left) / area.width, y: (e.clientY - area.top) / area.height });
+          }}
+          onKeyDown={(e) => {
+            if (e.key !== "Escape") return;
+            e.stopPropagation();
+            stop();
+          }}
+        />
+      )}
+      {at && (
+        <i className={clsx(styles.pin, styles.pinNew)} style={{ left: `${at.x * 100}%`, top: `${at.y * 100}%` }} />
+      )}
+    </Drawing>
+  );
 
   return (
     <Stage
@@ -459,7 +556,19 @@ export function ChosenStage({
       className={styles.side}
       words={
         <>
-          <Notes notes={notes} />
+          {shown?.state?.movedOn && !changes && (
+            <p className={clsx(styles.bad, styles.moved)}>
+              <Icon name="warning" size={16} />
+              {tx("The product changed since")}
+            </p>
+          )}
+          {shown && changes && (
+            // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- it scrolls, so the keyboard has to reach it
+            <div className={styles.changes} role="group" aria-label={tx("What Changed")} tabIndex={0}>
+              <Differences spot={spotOf(shown.frame, shown.state)} />
+            </div>
+          )}
+          <Notes notes={notes} shown={drawings} />
           {frame && at && (
             <div ref={box}>
               <Composer
@@ -469,7 +578,15 @@ export function ChosenStage({
                 placeholder={tx("What should be different here?")}
                 onCancel={stop}
                 onSend={async (text) => {
-                  const receipt = await change({ type: "designComment", page: page.id, frame: frame.id, ...at, text });
+                  const receipt = await change({
+                    type: "designComment",
+                    page: page.id,
+                    frame: frame.id,
+                    // With one state there is nothing to tell apart.
+                    frameState: frame.states.length > 1 ? (shown?.state?.id ?? null) : null,
+                    ...at,
+                    text,
+                  });
                   if (!receipt) return false;
                   stop();
                   useWorkDesign.setState({ note: receipt.made });
@@ -484,6 +601,22 @@ export function ChosenStage({
             </p>
           )}
           <div className={styles.buttons}>
+            {taskOf(page) === null && page.problem === null && page.standing !== "built" && (
+              <Button
+                ref={make}
+                variant={page.task === null ? "primary" : "secondary"}
+                aria-haspopup="dialog"
+                aria-expanded={making}
+                aria-disabled={why !== undefined || undefined}
+                aria-description={why ?? approveTip()}
+                icon="check"
+                onClick={() => why === undefined && setMaking((open) => !open)}
+                {...tooltipAttrs(why ?? approveTip(), undefined, true)}
+              >
+                Approve
+              </Button>
+            )}
+            {making && <MakeTask page={page} anchor={make} onClose={() => setMaking(false)} />}
             <Button
               ref={add}
               icon="toolwindow-comments"
@@ -498,7 +631,7 @@ export function ChosenStage({
                 askLeadAbout({
                   label: page.title,
                   text: letter ? tx`The design of ${page.title}, option ${letter}` : tx`The design of ${page.title}`,
-                  task: page.task,
+                  task: taskOf(page),
                   what: "design",
                 })
               }
@@ -509,30 +642,20 @@ export function ChosenStage({
         </>
       }
     >
-      <Drawing frames={frame ? [frame] : []} scale={scale} notes={notes}>
-        {placing && !at && (
-          <button
-            ref={spot}
-            type="button"
-            className={styles.spot}
-            aria-label={tx("Place the note here")}
-            onClick={(e) => {
-              const area = e.currentTarget.getBoundingClientRect();
-              // Pressed with the keyboard there is no place: the middle.
-              if (e.detail === 0 || !area.width || !area.height) return setAt({ x: 0.5, y: 0.5 });
-              setAt({ x: (e.clientX - area.left) / area.width, y: (e.clientY - area.top) / area.height });
-            }}
-            onKeyDown={(e) => {
-              if (e.key !== "Escape") return;
-              e.stopPropagation();
-              stop();
-            }}
-          />
-        )}
-        {at && (
-          <i className={clsx(styles.pin, styles.pinNew)} style={{ left: `${at.x * 100}%`, top: `${at.y * 100}%` }} />
-        )}
-      </Drawing>
+      {changes && shown ? (
+        <>
+          <div className={styles.column}>
+            <From shown={shown} scale={scale} />
+            <Caption title={tx("Built")} />
+          </div>
+          <div className={styles.column}>
+            {drawing}
+            <Caption title={tx("Design")} />
+          </div>
+        </>
+      ) : (
+        drawing
+      )}
     </Stage>
   );
 }
@@ -547,12 +670,15 @@ export function BuiltStage({
   scale,
   fit,
   page,
-  frame,
+  shown,
+  frames,
   card,
   detail,
   onSentBack,
 }: StageProps & {
-  frame: DesignFrame | undefined;
+  shown: Shown | undefined;
+  /** All that was built, the one that is shown among them. */
+  frames: readonly DesignFrame[];
   card: TaskCard;
   detail: TaskDetail | undefined;
   onSentBack: (task: number) => void;
@@ -564,22 +690,29 @@ export function BuiltStage({
   const said = useRef<HTMLParagraphElement>(null);
   const candidate = card.candidate!;
   const compared = comparedNow(page, card);
-  const picture = builtPicture(page, detail, candidate);
+  const beside = shown && builtFrameOf(compared, shown);
+  const captured = beside?.document ?? null;
+  // Where the screen was not captured, the Tester's picture is the proof.
+  const picture = captured === null ? builtPicture(page, detail, candidate) : undefined;
   const loaded = useProof(picture);
   const media = loaded.state === "ready" ? mediaSource(loaded.data) : null;
   const shot = picture && media?.type === "image" ? media.src : null;
-  const size = frame ?? UNKNOWN;
+  const size: Size = shown ?? UNKNOWN;
   const box = { width: size.width * scale, height: size.height * scale };
-  const differences = compared?.differences ?? [];
+  const between = beside?.differences ?? [];
+  const pictures = between.filter((d) => d.kind === "picture");
+  const elements = between.filter((d) => d.kind !== "picture");
+  const differences = [...pictures.map(pictureSaid), ...(compared?.differences ?? [])];
+  const count = compared ? differencesIn(compared) : 0;
   const found = !compared
     ? tx("Not compared yet")
     : compared.accepted
       ? tx("You said it looks right")
-      : differences.length === 0
+      : count === 0
         ? tx("Matches the design")
-        : differences.length === 1
+        : count === 1
           ? tx("One thing differs")
-          : tx`${differences.length} things differ`;
+          : tx`${count} things differ`;
   // What the Tester found to match needs no other word.
   const toJudge = !compared || differs(compared);
   const accept = async () => {
@@ -594,7 +727,7 @@ export function BuiltStage({
       fit={fit}
       tight
       about={found}
-      className={clsx(styles.side, styles.verdict)}
+      className={clsx(styles.side, styles.verdict, compared?.frames.length && styles.wide)}
       words={
         <>
           <p
@@ -612,6 +745,21 @@ export function BuiltStage({
                 <li key={d}>{d}</li>
               ))}
             </ul>
+          )}
+          {elements.length > 0 && (
+            // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- it scrolls, so the keyboard has to reach it
+            <div className={styles.changes} role="group" aria-label={tx("Differences in this state")} tabIndex={0}>
+              <DifferenceList differences={elements} />
+            </div>
+          )}
+          {compared && (
+            <Elsewhere
+              built={compared}
+              frames={frames}
+              shown={shown}
+              // The button that was pressed is gone.
+              onShown={() => said.current?.focus({ preventScroll: true })}
+            />
           )}
           <span>
             {compared
@@ -634,7 +782,10 @@ export function BuiltStage({
               }}
               onSend={async (text) => {
                 const pin = {
-                  surface: page.title,
+                  surface:
+                    captured !== null && shown?.state
+                      ? `${page.title}, ${shown.frame.title}, ${shown.state.title}`
+                      : page.title,
                   x: 0.5,
                   y: 0.5,
                   target: null,
@@ -650,7 +801,7 @@ export function BuiltStage({
             />
           ) : (
             <>
-              {shot && toJudge && (
+              {(shot || captured) && toJudge && (
                 <Button variant={compared ? "secondary" : "primary"} disabled={busy} onClick={() => void accept()}>
                   Looks Right
                 </Button>
@@ -669,11 +820,17 @@ export function BuiltStage({
       }
     >
       <div className={styles.column}>
-        {frame ? <Drawing frames={[frame]} scale={scale} /> : <Missing box={box} text={tx("Not drawn yet")} />}
+        {shown ? <Drawing shown={[shown]} scale={scale} /> : <Missing box={box} text={tx("Not drawn yet")} />}
         <Caption title={tx("Design")}>{page.choice ? tx("What you chose.") : null}</Caption>
       </div>
       <div className={styles.column}>
-        {shot ? (
+        {captured !== null ? (
+          <span className={styles.drawing} style={box}>
+            <span className={clsx(styles.paper, size.width <= PHONE && styles.phone)}>
+              <DocumentPicture digest={captured} size={size} scale={scale} title={tx`${page.title}, as it was built`} />
+            </span>
+          </span>
+        ) : shot ? (
           <span className={styles.drawing} style={box}>
             <span className={clsx(styles.paper, styles.shot, size.width <= PHONE && styles.phone)}>
               <img src={shot} alt={tx`${page.title}, as it was built`} draggable={false} />
@@ -688,6 +845,8 @@ export function BuiltStage({
           />
         )}
         <Caption title={tx("Built")}>
+          {captured !== null &&
+            (pictures.length ? tx("The Tester’s picture of this version.") : tx("Captured from this version."))}
           {picture && (compared?.picture ? <PictureTime atMs={compared.atMs} /> : tx("A picture its checks left."))}
         </Caption>
       </div>
@@ -695,8 +854,53 @@ export function BuiltStage({
   );
 }
 
-const differs = (compared: ReturnType<typeof comparedNow>) =>
-  !!compared && !compared.accepted && compared.differences.length > 0;
+const differs = (compared: DesignBuilt | null) => !!compared && !isRight(compared);
+
+/** What differs in the frames and states that are not shown now: each leads there. */
+function Elsewhere({
+  built,
+  frames,
+  shown,
+  onShown,
+}: {
+  built: DesignBuilt;
+  frames: readonly DesignFrame[];
+  shown: Shown | undefined;
+  onShown: () => void;
+}) {
+  const tx = useTx();
+  const others = built.frames.flatMap((found) => {
+    const frame = frames.find((f) => f.id === found.frame);
+    const state = frame?.states.find((s) => s.id === found.state);
+    const here = frame?.id === shown?.frame.id && state?.id === shown?.state?.id;
+    return frame && state && !here && found.differences.length
+      ? [{ frame, state, count: found.differences.length }]
+      : [];
+  });
+  if (!others.length) return null;
+  return (
+    <ul className={styles.elsewhere} aria-label={tx("Differences elsewhere")}>
+      {others.map(({ frame, state, count }) => (
+        <li key={`${frame.id}/${state.id}`}>
+          <button
+            type="button"
+            onClick={() => {
+              showState(frame.id, state.id);
+              useWorkDesign.setState({ frame: frame.id });
+              onShown();
+            }}
+          >
+            <span>
+              {frames.length > 1 && `${frame.title}, `}
+              {state.title}
+            </span>
+            <span>{count}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 function PictureTime({ atMs }: { atMs: number }) {
   const tx = useTx();

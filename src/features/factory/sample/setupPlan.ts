@@ -626,6 +626,7 @@ export function setupAt(kase: SetupCase, step: number): Setup {
     skills: [],
     untouched: [],
     external: "none",
+    design: { by: "browser", capture: null },
     error: null,
     talk: read ? whenRead(kase) : whileReading([], doingAt(step)),
     acceptedMs: null,

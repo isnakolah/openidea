@@ -58,8 +58,16 @@ import styles from "./Canvas.module.css";
 export interface CanvasNode extends Rect {
   id: string;
   title: string;
-  /** Muted, after the title. */
-  note?: string | null;
+  /** Under the title, one line of it. */
+  caption?: string | null;
+  /** The title of a row, over its first frame. */
+  heading?: string | null;
+  /** At the end of the title: a switch, a mark. It keeps its size at every zoom. */
+  tools?: ReactNode;
+  /** For looking only: nothing on it is selected, moved or commented on. */
+  looks?: boolean;
+  /** `content` is a whole document. Only the nearest ones are drawn, the others are a sheet with their title. */
+  heavy?: boolean;
   titled?: "above" | "below" | "none";
   /** Who draws it now. */
   holder?: string | null;
@@ -74,6 +82,7 @@ export interface CanvasNode extends Rect {
 
 export interface CanvasControls {
   view: View;
+  focus(): void;
   zoomIn(): void;
   zoomOut(): void;
   actualSize(): void;
@@ -89,6 +98,31 @@ const SNAP = 6;
 const CLICK = 3;
 const UI = "data-canvas-ui";
 const TITLE_ROOM = 44;
+/** Narrower than this a title has no room for what stands at its end. */
+const TOOLS_ROOM = 150;
+/** Documents drawn at once. */
+export const MOST_LIVE = 24;
+/** Under this zoom nobody can read a drawing. */
+export const LEAST_LIVE_ZOOM = 0.12;
+
+const LINE = 18;
+/** How far over a frame its words begin. */
+const wordsOver = (n: CanvasNode) =>
+  n.titled === "none" ? 0 : 22 + (n.caption ? LINE : 0) + (n.heading ? LINE + 8 : 0);
+
+/** Which documents are drawn: those nearest to the middle of the screen, none when all are too small. */
+export function liveOf(nodes: readonly CanvasNode[], view: View, screen: Size): ReadonlySet<string> {
+  if (view.zoom < LEAST_LIVE_ZOOM) return new Set();
+  const middle = toCanvas(view, { x: screen.width / 2, y: screen.height / 2 });
+  const far = (n: Rect) => Math.hypot(n.x + n.width / 2 - middle.x, n.y + n.height / 2 - middle.y);
+  return new Set(
+    nodes
+      .filter((n) => n.heavy)
+      .sort((a, b) => far(a) - far(b))
+      .slice(0, MOST_LIVE)
+      .map((n) => n.id),
+  );
+}
 
 type Gesture =
   | { kind: "pan"; from: Point; view: View }
@@ -109,10 +143,23 @@ export interface CanvasProps {
   children?: (view: View, screen: Size) => ReactNode;
   /** More of the canvas the first view has to show, such as the titles of options. */
   frame?: Rect | null;
+  /** Brought into view when it appears. */
+  look?: Rect | null;
   onMenu?: (e: { clientX: number; clientY: number }, node: string | null) => void;
 }
 
-export function Canvas({ page, label, nodes, comments, present, backdrop, children, frame, onMenu }: CanvasProps) {
+export function Canvas({
+  page,
+  label,
+  nodes,
+  comments,
+  present,
+  backdrop,
+  children,
+  frame,
+  look: shows,
+  onMenu,
+}: CanvasProps) {
   const tx = useTx();
   const root = useRef<HTMLDivElement>(null);
   const [screen, setScreen] = useState<Size>({ width: 0, height: 0 });
@@ -130,7 +177,10 @@ export function Canvas({ page, label, nodes, comments, present, backdrop, childr
   const gesture = useRef<Gesture | null>(null);
 
   const extent = useMemo(() => {
-    const all = nodes.map((n) => (n.titled === "none" ? n : { ...n, y: n.y - 24, height: n.height + 24 }));
+    const all = nodes.map((n) => {
+      const over = n.titled === "none" ? 0 : wordsOver(n) + 2;
+      return { ...n, y: n.y - over, height: n.height + over };
+    });
     return boundsOf(frame ? [...all, frame] : all);
   }, [nodes, frame]);
   const view = kept ?? (screen.width ? firstView(extent, screen) : HOME);
@@ -155,6 +205,7 @@ export function Canvas({ page, label, nodes, comments, present, backdrop, childr
 
   const controls: CanvasControls = {
     view,
+    focus: () => root.current?.focus({ preventScroll: true }),
     zoomIn: () => look(zoomAt(view, zoomStep(view.zoom, 1), middle)),
     zoomOut: () => look(zoomAt(view, zoomStep(view.zoom, -1), middle)),
     actualSize: () => look(zoomAt(view, 1, middle)),
@@ -226,11 +277,19 @@ export function Canvas({ page, label, nodes, comments, present, backdrop, childr
     showSelection();
   }, [selection]);
 
+  const showArea = useEffectEvent(() => {
+    if (shows && screen.width) look(reveal(view, shows, screen));
+  });
+  const areaKey = shows ? [shows.x, shows.y, shows.width, shows.height].join() : null;
+  useEffect(() => {
+    showArea();
+  }, [areaKey]);
+
   const select = (ids: readonly string[]) => useDesign.setState({ selection: ids });
   const nodeAt = (p: Point) => {
     const c = toCanvas(view, p);
     return nodes.findLast(
-      (n) => n.opacity !== 0 && c.x >= n.x && c.x <= n.x + n.width && c.y >= n.y && c.y <= n.y + n.height,
+      (n) => n.opacity !== 0 && !n.looks && c.x >= n.x && c.x <= n.x + n.width && c.y >= n.y && c.y <= n.y + n.height,
     );
   };
   const held = () => showStatusInfo(translate("This frame is being drawn. Comment on it instead."));
@@ -279,7 +338,7 @@ export function Canvas({ page, label, nodes, comments, present, backdrop, childr
     else if (g.kind === "area") {
       const rect = between(toCanvas(view, g.from), toCanvas(view, p));
       setArea(rect);
-      const inside = nodes.filter((n) => n.opacity !== 0 && intersects(n, rect)).map((n) => n.id);
+      const inside = nodes.filter((n) => n.opacity !== 0 && !n.looks && intersects(n, rect)).map((n) => n.id);
       select([...new Set([...g.keep, ...inside])]);
     } else if (g.kind === "move") {
       if (!g.moved && Math.hypot(dx, dy) < CLICK) return;
@@ -292,7 +351,7 @@ export function Canvas({ page, label, nodes, comments, present, backdrop, childr
       g.moved = true;
       const ids = new Set(g.ids);
       // Holding ⌘ (Ctrl) moves freely.
-      const others = e.metaKey || e.ctrlKey ? [] : nodes.filter((n) => !ids.has(n.id));
+      const others = e.metaKey || e.ctrlKey ? [] : nodes.filter((n) => !ids.has(n.id) && !n.looks);
       setShift({ ids, ...snapMove(g.bounds, dx / view.zoom, dy / view.zoom, others, SNAP / view.zoom) });
     }
   };
@@ -312,7 +371,7 @@ export function Canvas({ page, label, nodes, comments, present, backdrop, childr
         page,
         anchorAt(
           toCanvas(view, p),
-          nodes.filter((n) => n.opacity !== 0),
+          nodes.filter((n) => n.opacity !== 0 && !n.looks),
         ),
       );
     else if (g.kind === "move" && !g.moved)
@@ -331,7 +390,7 @@ export function Canvas({ page, label, nodes, comments, present, backdrop, childr
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const target = e.target as Element;
-    if (target.closest("textarea, input, select, [role=menu]")) return;
+    if (target.closest("textarea, input, select, [role=menu], [role=combobox]")) return;
     const onButton = target.closest("button") !== null;
     const command = e.metaKey || e.ctrlKey;
     const done = (run?: () => void) => {
@@ -352,7 +411,7 @@ export function Canvas({ page, label, nodes, comments, present, backdrop, childr
     } else if (command && (e.key === "=" || e.key === "+")) done(() => controls.zoomIn());
     else if (command && e.key === "-") done(() => controls.zoomOut());
     else if (command && e.key === "0") done(() => controls.actualSize());
-    else if (command && e.key === "a") done(() => select(nodes.map((n) => n.id)));
+    else if (command && e.key === "a") done(() => select(nodes.filter((n) => !n.looks).map((n) => n.id)));
     else if (command || e.altKey) return;
     else if (e.key === " " && !onButton) {
       if (!panning) setPanning("ready");
@@ -389,6 +448,7 @@ export function Canvas({ page, label, nodes, comments, present, backdrop, childr
   const visible = screen.width
     ? nodes.filter((n) => n.opacity !== 0 || n.titled === "none").filter((n) => intersects(n, drawn))
     : [];
+  const live = liveOf(visible, view, screen);
   const shifted = (n: CanvasNode): Rect => (shift?.ids.has(n.id) ? { ...n, x: n.x + shift.dx, y: n.y + shift.dy } : n);
   const places = shift ? new Map<string, Rect>(nodes.map((n) => [n.id, shifted(n)])) : rects;
   const thread = current ? comments.find((c) => c.id === current) : undefined;
@@ -441,7 +501,7 @@ export function Canvas({ page, label, nodes, comments, present, backdrop, childr
               width={n.width}
               height={n.height}
               opacity={n.opacity}
-              content={n.content}
+              content={!n.heavy || live.has(n.id) ? n.content : <Sheet title={n.title} />}
             />
           );
         })}
@@ -462,13 +522,7 @@ export function Canvas({ page, label, nodes, comments, present, backdrop, childr
               />
             )}
             {n.titled !== "none" && width >= TITLE_ROOM && (
-              <NodeTitle
-                node={n}
-                on={on}
-                left={at.x}
-                top={n.titled === "below" ? at.y + height + 5 : at.y - 22}
-                width={width}
-              />
+              <NodeWords node={n} on={on} left={at.x} frame={at.y} below={at.y + height + 5} width={width} />
             )}
           </div>
         );
@@ -548,22 +602,69 @@ const Drawing = memo(function Drawing({
   );
 });
 
-function NodeTitle({
+/** A drawing that is not drawn now: too far away, too small, or one too many. */
+const Sheet = memo(function Sheet({ title }: { title: string }) {
+  return (
+    <span className={styles.sheet} data-sheet="">
+      {title}
+    </span>
+  );
+});
+
+/** The words over a frame, or its title under it. */
+function NodeWords({
   node,
   on,
   left,
-  top,
+  frame,
+  below,
   width,
 }: {
   node: CanvasNode;
   on: boolean;
   left: number;
-  top: number;
+  /** The top of the frame on screen. */
+  frame: number;
+  below: number;
   width: number;
 }) {
+  const under = node.titled === "below";
+  const caption = under ? null : node.caption;
+  const title = under ? below : frame - 22 - (caption ? LINE : 0);
+  return (
+    <>
+      {node.heading && !under && (
+        <h3 className={styles.rowTitle} style={{ left, top: title - LINE - 8 }}>
+          {node.heading}
+        </h3>
+      )}
+      <div className={styles.titleRow} style={{ left, top: title, width: under ? undefined : width, maxWidth: width }}>
+        <NodeTitle node={node} on={on} width={width} />
+        {node.tools && width >= TOOLS_ROOM && <span className={styles.titleTools}>{node.tools}</span>}
+      </div>
+      {caption && (
+        <p
+          className={styles.caption}
+          style={{ left, top: title + LINE, maxWidth: width }}
+          {...tooltipAttrs(caption, undefined, true)}
+        >
+          {caption}
+        </p>
+      )}
+    </>
+  );
+}
+
+function NodeTitle({ node, on, width }: { node: CanvasNode; on: boolean; width: number }) {
   const tx = useTx();
   const held = !!node.holder && node.holder !== "You";
-  const said = [node.title, node.note, held && tx("Being drawn")].filter(Boolean).join(", ");
+  const said = [node.title, held && tx("Being drawn")].filter(Boolean).join(", ");
+  if (node.looks)
+    return (
+      <span className={styles.title}>
+        <b>{node.title}</b>
+      </span>
+    );
   return (
     <button
       type="button"
@@ -571,13 +672,12 @@ function NodeTitle({
       aria-pressed={on}
       aria-label={said}
       className={clsx(styles.title, node.titled === "below" && styles.below, on && styles.titleOn)}
-      style={{ left, top, maxWidth: width }}
       // The pointer selects through the canvas; this is the keyboard's way.
       onClick={(e) => e.detail === 0 && useDesign.setState({ selection: on ? [] : [node.id] })}
       {...tooltipAttrs(said, undefined, true)}
     >
       <b>{node.title}</b>
-      {(node.note || held) && <span>{node.note ?? tx("Being drawn")}</span>}
+      {held && <span>{tx("Being drawn")}</span>}
       {held && width > 120 && <Spinner size={12} />}
     </button>
   );
@@ -597,7 +697,7 @@ function Pin({ comment, at, open }: { comment: DesignComment; at: Point; open: b
   const tx = useTx();
   const place = usePlace(comment);
   const first = comment.messages[0];
-  const by = tx(calledIn(first?.author ?? "", useMembers()));
+  const by = tx(calledIn(first?.by ?? "", useMembers()));
   return (
     <button
       type="button"

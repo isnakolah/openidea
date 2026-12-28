@@ -208,10 +208,7 @@ mod tests {
         let prod = sub("3", "sub-orders-prod");
         let found = vec![
             (&prod, vec![group("rg-orders-prod-eus-001", 4), group("NetworkWatcherRG", 1)]),
-            (
-                &dev,
-                vec![group("rg-orders-dev-eus-001", 9), group("rg-alerting-prod-eus-001", 3), group("rg-empty", 0)],
-            ),
+            (&dev, vec![group("rg-orders-dev-eus-001", 9), group("rg-alerting-prod-eus-001", 3), group("rg-empty", 0)]),
             (&np, vec![group("ME_cae-orders-np-eus_rg-x_eastus", 2), group("rg-orders-db-nonprod-eus-001", 1)]),
         ];
         let envs = environments(&found);

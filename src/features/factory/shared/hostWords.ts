@@ -183,6 +183,8 @@ const PLACES: Record<string, Place> = {
   said: { takes: "[\\s\\S]+?" },
   /** The name of a test, not a sentence about one. */
   test: { takes: "\\S*[\\w)][._:/#]\\S+|\\w+_\\w+" },
+  /** Something on a page, by its role and name: button “Save”. */
+  control: { takes: "[\\w-]+ “[^”\\n]*”" },
   roles: {
     takes: "(?:Builder|Tester|Designer|Architect|Reviewer|Specialist|Committer|Lead)s",
     say: (role) => memberWord(role.slice(0, -1)),
@@ -426,10 +428,13 @@ function say(text: string): string | null {
 /** Records and hosts of versions before call the processor "CPU". */
 const CPU = /(^|\b(?:Raise|limits:.*?) )CPU(?= (?:passed \d|reached its limit|is at \d|needs at least|from ))/;
 
+/** Built is called by its name only; the record says "shelf" as well. */
+const SHELF = / is on the Built shelf\. (?=#\d+ built it\.?$|Rename this folder\.?$)/;
+
 /** A text of the board in the person's language, if the factory itself said it; else as it is. */
 export function worded(text: string): string {
   if (useI18n.getState().locale === "en")
-    return text.replace(CPU, (_, start) => `${start}${start ? "p" : "P"}rocessor`);
+    return text.replace(CPU, (_, start) => `${start}${start ? "p" : "P"}rocessor`).replace(SHELF, " is in Built. ");
   if (!/[A-Za-z]/.test(text)) return text;
   const { known } = reader();
   const before = known.get(text);

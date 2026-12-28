@@ -389,6 +389,26 @@
   color: var(--fg-secondary);
   font-size: var(--fs-small);
 }
+.switches {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1) var(--space-2);
+  max-width: min(360px, 100cqw - 48px);
+}
+.switches > span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+.frameName {
+  overflow: hidden;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .good,
 .bad {
   --icon-color: currentColor;
@@ -475,7 +495,8 @@
 .verdict {
   width: 190px;
 }
-.under > .verdict {
+.under > .verdict,
+.verdict.wide {
   width: 280px;
 }
 .verdict p {
@@ -496,6 +517,58 @@
   gap: var(--space-1);
   margin: 0;
   padding: 0 0 0 16px;
+}
+/* What differs is as long as it is; the notes and the buttons stay in reach. */
+.changes {
+  flex: none;
+  max-height: 320px;
+  padding: 8px 10px;
+  overflow: auto;
+  border: 1px solid var(--border-content);
+  border-radius: 6px;
+  background: var(--bg-island);
+}
+.moved {
+  margin: 0;
+}
+.elsewhere {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.elsewhere button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+}
+.elsewhere button:hover {
+  background: var(--bg-tree-hover);
+}
+.elsewhere button > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.elsewhere button > span:last-child {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+.onState {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
 }
 .notes {
   display: flex;
@@ -602,6 +675,8 @@
 .pin:focus-visible,
 .mark:focus-visible,
 .spot:focus-visible,
+.elsewhere button:focus-visible,
+.changes:focus-visible,
 .verdict p:focus-visible,
 .side:focus-visible,
 .brief:focus-visible {
@@ -630,6 +705,10 @@
   }
   .viewer {
     min-height: 0;
+  }
+  .about {
+    flex-wrap: wrap;
+    padding: 4px 0;
   }
   .list {
     flex-direction: row;

@@ -66,7 +66,11 @@ const shared = [
     "vcs.shelf.rename",
     // Only while a file of a task's changes has the keyboard.
     "factory.changes.editMessage",
+    // Only while the list of design pages has the keyboard, as are the ones below.
+    "factory.design.renamePage",
   ],
+  ["code.extendSelection", "factory.design.pageUp"],
+  ["code.shrinkSelection", "factory.design.pageDown"],
   ["code.reformat", "project.reformatCode", "db.reformatValue", "vcs.reformatCommitMessage"],
   ["code.optimizeImports", "project.optimizeImports"],
   [
@@ -82,7 +86,15 @@ const shared = [
   ["code.moveStatementDown", "find.field.recentSearches", "find.popup.recentSearches"],
   ["code.foldAll", "project.collapseAll", "run.collapseAllTests"],
   ["project.expandAll", "run.expandAllTests"],
-  ["refactor.rename", "project.rename", "db.rename", "vcs.changelist.edit", "vcs.log.editMessage", "vcs.shelf.rename"],
+  [
+    "refactor.rename",
+    "project.rename",
+    "db.rename",
+    "vcs.changelist.edit",
+    "vcs.log.editMessage",
+    "vcs.shelf.rename",
+    "factory.design.renamePage",
+  ],
   ["refactor.changeSignature", "db.modifyTable"],
   ["refactor.move", "project.move"],
   ["editor.closeTab", "toolwindow.closeContent"],

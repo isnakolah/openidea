@@ -2,8 +2,8 @@
 
 use crate::factory::checks;
 use ide_core::{CancellationToken, IdeError, IdeResult};
-use ide_factory::FollowedFile;
 use ide_factory::setup::{Command, DocFact, Evidence, NoteFact, ProjectFacts, is_secret_file, scrub, short};
+use ide_factory::{FollowedFile, SetupDesign};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -166,10 +166,18 @@ pub(super) fn by_pull_request(root: &Path) -> bool {
         .is_ok_and(|url| ide_azure_devops::parse_remote(url.trim()).is_some())
 }
 
+/// How a design book that is there says Built is filled.
+fn designed(root: &Path) -> Option<SetupDesign> {
+    let book = ide_design::read(root).ok()??.book;
+    book.built_said.then_some(SetupDesign { by: book.built_by, capture: book.capture })
+}
+
 pub(super) fn facts(root: &Path, listing: &Listing) -> ProjectFacts {
     let mut p = ProjectFacts {
         name: root.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
         pull_requests: by_pull_request(root),
+        capture: crate::factory::design::capture_command(root),
+        design: designed(root),
         ..Default::default()
     };
     // The nearest to the root speaks for the project; a monorepo's parts add to the stack.

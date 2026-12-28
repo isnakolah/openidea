@@ -2,12 +2,10 @@
 import type { FactoryAction, RepositorySummary } from "@/platform/ipc";
 
 export type {
-  PrepareStep,
   RepositoryFound,
   RepositoryLanding,
   RepositorySource,
   RepositorySummary,
-  RepositoryWork,
   Terms,
   TermsChange,
 } from "@/platform/ipc";

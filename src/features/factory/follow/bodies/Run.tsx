@@ -35,6 +35,7 @@ export function Output({ body, secret, onConsole }: { body: StepBody; secret: bo
           <div className={styles.muted}>{more}</div>
         ))}
       {lines.slice(from).map((line, i) => (
+        // oxlint-disable-next-line react/no-array-index-key -- a line is known by its place in the output
         <div key={from + i} className={styles.outLine}>
           {stripAnsi(line)}
           {hidden.has(from + i) && (

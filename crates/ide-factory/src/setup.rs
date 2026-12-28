@@ -13,6 +13,7 @@ mod facts;
 pub use board::REPAIR;
 pub use evidence::*;
 
+use crate::design;
 use crate::model::*;
 use crate::models;
 use ide_core::error::ErrorKind;
@@ -162,6 +163,7 @@ impl Review {
                 })
                 .collect()
         };
+        let design = design::way(&kind, None);
         let mut edits = Vec::new();
         if let Some(kind) = &start.kind {
             edits.push(SetupEdit::SetKind { kind: kind.clone() });
@@ -194,6 +196,7 @@ impl Review {
                 progress: None,
                 share: None,
                 model_picks: Vec::new(),
+                design,
             },
             evidence: Evidence::default(),
             edits,
@@ -233,6 +236,8 @@ impl Review {
                 s.state = SourceState::Waiting;
             }
         }
+        // One of the version before says nothing about the design.
+        review.setup.design = way_of(&review.setup.kind, &review.evidence.project, &review.edits);
         if review.edition < EDITION {
             review.take_over();
         }
@@ -477,9 +482,11 @@ impl Review {
                 | SetupEdit::Add { .. }
                 | SetupEdit::Command { .. }
                 | SetupEdit::Follow { .. }
+                | SetupEdit::SetDesign { .. }
                 | SetupEdit::AnswerQuestion { .. } => {}
             }
         }
+        setup.design = way_of(&setup.kind, &e.project, &self.edits);
 
         let said: Vec<board::Said> = self
             .edits
@@ -687,6 +694,9 @@ impl Review {
                     s.read = 0;
                     s.total = None;
                 }
+            }
+            SetupEdit::SetDesign { by, capture } => {
+                design::checked_way(SetupDesign { by: *by, capture: capture.clone() })?;
             }
             SetupEdit::SetDelegation { .. } | SetupEdit::SetPlan { .. } => {}
             // Both became another edit.
@@ -906,6 +916,7 @@ fn names_its_target(edit: &SetupEdit) -> bool {
         | SetupEdit::SetLimits { .. }
         | SetupEdit::SetDelegation { .. }
         | SetupEdit::SetTeam { .. }
+        | SetupEdit::SetDesign { .. }
         // The person's own words; the line of an answer is looked up like a card.
         | SetupEdit::Add { .. }
         | SetupEdit::AnswerQuestion { .. } => true,
@@ -993,6 +1004,7 @@ fn target(edit: &SetupEdit) -> (u8, String) {
         SetupEdit::Whose { task, .. } => (12, task.as_str()),
         SetupEdit::First { task } => (13, task.as_str()),
         SetupEdit::Order { .. } => (20, ""),
+        SetupEdit::SetDesign { .. } => (21, ""),
         SetupEdit::NotPart { task, evidence } => return (14, format!("{task}:{evidence}")),
         SetupEdit::Add { title } => (15, title.as_str()),
         SetupEdit::Command { which, .. } => (16, if *which == SetupCommand::Build { "build" } else { "tests" }),
@@ -1017,6 +1029,18 @@ fn write_private(file: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let mut out = options.open(file)?;
     out.write_all(bytes)?;
     out.sync_all()
+}
+
+/// How Built is filled: as the person chose, as a book that is there says, or by what the project is.
+fn way_of(kind: &FactoryKind, project: &ProjectFacts, edits: &[SetupEdit]) -> SetupDesign {
+    let chosen = edits.iter().rev().find_map(|edit| match edit {
+        SetupEdit::SetDesign { by, capture } => {
+            design::checked_way(SetupDesign { by: *by, capture: capture.clone() }).ok()
+        }
+        _ => None,
+    });
+    let found = || project.design.clone().unwrap_or_else(|| design::way(kind, project.capture.as_deref()));
+    chosen.unwrap_or_else(found)
 }
 
 fn pick_kind(kinds: &[FactoryKind], id: Option<&str>) -> IdeResult<FactoryKind> {

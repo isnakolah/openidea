@@ -240,6 +240,24 @@ describe("Icon", () => {
   });
 });
 
+describe("the name on an icon", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  const named = () =>
+    render(<Icon name="search" />)
+      .container.querySelector("svg")!
+      .getAttribute("data-icon");
+
+  it("is written while the app is developed, for the capture of the design book", () => {
+    vi.stubEnv("MODE", "development");
+    expect(named()).toBe("search");
+  });
+
+  it("is not in the product", () => {
+    vi.stubEnv("MODE", "production");
+    expect(named()).toBeNull();
+  });
+});
+
 describe("fileIconName", () => {
   it.each([
     ["API.java", "file-java"],

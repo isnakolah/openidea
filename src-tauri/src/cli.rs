@@ -22,6 +22,11 @@ pub fn run(identifier: &str) -> Option<i32> {
         return None;
     }
     let args: Vec<String> = args.collect();
+    if let Some(args) = design_command(&args) {
+        #[cfg(windows)]
+        ide_cli::attach_console();
+        return Some(ide_design::cli::run(args.to_vec(), "openidea design"));
+    }
     #[cfg(target_os = "linux")]
     if desktop_entry_launch(&args, std::io::IsTerminal::is_terminal(&std::io::stdout())) {
         return Some(exec_app(&args));
@@ -35,6 +40,12 @@ pub fn run(identifier: &str) -> Option<i32> {
             1
         }
     })
+}
+
+/// The arguments of `openidea design …`, which works on files and needs no app. A folder of that name is
+/// `./design`.
+fn design_command(args: &[String]) -> Option<&[String]> {
+    args.split_first().filter(|(first, _)| *first == "design").map(|(_, rest)| rest)
 }
 
 /// The desktop entry starts `openidea`, `openidea --new-window` and `openidea <link>` by name, so the
@@ -139,8 +150,24 @@ fn app_bundle(exe: &Path) -> Option<PathBuf> {
     (cfg!(target_os = "macos") && bundle.extension().is_some_and(|e| e == "app")).then(|| bundle.to_path_buf())
 }
 
+/// Writes the `openidea` that this app's terminals and agents find on their `PATH`.
+fn write_command(identifier: &str) -> IdeResult<()> {
+    let exe = std::env::current_exe()?;
+    // Opened from where it was downloaded to: that path is gone at the next start.
+    if ide_cli::install::translocated(&exe) {
+        return Ok(());
+    }
+    let image = if cfg!(target_os = "linux") { std::env::var_os("APPIMAGE").map(PathBuf::from) } else { None };
+    let exe = ide_cli::install::stable_executable(&exe, image.as_deref())?;
+    let data = ide_host::data_dirs::startup_local_data_dir(identifier).map_err(IdeError::internal)?;
+    ide_tools::write_command(&data, &exe, &[CLI_FLAG]).map(drop)
+}
+
 /// Answers the `openidea` command for this app: its targets open like paths from Finder.
 pub fn serve(app: &AppHandle, identifier: &str) {
+    if let Err(e) = write_command(identifier) {
+        tracing::warn!("cannot write the openidea command: {}", e.message);
+    }
     let Some(socket) = socket::socket_path(identifier) else { return };
     let app = app.clone();
     let served = socket::serve(&socket, move |request| {
@@ -204,6 +231,16 @@ mod tests {
         let expected = cfg!(target_os = "macos").then(|| PathBuf::from("/Applications/OpenIDEA.app"));
         assert_eq!(app_bundle(exe), expected);
         assert_eq!(app_bundle(Path::new("/repo/target/debug/openidea")), None);
+    }
+
+    #[test]
+    fn design_is_a_command_and_a_folder_of_that_name_is_not() {
+        let args = |list: &[&str]| list.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(design_command(&args(&["design", "check"])), Some(&args(&["check"])[..]));
+        assert_eq!(design_command(&args(&["design"])), Some(&[][..]));
+        for other in [&["./design"][..], &["project", "design"], &["--new-window", "design"], &[]] {
+            assert_eq!(design_command(&args(other)), None);
+        }
     }
 
     #[test]

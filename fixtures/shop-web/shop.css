@@ -1,0 +1,149 @@
+:root {
+  --paper: #ffffff;
+  --ink: #1d2430;
+  --quiet: #667085;
+  --line: #e2e6ec;
+  --accent: #2f6fdb;
+  --good: #dff3e4;
+  --sent: #e3ecfb;
+  --gap: 8px;
+  --radius: 8px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 14px/20px system-ui, sans-serif;
+}
+
+main {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: calc(var(--gap) * 3);
+}
+
+/* Named as a CSS module names it. */
+._bar_1x2y3_5 {
+  display: flex;
+  justify-content: space-between;
+  gap: calc(var(--gap) * 2);
+  padding: calc(var(--gap) * 2) calc(var(--gap) * 3);
+  border-bottom: 1px solid var(--line);
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--gap) * 2);
+}
+
+a {
+  color: var(--accent);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: var(--gap);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.badge {
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: var(--line);
+}
+
+.badge--paid {
+  background: var(--good);
+}
+
+.badge--sent {
+  background: var(--sent);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: calc(var(--gap) * 2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: grid;
+  gap: var(--gap);
+  padding: calc(var(--gap) * 2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.card__title {
+  font-size: 16px;
+}
+
+.empty {
+  padding: calc(var(--gap) * 6);
+  color: var(--quiet);
+  text-align: center;
+}
+
+.btn {
+  height: 32px;
+  padding: 0 calc(var(--gap) * 2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+
+.btn--primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--paper);
+}
+
+dialog {
+  width: 360px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--gap);
+}
+
+@media (min-width: 720px) {
+  .cards {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .wide {
+    display: none;
+  }
+
+  main {
+    padding: calc(var(--gap) * 2);
+  }
+}

@@ -486,6 +486,13 @@ impl FactoryService {
         }
     }
 
+    /// Something changed under the design book's folder of the project at `root`, or in its `.git`.
+    pub(crate) fn design_on_disk(&self, root: &Path) {
+        if let Some(running) = self.running(root) {
+            design::on_disk(&running);
+        }
+    }
+
     pub(crate) fn running(&self, root: &Path) -> Option<Arc<Running>> {
         self.live.lock().get(root).filter(|r| !r.is_stopped()).cloned()
     }
@@ -926,11 +933,20 @@ pub fn is_design(action: &FactoryAction) -> bool {
     use FactoryAction as A;
     matches!(
         action,
-        A::DesignFrameSave { .. }
-            | A::DesignFrameMove { .. }
+        A::DesignPageAdd { .. }
+            | A::DesignBuiltBySet { .. }
+            | A::DesignSampleAdd { .. }
+            | A::DesignPageChange { .. }
+            | A::DesignPageRemove { .. }
+            | A::DesignPagesOrder { .. }
+            | A::DesignGroups { .. }
+            | A::DesignFramesMove { .. }
+            | A::DesignFrameChange { .. }
             | A::DesignFrameRemove { .. }
+            | A::DesignPutBack { .. }
+            | A::DesignDraw { .. }
+            | A::DesignMakeTask { .. }
             | A::DesignHold { .. }
-            | A::DesignPageAdd { .. }
             | A::DesignComment { .. }
             | A::DesignReply { .. }
             | A::DesignResolve { .. }
@@ -940,6 +956,7 @@ pub fn is_design(action: &FactoryAction) -> bool {
             | A::DesignCompare { .. }
             | A::DesignAccept { .. }
             | A::DesignEntrySave { .. }
+            | A::DesignEntryFrom { .. }
             | A::DesignAdd { .. }
     )
 }

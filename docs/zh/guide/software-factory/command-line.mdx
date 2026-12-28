@@ -30,6 +30,24 @@ openidea-server factory log --hours 8
 
 如果主机上的服务正在运行，命令会交给它，工作会继续。否则命令自行打开项目，完成一件事后结束，这时没有 agent 在工作。用 `openidea-server --serve` 启动服务。
 
+## 设计手册
+
+`openidea design` 用于读取、绘制和检查项目的[设计手册](/zh/guide/software-factory/design#在终端中使用)。在主机上，同样的命令是 `openidea-server design`。它们直接处理文件，有没有工厂都可以使用，OpenIDEA 会读取更改。它们不能启动截取。
+
+| 命令                                    | 作用                           |
+| --------------------------------------- | ------------------------------ |
+| `openidea design list [words]`          | 列出页面、画框及其状态         |
+| `openidea design read <place>`          | 显示绘图的大纲或其中一部分     |
+| `openidea design copy <place> --page …` | 将已构建的界面复制到“即将推出” |
+| `openidea design change <place>`        | 更改“即将推出”中的绘图         |
+| `openidea design screens`               | 列出由浏览器绘制的界面         |
+| `openidea design screens add <place> …` | 添加一个界面                   |
+| `openidea design check`                 | 说明文件是否正常               |
+
+该命令可在 OpenIDEA 的终端中使用。若要在其他终端中使用，请运行一次“安装 'openidea' 命令”。要打开名为 `design` 的文件夹，请输入 `openidea ./design`。
+
+在 OpenIDEA 自己的仓库中，同样的命令是 `pnpm design`，见 [UI 规范](/zh/contribute/guidelines/ui#设计手册)。
+
 ## 在脚本中使用
 
 - `--json` 输出 JSON，错误也是：`{"error": {"kind", "message", "exit"}}`。

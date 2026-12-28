@@ -1,267 +1,521 @@
-//! Keeps the design book as files of the project, under `.openidea/design/`.
+//! The design book of the project: everything under `.openidea/design/` of its main checkout.
 //!
-//! `book.json` holds the entries, pages, choices and comments, `frames/` the drawings and
-//! `versions/` every earlier content by its digest. The factory's record leads: the files follow it
-//! and start it again on another computer. What the book starts from is read from the project's own
-//! files; nothing in them runs, and imported pages can load nothing from outside.
+//! The files are the project's, and Git's. The factory's record has the same book, to be shown and changed at
+//! once. [`sync`] keeps the two in line, [`merge`] says what happens where both changed. Who draws, in the
+//! window or as an agent, goes through here: the drawing is planned from the files, asked of the record and
+//! then written. [`drawings`] puts drawings together to be shown, and [`proof`] holds them beside what was built.
 
+mod bring;
+mod capture;
+mod drawings;
 mod gather;
+mod merge;
+mod pictures;
+mod proof;
+mod sync;
 
-use ide_core::error::ErrorKind;
-use ide_core::{CancellationToken, IdeError, IdeResult};
-use ide_factory::design::{self, MOST_HTML};
-use ide_factory::{DesignBook, Factory, FactoryPaths};
+pub use capture::{
+    CaptureAsk, DesignCaptureJob, DesignCaptureWanted, DesignCaptured, DesignFailed, DesignRawFile, DesignRefused,
+    PictureAsk, accept, asked, capture, claimed, ended, sent, split, when_running,
+};
+pub use gather::capture_command;
+pub(crate) use merge::is_comment;
+pub use sync::{filled, on_disk, put_back, start, sync, write_book};
+
+use super::runner::Running;
+use crate::ops::blocking;
+use ide_agent::AgentTaskFactory;
+use ide_core::{IdeError, IdeResult};
+use ide_design::draw::{NewFrame, PageInput, ReadInput, arrange, brief_text, plan_text, read_text};
+use ide_design::files::from_file;
+use ide_design::{Change, CopyTo, MOST_DRAWING, Plan, Spot, digest, free, plan_change, plan_copy, written};
+use ide_factory::design as engine;
+use ide_factory::{
+    Actor, DesignBook, DesignDifference, DesignFrame, DesignFrameChange, DesignFrameState, DesignPageChange,
+    DesignShelf, DesignStateTitle, DesignVersion, Factory, FactoryAction, FactoryPaths, FactoryReceipt, FactoryRequest,
+};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use specta::Type;
+use std::path::Path;
+use std::sync::Arc;
+use sync::{Desk, Memory, desk};
 
-pub const FOLDER: &str = ".openidea/design";
+pub const FOLDER: &str = ide_design::FOLDER;
 const BOOK: &str = "book.json";
-/// Two writers of one folder would lose each other's files.
-static WRITING: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
 
-#[derive(Serialize, Deserialize)]
+/// The book when it is another one than the window has.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
-struct Saved {
-    format: u32,
-    /// Without the drawings and without who is on the canvas now.
-    book: DesignBook,
-    /// The file and digest of each frame's drawing.
-    frames: BTreeMap<String, SavedFrame>,
-}
-#[derive(Clone, PartialEq, Serialize, Deserialize)]
-struct SavedFrame {
-    file: String,
-    digest: String,
+pub struct DesignRead {
+    /// Names what the book is now. Given back as `known`, the same book is not sent again.
+    pub stamp: String,
+    pub book: Option<DesignBook>,
 }
 
-fn io(path: &Path) -> impl FnOnce(std::io::Error) -> IdeError + '_ {
-    move |e| IdeError::new(ErrorKind::Io, format!("{}: {e}", path.display()))
+/// Which drawing is wanted. A `spot` is `page/frame/state`; without the state it is the frame's first.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum DesignDrawingOf {
+    State {
+        spot: String,
+    },
+    /// An earlier drawing of a state.
+    Version {
+        spot: String,
+        digest: String,
+    },
+    /// The built screen as it was when the state was copied from it.
+    From {
+        spot: String,
+    },
+    /// What a task built, as it was compared.
+    Document {
+        digest: String,
+    },
+    /// A version of an entry.
+    Entry {
+        digest: String,
+    },
 }
 
-/// The book's folder. It must really be in the project: a link would write somewhere else.
-fn folder(root: &Path, create: bool) -> IdeResult<PathBuf> {
-    let mut at = root.to_path_buf();
-    for part in FOLDER.split('/').chain([""]) {
-        if std::fs::symlink_metadata(&at).is_ok_and(|m| m.file_type().is_symlink()) && at != root {
+/// A whole still document, or why there is none.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DesignDrawing {
+    pub document: Option<String>,
+    pub problem: Option<String>,
+}
+
+/// What a state changes of the built screen it was copied from.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DesignDifferences {
+    pub from: Option<String>,
+    /// The built screen has changed since.
+    pub moved_on: bool,
+    pub differences: Vec<DesignDifference>,
+    /// The page's own rules that it uses.
+    pub css: String,
+    pub tokens: Vec<String>,
+    /// The source files of what changed.
+    pub sources: Vec<String>,
+}
+
+/// What the page itself can draw: no markup passes through the window.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum DesignDrawRequest {
+    /// Without a page it goes on a new one with this title. One state of a screen the page has already
+    /// becomes a new state there.
+    Copy { from: String, all_states: bool, page: Option<String>, title: Option<String> },
+    /// A copy of a state as a new one.
+    State { spot: String, title: String },
+    /// An earlier drawing again.
+    Restore { spot: String, digest: String },
+}
+
+/// What `design_compare` says. No `differences`: nobody said anything. An empty list: nothing else differs.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CompareAsk {
+    pub page: String,
+    pub picture: Option<String>,
+    pub checked: Option<String>,
+    pub differences: Option<Vec<String>>,
+}
+
+fn request(action: FactoryAction) -> FactoryRequest {
+    FactoryRequest { id: uuid::Uuid::new_v4().simple().to_string(), action }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Showing
+
+pub async fn read(factory: &Factory, paths: &FactoryPaths, known: Option<&str>) -> IdeResult<DesignRead> {
+    drawings::read(factory, paths, known).await
+}
+
+pub async fn drawing(factory: &Factory, paths: &FactoryPaths, of: DesignDrawingOf) -> IdeResult<DesignDrawing> {
+    drawings::drawing(factory, paths, of).await
+}
+
+pub async fn versions(factory: &Factory, spot: &str) -> IdeResult<Vec<DesignVersion>> {
+    drawings::versions(factory, spot).await
+}
+
+pub async fn difference(factory: &Factory, paths: &FactoryPaths, spot: &str) -> IdeResult<DesignDifferences> {
+    drawings::difference(factory, paths, spot).await
+}
+
+// ---------------------------------------------------------------------------------------------
+// Drawing
+
+struct Drawn {
+    said: String,
+    receipt: FactoryReceipt,
+}
+
+/// What has to be kept before a plan is carried out.
+struct Prepared {
+    plan: Plan,
+    said: String,
+    /// Styles and first drawings, which the record does not have.
+    beside: Vec<(String, String)>,
+    /// What stood in a file that no digest names: too large, or no drawing at all.
+    unnamed: Vec<(String, String)>,
+}
+
+fn prepare(
+    root: &Path,
+    book: &DesignBook,
+    desk: &Desk,
+    drawings: &ide_factory::Drawings,
+    plan: impl FnOnce(&Path, &DesignBook) -> IdeResult<Plan>,
+) -> IdeResult<Prepared> {
+    let plan = plan(root, book)?;
+    let said = plan_text(root, book, &drawings::shared(desk, root)?.1, &plan)?;
+    let mut beside = Vec::new();
+    for (path, content) in &plan.put {
+        let is_first = path.contains("/from/");
+        if path.ends_with(".html") && content.len() > MOST_DRAWING {
             return Err(IdeError::invalid(format!(
-                "{} is a link. The design book is not written through it",
-                at.display()
+                "The drawing would be {} KB. At most {} KB fit. Cut it, or put a large picture in smaller.",
+                content.len().div_ceil(1024),
+                MOST_DRAWING >> 10
             )));
         }
-        if !part.is_empty() {
-            at.push(part);
+        drawings.put(content)?;
+        if is_first || path.ends_with(".css") {
+            beside.push((path.clone(), content.clone()));
         }
     }
-    if create {
-        for sub in ["frames", "versions"] {
-            let sub = at.join(sub);
-            if std::fs::symlink_metadata(&sub).is_ok_and(|m| m.file_type().is_symlink()) {
-                return Err(IdeError::invalid(format!(
-                    "{} is a link. The design book is not written through it",
-                    sub.display()
-                )));
+    let mut unnamed = Vec::new();
+    for frame in &plan.frames {
+        let Some(there) = book.frames.iter().find(|f| f.id == frame.id) else { continue };
+        for state in &there.states {
+            let path = merge::drawing_of(&frame.page, frame.name(), &state.id);
+            if !plan.put.iter().any(|(put, _)| *put == path) {
+                continue;
             }
-            std::fs::create_dir_all(&sub).map_err(io(&sub))?;
-        }
-    }
-    Ok(at)
-}
-
-/// A frame's id as a file name. Members choose ids, so any other one is named by its digest.
-fn file_name(id: &str) -> String {
-    let plain = !id.is_empty()
-        && id.len() <= 64
-        && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
-    if plain { format!("{id}.html") } else { format!("{}.html", design::digest(id)) }
-}
-
-fn is_digest(text: &str) -> bool {
-    text.len() == 32 && text.bytes().all(|b| b.is_ascii_hexdigit())
-}
-
-fn write(path: &Path, bytes: &[u8]) -> IdeResult<()> {
-    if std::fs::read(path).is_ok_and(|old| old == bytes) {
-        return Ok(());
-    }
-    ide_vfs::write_atomic(path, bytes).map(|_| ())
-}
-
-fn keep_version(dir: &Path, content: &str) -> IdeResult<()> {
-    let path = dir.join("versions").join(design::digest(content));
-    if path.is_file() { Ok(()) } else { write(&path, content.as_bytes()) }
-}
-
-fn saved(dir: &Path) -> IdeResult<Option<Saved>> {
-    let path = dir.join(BOOK);
-    match std::fs::read(&path) {
-        Ok(bytes) => serde_json::from_slice(&bytes)
-            .map(Some)
-            .map_err(|e| IdeError::invalid(format!("{} can't be read: {e}", path.display()))),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(io(&path)(e)),
-    }
-}
-
-/// Writes the book's files; returns what the person should know. A drawing changed by hand is kept
-/// among the versions before the record's own drawing takes its place.
-pub fn write_book(root: &Path, book: &DesignBook) -> IdeResult<Vec<String>> {
-    let _writing = WRITING.lock();
-    let dir = folder(root, true)?;
-    // An unreadable old file is replaced: the record leads, and git keeps the file.
-    let before = saved(&dir).ok().flatten().map(|s| s.frames).unwrap_or_default();
-    let mut told = Vec::new();
-    let mut frames = BTreeMap::new();
-    for f in &book.frames {
-        let file = file_name(&f.id);
-        let path = dir.join("frames").join(&file);
-        let digest = design::digest(&f.html);
-        if let Ok(there) = std::fs::read_to_string(&path) {
-            let there_digest = design::digest(&there);
-            if there_digest != digest && before.get(&f.id).is_none_or(|b| b.digest != there_digest) {
-                keep_version(&dir, &there)?;
-                told.push(format!(
-                    "{} was changed outside the factory. That copy is kept as version {there_digest}",
-                    f.title
-                ));
-            }
-        }
-        keep_version(&dir, &f.html)?;
-        write(&path, f.html.as_bytes())?;
-        frames.insert(f.id.clone(), SavedFrame { file, digest });
-    }
-    for e in &book.entries {
-        if let Some(value) = &e.value {
-            keep_version(&dir, value)?;
-        }
-    }
-    let mut book = book.clone();
-    book.present.clear();
-    for f in &mut book.frames {
-        f.html.clear();
-        f.holder = None;
-    }
-    let text = serde_json::to_string_pretty(&Saved { format: 1, book, frames: frames.clone() })
-        .map_err(|e| IdeError::internal(e.to_string()))?;
-    write(&dir.join(BOOK), format!("{text}\n").as_bytes())?;
-    // Only files this book wrote, and only when they still hold what it wrote.
-    for (id, old) in before {
-        let path = dir.join("frames").join(file_name(&id));
-        if !frames.contains_key(&id)
-            && old.file == file_name(&id)
-            && std::fs::read_to_string(&path).is_ok_and(|text| design::digest(&text) == old.digest)
-        {
-            std::fs::remove_file(&path).map_err(io(&path))?;
-        }
-    }
-    Ok(told)
-}
-
-/// The book as its files hold it, `None` when there is none.
-pub fn read_book(root: &Path) -> IdeResult<Option<DesignBook>> {
-    let dir = folder(root, false)?;
-    let Some(Saved { format, mut book, .. }) = saved(&dir)? else { return Ok(None) };
-    if format != 1 {
-        return Err(IdeError::unavailable("The design book was written by a newer OpenIDEA"));
-    }
-    book.present.clear();
-    for f in &mut book.frames {
-        let path = dir.join("frames").join(file_name(&f.id));
-        let size = std::fs::symlink_metadata(&path).map_err(io(&path))?;
-        if !size.is_file() || size.len() > MOST_HTML as u64 {
-            return Err(IdeError::invalid(format!("{} is not a drawing of this book", path.display())));
-        }
-        f.html = std::fs::read_to_string(&path).map_err(io(&path))?;
-        f.holder = None;
-    }
-    Ok(Some(book))
-}
-
-/// The content an entry's version had; `None` when it was not kept.
-pub fn version(root: &Path, digest: &str) -> IdeResult<Option<String>> {
-    if !is_digest(digest) {
-        return Err(IdeError::invalid("That is not a version of a design"));
-    }
-    let path = folder(root, false)?.join("versions").join(digest);
-    match std::fs::symlink_metadata(&path) {
-        Ok(m) if m.is_file() && m.len() <= MOST_HTML as u64 => {
-            let text = std::fs::read_to_string(&path).map_err(io(&path))?;
-            Ok((design::digest(&text) == digest).then_some(text))
-        }
-        _ => Ok(None),
-    }
-}
-
-async fn blocking<T: Send + 'static>(f: impl FnOnce() -> IdeResult<T> + Send + 'static) -> IdeResult<T> {
-    tokio::task::spawn_blocking(f).await.map_err(|e| IdeError::internal(e.to_string()))?
-}
-
-/// Starts the book of an active factory when it is empty: from its files, or from what the project has.
-pub async fn start(factory: &Factory, paths: &FactoryPaths, cancel: CancellationToken) -> IdeResult<()> {
-    let empty = |b: &DesignBook| b.entries.is_empty() && b.frames.is_empty() && b.pages.is_empty();
-    if !factory.read(|s| empty(&s.design)).await? {
-        return sync(factory, paths).await;
-    }
-    let root = paths.root.clone();
-    enum From {
-        Files(Box<DesignBook>),
-        Project(design::Gathered),
-    }
-    let from = blocking(move || {
-        Ok(match read_book(&root)? {
-            Some(book) => From::Files(Box::new(book)),
-            None => From::Project(gather::project(&root, &cancel)?),
-        })
-    })
-    .await?;
-    factory
-        .record(|c| {
-            // Someone may have drawn meanwhile.
-            if !empty(&c.state.design) {
-                return Ok(());
-            }
-            match from {
-                From::Files(book) => {
-                    c.state.design = *book;
-                    Ok(())
+            if let Ok(text) = std::fs::read_to_string(root.join(FOLDER).join(&path)) {
+                let is = drawings.put(&text)?;
+                if state.digest.is_none() {
+                    unnamed.push((format!("{}/{}", frame.id, state.id), is));
                 }
-                From::Project(gathered) => design::take_in(c, gathered),
             }
-        })
-        .await?;
-    sync(factory, paths).await
+        }
+    }
+    Ok(Prepared { plan, said, beside, unnamed })
 }
 
-/// Reads files added to the book, then brings its files up to date. Call after a change of the book.
-pub async fn sync(factory: &Factory, paths: &FactoryPaths) -> IdeResult<()> {
-    let wanted = factory.read(|s| design::unread(&s.design)).await?;
-    if !wanted.is_empty() {
-        let root = paths.root.clone();
-        let (gathered, failed) = blocking(move || Ok(gather::added(&root, &wanted))).await?;
-        factory
-            .record(|c| {
-                for (id, why) in failed {
-                    c.state.design.entries.retain(|e| e.id != id || e.version > 0);
-                    design::note(c, why, None);
-                }
-                design::take_in(c, gathered)
-            })
-            .await?;
-    }
+/// Draws: the files are read, the plan is made from them, the record is asked, and then it is written.
+async fn draw(
+    factory: &Factory,
+    paths: &FactoryPaths,
+    actor: Actor,
+    plan: impl FnOnce(&Path, &DesignBook) -> IdeResult<Plan> + Send + 'static,
+) -> IdeResult<Drawn> {
+    let desk = desk(paths);
+    let mut memory = desk.work.lock().await;
+    sync::look_now(factory, paths, &mut memory).await?;
     let book = factory.read(|s| s.design.clone()).await?;
-    let root = paths.root.clone();
-    let told = blocking(move || write_book(&root, &book)).await?;
-    if !told.is_empty() {
+    let (root, at, drawings) = (paths.root.clone(), desk.clone(), factory.drawings().clone());
+    let Prepared { plan, said, beside, unnamed } =
+        blocking(move || prepare(&root, &book, &at, &drawings, plan)).await?;
+    let before = sync::wait(factory, paths, beside).await?;
+    // A state without a drawing goes along: the record keeps it and says why it is empty.
+    let action = FactoryAction::DesignDraw { page: Box::new(plan.page), frames: plan.frames };
+    let receipt = match factory.draw(actor, request(action)).await {
+        Ok(receipt) => receipt,
+        Err(e) => {
+            let data = paths.data.clone();
+            blocking(move || sync::save(&data, &before)).await?;
+            return Err(e);
+        }
+    };
+    if !unnamed.is_empty() {
         factory
             .record(|c| {
-                for line in told {
-                    design::note(c, line, None);
-                }
+                unnamed.iter().for_each(|(spot, is)| engine::drew(c, spot, Some(is)));
                 Ok(())
             })
             .await?;
     }
-    Ok(())
+    write(factory, paths, &mut memory).await;
+    Ok(Drawn { said, receipt })
+}
+
+/// The change is on record already, so a failure is only told and written with the next look.
+async fn write(factory: &Factory, paths: &FactoryPaths, memory: &mut Memory) {
+    if let Err(e) = sync::look(factory, paths, memory, None).await {
+        tracing::warn!("factory: writing the design book: {}", e.message);
+    }
+}
+
+pub async fn copy(running: &Arc<Running>, actor: Actor, from: Spot, all_states: bool, to: CopyTo) -> IdeResult<String> {
+    let plan = move |root: &Path, book: &DesignBook| plan_copy(root, book, &from, all_states, &to);
+    draw(&running.factory, &running.paths(), actor, plan).await.map(|drawn| drawn.said)
+}
+
+pub async fn change(running: &Arc<Running>, actor: Actor, change: Change) -> IdeResult<String> {
+    let plan = move |root: &Path, book: &DesignBook| plan_change(root, book, &change);
+    draw(&running.factory, &running.paths(), actor, plan).await.map(|drawn| drawn.said)
+}
+
+pub async fn new_frame(running: &Arc<Running>, actor: Actor, frame: NewFrame) -> IdeResult<String> {
+    change(running, actor, Change::New(frame)).await
+}
+
+/// What the person draws from the window.
+pub async fn drawn(factory: &Factory, paths: &FactoryPaths, asked: DesignDrawRequest) -> IdeResult<FactoryReceipt> {
+    let done = match asked {
+        DesignDrawRequest::Copy { from, all_states, page, title } => {
+            let from: Spot = from.parse()?;
+            let plan = move |root: &Path, book: &DesignBook| match page {
+                Some(page) => match beside(book, &from, &page).filter(|_| !all_states) {
+                    Some(frame) => plan_again(root, book, &from, frame, title.as_deref()),
+                    None => plan_copy(root, book, &from, all_states, &CopyTo { page, title, option: None }),
+                },
+                None => {
+                    let named = || book.frames.iter().find(|f| f.id == from.frame_id()).map(|f| f.title.clone());
+                    let page = title.or_else(named).unwrap_or_default();
+                    plan_copy(root, book, &from, all_states, &CopyTo { page, title: None, option: None })
+                }
+            };
+            draw(factory, paths, Actor::Person, plan).await?
+        }
+        DesignDrawRequest::State { spot, title } => {
+            let change = Change::Edit { spot: spot.parse()?, edits: Vec::new(), css: None, as_state: Some(title) };
+            let plan = move |root: &Path, book: &DesignBook| plan_change(root, book, &change);
+            draw(factory, paths, Actor::Person, plan).await?
+        }
+        DesignDrawRequest::Restore { spot, digest } => {
+            let spot: Spot = spot.parse()?;
+            let named = |s: &ide_factory::State| {
+                let (frame, state) = state_in(&s.design, &spot)?;
+                Ok::<_, IdeError>(format!("{}/{}", frame.id, state.id))
+            };
+            let earlier = factory.read(named).await??;
+            let known = factory.read(|s| engine::versions(s, &earlier).iter().any(|v| v.digest == digest)).await?;
+            let text = factory.drawings().get(&digest).filter(|_| known);
+            let text = text.ok_or_else(|| IdeError::not_found("This drawing is not kept on this computer."))?;
+            let plan = move |_: &Path, book: &DesignBook| plan_restored(book, &spot, &text);
+            draw(factory, paths, Actor::Person, plan).await?
+        }
+    };
+    Ok(done.receipt)
+}
+
+fn state_in<'a>(book: &'a DesignBook, spot: &Spot) -> IdeResult<(&'a DesignFrame, &'a DesignFrameState)> {
+    let nothing = || IdeError::not_found(format!("The design book has no drawing {spot}"));
+    let id = spot.frame_id();
+    let frame = book.frames.iter().find(|f| f.id == id).ok_or_else(nothing)?;
+    let state = match &spot.state {
+        Some(state) => frame.states.iter().find(|s| s.id == *state),
+        None => frame.states.first(),
+    };
+    Ok((frame, state.ok_or_else(nothing)?))
+}
+
+/// The frame of `page` that draws the built screen of `from`.
+fn beside<'a>(book: &'a DesignBook, from: &Spot, page: &str) -> Option<&'a DesignFrame> {
+    let is_built = book.pages.iter().any(|p| p.id == from.page && p.shelf == DesignShelf::Built);
+    let screen = from.frame_id();
+    book.frames.iter().find(|f| is_built && f.page == page && f.screen() == screen)
+}
+
+/// A built state again, beside what was made of it.
+fn plan_again(
+    root: &Path,
+    book: &DesignBook,
+    from: &Spot,
+    frame: &DesignFrame,
+    title: Option<&str>,
+) -> IdeResult<Plan> {
+    let (source, state) = state_in(book, from)?;
+    let page = book.pages.iter().find(|p| p.id == frame.page).cloned();
+    let page = page.ok_or_else(|| IdeError::not_found("That page is gone"))?;
+    let spot = Spot { state: Some(state.id.clone()), ..from.clone() };
+    let html = ide_design::tidy(&ide_design::drawing(root, &spot)?)?;
+    let mut frame = frame.clone();
+    let id = free(&state.id, |id| frame.states.iter().any(|s| s.id == id));
+    let wanted = title.map(str::trim).filter(|t| !t.is_empty()).unwrap_or(&state.title);
+    let is_taken = frame.states.iter().any(|s| s.title == wanted);
+    let new = DesignFrameState {
+        id: id.clone(),
+        title: if is_taken { format!("{wanted} (as built now)") } else { wanted.to_owned() },
+        width: state.width.or(Some(source.width).filter(|w| *w != frame.width)),
+        height: state.height.or(Some(source.height).filter(|h| *h != frame.height)),
+        from: Some(spot.to_string()),
+        digest: Some(digest(&html)),
+        bytes: u32::try_from(html.len()).unwrap_or(u32::MAX),
+        ..DesignFrameState::default()
+    };
+    let after = frame.states.iter().position(|s| s.id == state.id).map_or(frame.states.len(), |at| at + 1);
+    frame.states.insert(after, new);
+    let put = vec![
+        (from_file(&page.id, frame.name(), &id), html.clone()),
+        (merge::drawing_of(&page.id, frame.name(), &id), html),
+    ];
+    Ok(Plan { page, frames: vec![frame], put })
+}
+
+fn plan_restored(book: &DesignBook, spot: &Spot, text: &str) -> IdeResult<Plan> {
+    let (frame, state) = state_in(book, spot)?;
+    let page = book.pages.iter().find(|p| p.id == frame.page).cloned();
+    let page = page.ok_or_else(|| IdeError::not_found("That page is gone"))?;
+    let path = merge::drawing_of(&page.id, frame.name(), &state.id);
+    // Before the book had files of its own, whole documents were kept.
+    let is_whole = text.trim_start().get(..9).is_some_and(|start| start.eq_ignore_ascii_case("<!doctype"));
+    let html = if is_whole { gather::fragment(text)? } else { text.to_owned() };
+    let html = String::from_utf8(written(&path, html.as_bytes())?).map_err(|e| IdeError::internal(e.to_string()))?;
+    let mut frame = frame.clone();
+    for s in frame.states.iter_mut().filter(|s| s.id == state.id) {
+        (s.digest, s.problem) = (Some(digest(&html)), None);
+        s.bytes = u32::try_from(html.len()).unwrap_or(u32::MAX);
+    }
+    Ok(Plan { page, frames: vec![frame], put: vec![(path, html)] })
+}
+
+// ---------------------------------------------------------------------------------------------
+// Arranging and reading, for agents
+
+/// Names, groups, rows, captions, what a frame becomes, entries, and what goes.
+pub async fn page(running: &Arc<Running>, actor: Actor, asked: PageInput) -> IdeResult<String> {
+    let (factory, paths) = (&running.factory, running.paths());
+    let desk = desk(&paths);
+    let mut memory = desk.work.lock().await;
+    sync::look_now(factory, &paths, &mut memory).await?;
+    let before = factory.read(|s| s.design.clone()).await?;
+    let (root, book) = (paths.root.clone(), before.clone());
+    let arranged = blocking(move || arrange(&root, &book, &asked)).await?;
+    let mut said = arranged.said;
+    let mut done = Ok(());
+    for action in arranging(&before, &arranged.book) {
+        let new = matches!(action, FactoryAction::DesignPageAdd { .. }).then(|| arranged.page.clone()).flatten();
+        match factory.act(actor.clone(), request(action)).await {
+            Ok(receipt) => {
+                if let (Some(planned), Some(made)) = (new, receipt.made) {
+                    said = said.replace(&planned, &made);
+                }
+            }
+            Err(e) => {
+                done = Err(e);
+                break;
+            }
+        }
+    }
+    write(factory, &paths, &mut memory).await;
+    done.map(|()| said)
+}
+
+/// The changes that make `after` of `before`, in an order each of them is allowed in.
+fn arranging(before: &DesignBook, after: &DesignBook) -> Vec<FactoryAction> {
+    let mut out = Vec::new();
+    if before.groups != after.groups {
+        out.push(FactoryAction::DesignGroups { groups: after.groups.clone() });
+    }
+    for p in &after.pages {
+        let Some(old) = before.pages.iter().find(|old| old.id == p.id) else {
+            out.push(FactoryAction::DesignPageAdd { title: p.title.clone(), group: p.group.clone() });
+            if !p.rows.is_empty() {
+                let change = DesignPageChange { rows: Some(p.rows.clone()), ..DesignPageChange::default() };
+                out.push(FactoryAction::DesignPageChange { page: p.id.clone(), change });
+            }
+            continue;
+        };
+        let change = DesignPageChange {
+            title: (p.title != old.title).then(|| p.title.clone()),
+            group: (p.group != old.group).then(|| p.group.clone().unwrap_or_default()),
+            rows: (p.rows != old.rows).then(|| p.rows.clone()),
+            copy_settled: None,
+        };
+        if change != DesignPageChange::default() {
+            out.push(FactoryAction::DesignPageChange { page: p.id.clone(), change });
+        }
+    }
+    for f in &after.frames {
+        let Some(old) = before.frames.iter().find(|old| old.id == f.id) else { continue };
+        let titles = |f: &DesignFrame| {
+            let states = f.states.iter().map(|s| DesignStateTitle { id: s.id.clone(), title: s.title.clone() });
+            states.collect::<Vec<_>>()
+        };
+        let is_renamed = f.states.len() == old.states.len() && titles(f) != titles(old);
+        let text = |new: &Option<String>, old: &Option<String>| (new != old).then(|| new.clone().unwrap_or_default());
+        let change = DesignFrameChange {
+            caption: text(&f.caption, &old.caption),
+            row: text(&f.row, &old.row),
+            becomes: text(&f.becomes, &old.becomes),
+            states: is_renamed.then(|| titles(f)),
+            ..DesignFrameChange::default()
+        };
+        if change != DesignFrameChange::default() {
+            out.push(FactoryAction::DesignFrameChange { frame: f.id.clone(), change });
+        }
+    }
+    for e in after.entries.iter().filter(|e| before.entries.iter().all(|old| old.id != e.id)) {
+        if let Some(frame) = &e.frame {
+            let (frame, name, kind) = (frame.clone(), e.name.clone(), e.kind);
+            out.push(FactoryAction::DesignEntryFrom { frame, name, kind });
+        }
+    }
+    for p in before.pages.iter().filter(|p| after.pages.iter().all(|new| new.id != p.id)) {
+        out.push(FactoryAction::DesignPageRemove { page: p.id.clone() });
+    }
+    for f in before.frames.iter().filter(|f| after.pages.iter().any(|p| p.id == f.page)) {
+        let gone = |state| FactoryAction::DesignFrameRemove { frame: f.id.clone(), state };
+        match after.frames.iter().find(|new| new.id == f.id) {
+            None => out.push(gone(None)),
+            Some(new) => {
+                let states = f.states.iter().filter(|s| new.states.iter().all(|n| n.id != s.id));
+                out.extend(states.map(|s| gone(Some(s.id.clone()))));
+            }
+        }
+    }
+    out
+}
+
+/// What an agent reads of the book: a part of it, or with `brief` what it builds.
+pub async fn text(running: &Arc<Running>, seat: &AgentTaskFactory, asked: ReadInput) -> IdeResult<String> {
+    let (factory, paths) = (&running.factory, running.paths());
+    let desk = desk(&paths);
+    {
+        // While Git is busy it reads what is there.
+        let mut memory = desk.work.lock().await;
+        write(factory, &paths, &mut memory).await;
+    }
+    let book = factory.read(engine::shown).await?;
+    let brief = match (asked.brief, &asked.at, asked.task) {
+        (false, ..) => None,
+        (true, Some(at), None) => Some(at.clone()),
+        (true, _, task) => {
+            let task = task.or(seat.task);
+            let task = task.ok_or_else(|| IdeError::invalid("Say which page, with `at` or `task`"))?;
+            let own = |s: &ide_factory::State| {
+                let page = s.design.pages.iter().find(|p| engine::own_task(s, p) == Some(task));
+                page.map(|p| p.id.clone())
+            };
+            let nothing = || IdeError::not_found(format!("#{task} was not made from a design."));
+            Some(factory.read(own).await?.ok_or_else(nothing)?)
+        }
+    };
+    blocking(move || {
+        let shared = drawings::shared(&desk, &paths.root)?.1;
+        match brief {
+            Some(page) => brief_text(&paths.root, &book, &shared, &page),
+            None => read_text(&paths.root, &book, &shared, &asked),
+        }
+    })
+    .await
+}
+
+/// Holds what was built beside its design, and answers what differs.
+pub async fn compare(
+    running: &Arc<Running>,
+    actor: Actor,
+    seat: &AgentTaskFactory,
+    ask: CompareAsk,
+) -> IdeResult<String> {
+    proof::compare(running, actor, seat, ask).await
 }
 
 #[cfg(test)]

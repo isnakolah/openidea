@@ -1,6 +1,10 @@
 # OpenIDEA designs
 
-Every design canvas made for the app, one folder per topic. In each folder,
+The record of past design rounds. **New designs are drawn in the design book**, `.openidea/design/`:
+what is built and what is coming next, in one place. Open it in the **Design** tab of the factory, or
+start with `pnpm design list`. Don't add a folder here for a new round.
+
+Every design canvas made before the book, one folder per topic. In each folder,
 `project/` holds the screens (`*.dc.html`) and `canvas.json`, which places them on
 the canvas. `other-screens/` holds screens that were drawn but are not on the canvas.
 

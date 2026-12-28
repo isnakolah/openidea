@@ -1,0 +1,26 @@
+/* src/features/factory/board/board.module.css */
+.board__bar, .board__other {
+  display: flex;
+}
+.board__bar:hover {
+  color: var(--fg);
+}
+.board__bar:not(.board__off) > .Button__button {
+  gap: var(--space-4);
+}
+.board__bar .board__off {
+  opacity: 0.5;
+}
+@media (max-width: 600px) {
+  .board__bar {
+    display: block;
+  }
+  .board__other {
+    display: none;
+  }
+}
+@keyframes board__turn {
+  to {
+    rotate: 1turn;
+  }
+}

@@ -2758,7 +2758,14 @@ ipc! {
         /// Roles that got another model than usual, as far as the account's models are known.
         #[serde(default)]
         model_picks: Vec<ModelPick>,
+        #[serde(default)]
+        design: SetupDesign,
     }
+}
+ipc! {
+    /// How the Built side of the design book is filled, and the project's command when it has one.
+    #[derive(Default)]
+    struct SetupDesign { by: DesignBuiltBy, capture: Option<String> }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -3150,133 +3157,9 @@ ipc! {
 }
 
 // ---------------------------------------------------------------------------------------------
-// The design book and canvas
+// The design book. Its types are the book's own: it can be read without a factory.
 
-ipc! { enum DesignKind { Colour, Type, Spacing, Component, Screen, Asset } }
-ipc! { enum DesignState { InUse, Proposed, Drawing, Retired } }
-ipc! {
-    /// An entry of the design book: something the project builds on.
-    struct DesignEntry {
-        id: String,
-        kind: DesignKind,
-        name: String,
-        state: DesignState,
-        version: u32,
-        /// CSS value of a colour, type style or spacing.
-        value: Option<String>,
-        /// The frame that draws a component or screen.
-        frame: Option<String>,
-        /// Entries it is made of.
-        uses: Vec<String>,
-        width: Option<u32>,
-        comments: u32,
-        versions: Vec<DesignVersion>,
-        /// Where it was taken from, for assets and imported screens.
-        path: Option<String>,
-    }
-}
-ipc! { struct DesignVersion { number: u32, #[specta(type = Num)] at_ms: f64, by: String, note: String, digest: String } }
-ipc! {
-    struct DesignFrame {
-        id: String,
-        page: String,
-        title: String,
-        /// "Being built by #47", "Drawing now".
-        note: Option<String>,
-        #[specta(type = Num)]
-        x: f64,
-        #[specta(type = Num)]
-        y: f64,
-        #[specta(type = Num)]
-        width: f64,
-        #[specta(type = Num)]
-        height: f64,
-        /// Self-contained HTML; shown in a sandboxed frame without scripts.
-        html: String,
-        /// Who draws it now. One hand per frame; everyone else comments.
-        holder: Option<String>,
-        /// "A" or "B" when it is an option of the page's choice.
-        option: Option<String>,
-        entry: Option<String>,
-        revision: u32,
-    }
-}
-ipc! { enum ChoiceState { Open, Chosen } }
-ipc! {
-    struct DesignChoice {
-        question: String,
-        options: Vec<ChoiceOption>,
-        state: ChoiceState,
-        chosen: Option<String>,
-        by: Option<String>,
-        /// The request to mix them.
-        mix: Option<String>,
-        #[specta(type = Option<Num>)]
-        at_ms: Option<f64>,
-    }
-}
-ipc! { #[serde(rename = "DesignOption")] struct ChoiceOption { letter: String, title: String, tradeoff: String, pick: bool } }
-ipc! {
-    struct DesignPage {
-        id: String,
-        title: String,
-        task: Option<u32>,
-        in_use: bool,
-        choice: Option<DesignChoice>,
-        /// How the running product looked beside the design, as last compared.
-        #[serde(default)]
-        built: Option<DesignBuilt>,
-    }
-}
-ipc! {
-    struct DesignBuilt {
-        /// The candidate that was compared.
-        candidate: String,
-        /// The digest of its picture, a recorded proof.
-        picture: Option<String>,
-        /// How it was looked at: widths, text sizes.
-        checked: Option<String>,
-        /// What is not as designed; empty when it matches.
-        differences: Vec<String>,
-        by: String,
-        #[specta(type = Num)]
-        at_ms: f64,
-        /// The person said it looks right.
-        accepted: bool,
-    }
-}
-ipc! {
-    struct DesignComment {
-        id: String,
-        page: String,
-        frame: Option<String>,
-        number: u32,
-        /// 0–1 of the frame.
-        #[specta(type = Num)]
-        x: f64,
-        #[specta(type = Num)]
-        y: f64,
-        /// `open`, `drawing`, `changed`, `resolved`.
-        state: CommentState,
-        messages: Vec<Message>,
-    }
-}
-ipc! { enum CommentState { Open, Drawing, Changed, Resolved } }
-ipc! {
-    struct DesignBook {
-        revision: u32,
-        entries: Vec<DesignEntry>,
-        pages: Vec<DesignPage>,
-        frames: Vec<DesignFrame>,
-        comments: Vec<DesignComment>,
-        /// Who is on the canvas now, and where.
-        present: Vec<DesignPresence>,
-        history: Vec<BriefLine>,
-        #[specta(type = Option<Num>)]
-        saved_ms: Option<f64>,
-    }
-}
-ipc! { struct DesignPresence { member: String, page: String, frame: Option<String>, #[specta(type = Num)] x: f64, #[specta(type = Num)] y: f64 } }
+pub use ide_design::model::*;
 
 // ---------------------------------------------------------------------------------------------
 // Changing the factory
@@ -4028,30 +3911,69 @@ pub enum FactoryAction {
         skill: String,
     },
     // Design
-    DesignFrameSave {
-        frame: DesignFrame,
+    /// A new page of Coming Next. Without a group it stands under "Other".
+    DesignPageAdd {
+        title: String,
+        #[serde(default)]
+        group: Option<String>,
     },
-    DesignFrameMove {
+    DesignPageChange {
+        page: String,
+        change: DesignPageChange,
+    },
+    /// Its drawings stay in Git's history, and in this computer's earlier drawings.
+    DesignPageRemove {
+        page: String,
+    },
+    /// These pages, in this order, in this group. The others of the group come after them.
+    DesignPagesOrder {
+        pages: Vec<String>,
+        group: Option<String>,
+    },
+    /// The whole list of groups, in order. One without an id is new.
+    DesignGroups {
+        groups: Vec<DesignGroup>,
+    },
+    DesignFramesMove {
+        moves: Vec<DesignMove>,
+    },
+    DesignFrameChange {
         frame: String,
-        #[specta(type = Num)]
-        x: f64,
-        #[specta(type = Num)]
-        y: f64,
+        change: DesignFrameChange,
     },
+    /// Without a state all of the frame. The last state takes the frame with it.
     DesignFrameRemove {
         frame: String,
+        #[serde(default)]
+        state: Option<String>,
+    },
+    /// Undoes the removal of a whole frame, as `page/frame`.
+    DesignPutBack {
+        page: String,
+        frame: String,
+    },
+    /// What the host drew and stored ([`crate::Factory::draw`]). Refused from a client.
+    DesignDraw {
+        page: Box<DesignPage>,
+        frames: Vec<DesignFrame>,
+    },
+    /// Makes the task that builds a page. `again` when another factory has one for it already.
+    DesignMakeTask {
+        page: String,
+        #[serde(default)]
+        size: Option<TaskSize>,
+        #[serde(default)]
+        again: bool,
     },
     DesignHold {
         frame: String,
         hold: bool,
     },
-    DesignPageAdd {
-        title: String,
-        task: Option<u32>,
-    },
     DesignComment {
         page: String,
         frame: Option<String>,
+        #[serde(default)]
+        frame_state: Option<String>,
         #[specta(type = Num)]
         x: f64,
         #[specta(type = Num)]
@@ -4087,15 +4009,35 @@ pub enum FactoryAction {
         picture: Option<String>,
         checked: Option<String>,
         differences: Vec<String>,
+        /// Compared by the host ([`crate::Factory::draw`]). What a client sends here is dropped.
+        #[serde(default)]
+        frames: Vec<DesignBuiltFrame>,
     },
     /// The person: this candidate looks right.
     DesignAccept {
         page: String,
         candidate: String,
     },
+    /// The person: how Built is filled. The command is run, so nobody else says it.
+    DesignBuiltBySet {
+        by: DesignBuiltBy,
+        capture: Option<String>,
+    },
+    /// The person: what the capture left out at this line of this state is made up. The host knows what it
+    /// was and shows it to nobody.
+    DesignSampleAdd {
+        spot: String,
+        line: u32,
+    },
     DesignEntrySave {
         entry: DesignEntry,
         note: String,
+    },
+    /// A drawn frame becomes an entry of the book, proposed.
+    DesignEntryFrom {
+        frame: String,
+        name: String,
+        kind: DesignKind,
     },
     DesignAdd {
         paths: Vec<String>,
@@ -4103,6 +4045,36 @@ pub enum FactoryAction {
 }
 
 ipc! { struct PinDraft { text: String, pin: Pin } }
+/// What to change about a page of the design; the rest stays. An empty `group` takes it out of its group.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DesignPageChange {
+    pub title: Option<String>,
+    pub group: Option<String>,
+    /// The whole list, in order. One without an id is new.
+    pub rows: Option<Vec<DesignRow>>,
+    /// The person looked at both halves of a conflict and keeps this one as a page of its own.
+    pub copy_settled: Option<bool>,
+}
+/// What to change about a frame; the rest stays. An empty text takes `caption`, `row`, `option` or
+/// `becomes` away.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DesignFrameChange {
+    pub title: Option<String>,
+    pub caption: Option<String>,
+    pub row: Option<String>,
+    pub option: Option<String>,
+    pub becomes: Option<String>,
+    #[specta(type = Option<Num>)]
+    pub width: Option<f64>,
+    #[specta(type = Option<Num>)]
+    pub height: Option<f64>,
+    /// All of them, in the wanted order.
+    pub states: Option<Vec<DesignStateTitle>>,
+}
+ipc! { struct DesignStateTitle { id: String, title: String } }
+ipc! { struct DesignMove { frame: String, #[specta(type = Num)] x: f64, #[specta(type = Num)] y: f64 } }
 ipc! {
     struct StandupLine {
         task: u32,
@@ -4368,6 +4340,11 @@ pub enum SetupEdit {
     AnswerQuestion {
         line: String,
         text: String,
+    },
+    /// How the Built side of the design book is filled.
+    SetDesign {
+        by: DesignBuiltBy,
+        capture: Option<String>,
     },
 }
 ipc! { enum SetupCommand { Build, Tests } }

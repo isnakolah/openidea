@@ -3,9 +3,10 @@
 //! placeholder in the project window, with Claude's pointer drawn above it. Everything here
 //! runs on the AppKit main thread; commands reach it through `run_on_main_thread`.
 
-use crate::browser::{BrowserFrame, HistoryOp, LoadState, ViewShared};
+use crate::browser::{BrowserFrame, HistoryOp, LoadState, Unseen, ViewShared};
 use base64::Engine as _;
 use block2::RcBlock;
+use ide_browser::capture::CaptureScheme;
 use ide_browser::policy::{Access, site_of};
 use ide_browser::site_data::SiteDataRecord;
 use ide_browser::{BrowserEvent, NewTabPlace, Origin, scripts};
@@ -16,6 +17,7 @@ use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, class, define_class,
 use objc2_app_kit::{
     NSAnimationContext, NSAutoresizingMaskOptions, NSBezierPath, NSBitmapImageFileType, NSBitmapImageRep, NSColor,
     NSEvent, NSEventMask, NSEventModifierFlags, NSEventType, NSImage, NSLineJoinStyle, NSResponder, NSView, NSWindow,
+    NSWindowOrderingMode,
 };
 use objc2_foundation::{
     NSArray, NSDate, NSDictionary, NSError, NSPoint, NSProcessInfo, NSRect, NSSet, NSSize, NSString, NSURL,
@@ -721,7 +723,7 @@ fn install_monitor() {
 /// clicks are sent to the web view directly.
 fn on_user_event(event: &NSEvent) -> bool {
     let Some(mtm) = MainThreadMarker::new() else { return true };
-    let views = all_handles();
+    let views: Vec<Handles> = all_handles().into_iter().filter(|h| !h.shared.unseen.load(Ordering::Relaxed)).collect();
     if views.is_empty() {
         return true;
     }
@@ -793,6 +795,55 @@ pub async fn open(
     color: [f64; 3],
     resume: Option<u32>,
 ) -> IdeResult<()> {
+    open_view(window, view, url, color, resume, None).await
+}
+
+/// Opens an empty view of the wanted size that nobody sees; `navigate` and `close` serve it as any other.
+pub async fn open_unseen(window: &WebviewWindow, view: Arc<ViewShared>, unseen: Unseen) -> IdeResult<()> {
+    view.unseen.store(true, Ordering::Relaxed);
+    open_view(window, view, None, [0.0; 3], None, Some(unseen)).await
+}
+
+/// Where a view that nobody may see lies: below the IDE's own web view, in the same window. WebKit draws no
+/// frames for a hidden view, and has no reason to think this one is.
+///
+/// This is the one place that decides it. Should WebKit find out that the view is covered and stop drawing
+/// (screens then fail with "does not stand still", or lack what a page draws only in a frame), try in this order:
+/// 1. put it above the IDE's view with an alpha value of 0.001 and no hit testing;
+/// 2. a borderless window of its own far outside every screen, ordered in without becoming key;
+/// 3. switch off WebKit's own look at covered windows (`_setWindowOcclusionDetectionEnabled:` on the web view).
+fn place_unseen(content: &NSView, container: &NSView, size: NSSize) {
+    container.setFrame(NSRect::new(NSPoint::new(0.0, 0.0), size));
+    let main = main_web_view(content);
+    content.addSubview_positioned_relativeTo(container, NSWindowOrderingMode::Below, main.as_deref());
+    container.setHidden(false);
+}
+
+/// The colours the page is asked for: WebKit answers `prefers-color-scheme` from the view's appearance.
+fn set_scheme(web: &WKWebView, scheme: CaptureScheme) {
+    let name = match scheme {
+        CaptureScheme::Light => "NSAppearanceNameAqua",
+        CaptureScheme::Dark => "NSAppearanceNameDarkAqua",
+    };
+    // SAFETY: a class method that answers an autoreleased `NSAppearance` or nil, and the setter of
+    // `NSAppearanceCustomization` that every view has, on the main thread.
+    unsafe {
+        let appearance: Option<Retained<AnyObject>> =
+            msg_send![class!(NSAppearance), appearanceNamed: &*NSString::from_str(name)];
+        if let Some(appearance) = appearance {
+            let _: () = msg_send![web, setAppearance: &*appearance];
+        }
+    }
+}
+
+async fn open_view(
+    window: &WebviewWindow,
+    view: Arc<ViewShared>,
+    url: Option<String>,
+    color: [f64; 3],
+    resume: Option<u32>,
+    unseen: Option<Unseen>,
+) -> IdeResult<()> {
     let app = tauri::Manager::app_handle(window).clone();
     let window = window.clone();
     on_main(&app, move |mtm| {
@@ -805,6 +856,16 @@ pub async fn open(
         let configuration = unsafe { WKWebViewConfiguration::new(mtm) };
         let controller = unsafe { WKUserContentController::new(mtm) };
         unsafe {
+            if let Some(unseen) = &unseen {
+                // Before the observer, which keeps the page's clock for its own times.
+                let script = WKUserScript::initWithSource_injectionTime_forMainFrameOnly(
+                    WKUserScript::alloc(mtm),
+                    &NSString::from_str(&unseen.script),
+                    WKUserScriptInjectionTime::AtDocumentStart,
+                    false,
+                );
+                controller.addUserScript(&script);
+            }
             let script = WKUserScript::initWithSource_injectionTime_forMainFrameOnly(
                 WKUserScript::alloc(mtm),
                 &NSString::from_str(scripts::OBSERVER),
@@ -817,10 +878,16 @@ pub async fn open(
                 &NSString::from_str(scripts::MESSAGE_HANDLER),
             );
             configuration.setUserContentController(&controller);
-            configuration.setWebsiteDataStore(&data_store(mtm, &view.project.key));
+            let store = if unseen.as_ref().is_some_and(|unseen| unseen.fresh) {
+                WKWebsiteDataStore::nonPersistentDataStore(mtm)
+            } else {
+                data_store(mtm, &view.project.key)
+            };
+            configuration.setWebsiteDataStore(&store);
         }
-        let zero = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(0.0, 0.0));
-        let container = NSView::initWithFrame(NSView::alloc(mtm), zero);
+        let size = unseen.as_ref().map_or(NSSize::new(0.0, 0.0), |unseen| NSSize::new(unseen.width, unseen.height));
+        let frame = NSRect::new(NSPoint::new(0.0, 0.0), size);
+        let container = NSView::initWithFrame(NSView::alloc(mtm), frame);
         container.setHidden(true);
         unsafe {
             // Since macOS 14 views draw outside their bounds unless asked; the pointer mustn't.
@@ -829,7 +896,7 @@ pub async fn open(
                 let _: () = msg_send![&*container, setClipsToBounds: true];
             }
         }
-        let web = unsafe { WKWebView::initWithFrame_configuration(WKWebView::alloc(mtm), zero, &configuration) };
+        let web = unsafe { WKWebView::initWithFrame_configuration(WKWebView::alloc(mtm), frame, &configuration) };
         web.setAutoresizingMask(
             NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewHeightSizable,
         );
@@ -844,7 +911,13 @@ pub async fn open(
         container.addSubview(&web);
         let pointer = PointerView::new(mtm, color);
         container.addSubview(&pointer);
-        content.addSubview(&container);
+        match &unseen {
+            Some(unseen) => {
+                set_scheme(&web, unseen.scheme);
+                place_unseen(&content, &container, size);
+            }
+            None => content.addSubview(&container),
+        }
         install_monitor();
         let world: Retained<AnyObject> =
             unsafe { msg_send![class!(WKContentWorld), worldWithName: &*NSString::from_str(scripts::CONTENT_WORLD)] };

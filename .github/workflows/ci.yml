@@ -42,6 +42,8 @@ jobs:
       frontend: ${{ steps.classify.outputs.frontend }}
       e2e: ${{ steps.classify.outputs.e2e }}
       catalog: ${{ steps.classify.outputs.catalog }}
+      design: ${{ steps.classify.outputs.design }}
+      capture: ${{ steps.classify.outputs.capture }}
     steps:
       - id: classify
         env:
@@ -49,7 +51,7 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
-          jobs="rust server plugins deny frontend e2e catalog"
+          jobs="rust server plugins deny frontend e2e catalog design capture"
           if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
             for job in $jobs; do echo "$job=true" >> "$GITHUB_OUTPUT"; done
             exit 0
@@ -59,9 +61,9 @@ jobs:
           cat files.txt
           # A change to CI itself runs everything.
           ci='^\.github/(workflows/ci\.yml|actions/)'
-          docs='^(docs/|\.agents/|\.claude/|\.idea/|\.github/ISSUE_TEMPLATE/|\.github/pull_request_template\.md$|[^/]+\.md$|LICENSE$|NOTICE$)'
+          docs='^(docs/|design/|\.openidea/design/|\.agents/|\.claude/|\.idea/|\.github/ISSUE_TEMPLATE/|\.github/pull_request_template\.md$|[^/]+\.md$|LICENSE$|NOTICE$)'
           # Frontend-only paths. The Rust code embeds a few files under src/; those stay out.
-          web='^(src/|e2e/|perf/|public/|scripts/|smoke/|evals/|index\.html$|vite\.config\.ts$|tsconfig[^/]*\.json$|knip\.ts$|playwright\.config\.ts$|\.oxlintrc\.json$|\.oxfmtrc\.json$)'
+          web='^(src/|e2e/|capture/|perf/|public/|scripts/|smoke/|evals/|index\.html$|vite\.config\.ts$|tsconfig[^/]*\.json$|knip\.ts$|playwright\.config\.ts$|\.oxlintrc\.json$|\.oxfmtrc\.json$)'
           embedded='^src/(bindings\.ts|styles/tokens\.css|features/plugins/views/frame-bridge\.js|platform/keymaps/)'
           # Paths the frontend checks never read...
           backend='^(crates/|src-tauri/|sdk/|wit/|java/|fixtures/|Cargo\.(toml|lock)$|deny\.toml$|rustfmt\.toml$|rust-toolchain(\.toml)?$|\.cargo/)'
@@ -97,6 +99,8 @@ jobs:
           on frontend web_checks
           on e2e any "$app"
           on catalog catalog_only
+          on design any '^(\.openidea/design/|crates/ide-design/)'
+          on capture any '^(src/|capture/)'
 
   rust:
     name: Rust (${{ matrix.os }})
@@ -470,4 +474,61 @@ jobs:
         with:
           name: playwright-report-${{ matrix.shard }}
           path: playwright-report/
+          retention-days: 7
+
+  # The files of the design book: sound, in their written form, and with nothing private in them.
+  design:
+    name: Design book
+    needs: changes
+    if: needs.changes.outputs.design == 'true'
+    timeout-minutes: 20
+    runs-on: ${{ vars.SELFHOSTED_RUNNERS == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted", "openidea-selfhosted"]') || 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: runner.environment != 'self-hosted'
+        with:
+          key: design
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # `pnpm design:check`, without installing the packages it doesn't need.
+      - name: Check the design book
+        if: hashFiles('.openidea/design/book.json') != ''
+        run: cargo run --locked -q -p ide-design --bin openidea-design -- check
+
+  # Does the Built shelf still show the product? It only reports: a screen that looks different
+  # must not hold up a pull request.
+  capture:
+    name: Design capture (report only)
+    needs: changes
+    if: needs.changes.outputs.capture == 'true'
+    continue-on-error: true
+    timeout-minutes: 40
+    # 24.04 for the same reason as the E2E shards.
+    runs-on: ${{ vars.SELFHOSTED_RUNNERS == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted", "openidea-selfhosted"]') || 'ubuntu-24.04' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: runner.environment != 'self-hosted'
+        with:
+          key: design
+          save-if: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with: { version: 11 }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: ${{ runner.environment != 'self-hosted' && 'pnpm' || '' }}
+          package-manager-cache: ${{ runner.environment != 'self-hosted' }}
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Compare the Built shelf with the product
+        if: hashFiles('.openidea/design/book.json') != ''
+        run: pnpm design:capture --check
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: design-capture
+          path: target/design-capture/
           retention-days: 7

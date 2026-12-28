@@ -53,6 +53,12 @@ OpenIDEA's language-server tools over text search or plain-text replacement: use
 Language-server tools wait up to `timeout` for the server to load the project: when one times out, find the usages \
 with `search_text` and edit by hand, and after 3 timeouts in a row stop using them in this session.";
 
+/// Included in `initialize.instructions` only when the project has a design book. Every session pays for it.
+const DESIGN_GUIDANCE: &str = " This project keeps its design in the book in `.openidea/design`: before you change or \
+propose how something looks, list it with `openidea design list` and read its README.md.";
+/// What a project with a design book has, from its root.
+const DESIGN_BOOK: &str = ".openidea/design/book.json";
+
 /// Which project serves the connection's folder: `{"root": "<path>"}`, or `{"root": null}`
 /// for none. The stdio bridge asks it to pick the IDE process for its folder.
 pub(crate) const SERVES_FOLDER: &str = "openidea/servesFolder";
@@ -223,6 +229,8 @@ impl ProjectSession<'_> {
         // An agent session's own checkout, even while no window shows it yet (a worktree the
         // window is moving onto): its calls wait for it rather than name another project.
         let own = self.project().ok().or_else(|| self.session_nonce.and(self.project).map(PathBuf::from));
+        let has_book = own.as_ref().is_some_and(|root| root.join(DESIGN_BOOK).is_file());
+        let design_guidance = if has_book { DESIGN_GUIDANCE } else { "" };
         let (about, workspace_guidance, without_project) = match own {
             Some(root) if self.registry.has_attached_projects(&root) => (
                 format!("the project OpenIDEA serves at {}", root.display()),
@@ -256,7 +264,7 @@ impl ProjectSession<'_> {
             format!(
                 "Built-in OpenIDEA tools for {about}: they see the files as the IDE has them and, \
                  for a project open in a window, its editors.{workspace_guidance}{CODE_INSIGHT_GUIDANCE}\
-                 {WINDOW_GUIDANCE}{without_project}"
+                 {WINDOW_GUIDANCE}{design_guidance}{without_project}"
             ),
         )
     }
@@ -513,6 +521,42 @@ mod tests {
         assert_eq!(tool_json(&tool("replace_in_file"))["_meta"], json!({ "anthropic/alwaysLoad": true }));
         assert!(tool_json(&tool("search_regex")).get("_meta").is_none());
         assert!(tool_json(&tool("a_plugin_tool")).get("_meta").is_none());
+    }
+
+    #[test]
+    fn a_session_hears_of_the_design_book_only_where_there_is_one() {
+        struct Open(Vec<PathBuf>);
+        impl ToolRegistry for Open {
+            fn projects(&self) -> Vec<PathBuf> {
+                self.0.clone()
+            }
+            fn tools(&self, _: &Path) -> Result<Vec<Tool>, String> {
+                Ok(Vec::new())
+            }
+            fn call(&self, _: &Path, _: &str, _: &str, _: CancellationToken) -> Result<String, ToolCallError> {
+                Ok(String::new())
+            }
+        }
+        let tmp = tempfile::tempdir().unwrap();
+        let root = dunce::canonicalize(tmp.path()).unwrap();
+        let (shop, plain) = (root.join("shop"), root.join("plain"));
+        for folder in [shop.join(".openidea/design"), plain.join(".openidea/design")] {
+            std::fs::create_dir_all(folder).unwrap();
+        }
+        std::fs::write(shop.join(DESIGN_BOOK), "{ \"format\": 2 }\n").unwrap();
+        let (registry, requests) = (Open(vec![shop.clone(), plain.clone()]), Requests::default());
+        let told = |project: Option<&Path>| {
+            let project = project.map(|p| p.to_str().unwrap());
+            let session =
+                ProjectSession { registry: &registry, project, session_nonce: None, requests: &requests, scope: "s" };
+            session.initialize(&json!({}))["instructions"].as_str().unwrap().to_owned()
+        };
+        assert_eq!(told(Some(&shop)).matches("openidea design list").count(), 1);
+        // A folder without a book, and a connection that names no project.
+        for other in [Some(plain.as_path()), None] {
+            assert!(!told(other).contains("design"), "{other:?}");
+        }
+        assert!(DESIGN_GUIDANCE.len() < 200 && DESIGN_GUIDANCE.matches(". ").count() == 0, "one short sentence");
     }
 
     #[test]

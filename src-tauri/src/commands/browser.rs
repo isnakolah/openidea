@@ -2,8 +2,9 @@
 //! actions on them (by element ref), the console and requests, and the project's site approvals
 //! and site data. The native side lives in `crate::browser`.
 
-use crate::browser::{BrowserFrame, BrowserState, HistoryOp, LoadState, native};
+use crate::browser::{BrowserFrame, BrowserState, HistoryOp, LoadState, Unseen, native};
 use crate::state::AppState;
+use ide_browser::capture::{self, CaptureCall, CaptureScheme};
 use ide_browser::elements::{PageRead, Resolved, valid_ref};
 use ide_browser::policy::Access;
 use ide_browser::site_data::SiteDataRecord;
@@ -570,9 +571,63 @@ pub fn browser_set_project_ports(
     Ok(())
 }
 
+/// Opens an empty page that nobody sees, for a capture of the design book: `width` by `height`, in a
+/// scheme, with chance and time that start from the same place. `clock` is in milliseconds since 1970;
+/// without it the page has the real time. `fresh`: without the project's cookies and storage.
+/// `browser_navigate` and `browser_close` take the id it answers.
+#[desktop_command(trust = always)]
+#[tauri::command]
+#[specta::specta]
+#[allow(clippy::too_many_arguments)]
+pub async fn browser_capture_open(
+    window: WebviewWindow,
+    state: State<'_, AppState>,
+    browser: State<'_, BrowserState>,
+    width: f64,
+    height: f64,
+    scheme: CaptureScheme,
+    fresh: bool,
+    seed: u32,
+    clock: Option<f64>,
+) -> IdeResult<u32> {
+    if !(1.0..=10_000.0).contains(&width) || !(1.0..=10_000.0).contains(&height) {
+        return Err(IdeError::invalid("a page is 1 to 10,000 pixels wide and high"));
+    }
+    // Nobody follows what happens in it: a call that waits hears how its page loaded.
+    let events = Channel::new(|_| Ok(()));
+    let view = browser.add_view(window.label(), project(&state, &browser, window.label()), events);
+    let id = view.id;
+    let unseen = Unseen { width, height, scheme, fresh, script: capture::start_script(seed, clock) };
+    if let Err(error) = native::open_unseen(&window, view, unseen).await {
+        browser.remove_view(id);
+        return Err(error);
+    }
+    Ok(id)
+}
+
+/// Does one thing in a page of `browser_capture_open` and answers its JSON. A tab of the user's is
+/// not captured.
+#[desktop_command(trust = always)]
+#[tauri::command]
+#[specta::specta]
+pub async fn browser_capture_run(
+    app: AppHandle,
+    browser: State<'_, BrowserState>,
+    view: u32,
+    call: CaptureCall,
+) -> IdeResult<String> {
+    if !browser.view(view)?.unseen.load(Ordering::Relaxed) {
+        return Err(IdeError::invalid("this page is not one of a capture"));
+    }
+    let json = native::eval_json(&app, view, capture::body(&call)).await?;
+    capture::answer(&json).map_err(IdeError::invalid)
+}
+
 ide_command::desktop_domain!(
     browser_allow_site,
     browser_allowed_sites,
+    browser_capture_open,
+    browser_capture_run,
     browser_clear_log,
     browser_clear_site_data,
     browser_click,

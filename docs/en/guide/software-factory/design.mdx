@@ -1,36 +1,206 @@
 ---
 title: "Design"
-description: "Keep every design of the project in one book, comment on frames, and choose between options."
+description: "See what is built and what is coming next in one book, change a copy of a built screen, and turn it into a task."
 ---
 
-The **Design** tab holds the project's design book: colours, type, spacing, components, screens and assets.
+The **Design** tab holds the project's design book: its screens, colours, type, spacing, components and assets. The book is
+part of the repository, so everyone who has the code has the designs.
 
-## Where it comes from
+## Built and Coming Next
 
-The book starts from your own files: custom properties in style sheets, exported token files, component files, SVG files,
-and pictures or HTML pages in folders named like `design`, `mockups` or `screenshots`. It says what it left out.
+The book has two parts.
 
-**Add designs** takes PNG, JPG, WebP, GIF, SVG, HTML, CSS and token JSON files of the project. Figma, Sketch and other design
-program files can't be read. Export their screens first.
+- **Built** shows what the product looks like now. Only the [capture](#the-capture) changes it. You can comment there and copy
+  from it.
+- **Coming Next** holds designs that are not built yet. You and the Designer change those.
 
-Imported pages run no scripts and load nothing from the network, so a page that depends on either looks different.
+Each has pages, and a page has frames in rows. **Find in Pages** looks for a page by its name.
 
-## Draw and comment
+## Start a design
 
-One agent draws a frame at a time. Everyone else comments on it. Click a place on the canvas to comment, reply in the
-thread, and resolve it when it looks right.
+Open a page of **Built** and choose **Copy to Coming Next** on a frame. The copy looks exactly like the product, so only what
+you change differs. Ask for the change in a comment, or let an agent of your own draw it.
+
+A screen that does not exist yet starts with **New Design Page…**. On Coming Next you can rename pages and groups with
+`F2`, drag frames, group pages, and write a line under a frame with **Edit Caption…**. After **Remove Frame**, **Undo** in the
+notification puts the frame back.
+
+**Add Designs** takes PNG, JPG, WebP, GIF, SVG, HTML, CSS and token JSON files of the project. The first time, the book also
+gathers custom properties in style sheets, token files, components and pictures from your own files, and says what it left
+out. Figma, Sketch and other design program files can't be read. Export their screens first.
+
+Drawings run no scripts and load nothing from the network, so an imported page that depends on either looks different.
+
+## States
+
+A frame can have several states, such as empty, long or failed. The switch on the frame changes the one you see. **All
+States** puts them side by side.
+
+- **What Changed** shows a design beside the built screen it was copied from, with a list of the differences.
+- **Earlier Drawings** shows how a state looked before. **Bring Back** makes an earlier drawing the current one.
+
+When the built screen changed after you copied it, the frame says **The product changed since**. **Copy Again from Built**
+gives you the new one as another state.
+
+## Comment
+
+Click a place on a frame to comment, reply in the thread, and resolve it when it looks right. One member draws a frame at a
+time. Everyone else can still comment on it.
 
 ## Choose
 
 A Designer can offer options, such as A and B. Choose one, or ask for a mix. The book records which one was chosen and by
-whom, and the task builds on it.
+whom.
 
-The **Design** view of the **Work** tab shows only what needs you: the options side by side, where **Add a Note** says what to change;
-the chosen one with its notes; and later what was built beside its design. There you say that it looks right or send it back
-with a note. The book, the canvas and the history stay in the **Design** tab.
+The **Design** view of the **Work** tab shows only what needs you: the options side by side, where **Add a Note** says what to
+change; the chosen one with its notes; and later what was built beside its design. There you say that it looks right or send
+it back with a note.
 
-## Files
+## Approving a design
 
-The book is kept in `.openidea/design/`: `book.json`, one HTML file per frame, and earlier versions. If you edit a frame's
-file by hand, the factory keeps your copy as a version and puts its own drawing back. Ask for the change in a comment
-instead.
+A page on Coming Next is a proposal until you approve it. **Approve**, the check in the page's head and in its menu, shows what
+the task will say: the frames, their states and what is checked. Then the design is a task on the Work board, and the factory
+builds it. After that the page says where the work stands, and **Open the Task** leads to it.
+
+- A page can't be approved while an option has to be chosen or a frame has no drawing. The tooltip of **Approve** says which.
+- To approve several, select their pages with `Shift` or `⌘` and choose **Approve** in the menu, or choose **Approve All in
+  Group** on a group. You are asked once. Designs that can't be approved yet are left as they are and named with the reason.
+  With more than five, the status bar shows the progress. **Cancel** there stops the rest; what is approved stays approved.
+- You approve. The Lead can do it only where it may add tasks.
+- Set the task aside, and the design is a proposal again, as it stood before.
+- The Builder gets the differences from the built screen, not only a picture.
+- The Tester compares the new capture with the design. You judge whether it looks as designed.
+- The page leaves Coming Next by itself when every one of its screens, in all its states, is on Built. Until then it names
+  those that are not captured yet.
+
+## The capture
+
+The capture fills **Built**. A project fills it in one of three ways. OpenIDEA picks one when the factory starts, and the
+**Design** fact of the setup page shows it. Change it later with **How Built Is Filled…** in the **More** menu beside
+**Built**.
+
+| Way                       | For                                         | What draws                                   |
+| ------------------------- | ------------------------------------------- | -------------------------------------------- |
+| **The browser**           | A product with web pages                    | OpenIDEA's browser, from a list of screens   |
+| **The Tester's pictures** | A native app, a game or a command line tool | The Tester's proof, once the work has landed |
+| **A command**             | A project that has a capture of its own     | Your command                                 |
+
+### With the browser
+
+1. Have a run configuration that serves the product. Without one, **Edit Configurations…** takes you there.
+2. Choose **Find Screens**. It opens the product at `/`, follows its links two deep and lists up to 40 pages. It never follows
+   a link such as Sign Out or Delete, and changes no screen that is listed already.
+3. Choose **Capture**. The line under the bar shows how far it is. You can go on working.
+
+**Capture This Screen** in the menu of a frame on **Built** draws only that screen. **Capture This Page** in the **More** menu
+draws the page you see. A Builder captures the screens it changed before it hands over.
+
+After work lands, the pages that wait for the capture are drawn again if the product already runs. OpenIDEA doesn't start your
+product for this. Otherwise choose **Capture** on the page.
+
+A screen that could not be drawn is named with the reason, and keeps its old drawing. If the product did not start, **Open Run**
+shows its output. For a page behind a sign-in, sign in once in the built-in browser.
+
+#### The list of screens
+
+Each screen is a file, `.openidea/design/screens/<page>/<frame>.json`:
+
+```json
+{
+  "title": "Orders",
+  "page": "Orders",
+  "address": "/orders",
+  "width": 1280,
+  "states": [
+    { "id": "usual", "title": "Usual" },
+    { "id": "empty", "title": "Empty", "address": "/orders?status=cancelled" },
+    {
+      "id": "refund",
+      "title": "Refund is open",
+      "steps": [
+        { "do": "click", "role": "button", "name": "Refund ORD-123" },
+        { "do": "wait", "role": "dialog", "name": "Refund an order" }
+      ]
+    }
+  ]
+}
+```
+
+- `address` is a path, without a host. A state may have its own `address`, `width`, `height` and `steps`.
+- A step is `click`, `fill` with a `text`, `press` with a `key`, or `wait`. `fill` refuses password fields.
+- `part` with a `role` and a `name` draws only that element.
+- Remove the file to take the screen from **Built** with the next full capture.
+
+`screens/open.json` holds what is the same for all of them:
+
+| Field    | Meaning                                                                                                                  |
+| -------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `run`    | The run configuration that serves the product                                                                            |
+| `scheme` | `light` or `dark`. When it is left out, the first capture takes the theme OpenIDEA has at that moment and writes it here |
+| `clock`  | The time the pages believe it is, or `real`                                                                              |
+| `fresh`  | `true` begins each state without cookies and storage                                                                     |
+
+Use a run configuration with fixed sample data. The drawings are committed, and data that changes gives new drawings each time.
+
+#### Screens that were left out
+
+A screen that shows what looks private, such as a mail address or a key of a ticket, is left out and keeps its old drawing. The
+list under the bar names the screen, the line and what kind of thing it is, but never the value. Change the data of the product,
+or choose **Accept as Sample** when it is made up, and capture again. Only you can accept it.
+
+### With the Tester's pictures
+
+There is no button. When a task has a design, the Tester takes a picture of each of its screens. The picture goes to **Built**
+once that version has landed. The output of a command line tool is kept as text.
+
+### With a command
+
+Name the command in **How Built Is Filled…**, or in `.openidea/design/book.json`:
+
+```json
+{ "built": "command", "capture": "npm run design:capture -- --only {frames}" }
+```
+
+These are two lines of the file. Keep the others. `{frames}` becomes the list of screens, such as
+`checkout/form,checkout/empty`. A script named `design:capture` in `package.json` is taken as the command when the factory
+starts.
+
+The Builder runs the command before handing over. For a change you made yourself, **Copy the Capture Command** puts it on the
+clipboard. The command hands the folder it wrote to `openidea design take`.
+
+## From a terminal
+
+In a terminal of OpenIDEA, `openidea design` reads, draws and checks the book of the project you are in:
+
+```sh
+openidea design list orders
+openidea design copy orders/list --page "Refund an order"
+openidea design read refund-an-order/list --diff
+openidea design screens add orders/list --title Orders --page Orders --address /orders
+openidea design check
+```
+
+`openidea design --help` lists the rest. The `README.md` in the book tells an agent outside the factory the same.
+
+## Files and Git
+
+The book is kept in `.openidea/design/`. Commit it with the code.
+
+| Path        | What it holds                                                           |
+| ----------- | ----------------------------------------------------------------------- |
+| `book.json` | The groups, how Built is filled, and the words accepted as samples      |
+| `built/`    | Built: a folder for each page, with a file for each drawing and comment |
+| `next/`     | Coming Next, in the same form                                           |
+| `styles/`   | The product's styles that the drawings use                              |
+| `screens/`  | The list of screens the browser draws, one file for each                |
+| `README.md` | How an agent or a person reads and changes the book from outside        |
+
+- **Comments are committed too.** In a public repository everybody can read them.
+- **Changes on disk are read.** After a pull, a change of branch or an edit in another program, the book shows what is in the
+  files. Your files are not put back.
+- **Both sides changed.** When a page was changed here and on disk, both are kept. The one from OpenIDEA has **(from the app)**
+  in its name. **Keep Both** ends the question.
+- **A conflict in Git.** The page says **Git left a conflict in this file.** and nothing is overwritten. **Open File** takes you
+  there. For a conflict in `built/`, run the capture again.
+- **Worktrees.** A window on a linked worktree shows the **Design of the main checkout**. Designs you have not committed go in
+  with the next work that lands.

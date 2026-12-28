@@ -22,6 +22,7 @@ pub(crate) fn begin(title: &str, setup: &Setup, now: f64) -> State {
     state.usage = limits::no_usage(&setup.limits);
     state.sources = setup.sources.clone();
     state.skills = setup.skills.clone();
+    state.design_local.way = Some(setup.design.clone());
     state.members = members_of(&state.team, &state.limits);
     state.started_ms = Some(now);
     state.seen_ms = now;

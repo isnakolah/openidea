@@ -16,6 +16,11 @@
   padding: 0 8px 0 16px;
   border-bottom: 1px solid var(--border-content);
 }
+.versions > header > b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .grow {
   flex: 1;
 }
@@ -25,16 +30,93 @@
   gap: var(--space-2);
   color: var(--fg-secondary);
 }
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.column {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.wait {
+  margin: auto;
+}
 .stage {
   display: flex;
   flex: 1;
   align-items: flex-start;
   justify-content: center;
   gap: 32px;
+  min-width: 0;
   min-height: 0;
   padding: 24px;
   overflow: auto;
   background: var(--bg-elev);
+}
+.list {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 1px;
+  width: 184px;
+  padding: var(--space-2);
+  overflow: hidden auto;
+  border-inline-end: 1px solid var(--border-content);
+}
+.list > button {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: start;
+}
+.list > button:hover {
+  background: var(--bg-hover);
+}
+.list > .listOn,
+.list > .listOn:hover {
+  background: var(--bg-selected);
+}
+.list b {
+  font-weight: 400;
+}
+.list span {
+  overflow: hidden;
+  color: var(--fg-secondary);
+  font-size: var(--fs-tiny);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.changes {
+  flex: none;
+  width: 320px;
+  padding: var(--space-3) var(--space-4);
+  overflow: auto;
+  border-inline-start: 1px solid var(--border-content);
+}
+
+/* Beside the pictures there is no room for words: they go under them. */
+@container (max-width: 760px) {
+  .body:has(> .changes) {
+    flex-direction: column;
+  }
+  .changes {
+    width: auto;
+    max-height: 45%;
+    border-inline-start: 0;
+    border-top: 1px solid var(--border-content);
+  }
+  .list {
+    width: 120px;
+  }
 }
 .side {
   flex: none;
@@ -60,8 +142,16 @@
   position: absolute;
   inset: 0;
 }
-.versions > footer {
+.column > footer {
+  display: flex;
   flex: none;
+  align-items: center;
+  gap: var(--space-3);
   padding: 8px 16px;
   border-top: 1px solid var(--border-content);
+}
+.note {
+  flex: 1;
+  min-width: 0;
+  color: var(--fg-secondary);
 }

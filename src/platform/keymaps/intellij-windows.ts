@@ -590,6 +590,12 @@ export const intellijWindows: Record<string, string[]> = {
   "factory.design.actualSize": ["Ctrl+0"],
   "factory.design.zoomIn": ["Ctrl+="],
   "factory.design.zoomOut": ["Ctrl+-"],
+  "factory.design.renamePage": ["F2", "Shift+F6"],
+  "factory.design.removePage": ["Delete"],
+  "factory.design.pageUp": ["Alt+Shift+Up"],
+  "factory.design.pageDown": ["Alt+Shift+Down"],
+  "factory.design.nextState": ["Alt+."],
+  "factory.design.previousState": ["Alt+,"],
   // While a file of a task's changes has the keyboard (`keyWhen` of the actions): each takes the key when it can.
   "factory.changes.leaveOut": ["Space"],
   "factory.changes.include": ["Space"],

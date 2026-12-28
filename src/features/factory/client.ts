@@ -2,7 +2,12 @@
 import { call, commands, isErrorKind, isTauri } from "@/platform/ipc";
 import type {
   CleanupReceipt,
-  DesignBook,
+  DesignDifferences,
+  DesignDrawing,
+  DesignDrawingOf,
+  DesignDrawRequest,
+  DesignRead,
+  DesignVersion,
   FactoryAction,
   FactoryCoverage,
   FactoryFlowRun,
@@ -79,7 +84,18 @@ export interface FactoryClient {
   kinds(): Promise<FactoryKind[]>;
   hosts(): Promise<FactoryHost[]>;
   projects(): Promise<FactoryProject[]>;
-  design(): Promise<DesignBook>;
+  /** The design book; without one when it is still the one `known` is the stamp of. */
+  design(known: string | null): Promise<DesignRead>;
+  /** One drawing as a whole still document, or why there is none. */
+  drawing(of: DesignDrawingOf): Promise<DesignDrawing>;
+  /** What a state looked like before, on this computer; newest first. */
+  drawingVersions(spot: string): Promise<DesignVersion[]>;
+  /** What a state changes in the built one it was copied from. */
+  designDifference(spot: string): Promise<DesignDifferences>;
+  /** Copies and brings back drawings; no markup passes through the window. */
+  draw(request: DesignDrawRequest): Promise<FactoryReceipt>;
+  /** Asks a window to draw built screens, all without names; the job's number. */
+  capture(wanted: { screens: string[]; find: boolean }): Promise<number>;
   skills(): Promise<Skill[]>;
   search(query: MemoryQuery): Promise<MemoryHit[]>;
   retros(): Promise<Retro[]>;
@@ -211,7 +227,12 @@ const hostClient: FactoryClient = {
   kinds: () => call(commands.factoryKinds()),
   hosts: () => call(commands.factoryHosts()),
   projects: () => call(commands.factoryProjects()),
-  design: () => call(commands.factoryDesign()),
+  design: (known) => call(commands.factoryDesign(known)),
+  drawing: (of) => call(commands.factoryDesignDrawing(of)),
+  drawingVersions: (spot) => call(commands.factoryDesignVersions(spot)),
+  designDifference: (spot) => call(commands.factoryDesignDifference(spot)),
+  draw: (request) => call(commands.factoryDesignDraw(request)),
+  capture: (wanted) => call(commands.factoryDesignCapture(wanted)),
   skills: () => call(commands.factorySkills()),
   search: (query) => call(commands.factorySearch(query)),
   retros: () => call(commands.factoryRetros()),

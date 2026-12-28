@@ -195,6 +195,22 @@ export interface WebRunConfig {
 /** Run configurations with an application URL, kept up to date by the run feature. */
 export const useWebRunConfigs = create<{ configs: readonly WebRunConfig[] }>(() => ({ configs: [] }));
 
+/** The last run of a configuration that serves a web app, in one checkout. */
+export interface WebAppRun {
+  /** The Run session. */
+  session: string;
+  /** Its process is alive. It may not answer yet. */
+  running: boolean;
+  /** The last lines it printed, at most 10. */
+  tail: readonly string[];
+  stop(): Promise<void>;
+}
+
+export interface WebAppService {
+  urlAt(configId: string, place: string | null): string | null;
+  runAt(configId: string, place: string | null): WebAppRun | null;
+}
+
 export interface RunConfigurationCheckResult {
   name: string;
   status: "notStarted" | "stopped" | "finished";
@@ -251,6 +267,7 @@ const services: {
   terminalAgents?: TerminalAgentService;
   runOutput?: RunOutputService;
   runConfigurationChecks?: RunConfigurationCheckService;
+  webApps?: WebAppService;
   hasRunConfiguration?: (kind: string, directory: string) => boolean;
   beforeClose?: () => Promise<boolean>;
   sessionWork?: SessionWorkService;
@@ -272,6 +289,12 @@ export const provideRunOutput = (s: RunOutputService | undefined) => void (servi
 export const provideRunConfigurationChecks = (s: RunConfigurationCheckService | undefined) =>
   void (services.runConfigurationChecks = s);
 export const runConfigurationChecks = () => services.runConfigurationChecks;
+export const provideWebApps = (s: WebAppService | undefined) => void (services.webApps = s);
+/** Where the app of a configuration answers now, in a checkout (`null`: the project), or null. */
+export const webAppAt = (configId: string, place: string | null): string | null =>
+  services.webApps?.urlAt(configId, place) ?? null;
+export const webAppRun = (configId: string, place: string | null): WebAppRun | null =>
+  services.webApps?.runAt(configId, place) ?? null;
 export const provideRunConfigurationLookup = (lookup: typeof services.hasRunConfiguration) =>
   void (services.hasRunConfiguration = lookup);
 export const hasRunConfiguration = (kind: string, directory: string): boolean =>

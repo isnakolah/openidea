@@ -49,6 +49,8 @@ pub struct ViewShared {
     /// Claude may not open are stopped.
     pub driving: AtomicBool,
     pub focused: AtomicBool,
+    /// Lies below the IDE's page for a capture: no click or key of the user is for it.
+    pub unseen: AtomicBool,
     /// A pinned tab keeps its site (`docs.stripe.com`, `localhost:3001`): a link to another one
     /// opens in a new tab.
     pub pinned_site: Mutex<Option<String>>,
@@ -298,6 +300,7 @@ impl BrowserState {
             buffers: Mutex::new(Buffers::default()),
             driving: AtomicBool::new(false),
             focused: AtomicBool::new(false),
+            unseen: AtomicBool::new(false),
             pinned_site: Mutex::new(None),
             page_title: Mutex::new(Default::default()),
             document_method: Mutex::new(None),
@@ -357,6 +360,17 @@ pub struct BrowserFrame {
     pub zoom: f64,
 }
 
+/// A page the design book is captured from: drawn, but never seen.
+pub struct Unseen {
+    pub width: f64,
+    pub height: f64,
+    pub scheme: ide_browser::capture::CaptureScheme,
+    /// Empty cookies and storage instead of the project's.
+    pub fresh: bool,
+    /// Runs before the page's own scripts.
+    pub script: String,
+}
+
 /// How a navigation ended, for a caller that waits on it.
 #[derive(Clone, Debug, serde::Serialize, specta::Type)]
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
@@ -403,6 +417,9 @@ pub mod unsupported {
         _: [f64; 3],
         _: Option<u32>,
     ) -> IdeResult<()> {
+        unavailable()
+    }
+    pub async fn open_unseen(_: &WebviewWindow, _: Arc<ViewShared>, _: Unseen) -> IdeResult<()> {
         unavailable()
     }
     pub async fn sleep(_: &AppHandle, _: u32) -> IdeResult<()> {

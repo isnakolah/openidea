@@ -11,7 +11,9 @@ import { nameOf, taskName } from "../shared/names";
 import { TaskRef } from "../shared/ui";
 import { loadTask, useFactory } from "../store";
 import { lettersOf } from "./model";
-import { loadBook, openEntry, useDesign, wantBook } from "./state";
+import { standingOf } from "./standing";
+import { loadBook, openEntry, showState, useDesign, wantBook } from "./state";
+import { StateSwitch } from "./StateSwitch";
 import { zoomStep, type Size } from "./viewport";
 import {
   arranged,
@@ -19,17 +21,22 @@ import {
   cardOf,
   chosenFrames,
   comparedNow,
+  differencesIn,
   isReached,
+  isRight,
   optionsOf,
+  shownOf,
   showStep,
   showWorkPage,
   stageFit,
   stepNow,
   stepsOf,
+  taskOf,
   useWorkDesign,
   waits,
   workPages,
   type Around,
+  type OptionView,
   type WorkStep,
 } from "./work";
 import { BriefStage, BuiltStage, ChosenStage, OptionsStage } from "./WorkStage";
@@ -38,6 +45,11 @@ import styles from "./WorkDesign.module.css";
 const openBook = async () => {
   await executeAction("factory.design.open");
   openEntry(null);
+};
+
+const openNext = async () => {
+  await executeAction("factory.design.open");
+  await executeAction("factory.design.showNext");
 };
 
 export function WorkDesign() {
@@ -83,6 +95,11 @@ export function WorkDesign() {
             {tx("A task gets one when it changes what people see. The Designer draws it before the Builder starts.")}
           </p>
           <Button onClick={() => void openBook()}>Open the Design Book</Button>
+          {book.pages.some((p) => p.shelf === "next") && (
+            <Button variant="ghost" onClick={() => void openNext()}>
+              See what is coming next
+            </Button>
+          )}
         </div>
       </div>
     );
@@ -105,7 +122,7 @@ export function WorkDesign() {
                       <Standing book={book} page={p} card={cardOf(factory, p)} />
                     </span>
                   </span>
-                  {p.task !== null && <span className={styles.ref}>{taskName(p.task)}</span>}
+                  <Task page={p} />
                 </button>
               </li>
             ))}
@@ -130,6 +147,12 @@ export function WorkDesign() {
   );
 }
 
+/** The task that builds a design, by its name. */
+function Task({ page }: { page: DesignPage }) {
+  const task = taskOf(page);
+  return task === null ? null : <span className={styles.ref}>{taskName(task)}</span>;
+}
+
 /** Where a design stands, in a few words. */
 function Standing({ book, page, card }: { book: DesignBook; page: DesignPage; card: TaskCard | undefined }) {
   const tx = useTx();
@@ -141,13 +164,15 @@ function Standing({ book, page, card }: { book: DesignBook; page: DesignPage; ca
   const screens = chosenFrames(book, page).length;
   const compared = comparedNow(page, card);
   if (compared) {
-    const differ = compared.accepted ? 0 : compared.differences.length;
+    const differ = isRight(compared) ? 0 : differencesIn(compared);
     if (differ === 0) return tx("Built, matches");
     return differ === 1 ? tx("Built, one difference") : tx`Built, ${differ} differences`;
   }
   if (builtNow(card) !== null) return screens > 1 ? tx`${screens} screens, built` : tx("Built");
   if (card?.state === "building" && page.built && page.built.candidate === card.candidate)
     return tx("Sent back, being built again");
+  if (screens > 0 && (page.standing === "building" || page.standing === "built" || (page.task && !taskOf(page))))
+    return standingOf(page).text;
   if (page.choice) {
     const letter = page.choice.chosen ?? "";
     return tx`Option ${letter} chosen`;
@@ -174,26 +199,44 @@ function useRoom() {
   return [measured, room] as const;
 }
 
-const AROUND: Record<WorkStep, Around> = {
+const AROUND: Record<WorkStep | "changes", Around> = {
   brief: { gap: 48, words: 300, below: 70 },
   options: { gap: 48, words: 0, below: 112 },
   chosen: { gap: 48, words: 280, below: 0 },
+  // The built screen beside its design, with what differs.
+  changes: { gap: 48, words: 280, below: 70 },
   built: { gap: 32, words: 190, below: 70 },
 };
+
+/** The states of an option are switched under it, and what was compared frame by frame takes more words. */
+function around(
+  step: WorkStep,
+  changed: boolean,
+  options: readonly OptionView[],
+  compared: ReturnType<typeof comparedNow>,
+): Around {
+  const usual = AROUND[changed ? "changes" : step];
+  if (step === "options" && options.some((o) => o.frames.some((f) => f.states.length > 1)))
+    return { ...usual, below: usual.below + 36 };
+  return step === "built" && compared?.frames.length ? { ...usual, words: 280 } : usual;
+}
 
 function Viewer({ book, page, card }: { book: DesignBook; page: DesignPage; card: TaskCard | undefined }) {
   const tx = useTx();
   const asked = useWorkDesign((s) => s.step);
   const wantedFrame = useWorkDesign((s) => s.frame);
+  const states = useDesign((s) => s.states);
+  const changes = useWorkDesign((s) => s.changes);
   const wantedZoom = useWorkDesign((s) => s.zoom);
-  const detail = useFactory((s) => (page.task === null ? undefined : s.details.get(page.task)));
+  const task = taskOf(page);
+  const detail = useFactory((s) => (task === null ? undefined : s.details.get(task)));
   const [measured, room] = useRoom();
   const current = useRef<HTMLButtonElement>(null);
   const [moved, setMoved] = useState(0);
 
   useEffect(() => {
-    if (page.task !== null && !useFactory.getState().details.has(page.task)) loadTask(page.task).catch(() => undefined);
-  }, [page.task]);
+    if (task !== null && !useFactory.getState().details.has(task)) loadTask(task).catch(() => undefined);
+  }, [task]);
   // The button that was pressed is gone with the step it was on.
   useEffect(() => {
     if (moved) current.current?.focus({ preventScroll: true });
@@ -203,16 +246,19 @@ function Viewer({ book, page, card }: { book: DesignBook; page: DesignPage; card
   const step = asked && stepsOf(page).includes(asked) && isReached(page, asked, now) ? asked : now;
   const frames = chosenFrames(book, page);
   const frame = frames.find((f) => f.id === wantedFrame) ?? frames[0];
+  const shown = frame && shownOf(frame, states);
   const options = step === "options" ? optionsOf(book, page) : [];
+  const copied = step === "chosen" && !!shown?.state?.from;
+  const changed = copied && changes;
   const parts =
     step === "options"
-      ? options.map((o) => arranged(o.frames))
-      : frame
-        ? step === "built"
-          ? [frame, frame]
-          : [frame]
+      ? options.map((o) => arranged(o.frames.map((f) => shownOf(f, states))))
+      : shown
+        ? step === "built" || changed
+          ? [shown, shown]
+          : [shown]
         : [];
-  const fit = stageFit(room, parts, AROUND[step]);
+  const fit = stageFit(room, parts, around(step, changed, options, comparedNow(page, card)));
   const scale = wantedZoom ?? fit.scale;
   const stage = { measured, scale, fit, page };
   const zoom = (by: 1 | -1) => useWorkDesign.setState({ zoom: zoomStep(scale, by) });
@@ -253,9 +299,9 @@ function Viewer({ book, page, card }: { book: DesignBook; page: DesignPage; card
       <header className={styles.head}>
         <div className={styles.about}>
           <h2>{page.title}</h2>
-          {page.task !== null && (
+          {task !== null && (
             <span className={styles.task}>
-              <TaskRef id={page.task} />
+              <TaskRef id={task} />
             </span>
           )}
           {(step === "chosen" || step === "built") && frame && frames.length > 1 && (
@@ -265,6 +311,17 @@ function Viewer({ book, page, card }: { book: DesignBook; page: DesignPage; card
               value={frame.id}
               options={frames.map((f) => ({ value: f.id, label: f.title }))}
               onChange={(id) => useWorkDesign.setState({ frame: id, note: null })}
+            />
+          )}
+          {(step === "chosen" || step === "built") && shown?.state && shown.frame.states.length > 1 && (
+            <StateSwitch frame={shown.frame} value={shown.state.id} onChange={(id) => showState(shown.frame.id, id)} />
+          )}
+          {copied && (
+            <IconButton
+              icon="diff"
+              title="What Changed"
+              pressed={changes}
+              onClick={() => useWorkDesign.setState({ changes: !changes })}
             />
           )}
         </div>
@@ -308,15 +365,16 @@ function Viewer({ book, page, card }: { book: DesignBook; page: DesignPage; card
           options={options}
           onChosen={(letter) => {
             goOn("chosen");
-            say(tx`Option ${letter} is chosen.`, page.task === null ? undefined : tx("The Builder has it."));
+            say(tx`Option ${letter} is chosen.`, task === null ? undefined : tx("The Builder has it."));
           }}
         />
       ) : step === "chosen" ? (
-        <ChosenStage key={frame?.id} {...stage} book={book} frame={frame} />
+        <ChosenStage key={frame?.id} {...stage} book={book} shown={shown} changes={changed} />
       ) : (
         <BuiltStage
           {...stage}
-          frame={frame}
+          shown={shown}
+          frames={frames}
           card={card!}
           detail={detail}
           onSentBack={(id) => {
@@ -333,7 +391,7 @@ function Viewer({ book, page, card }: { book: DesignBook; page: DesignPage; card
 function isDone(page: DesignPage, card: TaskCard | undefined, step: WorkStep, now: WorkStep): boolean {
   if (step === "built") {
     const compared = comparedNow(page, card);
-    return !!compared && (compared.accepted || !compared.differences.length);
+    return !!compared && isRight(compared);
   }
   return isReached(page, step, now) && step !== now;
 }

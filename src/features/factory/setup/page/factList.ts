@@ -1,4 +1,4 @@
-/** What was found out about the project, in nine short facts. */
+/** What was found out about the project, in ten short facts. */
 import { t, tx } from "@/platform/i18n";
 import type { Delegation, LeftFolder, Limits, Setup, SetupFacts, SetupLook, TriedCommand } from "@/platform/ipc";
 import { dollars } from "../../shared/format";
@@ -25,11 +25,13 @@ export interface Fact {
 const GROUPS: readonly (readonly FactId[])[] = [
   ["build", "tests", "run"],
   ["finish", "only", "limits"],
-  ["follow", "tickets", "left"],
+  ["follow", "tickets", "left", "design"],
 ];
 
 /** The menus say what can be chosen; the other facts open where they come from. */
-export const isMenu = (id: FactId): id is "finish" | "limits" => id === "finish" || id === "limits";
+export type MenuFact = "finish" | "limits" | "design";
+const MENUS: ReadonlySet<FactId> = new Set<MenuFact>(["finish", "limits", "design"]);
+export const isMenu = (id: FactId): id is MenuFact => MENUS.has(id);
 
 type Said = Pick<Fact, "value" | "rest" | "code" | "meta" | "mark">;
 
@@ -180,6 +182,13 @@ function leftSaid(setup: Setup): string | null {
   return count === 1 ? tx("This folder") : tx`${count} folders of yours`;
 }
 
+/** Where the designs are kept, and what draws the screens that are built. */
+function designSaid({ by, capture }: NonNullable<Setup["design"]>): string {
+  if (by === "browser") return tx("In .openidea/design. Built is filled by the browser");
+  if (by === "pictures" || !capture) return tx("In .openidea/design. Built is filled by the Tester’s pictures");
+  return tx`In .openidea/design. Built is filled by ${capture}`;
+}
+
 function said(id: FactId, setup: Setup, look: SetupLook | null): Said {
   const { facts, delegation, limits, host } = setup;
   const files = isRead(setup, FILES_READ);
@@ -201,6 +210,8 @@ function said(id: FactId, setup: Setup, look: SetupLook | null): Said {
       return ticketsSaid(setup, look);
     case "left":
       return { value: leftSaid(setup) };
+    case "design":
+      return { value: designSaid(setup.design ?? { by: "pictures", capture: null }) };
   }
 }
 
@@ -214,6 +225,7 @@ const NAMES: Readonly<Record<FactId, string>> = {
   follow: "Follows",
   tickets: "Tickets",
   left: "Left alone",
+  design: "Design",
 };
 
 export function factGroups(setup: Setup, look: SetupLook | null): Fact[][] {

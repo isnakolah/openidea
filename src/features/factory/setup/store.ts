@@ -19,7 +19,17 @@ import { worded } from "../shared/hostWords";
 import { refreshFactory, useFactory } from "../store";
 
 /** What the page says about the project, each in a cell of its own. */
-export type FactId = "build" | "tests" | "run" | "finish" | "only" | "limits" | "follow" | "tickets" | "left";
+export type FactId =
+  | "build"
+  | "tests"
+  | "run"
+  | "finish"
+  | "only"
+  | "limits"
+  | "follow"
+  | "tickets"
+  | "left"
+  | "design";
 
 /** Where a project without a factory is on its way to one. */
 export type SetupPhase = "start" | "reading" | "stopped" | "question" | "ready" | "started";

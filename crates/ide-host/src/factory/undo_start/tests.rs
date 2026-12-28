@@ -4,7 +4,7 @@ use super::super::workspace::{self, Wanted};
 use super::*;
 use ide_core::IpcPath;
 use ide_factory::state::TaskRecord;
-use ide_factory::{Candidate, CandidateState, TaskState, WorkspaceState};
+use ide_factory::{Candidate, CandidateState, Drawings, TaskState, WorkspaceState};
 
 const REFS: &str = "refs/openidea/factory/";
 
@@ -670,15 +670,63 @@ fn a_journal_from_before_there_were_others_is_read() {
 #[test]
 fn the_design_book_goes_only_as_the_factory_wrote_it() {
     let s = Started::new();
-    design::write_book(&s.p.root, &s.p.state.design).unwrap();
+    design::write_book(&s.p.root, &s.p.state.design, &Drawings::new(&s.places.data)).unwrap();
     assert!(s.run(&agents(&[])).is_empty());
     assert!(!s.p.root.join(design::FOLDER).exists());
 
     let s = Started::new();
-    design::write_book(&s.p.root, &s.p.state.design).unwrap();
+    design::write_book(&s.p.root, &s.p.state.design, &Drawings::new(&s.places.data)).unwrap();
     std::fs::write(s.p.root.join(design::FOLDER).join("sketch.html"), "<p>mine</p>").unwrap();
     assert_eq!(s.run(&agents(&[])), BTreeSet::from([design::FOLDER.to_owned()]));
     assert!(s.p.root.join(design::FOLDER).join("book.json").exists());
+
+    // The files a book begins with go too, until somebody lists a screen or changes one of them.
+    let begun = |change: &dyn Fn(&std::path::Path)| {
+        let mut s = Started::new();
+        let start = ide_design::Beginning {
+            built_by: ide_factory::DesignBuiltBy::Browser,
+            samples: vec!["Initrode".into()],
+            run: Some("Shop".into()),
+            ..Default::default()
+        };
+        ide_design::screens::begin(&s.p.root, &start).unwrap();
+        s.p.state.design = ide_design::read(&s.p.root).unwrap().unwrap().book;
+        change(&s.p.root.join(design::FOLDER));
+        s.run(&agents(&[]));
+        s.p.root.join(design::FOLDER).exists()
+    };
+    assert!(!begun(&|_| {}));
+    assert!(begun(&|book| std::fs::write(book.join("README.md"), "Ours\n").unwrap()));
+    assert!(begun(&|book| std::fs::write(book.join("screens/home/more.json"), "{}\n").unwrap()));
+    assert!(begun(&|book| std::fs::remove_file(book.join("screens/home/home.json")).unwrap()));
+
+    // What was found is the factory's as well, until somebody draws beside it.
+    let found = |page: &str| {
+        let mut s = Started::new();
+        let drawings = Drawings::new(&s.places.data);
+        let digest = drawings.put("<div>Orders</div>\n").unwrap();
+        let state = ide_factory::DesignFrameState {
+            id: "usual".into(),
+            title: "Usual".into(),
+            digest: Some(digest),
+            ..Default::default()
+        };
+        let new = ide_factory::DesignPage { id: page.into(), title: page.into(), ..Default::default() };
+        s.p.state.design.pages.push(new);
+        s.p.state.design.frames.push(ide_factory::DesignFrame {
+            id: format!("{page}/home"),
+            page: page.into(),
+            title: "Home".into(),
+            width: 9.0,
+            height: 9.0,
+            states: vec![state],
+            ..Default::default()
+        });
+        design::write_book(&s.p.root, &s.p.state.design, &drawings).unwrap();
+        s.run(&agents(&[])).contains(design::FOLDER)
+    };
+    assert!(!found(ide_factory::design::FIRST_PAGE));
+    assert!(found("refunds"));
 }
 
 #[test]

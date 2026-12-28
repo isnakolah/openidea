@@ -582,6 +582,12 @@ export const intellijMacos: Record<string, string[]> = {
   "factory.design.actualSize": ["Meta+0"],
   "factory.design.zoomIn": ["Meta+="],
   "factory.design.zoomOut": ["Meta+-"],
+  "factory.design.renamePage": ["F2", "Shift+F6"],
+  "factory.design.removePage": ["Backspace", "Delete"],
+  "factory.design.pageUp": ["Alt+Shift+Up"],
+  "factory.design.pageDown": ["Alt+Shift+Down"],
+  "factory.design.nextState": ["Alt+."],
+  "factory.design.previousState": ["Alt+,"],
   // While a file of a task's changes has the keyboard (`keyWhen` of the actions): each takes the key when it can.
   "factory.changes.leaveOut": ["Space"],
   "factory.changes.include": ["Space"],

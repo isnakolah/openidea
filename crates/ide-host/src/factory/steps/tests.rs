@@ -314,9 +314,50 @@ fn every_tool_of_the_board_has_its_step_or_none() {
         ("board_access", json!({ "action": "Run", "target": "x" }), K::Talk, V::Ask, Some("Lead")),
         ("board_stuck", json!({ "reason": "x" }), K::Talk, V::Ask, Some("Lead")),
         ("design_comment", json!({}), K::Review, V::Note, None),
-        ("design_save", json!({}), K::Other, V::Use, Some("Designs")),
+        ("design_read", json!({ "at": "work-board/bar" }), K::Read, V::Read, Some("the design")),
+        (
+            "design_draw",
+            json!({ "copy": "work-board/order-bar", "page": "Refunds" }),
+            K::Other,
+            V::Write,
+            Some("order bar"),
+        ),
+        ("design_draw", json!({ "copy": "a/b", "page": "c", "title": "Bar" }), K::Other, V::Write, Some("Bar")),
+        ("design_draw", json!({ "new": "Refund twice", "page": "c" }), K::Other, V::Write, Some("Refund twice")),
+        ("design_draw", json!({ "at": "refunds/bar/usual", "as": "Narrow" }), K::Other, V::Write, Some("Narrow")),
+        ("design_draw", json!({ "at": "refunds/bar/usual", "edits": [] }), K::Other, V::Edit, Some("bar")),
+        ("design_page", json!({ "page": "refunds" }), K::Other, V::Edit, Some("the design")),
         ("design_offer", json!({}), K::Other, V::Use, Some("Designs")),
-        ("design_compare", json!({}), K::Other, V::Use, Some("Designs")),
+        ("design_compare", json!({}), K::Review, V::Review, Some("the design")),
+        ("design_capture", json!({ "screens": ["orders/order-list"] }), K::Other, V::Write, Some("order list")),
+        (
+            "design_capture",
+            json!({ "screens": ["orders/list", "orders/detail"] }),
+            K::Other,
+            V::Write,
+            Some("the design"),
+        ),
+        (
+            "design_capture",
+            json!({ "add": { "screen": "orders/list", "title": "Orders" } }),
+            K::Other,
+            V::Write,
+            Some("Orders"),
+        ),
+        (
+            "design_capture",
+            json!({ "screens": ["orders/list"], "check": true }),
+            K::Review,
+            V::Review,
+            Some("the design"),
+        ),
+        (
+            "design_capture",
+            json!({ "screen": "inventory/bag", "title": "Bag", "picture": "p1" }),
+            K::Other,
+            V::Write,
+            Some("Bag"),
+        ),
     ];
     for (name, args, kind, verb, object) in rows {
         let step = board(name, &args).unwrap_or_else(|| panic!("no step: {name}")).step;
@@ -325,10 +366,27 @@ fn every_tool_of_the_board_has_its_step_or_none() {
         assert!(is_plain(&format!("{} {}", shown.unwrap_or_default(), words::doing(&step))), "{name}");
     }
     let quiet = "board_read board_overview board_note board_pickup board_take board_proof board_standup board_lead \
-                 design_read board_of_tomorrow";
+                 board_of_tomorrow";
     for name in quiet.split_whitespace() {
         assert!(board(name, &json!({ "task": 1, "text": "x" })).is_none(), "{name}");
     }
+}
+
+#[test]
+fn a_tester_that_captures_only_looks() {
+    let (place, hidden, facts) = (PathBuf::from("/work/shop"), Hidden::default(), Facts::default());
+    let ground = Ground {
+        place: &place,
+        real: &place,
+        hidden: &hidden,
+        role: Role::Tester,
+        facts: &facts,
+        page: None,
+        now_ms: 1.0,
+    };
+    let verb = |args: Value| words::of_board("design_capture", &args, &ground).unwrap().step.verb;
+    assert_eq!(verb(json!({ "screens": ["orders/list"] })), StepVerb::Review);
+    assert_eq!(verb(json!({ "screen": "inventory/bag", "title": "Bag", "picture": "p1" })), StepVerb::Write);
 }
 
 #[test]

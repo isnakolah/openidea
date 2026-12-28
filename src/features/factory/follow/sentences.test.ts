@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { tx } from "@/platform/i18n";
+import { setLocale, tx } from "@/platform/i18n";
 import { card, tableForTwo } from "../sample/table";
 import { useFactory } from "../store";
 import { did, doing, notKept, said } from "./sentences";
@@ -142,4 +142,19 @@ it("says that the texts of a step were given up, and only then", () => {
   expect(did({ ...gone, verb: "ask", path: null }, tx)).toBe("Asked a question");
   expect(notKept({ ...gone, texts: "waiting" }, tx)).toBeNull();
   expect(notKept(step(1, { hidden: true }), tx)).toBeNull();
+});
+
+it("says the design in the person's language, and leaves a file's name", async () => {
+  await setLocale("zh");
+  try {
+    const of = (over: Partial<WorkStep>) => doing(step(1, { object: "the design", ...over }), tx);
+    expect([of({ verb: "read" }), of({ verb: "edit" }), of({ verb: "review" })]).toEqual([
+      "正在读取设计",
+      "正在编辑设计",
+      "正在审查设计",
+    ]);
+    expect(of({ verb: "edit", object: "design.ts" })).toContain("design.ts");
+  } finally {
+    await setLocale("en");
+  }
 });

@@ -15,6 +15,7 @@ mod briefing;
 pub mod change;
 pub mod commits;
 pub mod design;
+mod drawings;
 pub mod engine;
 mod factory;
 pub mod files;
@@ -42,7 +43,11 @@ pub use brief::{
     LandingWay, NewBrief, Verdict, WhyWaits,
 };
 pub use change::{CandidateFacts, Change, FileChange, KeptProof};
-pub use factory::{Factory, FactoryPaths, KeptRecord};
+pub use drawings::Drawings;
+pub use factory::{DESIGN_FILES, Factory, FactoryPaths, KeptRecord};
 pub use model::*;
 pub use network::*;
-pub use state::{Actor, Effect, EffectKind, EffectOutcome, KeptOverview, SheetMove, State, TaskRecord};
+pub use state::{
+    Actor, DesignLocal, DesignPicture, DesignRemoved, Effect, EffectKind, EffectOutcome, KeptOverview, SheetMove,
+    State, TaskRecord,
+};

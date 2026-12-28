@@ -32,12 +32,3 @@ export function frameDocument(html: string): string {
   doc.head.prepend(policy);
   return `<!doctype html>${doc.documentElement.outerHTML}`;
 }
-
-/** A picture kept as a file, drawn as an image: an SVG drawn this way runs nothing either. */
-export function pictureUrl(file: { mime: string; text: string | null; base64: string | null }): string | null {
-  if (file.base64 !== null && file.mime.startsWith("image/")) return `data:${file.mime};base64,${file.base64}`;
-  const text = file.text?.trimStart() ?? "";
-  if (file.mime === "image/svg+xml" || /^(<\?xml[^>]*>\s*)?<svg[\s>]/.test(text))
-    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`;
-  return null;
-}

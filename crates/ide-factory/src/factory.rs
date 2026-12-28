@@ -10,13 +10,14 @@
 mod tests;
 
 use crate::change::{CandidateFacts, Change, KeptProof};
+use crate::drawings::Drawings;
 use crate::engine::{self, view};
 use crate::files::{self, Commands, Files};
 use crate::kinds::{self, Kinds};
 use crate::model::*;
-use crate::policy;
 use crate::state::{Actor, Effect, EffectKind, EffectOutcome, State, TaskRecord};
 use crate::store::{Commit, EffectEnd, Event, Loaded, PastEvent, ProofStore, Receipt, Store, WriterLock};
+use crate::{design, policy};
 use ide_core::error::ErrorKind;
 use ide_core::{IdeError, IdeResult};
 use std::collections::{BTreeSet, HashMap};
@@ -45,6 +46,9 @@ const DETAIL: usize = 16 * 1024;
 const OFF: &str = "off";
 /// The project's own commands ([`Commands`]), beside the record.
 const COMMANDS: &str = "commands.json";
+/// The design's files as this record's factory last read or wrote them. The host keeps it; it goes with
+/// the record it belongs to.
+pub const DESIGN_FILES: &str = "design-files.json";
 
 pub(crate) fn now_ms() -> f64 {
     jiff::Timestamp::now().as_millisecond() as f64
@@ -80,6 +84,7 @@ pub struct Factory {
 struct Inner {
     paths: FactoryPaths,
     proof: ProofStore,
+    drawings: Drawings,
     core: Mutex<Core>,
     changed: broadcast::Sender<(u32, Vec<u32>)>,
     clock: Clock,
@@ -115,12 +120,23 @@ struct Ask<'a> {
     request: Option<(String, String)>,
     facts: Option<CandidateFacts>,
     ticket: Option<Ticket>,
+    /// See [`Change::drawn`].
+    drawn: bool,
     end: Option<EffectEnd>,
 }
 
 impl<'a> Ask<'a> {
     fn host(what: &'a str) -> Self {
-        Self { actor: &Actor::Host, what, detail: None, request: None, facts: None, ticket: None, end: None }
+        Self {
+            actor: &Actor::Host,
+            what,
+            detail: None,
+            request: None,
+            facts: None,
+            ticket: None,
+            drawn: false,
+            end: None,
+        }
     }
 }
 
@@ -218,6 +234,7 @@ impl Core {
             c.contents = std::mem::take(&mut facts.contents);
         }
         c.ticket = ask.ticket;
+        c.drawn = ask.drawn;
         c.open.clone_from(&self.effects);
         let result = f(&mut c)?;
         engine::settle(&mut c);
@@ -370,6 +387,11 @@ impl Factory {
         match lock {
             Some(lock) => {
                 core.take_over(lock, now).await?;
+                // Now, while nobody has a drawing in hand that no change names yet.
+                let (drawings, wanted) = (Drawings::new(&paths.data), design::kept(&core.state));
+                if let Err(e) = blocking(move || drawings.keep_only(&wanted)).await? {
+                    tracing::warn!("factory: clearing earlier drawings: {}", e.message);
+                }
             }
             None => {
                 core.load().await?;
@@ -383,9 +405,9 @@ impl Factory {
     }
 
     fn of(paths: FactoryPaths, core: Core, clock: Clock) -> Self {
-        let proof = ProofStore::new(&paths.data);
+        let (proof, drawings) = (ProofStore::new(&paths.data), Drawings::new(&paths.data));
         let changed = broadcast::channel(256).0;
-        Self { inner: Arc::new(Inner { paths, proof, core: Mutex::new(core), changed, clock }) }
+        Self { inner: Arc::new(Inner { paths, proof, drawings, core: Mutex::new(core), changed, clock }) }
     }
 
     /// Turns the project's factory off: [`Self::open`] finds none from then on. The record, its
@@ -497,12 +519,14 @@ impl Factory {
                     _ => {}
                 }
             }
-            // Runs and test results of its tasks: the new one has a #1 of its own.
+            // Runs and test results of its tasks: the new one has a #1 of its own. Its earlier drawings, which
+            // only its record names, and what it knew of the design's files: the new one reads them anew.
             for entry in std::fs::read_dir(&data)?.flatten() {
                 let name = entry.file_name();
                 let text = name.to_string_lossy();
                 let of_it = ["landing-", "factory.format"].iter().any(|start| text.starts_with(start));
-                if text == "runs.jsonl" || text == "suites.json" || of_it {
+                let whole = ["runs.jsonl", "suites.json", crate::drawings::FOLDER, DESIGN_FILES].contains(&&*text);
+                if whole || of_it {
                     std::fs::rename(entry.path(), to.join(&name))?;
                 }
             }
@@ -669,7 +693,14 @@ impl Factory {
 
     /// Carries out what `actor` asks. A request that already ran gets its first answer again.
     pub async fn act(&self, actor: Actor, request: FactoryRequest) -> IdeResult<FactoryReceipt> {
-        self.run(actor, request, None, None).await
+        self.run(actor, request, None, None, false).await
+    }
+
+    /// [`Self::act`] for what only the host can say of a design: a [`FactoryAction::DesignDraw`] whose
+    /// drawings are in [`Self::drawings`], the ones they take the place of too, or a
+    /// [`FactoryAction::DesignCompare`] with the frames it compared.
+    pub async fn draw(&self, actor: Actor, request: FactoryRequest) -> IdeResult<FactoryReceipt> {
+        self.run(actor, request, None, None, true).await
     }
 
     /// [`Self::act`] for [`FactoryAction::LinkTicket`], with the ticket as the host read it in the
@@ -680,7 +711,7 @@ impl Factory {
         request: FactoryRequest,
         ticket: Ticket,
     ) -> IdeResult<FactoryReceipt> {
-        self.run(actor, request, None, Some(ticket)).await
+        self.run(actor, request, None, Some(ticket), false).await
     }
 
     /// [`Self::act`] for [`FactoryAction::Handover`], with what Git says about the work. The host
@@ -691,7 +722,7 @@ impl Factory {
         request: FactoryRequest,
         facts: CandidateFacts,
     ) -> IdeResult<FactoryReceipt> {
-        self.run(actor, request, Some(facts), None).await
+        self.run(actor, request, Some(facts), None, false).await
     }
 
     async fn run(
@@ -700,6 +731,7 @@ impl Factory {
         request: FactoryRequest,
         facts: Option<CandidateFacts>,
         ticket: Option<Ticket>,
+        drawn: bool,
     ) -> IdeResult<FactoryReceipt> {
         let FactoryRequest { id, action } = request;
         if id.trim().is_empty() || id.len() > 200 {
@@ -718,6 +750,13 @@ impl Factory {
             return Ok(FactoryReceipt { repeated: true, ..receipt });
         }
         policy::check(&core.state, &actor, &action)?;
+        if let FactoryAction::DesignEntrySave { entry, .. } = &action
+            && let Some(value) = entry.value.clone()
+        {
+            // The entry's version names it.
+            let drawings = self.inner.drawings.clone();
+            blocking(move || drawings.put(&value)).await??;
+        }
         let what = serde_json::to_value(&action)
             .ok()
             .and_then(|v| v.get("type")?.as_str().map(str::to_owned))
@@ -730,6 +769,7 @@ impl Factory {
             request: Some((id, digest)),
             facts,
             ticket,
+            drawn,
             end: None,
         };
         let ((), receipt, tasks) = core.change(ask, now, |c| engine::apply(c, action)).await?;
@@ -912,6 +952,12 @@ impl Factory {
         Ok(digest)
     }
 
+    /// Drawings by their digest: what the record names as earlier ones, and what is about to be drawn.
+    /// Reads and writes files.
+    pub fn drawings(&self) -> &Drawings {
+        &self.inner.drawings
+    }
+
     pub fn proof_path(&self, digest: &str) -> Option<PathBuf> {
         self.inner.proof.path(digest)
     }
@@ -947,9 +993,15 @@ impl Factory {
             {
                 return Err(e.into());
             }
+            // An earlier factory's drawings went aside with its record.
+            if let Err(e) = std::fs::remove_dir_all(data.join(crate::drawings::FOLDER))
+                && e.kind() != std::io::ErrorKind::NotFound
+            {
+                return Err(e.into());
+            }
             // The database goes before its journal: the journal alone is no record.
             let database = ["", "-wal", "-shm"].map(|end| format!("{}{end}", crate::store::DATABASE));
-            for name in database.iter().map(String::as_str).chain([OFF, COMMANDS, files::SET_BY]) {
+            for name in database.iter().map(String::as_str).chain([OFF, COMMANDS, DESIGN_FILES, files::SET_BY]) {
                 match std::fs::remove_file(data.join(name)) {
                     Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
                     _ => {}

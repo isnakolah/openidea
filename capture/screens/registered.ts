@@ -1,0 +1,109 @@
+/**
+ * Screens nobody writes down: tool windows, pages of Settings and the factory's scenes come from what the running
+ * app has registered. A new one is on the shelf without a line of code.
+ */
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import type { Page } from "@playwright/test";
+import { isRepeated, type LeftOut, type Registry } from "../complete.ts";
+import { expect, act, idOf, openWorkbench, USUAL, WINDOW, wordsOf, type Screen } from "./screen.ts";
+
+function toolWindows(registry: Registry): Screen[] {
+  return registry.toolWindows.map(({ id, title }): Screen => ({
+    id: `tool-windows/${idOf(id)}`,
+    group: "tools",
+    page: "Tool windows",
+    title,
+    size: WINDOW,
+    part: `[data-toolwindow=${JSON.stringify(id)}]`,
+    covers: [`toolWindow:${id}`],
+    async open(page) {
+      await openWorkbench(page);
+      await page.evaluate(async (id) => {
+        const { toolWindowService } = await window.load("workbench/contributions.ts");
+        toolWindowService().show(id, true);
+      }, id);
+      await expect(page.locator(`[data-toolwindow=${JSON.stringify(id)}]`)).toBeVisible();
+    },
+    states: [USUAL],
+  }));
+}
+
+/** The part of Settings beside the list of pages. The capture's Vite names classes after their files. */
+const SETTINGS_PAGE = "[role=dialog] .SettingsDialog__main";
+
+async function openSettings(page: Page, id: string) {
+  await openWorkbench(page);
+  await act(page, "file.settings", id);
+  const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+  await expect(settings).toBeVisible();
+  await expect(settings.locator(".SettingsDialog__pageBody")).toBeVisible();
+}
+
+function settings(registry: Registry): Screen[] {
+  return registry.settings.map(({ id, title }): Screen => ({
+    id: `settings/${idOf(id)}`,
+    group: "settings",
+    page: "Settings",
+    title,
+    size: WINDOW,
+    part: SETTINGS_PAGE,
+    covers: [`settings:${id}`],
+    open: (page) => openSettings(page, id),
+    states: [USUAL],
+  }));
+}
+
+/**
+ * The names of the lists in `sceneGroups`, in order: `board`, `work`, `browser`. The lists themselves do not know
+ * what they are called.
+ */
+export function sceneGroupNames(source: string): string[] {
+  const start = source.indexOf("sceneGroups");
+  const list = source.slice(source.indexOf("[", source.indexOf("=", start)) + 1, source.indexOf("\n];", start));
+  return list
+    .split("\n")
+    .map((line) => /^ {2}(?:besideLead\()?(\w+?)Scenes\b/.exec(line)?.[1])
+    .filter((name): name is string => name !== undefined);
+}
+
+export const factoryPage = (group: string) => `factory-${idOf(group)}`;
+
+export async function openScene(page: Page, name: string): Promise<void> {
+  await page.goto(`/?factory=${encodeURIComponent(name)}`);
+  await expect(page.locator("html[data-factory-scene=open]")).toHaveCount(1, { timeout: 20_000 });
+}
+
+function scenes(registry: Registry, groups: readonly string[]): Screen[] {
+  if (groups.length !== registry.scenes.length) {
+    throw new Error(
+      `sceneGroups has ${registry.scenes.length} lists and ${groups.length} names. Give each its own line in scene.ts.`,
+    );
+  }
+  const all = new Set(registry.scenes.flat());
+  return registry.scenes.flatMap((names, i) =>
+    names
+      .filter((name) => !isRepeated(name, all))
+      .map((name): Screen => ({
+        id: `${factoryPage(groups[i]!)}/${idOf(name)}`,
+        group: "factory",
+        page: wordsOf(groups[i]!),
+        title: wordsOf(name),
+        size: WINDOW,
+        // Without the title bar and the status bar, which are the same in all of them.
+        part: "[data-toolwindow-frame]",
+        orPopup: true,
+        covers: [`scene:${name}`],
+        open: (page: Page) => openScene(page, name),
+        states: [USUAL],
+      })),
+  );
+}
+
+/** What is made by itself, without what `left-out.json` names. */
+export function registeredScreens(registry: Registry, leftOut: LeftOut, root: string): Screen[] {
+  const source = readFileSync(path.join(root, "src/features/factory/sample/scene.ts"), "utf8");
+  return [...scenes(registry, sceneGroupNames(source)), ...toolWindows(registry), ...settings(registry)].filter(
+    (screen) => !screen.covers!.some((name) => leftOut[name]),
+  );
+}

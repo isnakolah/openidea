@@ -292,6 +292,7 @@ const reviewed: Setup = {
     { what: "tft-deposit-text", why: "2 changed files", bytes: null },
   ],
   external: "none",
+  design: { by: "browser", capture: null },
   error: null,
 };
 

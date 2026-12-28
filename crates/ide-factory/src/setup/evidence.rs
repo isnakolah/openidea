@@ -31,6 +31,10 @@ facts! {
         protected: Vec<String>,
         /// Work goes out through pull requests: the workflow file names Azure DevOps, or `origin` is there.
         pull_requests: bool,
+        /// The project's own command that captures its screens.
+        capture: Option<String>,
+        /// What a design book that is there already says.
+        design: Option<SetupDesign>,
     }
 }
 facts! {

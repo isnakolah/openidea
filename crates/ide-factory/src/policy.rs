@@ -177,7 +177,7 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         }
         A::DraftReview { .. } => only(role == Role::Reviewer, "Only a Reviewer drafts the comments of a review."),
 
-        A::AddTask { .. } => only(
+        A::AddTask { .. } | A::DesignMakeTask { .. } => only(
             lead && state.delegation.lead_may_add_tasks,
             if lead {
                 "The person adds tasks in this project. Describe it and ask them."
@@ -251,13 +251,20 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         }
         A::SetSkill { .. } | A::RollBackSkill { .. } => only(lead, "Only the Lead or the person chooses skills."),
 
-        A::DesignFrameSave { .. }
-        | A::DesignFrameMove { .. }
+        A::DesignPageAdd { .. }
+        | A::DesignPageChange { .. }
+        | A::DesignPageRemove { .. }
+        | A::DesignPagesOrder { .. }
+        | A::DesignGroups { .. }
+        | A::DesignFramesMove { .. }
+        | A::DesignFrameChange { .. }
         | A::DesignFrameRemove { .. }
+        | A::DesignPutBack { .. }
+        | A::DesignDraw { .. }
         | A::DesignHold { .. }
-        | A::DesignPageAdd { .. }
         | A::DesignOffer { .. }
         | A::DesignEntrySave { .. }
+        | A::DesignEntryFrom { .. }
         | A::DesignAdd { .. }
         | A::DesignResolve { .. } => only(
             lead || role == Role::Designer,
@@ -306,6 +313,8 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         | A::UpdateSkill { .. }
         | A::ChooseSkill { .. }
         | A::DesignAccept { .. }
+        | A::DesignBuiltBySet { .. }
+        | A::DesignSampleAdd { .. }
         | A::TakeMerge { .. }
         | A::HandToTeam { .. }
         | A::AddRepository { .. }
@@ -413,12 +422,20 @@ fn waits_for_resume(state: &State, action: &FactoryAction) -> bool {
         | A::AddCriterion { .. }
         | A::SetSkill { .. }
         | A::RollBackSkill { .. }
-        | A::DesignFrameSave { .. }
-        | A::DesignFrameMove { .. }
-        | A::DesignFrameRemove { .. }
         | A::DesignPageAdd { .. }
+        | A::DesignPageChange { .. }
+        | A::DesignPageRemove { .. }
+        | A::DesignPagesOrder { .. }
+        | A::DesignGroups { .. }
+        | A::DesignFramesMove { .. }
+        | A::DesignFrameChange { .. }
+        | A::DesignFrameRemove { .. }
+        | A::DesignPutBack { .. }
+        | A::DesignDraw { .. }
+        | A::DesignMakeTask { .. }
         | A::DesignOffer { .. }
         | A::DesignEntrySave { .. }
+        | A::DesignEntryFrom { .. }
         | A::DesignAdd { .. }
         | A::DesignChoose { .. }
         | A::DesignMix { .. } => true,
@@ -873,9 +890,18 @@ mod tests {
         let ask = FactoryAction::AskLead { text: "x".into(), about: None, proof: vec![] };
         let pass = FactoryAction::PassToTeam { task: 1, text: "@Builder x".into(), message: "m".into() };
         let decide = FactoryAction::Decide { decision: "d".into(), revision: 1, option: "keep".into(), note: None };
-        let compare =
-            FactoryAction::DesignCompare { page: "p".into(), picture: None, checked: None, differences: vec![] };
+        let compare = FactoryAction::DesignCompare {
+            page: "p".into(),
+            picture: None,
+            checked: None,
+            differences: vec![],
+            frames: vec![],
+        };
         let accept = FactoryAction::DesignAccept { page: "p".into(), candidate: "A".into() };
+        let built_by = FactoryAction::DesignBuiltBySet { by: DesignBuiltBy::Command, capture: Some("make".into()) };
+        let sample = FactoryAction::DesignSampleAdd { spot: "orders/list/usual".into(), line: 1 };
+        let draw = FactoryAction::DesignDraw { page: Box::default(), frames: vec![] };
+        let build = FactoryAction::DesignMakeTask { page: "p".into(), size: None, again: false };
         let read = FactoryAction::ReadRepositories { ids: vec!["payments".into()], anew: false };
         let learned = FactoryAction::AddKnowledge { repository: "home".into(), text: "Amounts are in cents.".into() };
         // action, person, lead, builder, tester, host
@@ -891,6 +917,10 @@ mod tests {
             (&decide, [true, false, false, false, false]),
             (&compare, [true, true, false, true, false]),
             (&accept, [true, false, false, false, false]),
+            (&built_by, [true, false, false, false, false]),
+            (&sample, [true, false, false, false, false]),
+            (&draw, [true, true, false, false, false]),
+            (&build, [true, true, false, false, false]),
             (&read, [true, true, false, false, false]),
             (&learned, [true, false, true, false, false]),
         ];

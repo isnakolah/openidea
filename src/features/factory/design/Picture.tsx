@@ -1,112 +1,219 @@
-/** Designs as pictures: frames, files kept by digest, and entries of the book. */
-import { memo, useEffect, useMemo, useState, type CSSProperties } from "react";
+/** Designs as pictures: frames in one of their states, kept documents, and entries of the book. */
+import { memo, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
 import clsx from "clsx";
 import { useTx } from "@/platform/i18n";
-import type { DesignEntry, DesignVersion, FactoryProofData } from "@/platform/ipc";
-import { factoryClient } from "../client";
-import { FRAME_SANDBOX, frameDocument, pictureUrl } from "./frameDocument";
-import { typeFacts } from "./model";
+import type { DesignDrawing, DesignDrawingOf, DesignEntry, DesignFrame } from "@/platform/ipc";
+import { projectIdentity, useProject } from "@/platform/project";
+import { Button, EmptyState } from "@/ui";
+import { editorService } from "@/workbench/contributions";
+import { worded } from "../shared/hostWords";
+import { useDrawing } from "./drawings";
+import { FRAME_SANDBOX, frameDocument } from "./frameDocument";
+import { sizeOf, spotOf, stateOf, typeFacts, versionsOf } from "./model";
 import { useDesign } from "./state";
 import type { Size } from "./viewport";
 import styles from "./Picture.module.css";
 
-interface FrameProps extends Size {
+interface PaperProps {
   html: string;
   title: string;
-  /** Drawn at this share of its size. */
-  scale?: number;
+  size: Size;
+  scale: number;
   /** It can be scrolled, hovered and typed in; scripts still do not run. */
   live?: boolean;
-  /** -1 takes a live one out of the way of the Tab key: its place has no focus ring. */
   tabIndex?: number;
 }
 
-/** A frame drawn from its file, in a document of its own that can do nothing but draw. */
-export const FramePicture = memo(function FramePicture({
-  html,
-  title,
-  width,
-  height,
-  scale = 1,
-  live,
-  tabIndex = live ? 0 : -1,
-}: FrameProps) {
+/** A drawing in a document of its own that can do nothing but draw. */
+const Paper = memo(function Paper({ html, title, size, scale, live, tabIndex = -1 }: PaperProps) {
   const doc = useMemo(() => frameDocument(html), [html]);
   return (
-    <span className={styles.frame} style={{ width: width * scale, height: height * scale }}>
-      <iframe
-        title={title}
-        sandbox={FRAME_SANDBOX}
-        referrerPolicy="no-referrer"
-        srcDoc={doc}
-        inert={!live}
-        tabIndex={tabIndex}
-        scrolling={live ? "auto" : "no"}
-        className={live ? styles.live : undefined}
-        style={{ width, height, transform: scale === 1 ? undefined : `scale(${scale})` }}
-      />
-    </span>
+    <iframe
+      title={title}
+      sandbox={FRAME_SANDBOX}
+      referrerPolicy="no-referrer"
+      srcDoc={doc}
+      inert={!live}
+      tabIndex={tabIndex}
+      scrolling={live ? "auto" : "no"}
+      className={live ? styles.live : undefined}
+      style={{ width: size.width, height: size.height, transform: scale === 1 ? undefined : `scale(${scale})` }}
+    />
   );
 });
 
-const files = new Map<string, Promise<FactoryProofData>>();
-
-/** A kept file by its digest; the content of a digest never changes, so it is read once. */
-function readFile(digest: string): Promise<FactoryProofData> {
-  let file = files.get(digest);
-  if (!file) {
-    file = factoryClient().proof(digest);
-    files.set(digest, file);
-    file.catch(() => files.delete(digest));
-    if (files.size > 60) files.delete(files.keys().next().value!);
-  }
-  return file;
+/** A file of the project; the book is the main checkout's, whatever this window shows. */
+export function openBookFile(path: string) {
+  const root = projectIdentity(useProject.getState().project);
+  void editorService().openFile(root ? `${root}/${path}` : path, { focus: true });
 }
 
-type Loaded = { digest: string; file: FactoryProofData | null };
+/** Why a drawing can't be shown, with the file to look at. */
+function NoDrawing({ reason, path }: { reason: string | null; path: string | null }) {
+  const tx = useTx();
+  return (
+    <span className={styles.none}>
+      <EmptyState
+        title={reason === null ? tx("Not drawn yet") : tx("This drawing can't be shown")}
+        actions={
+          path && (
+            // On a canvas the rest of the frame is still what is selected and moved.
+            <span data-canvas-ui="">
+              <Button size="small" onClick={() => openBookFile(path)}>
+                Open File
+              </Button>
+            </span>
+          )
+        }
+      >
+        {reason && worded(reason)}
+      </EmptyState>
+    </span>
+  );
+}
 
-/** One kept version, fitted into the box: a picture, or the page it was. */
-export function VersionPicture({
-  version,
+interface DrawnProps {
+  of: DesignDrawingOf;
+  digest: string | null;
+  title: string;
+  size: Size;
+  scale?: number;
+  live?: boolean;
+  tabIndex?: number;
+  /** Shown in its place when there is no document. */
+  none: (drawing: DesignDrawing) => ReactNode;
+}
+
+/** One drawing at its own size, or at a share of it; paper until it is read. */
+function Drawn({ of, digest, title, size, scale = 1, live, tabIndex, none }: DrawnProps) {
+  const place = useRef<HTMLSpanElement>(null);
+  const read = useDrawing(of, digest, place);
+  const drawing = digest === null ? { document: null, problem: null } : read;
+  return (
+    <span
+      ref={place}
+      className={styles.frame}
+      style={{ width: size.width * scale, height: size.height * scale }}
+      aria-busy={!drawing || undefined}
+    >
+      {!drawing ? null : drawing.document === null ? (
+        none(drawing)
+      ) : (
+        <Paper html={drawing.document} title={title} size={size} scale={scale} live={live} tabIndex={tabIndex} />
+      )}
+    </span>
+  );
+}
+
+/** Where a state's drawing is in the project, or the page's own file when there is none to open. */
+function fileOf(frame: DesignFrame, state: string | undefined, isThere: boolean): string {
+  const { book } = useDesign.getState();
+  const page = book?.pages.find((p) => p.id === frame.page);
+  const folder = `.openidea/design/${page?.shelf ?? "next"}/${frame.page}`;
+  return isThere && state ? `${folder}/${frame.id.split("/")[1]}.${state}.html` : `${folder}/page.json`;
+}
+
+/** A frame in one of its states (by id), the first when none is named. */
+export const FramePicture = memo(function FramePicture({
+  frame,
+  state: picked,
+  title = frame.title,
+  scale,
+  live,
+  tabIndex,
+  still,
+}: {
+  frame: DesignFrame;
+  state?: string | null;
+  title?: string;
+  /** Drawn at this share of its size. */
+  scale?: number;
+  live?: boolean;
+  /** Part of a card that is a button itself: a missing drawing offers nothing to press. */
+  still?: boolean;
+  /** 0 puts a live one among the stops of the Tab key: its place has no focus ring of its own. */
+  tabIndex?: number;
+}) {
+  const state = stateOf(frame, picked);
+  return (
+    <Drawn
+      of={{ type: "state", spot: spotOf(frame, state) }}
+      digest={state?.digest ?? null}
+      title={title}
+      size={sizeOf(frame, state)}
+      scale={scale}
+      live={live}
+      tabIndex={tabIndex}
+      none={({ problem }) => {
+        const reason = state?.problem ?? problem;
+        return <NoDrawing reason={reason} path={still ? null : fileOf(frame, state?.id, reason !== null)} />;
+      }}
+    />
+  );
+});
+
+/** A document kept by its digest: the built screen of a task's worktree. */
+export const DocumentPicture = memo(function DocumentPicture({
+  digest,
+  size,
+  title,
+  scale,
+}: {
+  digest: string;
+  size: Size;
+  title: string;
+  scale?: number;
+}) {
+  return (
+    <Drawn
+      of={{ type: "document", digest }}
+      digest={digest}
+      title={title}
+      size={size}
+      scale={scale}
+      none={({ problem }) => <NoDrawing reason={problem} path={null} />}
+    />
+  );
+});
+
+/** The top of a frame at the width of the box. */
+export function FrameTop({ frame, box }: { frame: DesignFrame; box: Size }) {
+  return (
+    <span className={styles.crop} style={box}>
+      <FramePicture still frame={frame} scale={box.width / sizeOf(frame, frame.states[0]).width} />
+    </span>
+  );
+}
+
+/** An earlier drawing, or the built one a state was copied from, fitted to the width of the box. */
+export function KeptPicture({
+  of,
+  digest,
   title,
   box,
   natural,
 }: {
-  version: DesignVersion;
+  of: DesignDrawingOf;
+  digest: string;
   title: string;
   box: Size;
   natural: Size;
 }) {
   const tx = useTx();
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const { digest } = version;
-  useEffect(() => {
-    let current = true;
-    readFile(digest).then(
-      (file) => current && setLoaded({ digest, file }),
-      () => current && setLoaded({ digest, file: null }),
-    );
-    return () => void (current = false);
-  }, [digest]);
-  if (loaded?.digest !== digest) return <span className={styles.missing} style={box} aria-busy="true" />;
-  const { file } = loaded;
-  const picture = file && pictureUrl(file);
-  if (picture) return <img className={styles.image} style={box} src={picture} alt={title} draggable={false} />;
-  if (file?.text)
-    return (
-      <span className={styles.crop} style={box}>
-        <FramePicture
-          html={file.text}
-          title={title}
-          width={natural.width}
-          height={natural.height}
-          scale={box.width / natural.width}
-        />
-      </span>
-    );
   return (
-    <span className={styles.missing} style={box}>
-      {tx("This version is not kept on this host")}
+    <span className={styles.crop} style={box}>
+      <Drawn
+        of={of}
+        digest={digest}
+        title={title}
+        size={natural}
+        scale={box.width / natural.width}
+        none={() => (
+          <span className={styles.missing} style={box}>
+            {tx("This version is not kept on this host")}
+          </span>
+        )}
+      />
     </span>
   );
 }
@@ -134,19 +241,21 @@ export function EntryPicture({ entry, box, crop }: { entry: DesignEntry; box: Si
         <span>{entry.name}</span>
       </span>
     );
-  if (frame) {
-    const scale = crop ? box.width / frame.width : Math.min(box.width / frame.width, box.height / frame.height, 1);
+  if (frame?.states.length) {
+    const { width, height } = sizeOf(frame, frame.states[0]);
+    const scale = crop ? box.width / width : Math.min(box.width / width, box.height / height, 1);
     return (
       <span className={clsx(styles.crop, !crop && styles.centred)} style={box}>
-        <FramePicture html={frame.html} title={entry.name} width={frame.width} height={frame.height} scale={scale} />
+        <FramePicture still frame={frame} title={entry.name} scale={scale} />
       </span>
     );
   }
-  const latest = entry.versions.find((v) => v.number === entry.version) ?? entry.versions.at(-1);
+  const latest = versionsOf(entry)[0];
   if (latest)
     return (
-      <VersionPicture
-        version={latest}
+      <KeptPicture
+        of={{ type: "entry", digest: latest.digest }}
+        digest={latest.digest}
         title={entry.name}
         box={box}
         natural={{ width: entry.width ?? 375, height: 800 }}

@@ -525,6 +525,7 @@ pub fn client_accepts(event: &IdeEvent, trusted: bool) -> bool {
         IdeEvent::LspShowDocument { path, .. } => trusted || path.is_some(),
         IdeEvent::DbSourcesChanged
         | IdeEvent::FactoryChanged { .. }
+        | IdeEvent::DesignCapture { .. }
         | IdeEvent::HttpRun { .. }
         | IdeEvent::McpAgentRunReady { .. }
         | IdeEvent::AgentOutsideCommit { .. }

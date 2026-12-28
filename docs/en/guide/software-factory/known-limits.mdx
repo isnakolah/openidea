@@ -3,6 +3,27 @@ title: "Known limits"
 description: "What the software factory can't do yet."
 ---
 
+## The design book
+
+- **It needs a factory.** Without one the files are there, but no tab shows them.
+- **A drawing is still.** It has no scripts, no motion and nothing to click.
+- **The browser's capture needs a Mac.** The project has to be open in a window of OpenIDEA there. On Windows and Linux, and on a
+  host without such a window, the drawings stay as they are and the Tester's screenshot is the proof. `openidea design` can't
+  start a capture from a terminal yet.
+- **What the browser can't draw.** Shadow DOM, frames inside a page, styles and pictures from another address, and what shows
+  only under the pointer are missing. The capture names the styles it could not read. Nothing proves that a drawing
+  is right: compare it with the page once.
+- **One theme.** A screen is drawn in light or in dark, not both.
+- **Pages behind a sign-in** need one that you can do once in the built-in browser.
+- **Pictures are not searched** for private words. Look at them before the work lands.
+- **A page or a state that was removed** comes back only from Git. A frame has **Undo** in the notification.
+- **A design doesn't follow the product.** When the built screen changes, the frame says so. You copy it again yourself.
+- **A capture that shows no change** is not named. The page keeps waiting for the capture.
+- **Earlier drawings** are kept on this computer only, up to 30 for each state. Git has what was committed.
+- **A linked worktree** shows the book of the main checkout, not its own.
+- **Sizes.** A drawing over 512 KB is not shown. A frame has at most 24 states and a book at most 5,000 frames.
+- **Design program files** such as Figma and Sketch can't be read.
+
 ## Agents and their tools
 
 - **The sandbox doesn't cover everything.** The network stays open, and Swift projects, Copilot and Windows have none. See
@@ -97,7 +118,6 @@ description: "What the software factory can't do yet."
   one copy when OpenIDEA [updates the record](/en/guide/software-factory/updating).
 - **A runner can be missing.** A check that needs a phone-size browser or a game engine this machine doesn't have stays
   not run, and the task waits.
-- **Design program files** such as Figma and Sketch can't be read.
 - **Moving a factory** to another machine is not supported. The files in `.openidea/` travel with the code if they are in
   its history. Conversations and proof do not.
 - **On Windows** the command line can't reach a running service.

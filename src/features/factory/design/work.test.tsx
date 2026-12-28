@@ -1,16 +1,45 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { DesignBook, FactoryAction, FactoryReceipt, FactorySnapshot, TaskDetail } from "@/platform/ipc";
+import type {
+  DesignBook,
+  DesignBuiltFrame,
+  DesignFrame,
+  DesignPage,
+  FactoryAction,
+  FactoryReceipt,
+  FactorySnapshot,
+  TaskDetail,
+} from "@/platform/ipc";
 import { provideNotificationService } from "@/workbench/contributions";
 import { applyDesign } from "../sample/design";
 import { shopDesign, shopFactory, shopTasks, shopTexts, type ShopStage } from "../sample/designShop";
 import { proof } from "../sample/task-parts";
 import { useFactory } from "../store";
+import { forgetDrawings } from "./drawings";
 import { loadBook, useDesign } from "./state";
-import { builtPicture, showWorkPage, stageFit, stepNow, useWorkDesign, waits, workPages } from "./work";
+import {
+  arranged,
+  builtPicture,
+  chosenFrames,
+  showWorkPage,
+  shownOf,
+  stageFit,
+  stepNow,
+  useWorkDesign,
+  waits,
+  workPages,
+} from "./work";
 import { WorkDesign } from "./WorkDesign";
 
-const host = vi.hoisted(() => ({ act: vi.fn(), design: vi.fn(), snapshot: vi.fn(), proof: vi.fn(), task: vi.fn() }));
+const host = vi.hoisted(() => ({
+  act: vi.fn(),
+  design: vi.fn(),
+  drawing: vi.fn(),
+  designDifference: vi.fn(),
+  snapshot: vi.fn(),
+  proof: vi.fn(),
+  task: vi.fn(),
+}));
 const board = vi.hoisted(() => ({ registerWorkView: vi.fn(), askLeadAbout: vi.fn() }));
 const run = vi.hoisted(() => vi.fn(async (_id: string, _arg?: unknown) => true));
 vi.mock("../client", () => ({ factoryClient: () => host }));
@@ -24,7 +53,24 @@ let tasks: Record<number, TaskDetail>;
 const notify = vi.fn();
 const freshDesign = useDesign.getInitialState();
 const sent = () => host.act.mock.calls.map(([a]) => a as FactoryAction);
-const page = () => book.pages.find((p) => p.id === "p-closed")!;
+const page = () => book.pages.find((p) => p.title === "Shop closed message")!;
+const drawn = () => book.frames.find((f) => f.page === page().id && f.option === "A")!;
+const changePage = (over: Partial<DesignPage>) =>
+  (book = { ...book, pages: book.pages.map((p) => (p.id === page().id ? { ...p, ...over } : p)) });
+const changeFrame = (over: Partial<DesignFrame>) =>
+  (book = { ...book, frames: book.frames.map((f) => (f.id === drawn().id ? { ...f, ...over } : f)) });
+
+/** The chosen frame in two states: the first copied from the built screen, the other new. */
+const twoStates = () => {
+  const [first] = drawn().states;
+  changeFrame({
+    states: [
+      { ...first!, title: "Usual", from: "menu/closed/usual", movedOn: false },
+      { ...first!, id: "long", title: "Long text", from: null, movedOn: false },
+    ],
+  });
+};
+const asked = () => host.drawing.mock.calls.map(([of]) => of as unknown);
 
 const stage = (at: ShopStage) => {
   book = shopDesign(at);
@@ -38,9 +84,19 @@ beforeEach(() => {
   vi.clearAllMocks();
   useDesign.setState({ ...freshDesign, views: {} }, true);
   showWorkPage(null);
+  forgetDrawings();
   provideNotificationService({ notify });
   host.snapshot.mockImplementation(async () => factory);
-  host.design.mockImplementation(async () => book);
+  host.design.mockImplementation(async () => ({ stamp: `${factory.revision}`, book }));
+  host.drawing.mockImplementation(async () => ({ document: "<!doctype html><p>Drawn</p>", problem: null }));
+  host.designDifference.mockImplementation(async () => ({
+    from: "menu/closed/usual",
+    movedOn: false,
+    differences: [{ kind: "text", at: ".banner", was: "Open", now: "Closed until ten" }],
+    css: "",
+    tokens: [],
+    sources: [],
+  }));
   host.task.mockImplementation(async (id: number) => tasks[id]);
   host.proof.mockImplementation(async (d: string) => ({
     mime: "text/plain",
@@ -65,8 +121,9 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-const show = async (at: ShopStage) => {
+const show = async (at: ShopStage, change?: () => void) => {
   stage(at);
+  change?.();
   render(<WorkDesign />);
   await act(loadBook);
 };
@@ -74,6 +131,10 @@ const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const press = (name: string | RegExp) => act(async () => fireEvent.click(button(name)));
 const type = (name: string, value: string) =>
   fireEvent.change(screen.getByRole("textbox", { name }), { target: { value } });
+const switchTo = async (state: string) => {
+  await press(`State shown, ${drawn().title}`);
+  await act(async () => fireEvent.click(screen.getByRole("option", { name: state })));
+};
 const send = (name: string) =>
   act(async () => fireEvent.keyDown(screen.getByRole("textbox", { name }), { key: "Enter" }));
 
@@ -97,12 +158,34 @@ describe("the list", () => {
     expect(screen.getByText("No design yet")).toBeInTheDocument();
     await press("Open the Design Book");
     expect(run).toHaveBeenCalledWith("factory.design.open");
+    // Nothing is there to be seen.
+    expect(screen.queryByRole("button", { name: "See what is coming next" })).toBeNull();
+  });
+
+  it("leads to what is coming next when none of it is a task or a choice yet", async () => {
+    await show("options", () => {
+      book = { ...book, pages: book.pages.map((p) => ({ ...p, task: null, choice: null })) };
+    });
+    expect(screen.getByText("No design yet")).toBeInTheDocument();
+    await press("See what is coming next");
+    expect(run).toHaveBeenLastCalledWith("factory.design.showNext");
+  });
+
+  it("has the design that another copy of the project builds, without a number", async () => {
+    await show("chosen", () => changePage({ task: { number: null, title: "Say it is closed" }, standing: "task" }));
+    const row = within(screen.getByRole("navigation", { name: "Designs" })).getAllByRole("listitem")[0]!;
+    expect(row).toHaveTextContent(/^Shop closed messageA task of another copy$/);
+    await press("Brief");
+    expect(
+      within(screen.getByRole("group", { name: "Brief" })).getByText("A task of another copy"),
+    ).toBeInTheDocument();
+    expect(host.task).not.toHaveBeenCalled();
   });
 
   it("leads to the canvas of the design that is shown", async () => {
     await show("options");
     await press("Open the Canvas");
-    expect(run).toHaveBeenCalledWith("factory.design.open", { page: "p-closed" });
+    expect(run).toHaveBeenCalledWith("factory.design.open", { page: page().id });
   });
 });
 
@@ -114,13 +197,27 @@ describe("two options", () => {
     );
     expect(within(a!).getByRole("button")).toHaveAccessibleDescription("Recommended");
     expect(within(b!).getByRole("button")).not.toHaveAccessibleDescription();
-    const frames = [a!, b!].map((el) => el.querySelector("iframe")!);
-    expect(frames[0]!.style.transform).toBe(frames[1]!.style.transform);
-    for (const f of frames) {
-      expect(f.getAttribute("sandbox")).toBe("");
-      // A Tab stop there would show nothing.
-      expect(f.tabIndex).toBe(-1);
-    }
+    await waitFor(() => {
+      for (const el of [a!, b!]) expect(el.querySelector("iframe")).toHaveAttribute("sandbox", "");
+    });
+    // A Tab stop there would show nothing.
+    for (const el of [a!, b!]) expect(el.querySelector("iframe")!.tabIndex).toBe(-1);
+    await press("Zoom Out");
+    for (const el of [a!, b!])
+      expect(el.querySelector<HTMLElement>('[style*="scale("]')!.style.transform).toBe("scale(0.75)");
+  });
+
+  it("switch the states of a drawing under it", async () => {
+    await show("options", twoStates);
+    const a = screen.getByRole("region", { name: /^Option A/ });
+    expect(within(a).getByRole("button", { name: `State shown, ${drawn().title}` })).toBeInTheDocument();
+    const b = screen.getByRole("region", { name: /^Option B/ });
+    expect(within(b).queryByRole("button", { name: /^State shown/ })).toBeNull();
+    await switchTo("Long text");
+    await press("Choose A");
+    // The next step goes on with it.
+    expect(button("Chosen")).toHaveAttribute("aria-current", "step");
+    expect(button(`State shown, ${drawn().title}`)).toHaveTextContent("Long text");
   });
 
   it("are chosen with what to change, and the keyboard goes on from the next step", async () => {
@@ -128,11 +225,11 @@ describe("two options", () => {
     await press("Add a Note");
     type("What to change", " Keep the button. ");
     await press("Choose A");
-    expect(sent()).toEqual([{ type: "designChoose", page: "p-closed", option: "A", note: "Keep the button." }]);
+    expect(sent()).toEqual([{ type: "designChoose", page: page().id, option: "A", note: "Keep the button." }]);
     expect(button("Chosen")).toHaveAttribute("aria-current", "step");
     expect(button("Chosen")).toHaveFocus();
     expect(screen.getByText("Keep the button.")).toBeInTheDocument();
-    expect(useFactory.getState().drafts["design:change:p-closed"]).toBe("");
+    expect(useFactory.getState().drafts[`design:change:${page().id}`]).toBe("");
     expect(notify).toHaveBeenCalledWith(
       expect.objectContaining({ title: "Option A is chosen.", body: "The Builder has it." }),
     );
@@ -253,10 +350,28 @@ describe("the chosen one", () => {
     type("Your note", "Say it in Italian too");
     await send("Your note");
     expect(sent()).toEqual([
-      { type: "designComment", page: "p-closed", frame: "f-closed-a", x: 0.5, y: 0.5, text: "Say it in Italian too" },
+      {
+        type: "designComment",
+        page: page().id,
+        frame: drawn().id,
+        frameState: null,
+        x: 0.5,
+        y: 0.5,
+        text: "Say it in Italian too",
+      },
     ]);
     expect(button("Add a Note")).toHaveFocus();
     expect(button("Note 3")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("puts a note on the state that is shown when there are several", async () => {
+    await show("chosen", twoStates);
+    await switchTo("Long text");
+    await press("Add a Note");
+    await press("Place the note here");
+    type("Your note", "Too long");
+    await send("Your note");
+    expect(sent()).toMatchObject([{ type: "designComment", frame: drawn().id, frameState: "long" }]);
   });
 
   it("puts nothing down when placing is given up", async () => {
@@ -266,6 +381,64 @@ describe("the chosen one", () => {
     expect(screen.queryByRole("button", { name: "Place the note here" })).toBeNull();
     expect(button("Add a Note")).toHaveFocus();
     expect(sent()).toEqual([]);
+  });
+
+  it("shows a note on the state it was put on, and that state when the note is opened", async () => {
+    await show("chosen", () => {
+      twoStates();
+      const comments = book.comments.map((c) => (c.id === "n2" ? { ...c, frameState: "long" } : c));
+      book = { ...book, comments };
+    });
+    expect(button("Note 1")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Note 2" })).toBeNull();
+    expect(notes()[1]).toHaveTextContent("Long text");
+    await press("Answer note 2");
+    expect(button("Note 2")).toHaveAttribute("aria-pressed", "true");
+    expect(button(`State shown, ${drawn().title}`)).toHaveTextContent("Long text");
+    // The other state was not copied from anything.
+    expect(screen.queryByRole("button", { name: "What Changed" })).toBeNull();
+  });
+
+  it("stands beside the built screen it was copied from, with what differs", async () => {
+    await show("chosen", twoStates);
+    expect(host.designDifference).not.toHaveBeenCalled();
+    await press("What Changed");
+    expect(button("What Changed")).toHaveAttribute("aria-pressed", "true");
+    const spot = `${drawn().id}/${drawn().states[0]!.id}`;
+    expect(host.designDifference).toHaveBeenCalledWith(spot);
+    await waitFor(() => expect(asked()).toContainEqual({ type: "from", spot }));
+    await waitFor(() =>
+      expect(screen.getByRole("region", { name: "Changed from the built screen" })).toHaveTextContent(
+        "Closed until ten",
+      ),
+    );
+    await press("What Changed");
+    expect(screen.queryByRole("region", { name: "Changed from the built screen" })).toBeNull();
+  });
+
+  it("says when the product changed since it was copied", async () => {
+    await show("chosen", () => {
+      twoStates();
+      changeFrame({ states: drawn().states.map((s) => ({ ...s, movedOn: s.from !== null })) });
+    });
+    expect(screen.getByText("The product changed since")).toBeInTheDocument();
+    await switchTo("Long text");
+    expect(screen.queryByText("The product changed since")).toBeNull();
+  });
+
+  it("can be made a task while none builds it", async () => {
+    await show("chosen");
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+    act(() => useDesign.setState({ book: changePage({ task: null, standing: "chosen" }) }));
+    expect(button("Approve")).toHaveAttribute("aria-expanded", "false");
+    expect(button("Approve")).toHaveAttribute(
+      "data-tooltip",
+      "The design becomes a task on the Work board, and the factory builds it.",
+    );
+    await press("Approve");
+    // The box has a button of that name too.
+    expect(screen.getByRole("button", { name: "Approve", expanded: true })).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
   it("asks the Lead for a change of it", async () => {
@@ -295,7 +468,7 @@ describe("what was built", () => {
   it("is right when the person says so, whatever the Tester found", async () => {
     await show("differs");
     await act(async () => fireEvent.click(await screen.findByRole("button", { name: "Looks Right" })));
-    expect(sent()).toEqual([{ type: "designAccept", page: "p-closed", candidate: "A" }]);
+    expect(sent()).toEqual([{ type: "designAccept", page: page().id, candidate: "A" }]);
     expect(screen.getByText("You said it looks right")).toHaveFocus();
     expect(screen.queryByRole("button", { name: "Looks Right" })).toBeNull();
   });
@@ -334,6 +507,74 @@ describe("what was built", () => {
   });
 });
 
+describe("what was captured", () => {
+  const text = (now: string) => ({ kind: "text" as const, at: ".banner", was: "Closed", now });
+  /** The Tester's copy has both states; only the second differs. */
+  const captured = (over: Partial<DesignBuiltFrame> = {}) => {
+    twoStates();
+    const frame = drawn().id;
+    const frames = [
+      { frame, state: drawn().states[0]!.id, document: "doc-usual", differences: [], ...over },
+      { frame, state: "long", document: "doc-long", differences: [text("Shut")] },
+    ];
+    changePage({ built: { ...page().built!, frames } });
+  };
+  const elsewhere = () => screen.queryByRole("list", { name: "Differences elsewhere" });
+
+  it("stands beside its design in the same state, in place of the screenshot", async () => {
+    await show("built", captured);
+    await waitFor(() => expect(asked()).toContainEqual({ type: "document", digest: "doc-usual" }));
+    expect(asked()).not.toContainEqual({ type: "document", digest: "doc-long" });
+    expect(host.proof).not.toHaveBeenCalled();
+    expect(screen.getByText("Captured from this version.")).toBeInTheDocument();
+  });
+
+  it("counts what differs in every state, and leads to the ones that are not shown", async () => {
+    await show("built", captured);
+    expect(screen.getByText("One thing differs")).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Differences in this state" })).toBeNull();
+    await act(async () => fireEvent.click(within(elsewhere()!).getByRole("button", { name: /Long text/ })));
+    expect(button(`State shown, ${drawn().title}`)).toHaveTextContent("Long text");
+    expect(screen.getByText("One thing differs")).toHaveFocus();
+    expect(elsewhere()).toBeNull();
+    const found = screen.getByRole("group", { name: "Differences in this state" });
+    await waitFor(() => expect(found).toHaveTextContent("Shut"));
+    await waitFor(() => expect(asked()).toContainEqual({ type: "document", digest: "doc-long" }));
+  });
+
+  it("can be said to look right without a screenshot", async () => {
+    await show("built", captured);
+    await press("Looks Right");
+    expect(sent()).toEqual([{ type: "designAccept", page: page().id, candidate: "A" }]);
+  });
+
+  it("goes back with the state that was looked at", async () => {
+    await show("built", captured);
+    await switchTo("Long text");
+    await press("Send Back With a Note");
+    type("What is not right", "Say closed");
+    await send("What is not right");
+    const surface = `Shop closed message, ${drawn().title}, Long text`;
+    expect(sent()).toMatchObject([{ type: "sendPins", pins: [{ text: "Say closed", pin: { surface, still: null } }] }]);
+  });
+
+  it("leaves the proof to the screenshot where a state was not captured", async () => {
+    await show("built", () => captured({ document: null }));
+    expect(await screen.findByRole("img", { name: "Shop closed message, as it was built" })).toBeInTheDocument();
+    expect(screen.queryByText("Captured from this version.")).toBeNull();
+  });
+
+  it("keeps the state from one step to the next", async () => {
+    await show("built", captured);
+    await switchTo("Long text");
+    for (const step of ["Chosen", "Options", "Built"]) {
+      // oxlint-disable-next-line no-await-in-loop -- one press after the other
+      await press(step);
+      expect(button(`State shown, ${drawn().title}`)).toHaveTextContent("Long text");
+    }
+  });
+});
+
 describe("how far a design is", () => {
   const cardOf52 = (at: ShopStage) => shopFactory(at).cards.find((c) => c.id === 52)!;
 
@@ -355,7 +596,14 @@ describe("how far a design is", () => {
     const shop = shopDesign("options");
     const mixed = { ...shop.pages[0]!, choice: { ...shop.pages[0]!.choice!, mix: "A, with the button of B" } };
     expect([waits(shop.pages[0]!), waits(mixed)]).toEqual([true, false]);
-    expect(workPages({ ...shop, pages: [...shop.pages.slice(1), shop.pages[0]!] })[0]!.id).toBe("p-closed");
+    expect(workPages({ ...shop, pages: [...shop.pages.slice(1), shop.pages[0]!] })[0]!.id).toBe(shop.pages[0]!.id);
+  });
+
+  it("builds the chosen option and what belongs to none, and nothing of the others", () => {
+    const shop = shopDesign("chosen");
+    expect(chosenFrames(shop, shop.pages[0]!).map((f) => f.option)).toEqual(["A", null]);
+    const waiting = shopDesign("options");
+    expect(chosenFrames(waiting, waiting.pages[0]!)).toEqual([]);
   });
 
   it("shows the picture of this candidate only", () => {
@@ -376,6 +624,31 @@ describe("how far a design is", () => {
     });
     expect(builtPicture(at, check, "B")?.digest).toBe("shot");
   });
+});
+
+it("moves a neighbour when a state is larger than its frame", () => {
+  const shop = shopDesign("options");
+  const base = shop.frames[0]!;
+  const usual = { ...base.states[0]!, id: "usual", width: null, height: null };
+  const wide = { ...usual, id: "wide", width: 160 };
+  const at = (id: string, x: number, y = 0): DesignFrame => ({
+    ...base,
+    id,
+    x,
+    y,
+    width: 100,
+    height: 50,
+    states: [usual, wide],
+  });
+  const frames = [at("a", 20), at("b", 140), at("c", 20, 80)];
+  const placed = (states: Record<string, string>) => {
+    const { width, frames: all } = arranged(frames.map((f) => shownOf(f, states)));
+    return { width, x: all.map((f) => f.x) };
+  };
+  expect(placed({})).toEqual({ width: 220, x: [0, 120, 0] });
+  expect(placed({ a: "wide" })).toEqual({ width: 280, x: [0, 180, 0] });
+  // A state that is gone shows the first one.
+  expect(placed({ a: "gone" })).toEqual({ width: 220, x: [0, 120, 0] });
 });
 
 it("fits designs into the stage, but not so small that they can't be read", () => {
