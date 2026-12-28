@@ -195,6 +195,7 @@ The first two rules are product tokens KIT 1a lacks.
 .ed{padding:8px 0;font-family:var(--mono);font-size:13px;line-height:22px;color:var(--fg-editor)}
 .el{display:flex;height:22px;overflow:hidden;white-space:pre}
 .el>i{flex:none;width:44px;padding-right:12px;text-align:right;font-style:normal;color:var(--fg-line-number)}
+.ec{flex:none;white-space:pre}
 .el.cur{background:var(--bg-current-line)}
 .wd{border-radius:2px;background:var(--bg-identifier-under-caret)}
 .er{text-decoration:underline wavy var(--wave-error);text-decoration-skip-ink:none;text-underline-offset:3px}
@@ -373,7 +374,7 @@ Icons: the paths in 7. Code: `.sk` keyword, `.ss` string, `.sn` number, `.sf` fu
 **Editor.** Lines 22, gutter 44, code 13. `.wd` the word, `.er` an error, `.se` selected, `.cur` the caret line.
 
 ```html
-<div class="ed" aria-label="Editor"><div class="el cur"><i>16</i><span class="sk">var</span> days = <span class="wd"><span class="sf">DaysLeft</span></span>(certificate.NotAfter);</div><div class="el"><i>17</i><span class="sk">return</span> <span class="sk">new</span> <span class="sf">ExpiryRow</span>(certificate.Name, days);</div></div>
+<div class="ed" aria-label="Editor"><div class="el cur"><i>16</i><span class="ec"><span class="sk">var</span> days = <span class="wd"><span class="sf">DaysLeft</span></span>(certificate.NotAfter);</span></div><div class="el"><i>17</i><span class="ec"><span class="sk">return</span> <span class="sk">new</span> <span class="sf">ExpiryRow</span>(certificate.Name, days);</span></div></div>
 ```
 
 **Title bar.** 40 high, on the frame; `.bi.on` is the widget whose popup is open.
