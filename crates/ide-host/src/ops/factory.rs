@@ -16,8 +16,9 @@ use crate::factory::work_history::{self, TicketWorkHistory};
 use crate::factory::{blocking, committer, coverage, discovery, gate, landing, reviewing, undo_start, versions};
 use base64::Engine as _;
 use ide_command::command;
-use ide_core::{IdeError, IdeResult, IpcPath, RequestId};
+use ide_core::{CancellationToken, IdeError, IdeResult, IpcPath, RequestId};
 use ide_coverage::CoverageSuite;
+use ide_design::DesignFoundations;
 use ide_factory::{
     Actor, CleanupReceipt, ConnectionEvidence, DesignScheme, DesignScreen, DesignVersion, Factory, FactoryAction,
     FactoryHost, FactoryKind, FactoryPaths, FactoryReceipt, FactoryRequest, FactorySnapshot, FirstCommitFile, Health,
@@ -570,6 +571,13 @@ pub async fn factory_design_draw(host: &Arc<Host>, window: &str, draw: DesignDra
     design::drawn(&factory, &paths, draw).await
 }
 
+/// Reads the colours, type and spacing of the project's code into the design book. Needs no factory.
+#[command(trust = trusted)]
+pub async fn factory_design_foundations(host: &Arc<Host>, window: &str) -> IdeResult<DesignFoundations> {
+    let (factory, paths) = (host.factory.of(host, window).await?, host.factory.paths(host, window)?);
+    design::foundations(factory.as_ref(), &paths, &CancellationToken::new()).await
+}
+
 /// Asks the windows of this project to draw screens of the product as it is now, or to look for new ones.
 /// Answers the job once a window has it.
 #[command(trust = trusted)]
@@ -968,6 +976,7 @@ ide_command::domain!(
     factory_design_versions,
     factory_design_difference,
     factory_design_draw,
+    factory_design_foundations,
     factory_design_capture,
     factory_design_capture_claim,
     factory_design_capture_put,

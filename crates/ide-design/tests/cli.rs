@@ -195,6 +195,17 @@ fn it_puts_files_in_the_written_form() {
 }
 
 #[test]
+fn it_reads_the_foundations() {
+    let dir = project(&[]);
+    let code = tempfile::tempdir().unwrap();
+    std::fs::write(code.path().join("tokens.css"), ":root { --accent: #345; --space-2: 8px; }").unwrap();
+    let from = ["foundations", "--from", code.path().to_str().unwrap()];
+    assert!(good(dir.path(), &from).starts_with("2 colours, type styles and spacings"));
+    assert!(good(dir.path(), &from).contains("0 new, 0 changed, 0 gone"));
+    assert!(run(dir.path(), &["check"]).good);
+}
+
+#[test]
 fn a_take_that_refuses_a_page_fails() {
     let dir = project(&[]);
     let drop = tempfile::tempdir().unwrap();

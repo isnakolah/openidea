@@ -9,6 +9,7 @@ use crate::check::Finding;
 use crate::compose::{MOST_PICTURE, icons_in, icons_of};
 use crate::css::{self, EARLIER, Item, Sheets};
 use crate::files::{self, Read, page_folder, state_file};
+use crate::foundations::is_foundation;
 use crate::markup::{self, Element};
 use crate::model::*;
 use crate::names::{Spot, free, is_id, slug};
@@ -621,9 +622,14 @@ impl Taking<'_> {
         named.extend(self.book.entries.iter().filter(|e| !e.captured).flat_map(|e| e.uses.iter().cloned()));
 
         let frames: BTreeSet<&str> = self.book.frames.iter().map(|f| f.id.as_str()).collect();
+        // They are read from the code (`foundations`), unless the project's own capture brings them.
+        let brings_foundations = drop.entries.iter().any(|e| is_foundation(e.kind));
         let kept = &self.kept;
         self.book.entries.retain_mut(|e| {
             if !e.captured || seen.contains(&e.id) {
+                return true;
+            }
+            if !brings_foundations && e.frame.is_none() && is_foundation(e.kind) {
                 return true;
             }
             if e.frame.as_ref().is_some_and(|f| drop.failed.contains(f) || kept.contains(page_of(f))) {

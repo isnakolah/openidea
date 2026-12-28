@@ -5,6 +5,7 @@ use super::{DesignDifferences, DesignDrawing, DesignDrawingOf, DesignRead, gathe
 use crate::ops::blocking;
 use ide_core::{IdeError, IdeResult};
 use ide_design::files::{drawing_file, from_file};
+use ide_design::foundations::{is_foundation, lines};
 use ide_design::{Shared, Spot, compose, digest, drawing_path};
 use ide_factory::design as engine;
 use ide_factory::{
@@ -112,24 +113,27 @@ pub(super) fn shared(desk: &Desk, root: &Path) -> IdeResult<(String, Arc<Shared>
 /// page asks for the drawing again.
 pub(super) async fn read(source: &Source, paths: &FactoryPaths, known: Option<&str>) -> IdeResult<DesignRead> {
     let desk = desk(paths);
-    let (revision, pages) = source
+    let (revision, pages, tokens) = source
         .read(|s| {
             let next = s.design.pages.iter().filter(|p| p.shelf == DesignShelf::Next);
-            (s.revision, next.cloned().collect::<Vec<_>>())
+            let tokens = s.design.entries.iter().filter(|e| is_foundation(e.kind)).cloned();
+            (s.revision, next.cloned().collect::<Vec<_>>(), tokens.collect::<Vec<_>>())
         })
         .await?;
     let root = paths.root.clone();
-    let (shared, styles) = blocking(move || {
+    let (shared, styles, lines) = blocking(move || {
         let styles = pages.into_iter().map(|page| (css_mark(&root, &page), page.id));
-        Ok((shared_marks(&root), styles.map(|(mark, id)| (id, mark)).collect::<std::collections::BTreeMap<_, _>>()))
+        let styles = styles.map(|(mark, id)| (id, mark)).collect::<std::collections::BTreeMap<_, _>>();
+        Ok((shared_marks(&root), styles, lines(&root, &tokens)))
     })
     .await?;
-    let key = (revision, digest(format!("{}{shared}{styles:?}", source.mark())));
+    let key = (revision, digest(format!("{}{shared}{styles:?}{lines:?}", source.mark())));
     let kept = desk.cache.lock().book.as_ref().filter(|(of, _)| *of == key).map(|(_, read)| read.clone());
     let read = match kept {
         Some(read) => read,
         None => {
             let mut book = source.read(engine::shown).await?;
+            book.token_lines = lines;
             for f in &mut book.frames {
                 let own = styles.get(&f.page).map_or("", String::as_str);
                 for is in f.states.iter_mut().filter_map(|s| s.digest.as_mut()) {

@@ -8,7 +8,7 @@ use crate::draw::{
     self, BecomesInput, CaptionInput, DrawInput, EntryInput, PageInput, ReadInput, RowInput, StateInput,
 };
 use crate::{DesignBook, DesignBuiltBy, DesignScreen, DesignShelf, FOLDER, Shared, Spot, private, screens};
-use ide_core::{IdeError, IdeResult};
+use ide_core::{CancellationToken, IdeError, IdeResult};
 use std::io::{Read as _, Write};
 use std::path::{Path, PathBuf};
 
@@ -34,6 +34,8 @@ usage: {name} <command> [options]
   screens                            the screens the browser captures
   screens add <page/frame> --title T --page P --address /orders [--width 1280] [--group G]
        more states, steps and parts: edit the file it names
+  foundations                        reads colours, type and spacing from the project's code
+       --from <folder>               the code is there, and not around the book
   check                              whether the app will take the book
   fix                                writes every file in its one form
   take <folder> --shelf built|next [--only page/frame,…]
@@ -266,6 +268,12 @@ fn answer(args: Vec<String>, to: &mut To<'_>) -> IdeResult<bool> {
                 let book = book(&root, to)?;
                 to.say(&screens_text(&book))?;
             }
+        }
+        "foundations" => {
+            let code = args.take("from").map_or_else(|| root.clone(), PathBuf::from);
+            args.done()?;
+            let filled = crate::foundations::fill(&root, &code, &CancellationToken::new())?;
+            to.say(&filled.told())?;
         }
         "check" => {
             args.done()?;

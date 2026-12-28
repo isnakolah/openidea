@@ -89,6 +89,12 @@ ipc! {
         opening: DesignOpening,
         /// Words the privacy scan accepts.
         samples: Vec<String>,
+        /// The project's colours, type and spacing were read into the entries, also when it has none.
+        #[serde(default, skip_serializing_if = "no")]
+        foundations_read: bool,
+        /// The lines of the tokens in their files, by entry. Only worked out to be shown.
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        token_lines: BTreeMap<String, u32>,
         trouble: Vec<DesignTrouble>,
         /// Who is on the canvas now, and where.
         present: Vec<DesignPresence>,

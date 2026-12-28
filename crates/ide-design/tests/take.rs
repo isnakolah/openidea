@@ -3,6 +3,8 @@
 mod example;
 
 use example::{BAR, project};
+use ide_core::CancellationToken;
+use ide_design::foundations::fill;
 use ide_design::{ChoiceState, DesignChoice, DesignKind, DesignShelf, DesignState, FOLDER, Taken, check, read, take};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -395,6 +397,25 @@ fn pictures_go_by_their_content_and_leave_with_the_last_drawing() {
 
     Raw::new(true).page("work-board", &[("bar", BOARD)]).built(dir.path());
     assert_eq!(pictures(dir.path()), Vec::<String>::new());
+}
+
+#[test]
+fn a_full_take_keeps_what_was_read_from_the_code() {
+    let dir = project(&[]);
+    std::fs::create_dir_all(dir.path().join("src")).unwrap();
+    std::fs::write(dir.path().join("src/tokens.css"), ":root { --accent: #345; --fs-ui: 13px; }").unwrap();
+    fill(dir.path(), dir.path(), &CancellationToken::new()).unwrap();
+    let before = text(dir.path(), "entries/colours.json");
+    let mut raw = Raw::new(true).page("work-board", &[("bar", BOARD)]);
+    raw.built(dir.path());
+    assert_eq!(text(dir.path(), "entries/colours.json"), before);
+    assert!(is_there(dir.path(), "entries/type.json"));
+
+    // A capture that brings colours itself says which there are.
+    raw.list("entries").push(json!({ "id": "brand", "kind": "colour", "name": "Brand", "value": "#456" }));
+    raw.built(dir.path());
+    let entries = read(dir.path()).unwrap().unwrap().book.entries;
+    assert_eq!(entries.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), ["brand"]);
 }
 
 #[test]

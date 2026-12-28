@@ -119,8 +119,17 @@ pub struct SavedBook {
     capture: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     samples: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    foundations: Option<Foundations>,
     #[serde(flatten)]
     rest: Rest,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum Foundations {
+    /// The colours, type and spacing of the project were read into the entries.
+    Read,
 }
 
 /// `screens/<page>/<frame>.json`.
@@ -433,6 +442,7 @@ impl SavedBook {
                 .then_some(book.built_by),
             capture: said(book.capture.clone()),
             samples: book.samples.clone(),
+            foundations: book.foundations_read.then_some(Foundations::Read),
             rest: at.kept(&book.unknown, ""),
         }
     }
@@ -448,6 +458,7 @@ impl SavedBook {
         book.built_said = self.built.is_some();
         book.built_by = self.built.unwrap_or_else(|| DesignBuiltBy::usual(book.capture.as_deref()));
         book.samples = self.samples;
+        book.foundations_read = self.foundations.is_some();
     }
 }
 
