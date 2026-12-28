@@ -190,7 +190,7 @@ button.fact:hover {
 
 /* The tree of pages and what is on the page scroll each by itself. */
 .withPages {
-  width: 232px;
+  width: 264px;
   padding: 0;
   overflow: hidden;
   container-name: pages;
@@ -234,8 +234,31 @@ button.fact:hover {
 .current {
   font-weight: 600;
 }
-.pageRow > svg {
-  margin-inline-start: var(--space-1-5);
+.pageRow {
+  padding-inline-start: 22px;
+}
+.stepShown {
+  flex: none;
+}
+.different {
+  align-items: center;
+  gap: var(--space-0-5);
+  color: var(--warning);
+}
+.filter {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-0-5);
+  height: 36px;
+  padding: 0 var(--space-2);
+  border-bottom: 1px solid var(--border-content);
+  font-variant-numeric: tabular-nums;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
 }
 .frameRow > svg {
   margin-inline-start: var(--space-4);
@@ -248,14 +271,6 @@ button.fact:hover {
   display: inline-flex;
   flex: none;
 }
-.standing {
-  display: inline-flex;
-  flex: 0 1 auto;
-  min-width: 14px;
-  max-width: 50%;
-  overflow: hidden;
-  white-space: nowrap;
-}
 .tree .step {
   display: none;
   flex: none;
@@ -264,12 +279,6 @@ button.fact:hover {
 .tree:focus-within .stepLead,
 .tree .stepOpen {
   display: inline-flex;
-}
-
-@container pages (max-width: 200px) {
-  .standing > span > span {
-    display: none;
-  }
 }
 
 .narrow {
@@ -317,6 +326,83 @@ button.fact:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.crumbs {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  white-space: nowrap;
+}
+.crumb {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.crumb > button {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.crumb > svg {
+  flex: none;
+  color: var(--fg-secondary);
+}
+.who {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 18px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.story {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 32px;
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-4);
+  border-bottom: 1px solid var(--border-content);
+}
+.story > svg {
+  flex: none;
+}
+.story p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.quiet {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg-secondary);
+  font: inherit;
+  text-align: start;
+}
+.quiet:hover {
+  color: var(--fg);
+}
+.storyField {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--bg-field);
+  box-shadow: inset 0 0 0 1px var(--border-button);
+  color: inherit;
+  font: inherit;
+  resize: none;
+}
+.storyField:focus {
+  outline: none;
+  box-shadow:
+    inset 0 0 0 1px var(--focus-ring),
+    0 0 0 1px var(--focus-ring);
+}
 .stands {
   display: inline-flex;
   gap: var(--space-1-5);
@@ -340,7 +426,8 @@ button.fact:hover {
   gap: var(--space-1-5);
 }
 .steps > [aria-disabled],
-.step[aria-disabled] {
+.step[aria-disabled],
+.stepShown[aria-disabled] {
   opacity: 0.5;
 }
 .standWords {
@@ -437,7 +524,70 @@ button.fact:hover {
   color: var(--fg-secondary);
   font-weight: 600;
 }
-.says p {
+.boxTitle,
+.boxStory,
+.wait {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.makeTask .boxTitle {
+  align-items: center;
+}
+.boxStory p {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.boxTitle > svg,
+.wait > svg {
+  flex: none;
+  color: var(--fg-muted);
+}
+.lines {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lines > li:not(.part),
+.partHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 26px;
+}
+.part > .lines {
+  padding-inline-start: 22px;
+}
+.lines .beside {
+  flex: none;
+}
+.pick {
+  flex: 1;
+  min-width: 0;
+}
+.leftName {
+  display: flex;
+  flex: 1;
+  gap: var(--space-2);
+  min-width: 0;
+  white-space: nowrap;
+}
+.fold {
+  display: inline-flex;
+  flex: none;
+  padding: var(--space-0-5);
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg-secondary);
+}
+.folded > svg {
+  transform: rotate(90deg);
+}
+.refused {
+  color: var(--danger);
   overflow-wrap: anywhere;
 }
 .makeTaskRow {
@@ -457,6 +607,9 @@ button.fact:hover {
   }
   .withPages {
     width: 184px;
+  }
+  .crumb {
+    display: none;
   }
 }
 @container (max-width: 560px) {

@@ -66,6 +66,8 @@ export interface CanvasNode extends Rect {
   tools?: ReactNode;
   /** For looking only: nothing on it is selected, moved or commented on. */
   looks?: boolean;
+  /** A press opens it, though nothing else is done with it here. */
+  open?: () => void;
   /** `content` is a whole document. Only the nearest ones are drawn, the others are a sheet with their title. */
   heavy?: boolean;
   titled?: "above" | "below" | "none";
@@ -127,6 +129,7 @@ export function liveOf(nodes: readonly CanvasNode[], view: View, screen: Size): 
 type Gesture =
   | { kind: "pan"; from: Point; view: View }
   | { kind: "place"; from: Point }
+  | { kind: "press"; from: Point; open: () => void }
   | { kind: "area"; from: Point; keep: readonly string[] }
   | { kind: "move"; from: Point; ids: readonly string[]; bounds: Rect; clicked: string; add: boolean; moved: boolean };
 
@@ -146,6 +149,8 @@ export interface CanvasProps {
   /** Brought into view when it appears. */
   look?: Rect | null;
   onMenu?: (e: { clientX: number; clientY: number }, node: string | null) => void;
+  /** Where a comment was asked for, when it is not written on this canvas. */
+  onPlace?: (anchor: Anchor) => void;
 }
 
 export function Canvas({
@@ -159,6 +164,7 @@ export function Canvas({
   frame,
   look: shows,
   onMenu,
+  onPlace,
 }: CanvasProps) {
   const tx = useTx();
   const root = useRef<HTMLDivElement>(null);
@@ -281,9 +287,10 @@ export function Canvas({
     if (shows && screen.width) look(reveal(view, shows, screen));
   });
   const areaKey = shows ? [shows.x, shows.y, shows.width, shows.height].join() : null;
+  const isMeasured = screen.width > 0;
   useEffect(() => {
     showArea();
-  }, [areaKey]);
+  }, [areaKey, isMeasured]);
 
   const select = (ids: readonly string[]) => useDesign.setState({ selection: ids });
   const nodeAt = (p: Point) => {
@@ -291,6 +298,10 @@ export function Canvas({
     return nodes.findLast(
       (n) => n.opacity !== 0 && !n.looks && c.x >= n.x && c.x <= n.x + n.width && c.y >= n.y && c.y <= n.y + n.height,
     );
+  };
+  const openAt = (p: Point) => {
+    const c = toCanvas(view, p);
+    return nodes.findLast((n) => n.open && c.x >= n.x && c.x <= n.x + n.width && c.y >= n.y && c.y <= n.y + n.height);
   };
   const held = () => showStatusInfo(translate("This frame is being drawn. Comment on it instead."));
 
@@ -312,6 +323,8 @@ export function Canvas({
     if (tool === "comment") return start({ kind: "place", from: p });
     const titled = target.closest<HTMLElement>("[data-node]")?.dataset.node;
     const node = titled ? nodes.find((n) => n.id === titled) : nodeAt(p);
+    const press = node ? undefined : openAt(p)?.open;
+    if (press) return start({ kind: "press", from: p, open: press });
     if (!node) return start({ kind: "area", from: p, keep: e.shiftKey ? selection : [] });
     const already = selection.includes(node.id);
     const ids = already ? selection : e.shiftKey ? [...selection, node.id] : [node.id];
@@ -366,14 +379,15 @@ export function Canvas({
     const g = gesture.current;
     if (!g) return;
     const p = pointOf(e);
-    if (g.kind === "place" && Math.hypot(p.x - g.from.x, p.y - g.from.y) < CLICK * 2)
-      writeAt(
-        page,
-        anchorAt(
-          toCanvas(view, p),
-          nodes.filter((n) => n.opacity !== 0 && !n.looks),
-        ),
+    const still = Math.hypot(p.x - g.from.x, p.y - g.from.y) < CLICK * 2;
+    if (g.kind === "place" && still) {
+      const anchor = anchorAt(
+        toCanvas(view, p),
+        nodes.filter((n) => n.opacity !== 0 && (n.open || !n.looks)),
       );
+      if (onPlace) onPlace(anchor);
+      else writeAt(page, anchor);
+    } else if (g.kind === "press" && still) g.open();
     else if (g.kind === "move" && !g.moved)
       select(g.add ? selection.filter((id) => id !== g.clicked) : e.shiftKey ? selection : [g.clicked]);
     else if (g.kind === "move" && shift && (shift.dx || shift.dy)) moveBy(g.ids, shift.dx, shift.dy);
@@ -477,6 +491,8 @@ export function Canvas({
         e.preventDefault();
         const titled = (e.target as Element).closest<HTMLElement>("[data-node]")?.dataset.node;
         const node = titled ?? nodeAt(pointOf(e))?.id ?? null;
+        const opens = node === null ? openAt(pointOf(e)) : undefined;
+        if (opens) return onMenu(e, opens.id);
         if (node && !selection.includes(node)) select([node]);
         onMenu(e, node);
       }}

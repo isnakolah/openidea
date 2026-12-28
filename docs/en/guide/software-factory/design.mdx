@@ -1,13 +1,14 @@
 ---
 title: "Design"
-description: "See what is built and what is coming next in one book, change a copy of a built screen, and turn it into a task."
+description: "See what is built and what is coming next in one book, change a copy of a built screen, and approve a feature as a user story."
 ---
 
 The **Design** tab holds the project's design book: its screens, colours, type, spacing, components and assets. The book is
 part of the repository, so everyone who has the code has the designs.
 
 When the project has a book, the tab stands beside **Work** by itself before the factory is started and after it was
-turned off. With a factory it is a view of **Work**. Without one the book can only be read: approving or changing a design needs a factory. If you close the tab, it stays
+turned off. With a factory it is a view of **Work**. Without one you can
+read the book, say who wants a feature, and approve designs; changing a drawing needs a factory. If you close the tab, it stays
 closed for this project until you open it with the **Design** action, or with **Open the Design Book** on the setup page.
 
 ## Built and Coming Next
@@ -18,7 +19,20 @@ The book has two parts.
   from it.
 - **Coming Next** holds designs that are not built yet. You and the Designer change those.
 
-Each has pages, and a page has frames in rows. **Find in Pages** looks for a page by its name.
+Each has pages, and a page has frames in rows. **Find in Designs**, or typing in the list, looks for a page or a frame in both
+parts.
+
+## Find your way in Coming Next
+
+A page of Coming Next is a design. A group of them is a feature, such as "Pay and tip". Coming Next opens with all features on
+the canvas. Press a picture to open its design, or the name of a feature to see all its designs. The names over the canvas
+lead back.
+
+- The mark on a row says where a feature or a design stands: drawn, waiting for your choice, approved, being built or built.
+  The number beside a feature says how many designs it has, and `1/2` how many of them are built.
+- The marks over the list count the designs of each kind. Press one to see only those, and press it again to see all.
+- Under the name of a feature stands its story: who wants it, and why. Choose **Say who wants this and why**, or **Change the
+  Story**, and type one sentence. `Enter` saves it, `Escape` leaves it as it was.
 
 ## Start a design
 
@@ -62,16 +76,25 @@ it back with a note.
 
 ## Approving a design
 
-A page on Coming Next is a proposal until you approve it. **Approve**, the check in the page's head and in its menu, shows what
-the task will say: the frames, their states and what is checked. Then the design is a task on the Work board, and the factory
-builds it. After that the page says where the work stands, and **Open the Task** leads to it.
+A design on Coming Next is a proposal until you approve it. Open a feature and choose **Approve**. A box shows what comes of it:
 
-- A page can't be approved while an option has to be chosen or a frame has no drawing. The tooltip of **Approve** says which.
-- To approve several, select their pages with `Shift` or `⌘` and choose **Approve** in the menu, or choose **Approve All in
-  Group** on a group. You are asked once. Designs that can't be approved yet are left as they are and named with the reason.
-  With more than five, the status bar shows the progress. **Cancel** there stops the rest; what is approved stays approved.
+- **One Story** makes one user story of the feature. **One for Each Design** makes a story of every design, in the order of the
+  list. A feature with more than twelve designs in several rows becomes one story with a sub-task for each row.
+- **Left out** names the designs that can't be approved yet, with the reason: an option has to be chosen, a frame has no
+  drawing, or the design is approved already. They stay as they are.
+- Under **Done when these look as drawn**, untick a design to leave it for later.
+
+Choose **Approve** in the box, and the story is on the Work board, where a Builder picks it up. To approve one design, open it
+and choose **Approve This Design**. To approve several, select them with `Shift` or `⌘` and choose **Approve**.
+
+Afterwards the feature says where the work stands, and **Open the Story** leads to it. When something was built differently,
+**Compare** shows the drawing beside what was built.
+
+- **Take Back the Approval** makes the designs proposals again, as they stood before. It takes back the whole story, and only
+  until a Builder has picked it up. **Approve Again** in the notification undoes that.
+- Before the factory is started, the approval is kept with the project. The story goes to the board when the factory starts.
 - You approve. The Lead can do it only where it may add tasks.
-- Set the task aside, and the design is a proposal again, as it stood before.
+- Set the story aside, and its designs are proposals again, as they stood before.
 - The Builder gets the differences from the built screen, not only a picture.
 - The Tester compares the new capture with the design. You judge whether it looks as designed.
 - The page leaves Coming Next by itself when every one of its screens, in all its states, is on Built. Until then it names

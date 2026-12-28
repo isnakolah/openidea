@@ -1,9 +1,10 @@
-/** The pages of a shelf in the canvas's list: by group, each with where it stands. */
+/** The designs of a shelf in the canvas's list: by feature, each with where it stands. */
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import clsx from "clsx";
 import { useTx } from "@/platform/i18n";
 import type { DesignBook, DesignFrame, DesignGroup, DesignPage, DesignShelf } from "@/platform/ipc";
 import {
+  Chip,
   Icon,
   IconButton,
   Input,
@@ -16,12 +17,29 @@ import {
   type TreeHandle,
   type TreeRowState,
 } from "@/ui";
-import { approveAll, canApproveAny, waiting } from "./approve";
 import { canvasControls } from "./Canvas";
-import { findPages, groupsOn, isEditable } from "./model";
-import { approvingNow, nextSteps, pressStep, standingOf, stepTip } from "./standing";
+import { OTHER, type Feature, type Wanted } from "./features";
+import { findPages, groupsOn, isEditable, pagesOn } from "./model";
 import {
-  onlyToRead,
+  countOf,
+  designsText,
+  differencesOf,
+  differencesText,
+  featureSteps,
+  nextSteps,
+  pressStep,
+  rowStep,
+  severalStep,
+  showOf,
+  SHOWS,
+  standingIn,
+  standingOfFeature,
+  stepTip,
+  type NextStep,
+  type Show,
+} from "./standing";
+import {
+  openFeature,
   openFrame,
   openPage,
   placeGroup,
@@ -29,13 +47,14 @@ import {
   removeGroup,
   rename,
   shelfOf,
+  showOnly,
   useDesign,
 } from "./state";
 import styles from "./Design.module.css";
 
 type Node =
   | { type: "shelf"; key: string; shelf: DesignShelf }
-  | { type: "group"; key: string; group: DesignGroup | null; count: number }
+  | { type: "group"; key: string; group: DesignGroup | null; pages: DesignPage[]; shelf: DesignShelf }
   | { type: "page"; key: string; page: DesignPage }
   | { type: "frame"; key: string; frame: DesignFrame };
 
@@ -45,15 +64,26 @@ const PAD = 8;
 const NONE: ReadonlySet<string> = new Set();
 /** What the list keeps as its cursor: the id of a page or group, which is also what is renamed. */
 const idOf = (node: Node | null | undefined): string | null =>
-  node?.type === "page" ? node.page.id : node?.type === "group" ? (node.group?.id ?? null) : null;
-const groupKey = (group: DesignGroup | null) => `group:${group?.id ?? ""}`;
+  node?.type === "page" ? node.page.id : node?.type === "group" ? (node.group?.id ?? OTHER) : null;
+const featureKey = (feature: string) => `group:${feature}`;
 const pageKey = (page: string) => `page:${page}`;
+const featureAt = ({ group, pages }: Extract<Node, { type: "group" }>): Feature => ({
+  id: group?.id ?? OTHER,
+  group,
+  pages,
+});
 
 /**
  * Groups and pages are rows of one level, so a page can be dragged into another group: the tree lets
  * rows change places only among the children of one parent.
  */
-function rowsOf(book: DesignBook, shelf: DesignShelf, closed: ReadonlySet<string>, finding: string): Node[] {
+function rowsOf(
+  book: DesignBook,
+  shelf: DesignShelf,
+  closed: ReadonlySet<string>,
+  finding: string,
+  only: Show | null,
+): Node[] {
   if (finding.trim())
     return (["next", "built"] as const).flatMap((on) => {
       const found = findPages(book, finding).filter(({ page }) => page.shelf === on);
@@ -70,28 +100,46 @@ function rowsOf(book: DesignBook, shelf: DesignShelf, closed: ReadonlySet<string
   // Without any group there is nothing to tell apart.
   const plain = groups.length === 1 && groups[0]!.group === null;
   return groups.flatMap(({ group, pages }): Node[] => {
-    const key = groupKey(group);
-    const rows = pages.map((page): Node => ({ type: "page", key: pageKey(page.id), page }));
+    const key = featureKey(group?.id ?? OTHER);
+    const shown = only === null ? pages : pages.filter((p) => showOf(book, p) === only);
+    if (only !== null && !shown.length) return [];
+    const rows = shown.map((page): Node => ({ type: "page", key: pageKey(page.id), page }));
     if (plain) return rows;
-    return [{ type: "group", key, group, count: pages.length }, ...(closed.has(key) ? [] : rows)];
+    // What a filter found is not hidden again by a fold.
+    return [{ type: "group", key, group, pages, shelf }, ...(only === null && closed.has(key) ? [] : rows)];
   });
 }
 
-/** The pages of Coming Next that are selected; a group that is selected with others stands for its pages. */
-function pagesOf(book: DesignBook, rows: readonly Node[], picked: ReadonlySet<string>): DesignPage[] {
-  if (picked.size < 2) return [];
+/** What is selected of Coming Next when it is several rows; a feature stands for all its designs. */
+function wantedOf(rows: readonly Node[], picked: ReadonlySet<string>): Wanted | null {
   const on = rows.filter((r) => picked.has(r.key));
-  const ids = new Set(on.map((r) => (r.type === "page" ? r.page.id : null)));
-  const groups = new Set(on.flatMap((r) => (r.type === "group" ? [r.group?.id ?? null] : [])));
-  return groupsOn(book, "next").flatMap(({ group, pages }) =>
-    pages.filter((p) => ids.has(p.id) || groups.has(group?.id ?? null)),
-  );
+  if (on.length < 2) return null;
+  const features = on.flatMap((r) => (r.type === "group" ? [r] : []));
+  const covered = new Set(features.flatMap((f) => f.pages.map((p) => p.id)));
+  const wanted = {
+    groups: features.flatMap((f) => f.group?.id ?? []),
+    pages: [
+      ...on.flatMap((r) =>
+        r.type === "page" && r.page.shelf === "next" && !covered.has(r.page.id) ? [r.page.id] : [],
+      ),
+      ...features.flatMap((f) => (f.group ? [] : f.pages.map((p) => p.id))),
+    ],
+  };
+  return wanted.groups.length || wanted.pages.length ? wanted : null;
 }
 
 const EMPTY: Node[] = [];
 const keyOf = (node: Node) => node.key;
 const noChildren = () => EMPTY;
 const isGroup = (node: Node) => node.type === "group";
+
+const stepItem = (step: NextStep): MenuItem => ({
+  label: step.label,
+  disabled: step.why !== undefined,
+  why: step.why,
+  hint: step.tip,
+  run: () => step.run(null, true),
+});
 
 export function pageItems(book: DesignBook, page: DesignPage): MenuItem[] {
   const arg = { page: page.id };
@@ -101,13 +149,7 @@ export function pageItems(book: DesignBook, page: DesignPage): MenuItem[] {
   const groups = groupsOn(book, "next");
   return [
     open,
-    ...nextSteps(book, page).map((step): MenuItem => ({
-      label: step.label,
-      disabled: step.why !== undefined,
-      why: step.why,
-      hint: step.tip,
-      run: () => step.run(null, true),
-    })),
+    ...nextSteps(book, page).map(stepItem),
     { kind: "separator" },
     ...(isEditable(page)
       ? ([
@@ -135,71 +177,99 @@ export function pageItems(book: DesignBook, page: DesignPage): MenuItem[] {
   ];
 }
 
-const approveItem = (book: DesignBook, pages: readonly DesignPage[], label: string, none: string): MenuItem => {
-  const any = canApproveAny(book, pages);
-  return {
-    label,
-    disabled: !any,
-    why: any ? undefined : (onlyToRead() ?? (useDesign.getState().approving ? approvingNow() : none)),
-    run: () =>
-      void approveAll(
-        pages.map((p) => p.id),
-        true,
-      ),
-  };
+const featureItems = (book: DesignBook, feature: Feature): MenuItem[] => {
+  const { id, group, pages } = feature;
+  return [
+    { label: "Open", run: () => openFeature(id) },
+    ...featureSteps(book, feature).map(stepItem),
+    ...(group
+      ? ([
+          { kind: "action", action: "factory.design.changeStory", arg: { feature: id }, icon: null },
+          { kind: "separator" },
+          {
+            label: "Rename…",
+            shortcutAction: "factory.design.renamePage",
+            run: () => useDesign.setState({ renaming: id }),
+          },
+          {
+            label: "Remove Group",
+            disabled: pages.length > 0,
+            why: pages.length > 0 ? "Move its pages to another group first." : undefined,
+            run: () => void removeGroup(id),
+          },
+        ] satisfies MenuItem[])
+      : []),
+  ];
 };
 
-/** What can be done with several rows at once. */
-const severalItems = (book: DesignBook, pages: readonly DesignPage[]): MenuItem[] => [
-  approveItem(book, pages, "Approve", "None of the selected designs can be approved yet."),
-];
-
-const approveGroup = (book: DesignBook, group: DesignGroup | null): MenuItem =>
-  approveItem(
-    book,
-    waiting(groupsOn(book, "next").find((g) => g.group?.id === group?.id)?.pages ?? []),
-    "Approve All in Group",
-    "No design of this group can be approved yet.",
-  );
-
-const groupItems = (book: DesignBook, group: DesignGroup, count: number): MenuItem[] => [
-  approveGroup(book, group),
-  { kind: "separator" },
-  {
-    label: "Rename…",
-    shortcutAction: "factory.design.renamePage",
-    run: () => useDesign.setState({ renaming: group.id }),
-  },
-  {
-    label: "Remove Group",
-    disabled: count > 0,
-    why: count > 0 ? "Move its pages to another group first." : undefined,
-    run: () => void removeGroup(group.id),
-  },
-];
-
-export function PageTree({ book, current }: { book: DesignBook; current: string | null }) {
+/** One chip for each kind of design there is, with how many; a press shows only those. */
+function Filter({ book }: { book: DesignBook }) {
   const tx = useTx();
+  const only = useDesign((s) => s.only);
+  const counts = useMemo(() => {
+    const found = new Map<Show | null, number>();
+    for (const page of pagesOn(book, "next")) {
+      const show = showOf(book, page);
+      found.set(show, (found.get(show) ?? 0) + 1);
+    }
+    return found;
+  }, [book]);
+  return (
+    <div className={styles.filter} role="toolbar" aria-label={tx("Show only")}>
+      {SHOWS.filter(({ show }) => counts.has(show) || show === only).map(({ show, label, icon }) => (
+        <Chip key={show} title={tx(label)} selected={show === only} onClick={() => showOnly(show)}>
+          <span className={styles.chip}>
+            <StatusMark kind={icon} label={tx(label)} iconOnly size={12} tip={null} />
+            {counts.get(show) ?? 0}
+          </span>
+        </Chip>
+      ))}
+      <span className={styles.grow} />
+      <IconButton
+        size="small"
+        icon="search"
+        title="Find in Designs"
+        onClick={() => useDesign.setState({ finding: "" })}
+      />
+    </div>
+  );
+}
+
+/** `page` and `feature`: what the canvas shows; neither while it shows the whole shelf. */
+export function PageTree({
+  book,
+  page = null,
+  feature = null,
+}: {
+  book: DesignBook;
+  page?: string | null;
+  feature?: string | null;
+}) {
+  const tx = useTx();
+  const current = page !== null ? pageKey(page) : feature !== null ? featureKey(feature) : null;
   const shelf = useDesign(shelfOf);
+  const only = useDesign((s) => (shelfOf(s) === "next" ? s.only : null));
   const finding = useDesign((s) => s.finding);
   const renaming = useDesign((s) => s.renaming);
   const toList = useDesign((s) => s.toList);
   const [closed, setClosed] = useState<ReadonlySet<string>>(NONE);
-  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set(current ? [pageKey(current)] : []));
+  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set(current ? [current] : []));
   const [shown, setShown] = useState(current);
   const tree = useRef<TreeHandle>(null);
   const field = useRef<HTMLInputElement>(null);
-  const rows = useMemo(() => rowsOf(book, shelf, closed, finding ?? ""), [book, shelf, closed, finding]);
-  const chosen = useMemo(() => pagesOf(book, rows, picked), [book, rows, picked]);
-  useEffect(() => useDesign.setState({ picked: chosen.map((p) => p.id) }), [chosen]);
+  const rows = useMemo(() => rowsOf(book, shelf, closed, finding ?? "", only), [book, shelf, closed, finding, only]);
+  const chosen = useMemo(() => wantedOf(rows, picked), [rows, picked]);
+  useEffect(() => useDesign.setState({ picked: chosen }), [chosen]);
+  useEffect(() => () => useDesign.setState({ picked: null }), []);
   // A page opened elsewhere takes the cursor with it.
   if (shown !== current) {
     setShown(current);
-    if (current) setPicked(new Set([pageKey(current)]));
+    if (current) setPicked(new Set([current]));
   }
   useEffect(() => {
-    if (current) useDesign.setState({ listed: current });
-  }, [current]);
+    const shown = page ?? feature;
+    if (shown !== null) useDesign.setState({ listed: shown });
+  }, [page, feature]);
   useEffect(() => {
     if (toList) tree.current?.focus();
   }, [toList]);
@@ -212,6 +282,7 @@ export function PageTree({ book, current }: { book: DesignBook; current: string 
 
   const open = (node: Node | undefined) => {
     if (node?.type === "page") openPage(node.page.id);
+    else if (node?.type === "group" && node.shelf === "next") openFeature(node.group?.id ?? OTHER);
     else if (node?.type === "frame") openFrame(node.frame.id);
   };
   const pickedRow = () => rows.find((r) => picked.has(r.key));
@@ -232,15 +303,26 @@ export function PageTree({ book, current }: { book: DesignBook; current: string 
   const onListKey = (e: KeyboardEvent) => {
     if ((e.target as Element).getAttribute("role") !== "tree") return;
     const typed = e.key.length === 1 && e.key !== " " && !e.metaKey && !e.ctrlKey && !e.altKey;
+    const plain = !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey;
     if (typed) useDesign.setState({ finding: e.key });
-    else if (e.key === "Escape") toCanvas();
-    else return;
+    else if (e.key === "Escape") {
+      if (only === null) toCanvas();
+      else showOnly(only);
+    } else if (e.key === "ArrowLeft" && plain) {
+      const at = rows.findIndex((r) => r.key === tree.current?.leadKey());
+      if (rows[at]?.type !== "page") return;
+      // The rows are of one level, so the tree does not know which one is over it.
+      const over = rows.slice(0, at).findLast((r) => r.type === "group");
+      if (over) tree.current?.reveal(over.key);
+      // Space starts no search and opens nothing.
+    } else if (!(e.key === " " && plain)) return;
     e.preventDefault();
     e.stopPropagation();
   };
 
   const canMove = (node: Node) =>
     !finding &&
+    only === null &&
     (node.type === "page" ? isEditable(node.page) : node.type === "group" && node.group !== null && shelf === "next");
   const move = (source: Node, target: Node, position: "before" | "after") => {
     if (source.type === "group") {
@@ -270,10 +352,9 @@ export function PageTree({ book, current }: { book: DesignBook; current: string 
   };
 
   const menu = (node: Node | null, at: Parameters<typeof showContextMenu>[0]) => {
-    if (node && picked.has(node.key) && chosen.length > 1) showContextMenu(at, severalItems(book, chosen));
+    if (node && picked.has(node.key) && chosen) showContextMenu(at, [stepItem(severalStep(chosen))]);
     else if (node?.type === "page") showContextMenu(at, pageItems(book, node.page));
-    else if (node?.type === "group" && shelf === "next")
-      showContextMenu(at, node.group ? groupItems(book, node.group, node.count) : [approveGroup(book, null)]);
+    else if (node?.type === "group" && shelf === "next") showContextMenu(at, featureItems(book, featureAt(node)));
     else if (shelf === "next" && !finding)
       showContextMenu(at, [
         { kind: "action", action: "factory.design.newPage" },
@@ -283,13 +364,15 @@ export function PageTree({ book, current }: { book: DesignBook; current: string 
 
   return (
     <div className={styles.pages} onKeyDownCapture={onListKey}>
-      {finding !== null && (
+      {finding === null ? (
+        shelf === "next" && <Filter book={book} />
+      ) : (
         <SearchField
           ref={field}
           className={styles.find}
           value={finding}
           placeholder={tx("Pages and frames")}
-          aria-label="Find in Pages"
+          aria-label="Find in Designs"
           onChange={(text) => useDesign.setState({ finding: text })}
           onKeyDown={onFieldKey}
           onBlur={() => finding || useDesign.setState({ finding: null })}
@@ -304,18 +387,22 @@ export function PageTree({ book, current }: { book: DesignBook; current: string 
           const row = target.closest<HTMLElement>("[data-row]");
           // With a modifier the click selects several.
           if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-          if (row && !target.closest("button, input")) open(rows[Number(row.dataset.row)]);
+          if (row && !target.closest("button, input, [data-tree-toggle]")) open(rows[Number(row.dataset.row)]);
         }}
       >
         <Tree
-          aria-label={tx("Pages")}
+          aria-label={tx("Designs")}
           roots={rows}
           getKey={keyOf}
           getLabel={(node) => labelOf(node, tx)}
-          getAriaLabel={(node) => saidOf(node, tx)}
+          getAriaLabel={(node) => saidOf(book, node, tx)}
           getChildren={noChildren}
           isExpandable={isGroup}
-          expanded={new Set(rows.filter((r) => r.type === "group" && !closed.has(r.key)).map((r) => r.key))}
+          // Of Coming Next a group is a feature, which opens; only its chevron folds it.
+          activateExpandable={shelf === "next"}
+          expanded={
+            new Set(rows.filter((r) => r.type === "group" && (only !== null || !closed.has(r.key))).map((r) => r.key))
+          }
           onExpandedChange={(_, node, isOpen) =>
             setClosed((now) => {
               const next = new Set(now);
@@ -354,7 +441,7 @@ export function PageTree({ book, current }: { book: DesignBook; current: string 
               book={book}
               node={node}
               state={state}
-              current={node.type === "page" && node.page.id === current}
+              current={node.key === current}
               renaming={renaming !== null && renaming === idOf(node)}
             />
           )}
@@ -381,10 +468,31 @@ export const troubleOf = (page: DesignPage, tx: Tx): string | null =>
       ? tx("This page was changed here and on disk. Both are kept.")
       : null;
 
-const saidOf = (node: Node, tx: Tx) =>
-  [labelOf(node, tx), ...(node.type === "page" ? [standingOf(node.page).text, troubleOf(node.page, tx)] : [])]
-    .filter(Boolean)
-    .join(", ");
+const saidOf = (book: DesignBook, node: Node, tx: Tx) => {
+  const said = [labelOf(node, tx)];
+  if (node.type === "page") said.push(standingIn(book, node.page).text, troubleOf(node.page, tx) ?? "");
+  else if (node.type === "group" && node.shelf === "next")
+    said.push(designsText(node.pages.length), standingOfFeature(node).text);
+  // Without anything under way a feature stands at its number of designs.
+  return [...new Set(said.filter(Boolean))].join(", ");
+};
+
+/** The step of a row; the list is one stop of the Tab key, and from the keyboard it is in the row's menu. */
+function Step({ step, className }: { step: NextStep; className: string }) {
+  return (
+    <IconButton
+      size="small"
+      className={className}
+      icon={step.icon}
+      title={step.label}
+      aria-disabled={step.why !== undefined || undefined}
+      aria-description={step.why ?? step.tip}
+      tabIndex={-1}
+      onClick={(e) => pressStep(step, e.currentTarget)}
+      {...tooltipAttrs(stepTip(step), undefined, true)}
+    />
+  );
+}
 
 function Row({
   book,
@@ -401,11 +509,28 @@ function Row({
 }) {
   const tx = useTx();
   // The button stays while what it opened hangs on it.
-  const making = useDesign((s) => node.type === "page" && s.making?.page === node.page.id);
-  // Approve is off while several are being approved.
+  const making = useDesign((s) => node.type === "page" && !!s.making?.anchor && s.making.pages.includes(node.page.id));
+  // Approve is off while something is being approved.
   useDesign((s) => s.approving);
   const label = labelOf(node, tx);
   if (renaming && !state.sticky) return <Name id={idOf(node)!} title={label} />;
+  if (node.type === "group" && node.shelf === "next") {
+    const standing = standingOfFeature(node);
+    const [step] = featureSteps(book, featureAt(node));
+    return (
+      <>
+        <StatusMark kind={standing.icon} label={standing.text} iconOnly size={12} tip={null} />
+        <span
+          className={clsx(styles.itemName, styles.current)}
+          {...tooltipAttrs(`${label}\n${standing.text}`, undefined, true)}
+        >
+          {label}
+        </span>
+        <span className={styles.itemEnd}>{countOf(node)}</span>
+        {step && !state.sticky && <Step step={step} className={styles.stepShown} />}
+      </>
+    );
+  }
   if (node.type !== "page")
     return (
       <>
@@ -414,13 +539,21 @@ function Row({
       </>
     );
   const { page } = node;
-  const standing = page.standing === null ? null : standingOf(page);
+  const standing = page.standing === null ? null : standingIn(book, page);
   const trouble = troubleOf(page, tx);
-  const [step] = nextSteps(book, page);
+  const step = rowStep(book, page);
+  const different = differencesOf(page);
   return (
     <>
-      <Icon name="document" size={14} />
-      <span className={clsx(styles.itemName, current && styles.current)} {...tooltipAttrs(label, undefined, true)}>
+      {standing ? (
+        <StatusMark kind={standing.icon} label={standing.text} iconOnly size={12} tip={null} />
+      ) : (
+        <Icon name="document" size={14} />
+      )}
+      <span
+        className={clsx(styles.itemName, current && styles.current)}
+        {...tooltipAttrs([label, standing?.text].filter(Boolean).join("\n"), undefined, true)}
+      >
         {label}
       </span>
       {trouble && (
@@ -428,24 +561,14 @@ function Row({
           <Icon name="warning" size={14} label={trouble} />
         </span>
       )}
-      {standing && (
-        <span className={styles.standing} {...tooltipAttrs(standing.text, undefined, true)}>
-          <StatusMark kind={standing.icon} label={standing.text} look="quiet" size={12} tip={null} />
+      {different > 0 && (
+        <span className={clsx(styles.itemEnd, styles.different)}>
+          <Icon name="warning" size={12} label={differencesText(different)} />
+          {different}
         </span>
       )}
       {step && !state.sticky && (
-        <IconButton
-          size="small"
-          className={clsx(styles.step, state.lead && styles.stepLead, making && styles.stepOpen)}
-          icon={step.icon}
-          title={step.label}
-          aria-disabled={step.why !== undefined || undefined}
-          aria-description={step.why ?? step.tip}
-          // The list is one stop of the Tab key; from the keyboard it is in the row's menu.
-          tabIndex={-1}
-          onClick={(e) => pressStep(step, e.currentTarget)}
-          {...tooltipAttrs(stepTip(step), undefined, true)}
-        />
+        <Step step={step} className={clsx(styles.step, state.lead && styles.stepLead, making && styles.stepOpen)} />
       )}
     </>
   );

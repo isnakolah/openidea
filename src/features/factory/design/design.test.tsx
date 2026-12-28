@@ -70,12 +70,6 @@ describe("without a factory", () => {
     expect(screen.queryByText("This project has no factory")).toBeNull();
     act(() => openPage("checkout-tip"));
     const why = "Start the factory first. Until then the design book can only be read.";
-    // In the page's head and on its row in the list.
-    const approves = screen.getAllByRole("button", { name: "Approve" });
-    for (const approve of approves) {
-      expect(approve).toHaveAttribute("aria-disabled", "true");
-      expect(approve).toHaveAttribute("aria-description", why);
-    }
     await act(() => addPaths(["/work/orders/tip.png"]));
     expect(notify).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ level: "info", title: "The design book was not changed", body: why }),
@@ -83,22 +77,12 @@ describe("without a factory", () => {
     expect(sent()).toEqual([]);
   });
 
-  it("says why at a press on what is off, and leads to Work while the project is set up", async () => {
+  it("leads to Work while the project is set up", async () => {
     const notify = vi.fn();
     provideNotificationService({ notify } as never);
     await show();
-    act(() => openPage("checkout-tip"));
-    const why = "Start the factory first. Until then the design book can only be read.";
-    for (const approve of screen.getAllByRole("button", { name: "Approve" })) {
-      notify.mockClear();
-      fireEvent.click(approve);
-      expect(notify).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({ title: "The design book was not changed", body: why }),
-      );
-      expect(notify.mock.calls[0]![0]).not.toHaveProperty("actions");
-    }
     setContext("factorySetup", true);
-    await act(async () => fireEvent.click(screen.getAllByRole("button", { name: "Approve" })[0]!));
+    await act(() => addPaths(["/work/orders/tip.png"]));
     setContext("factorySetup", false);
     expect(notify).toHaveBeenLastCalledWith(
       expect.objectContaining({ actions: [expect.objectContaining({ label: "Open the Board" })] }),

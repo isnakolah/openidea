@@ -1,5 +1,5 @@
 /** The Design tab: the design book, its canvas and its history. Only designs, whatever is built. */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { executeAction } from "@/platform/actions";
 import clsx from "clsx";
 import { useTx } from "@/platform/i18n";
@@ -26,20 +26,22 @@ import { useFactory } from "../store";
 import { addFiles, addPaths, isDesignFile } from "./addFiles";
 import { BookView, EmptyBook } from "./BookView";
 import { CaptureLine, CaptureTools, EmptyBuilt } from "./CaptureBar";
+import { featuresOn, type Feature } from "./features";
 import { BookCanvas, ChoiceCanvas, COMPARE_MODES, PageCanvas } from "./CanvasView";
 import { toggleComments } from "./kind";
 import { HistoryView } from "./HistoryView";
 import { commentsOn, entriesOf, isOpen, pagesOn, stateOf, stepComment, WHOLE_BOOK } from "./model";
-import { Making, Notices, PageHead } from "./PageHead";
+import { Overview } from "./Overview";
+import { Making, Notices, PageHead, StoryLine } from "./PageHead";
 import { openBookFile } from "./Picture";
 import { BookList, CanvasList, NarrowButton } from "./SideList";
 import {
-  addPage,
   frameNow,
   loadBook,
   openComment,
   pageOf,
   shelfOf,
+  shownFeature,
   showShelf,
   showsOptions,
   toggleChanges,
@@ -309,13 +311,19 @@ function Body({ book, query }: { book: DesignBook; query: string }) {
     (s) => s.factory?.members.find((m) => m.role === "designer" && m.state === "working")?.label ?? null,
   );
   const page = book.pages.find((p) => p.id === pageId);
+  const featureId = useDesign((s) => shownFeature(s)?.id ?? null);
+  const feature = useMemo(() => featuresOn(book).find((f) => f.id === featureId), [book, featureId]);
+  const next = useDesign(shelfOf) === "next";
+  const picked = useDesign((s) => s.picked !== null);
+  const hasNext = pagesOn(book, "next").length > 0;
+  const whole = pageId === WHOLE_BOOK;
   if (isEmpty(book) && view === "book") return <EmptyBook reading={book.history.length ? null : reader} />;
   return (
     <MotionGroup when={view} page={view} className={styles.body}>
       {view === "book" ? (
         <BookList book={book} />
       ) : view === "canvas" && !isEmpty(book) ? (
-        <CanvasList book={book} />
+        <CanvasList book={book} feature={feature} />
       ) : null}
       <div className={styles.stage}>
         {view === "book" ? (
@@ -324,10 +332,13 @@ function Body({ book, query }: { book: DesignBook; query: string }) {
           <HistoryView book={book} />
         ) : (
           <div className={styles.canvasColumn}>
-            {page?.shelf === "next" && page.problem === null && <PageHead book={book} page={page} />}
+            {next && hasNext && !whole && (page === undefined || page.problem === null || picked) && (
+              <PageHead book={book} page={page} feature={feature} />
+            )}
+            {feature?.group && <StoryLine key={feature.id} feature={feature} />}
             <CaptureLine book={book} />
             <Notices book={book} page={page} />
-            <OnCanvas book={book} page={page} whole={pageId === WHOLE_BOOK} />
+            <OnCanvas book={book} page={page} feature={feature} whole={whole} />
             <Making book={book} />
           </div>
         )}
@@ -339,11 +350,27 @@ function Body({ book, query }: { book: DesignBook; query: string }) {
   );
 }
 
-function OnCanvas({ book, page, whole }: { book: DesignBook; page: DesignPage | undefined; whole: boolean }) {
+function OnCanvas({
+  book,
+  page,
+  feature,
+  whole,
+}: {
+  book: DesignBook;
+  page: DesignPage | undefined;
+  feature: Feature | undefined;
+  whole: boolean;
+}) {
   const tx = useTx();
+  const next = useDesign(shelfOf) === "next";
   const options = useDesign(showsOptions);
   if (whole) return <BookCanvas book={book} />;
-  if (!page) return <EmptyShelf book={book} />;
+  if (!page)
+    return next && pagesOn(book, "next").length > 0 ? (
+      <Overview key={feature?.id ?? "shelf"} book={book} feature={feature} />
+    ) : (
+      <EmptyShelf book={book} />
+    );
   if (page.problem !== null) {
     const path =
       book.trouble.find((t) => t.page === page.id)?.path ?? `.openidea/design/${page.shelf}/${page.id}/page.json`;
@@ -370,17 +397,17 @@ function EmptyShelf({ book }: { book: DesignBook }) {
     <EmptyBuilt book={book} />
   ) : (
     <EmptyState
-      title={tx("Nothing is coming next yet")}
+      title={tx("Nothing is coming next")}
       actions={
         <>
-          <Button onClick={() => showShelf("built")}>Built</Button>
-          <Button variant="ghost" onClick={() => void addPage()}>
-            New Design Page…
+          <Button onClick={() => void addFiles()}>Add Designs…</Button>
+          <Button variant="ghost" onClick={() => showShelf("built")}>
+            Show Built
           </Button>
         </>
       }
     >
-      {tx("Copy a built screen to start a design.")}
+      {tx("A design you ask an agent for comes here.")}
     </EmptyState>
   );
 }

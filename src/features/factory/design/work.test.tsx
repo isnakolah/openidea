@@ -431,10 +431,6 @@ describe("the chosen one", () => {
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
     act(() => useDesign.setState({ book: changePage({ task: null, standing: "chosen" }) }));
     expect(button("Approve")).toHaveAttribute("aria-expanded", "false");
-    expect(button("Approve")).toHaveAttribute(
-      "data-tooltip",
-      "The design becomes a task on the Work board, and the factory builds it.",
-    );
     await press("Approve");
     // The box has a button of that name too.
     expect(screen.getByRole("button", { name: "Approve", expanded: true })).toBeInTheDocument();

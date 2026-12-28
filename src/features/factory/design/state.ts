@@ -5,6 +5,7 @@ import { getContext } from "@/platform/context";
 import { tx } from "@/platform/i18n";
 import {
   isErrorKind,
+  onIdeEvent,
   type DesignBook,
   type DesignCaptured,
   type DesignDrawRequest,
@@ -25,7 +26,9 @@ import { factoryClient } from "../client";
 import { worded } from "../shared/hostWords";
 import { act, onlyHere, refreshFactory, refused, setDraft, useFactory } from "../store";
 import type { Anchor } from "./anchor";
+import { featureOf, featuresOn, storyOf, type Feature, type Wanted } from "./features";
 import { framesOn, groupsOn, isEditable, isToChoose, pagesOn, spotOf, stateOf, WHOLE_BOOK } from "./model";
+import type { Show } from "./standing";
 import type { Point, View } from "./viewport";
 
 export type DesignView = "book" | "canvas" | "history";
@@ -52,8 +55,16 @@ export interface DesignUi {
   entry: string | null;
   /** The shelf the list shows; `null` until the person picked one in this project. */
   shelf: DesignShelf | null;
-  /** The page on the canvas; `null` picks the first one of the shelf. */
+  /** The page on the canvas; `null` shows the feature or all of Coming Next, and of Built the first page. */
   page: string | null;
+  /** The feature on the canvas while no page of Coming Next is. */
+  feature: string | null;
+  /** The design or feature that was left for what is over it: it is in view and has the keyboard. */
+  cameFrom: string | null;
+  /** The only kind of designs the list and the canvas show. */
+  only: Show | null;
+  /** The story of the feature shown is being typed. */
+  telling: boolean;
   /** A decided page shows its options again. */
   options: boolean;
   tool: "select" | "comment";
@@ -75,11 +86,11 @@ export interface DesignUi {
   finding: string | null;
   /** The page or group whose name is being typed in the list. */
   renaming: string | null;
-  /** The page that is being approved, and the button that asked. */
-  making: { page: string; anchor: HTMLElement | null; toList: boolean } | null;
-  /** The pages selected in the list, those of a selected group too. */
-  picked: readonly string[];
-  /** Several designs are being approved: no other approval starts meanwhile. */
+  /** What is being approved, and the button that asked. */
+  making: (Wanted & { anchor: HTMLElement | null; toList: boolean }) | null;
+  /** What is selected in the list when that is more than one row. */
+  picked: Wanted | null;
+  /** Something is being approved or taken back: no other approval starts meanwhile. */
   approving: boolean;
   /** Counts up when the list has to take the keyboard. */
   toList: number;
@@ -111,6 +122,10 @@ const FRESH: DesignUi = {
   entry: null,
   shelf: null,
   page: null,
+  feature: null,
+  cameFrom: null,
+  only: null,
+  telling: false,
   options: false,
   tool: "select",
   selection: [],
@@ -124,7 +139,7 @@ const FRESH: DesignUi = {
   finding: null,
   renaming: null,
   making: null,
-  picked: [],
+  picked: null,
   approving: false,
   toList: 0,
   compare: null,
@@ -202,7 +217,7 @@ function keepShelf(shelf: DesignShelf) {
   }
 }
 
-/** Shows a shelf in the list, and its first page unless one of its pages is on the canvas. */
+/** Shows a shelf, all of it unless one of its pages is on the canvas; of Built its first page. */
 export function showShelf(shelf: DesignShelf) {
   const s = get();
   const shown = s.book?.pages.find((p) => p.id === pageOf(s));
@@ -212,7 +227,7 @@ export function showShelf(shelf: DesignShelf) {
     shelf,
     finding: null,
     renaming: null,
-    ...(shown?.shelf === shelf ? {} : { page: null, options: false, ...CLEAR }),
+    ...(shown?.shelf === shelf ? {} : { page: null, feature: null, cameFrom: null, options: false, ...CLEAR }),
   });
 }
 
@@ -265,6 +280,8 @@ export function startDesign(): () => void {
     if (wanted && useFactory.getState().factory === null) void loadBook();
   };
   window.addEventListener("focus", onFocus);
+  // Approvals and stories are kept without a factory too, and an agent may write them.
+  const offChanged = onIdeEvent("factoryChanged", onFocus);
   const offProject = useProject.subscribe((s, before) => {
     if (s.project?.root === before.project?.root) return;
     set({ ...FRESH, commentsShown: get().commentsShown });
@@ -272,6 +289,7 @@ export function startDesign(): () => void {
   });
   return () => {
     offFactory();
+    offChanged();
     window.removeEventListener("focus", onFocus);
     offProject();
     wanted = false;
@@ -366,21 +384,31 @@ export function askBuiltBy() {
 // ---------------------------------------------------------------------------
 // Moving around
 
-/** No page: the shelf shown has none, but the other one does. */
+/** No page: a feature is shown, or a whole shelf. */
 export const NO_PAGE = "";
 
-const CLEAR = { selection: [], comment: null, writing: null, compare: null } satisfies Partial<DesignUi>;
+const CLEAR = {
+  selection: [],
+  comment: null,
+  writing: null,
+  compare: null,
+  telling: false,
+} satisfies Partial<DesignUi>;
 
 export function pageOf(s: Pick<DesignUi, "book" | "page" | "shelf">): string {
   const pages = s.book?.pages ?? [];
   if (s.page !== null && (s.page === WHOLE_BOOK || pages.some((p) => p.id === s.page))) return s.page;
   if (!pages.length) return WHOLE_BOOK;
+  if (shelfOf(s) === "next") return NO_PAGE;
   // In the order of the list.
-  return firstOn(s.book!, shelfOf(s));
+  return groupsOn(s.book!, "built").flatMap((g) => g.pages)[0]?.id ?? NO_PAGE;
 }
 
-const firstOn = (book: DesignBook, shelf: DesignShelf) =>
-  groupsOn(book, shelf).flatMap((g) => g.pages)[0]?.id ?? NO_PAGE;
+/** The feature the canvas shows whole; `undefined` on one design, on the whole shelf and on Built. */
+export function shownFeature(s: Pick<DesignUi, "book" | "page" | "shelf" | "feature">): Feature | undefined {
+  if (!s.book || s.feature === null || shelfOf(s) !== "next" || pageOf(s) !== NO_PAGE) return undefined;
+  return featuresOn(s.book).find((f) => f.id === s.feature);
+}
 
 export const shownPage = (s: DesignUi): DesignPage | undefined => s.book?.pages.find((p) => p.id === pageOf(s));
 
@@ -393,8 +421,29 @@ export function showsOptions(s: Pick<DesignUi, "book" | "page" | "shelf" | "opti
 export function openPage(page: string, options = false) {
   const shelf = get().book?.pages.find((p) => p.id === page)?.shelf;
   if (shelf && shelf !== get().shelf) keepShelf(shelf);
-  set({ view: "canvas", page, options, ...(shelf ? { shelf } : {}), ...CLEAR });
+  set({ view: "canvas", page, options, cameFrom: null, ...(shelf ? { shelf } : {}), ...CLEAR });
 }
+
+const showNext = (over: Pick<DesignUi, "feature" | "cameFrom">) => {
+  keepShelf("next");
+  set({ view: "canvas", shelf: "next", page: null, options: false, ...CLEAR, ...over });
+};
+
+/** Shows a whole feature. `up`: from one of its designs, which stays in view and in focus. */
+export function openFeature(feature: string, up = false) {
+  const { page } = get();
+  showNext({ feature, cameFrom: up ? page : null });
+}
+
+/** Shows all of Coming Next, with what is left for it in view and in focus. */
+export function openShelf() {
+  const s = get();
+  const from = shownFeature(s)?.id ?? (s.book && featureOf(s.book, pageOf(s))?.id) ?? null;
+  showNext({ feature: null, cameFrom: from });
+}
+
+/** Shows only one kind of designs in the list and on the canvas; the same one again shows all. */
+export const showOnly = (only: Show | null) => set((s) => ({ only: s.only === only ? null : only }));
 
 /** Shows a frame, by its name or by that of one of its states. */
 export function openFrame(spot: string) {
@@ -531,13 +580,14 @@ export const changeFrame = (frame: string, over: Partial<DesignFrameChange>) =>
     },
   });
 
-/** A new page in the group of the one shown, with its name open for typing. */
+/** A new page in the feature that is shown, with its name open for typing. */
 export async function addPage() {
-  const shown = shownPage(get());
+  const s = get();
+  const shown = shownPage(s);
   const receipt = await change({
     type: "designPageAdd",
     title: tx("New page"),
-    group: shown?.shelf === "next" ? shown.group : null,
+    group: shown?.shelf === "next" ? shown.group : (shownFeature(s)?.group?.id ?? null),
   });
   if (!receipt?.made) return;
   setNarrow(false);
@@ -565,7 +615,7 @@ export async function rename(id: string, title: string | null, toList: boolean) 
   if (page) {
     if (page.title !== name) await pageChange(id, { title: name });
   } else if (book.groups.some((g) => g.id === id && g.title !== name))
-    await change({ type: "designGroups", groups: book.groups.map((g) => (g.id === id ? { id, title: name } : g)) });
+    await change({ type: "designGroups", groups: book.groups.map((g) => (g.id === id ? { ...g, title: name } : g)) });
 }
 
 /** Git has what was committed, so a question is enough; without a drawing there is nothing to lose. */
@@ -587,11 +637,25 @@ export async function removePage(id: string) {
   const at = order.indexOf(id);
   if (!(await change({ type: "designPageRemove", page: id }))) return;
   const next = order[at + 1] ?? order[at - 1];
-  if (pageOf(get()) === id || get().page === id || get().page === null) {
+  if (get().page === id) {
     if (next) openPage(next);
     else set({ page: null, ...CLEAR });
   }
   set((s) => ({ toList: s.toList + 1 }));
+}
+
+/** Who wants a feature, and why; nothing is asked when it is as before. The refusal is shown and `false` returned. */
+export async function tellStory(feature: Feature, sentence: string): Promise<boolean> {
+  const story = sentence.trim();
+  if (!feature.group || story === (storyOf(feature) ?? "")) return true;
+  try {
+    await factoryClient().designStory(feature.group.id, story);
+  } catch (e) {
+    refused(tx("The factory did not take the change"), e);
+    return false;
+  }
+  await loadBook();
+  return true;
 }
 
 export async function removeGroup(id: string) {
