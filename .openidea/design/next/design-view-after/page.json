@@ -1,0 +1,22 @@
+{
+  "title": "From approved to built",
+  "group": "design-view",
+  "place": 70,
+  "ownStyles": true,
+  "frames": [
+    {
+      "id": "after",
+      "title": "After Approve",
+      "caption": "The feature carries its task, each design its own way to Built. The approval can be taken back until work begins.",
+      "x": 0,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Approved" },
+        { "id": "building", "title": "Being built" },
+        { "id": "differences", "title": "Built with differences" }
+      ]
+    }
+  ]
+}
