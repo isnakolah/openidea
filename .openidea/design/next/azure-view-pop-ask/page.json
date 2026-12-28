@@ -19,7 +19,7 @@
       "height": 1220,
       "option": "A",
       "states": [
-        { "id": "usual", "title": "Usual", "height": 1278 }
+        { "id": "usual", "title": "Usual", "height": 1260 }
       ]
     },
     {
@@ -27,7 +27,7 @@
       "title": "Undo instead of asking",
       "row": "explorations",
       "x": 0,
-      "y": 1438,
+      "y": 1420,
       "width": 1440,
       "height": 702,
       "option": "B",

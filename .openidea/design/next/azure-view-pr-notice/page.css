@@ -179,6 +179,9 @@ body {
   overflow: hidden;
 }
 .stb.nb>.path {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   flex: 0 1 auto;
   min-width: 0;
   padding: 0 8px;

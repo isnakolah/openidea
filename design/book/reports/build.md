@@ -228,3 +228,5 @@ The book: 2,450 files, 79 MB on disk, about 8 MB as git objects. Not run again s
 By the coordinator's decision a frame takes up to 24 states, what the book's format allows, in place of 12. A board with more gets a further frame (`parts` in `sorted.json`). PopTabs has 13 states, PopCommit 19, PopData 21, PopProject 26 in two frames of 13, split between "Three files" and "Module". No other board was cut. Coming Next now has 250 pages, 259 frames, 772 states.
 
 `design/azure-view` is at 58fda3e4a: code lines keep their blanks. Popups and Review are converted from it.
+
+`design/azure-view` is at f6c9ffaa8: code stays in its panel, the path in the status bar is one line, "Notifications" is whole. Popups (21 states changed), Review (1) and Agents, followed (5) are converted from it.

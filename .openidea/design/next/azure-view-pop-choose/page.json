@@ -17,11 +17,11 @@
       "width": 1440,
       "height": 1706,
       "states": [
-        { "id": "usual", "title": "Usual", "height": 1957 },
-        { "id": "nothing", "title": "Nothing", "height": 1957 },
-        { "id": "m-qs-editor-color-scheme", "title": "M_qs:Editor Color Scheme", "height": 1957 },
-        { "id": "m-qs-keymap", "title": "M_qs:Keymap", "height": 1957 },
-        { "id": "m-qs-view-mode", "title": "M_qs:View Mode", "height": 1957 }
+        { "id": "usual", "title": "Usual", "height": 1746 },
+        { "id": "nothing", "title": "Nothing", "height": 1746 },
+        { "id": "m-qs-editor-color-scheme", "title": "M_qs:Editor Color Scheme", "height": 1746 },
+        { "id": "m-qs-keymap", "title": "M_qs:Keymap", "height": 1746 },
+        { "id": "m-qs-view-mode", "title": "M_qs:View Mode", "height": 1746 }
       ]
     }
   ]

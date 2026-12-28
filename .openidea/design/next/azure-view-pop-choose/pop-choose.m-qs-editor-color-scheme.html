@@ -1,4 +1,4 @@
-<div class="ide board" style="min-height: 1706px;box-sizing:border-box;width:1440px;height:1957px" data-theme="dark">
+<div class="ide board" style="min-height: 1706px;box-sizing:border-box;width:1440px;height:1746px" data-theme="dark">
   <header class="top">
     <h1>Choose one</h1>
   </header>
@@ -856,10 +856,7 @@
             <div class="el" data-keep=""><i data-keep="">27</i></div>
             <div class="el" data-keep=""><i data-keep="">28</i><span class="ec" data-keep=""><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">record</span> <span class="sf" data-keep="">ExpiryRow</span>(<span class="sk" data-keep="">string</span> <span class="sy" data-keep="">Name</span>, <span class="sk" data-keep="">int</span> <span class="sy" data-keep="">Days</span>);</span></div>
             <div class="el" data-keep=""><i data-keep="">29</i></div>
-            <div class="el" data-keep=""><i data-keep="">30</i><span class="ec" data-keep=""><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">interface</span> <span class="sy" data-keep="">IClock</span></span></div>
-            <div class="el" data-keep=""><i data-keep="">31</i>{</div>
-            <div class="el" data-keep=""><i data-keep="">32</i><span class="ec" data-keep="">    <span class="sy" data-keep="">DateTimeOffset</span> <span class="sy" data-keep="">Now</span> { <span class="sk" data-keep="">get</span>; }</span></div>
-            <div class="el" data-keep=""><i data-keep="">33</i>}</div>
+            <div style="flex:none;height:88px;list-style:none"></div>
           </div>
           <div class="pp at" style="left: 16px; top: 12px; width: 480px" aria-label="Implementations of IClock" role="dialog">
             <div class="ph">
@@ -920,9 +917,9 @@
         <div class="srf" style="height: 266px">
           <div class="ed" aria-label="Editor">
             <div class="el" data-keep=""><i data-keep="">31</i><span class="ec" data-keep=""><span class="sy" data-keep="">List</span>&lt;<span class="sy" data-keep="">ExpiryRow</span>&gt; open = <span class="se" data-keep="">orders.<span class="sf" data-keep="">stream</span>()</span></span></div>
-            <div class="el cur" data-keep=""><i data-keep="">32</i><span class="ec" data-keep=""><span class="se" data-keep="">    .<span class="sf" data-keep="">filter</span>(o -&gt; <span data-keep="">o.<span class="sf" data-keep="">lines</span>().<span class="sf" data-keep="">stream</span>().<span class="sf" data-keep="">mapToInt</span>(<span class="sy" data-keep="">Line</span>::count).<span class="sf" data-keep="">sum</span>()</span> &gt; <span class="sn" data-keep="">0</span>)</span></span></div>
-            <div class="el" data-keep=""><i data-keep="">33</i><span class="ec" data-keep=""><span class="se" data-keep="">    .<span class="sf" data-keep="">map</span>(<span class="sy" data-keep="">ExpiryRow</span>::of)</span></span></div>
-            <div class="el" data-keep=""><i data-keep="">34</i><span class="ec" data-keep=""><span class="se" data-keep="">    .<span class="sf" data-keep="">toList</span>()</span>;</span></div>
+            <div class="el cur" data-keep=""><i data-keep="">32</i><span class="ec" data-keep=""><span class="se" data-keep="">    .<span class="sf" data-keep="">filter</span>(o -&gt; <span data-keep="">o.<span class="sf" data-keep="">lines</span>().<span class="sf" data-keep="">stream</span>()</span></span></span></div>
+            <div class="el" data-keep=""><i data-keep="">33</i><span class="ec" data-keep=""><span class="se" data-keep="">        <span data-keep="">.<span class="sf" data-keep="">mapToInt</span>(<span class="sy" data-keep="">Line</span>::count).<span class="sf" data-keep="">sum</span>()</span> &gt; <span class="sn" data-keep="">0</span>)</span></span></div>
+            <div class="el" data-keep=""><i data-keep="">34</i><span class="ec" data-keep=""><span class="se" data-keep="">    .<span class="sf" data-keep="">map</span>(<span class="sy" data-keep="">ExpiryRow</span>::of).<span class="sf" data-keep="">toList</span>()</span>;</span></div>
           </div>
           <div class="pp at" style="left: 16px; top: 100px; width: 480px" aria-label="Choose Stream Chain" role="dialog">
             <div class="ph">
@@ -975,9 +972,7 @@
             <div class="el" data-keep=""><i data-keep="">28</i><span class="ec" data-keep=""><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">record</span> <span class="sf" data-keep="">ExpiryRow</span>(<span class="sk" data-keep="">string</span> <span class="sy" data-keep="">Name</span>, <span class="sk" data-keep="">int</span> <span class="sy" data-keep="">Days</span>);</span></div>
             <div class="el" data-keep=""><i data-keep="">29</i></div>
             <div class="el" data-keep=""><i data-keep="">30</i><span class="ec" data-keep=""><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">interface</span> <span class="sy" data-keep="">IClock</span></span></div>
-            <div class="el" data-keep=""><i data-keep="">31</i>{</div>
-            <div class="el" data-keep=""><i data-keep="">32</i><span class="ec" data-keep="">    <span class="sy" data-keep="">DateTimeOffset</span> <span class="sy" data-keep="">Now</span> { <span class="sk" data-keep="">get</span>; }</span></div>
-            <div class="el" data-keep=""><i data-keep="">33</i>}</div>
+            <div style="flex:none;height:66px;list-style:none"></div>
           </div>
           <div class="pp at" style="left: 16px; top: 12px; width: 220px" aria-label="Switch Scheme" role="menu">
             <div class="ph">

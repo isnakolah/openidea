@@ -477,6 +477,11 @@ body {
   line-height: 22px;
   color: var(--fg-editor);
 }
+.srf>.ed {
+  max-height: 100%;
+  overflow: hidden;
+  border-radius: 10px;
+}
 .el {
   display: flex;
   height: 22px;
@@ -570,10 +575,6 @@ body {
 .say {
   padding: 6px 14px;
   color: var(--fg-secondary);
-}
-.srf .ed {
-  overflow: hidden;
-  border-radius: 10px;
 }
 .ide {
   --syn-type: #bcbec4;

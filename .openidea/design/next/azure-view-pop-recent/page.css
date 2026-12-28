@@ -457,6 +457,11 @@ body {
   line-height: 22px;
   color: var(--fg-editor);
 }
+.srf>.ed {
+  max-height: 100%;
+  overflow: hidden;
+  border-radius: 10px;
+}
 .el {
   display: flex;
   height: 22px;
@@ -564,10 +569,6 @@ body {
   min-width: 0;
   display: flex;
   flex-direction: column;
-}
-.srf .ed {
-  overflow: hidden;
-  border-radius: 10px;
 }
 .loc {
   display: block;

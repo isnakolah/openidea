@@ -17,9 +17,9 @@
       "width": 1440,
       "height": 2001,
       "states": [
-        { "id": "usual", "title": "Usual", "height": 2141 },
-        { "id": "masks", "title": "Masks", "height": 2141 },
-        { "id": "context", "title": "Context", "height": 2141 }
+        { "id": "usual", "title": "Usual", "height": 2041 },
+        { "id": "masks", "title": "Masks", "height": 2041 },
+        { "id": "context", "title": "Context", "height": 2041 }
       ]
     }
   ]
