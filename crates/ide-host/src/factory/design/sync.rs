@@ -779,17 +779,51 @@ pub async fn foundations(
     if let Some(factory) = factory {
         look_now(factory, paths, &mut memory).await?;
     }
-    let (root, cancel) = (paths.root.clone(), cancel.clone());
-    let filled = blocking(move || {
+    fill_from_code(factory, paths, &mut memory, cancel).await
+}
+
+/// The reading itself, for files and a record that agree.
+pub(super) async fn fill_from_code(
+    factory: Option<&Factory>,
+    paths: &FactoryPaths,
+    memory: &mut Memory,
+    cancel: &CancellationToken,
+) -> IdeResult<DesignFoundations> {
+    let (root, data, cancel) = (paths.root.clone(), paths.data.clone(), cancel.clone());
+    let (filled, own) = blocking(move || {
         if is_busy(&root) {
             return Err(IdeError::unavailable(GIT_IS_BUSY));
         }
-        ide_design::foundations::fill(&root, &root, &cancel)
+        let was = digest_at(&root, super::BOOK)?;
+        let filled = ide_design::foundations::fill(&root, &root, &cancel)?;
+        let is_ours = was.is_some() && was.as_deref() == load(&data).disk(super::BOOK);
+        let book = if is_ours { ide_design::read(&root)?.map(|read| read.book) } else { None };
+        Ok((filled, book))
     })
     .await?;
-    if let Some(factory) = factory {
-        look(factory, paths, &mut memory, None).await?;
+    let Some(factory) = factory else { return Ok(filled) };
+    // The app wrote `book.json` itself. Taken for a change from outside, it would lead over what a person
+    // chose here meanwhile.
+    if let Some(book) = own {
+        factory
+            .record(|c| {
+                c.state.design.foundations_read = book.foundations_read;
+                c.state.design.foundations_left = book.foundations_left;
+                Ok(())
+            })
+            .await?;
+        let (root, data) = (paths.root.clone(), paths.data.clone());
+        blocking(move || {
+            let mut base = load(&data);
+            let disk = digest_at(&root, super::BOOK)?;
+            if let Some(same) = base.files.get_mut(super::BOOK) {
+                same.disk = disk;
+            }
+            save(&data, &base)
+        })
+        .await?;
     }
+    look(factory, paths, memory, None).await?;
     Ok(filled)
 }
 

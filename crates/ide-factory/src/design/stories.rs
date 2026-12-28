@@ -608,7 +608,7 @@ pub(crate) fn of_task(state: &State, task: u32) -> Option<TaskStory> {
         title: d.title.clone(),
         screens: d.screens,
         task: d.task,
-        check: Some(d.check.clone()).filter(|_| has(d)),
+        check: has(d).then(|| d.check.clone()),
         state: line_state(state, d),
         picture: picture(d),
         differences: compared(state, &d.page, d.task).unwrap_or(0),

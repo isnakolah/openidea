@@ -1,4 +1,4 @@
-use super::sync::{Looked, load, look, save, wait};
+use super::sync::{Looked, fill_from_code, load, look, save, wait};
 use super::*;
 use ide_core::CancellationToken;
 use ide_factory::{
@@ -1230,6 +1230,31 @@ async fn a_book_that_is_there_gets_its_foundations_when_somebody_asks() {
     let again = foundations(None, &shop.paths, &cancel).await.unwrap();
     assert_eq!((again.found, again.new, again.changed, again.gone), (3, 0, 0, 0));
     assert_eq!(shop.all(), there);
+}
+
+#[tokio::test]
+async fn what_a_person_chose_while_the_code_was_read_stays() {
+    let shop = Shop::with(&files()).await;
+    std::fs::create_dir_all(shop.paths.root.join("src")).unwrap();
+    std::fs::write(shop.paths.root.join("src/tokens.css"), ":root { --line: #333; --fs-ui: 13px; }\n").unwrap();
+    shop.start().await;
+    assert_ne!(shop.book().await.built_by, DesignBuiltBy::Pictures);
+    let desk = desk(&shop.paths);
+    let mut memory = desk.work.lock().await;
+    let choose = |c: &mut ide_factory::Change<'_>| {
+        c.state.design.built_by = DesignBuiltBy::Pictures;
+        c.state.design.built_said = true;
+        Ok(())
+    };
+    shop.factory.record(choose).await.unwrap();
+    let filled = fill_from_code(Some(&shop.factory), &shop.paths, &mut memory, &CancellationToken::new()).await;
+    assert_eq!(filled.unwrap().new, 2);
+    drop(memory);
+    let book = shop.book().await;
+    assert_eq!((book.built_by, book.foundations_read), (DesignBuiltBy::Pictures, true));
+    assert!(book.entries.iter().any(|e| e.id == "fs-ui"));
+    let text = shop.text("book.json").unwrap();
+    assert!(text.contains("\"built\": \"pictures\"") && text.contains("foundations"), "{text}");
 }
 
 #[tokio::test]
