@@ -281,6 +281,9 @@ body {
   fill-rule: evenodd;
   clip-rule: evenodd;
 }
+.gfA {
+  fill: color-mix(in srgb,var(--info) 22%,transparent);
+}
 .gfC {
   fill: currentColor;
   fill-opacity: .18;
@@ -300,11 +303,17 @@ body {
 .gfy {
   fill: var(--warning);
 }
+.gsa {
+  stroke: var(--info);
+}
 .gsc {
   stroke: currentColor;
 }
 .gsn {
   stroke: var(--success);
+}
+.gsy {
+  stroke: var(--warning);
 }
 .pl {
   flex: none;
@@ -523,6 +532,10 @@ body {
   text-align: right;
   font-style: normal;
   color: var(--fg-line-number);
+}
+.ec {
+  flex: none;
+  white-space: pre;
 }
 .sk {
   color: var(--syn-keyword);

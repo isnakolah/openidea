@@ -330,6 +330,10 @@ body {
   font-style: normal;
   color: var(--fg-line-number);
 }
+.ec {
+  flex: none;
+  white-space: pre;
+}
 .el.cur {
   background: var(--bg-current-line);
 }

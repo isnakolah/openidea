@@ -71,6 +71,7 @@ describe("sorted.json", () => {
         ...(entry.unsure ?? []).flatMap(({ boards }) => boards),
         ...Object.entries(entry.statesOf ?? {}).flat(),
         ...Object.keys(entry.becomes ?? {}),
+        ...Object.keys(entry.parts ?? {}),
         ...(entry.choices ?? []).flatMap(({ options }) => options.map(({ board }) => board)),
       ];
       expect(about.filter((board) => !entry.boards?.includes(board))).toEqual([]);

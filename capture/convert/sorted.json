@@ -264,6 +264,7 @@
     ],
     "samples": ["ORD"],
     "ideas": ["Explorations", "PopHoverIdea", "PopDebugIdea"],
+    "parts": { "PopProject": [{ "from": "mod", "title": "Project: a module, a solution, Select In" }] },
     "unsure": [
       {
         "boards": [

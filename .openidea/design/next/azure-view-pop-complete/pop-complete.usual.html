@@ -10,12 +10,12 @@
       </div>
       <div class="srf" style="height: 352px">
         <div class="ed" aria-label="Editor">
-          <div class="el" data-keep=""><i data-keep="">10</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">sealed</span> <span class="sk" data-keep="">class</span> <span class="sf" data-keep="">ExpiryReport</span>(<span class="sy" data-keep="">Mapper</span> map)</div>
+          <div class="el" data-keep=""><i data-keep="">10</i><span class="ec" data-keep=""><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">sealed</span> <span class="sk" data-keep="">class</span> <span class="sf" data-keep="">ExpiryReport</span>(<span class="sy" data-keep="">Mapper</span> map)</span></div>
           <div class="el" data-keep=""><i data-keep="">11</i>{</div>
-          <div class="el" data-keep=""><i data-keep="">12</i>    <span class="sk" data-keep="">public</span> <span class="sy" data-keep="">Rows</span> <span class="sf" data-keep="">Build</span>(<span class="sy" data-keep="">Certificates</span> all)</div>
+          <div class="el" data-keep=""><i data-keep="">12</i><span class="ec" data-keep="">    <span class="sk" data-keep="">public</span> <span class="sy" data-keep="">Rows</span> <span class="sf" data-keep="">Build</span>(<span class="sy" data-keep="">Certificates</span> all)</span></div>
           <div class="el" data-keep=""><i data-keep="">13</i>    {</div>
-          <div class="el" data-keep=""><i data-keep="">14</i>        <span class="sk" data-keep="">return</span> all</div>
-          <div class="el cur" data-keep=""><i data-keep="">15</i>            .<span class="sf" data-keep="">Where</span>(c =&gt; c.<span class="sp" data-keep="">Days</span><span class="gh" data-keep="">Left(clock)</span>)</div>
+          <div class="el" data-keep=""><i data-keep="">14</i><span class="ec" data-keep="">        <span class="sk" data-keep="">return</span> all</span></div>
+          <div class="el cur" data-keep=""><i data-keep="">15</i><span class="ec" data-keep="">            .<span class="sf" data-keep="">Where</span>(c =&gt; c.<span class="sp" data-keep="">Days</span><span class="gh" data-keep="">Left(clock)</span>)</span></div>
           <div class="el" data-keep=""><i data-keep="">16</i>    }</div>
           <div class="el" data-keep=""><i data-keep="">17</i>}</div>
         </div>
@@ -79,8 +79,8 @@
       </div>
       <div class="srf" style="height: 352px">
         <div class="ed" aria-label="Editor">
-          <div class="el" data-keep=""><i data-keep="">16</i><span class="sk" data-keep="">var</span> row = <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(</div>
-          <div class="el" data-keep=""><i data-keep="">17</i>    certificate.<span class="sp" data-keep="">Name</span>,</div>
+          <div class="el" data-keep=""><i data-keep="">16</i><span class="ec" data-keep=""><span class="sk" data-keep="">var</span> row = <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(</span></div>
+          <div class="el" data-keep=""><i data-keep="">17</i><span class="ec" data-keep="">    certificate.<span class="sp" data-keep="">Name</span>,</span></div>
           <div class="el cur" data-keep=""><i data-keep="">18</i>    );</div>
         </div>
         <div class="pp at" style="left: 60px; top: 78px; width: 390px" aria-label="Parameters of ExpiryRow" role="dialog">
@@ -129,12 +129,12 @@
       </div>
       <div class="srf" style="height: 328px">
         <div class="ed" aria-label="Editor">
-          <div class="el" data-keep=""><i data-keep="">14</i><span class="sk" data-keep="">public</span> <span class="sy" data-keep="">ExpiryRow</span> <span class="sf" data-keep="">Map</span>(<span class="sy" data-keep="">Certificate</span> c)</div>
+          <div class="el" data-keep=""><i data-keep="">14</i><span class="ec" data-keep=""><span class="sk" data-keep="">public</span> <span class="sy" data-keep="">ExpiryRow</span> <span class="sf" data-keep="">Map</span>(<span class="sy" data-keep="">Certificate</span> c)</span></div>
           <div class="el" data-keep=""><i data-keep="">15</i>{</div>
-          <div class="el" data-keep=""><i data-keep="">16</i>    <span class="sk" data-keep="">var</span> daysLeft = <span class="sf" data-keep="">DaysLeft</span>(c.<span class="sp" data-keep="">NotAfter</span>);</div>
-          <div class="el" data-keep=""><i data-keep="">17</i>    <span class="sk" data-keep="">if</span> (daysLeft &lt; <span class="sn" data-keep="">0</span>) <span class="sk" data-keep="">return</span> <span class="sf" data-keep="">Expired</span>(c);</div>
+          <div class="el" data-keep=""><i data-keep="">16</i><span class="ec" data-keep="">    <span class="sk" data-keep="">var</span> daysLeft = <span class="sf" data-keep="">DaysLeft</span>(c.<span class="sp" data-keep="">NotAfter</span>);</span></div>
+          <div class="el" data-keep=""><i data-keep="">17</i><span class="ec" data-keep="">    <span class="sk" data-keep="">if</span> (daysLeft &lt; <span class="sn" data-keep="">0</span>) <span class="sk" data-keep="">return</span> <span class="sf" data-keep="">Expired</span>(c);</span></div>
           <div class="el" data-keep=""><i data-keep="">18</i></div>
-          <div class="el cur" data-keep=""><i data-keep="">19</i>    <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(c.<span class="sp" data-keep="">Name</span>, da);</div>
+          <div class="el cur" data-keep=""><i data-keep="">19</i><span class="ec" data-keep="">    <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(c.<span class="sp" data-keep="">Name</span>, da);</span></div>
           <div class="el" data-keep=""><i data-keep="">20</i>}</div>
         </div>
         <div class="pp at" style="left: 146px; top: 52px; width: 390px" aria-label="Parameters of ExpiryRow" role="dialog">
@@ -178,11 +178,11 @@
       </div>
       <div class="srf" style="height: 328px">
         <div class="ed" aria-label="Editor">
-          <div class="el" data-keep=""><i data-keep="">14</i><span class="sk" data-keep="">public</span> <span class="sy" data-keep="">ExpiryRow</span> <span class="sf" data-keep="">Map</span>(<span class="sy" data-keep="">Certificate</span> certificate)</div>
+          <div class="el" data-keep=""><i data-keep="">14</i><span class="ec" data-keep=""><span class="sk" data-keep="">public</span> <span class="sy" data-keep="">ExpiryRow</span> <span class="sf" data-keep="">Map</span>(<span class="sy" data-keep="">Certificate</span> certificate)</span></div>
           <div class="el" data-keep=""><i data-keep="">15</i>{</div>
-          <div class="el cur" data-keep=""><i data-keep="">16</i>    <span class="sk" data-keep="">var</span> <span class="box" data-keep="">remaining</span> = <span class="sf" data-keep="">DaysLeft</span>(certificate.<span class="sp" data-keep="">NotAfter</span>);</div>
-          <div class="el" data-keep=""><i data-keep="">17</i>    <span class="sk" data-keep="">if</span> (<span class="wd" data-keep="">remaining</span> &lt; <span class="sn" data-keep="">0</span>) <span class="sk" data-keep="">return</span> <span class="sf" data-keep="">Expired</span>(certificate);</div>
-          <div class="el" data-keep=""><i data-keep="">18</i>    <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(certificate.<span class="sp" data-keep="">Name</span>, <span class="wd" data-keep="">remaining</span>);</div>
+          <div class="el cur" data-keep=""><i data-keep="">16</i><span class="ec" data-keep="">    <span class="sk" data-keep="">var</span> <span class="box" data-keep="">remaining</span> = <span class="sf" data-keep="">DaysLeft</span>(certificate.<span class="sp" data-keep="">NotAfter</span>);</span></div>
+          <div class="el" data-keep=""><i data-keep="">17</i><span class="ec" data-keep="">    <span class="sk" data-keep="">if</span> (<span class="wd" data-keep="">remaining</span> &lt; <span class="sn" data-keep="">0</span>) <span class="sk" data-keep="">return</span> <span class="sf" data-keep="">Expired</span>(certificate);</span></div>
+          <div class="el" data-keep=""><i data-keep="">18</i><span class="ec" data-keep="">    <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(certificate.<span class="sp" data-keep="">Name</span>, <span class="wd" data-keep="">remaining</span>);</span></div>
           <div class="el" data-keep=""><i data-keep="">19</i>}</div>
         </div>
         <div class="pp at" style="left: 67px; top: 78px; width: 360px" aria-label="Names for the variable" role="dialog">
@@ -229,8 +229,8 @@
       </div>
       <div class="srf" style="height: 216px">
         <div class="ed" aria-label="Editor">
-          <div class="el" data-keep=""><i data-keep="">15</i><span class="sk" data-keep="">var</span> soon = all</div>
-          <div class="el cur" data-keep=""><i data-keep="">16</i>    .<span class="sf" data-keep="">Where</span>(c =&gt; c.<span class="sp" data-keep="">Is</span>)</div>
+          <div class="el" data-keep=""><i data-keep="">15</i><span class="ec" data-keep=""><span class="sk" data-keep="">var</span> soon = all</span></div>
+          <div class="el cur" data-keep=""><i data-keep="">16</i><span class="ec" data-keep="">    .<span class="sf" data-keep="">Where</span>(c =&gt; c.<span class="sp" data-keep="">Is</span>)</span></div>
         </div>
         <div class="pp at" style="left: 114px; top: 56px; width: 334px" aria-label="Completions, loading" role="dialog">
           <div class="pb" aria-label="Completions" role="listbox">
@@ -262,8 +262,8 @@
       </div>
       <div class="srf" style="height: 216px">
         <div class="ed" aria-label="Editor">
-          <div class="el" data-keep=""><i data-keep="">15</i><span class="sk" data-keep="">var</span> soon = all</div>
-          <div class="el cur" data-keep=""><i data-keep="">16</i>    .<span class="sf" data-keep="">Where</span>(c =&gt; c.<span class="sp" data-keep="">Expred</span>)</div>
+          <div class="el" data-keep=""><i data-keep="">15</i><span class="ec" data-keep=""><span class="sk" data-keep="">var</span> soon = all</span></div>
+          <div class="el cur" data-keep=""><i data-keep="">16</i><span class="ec" data-keep="">    .<span class="sf" data-keep="">Where</span>(c =&gt; c.<span class="sp" data-keep="">Expred</span>)</span></div>
         </div>
         <div class="pp at" style="left: 114px; top: 56px; width: 334px" aria-label="No completions" role="dialog">
           <div class="cs" style="padding-top: 10px; color: var(--fg-secondary)">No name like ‘Expred’ in Certificate</div>
@@ -299,9 +299,9 @@
       </div>
       <div class="srf" style="height: 216px">
         <div class="ed" aria-label="Editor">
-          <div class="el" data-keep=""><i data-keep="">4</i><span class="sp" data-keep="">"schemas"</span>: {</div>
-          <div class="el" data-keep=""><i data-keep="">5</i>    <span class="sp" data-keep="">"orders"</span>: <span class="ss" data-keep="">"write"</span>,</div>
-          <div class="el cur" data-keep=""><i data-keep="">6</i>    <span class="ss" data-keep="">"aud"</span></div>
+          <div class="el" data-keep=""><i data-keep="">4</i><span class="ec" data-keep=""><span class="sp" data-keep="">"schemas"</span>: {</span></div>
+          <div class="el" data-keep=""><i data-keep="">5</i><span class="ec" data-keep="">    <span class="sp" data-keep="">"orders"</span>: <span class="ss" data-keep="">"write"</span>,</span></div>
+          <div class="el cur" data-keep=""><i data-keep="">6</i><span class="ec" data-keep="">    <span class="ss" data-keep="">"aud"</span></span></div>
         </div>
         <div class="pp at" style="left: 6px; top: 78px; width: 400px" aria-label="Keys and values" role="dialog">
           <div class="pb" aria-label="Keys and values" role="listbox">
@@ -349,8 +349,8 @@
       </div>
       <div class="srf" style="height: 258px">
         <div class="ed" aria-label="Editor">
-          <div class="el" data-keep=""><i data-keep="">17</i><span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(</div>
-          <div class="el cur" data-keep=""><i data-keep="">18</i>    c.<span class="sp" data-keep="">Name</span>, <span class="se" data-keep=""><span class="sf" data-keep="">DaysLeft</span>(c.<span class="sp" data-keep="">NotAfter</span>)</span>);</div>
+          <div class="el" data-keep=""><i data-keep="">17</i><span class="ec" data-keep=""><span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(</span></div>
+          <div class="el cur" data-keep=""><i data-keep="">18</i><span class="ec" data-keep="">    c.<span class="sp" data-keep="">Name</span>, <span class="se" data-keep=""><span class="sf" data-keep="">DaysLeft</span>(c.<span class="sp" data-keep="">NotAfter</span>)</span>);</span></div>
         </div>
         <div class="pp at" style="left: 123px; top: 56px; width: 320px" aria-label="Extract Variable" role="dialog">
           <div class="ph">
@@ -395,9 +395,9 @@
       </div>
       <div class="srf" style="height: 258px">
         <div class="ed" aria-label="Editor">
-          <div class="el cur" data-keep=""><i data-keep="">1</i><span class="sk" data-keep="">package</span> com.example.<span class="wd" data-keep="">orders</span>;</div>
+          <div class="el cur" data-keep=""><i data-keep="">1</i><span class="ec" data-keep=""><span class="sk" data-keep="">package</span> com.example.<span class="wd" data-keep="">orders</span>;</span></div>
           <div class="el" data-keep=""><i data-keep="">2</i></div>
-          <div class="el" data-keep=""><i data-keep="">3</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">record</span> <span class="sf" data-keep="">ExpiryRow</span>(<span class="sy" data-keep="">String</span> name) {}</div>
+          <div class="el" data-keep=""><i data-keep="">3</i><span class="ec" data-keep=""><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">record</span> <span class="sf" data-keep="">ExpiryRow</span>(<span class="sy" data-keep="">String</span> name) {}</span></div>
         </div>
         <div class="pp at" style="left: 46px; top: 34px; width: 400px" aria-label="Move ExpiryRow to Package" role="dialog">
           <div class="ph">
@@ -440,8 +440,8 @@
       </div>
       <div class="srf" style="height: 258px">
         <div class="ed" aria-label="Editor">
-          <div class="el" data-keep=""><i data-keep="">21</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">record</span> <span class="sf" data-keep="">ExpiryRow</span>(<span class="sk" data-keep="">string</span> <span class="sy" data-keep="">Name</span>);</div>
-          <div class="el cur" data-keep=""><i data-keep="">22</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">enum</span> <span class="wd" data-keep=""><span class="sy" data-keep="">Level</span></span> { <span class="sy" data-keep="">Fine</span>, <span class="sy" data-keep="">Soon</span>, <span class="sy" data-keep="">Late</span> }</div>
+          <div class="el" data-keep=""><i data-keep="">21</i><span class="ec" data-keep=""><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">record</span> <span class="sf" data-keep="">ExpiryRow</span>(<span class="sk" data-keep="">string</span> <span class="sy" data-keep="">Name</span>);</span></div>
+          <div class="el cur" data-keep=""><i data-keep="">22</i><span class="ec" data-keep=""><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">enum</span> <span class="wd" data-keep=""><span class="sy" data-keep="">Level</span></span> { <span class="sy" data-keep="">Fine</span>, <span class="sy" data-keep="">Soon</span>, <span class="sy" data-keep="">Late</span> }</span></div>
         </div>
         <div class="pp at" style="left: 123px; top: 56px; width: 320px" aria-label="Move Level to a new file" role="dialog">
           <div class="ph">

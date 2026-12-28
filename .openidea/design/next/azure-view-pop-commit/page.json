@@ -28,7 +28,14 @@
         { "id": "git-stg", "title": "Git (stg)", "height": 1469 },
         { "id": "open-in-unv", "title": "Open In (unv)", "height": 1469 },
         { "id": "ignore-in", "title": "Ignore In", "height": 1469 },
-        { "id": "local-history-unv", "title": "Local History (unv)", "height": 1469 }
+        { "id": "local-history-unv", "title": "Local History (unv)", "height": 1469 },
+        { "id": "open-in-cnf", "title": "Open In (cnf)", "height": 1469 },
+        { "id": "compare-with-cnf", "title": "Compare With (cnf)", "height": 1469 },
+        { "id": "local-history-cnf", "title": "Local History (cnf)", "height": 1469 },
+        { "id": "git-cnf", "title": "Git (cnf)", "height": 1469 },
+        { "id": "git-mul", "title": "Git (mul)", "height": 1469 },
+        { "id": "git-cl", "title": "Git (cl)", "height": 1469 },
+        { "id": "open-in-ign", "title": "Open In (ign)", "height": 1469 }
       ]
     }
   ]

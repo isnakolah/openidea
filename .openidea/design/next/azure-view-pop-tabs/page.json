@@ -28,7 +28,8 @@
         { "id": "open-in-cf", "title": "Open In (cf)", "height": 1864 },
         { "id": "refactor", "title": "Refactor", "height": 1864 },
         { "id": "local-history-cf", "title": "Local History (cf)", "height": 1864 },
-        { "id": "git-cf", "title": "Git (cf)", "height": 1864 }
+        { "id": "git-cf", "title": "Git (cf)", "height": 1864 },
+        { "id": "mark-directory-as", "title": "Mark Directory as", "height": 1864 }
       ]
     }
   ]

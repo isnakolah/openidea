@@ -406,27 +406,27 @@
         </div>
         <div class="srf" style="height: 357px">
           <div class="ed" aria-label="Editor">
-            <div class="el" data-keep=""><i data-keep="">12</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">sealed</span> <span class="sk" data-keep="">class</span> <span class="sf" data-keep="">CertificateExpiryMapper</span>(<span class="sy" data-keep="">IClock</span> clock)</div>
+            <div class="el" data-keep=""><i data-keep="">12</i><span class="ec" data-keep=""><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">sealed</span> <span class="sk" data-keep="">class</span> <span class="sf" data-keep="">CertificateExpiryMapper</span>(<span class="sy" data-keep="">IClock</span> clock)</span></div>
             <div class="el" data-keep=""><i data-keep="">13</i>{</div>
-            <div class="el" data-keep=""><i data-keep="">14</i>    <span class="sk" data-keep="">public</span> <span class="sy" data-keep="">ExpiryRow</span> <span class="sf" data-keep="">Map</span>(<span class="sy" data-keep="">Certificate</span> certificate)</div>
+            <div class="el" data-keep=""><i data-keep="">14</i><span class="ec" data-keep="">    <span class="sk" data-keep="">public</span> <span class="sy" data-keep="">ExpiryRow</span> <span class="sf" data-keep="">Map</span>(<span class="sy" data-keep="">Certificate</span> certificate)</span></div>
             <div class="el" data-keep=""><i data-keep="">15</i>    {</div>
-            <div class="el cur" data-keep=""><i data-keep="">16</i>        <span class="sk" data-keep="">var</span> days = <span class="sf" data-keep="">DaysLeft</span>(certificate.<span class="sp" data-keep="">NotAfter</span>);</div>
-            <div class="el" data-keep=""><i data-keep="">17</i>        <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(certificate.<span class="sp" data-keep="">Name</span>, days);</div>
+            <div class="el cur" data-keep=""><i data-keep="">16</i><span class="ec" data-keep="">        <span class="sk" data-keep="">var</span> days = <span class="sf" data-keep="">DaysLeft</span>(certificate.<span class="sp" data-keep="">NotAfter</span>);</span></div>
+            <div class="el" data-keep=""><i data-keep="">17</i><span class="ec" data-keep="">        <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(certificate.<span class="sp" data-keep="">Name</span>, days);</span></div>
             <div class="el" data-keep=""><i data-keep="">18</i>    }</div>
             <div class="el" data-keep=""><i data-keep="">19</i></div>
-            <div class="el" data-keep=""><i data-keep="">20</i>    <span class="sk" data-keep="">private</span> <span class="sk" data-keep="">int</span> <span class="sf" data-keep="">DaysLeft</span>(<span class="sy" data-keep="">DateTimeOffset</span> until)</div>
+            <div class="el" data-keep=""><i data-keep="">20</i><span class="ec" data-keep="">    <span class="sk" data-keep="">private</span> <span class="sk" data-keep="">int</span> <span class="sf" data-keep="">DaysLeft</span>(<span class="sy" data-keep="">DateTimeOffset</span> until)</span></div>
             <div class="el" data-keep=""><i data-keep="">21</i>    {</div>
-            <div class="el" data-keep=""><i data-keep="">22</i>        <span class="sc" data-keep="">// Whole days, never below zero.</span></div>
-            <div class="el" data-keep=""><i data-keep="">23</i>        <span class="sk" data-keep="">var</span> left = until - clock.<span class="sp" data-keep="">Now</span>;</div>
-            <div class="el" data-keep=""><i data-keep="">24</i>        <span class="sk" data-keep="">return</span> <span class="sy" data-keep="">Math</span>.<span class="sf" data-keep="">Max</span>(<span class="sn" data-keep="">0</span>, (<span class="sk" data-keep="">int</span>)left.<span class="sp" data-keep="">TotalDays</span>);</div>
+            <div class="el" data-keep=""><i data-keep="">22</i><span class="ec" data-keep="">        <span class="sc" data-keep="">// Whole days, never below zero.</span></span></div>
+            <div class="el" data-keep=""><i data-keep="">23</i><span class="ec" data-keep="">        <span class="sk" data-keep="">var</span> left = until - clock.<span class="sp" data-keep="">Now</span>;</span></div>
+            <div class="el" data-keep=""><i data-keep="">24</i><span class="ec" data-keep="">        <span class="sk" data-keep="">return</span> <span class="sy" data-keep="">Math</span>.<span class="sf" data-keep="">Max</span>(<span class="sn" data-keep="">0</span>, (<span class="sk" data-keep="">int</span>)left.<span class="sp" data-keep="">TotalDays</span>);</span></div>
             <div class="el" data-keep=""><i data-keep="">25</i>    }</div>
             <div class="el" data-keep=""><i data-keep="">26</i>}</div>
             <div class="el" data-keep=""><i data-keep="">27</i></div>
-            <div class="el" data-keep=""><i data-keep="">28</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">record</span> <span class="sf" data-keep="">ExpiryRow</span>(<span class="sk" data-keep="">string</span> <span class="sy" data-keep="">Name</span>, <span class="sk" data-keep="">int</span> <span class="sy" data-keep="">Days</span>);</div>
+            <div class="el" data-keep=""><i data-keep="">28</i><span class="ec" data-keep=""><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">record</span> <span class="sf" data-keep="">ExpiryRow</span>(<span class="sk" data-keep="">string</span> <span class="sy" data-keep="">Name</span>, <span class="sk" data-keep="">int</span> <span class="sy" data-keep="">Days</span>);</span></div>
             <div class="el" data-keep=""><i data-keep="">29</i></div>
-            <div class="el" data-keep=""><i data-keep="">30</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">interface</span> <span class="sy" data-keep="">IClock</span></div>
+            <div class="el" data-keep=""><i data-keep="">30</i><span class="ec" data-keep=""><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">interface</span> <span class="sy" data-keep="">IClock</span></span></div>
             <div class="el" data-keep=""><i data-keep="">31</i>{</div>
-            <div class="el" data-keep=""><i data-keep="">32</i>    <span class="sy" data-keep="">DateTimeOffset</span> <span class="sy" data-keep="">Now</span> { <span class="sk" data-keep="">get</span>; }</div>
+            <div class="el" data-keep=""><i data-keep="">32</i><span class="ec" data-keep="">    <span class="sy" data-keep="">DateTimeOffset</span> <span class="sy" data-keep="">Now</span> { <span class="sk" data-keep="">get</span>; }</span></div>
             <div class="el" data-keep=""><i data-keep="">33</i>}</div>
           </div>
           <div class="pp at" style="left: 16px; top: 12px; width: 480px" aria-label="Compare with Revision" role="dialog">
@@ -524,27 +524,27 @@
         </div>
         <div class="srf" style="height: 283px">
           <div class="ed" aria-label="Editor">
-            <div class="el" data-keep=""><i data-keep="">12</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">sealed</span> <span class="sk" data-keep="">class</span> <span class="sf" data-keep="">CertificateExpiryMapper</span>(<span class="sy" data-keep="">IClock</span> clock)</div>
+            <div class="el" data-keep=""><i data-keep="">12</i><span class="ec" data-keep=""><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">sealed</span> <span class="sk" data-keep="">class</span> <span class="sf" data-keep="">CertificateExpiryMapper</span>(<span class="sy" data-keep="">IClock</span> clock)</span></div>
             <div class="el" data-keep=""><i data-keep="">13</i>{</div>
-            <div class="el" data-keep=""><i data-keep="">14</i>    <span class="sk" data-keep="">public</span> <span class="sy" data-keep="">ExpiryRow</span> <span class="sf" data-keep="">Map</span>(<span class="sy" data-keep="">Certificate</span> certificate)</div>
+            <div class="el" data-keep=""><i data-keep="">14</i><span class="ec" data-keep="">    <span class="sk" data-keep="">public</span> <span class="sy" data-keep="">ExpiryRow</span> <span class="sf" data-keep="">Map</span>(<span class="sy" data-keep="">Certificate</span> certificate)</span></div>
             <div class="el" data-keep=""><i data-keep="">15</i>    {</div>
-            <div class="el cur" data-keep=""><i data-keep="">16</i>        <span class="sk" data-keep="">var</span> days = <span class="sf" data-keep="">DaysLeft</span>(certificate.<span class="sp" data-keep="">NotAfter</span>);</div>
-            <div class="el" data-keep=""><i data-keep="">17</i>        <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(certificate.<span class="sp" data-keep="">Name</span>, days);</div>
+            <div class="el cur" data-keep=""><i data-keep="">16</i><span class="ec" data-keep="">        <span class="sk" data-keep="">var</span> days = <span class="sf" data-keep="">DaysLeft</span>(certificate.<span class="sp" data-keep="">NotAfter</span>);</span></div>
+            <div class="el" data-keep=""><i data-keep="">17</i><span class="ec" data-keep="">        <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(certificate.<span class="sp" data-keep="">Name</span>, days);</span></div>
             <div class="el" data-keep=""><i data-keep="">18</i>    }</div>
             <div class="el" data-keep=""><i data-keep="">19</i></div>
-            <div class="el" data-keep=""><i data-keep="">20</i>    <span class="sk" data-keep="">private</span> <span class="sk" data-keep="">int</span> <span class="sf" data-keep="">DaysLeft</span>(<span class="sy" data-keep="">DateTimeOffset</span> until)</div>
+            <div class="el" data-keep=""><i data-keep="">20</i><span class="ec" data-keep="">    <span class="sk" data-keep="">private</span> <span class="sk" data-keep="">int</span> <span class="sf" data-keep="">DaysLeft</span>(<span class="sy" data-keep="">DateTimeOffset</span> until)</span></div>
             <div class="el" data-keep=""><i data-keep="">21</i>    {</div>
-            <div class="el" data-keep=""><i data-keep="">22</i>        <span class="sc" data-keep="">// Whole days, never below zero.</span></div>
-            <div class="el" data-keep=""><i data-keep="">23</i>        <span class="sk" data-keep="">var</span> left = until - clock.<span class="sp" data-keep="">Now</span>;</div>
-            <div class="el" data-keep=""><i data-keep="">24</i>        <span class="sk" data-keep="">return</span> <span class="sy" data-keep="">Math</span>.<span class="sf" data-keep="">Max</span>(<span class="sn" data-keep="">0</span>, (<span class="sk" data-keep="">int</span>)left.<span class="sp" data-keep="">TotalDays</span>);</div>
+            <div class="el" data-keep=""><i data-keep="">22</i><span class="ec" data-keep="">        <span class="sc" data-keep="">// Whole days, never below zero.</span></span></div>
+            <div class="el" data-keep=""><i data-keep="">23</i><span class="ec" data-keep="">        <span class="sk" data-keep="">var</span> left = until - clock.<span class="sp" data-keep="">Now</span>;</span></div>
+            <div class="el" data-keep=""><i data-keep="">24</i><span class="ec" data-keep="">        <span class="sk" data-keep="">return</span> <span class="sy" data-keep="">Math</span>.<span class="sf" data-keep="">Max</span>(<span class="sn" data-keep="">0</span>, (<span class="sk" data-keep="">int</span>)left.<span class="sp" data-keep="">TotalDays</span>);</span></div>
             <div class="el" data-keep=""><i data-keep="">25</i>    }</div>
             <div class="el" data-keep=""><i data-keep="">26</i>}</div>
             <div class="el" data-keep=""><i data-keep="">27</i></div>
-            <div class="el" data-keep=""><i data-keep="">28</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">record</span> <span class="sf" data-keep="">ExpiryRow</span>(<span class="sk" data-keep="">string</span> <span class="sy" data-keep="">Name</span>, <span class="sk" data-keep="">int</span> <span class="sy" data-keep="">Days</span>);</div>
+            <div class="el" data-keep=""><i data-keep="">28</i><span class="ec" data-keep=""><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">record</span> <span class="sf" data-keep="">ExpiryRow</span>(<span class="sk" data-keep="">string</span> <span class="sy" data-keep="">Name</span>, <span class="sk" data-keep="">int</span> <span class="sy" data-keep="">Days</span>);</span></div>
             <div class="el" data-keep=""><i data-keep="">29</i></div>
-            <div class="el" data-keep=""><i data-keep="">30</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">interface</span> <span class="sy" data-keep="">IClock</span></div>
+            <div class="el" data-keep=""><i data-keep="">30</i><span class="ec" data-keep=""><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">interface</span> <span class="sy" data-keep="">IClock</span></span></div>
             <div class="el" data-keep=""><i data-keep="">31</i>{</div>
-            <div class="el" data-keep=""><i data-keep="">32</i>    <span class="sy" data-keep="">DateTimeOffset</span> <span class="sy" data-keep="">Now</span> { <span class="sk" data-keep="">get</span>; }</div>
+            <div class="el" data-keep=""><i data-keep="">32</i><span class="ec" data-keep="">    <span class="sy" data-keep="">DateTimeOffset</span> <span class="sy" data-keep="">Now</span> { <span class="sk" data-keep="">get</span>; }</span></div>
             <div class="el" data-keep=""><i data-keep="">33</i>}</div>
           </div>
           <div class="pp at" style="left: 16px; top: 12px; width: 480px" aria-label="Copy Path/Reference" role="dialog">
@@ -612,27 +612,27 @@
         </div>
         <div class="srf" style="height: 285px">
           <div class="ed" aria-label="Editor">
-            <div class="el" data-keep=""><i data-keep="">12</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">sealed</span> <span class="sk" data-keep="">class</span> <span class="sf" data-keep="">CertificateExpiryMapper</span>(<span class="sy" data-keep="">IClock</span> clock)</div>
+            <div class="el" data-keep=""><i data-keep="">12</i><span class="ec" data-keep=""><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">sealed</span> <span class="sk" data-keep="">class</span> <span class="sf" data-keep="">CertificateExpiryMapper</span>(<span class="sy" data-keep="">IClock</span> clock)</span></div>
             <div class="el" data-keep=""><i data-keep="">13</i>{</div>
-            <div class="el" data-keep=""><i data-keep="">14</i>    <span class="sk" data-keep="">public</span> <span class="sy" data-keep="">ExpiryRow</span> <span class="sf" data-keep="">Map</span>(<span class="sy" data-keep="">Certificate</span> certificate)</div>
+            <div class="el" data-keep=""><i data-keep="">14</i><span class="ec" data-keep="">    <span class="sk" data-keep="">public</span> <span class="sy" data-keep="">ExpiryRow</span> <span class="sf" data-keep="">Map</span>(<span class="sy" data-keep="">Certificate</span> certificate)</span></div>
             <div class="el" data-keep=""><i data-keep="">15</i>    {</div>
-            <div class="el cur" data-keep=""><i data-keep="">16</i>        <span class="sk" data-keep="">var</span> days = <span class="sf" data-keep="">DaysLeft</span>(certificate.<span class="sp" data-keep="">NotAfter</span>);</div>
-            <div class="el" data-keep=""><i data-keep="">17</i>        <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(certificate.<span class="sp" data-keep="">Name</span>, days);</div>
+            <div class="el cur" data-keep=""><i data-keep="">16</i><span class="ec" data-keep="">        <span class="sk" data-keep="">var</span> days = <span class="sf" data-keep="">DaysLeft</span>(certificate.<span class="sp" data-keep="">NotAfter</span>);</span></div>
+            <div class="el" data-keep=""><i data-keep="">17</i><span class="ec" data-keep="">        <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(certificate.<span class="sp" data-keep="">Name</span>, days);</span></div>
             <div class="el" data-keep=""><i data-keep="">18</i>    }</div>
             <div class="el" data-keep=""><i data-keep="">19</i></div>
-            <div class="el" data-keep=""><i data-keep="">20</i>    <span class="sk" data-keep="">private</span> <span class="sk" data-keep="">int</span> <span class="sf" data-keep="">DaysLeft</span>(<span class="sy" data-keep="">DateTimeOffset</span> until)</div>
+            <div class="el" data-keep=""><i data-keep="">20</i><span class="ec" data-keep="">    <span class="sk" data-keep="">private</span> <span class="sk" data-keep="">int</span> <span class="sf" data-keep="">DaysLeft</span>(<span class="sy" data-keep="">DateTimeOffset</span> until)</span></div>
             <div class="el" data-keep=""><i data-keep="">21</i>    {</div>
-            <div class="el" data-keep=""><i data-keep="">22</i>        <span class="sc" data-keep="">// Whole days, never below zero.</span></div>
-            <div class="el" data-keep=""><i data-keep="">23</i>        <span class="sk" data-keep="">var</span> left = until - clock.<span class="sp" data-keep="">Now</span>;</div>
-            <div class="el" data-keep=""><i data-keep="">24</i>        <span class="sk" data-keep="">return</span> <span class="sy" data-keep="">Math</span>.<span class="sf" data-keep="">Max</span>(<span class="sn" data-keep="">0</span>, (<span class="sk" data-keep="">int</span>)left.<span class="sp" data-keep="">TotalDays</span>);</div>
+            <div class="el" data-keep=""><i data-keep="">22</i><span class="ec" data-keep="">        <span class="sc" data-keep="">// Whole days, never below zero.</span></span></div>
+            <div class="el" data-keep=""><i data-keep="">23</i><span class="ec" data-keep="">        <span class="sk" data-keep="">var</span> left = until - clock.<span class="sp" data-keep="">Now</span>;</span></div>
+            <div class="el" data-keep=""><i data-keep="">24</i><span class="ec" data-keep="">        <span class="sk" data-keep="">return</span> <span class="sy" data-keep="">Math</span>.<span class="sf" data-keep="">Max</span>(<span class="sn" data-keep="">0</span>, (<span class="sk" data-keep="">int</span>)left.<span class="sp" data-keep="">TotalDays</span>);</span></div>
             <div class="el" data-keep=""><i data-keep="">25</i>    }</div>
             <div class="el" data-keep=""><i data-keep="">26</i>}</div>
             <div class="el" data-keep=""><i data-keep="">27</i></div>
-            <div class="el" data-keep=""><i data-keep="">28</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">record</span> <span class="sf" data-keep="">ExpiryRow</span>(<span class="sk" data-keep="">string</span> <span class="sy" data-keep="">Name</span>, <span class="sk" data-keep="">int</span> <span class="sy" data-keep="">Days</span>);</div>
+            <div class="el" data-keep=""><i data-keep="">28</i><span class="ec" data-keep=""><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">record</span> <span class="sf" data-keep="">ExpiryRow</span>(<span class="sk" data-keep="">string</span> <span class="sy" data-keep="">Name</span>, <span class="sk" data-keep="">int</span> <span class="sy" data-keep="">Days</span>);</span></div>
             <div class="el" data-keep=""><i data-keep="">29</i></div>
-            <div class="el" data-keep=""><i data-keep="">30</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">interface</span> <span class="sy" data-keep="">IClock</span></div>
+            <div class="el" data-keep=""><i data-keep="">30</i><span class="ec" data-keep=""><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">interface</span> <span class="sy" data-keep="">IClock</span></span></div>
             <div class="el" data-keep=""><i data-keep="">31</i>{</div>
-            <div class="el" data-keep=""><i data-keep="">32</i>    <span class="sy" data-keep="">DateTimeOffset</span> <span class="sy" data-keep="">Now</span> { <span class="sk" data-keep="">get</span>; }</div>
+            <div class="el" data-keep=""><i data-keep="">32</i><span class="ec" data-keep="">    <span class="sy" data-keep="">DateTimeOffset</span> <span class="sy" data-keep="">Now</span> { <span class="sk" data-keep="">get</span>; }</span></div>
             <div class="el" data-keep=""><i data-keep="">33</i>}</div>
           </div>
           <div class="pp at" style="left: 16px; top: 12px; width: 480px" aria-label="Unload Projects" role="dialog">
@@ -717,27 +717,27 @@
         </div>
         <div class="srf" style="height: 298px">
           <div class="ed" aria-label="Editor">
-            <div class="el" data-keep=""><i data-keep="">12</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">sealed</span> <span class="sk" data-keep="">class</span> <span class="sf" data-keep="">CertificateExpiryMapper</span>(<span class="sy" data-keep="">IClock</span> clock)</div>
+            <div class="el" data-keep=""><i data-keep="">12</i><span class="ec" data-keep=""><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">sealed</span> <span class="sk" data-keep="">class</span> <span class="sf" data-keep="">CertificateExpiryMapper</span>(<span class="sy" data-keep="">IClock</span> clock)</span></div>
             <div class="el" data-keep=""><i data-keep="">13</i>{</div>
-            <div class="el" data-keep=""><i data-keep="">14</i>    <span class="sk" data-keep="">public</span> <span class="sy" data-keep="">ExpiryRow</span> <span class="sf" data-keep="">Map</span>(<span class="sy" data-keep="">Certificate</span> certificate)</div>
+            <div class="el" data-keep=""><i data-keep="">14</i><span class="ec" data-keep="">    <span class="sk" data-keep="">public</span> <span class="sy" data-keep="">ExpiryRow</span> <span class="sf" data-keep="">Map</span>(<span class="sy" data-keep="">Certificate</span> certificate)</span></div>
             <div class="el" data-keep=""><i data-keep="">15</i>    {</div>
-            <div class="el cur" data-keep=""><i data-keep="">16</i>        <span class="sk" data-keep="">var</span> days = <span class="sf" data-keep="">DaysLeft</span>(certificate.<span class="sp" data-keep="">NotAfter</span>);</div>
-            <div class="el" data-keep=""><i data-keep="">17</i>        <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(certificate.<span class="sp" data-keep="">Name</span>, days);</div>
+            <div class="el cur" data-keep=""><i data-keep="">16</i><span class="ec" data-keep="">        <span class="sk" data-keep="">var</span> days = <span class="sf" data-keep="">DaysLeft</span>(certificate.<span class="sp" data-keep="">NotAfter</span>);</span></div>
+            <div class="el" data-keep=""><i data-keep="">17</i><span class="ec" data-keep="">        <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(certificate.<span class="sp" data-keep="">Name</span>, days);</span></div>
             <div class="el" data-keep=""><i data-keep="">18</i>    }</div>
             <div class="el" data-keep=""><i data-keep="">19</i></div>
-            <div class="el" data-keep=""><i data-keep="">20</i>    <span class="sk" data-keep="">private</span> <span class="sk" data-keep="">int</span> <span class="sf" data-keep="">DaysLeft</span>(<span class="sy" data-keep="">DateTimeOffset</span> until)</div>
+            <div class="el" data-keep=""><i data-keep="">20</i><span class="ec" data-keep="">    <span class="sk" data-keep="">private</span> <span class="sk" data-keep="">int</span> <span class="sf" data-keep="">DaysLeft</span>(<span class="sy" data-keep="">DateTimeOffset</span> until)</span></div>
             <div class="el" data-keep=""><i data-keep="">21</i>    {</div>
-            <div class="el" data-keep=""><i data-keep="">22</i>        <span class="sc" data-keep="">// Whole days, never below zero.</span></div>
-            <div class="el" data-keep=""><i data-keep="">23</i>        <span class="sk" data-keep="">var</span> left = until - clock.<span class="sp" data-keep="">Now</span>;</div>
-            <div class="el" data-keep=""><i data-keep="">24</i>        <span class="sk" data-keep="">return</span> <span class="sy" data-keep="">Math</span>.<span class="sf" data-keep="">Max</span>(<span class="sn" data-keep="">0</span>, (<span class="sk" data-keep="">int</span>)left.<span class="sp" data-keep="">TotalDays</span>);</div>
+            <div class="el" data-keep=""><i data-keep="">22</i><span class="ec" data-keep="">        <span class="sc" data-keep="">// Whole days, never below zero.</span></span></div>
+            <div class="el" data-keep=""><i data-keep="">23</i><span class="ec" data-keep="">        <span class="sk" data-keep="">var</span> left = until - clock.<span class="sp" data-keep="">Now</span>;</span></div>
+            <div class="el" data-keep=""><i data-keep="">24</i><span class="ec" data-keep="">        <span class="sk" data-keep="">return</span> <span class="sy" data-keep="">Math</span>.<span class="sf" data-keep="">Max</span>(<span class="sn" data-keep="">0</span>, (<span class="sk" data-keep="">int</span>)left.<span class="sp" data-keep="">TotalDays</span>);</span></div>
             <div class="el" data-keep=""><i data-keep="">25</i>    }</div>
             <div class="el" data-keep=""><i data-keep="">26</i>}</div>
             <div class="el" data-keep=""><i data-keep="">27</i></div>
-            <div class="el" data-keep=""><i data-keep="">28</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">record</span> <span class="sf" data-keep="">ExpiryRow</span>(<span class="sk" data-keep="">string</span> <span class="sy" data-keep="">Name</span>, <span class="sk" data-keep="">int</span> <span class="sy" data-keep="">Days</span>);</div>
+            <div class="el" data-keep=""><i data-keep="">28</i><span class="ec" data-keep=""><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">record</span> <span class="sf" data-keep="">ExpiryRow</span>(<span class="sk" data-keep="">string</span> <span class="sy" data-keep="">Name</span>, <span class="sk" data-keep="">int</span> <span class="sy" data-keep="">Days</span>);</span></div>
             <div class="el" data-keep=""><i data-keep="">29</i></div>
-            <div class="el" data-keep=""><i data-keep="">30</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">interface</span> <span class="sy" data-keep="">IClock</span></div>
+            <div class="el" data-keep=""><i data-keep="">30</i><span class="ec" data-keep=""><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">interface</span> <span class="sy" data-keep="">IClock</span></span></div>
             <div class="el" data-keep=""><i data-keep="">31</i>{</div>
-            <div class="el" data-keep=""><i data-keep="">32</i>    <span class="sy" data-keep="">DateTimeOffset</span> <span class="sy" data-keep="">Now</span> { <span class="sk" data-keep="">get</span>; }</div>
+            <div class="el" data-keep=""><i data-keep="">32</i><span class="ec" data-keep="">    <span class="sy" data-keep="">DateTimeOffset</span> <span class="sy" data-keep="">Now</span> { <span class="sk" data-keep="">get</span>; }</span></div>
             <div class="el" data-keep=""><i data-keep="">33</i>}</div>
           </div>
           <div class="pp at" style="left: 16px; top: 12px; width: 480px" aria-label="Debug" role="dialog">
@@ -838,27 +838,27 @@
         </div>
         <div class="srf" style="height: 202px">
           <div class="ed" aria-label="Editor">
-            <div class="el" data-keep=""><i data-keep="">12</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">sealed</span> <span class="sk" data-keep="">class</span> <span class="sf" data-keep="">CertificateExpiryMapper</span>(<span class="sy" data-keep="">IClock</span> clock)</div>
+            <div class="el" data-keep=""><i data-keep="">12</i><span class="ec" data-keep=""><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">sealed</span> <span class="sk" data-keep="">class</span> <span class="sf" data-keep="">CertificateExpiryMapper</span>(<span class="sy" data-keep="">IClock</span> clock)</span></div>
             <div class="el" data-keep=""><i data-keep="">13</i>{</div>
-            <div class="el" data-keep=""><i data-keep="">14</i>    <span class="sk" data-keep="">public</span> <span class="sy" data-keep="">ExpiryRow</span> <span class="sf" data-keep="">Map</span>(<span class="sy" data-keep="">Certificate</span> certificate)</div>
+            <div class="el" data-keep=""><i data-keep="">14</i><span class="ec" data-keep="">    <span class="sk" data-keep="">public</span> <span class="sy" data-keep="">ExpiryRow</span> <span class="sf" data-keep="">Map</span>(<span class="sy" data-keep="">Certificate</span> certificate)</span></div>
             <div class="el" data-keep=""><i data-keep="">15</i>    {</div>
-            <div class="el cur" data-keep=""><i data-keep="">16</i>        <span class="sk" data-keep="">var</span> days = <span class="sf" data-keep="">DaysLeft</span>(certificate.<span class="sp" data-keep="">NotAfter</span>);</div>
-            <div class="el" data-keep=""><i data-keep="">17</i>        <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(certificate.<span class="sp" data-keep="">Name</span>, days);</div>
+            <div class="el cur" data-keep=""><i data-keep="">16</i><span class="ec" data-keep="">        <span class="sk" data-keep="">var</span> days = <span class="sf" data-keep="">DaysLeft</span>(certificate.<span class="sp" data-keep="">NotAfter</span>);</span></div>
+            <div class="el" data-keep=""><i data-keep="">17</i><span class="ec" data-keep="">        <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(certificate.<span class="sp" data-keep="">Name</span>, days);</span></div>
             <div class="el" data-keep=""><i data-keep="">18</i>    }</div>
             <div class="el" data-keep=""><i data-keep="">19</i></div>
-            <div class="el" data-keep=""><i data-keep="">20</i>    <span class="sk" data-keep="">private</span> <span class="sk" data-keep="">int</span> <span class="sf" data-keep="">DaysLeft</span>(<span class="sy" data-keep="">DateTimeOffset</span> until)</div>
+            <div class="el" data-keep=""><i data-keep="">20</i><span class="ec" data-keep="">    <span class="sk" data-keep="">private</span> <span class="sk" data-keep="">int</span> <span class="sf" data-keep="">DaysLeft</span>(<span class="sy" data-keep="">DateTimeOffset</span> until)</span></div>
             <div class="el" data-keep=""><i data-keep="">21</i>    {</div>
-            <div class="el" data-keep=""><i data-keep="">22</i>        <span class="sc" data-keep="">// Whole days, never below zero.</span></div>
-            <div class="el" data-keep=""><i data-keep="">23</i>        <span class="sk" data-keep="">var</span> left = until - clock.<span class="sp" data-keep="">Now</span>;</div>
-            <div class="el" data-keep=""><i data-keep="">24</i>        <span class="sk" data-keep="">return</span> <span class="sy" data-keep="">Math</span>.<span class="sf" data-keep="">Max</span>(<span class="sn" data-keep="">0</span>, (<span class="sk" data-keep="">int</span>)left.<span class="sp" data-keep="">TotalDays</span>);</div>
+            <div class="el" data-keep=""><i data-keep="">22</i><span class="ec" data-keep="">        <span class="sc" data-keep="">// Whole days, never below zero.</span></span></div>
+            <div class="el" data-keep=""><i data-keep="">23</i><span class="ec" data-keep="">        <span class="sk" data-keep="">var</span> left = until - clock.<span class="sp" data-keep="">Now</span>;</span></div>
+            <div class="el" data-keep=""><i data-keep="">24</i><span class="ec" data-keep="">        <span class="sk" data-keep="">return</span> <span class="sy" data-keep="">Math</span>.<span class="sf" data-keep="">Max</span>(<span class="sn" data-keep="">0</span>, (<span class="sk" data-keep="">int</span>)left.<span class="sp" data-keep="">TotalDays</span>);</span></div>
             <div class="el" data-keep=""><i data-keep="">25</i>    }</div>
             <div class="el" data-keep=""><i data-keep="">26</i>}</div>
             <div class="el" data-keep=""><i data-keep="">27</i></div>
-            <div class="el" data-keep=""><i data-keep="">28</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">record</span> <span class="sf" data-keep="">ExpiryRow</span>(<span class="sk" data-keep="">string</span> <span class="sy" data-keep="">Name</span>, <span class="sk" data-keep="">int</span> <span class="sy" data-keep="">Days</span>);</div>
+            <div class="el" data-keep=""><i data-keep="">28</i><span class="ec" data-keep=""><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">record</span> <span class="sf" data-keep="">ExpiryRow</span>(<span class="sk" data-keep="">string</span> <span class="sy" data-keep="">Name</span>, <span class="sk" data-keep="">int</span> <span class="sy" data-keep="">Days</span>);</span></div>
             <div class="el" data-keep=""><i data-keep="">29</i></div>
-            <div class="el" data-keep=""><i data-keep="">30</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">interface</span> <span class="sy" data-keep="">IClock</span></div>
+            <div class="el" data-keep=""><i data-keep="">30</i><span class="ec" data-keep=""><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">interface</span> <span class="sy" data-keep="">IClock</span></span></div>
             <div class="el" data-keep=""><i data-keep="">31</i>{</div>
-            <div class="el" data-keep=""><i data-keep="">32</i>    <span class="sy" data-keep="">DateTimeOffset</span> <span class="sy" data-keep="">Now</span> { <span class="sk" data-keep="">get</span>; }</div>
+            <div class="el" data-keep=""><i data-keep="">32</i><span class="ec" data-keep="">    <span class="sy" data-keep="">DateTimeOffset</span> <span class="sy" data-keep="">Now</span> { <span class="sk" data-keep="">get</span>; }</span></div>
             <div class="el" data-keep=""><i data-keep="">33</i>}</div>
           </div>
           <div class="pp at" style="left: 16px; top: 12px; width: 480px" aria-label="Implementations of IClock" role="dialog">
@@ -919,10 +919,10 @@
         </div>
         <div class="srf" style="height: 266px">
           <div class="ed" aria-label="Editor">
-            <div class="el" data-keep=""><i data-keep="">31</i><span class="sy" data-keep="">List</span>&lt;<span class="sy" data-keep="">ExpiryRow</span>&gt; open = <span class="se" data-keep="">orders.<span class="sf" data-keep="">stream</span>()</span></div>
-            <div class="el cur" data-keep=""><i data-keep="">32</i><span class="se" data-keep="">    .<span class="sf" data-keep="">filter</span>(o -&gt; <span data-keep="">o.<span class="sf" data-keep="">lines</span>().<span class="sf" data-keep="">stream</span>().<span class="sf" data-keep="">mapToInt</span>(<span class="sy" data-keep="">Line</span>::count).<span class="sf" data-keep="">sum</span>()</span> &gt; <span class="sn" data-keep="">0</span>)</span></div>
-            <div class="el" data-keep=""><i data-keep="">33</i><span class="se" data-keep="">    .<span class="sf" data-keep="">map</span>(<span class="sy" data-keep="">ExpiryRow</span>::of)</span></div>
-            <div class="el" data-keep=""><i data-keep="">34</i><span class="se" data-keep="">    .<span class="sf" data-keep="">toList</span>()</span>;</div>
+            <div class="el" data-keep=""><i data-keep="">31</i><span class="ec" data-keep=""><span class="sy" data-keep="">List</span>&lt;<span class="sy" data-keep="">ExpiryRow</span>&gt; open = <span class="se" data-keep="">orders.<span class="sf" data-keep="">stream</span>()</span></span></div>
+            <div class="el cur" data-keep=""><i data-keep="">32</i><span class="ec" data-keep=""><span class="se" data-keep="">    .<span class="sf" data-keep="">filter</span>(o -&gt; <span data-keep="">o.<span class="sf" data-keep="">lines</span>().<span class="sf" data-keep="">stream</span>().<span class="sf" data-keep="">mapToInt</span>(<span class="sy" data-keep="">Line</span>::count).<span class="sf" data-keep="">sum</span>()</span> &gt; <span class="sn" data-keep="">0</span>)</span></span></div>
+            <div class="el" data-keep=""><i data-keep="">33</i><span class="ec" data-keep=""><span class="se" data-keep="">    .<span class="sf" data-keep="">map</span>(<span class="sy" data-keep="">ExpiryRow</span>::of)</span></span></div>
+            <div class="el" data-keep=""><i data-keep="">34</i><span class="ec" data-keep=""><span class="se" data-keep="">    .<span class="sf" data-keep="">toList</span>()</span>;</span></div>
           </div>
           <div class="pp at" style="left: 16px; top: 100px; width: 480px" aria-label="Choose Stream Chain" role="dialog">
             <div class="ph">
@@ -956,27 +956,27 @@
         </div>
         <div class="srf" style="height: 225px">
           <div class="ed" aria-label="Editor">
-            <div class="el" data-keep=""><i data-keep="">12</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">sealed</span> <span class="sk" data-keep="">class</span> <span class="sf" data-keep="">CertificateExpiryMapper</span>(<span class="sy" data-keep="">IClock</span> clock)</div>
+            <div class="el" data-keep=""><i data-keep="">12</i><span class="ec" data-keep=""><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">sealed</span> <span class="sk" data-keep="">class</span> <span class="sf" data-keep="">CertificateExpiryMapper</span>(<span class="sy" data-keep="">IClock</span> clock)</span></div>
             <div class="el" data-keep=""><i data-keep="">13</i>{</div>
-            <div class="el" data-keep=""><i data-keep="">14</i>    <span class="sk" data-keep="">public</span> <span class="sy" data-keep="">ExpiryRow</span> <span class="sf" data-keep="">Map</span>(<span class="sy" data-keep="">Certificate</span> certificate)</div>
+            <div class="el" data-keep=""><i data-keep="">14</i><span class="ec" data-keep="">    <span class="sk" data-keep="">public</span> <span class="sy" data-keep="">ExpiryRow</span> <span class="sf" data-keep="">Map</span>(<span class="sy" data-keep="">Certificate</span> certificate)</span></div>
             <div class="el" data-keep=""><i data-keep="">15</i>    {</div>
-            <div class="el cur" data-keep=""><i data-keep="">16</i>        <span class="sk" data-keep="">var</span> days = <span class="sf" data-keep="">DaysLeft</span>(certificate.<span class="sp" data-keep="">NotAfter</span>);</div>
-            <div class="el" data-keep=""><i data-keep="">17</i>        <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(certificate.<span class="sp" data-keep="">Name</span>, days);</div>
+            <div class="el cur" data-keep=""><i data-keep="">16</i><span class="ec" data-keep="">        <span class="sk" data-keep="">var</span> days = <span class="sf" data-keep="">DaysLeft</span>(certificate.<span class="sp" data-keep="">NotAfter</span>);</span></div>
+            <div class="el" data-keep=""><i data-keep="">17</i><span class="ec" data-keep="">        <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(certificate.<span class="sp" data-keep="">Name</span>, days);</span></div>
             <div class="el" data-keep=""><i data-keep="">18</i>    }</div>
             <div class="el" data-keep=""><i data-keep="">19</i></div>
-            <div class="el" data-keep=""><i data-keep="">20</i>    <span class="sk" data-keep="">private</span> <span class="sk" data-keep="">int</span> <span class="sf" data-keep="">DaysLeft</span>(<span class="sy" data-keep="">DateTimeOffset</span> until)</div>
+            <div class="el" data-keep=""><i data-keep="">20</i><span class="ec" data-keep="">    <span class="sk" data-keep="">private</span> <span class="sk" data-keep="">int</span> <span class="sf" data-keep="">DaysLeft</span>(<span class="sy" data-keep="">DateTimeOffset</span> until)</span></div>
             <div class="el" data-keep=""><i data-keep="">21</i>    {</div>
-            <div class="el" data-keep=""><i data-keep="">22</i>        <span class="sc" data-keep="">// Whole days, never below zero.</span></div>
-            <div class="el" data-keep=""><i data-keep="">23</i>        <span class="sk" data-keep="">var</span> left = until - clock.<span class="sp" data-keep="">Now</span>;</div>
-            <div class="el" data-keep=""><i data-keep="">24</i>        <span class="sk" data-keep="">return</span> <span class="sy" data-keep="">Math</span>.<span class="sf" data-keep="">Max</span>(<span class="sn" data-keep="">0</span>, (<span class="sk" data-keep="">int</span>)left.<span class="sp" data-keep="">TotalDays</span>);</div>
+            <div class="el" data-keep=""><i data-keep="">22</i><span class="ec" data-keep="">        <span class="sc" data-keep="">// Whole days, never below zero.</span></span></div>
+            <div class="el" data-keep=""><i data-keep="">23</i><span class="ec" data-keep="">        <span class="sk" data-keep="">var</span> left = until - clock.<span class="sp" data-keep="">Now</span>;</span></div>
+            <div class="el" data-keep=""><i data-keep="">24</i><span class="ec" data-keep="">        <span class="sk" data-keep="">return</span> <span class="sy" data-keep="">Math</span>.<span class="sf" data-keep="">Max</span>(<span class="sn" data-keep="">0</span>, (<span class="sk" data-keep="">int</span>)left.<span class="sp" data-keep="">TotalDays</span>);</span></div>
             <div class="el" data-keep=""><i data-keep="">25</i>    }</div>
             <div class="el" data-keep=""><i data-keep="">26</i>}</div>
             <div class="el" data-keep=""><i data-keep="">27</i></div>
-            <div class="el" data-keep=""><i data-keep="">28</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">record</span> <span class="sf" data-keep="">ExpiryRow</span>(<span class="sk" data-keep="">string</span> <span class="sy" data-keep="">Name</span>, <span class="sk" data-keep="">int</span> <span class="sy" data-keep="">Days</span>);</div>
+            <div class="el" data-keep=""><i data-keep="">28</i><span class="ec" data-keep=""><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">record</span> <span class="sf" data-keep="">ExpiryRow</span>(<span class="sk" data-keep="">string</span> <span class="sy" data-keep="">Name</span>, <span class="sk" data-keep="">int</span> <span class="sy" data-keep="">Days</span>);</span></div>
             <div class="el" data-keep=""><i data-keep="">29</i></div>
-            <div class="el" data-keep=""><i data-keep="">30</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">interface</span> <span class="sy" data-keep="">IClock</span></div>
+            <div class="el" data-keep=""><i data-keep="">30</i><span class="ec" data-keep=""><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">interface</span> <span class="sy" data-keep="">IClock</span></span></div>
             <div class="el" data-keep=""><i data-keep="">31</i>{</div>
-            <div class="el" data-keep=""><i data-keep="">32</i>    <span class="sy" data-keep="">DateTimeOffset</span> <span class="sy" data-keep="">Now</span> { <span class="sk" data-keep="">get</span>; }</div>
+            <div class="el" data-keep=""><i data-keep="">32</i><span class="ec" data-keep="">    <span class="sy" data-keep="">DateTimeOffset</span> <span class="sy" data-keep="">Now</span> { <span class="sk" data-keep="">get</span>; }</span></div>
             <div class="el" data-keep=""><i data-keep="">33</i>}</div>
           </div>
           <div class="pp at" style="left: 16px; top: 12px; width: 220px" aria-label="Switch Scheme" role="menu">

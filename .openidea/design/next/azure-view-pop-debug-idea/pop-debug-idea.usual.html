@@ -11,17 +11,17 @@
       </div>
       <div class="srf" style="height: 528px">
         <div class="ed" aria-label="Editor">
-          <div class="el" data-keep=""><i data-keep="">14</i><span class="sk" data-keep="">public</span> <span class="sy" data-keep="">ExpirySummary</span> <span class="sf" data-keep="">Count</span>(<span class="sy" data-keep="">IEnumerable</span>&lt;<span class="sy" data-keep="">Certificate</span>&gt; all)</div>
+          <div class="el" data-keep=""><i data-keep="">14</i><span class="ec" data-keep=""><span class="sk" data-keep="">public</span> <span class="sy" data-keep="">ExpirySummary</span> <span class="sf" data-keep="">Count</span>(<span class="sy" data-keep="">IEnumerable</span>&lt;<span class="sy" data-keep="">Certificate</span>&gt; all)</span></div>
           <div class="el" data-keep=""><i data-keep="">15</i>{</div>
-          <div class="el" style="background: transparent" data-keep=""><i data-keep="">16</i>    <span class="sk" data-keep="">var</span> urgent = <span class="sn" data-keep="">0</span>;<span class="ann" data-keep=""></span></div>
-          <div class="el" data-keep=""><i data-keep="">17</i>    <span class="sk" data-keep="">foreach</span> (<span class="sk" data-keep="">var</span> c <span class="sk" data-keep="">in</span> all)</div>
+          <div class="el" style="background: transparent" data-keep=""><i data-keep="">16</i><span class="ec" data-keep="">    <span class="sk" data-keep="">var</span> urgent = <span class="sn" data-keep="">0</span>;<span class="ann" data-keep=""></span></span></div>
+          <div class="el" data-keep=""><i data-keep="">17</i><span class="ec" data-keep="">    <span class="sk" data-keep="">foreach</span> (<span class="sk" data-keep="">var</span> c <span class="sk" data-keep="">in</span> all)</span></div>
           <div class="el" data-keep=""><i data-keep="">18</i>    {</div>
-          <div class="el" data-keep=""><i data-keep="">19</i>        <span class="sk" data-keep="">var</span> days = <span class="sf" data-keep="">DaysLeft</span>(c.<span class="sp" data-keep="">NotAfter</span>);</div>
-          <div class="el" style="background: transparent" data-keep=""><i data-keep="">20</i>        <span class="sk" data-keep="">if</span> (days &lt; <span class="sn" data-keep="">0</span>) urgent += <span class="sn" data-keep="">2</span>;<span class="ann" data-keep=""></span></div>
-          <div class="el" style="background: transparent" data-keep=""><i data-keep="">21</i>        <span class="sk" data-keep="">else if</span> (days &lt; <span class="sn" data-keep="">30</span>) urgent++;<span class="ann" data-keep=""></span></div>
-          <div class="el" style="background: var(--bg-selected)" data-keep=""><i data-keep="">22</i>        <span class="sk" data-keep="">if</span> (c.<span class="sp" data-keep="">IsRevoked</span>) urgent = <span class="sn" data-keep="">0</span>;<span class="ann" data-keep="">4 → 0</span></div>
+          <div class="el" data-keep=""><i data-keep="">19</i><span class="ec" data-keep="">        <span class="sk" data-keep="">var</span> days = <span class="sf" data-keep="">DaysLeft</span>(c.<span class="sp" data-keep="">NotAfter</span>);</span></div>
+          <div class="el" style="background: transparent" data-keep=""><i data-keep="">20</i><span class="ec" data-keep="">        <span class="sk" data-keep="">if</span> (days &lt; <span class="sn" data-keep="">0</span>) urgent += <span class="sn" data-keep="">2</span>;<span class="ann" data-keep=""></span></span></div>
+          <div class="el" style="background: transparent" data-keep=""><i data-keep="">21</i><span class="ec" data-keep="">        <span class="sk" data-keep="">else if</span> (days &lt; <span class="sn" data-keep="">30</span>) urgent++;<span class="ann" data-keep=""></span></span></div>
+          <div class="el" style="background: var(--bg-selected)" data-keep=""><i data-keep="">22</i><span class="ec" data-keep="">        <span class="sk" data-keep="">if</span> (c.<span class="sp" data-keep="">IsRevoked</span>) urgent = <span class="sn" data-keep="">0</span>;<span class="ann" data-keep="">4 → 0</span></span></div>
           <div class="el" data-keep=""><i data-keep="">23</i>    }</div>
-          <div class="el cur" data-keep=""><i data-keep="">24</i>    <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpirySummary</span>(<span class="wd" data-keep="">urgent</span>);</div>
+          <div class="el cur" data-keep=""><i data-keep="">24</i><span class="ec" data-keep="">    <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpirySummary</span>(<span class="wd" data-keep="">urgent</span>);</span></div>
           <div class="el" data-keep=""><i data-keep="">25</i>}</div>
         </div>
         <section class="pp at" style="left: 255px; top: 254px; width: 480px; z-index: 5" aria-label="urgent, its value and where it was set" role="dialog">
@@ -101,7 +101,7 @@
       </div>
       <div class="srf" style="height: 528px">
         <div class="ed" aria-label="Editor">
-          <div class="el cur" data-keep=""><i data-keep="">22</i>        <span class="sk" data-keep="">if</span> (<span class="wd" data-keep="">c</span>.<span class="sp" data-keep="">IsRevoked</span>) urgent = <span class="sn" data-keep="">0</span>;</div>
+          <div class="el cur" data-keep=""><i data-keep="">22</i><span class="ec" data-keep="">        <span class="sk" data-keep="">if</span> (<span class="wd" data-keep="">c</span>.<span class="sp" data-keep="">IsRevoked</span>) urgent = <span class="sn" data-keep="">0</span>;</span></div>
         </div>
         <section class="pp at" style="left: 123px; top: 34px; width: 376px; z-index: 5" aria-label="c, its value and where it was set" role="dialog">
           <div class="ph hc">
@@ -168,7 +168,7 @@
       </div>
       <div class="srf" style="height: 282px">
         <div class="ed" aria-label="Editor">
-          <div class="el cur" data-keep=""><i data-keep="">24</i><span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpirySummary</span>(urgent);</div>
+          <div class="el cur" data-keep=""><i data-keep="">24</i><span class="ec" data-keep=""><span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpirySummary</span>(urgent);</span></div>
         </div>
         <div class="strip at" style="left: 44px; top: 30px; height: 28px; z-index: 3" aria-label="Value" role="toolbar">
           <button class="ib" aria-expanded="true" aria-haspopup="menu" aria-label="Stop When…" title="Stop When…">
@@ -219,7 +219,7 @@
       </div>
       <div class="srf" style="height: 282px">
         <div class="ed" aria-label="Editor">
-          <div class="el" data-keep=""><i data-keep="">22</i><span class="sk" data-keep="">if</span> (c.<span class="sp" data-keep="">IsRevoked</span>) urgent = <span class="sn" data-keep="">0</span>;</div>
+          <div class="el" data-keep=""><i data-keep="">22</i><span class="ec" data-keep=""><span class="sk" data-keep="">if</span> (c.<span class="sp" data-keep="">IsRevoked</span>) urgent = <span class="sn" data-keep="">0</span>;</span></div>
           <div class="el cur" data-keep=""><i data-keep="">23</i>}</div>
         </div>
         <section class="pp at" style="left: 102px; top: 56px; width: 340px; z-index: 5" aria-label="Changed by the last step" role="dialog">
@@ -258,7 +258,7 @@
       </div>
       <div class="srf" style="height: 282px">
         <div class="ed" aria-label="Editor">
-          <div class="el cur" data-keep=""><i data-keep="">19</i><span class="sk" data-keep="">var</span> <span class="wd" data-keep="">days</span> = <span class="sf" data-keep="">DaysLeft</span>(c.<span class="sp" data-keep="">NotAfter</span>);</div>
+          <div class="el cur" data-keep=""><i data-keep="">19</i><span class="ec" data-keep=""><span class="sk" data-keep="">var</span> <span class="wd" data-keep="">days</span> = <span class="sf" data-keep="">DaysLeft</span>(c.<span class="sp" data-keep="">NotAfter</span>);</span></div>
         </div>
         <section class="pp at" style="left: 60px; top: 34px; width: 360px; z-index: 5" aria-label="days, no earlier values" role="dialog">
           <div class="ph hc">

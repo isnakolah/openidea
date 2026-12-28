@@ -521,6 +521,10 @@ body {
   overflow: hidden;
   white-space: pre;
 }
+.ec {
+  flex: none;
+  white-space: pre;
+}
 .se {
   background: var(--bg-editor-selection);
 }

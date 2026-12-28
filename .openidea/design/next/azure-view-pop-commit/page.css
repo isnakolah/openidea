@@ -296,6 +296,10 @@ body {
   left: calc(100% - 6px);
   top: -7px;
 }
+.fly.lf {
+  left: auto;
+  right: calc(100% - 6px);
+}
 .pt {
   flex: none;
   display: flex;
@@ -421,6 +425,10 @@ body {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+.fly.up {
+  top: auto;
+  bottom: -7px;
 }
 .ptr {
   position: absolute;

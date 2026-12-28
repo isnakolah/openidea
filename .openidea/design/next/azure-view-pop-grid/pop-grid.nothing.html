@@ -342,6 +342,10 @@
       font-style: normal;
       color: var(--fg-line-number);
     }
+    .ec {
+      flex: none;
+      white-space: pre;
+    }
     .el.cur {
       background: var(--bg-current-line);
     }
@@ -548,7 +552,7 @@
             </svg>
           </button>
         </div>
-        <div class="wh"><span class="q"><span class="sk">WHERE</span>total &gt; -<span class="sn">100</span></span><span class="q"><span class="sk">ORDER BY</span>placed_at <span class="sk">desc</span></span></div>
+        <div class="wh"><span class="q"><span class="sk">WHERE</span><span class="clip">total &gt; -<span class="sn">100</span></span></span><span class="q"><span class="sk">ORDER BY</span><span class="clip">placed_at <span class="sk">desc</span></span></span></div>
         <div class="gw" style="border-radius: 0 0 10px 10px">
           <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px 200px 248px">
             <span class="hd" data-keep=""></span>
@@ -734,7 +738,7 @@
             </svg>
           </button>
         </div>
-        <div class="wh"><span class="q"><span class="sk">WHERE</span>total &gt; -<span class="sn">100</span></span></div>
+        <div class="wh"><span class="q"><span class="sk">WHERE</span><span class="clip">total &gt; -<span class="sn">100</span></span></span></div>
         <div class="gw">
           <div class="gl" style="grid-template-columns: 40px 92px 104px 96px">
             <span class="hd" data-keep=""></span>
@@ -864,7 +868,7 @@
             </svg>
           </button>
         </div>
-        <div class="wh"><span class="q"><span class="sk">WHERE</span>total &gt; -<span class="sn">100</span></span></div>
+        <div class="wh"><span class="q"><span class="sk">WHERE</span><span class="clip">total &gt; -<span class="sn">100</span></span></span></div>
         <div class="gw" style="border-radius: 0 0 10px 10px">
           <div class="gl" style="grid-template-columns: 40px 92px 112px 96px">
             <span class="hd" data-keep=""></span>
@@ -1482,9 +1486,9 @@
         <span class="dl" style="left: 243px; top: 0; height: 168px"></span>
         <div class="drag at" style="left: 252px; top: 30px"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M5.5 2.5h5v11h-5Z"></path></svg>placed_at</div>
         <div class="ed" style="padding-top: 16px" aria-label="Editor">
-          <div class="el cur" data-keep=""><i data-keep="">1</i><span class="sk" data-keep="">select</span> order_no, <span style="align-self: center; flex: none; width: 2px; height: 18px; background: var(--accent)" data-keep=""></span></div>
-          <div class="el" data-keep=""><i data-keep="">2</i><span class="sk" data-keep="">from</span> orders</div>
-          <div class="el" data-keep=""><i data-keep="">3</i><span class="sk" data-keep="">where</span> status = <span class="ss" data-keep="">'held'</span>;</div>
+          <div class="el cur" data-keep=""><i data-keep="">1</i><span class="ec" data-keep=""><span class="sk" data-keep="">select</span> order_no, <span style="display: inline-block; vertical-align: top; margin-top: 2px; width: 2px; height: 18px; background: var(--accent)" data-keep=""></span></span></div>
+          <div class="el" data-keep=""><i data-keep="">2</i><span class="ec" data-keep=""><span class="sk" data-keep="">from</span> orders</span></div>
+          <div class="el" data-keep=""><i data-keep="">3</i><span class="ec" data-keep=""><span class="sk" data-keep="">where</span> status = <span class="ss" data-keep="">'held'</span>;</span></div>
         </div>
         <div class="drag at" style="left: 188px; top: 206px"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M5.5 2.5h5v11h-5Z"></path></svg>2 columns</div>
       </div>
@@ -1818,8 +1822,11 @@
               <path d="M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11M8 5v3l2 1.5"></path>
             </svg>
           </button>
-          <span class="q"><span class="sk">WHERE</span>total &gt; -<span class="sn">100</span></span>
-          <span class="q"><span class="sk">ORDER BY</span>placed_at <span class="sk">desc</span></span>
+          <span class="q"><span class="sk">WHERE</span><span class="clip">total &gt; -<span class="sn">100</span></span></span>
+          <span class="q">
+            <span class="sk">ORDER BY</span>
+            <span class="clip">placed_at <span class="sk">desc</span></span>
+          </span>
         </div>
         <div class="gw" style="border-radius: 0 0 10px 10px">
           <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px 200px 248px">
