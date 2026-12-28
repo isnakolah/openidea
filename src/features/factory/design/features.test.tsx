@@ -165,7 +165,7 @@ const toFeature = async (id: string) => {
 
 describe("where a design stands", () => {
   it.each<[DesignPage, string, string[]]>([
-    [at("p", "P", "decided", decided), "B is chosen", ["Approve"]],
+    [at("p", "P", "chosen", decided), "B is chosen", ["Approve"]],
     [at("p", "P", "task", { approval: approval(952) }), "Approved: #952", ["Take Back the Approval", "Open the Story"]],
     [at("p", "P", "task", { approval: approval(null) }), "Approved, waits for the factory", ["Take Back the Approval"]],
     [

@@ -478,7 +478,7 @@ const saidOf = (book: DesignBook, node: Node, tx: Tx) => {
 };
 
 /** The step of a row; the list is one stop of the Tab key, and from the keyboard it is in the row's menu. */
-function Step({ step, className }: { step: NextStep; className: string }) {
+function Step({ step, className }: { step: NextStep; className: string | undefined }) {
   return (
     <IconButton
       size="small"
