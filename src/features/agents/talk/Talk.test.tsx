@@ -39,7 +39,10 @@ beforeEach(() => {
   updateComposer("talk:lead", emptyDraft());
   send.mockReset().mockResolvedValue(true);
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 it("offers whom the message can name after an @, and writes the name", async () => {
   const box = show({ people: PEOPLE });
@@ -96,4 +99,56 @@ it("keeps Send and + in the window however long the message is, and the talk in 
   expect(area).not.toBeNull();
   expect(area!.contains(frame)).toBe(true);
   expect(screen.getByRole("log").parentElement!.className).toContain("streams");
+});
+
+/** The conversation with a height and a length, and what says that its height is another one. */
+function sized() {
+  const watching = new Map<Element, () => void>();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(private readonly said: () => void) {}
+      observe(el: Element) {
+        watching.set(el, () => this.said());
+      }
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  show({ lines: [{ id: "1", kind: "you", atMs: 1, text: "Go on", node: "Go on" } as TalkProps["lines"][number]] });
+  const log = screen.getByRole("log");
+  let [height, top] = [400, 600];
+  Object.defineProperties(log, {
+    scrollHeight: { get: () => 1000 },
+    clientHeight: { get: () => height },
+    scrollTop: { get: () => top, set: (to: number) => (top = Math.max(0, Math.min(to, 1000 - height))) },
+  });
+  return { log, become: (to: number) => (height = to), told: () => act(() => watching.get(log)!()) };
+}
+const jump = () => screen.queryByRole("button", { name: "Jump to Latest" });
+
+it("stays at its end when what is under it grows twice before the first scroll is told", () => {
+  const { log, become, told } = sized();
+  become(300);
+  told();
+  expect(log.scrollTop).toBe(700);
+  // The browser tells the scroll of the first change after the second one.
+  become(150);
+  fireEvent.scroll(log);
+  told();
+  expect(log.scrollTop).toBe(850);
+  expect(jump()).toBeNull();
+});
+
+it("lets go of its end when the reader scrolls up", () => {
+  const { log, become, told } = sized();
+  become(300);
+  told();
+  fireEvent.scroll(log);
+  log.scrollTop = 200;
+  fireEvent.scroll(log);
+  expect(jump()).not.toBeNull();
+  become(150);
+  told();
+  expect(log.scrollTop).toBe(200);
 });

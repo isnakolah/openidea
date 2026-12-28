@@ -62,6 +62,7 @@ export function Talk(props: TalkProps) {
   const [focus, setFocus] = useState(0);
   const list = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
+  const lastTop = useRef(0);
   const offId = useId();
 
   const toEnd = useCallback(() => {
@@ -88,8 +89,13 @@ export function Talk(props: TalkProps) {
   }, []);
   const onScroll = (e: UIEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
-    atEnd.current = Math.min(endOf(el), el.scrollHeight - el.clientHeight) - el.scrollTop < NEAR_END;
-    setAway(!atEnd.current);
+    const near = Math.min(endOf(el), el.scrollHeight - el.clientHeight) - el.scrollTop < NEAR_END;
+    const up = el.scrollTop < lastTop.current;
+    lastTop.current = el.scrollTop;
+    // Not the reader: the window became smaller again before this scroll was told.
+    if (atEnd.current && !near && !up) return toEnd();
+    atEnd.current = near;
+    setAway(!near);
   };
   useEffect(() => {
     if (!show) return;
