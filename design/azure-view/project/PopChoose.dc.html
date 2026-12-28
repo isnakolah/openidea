@@ -156,6 +156,7 @@ body{margin:0}
 .cap h2{color:var(--fg-strong)}
 .srf{position:relative;border-radius:10px;background:var(--bg-island)}
 .ed{padding:8px 0;font-family:var(--mono);font-size:13px;line-height:22px;color:var(--fg-editor)}
+.srf>.ed{max-height:100%;overflow:hidden;border-radius:10px}
 .el{display:flex;height:22px;overflow:hidden;white-space:pre}
 .el>i{flex:none;width:44px;padding-right:12px;text-align:right;font-style:normal;color:var(--fg-line-number)}
 .ec{flex:none;white-space:pre}
@@ -225,7 +226,6 @@ button.tb.on:hover{background:var(--bg-tab-selected)}
 .pg .e{margin-left:auto;display:flex;gap:12px}
 .pr input[type="checkbox"],.so input[type="checkbox"]{flex:none;width:14px;height:14px;margin:1px;accent-color:var(--accent)}
 .say{padding:6px 14px;color:var(--fg-secondary)}
-.srf .ed{overflow:hidden;border-radius:10px}
 .bench{background:none}
 .isl{position:absolute;overflow:hidden;border-radius:10px;background:var(--bg-island)}
 .idle .pr[data-on="true"]:not(:hover){background:var(--bg-tree-selected-inactive);--d:var(--fg-secondary);--k:var(--fg-muted);--i:var(--fg-icon)}
@@ -311,7 +311,7 @@ button.tb.on:hover{background:var(--bg-tab-selected)}
 </sc-for>
 </div><div class="pt"><span class="kh"><kbd>↩</kbd>Jump to Source</span><span class="kh"><kbd>⇧↩</kbd>Split Right</span><span class="e"><button class="ib" aria-label="Open in Find" title="Open in Find"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h12v10H2ZM10 3v10"></path></svg></button></span></div>
 </div>
-</div></section><section class="cell" style="width: 512px"><div class="cap"><h2>Choose Stream Chain</h2><span class="clip">the one you are on is lit in the code</span></div><div class="srf" style="height: 266px"><div class="ed" aria-label="Editor"><div class="el"><i>31</i><span class="ec"><span class="sy">List</span>&lt;<span class="sy">ExpiryRow</span>&gt; open = <span class="{{lit0}}">orders.<span class="sf">stream</span>()</span></span></div><div class="el cur"><i>32</i><span class="ec"><span class="{{lit0}}">    .<span class="sf">filter</span>(o -&gt; <span class="{{lit1}}">o.<span class="sf">lines</span>().<span class="sf">stream</span>().<span class="sf">mapToInt</span>(<span class="sy">Line</span>::count).<span class="sf">sum</span>()</span> &gt; <span class="sn">0</span>)</span></span></div><div class="el"><i>33</i><span class="ec"><span class="{{lit0}}">    .<span class="sf">map</span>(<span class="sy">ExpiryRow</span>::of)</span></span></div><div class="el"><i>34</i><span class="ec"><span class="{{lit0}}">    .<span class="sf">toList</span>()</span>;</span></div></div>
+</div></section><section class="cell" style="width: 512px"><div class="cap"><h2>Choose Stream Chain</h2><span class="clip">the one you are on is lit in the code</span></div><div class="srf" style="height: 266px"><div class="ed" aria-label="Editor"><div class="el"><i>31</i><span class="ec"><span class="sy">List</span>&lt;<span class="sy">ExpiryRow</span>&gt; open = <span class="{{lit0}}">orders.<span class="sf">stream</span>()</span></span></div><div class="el cur"><i>32</i><span class="ec"><span class="{{lit0}}">    .<span class="sf">filter</span>(o -&gt; <span class="{{lit1}}">o.<span class="sf">lines</span>().<span class="sf">stream</span>()</span></span></span></div><div class="el"><i>33</i><span class="ec"><span class="{{lit0}}">        <span class="{{lit1}}">.<span class="sf">mapToInt</span>(<span class="sy">Line</span>::count).<span class="sf">sum</span>()</span> &gt; <span class="sn">0</span>)</span></span></div><div class="el"><i>34</i><span class="ec"><span class="{{lit0}}">    .<span class="sf">map</span>(<span class="sy">ExpiryRow</span>::of).<span class="sf">toList</span>()</span>;</span></div></div>
 <div class="pp at" role="dialog" aria-label="Choose Stream Chain" style="left: 16px; top: 100px; width: 480px">
 <div class="ph"><h3>Choose Stream Chain</h3></div><div class="pb" role="listbox" aria-label="Chains" data-list="1">
 <sc-for list="{{ch}}" as="r" hint-placeholder-count="6">
