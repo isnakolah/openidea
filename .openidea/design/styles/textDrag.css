@@ -1,0 +1,7 @@
+/* src/editor/core/cm/textDrag.module.css */
+.textDrag__dragging, .textDrag__dragging * {
+  cursor: default !important;
+}
+.textDrag__dragging.textDrag__copy, .textDrag__dragging.textDrag__copy * {
+  cursor: copy !important;
+}

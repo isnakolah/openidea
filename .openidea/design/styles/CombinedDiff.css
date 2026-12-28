@@ -1,0 +1,241 @@
+/* src/features/vcs/CombinedDiff.module.css */
+.CombinedDiff__root {
+  position: relative;
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-app);
+}
+.CombinedDiff__toolbar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-0-5);
+  padding: var(--space-1) 10px;
+  border-bottom: 1px solid var(--border);
+}
+.CombinedDiff__phoneToolbar {
+  --size-icon-button-small: var(--h-list-row);
+  padding: var(--space-0-5) var(--space-1);
+}
+.CombinedDiff__phoneToolbar > :last-child {
+  margin-inline-start: auto;
+}
+.CombinedDiff__sep {
+  flex: none;
+  width: 1px;
+  height: 14px;
+  margin-inline: var(--space-1);
+  background: var(--border-strong);
+}
+.CombinedDiff__count {
+  min-width: 0;
+  margin-inline: var(--space-1-5);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.CombinedDiff__grow {
+  flex: 1;
+}
+.CombinedDiff__split {
+  flex: 1;
+  min-height: 0;
+}
+.CombinedDiff__files, .CombinedDiff__diffs {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.CombinedDiff__files > *, .CombinedDiff__diffs > .CombinedDiff__scrollWrap {
+  flex: 1;
+  min-height: 0;
+}
+.CombinedDiff__scrollWrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.CombinedDiff__scroll {
+  --scroll-pad-top: var(--space-2);
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--scroll-pad-top) var(--space-3) var(--space-2);
+}
+.CombinedDiff__withOverview {
+  padding-inline-end: calc(var(--space-3) + 16px);
+  scrollbar-width: none;
+}
+.CombinedDiff__withOverview::-webkit-scrollbar:vertical {
+  width: 0;
+}
+.CombinedDiff__overview {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 16px;
+  overflow: hidden;
+  cursor: default;
+  z-index: 4;
+}
+.CombinedDiff__overviewMarks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.CombinedDiff__overviewMark {
+  position: absolute;
+  left: 0;
+  width: 6px;
+  min-height: 2px;
+  border-radius: 0;
+  pointer-events: auto;
+}
+.CombinedDiff__overviewThumb {
+  position: absolute;
+  top: 0;
+  right: 2px;
+  width: 6px;
+  border-radius: 3px;
+  background: var(--scrollbar-thumb);
+  pointer-events: auto;
+  cursor: default;
+  z-index: 1;
+  will-change: transform;
+}
+.CombinedDiff__overviewThumb:hover, .CombinedDiff__overviewThumb[data-shown~="hover"], .CombinedDiff__overviewThumb[data-dragging] {
+  background: var(--scrollbar-thumb-hover);
+}
+.CombinedDiff__blocks {
+  position: relative;
+}
+.CombinedDiff__slot {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  padding-bottom: 10px;
+}
+.CombinedDiff__block {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-popup-large);
+  background: var(--bg-editor);
+}
+.CombinedDiff__header {
+  position: sticky;
+  top: calc(-1 * var(--scroll-pad-top));
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: -1px -1px 0;
+  padding: var(--space-3) 10px;
+  border: 1px solid var(--border);
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
+  font-size: var(--fs-ui);
+}
+.CombinedDiff__header::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: calc(-1px - var(--scroll-pad-top));
+  left: -1px;
+  right: -1px;
+  height: calc(var(--scroll-pad-top) + var(--radius-popup-large) + 1px);
+  background: var(--bg-app);
+}
+.CombinedDiff__header::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-start-start-radius: calc(var(--radius-popup-large) - 1px);
+  border-start-end-radius: calc(var(--radius-popup-large) - 1px);
+  background: var(--bg-editor);
+}
+.CombinedDiff__block[data-collapsed] .CombinedDiff__header::after {
+  border-radius: calc(var(--radius-popup-large) - 1px);
+}
+.CombinedDiff__block[data-collapsed] .CombinedDiff__header {
+  margin-bottom: -1px;
+  border-radius: inherit;
+}
+.CombinedDiff__file {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  flex: 1;
+}
+.CombinedDiff__file > svg {
+  flex: none;
+}
+.CombinedDiff__name, .CombinedDiff__dir {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.CombinedDiff__name {
+  font-weight: 600;
+}
+.CombinedDiff__dir {
+  flex: 1;
+  color: var(--fg-subtle);
+}
+.CombinedDiff__badge {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 45%;
+  overflow: hidden;
+  padding-right: var(--space-2);
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.CombinedDiff__body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  contain: style;
+  border-end-start-radius: inherit;
+  border-end-end-radius: inherit;
+}
+.CombinedDiff__body[hidden] {
+  display: none;
+}
+.CombinedDiff__placeholder {
+  height: 160px;
+}
+.CombinedDiff__empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fg-subtle);
+}
+:root[data-compact] .CombinedDiff__toolbar {
+  padding-block: 1px;
+}
+:root[data-compact] .CombinedDiff__scroll {
+  --scroll-pad-top: var(--space-1);
+  padding: var(--scroll-pad-top) var(--space-1-5) var(--space-1);
+}
+:root[data-compact] .CombinedDiff__withOverview {
+  padding-inline-end: calc(var(--space-1-5) + 16px);
+}
+:root[data-compact] .CombinedDiff__header {
+  padding-block: 7px;
+}
+:root[data-compact] .CombinedDiff__slot {
+  padding-bottom: var(--space-1);
+}

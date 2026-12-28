@@ -1,0 +1,125 @@
+/* src/features/code-insight/ServerStatus.module.css */
+.ServerStatus__dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--fg-faint);
+  margin-right: 6px;
+  display: inline-block;
+}
+.ServerStatus__ok {
+  background: var(--success);
+}
+.ServerStatus__busy {
+  background: var(--warning);
+  animation: ServerStatus__pulse 1.2s var(--ease) infinite alternate;
+}
+.ServerStatus__error {
+  background: var(--danger);
+}
+.ServerStatus__idle {
+  background: var(--fg-faint);
+}
+@keyframes ServerStatus__pulse {
+  to {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ServerStatus__busy {
+    animation: none;
+  }
+}
+.ServerStatus__panel {
+  width: min(340px, calc(100vw - 2 * var(--space-3)));
+  max-height: min(60vh, 440px);
+  overflow-y: auto;
+  padding: var(--space-1-5) 0;
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+}
+.ServerStatus__widgetIcons {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.ServerStatus__indicator {
+  position: absolute;
+  right: -2px;
+  bottom: -1px;
+  margin: 0;
+  box-shadow: 0 0 0 1px var(--bg-frame);
+}
+.ServerStatus__section + .ServerStatus__section {
+  border-top: 1px solid var(--border-popup);
+  margin-top: var(--space-1);
+  padding-top: var(--space-1);
+}
+.ServerStatus__empty {
+  padding: var(--space-1) var(--space-3);
+  color: var(--fg-subtle);
+}
+.ServerStatus__header {
+  padding: 2px 12px 6px;
+  font-size: var(--fs-small);
+  color: var(--fg-subtle);
+}
+.ServerStatus__server {
+  padding: 4px 12px;
+}
+.ServerStatus__server + .ServerStatus__server {
+  border-top: 1px solid var(--border-popup);
+}
+.ServerStatus__line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  min-height: 24px;
+}
+.ServerStatus__name {
+  color: var(--fg-emphasis);
+  margin-right: var(--space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ServerStatus__status {
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+}
+.ServerStatus__spacer {
+  flex: 1;
+}
+.ServerStatus__meta {
+  padding-left: 12px;
+  font-size: var(--fs-small);
+  color: var(--fg-subtle);
+}
+.ServerStatus__message {
+  margin-top: 4px;
+  padding-left: 12px;
+  font-size: var(--fs-small);
+  color: var(--fg-muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ServerStatus__progress {
+  margin-top: 6px;
+  padding-left: 12px;
+}
+.ServerStatus__progress .ServerStatus__message {
+  padding-left: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ServerStatus__install {
+  font-family: var(--font-mono);
+  color: var(--fg);
+  -webkit-user-select: text;
+  user-select: text;
+}
+.ServerStatus__updateBadge {
+  margin-left: 4px;
+  color: var(--accent);
+}

@@ -1,0 +1,72 @@
+/* src/editor/lsp/MemberChooserDialog.module.css */
+.MemberChooserDialog__dialog {
+  height: 460px;
+}
+.MemberChooserDialog__dialog > [data-dialog-body] {
+  display: flex;
+  flex-direction: column;
+}
+.MemberChooserDialog__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--fs-ui);
+  color: var(--fg);
+}
+.MemberChooserDialog__table {
+  flex: 1;
+  min-height: calc(var(--h-list-row) * 3);
+  overflow: auto;
+  scrollbar-gutter: stable;
+  padding: var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  outline: none;
+}
+.MemberChooserDialog__table:focus-visible, .MemberChooserDialog__table[data-shown~="focus-visible"] {
+  border-color: var(--focus-ring);
+}
+.MemberChooserDialog__row, .MemberChooserDialog__group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  min-height: var(--h-list-row);
+  border-radius: var(--radius-selection);
+}
+.MemberChooserDialog__group {
+  color: var(--fg-muted);
+}
+.MemberChooserDialog__row {
+  cursor: default;
+  user-select: none;
+}
+.MemberChooserDialog__row[data-grouped] {
+  padding-left: calc(var(--space-2) + var(--space-4));
+}
+.MemberChooserDialog__row:hover, .MemberChooserDialog__row[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.MemberChooserDialog__selected, .MemberChooserDialog__selected:hover, .MemberChooserDialog__selected[data-shown~="hover"] {
+  background: var(--bg-list-selected);
+  color: var(--fg-strong);
+}
+.MemberChooserDialog__table:focus-visible .MemberChooserDialog__active, .MemberChooserDialog__table[data-shown~="focus-visible"] .MemberChooserDialog__active {
+  outline: 1px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+.MemberChooserDialog__icon {
+  flex: none;
+}
+.MemberChooserDialog__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+}
+.MemberChooserDialog__detail {
+  color: var(--fg-muted);
+}

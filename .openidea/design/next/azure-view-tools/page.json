@@ -1,0 +1,28 @@
+{
+  "title": "Azure in the tool windows",
+  "group": "azure-live-in-the-board",
+  "place": 290,
+  "ownStyles": true,
+  "rows": [
+    { "id": "part-of-the-ide", "title": "Part of the IDE" }
+  ],
+  "frames": [
+    {
+      "id": "tools",
+      "title": "Azure in the tool windows",
+      "caption": "The second round of the Azure view: one control for time, a menu on every live thing, and ten new screens.",
+      "row": "part-of-the-ide",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1308,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1352 },
+        { "id": "menu", "title": "Menu", "height": 1352 },
+        { "id": "point", "title": "Point", "height": 1352 },
+        { "id": "confirm", "title": "Confirm", "height": 1352 },
+        { "id": "lead", "title": "Lead", "height": 2259 }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,433 @@
+/* src/features/debugger/ui/DebugToolWindow.module.css */
+:root[data-form-factor="phone"] .Toolbar__toolWindowActions, :root[data-form-factor="phone"] .Toolbar__toolWindowRail {
+  --size-icon-button-small: var(--h-list-row);
+  --toolbar-icon-button-size: var(--size-icon-button-small);
+}
+:root[data-form-factor="phone"] .Toolbar__toolWindowRail {
+  --w-toolwindow-toolbar: var(--h-header);
+}
+.Toolbar__toolWindowRail {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: var(--w-toolwindow-toolbar);
+  min-height: 0;
+  gap: var(--space-0-5);
+  padding: var(--space-1) 0;
+  border-inline-end: 1px solid var(--border);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.Toolbar__toolWindowRail::-webkit-scrollbar {
+  display: none;
+}
+.Toolbar__toolWindowRail[aria-orientation="vertical"] {
+  --toolbar-icon-button-size: var(--size-icon-button-small);
+}
+.DebugToolWindow__root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.DebugToolWindow__emptyWrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+.DebugToolWindow__sessionHeader {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.DebugToolWindow__sessionTabs {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+}
+.DebugToolWindow__sessionChildren {
+  flex: none;
+  max-width: 220px;
+  font-size: var(--fs-ui);
+}
+.DebugToolWindow__toolbar {
+  min-height: 32px;
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-0-5) var(--space-2);
+  padding: var(--space-0-5) var(--space-2) var(--space-0-5) var(--space-1);
+  border-bottom: 1px solid var(--border);
+  min-width: 0;
+}
+.DebugToolWindow__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+.DebugToolWindow__tool {
+  width: var(--h-control);
+  height: var(--h-control);
+  flex: none;
+}
+.DebugToolWindow__sep {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  background: var(--border);
+  margin: 0 5px;
+}
+.DebugToolWindow__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+.DebugToolWindow__tab {
+  height: 24px;
+  max-inline-size: 100%;
+  padding: 0 8px;
+  border-radius: var(--radius-small);
+  color: var(--fg);
+  font-size: var(--fs-ui);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.DebugToolWindow__tab:hover, .DebugToolWindow__tab[data-shown~="hover"] {
+  background: var(--bg-toolbar-hover);
+}
+.DebugToolWindow__tabActive, .DebugToolWindow__tabActive:hover, .DebugToolWindow__tabActive[data-shown~="hover"] {
+  background: var(--bg-toolbar-selected);
+  color: var(--fg-strong);
+}
+.DebugToolWindow__tab:focus-visible, .DebugToolWindow__tab[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.DebugToolWindow__panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.DebugToolWindow__split {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.DebugToolWindow__frames {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding-bottom: var(--space-1);
+}
+.DebugToolWindow__threadHeader {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: var(--h-field);
+  padding: 0 var(--space-1);
+  border-bottom: 1px solid var(--border);
+}
+.DebugToolWindow__threadSelect {
+  width: 100%;
+  font-size: var(--fs-ui);
+}
+.DebugToolWindow__frameList {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  outline: none;
+  padding: var(--space-1) var(--space-1) 0;
+}
+.DebugToolWindow__frame {
+  height: var(--h-row);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: 0 8px;
+  border-radius: var(--radius-small);
+  text-align: left;
+  font-size: var(--fs-ui);
+  color: var(--fg);
+  white-space: nowrap;
+}
+.DebugToolWindow__frame:hover, .DebugToolWindow__frame[data-shown~="hover"] {
+  background: var(--bg-tree-hover);
+}
+.DebugToolWindow__frameSelected, .DebugToolWindow__frameSelected:hover, .DebugToolWindow__frameSelected[data-shown~="hover"] {
+  background: var(--bg-tree-selected-inactive);
+}
+.DebugToolWindow__frameList:focus-within .DebugToolWindow__frameSelected, .DebugToolWindow__frameList[data-shown~="focus-within"] .DebugToolWindow__frameSelected {
+  background: var(--bg-tree-selected);
+}
+.DebugToolWindow__frameLibrary .DebugToolWindow__frameName {
+  color: var(--fg-muted);
+}
+.DebugToolWindow__frameIcon {
+  flex: none;
+}
+.DebugToolWindow__frameText, .DebugToolWindow__frameLabel {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+}
+.DebugToolWindow__frameText {
+  flex: 1;
+}
+.DebugToolWindow__frameLine {
+  flex: none;
+}
+.DebugToolWindow__frameName, .DebugToolWindow__frameFile {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.DebugToolWindow__frameFile {
+  flex: 0 1000 auto;
+  min-width: min(12ch, 32%);
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+}
+.DebugToolWindow__hiddenFrames {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg-subtle);
+  font-style: italic;
+}
+.DebugToolWindow__note {
+  padding: 4px 12px;
+  color: var(--fg-subtle);
+  font-size: var(--fs-ui);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.DebugToolWindow__framesError {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1-5);
+  overflow-wrap: anywhere;
+}
+.DebugToolWindow__variables {
+  height: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.DebugToolWindow__evalField {
+  min-height: var(--h-field);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-0-5) var(--space-1) var(--space-0-5) var(--space-2);
+  background: var(--bg-input);
+  border-bottom: 1px solid var(--border);
+}
+.DebugToolWindow__evalField:focus-within, .DebugToolWindow__evalField[data-shown~="focus-within"] {
+  box-shadow: inset 0 -1px var(--focus-ring);
+}
+.DebugToolWindow__evalField > button {
+  flex: none;
+}
+.DebugToolWindow__evalField .DebugToolWindow__evalInput {
+  padding: 0;
+}
+.DebugToolWindow__evalHistory {
+  padding-block: var(--space-1);
+  overflow-x: hidden;
+}
+.DebugToolWindow__repl {
+  height: 28px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.DebugToolWindow__prompt {
+  color: var(--fg-subtle);
+  font-family: var(--font-mono);
+}
+.DebugToolWindow__evalInput {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 0;
+  outline: none;
+  color: var(--fg-strong);
+  font: var(--fs-ui) var(--font-mono);
+  -webkit-user-select: text;
+  user-select: text;
+}
+.DebugToolWindow__evalInput::placeholder {
+  color: var(--fg-subtle);
+  font-family: var(--font-ui);
+}
+.DebugToolWindow__evalInput:disabled {
+  cursor: default;
+}
+.DebugToolWindow__consoleArea {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+.DebugToolWindow__consoleNotice {
+  flex: none;
+  padding: 4px 12px;
+  font-size: var(--fs-small);
+  color: var(--fg-subtle);
+  border-bottom: 1px solid var(--border);
+}
+.DebugToolWindow__console {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.DebugToolWindow__consoleOutput {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  position: relative;
+  padding: 6px 14px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-ui);
+  line-height: 18px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  -webkit-user-select: text;
+  cursor: default;
+  -webkit-user-select: text;
+  user-select: text;
+  outline: none;
+  color: var(--fg);
+}
+.DebugToolWindow__programInput {
+  padding: 0;
+  border: 0;
+  outline: none;
+  font: inherit;
+  color: var(--ansi-green);
+  caret-color: var(--fg);
+  background: transparent;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.DebugToolWindow__consoleInner {
+  position: relative;
+  width: 100%;
+  cursor: text;
+}
+.DebugToolWindow__findMatch {
+  border-radius: 2px;
+}
+.DebugToolWindow__link {
+  color: var(--link);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--link) 45%, transparent);
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.DebugToolWindow__link:hover, .DebugToolWindow__link[data-shown~="hover"] {
+  color: var(--link-hover);
+  text-decoration-color: currentColor;
+}
+.DebugToolWindow__noWrap {
+  white-space: pre;
+  word-break: normal;
+}
+.DebugToolWindow__out {
+  position: absolute;
+  top: 0;
+  left: 0;
+  min-width: 100%;
+  color: var(--fg);
+}
+.DebugToolWindow__cat-stderr {
+  color: var(--danger);
+}
+.DebugToolWindow__cat-console, .DebugToolWindow__cat-system {
+  color: var(--fg-subtle);
+}
+.DebugToolWindow__cat-important {
+  color: var(--accent);
+}
+.DebugToolWindow__cat-input {
+  color: var(--fg-secondary);
+}
+.DebugToolWindow__cat-result {
+  color: var(--fg-emphasis);
+}
+.DebugToolWindow__repl {
+  margin: 0 14px 2px;
+  border-bottom: 0;
+  border-top: 1px solid var(--border);
+}
+.DebugToolWindow__serviceView {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.DebugToolWindow__serviceView > * {
+  flex: 1;
+  min-height: 0;
+}
+.DebugToolWindow__commandFold {
+  color: var(--fg-fold-placeholder);
+  background: var(--bg-fold-placeholder);
+  border: none;
+  border-radius: 3px;
+  padding: 0 6px 0 2px;
+  font: inherit;
+}
+.DebugToolWindow__commandFold:hover, .DebugToolWindow__commandFold[data-shown~="hover"] {
+  color: var(--fg);
+}
+.DebugToolWindow__commandFoldToggle {
+  display: inline-grid;
+  place-items: center;
+  width: var(--space-3);
+  margin-inline-start: calc(-1 * var(--space-3));
+  padding: 0;
+  color: var(--fg-subtle);
+  background: none;
+  border: none;
+}
+.DebugToolWindow__commandFoldToggle:hover, .DebugToolWindow__commandFoldToggle[data-shown~="hover"] {
+  color: var(--fg);
+}
+.DebugToolWindow__commandFoldEnd {
+  display: inline-grid;
+  place-items: center;
+  width: var(--space-3);
+  margin-inline-start: 1ch;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg-faint);
+  vertical-align: middle;
+}
+.DebugToolWindow__commandFoldEnd:hover, .DebugToolWindow__commandFoldEnd[data-shown~="hover"] {
+  color: var(--fg);
+  background: var(--bg-fold-placeholder);
+}

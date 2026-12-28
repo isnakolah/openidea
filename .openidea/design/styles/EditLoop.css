@@ -1,0 +1,72 @@
+/* src/features/http-client/api/ui/EditLoop.module.css */
+.EditLoop__strip {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+  min-height: 34px;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.EditLoop__text {
+  flex: 1 1 60%;
+  min-width: 0;
+}
+.EditLoop__sent {
+  flex: 1 0 auto;
+  max-width: calc(100% - 16px - var(--space-2));
+}
+.EditLoop__note {
+  flex: none;
+  margin-left: calc(16px + var(--space-2));
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.EditLoop__history {
+  padding: 8px 6px 12px;
+  border-top: 1px solid var(--border);
+}
+.EditLoop__title {
+  padding: 2px 6px 6px;
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.EditLoop__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 24px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--radius-row);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+}
+.EditLoop__row:hover:enabled, .EditLoop__row[data-shown~="hover"]:enabled {
+  background: var(--bg-tree-hover);
+}
+.EditLoop__row[aria-pressed="true"] {
+  background: var(--bg-tree-selected-inactive);
+}
+.EditLoop__time {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+.EditLoop__what {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.EditLoop__foot {
+  padding: 8px 6px 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}

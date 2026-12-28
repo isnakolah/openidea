@@ -1,7 +1,8 @@
 /** Which states of a board are worth a drawing: how it starts, each switch turned once, and how it ends. */
 import { wrappedBoard, type Board, type Switch } from "./board.ts";
 
-export const MOST_STATES = 12;
+/** What the book takes in one frame: `MOST_STATES` of `crates/ide-design/src/check.rs`. */
+export const MOST_STATES = 24;
 export const FIRST_STATE = "Usual";
 export const LAST_STATE = "At the end";
 /** How long a board that plays by itself is left alone before its last state is drawn. */
@@ -82,12 +83,15 @@ export function stateTitle(name: string, option: unknown): string {
 
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
+/** What an option says before its colon: `mod` of `mod:Open In`. */
+export const areaOf = ({ turned, props }: PlannedState): string | undefined =>
+  (turned && /^([a-z]+):(?=[A-Z])/.exec(String(props[turned]))?.[1]) || undefined;
+
 /** Two states never have one title: the switch, then what the option said before its colon, then a number. */
 function tellApart(states: PlannedState[]): PlannedState[] {
   const taken = new Set<string>();
   return states.map((state) => {
-    const area = state.turned && /^([a-z]+):(?=[A-Z])/.exec(String(state.props[state.turned]))?.[1];
-    const names = [state.title, `${state.title} (${area || state.turned || "again"})`];
+    const names = [state.title, `${state.title} (${areaOf(state) ?? (state.turned || "again")})`];
     let title = names.find((name) => !taken.has(name.toLowerCase()));
     for (let count = 2; !title; count++) {
       if (!taken.has(`${state.title} ${count}`.toLowerCase())) title = `${state.title} ${count}`;

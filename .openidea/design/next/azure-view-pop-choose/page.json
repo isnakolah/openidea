@@ -1,0 +1,28 @@
+{
+  "title": "Choose one",
+  "group": "azure-popups",
+  "place": 250,
+  "ownStyles": true,
+  "rows": [
+    { "id": "navigation-and-search", "title": "Navigation and search" }
+  ],
+  "frames": [
+    {
+      "id": "pop-choose",
+      "title": "Choose one",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "navigation-and-search",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1706,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1746 },
+        { "id": "nothing", "title": "Nothing", "height": 1746 },
+        { "id": "m-qs-editor-color-scheme", "title": "M_qs:Editor Color Scheme", "height": 1746 },
+        { "id": "m-qs-keymap", "title": "M_qs:Keymap", "height": 1746 },
+        { "id": "m-qs-view-mode", "title": "M_qs:View Mode", "height": 1746 }
+      ]
+    }
+  ]
+}

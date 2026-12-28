@@ -1,0 +1,599 @@
+<div class="ide board" style="min-height: 1502px;box-sizing:border-box;width:1440px;height:1542px" data-theme="dark">
+  <style>
+    .board .win {
+      height: auto;
+      border-radius: 10px;
+      box-shadow: inset 0 0 0 1px var(--border-content);
+    }
+    .cell .dec {
+      flex-basis: 300px;
+    }
+  </style>
+  <header class="top">
+    <h1>What waits, one after the other</h1>
+    <span class="sub">in the window you are in</span>
+  </header>
+  <section class="win" style="height: 760px;height:760px" aria-label="The review window">
+    <header class="hd">
+      <span class="lts" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="sc1"><span class="mk" aria-label="Waits for you" data-s="wait" role="img" title="Waits for you"></span>Needs you</span>
+      <button class="key" title="Show the Task"><svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14"><path d="M2.5 3.5h11v2.7c-.9.2-1.5.9-1.5 1.8s.6 1.6 1.5 1.8v2.7h-11V9.8C3.4 9.6 4 8.9 4 8s-.6-1.6-1.5-1.8Z"></path></svg>ORD-812</button>
+      <h1 class="clip" title="Answer when the Issuer is empty">Answer when the Issuer is empty</h1>
+      <span class="gr"></span>
+      <button class="tv" aria-pressed="false" title="Every file of the change">Changes<small>14</small></button>
+      <button class="wtr" title="ORD-812-empty-issuer → main">
+        <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+          <path d="M4.5 5.5v5M4.5 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M4.5 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 5.5c0 2.5-3 3-7 3">
+          </path>
+        </svg>
+        <span class="clip">ORD-812-empty-issuer</span>
+      </button>
+      <div class="qs" aria-label="Waiting for you" role="group">
+        <button class="ib" aria-label="Previous Waiting" title="Previous Waiting ([)">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M10 3.5 5.5 8l4.5 4.5"></path>
+          </svg>
+        </button>
+        <button aria-expanded="true" aria-haspopup="dialog" title="Waiting for You">1 of 4</button>
+        <button class="ib" aria-label="Next Waiting" title="Next Waiting (])">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+          </svg>
+        </button>
+      </div>
+      <button class="ib" aria-label="Move to Main Window" title="Move to Main Window">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M2 3h12v10H2ZM2 6h12"></path>
+        </svg>
+      </button>
+      <button class="ib" aria-haspopup="menu" aria-label="More" title="More">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M8 3.5v.01M8 8v.01M8 12.5v.01"></path>
+        </svg>
+      </button>
+    </header>
+    <nav class="stg" aria-label="Where the change is">
+      <ol>
+        <li data-s="ok" title="Built: Done"><span>Built</span></li>
+        <li aria-current="step" data-s="wait" title="Your approval: Waits for you"><span>Your approval</span></li>
+        <li data-s="none" title="Pull request: Not yet"><span>Pull request</span></li>
+        <li data-s="none" title="Checks: Not yet"><span>Checks</span></li>
+        <li data-s="none" title="Review: Not yet"><span>Review</span></li>
+        <li data-s="none" title="Merged: Not yet"><span>Merged</span></li>
+        <li data-s="none" title="Delivered: Not yet"><span>Delivered</span></li>
+      </ol>
+    </nav>
+    <div class="wb">
+      <main class="isl" style="flex: 1; display: flex">
+        <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px 16px 12px 20px; overflow: auto;overflow:hidden">
+          <article class="ms" aria-label="Lead, 11:42">
+            <span class="face" aria-hidden="true" data-r="lead"></span>
+            <div class="mb">
+              <header class="mh">
+                <strong>Lead</strong>
+                <time>11:42</time>
+              </header>
+              <p class="ma">
+                <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                  <path d="M6.5 3.5 2.5 7.5l4 4M2.5 7.5H9c2.5 0 4.5 2 4.5 4.5v1"></path>
+                </svg>
+                <span class="clip" title="You: Stop the 500s on the certificate list, and keep the Issuer from being emptied again.">
+                  <span>You: Stop the 500s on the certificate list, and keep the Issuer from being emptied again.</span>
+                </span>
+              </p>
+              <p class="mx" data-keep=""><span class="bo">Ready.</span><span> It makes your 11:02 restore last. Look at </span><span class="mono">nonprod.json</span><span> first.</span></p>
+              <div class="mc">
+                <button class="chp" data-on="false" title="Show Changes">
+                  <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                    <path d="M4.5 2.5v6M1.5 5.5h6M8.5 11.5h6"></path>
+                  </svg>
+                  <span class="clip">14 files, 3 commits</span>
+                  <span class="pm" data-keep=""><b>+164</b><i>−27</i></span>
+                </button>
+              </div>
+            </div>
+          </article>
+          <section class="tg1" aria-label="Keep the Issuer in nonprod">
+            <header>
+              <span class="no1">1</span>
+              <h2 class="clip">
+                <button title="Read It">Keep the Issuer in nonprod</button>
+              </h2>
+              <span class="gr"></span>
+              <span class="pm" data-keep=""><b>+1</b><i>−2</i></span>
+            </header>
+            <p>The file now says what nonprod runs on.</p>
+            <div class="rf">
+              <span class="nr" aria-label="Not viewed yet" role="img" title="Not viewed yet"></span>
+              <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                <path d="M4 2h5l3 3v9H4ZM9 2v3h3"></path>
+              </svg>
+              <button class="hit clip" data-l="M" title="nonprod.json">nonprod.json</button>
+              <span class="gr"></span>
+              <span class="rk"><span class="mk" aria-hidden="true" data-s="warn"></span>Live setting</span>
+            </div>
+          </section>
+          <section class="tg1" aria-label="Answer without an issuer">
+            <header>
+              <span class="no1">2</span>
+              <h2 class="clip">
+                <button title="Read It">Answer without an issuer</button>
+              </h2>
+              <span class="gr"></span>
+              <span class="pm" data-keep=""><b>+115</b><i>−22</i></span>
+            </header>
+            <p>The list answers and says the issuer is not set.</p>
+            <div class="rf">
+              <span class="nr" aria-label="Not viewed yet" role="img" title="Not viewed yet"></span>
+              <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                <path d="M4 2h5l3 3v9H4ZM9 2v3h3"></path>
+              </svg>
+              <button class="hit clip" data-l="M" title="CertificateExpiryMapper.cs">CertificateExpiryMapper.cs</button>
+              <span class="gr"></span>
+            </div>
+          </section>
+          <section class="tg1" aria-label="Refuse an empty key before it deploys">
+            <header>
+              <span class="no1">3</span>
+              <h2 class="clip">
+                <button title="Read It">Refuse an empty key before it deploys</button>
+              </h2>
+              <span class="gr"></span>
+              <span class="pm" data-keep=""><b>+48</b><i>−0</i></span>
+            </header>
+            <p>A config run stops when a required key is empty.</p>
+            <div class="rf">
+              <span class="nr" aria-label="Not viewed yet" role="img" title="Not viewed yet"></span>
+              <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                <path d="M4 2h5l3 3v9H4ZM9 2v3h3"></path>
+              </svg>
+              <button class="hit clip" data-l="M" title="deploy-configuration.yml">deploy-configuration.yml</button>
+              <span class="gr"></span>
+              <span class="rk"><span class="mk" aria-hidden="true" data-s="warn"></span>Pipeline</span>
+            </div>
+          </section>
+        </div>
+        <aside style="flex: none; box-sizing: border-box; width: 440px; padding: 10px 16px 12px; border-left: 1px solid var(--border-content); display: flex; flex-direction: column; gap: 12px" aria-label="Proof and activity">
+          <section aria-label="Proof">
+            <div class="sh">
+              <h2>Proof</h2>
+            </div>
+            <ul class="ckl">
+              <li>
+                <button class="ck" title="6 of 6 checks passed">
+                  <span class="mk" aria-label="Passed" data-s="ok" role="img" title="Passed"></span>
+                  <span class="clip">6 of 6 checks passed</span>
+                </button>
+              </li>
+              <li>
+                <button class="ck" title="The list answers, 200 in 210 ms">
+                  <span class="mk" aria-label="Passed" data-s="ok" role="img" title="Passed"></span>
+                  <span class="clip">The list answers, 200 in 210 ms</span>
+                </button>
+              </li>
+              <li>
+                <button class="ck" title="No picture in the dark theme">
+                  <span class="mk" aria-label="Missing" data-s="none" role="img" title="Missing"></span>
+                  <span class="clip">No picture in the dark theme</span>
+                </button>
+              </li>
+            </ul>
+          </section>
+          <section aria-label="Activity">
+            <div class="ach">
+              <h2>Activity</h2>
+            </div>
+            <ul class="evs">
+              <li>
+                <div class="ev" data-on="false" data-open="false" data-un="false">
+                  <span class="sg" aria-hidden="true">
+                    <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                      <path d="M2.5 8h10.75M9.25 4l4 4-4 4"></path>
+                    </svg>
+                  </span>
+                  <span class="wh" data-keep="" title="Needs you → approval"><span>Needs you → </span><span class="bo">approval</span></span>
+                  <span class="by" title="Lead">Lead</span>
+                  <time>11:42</time>
+                </div>
+              </li>
+              <li>
+                <div class="ev" data-on="false" data-open="false" data-un="false">
+                  <span class="sg" aria-hidden="true">
+                    <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                      <path d="m3.5 8.5 3 3 6-7"></path>
+                    </svg>
+                  </span>
+                  <span class="wh" data-keep="" title="6 of 6 checks passed"><span class="bo">6 of 6</span><span> checks passed</span></span>
+                  <span class="by" title="Tester">Tester</span>
+                  <time>11:41</time>
+                </div>
+              </li>
+              <li>
+                <div class="ev" data-on="false" data-open="false" data-un="false">
+                  <span class="sg" aria-hidden="true">
+                    <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                      <path d="M4.5 5.5v5M4.5 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M4.5 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 5.5c0 2.5-3 2.5-7 3.5">
+                      </path>
+                    </svg>
+                  </span>
+                  <span class="wh" data-keep="" title="Try B, 3 commits, 14 files"><span class="bo">Try B</span><span>, 3 commits, 14 files</span></span>
+                  <span class="by" title="Builder">Builder</span>
+                  <time>11:36</time>
+                </div>
+              </li>
+            </ul>
+          </section>
+        </aside>
+      </main>
+    </div>
+    <footer class="isl ft">
+      <div class="ftl">
+        <div class="wrb">
+          <textarea aria-label="Write to the Lead" data-keep="" placeholder="Write to the Lead about ORD-812" rows="1" value=""></textarea>
+          <div class="wtl">
+            <span class="hn clip" title="To the Lead">To the Lead</span>
+            <button class="ib" aria-label="Add Files" title="Add Files">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M8 3v10M3 8h10"></path>
+              </svg>
+            </button>
+            <button class="ib" aria-label="Improve With Claude" title="Improve With Claude">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M6.5 2.5 7.4 5.1 10 6 7.4 6.9 6.5 9.5 5.6 6.9 3 6 5.6 5.1ZM11.5 9.5l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6Z"></path>
+              </svg>
+            </button>
+            <button class="snd" aria-disabled="true" aria-label="Send" title="Send (↩)">
+              <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                <path d="M8 13.5V2.75M4 6.75l4-4 4 4"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="dec" aria-label="Decision" role="group">
+        <p class="say" style="margin: 0" title="Pushes 3 commits and opens a pull request into main.">
+          <span class="mk" aria-label="Waits for you" data-s="wait" role="img" title="Waits for you"></span>
+          <span>Pushes 3 commits and opens a pull request into main.</span>
+        </p>
+        <div class="act">
+          <button class="btn">Ask for Changes</button>
+          <button class="btn primary" aria-disabled="false" title="⌃⌘↩">Approve and Open Pull Request</button>
+        </div>
+      </div>
+    </footer>
+    <div class="stb nb" aria-label="Status bar"><span class="path clip">ORD-812 › Overview</span><span class="end"></span></div>
+    <button class="scr" aria-label="Close"></button>
+    <div class="pp at" style="right: 72px; top: 36px; width: 480px" aria-label="Waiting for you" role="dialog">
+      <div class="ph">
+        <h3>Waiting for You</h3>
+        <span class="n">4</span>
+      </div>
+      <div class="pb" aria-label="Waiting for you" role="listbox">
+        <div class="pg" role="presentation">Your Tasks</div>
+        <button class="pr" aria-checked="false" aria-disabled="false" data-on="true" data-red="false" role="option">
+          <span class="pi">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="m3.5 8.5 3 3 6-7"></path>
+            </svg>
+          </span>
+          <span class="pl" title="ORD-812">ORD-812</span>
+          <span class="pd" title="Answer when the Issuer is empty">Answer when the Issuer is empty</span>
+          <span class="pv">2 min</span>
+        </button>
+        <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+          <span class="pi">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="m3.5 8.5 3 3 6-7"></path>
+            </svg>
+          </span>
+          <span class="pl" title="ORD-821">ORD-821</span>
+          <span class="pd" title="Show the expiry in days">Show the expiry in days</span>
+          <span class="pv">25 min</span>
+        </button>
+        <div class="pg" role="presentation">Others Ask You</div>
+        <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+          <span class="pi">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M4.5 5.5v5M4.5 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M4.5 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 10.5V6L8.5 3">
+              </path>
+            </svg>
+          </span>
+          <span class="pl" title="PR 8849">PR 8849</span>
+          <span class="pd" title="Cache the certificate list, Noor Bakr">Cache the certificate list, Noor Bakr</span>
+          <span class="pv">1 h</span>
+        </button>
+        <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+          <span class="pi">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M4.5 5.5v5M4.5 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M4.5 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 10.5V6L8.5 3">
+              </path>
+            </svg>
+          </span>
+          <span class="pl" title="orders-tools #214">orders-tools #214</span>
+          <span class="pd" title="Send dead letters again in batches, Ida Holm">Send dead letters again in batches, Ida Holm</span>
+          <span class="pv">yesterday</span>
+        </button>
+      </div>
+      <div class="pt">
+        <span class="kh">
+          <kbd>↩</kbd>
+          Show here
+        </span>
+        <span class="kh">
+          <kbd>⇧↩</kbd>
+          Main window
+        </span>
+        <span class="kh">
+          <kbd>⇧F4</kbd>
+          New window
+        </span>
+      </div>
+    </div>
+  </section>
+  <div class="band">
+    <section class="cell" style="width: 688px">
+      <div class="cap">
+        <h2>Decided</h2>
+        <span class="clip" title="the next one is one key away; the window never jumps">the next one is one key away; the window never jumps</span>
+      </div>
+      <section class="win" style="height: 600px;height:600px" aria-label="Decided">
+        <header class="hd">
+          <span class="lts" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="sc1"><span class="mk" aria-label="Under way" data-s="run" role="img" title="Under way"></span>In review</span>
+          <button class="key" title="Show the Task"><svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14"><path d="M2.5 3.5h11v2.7c-.9.2-1.5.9-1.5 1.8s.6 1.6 1.5 1.8v2.7h-11V9.8C3.4 9.6 4 8.9 4 8s-.6-1.6-1.5-1.8Z"></path></svg>ORD-812</button>
+          <h1 class="clip" title="Answer when the Issuer is empty">Answer when the Issuer is empty</h1>
+          <span class="gr"></span>
+          <div class="qs" aria-label="Waiting for you" role="group">
+            <button class="ib" aria-label="Previous Waiting" title="Previous Waiting ([)">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M10 3.5 5.5 8l4.5 4.5"></path>
+              </svg>
+            </button>
+            <button aria-expanded="false" aria-haspopup="dialog" title="Waiting for You">3 waiting</button>
+            <button class="ib" aria-label="Next Waiting" title="Next Waiting (])">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+              </svg>
+            </button>
+          </div>
+          <button class="ib" aria-label="Move to Main Window" title="Move to Main Window">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M2 3h12v10H2ZM2 6h12"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-haspopup="menu" aria-label="More" title="More">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 3.5v.01M8 8v.01M8 12.5v.01"></path>
+            </svg>
+          </button>
+        </header>
+        <nav class="stg" aria-label="Where the change is">
+          <ol>
+            <li data-s="ok" title="Built: Done"><span>Built</span></li>
+            <li data-s="ok" title="Your approval: Done"><span>Your approval</span></li>
+            <li aria-current="step" data-s="run" title="Pull request: Under way"><span>Pull request</span></li>
+            <li data-s="none" title="Checks: Not yet"><span>Checks</span></li>
+            <li data-s="none" title="Review: Not yet"><span>Review</span></li>
+            <li data-s="none" title="Merged: Not yet"><span>Merged</span></li>
+            <li data-s="none" title="Delivered: Not yet"><span>Delivered</span></li>
+          </ol>
+        </nav>
+        <div class="wb">
+          <main class="isl" style="flex: 1; display: flex">
+            <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px 16px 12px 20px; overflow: auto;overflow:hidden">
+              <article class="ms" aria-label="Lead, 11:42">
+                <span class="face" aria-hidden="true" data-r="lead"></span>
+                <div class="mb">
+                  <header class="mh">
+                    <strong>Lead</strong>
+                    <time>11:42</time>
+                  </header>
+                  <p class="ma">
+                    <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                      <path d="M6.5 3.5 2.5 7.5l4 4M2.5 7.5H9c2.5 0 4.5 2 4.5 4.5v1"></path>
+                    </svg>
+                    <span class="clip" title="You: Stop the 500s on the certificate list, and keep the Issuer from being emptied again.">
+                      <span>You: Stop the 500s on the certificate list, and keep the Issuer from being emptied again.</span>
+                    </span>
+                  </p>
+                  <p class="mx" data-keep=""><span class="bo">Ready.</span><span> It makes your 11:02 restore last. Look at </span><span class="mono">nonprod.json</span><span> first.</span></p>
+                  <div class="mc">
+                    <button class="chp" data-on="false" title="Show Changes">
+                      <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                        <path d="M4.5 2.5v6M1.5 5.5h6M8.5 11.5h6"></path>
+                      </svg>
+                      <span class="clip">14 files, 3 commits</span>
+                      <span class="pm" data-keep=""><b>+164</b><i>−27</i></span>
+                    </button>
+                  </div>
+                </div>
+              </article>
+              <section class="tg1" aria-label="Keep the Issuer in nonprod">
+                <header>
+                  <span class="no1">1</span>
+                  <h2 class="clip">
+                    <button title="Read It">Keep the Issuer in nonprod</button>
+                  </h2>
+                  <span class="gr"></span>
+                  <span class="pm" data-keep=""><b>+1</b><i>−2</i></span>
+                </header>
+                <p>The file now says what nonprod runs on.</p>
+                <div class="rf">
+                  <span class="nr" aria-label="Not viewed yet" role="img" title="Not viewed yet"></span>
+                  <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                    <path d="M4 2h5l3 3v9H4ZM9 2v3h3"></path>
+                  </svg>
+                  <button class="hit clip" data-l="M" title="nonprod.json">nonprod.json</button>
+                  <span class="gr"></span>
+                  <span class="rk"><span class="mk" aria-hidden="true" data-s="warn"></span>Live setting</span>
+                </div>
+              </section>
+              <section class="tg1" aria-label="Answer without an issuer">
+                <header>
+                  <span class="no1">2</span>
+                  <h2 class="clip">
+                    <button title="Read It">Answer without an issuer</button>
+                  </h2>
+                  <span class="gr"></span>
+                  <span class="pm" data-keep=""><b>+115</b><i>−22</i></span>
+                </header>
+                <p>The list answers and says the issuer is not set.</p>
+                <div class="rf">
+                  <span class="nr" aria-label="Not viewed yet" role="img" title="Not viewed yet"></span>
+                  <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                    <path d="M4 2h5l3 3v9H4ZM9 2v3h3"></path>
+                  </svg>
+                  <button class="hit clip" data-l="M" title="CertificateExpiryMapper.cs">CertificateExpiryMapper.cs</button>
+                  <span class="gr"></span>
+                </div>
+              </section>
+              <section class="tg1" aria-label="Refuse an empty key before it deploys">
+                <header>
+                  <span class="no1">3</span>
+                  <h2 class="clip">
+                    <button title="Read It">Refuse an empty key before it deploys</button>
+                  </h2>
+                  <span class="gr"></span>
+                  <span class="pm" data-keep=""><b>+48</b><i>−0</i></span>
+                </header>
+                <p>A config run stops when a required key is empty.</p>
+                <div class="rf">
+                  <span class="nr" aria-label="Not viewed yet" role="img" title="Not viewed yet"></span>
+                  <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                    <path d="M4 2h5l3 3v9H4ZM9 2v3h3"></path>
+                  </svg>
+                  <button class="hit clip" data-l="M" title="deploy-configuration.yml">deploy-configuration.yml</button>
+                  <span class="gr"></span>
+                  <span class="rk"><span class="mk" aria-hidden="true" data-s="warn"></span>Pipeline</span>
+                </div>
+              </section>
+            </div>
+          </main>
+        </div>
+        <footer class="isl ft">
+          <div class="ftl">
+            <div class="wrb">
+              <textarea aria-label="Write to the Lead" data-keep="" placeholder="Write to the Lead about ORD-812" rows="1" value=""></textarea>
+              <div class="wtl">
+                <span class="hn clip" title="To the Lead">To the Lead</span>
+                <button class="ib" aria-label="Add Files" title="Add Files">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3v10M3 8h10"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-label="Improve With Claude" title="Improve With Claude">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M6.5 2.5 7.4 5.1 10 6 7.4 6.9 6.5 9.5 5.6 6.9 3 6 5.6 5.1ZM11.5 9.5l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6Z"></path>
+                  </svg>
+                </button>
+                <button class="snd" aria-disabled="true" aria-label="Send" title="Send (↩)">
+                  <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                    <path d="M8 13.5V2.75M4 6.75l4-4 4 4"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="dec" aria-label="Decision" role="group">
+            <p class="say" style="margin: 0" title="Next waits Show the expiry in days, 25 min.">
+              <span class="mk" aria-label="Under way" data-s="run" role="img" title="Under way"></span>
+              <span>Next waits Show the expiry in days, 25 min.</span>
+            </p>
+            <div class="act">
+              <button class="btn primary" title="Next Waiting (])">Show ORD-821</button>
+            </div>
+          </div>
+        </footer>
+        <div class="stb nb" aria-label="Status bar">
+          <span class="path clip">ORD-812 › Overview</span>
+          <span class="end"></span>
+          <div class="pgs">
+            <div class="pge" role="status">
+              <button class="nm" title="Approved ORD-812">
+                <span class="busy" aria-hidden="true"></span>
+                <b>Approved ORD-812</b>
+                <span class="w">the push starts in 10 seconds</span>
+              </button>
+              <button class="go">Undo</button>
+              <button class="ib" aria-label="Dismiss" title="Dismiss">
+                <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                  <path d="m4 4 8 8M12 4l-8 8"></path>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </section>
+    <section class="cell" style="width: 688px">
+      <div class="cap">
+        <h2>Nothing left</h2>
+        <span class="clip" title="and what you decided">and what you decided</span>
+      </div>
+      <section class="win" style="height: 600px;height:600px" aria-label="Nothing left">
+        <header class="hd">
+          <span class="lts" aria-hidden="true"><i></i><i></i><i></i></span>
+          <h1>Reviews</h1>
+          <span class="gr"></span>
+          <button class="ib" aria-label="Move to Main Window" title="Move to Main Window">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M2 3h12v10H2ZM2 6h12"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-haspopup="menu" aria-label="More" title="More">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 3.5v.01M8 8v.01M8 12.5v.01"></path>
+            </svg>
+          </button>
+        </header>
+        <div class="wb">
+          <main class="isl" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px">
+            <span style="color: var(--fg-muted)">
+              <svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="24">
+                <path d="m3.5 8.5 3 3 6-7"></path>
+              </svg>
+            </span>
+            <span>Nothing waits for you</span>
+            <div style="width: 480px" aria-label="What you decided">
+              <ul class="evs">
+                <li>
+                  <div class="ev" data-on="false" data-open="false" data-un="false">
+                    <span class="sg" aria-hidden="true"><span class="face s14" data-r="you"></span></span>
+                    <button class="wh" data-keep="" title="Approved ORD-812, Answer when the Issuer is empty"><span class="bo">Approved</span><span> ORD-812, Answer when the Issuer is empty</span></button>
+                    <span class="by" title="You">You</span>
+                    <time>11:44</time>
+                  </div>
+                </li>
+                <li>
+                  <div class="ev" data-on="false" data-open="false" data-un="false">
+                    <span class="sg" aria-hidden="true"><span class="face s14" data-r="you"></span></span>
+                    <button class="wh" data-keep="" title="With the Lead ORD-821, Show the expiry in days"><span class="bo">With the Lead</span><span> ORD-821, Show the expiry in days</span></button>
+                    <span class="by" title="You">You</span>
+                    <time>11:46</time>
+                  </div>
+                </li>
+                <li>
+                  <div class="ev" data-on="false" data-open="false" data-un="false">
+                    <span class="sg" aria-hidden="true"><span class="face s14" data-r="you"></span></span>
+                    <button class="wh" data-keep="" title="Waits for the author PR 8849, Cache the certificate list"><span class="bo">Waits for the author</span><span> PR 8849, Cache the certificate list</span></button>
+                    <span class="by" title="You">You</span>
+                    <time>11:51</time>
+                  </div>
+                </li>
+                <li>
+                  <div class="ev" data-on="false" data-open="false" data-un="false">
+                    <span class="sg" aria-hidden="true"><span class="face s14" data-r="you"></span></span>
+                    <button class="wh" data-keep="" title="Approved orders-tools #214, Send dead letters again in batches"><span class="bo">Approved</span><span> orders-tools #214, Send dead letters again in batches</span></button>
+                    <span class="by" title="You">You</span>
+                    <time>11:53</time>
+                  </div>
+                </li>
+              </ul>
+            </div>
+          </main>
+        </div>
+        <div class="stb nb" aria-label="Status bar"><span class="path clip">Reviews</span><span class="end"></span></div>
+      </section>
+    </section>
+  </div>
+</div>

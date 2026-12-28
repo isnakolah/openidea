@@ -1,0 +1,20 @@
+/* src/features/code-insight/FindUsagesDialog.module.css */
+.FindUsagesDialog__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 12px 16px;
+}
+.FindUsagesDialog__scopeRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-1);
+}
+.FindUsagesDialog__scopeRow label {
+  color: var(--fg);
+}
+.FindUsagesDialog__scopeSelect {
+  flex: 1;
+  min-width: 0;
+}

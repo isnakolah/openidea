@@ -1,0 +1,811 @@
+<div class="ide shell" style="min-height: 834px;position:relative;inset:auto;box-sizing:border-box;width:1440px;height:878px" data-theme="dark">
+  <div class="page">
+    <div class="bar">
+      <nav aria-label="Views">
+        <a class="view" href="#">Board</a>
+        <button class="view">Standup</button>
+        <button class="view">Design</button>
+        <button class="view">Browser</button>
+        <button class="view">Factory</button>
+        <a class="view" aria-current="page" href="#">Azure<i class="dot" aria-label="Nonprod is failing" role="img"></i></a>
+      </nav>
+    </div>
+    <div class="tabs">
+      <nav aria-label="Azure">
+        <a class="tab" href="#">System</a>
+        <a class="tab" aria-current="page" href="#">Environments</a>
+        <a class="tab" href="#">Resources</a>
+        <a class="tab" href="#">Pipelines <span class="badge" title="Runs that wait for you or failed">2</span></a>
+        <a class="tab" href="#">Alerts <span class="badge" title="Alerts firing">4</span></a>
+        <a class="tab" href="#">Logs</a>
+        <a class="tab late" href="#">Access</a>
+        <a class="tab late" href="#">Cost</a>
+      </nav>
+      <span style="flex: 1"></span>
+      <button class="ib" aria-label="Search Azure" title="Search Everywhere, Azure tab (⇧⇧)">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="7" cy="7" r="4.5"></circle>
+          <path d="m10.5 10.5 3 3"></path>
+        </svg>
+      </button>
+      <a class="vpn" href="#" title="Connected. Private resources can be read"><span class="mk" aria-label="Connected" data-s="ok" role="img"></span>VPN</a>
+      <div class="time" aria-label="Time" data-past="false" role="group">
+        <button class="ib" aria-label="Pause" title="Pause">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M5.5 3.5v9M10.5 3.5v9"></path>
+          </svg>
+        </button>
+        <span class="mono">10:58:00</span>
+        <span>live</span>
+      </div>
+      <a class="ib" aria-label="Azure settings" href="#" title="Azure settings">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="8" cy="8" r="2"></circle>
+          <path d="M8 1.75v2M8 12.25v2M1.75 8h2M12.25 8h2M3.6 3.6 5 5M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4"></path>
+        </svg>
+      </a>
+    </div>
+    <div class="body">
+      <header class="head">
+        <div class="state">
+          <span class="mk" aria-label="Failing" data-s="bad" role="img"></span>
+          <h1>Nonprod fails, prod is healthy</h1>
+          <span class="sub clip facts" title="bff waits for your approval, 2 h 37 min · the api is held · 3 settings differ from the repo">
+            bff waits for your approval, 2 h 37 min · the api is held · 3 settings differ from the repo
+          </span>
+          <a class="btn" href="#" title="Compare two environments (⌘D)">Compare With…</a>
+          <button class="btn primary">Approve bff…</button>
+        </div>
+        <div class="lead1" aria-label="The Lead says">
+          <span class="face" aria-hidden="true">
+            <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+              <path d="M4 14.25V2.25"></path>
+              <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+            </svg>
+          </span>
+          <span class="clip" aria-live="polite" title="The bff passes all five checks for prod. I’m holding the api: the same build fails 3.1% of requests in nonprod, and the cause is not confirmed yet.">
+            The bff passes all five checks for prod. I’m holding the api: the same build fails 3.1% of requests in nonprod, and the cause is not confirmed yet.
+          </span>
+          <button class="btn sm">Let the Lead Fix It</button>
+          <div class="field tell" title="Quotes this page: Environments, 10:58. ↩ sends">
+            <input aria-label="Tell the Lead" placeholder="Tell the Lead…" type="text">
+          </div>
+          <button class="ib" aria-label="Open the Lead’s window" aria-pressed="true" title="Open the Lead’s window">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <rect height="10" rx="1.5" width="12" x="2" y="3"></rect>
+              <path d="M10 3v10"></path>
+            </svg>
+          </button>
+        </div>
+      </header>
+      <section class="path" aria-label="Promotion path">
+        <div class="prow">
+          <span></span>
+          <div class="eh" data-s="ok">
+            <div>
+              <span class="env" data-env="dev">dev</span>
+              <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+              <a class="hit clip" href="#" title="rg-orders-containers-dev-eus-001">Healthy</a>
+            </div>
+            <button class="ib" aria-haspopup="menu" aria-label="Actions for dev" title="Actions for dev">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+              </svg>
+            </button>
+            <span class="clip" title="api requests, 5xx, p95, and all replicas: 60/min · 0.0% · 180 ms · 3 of 3">60/min · 0.0% · 180 ms · 3 of 3</span>
+            <button class="btn ghost sm" title="Last change 10:36. Shows the minute before">10:36</button>
+          </div>
+          <div class="way">
+            <i></i>
+            <a class="clip" href="#" title="review-schema-change: the gate from dev to nonprod">review-schema-change</a>
+            <a class="ib" aria-label="Compare dev with nonprod" href="#" title="Compare dev with nonprod (⌘D)">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M5 2.5v7M1.5 6h7M7.5 13h7"></path>
+              </svg>
+            </a>
+            <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+              <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+            </svg>
+          </div>
+          <div class="eh" data-s="bad">
+            <div>
+              <span class="env" data-env="nonprod">nonprod</span>
+              <span class="mk" aria-label="Failing" data-s="bad" role="img" title="Failing"></span>
+              <a class="hit clip" href="#" title="rg-orders-containers-nonprod-eus-001">1 failing, 5 to watch</a>
+            </div>
+            <button class="ib" aria-haspopup="menu" aria-label="Actions for nonprod" title="Actions for nonprod">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+              </svg>
+            </button>
+            <span class="clip" title="api requests, 5xx, p95, and all replicas: 400/min · 3.1% · 1.9 s · 6 of 6. bff: 610/min · 0.9% · 1.9 s">
+              400/min · 3.1% · 1.9 s · 6 of 6
+            </span>
+            <button class="btn ghost sm" title="Last change 10:41. Shows the minute before">10:41</button>
+          </div>
+          <div class="way">
+            <i></i>
+            <a class="clip" href="#" title="approve-release: the gate from nonprod to prod">approve-release</a>
+            <a class="ib" aria-label="Compare nonprod with prod" href="#" title="Compare nonprod with prod (⌘D)">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M5 2.5v7M1.5 6h7M7.5 13h7"></path>
+              </svg>
+            </a>
+            <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+              <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+            </svg>
+          </div>
+          <div class="eh" data-s="ok">
+            <div>
+              <span class="env" data-env="prod">prod</span>
+              <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+              <a class="hit clip" href="#" title="rg-orders-containers-prod-eus-001">Healthy</a>
+            </div>
+            <button class="ib" aria-haspopup="menu" aria-label="Actions for prod" title="Actions for prod">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+              </svg>
+            </button>
+            <span class="clip" title="api requests, 5xx, p95, and all replicas: 2.4k/min · 0.02% · 240 ms · 9 of 9. bff: 2.4k/min · 0.02% · 260 ms">
+              2.4k/min · 0.02% · 240 ms · 9 of 9
+            </span>
+            <span style="padding-right: 6px">19 Dec</span>
+          </div>
+        </div>
+        <div class="prow">
+          <span class="pname mono">api</span>
+          <div class="run">
+            <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+            <a class="hit mono clip" href="#" title="api in dev: Healthy, r-4e1c9 since 10:36">2026.12.26.4</a>
+            <span>ORD-812</span>
+            <span class="low mono clip">r-4e1c9 · 10:36</span>
+            <span class="num">1 of 1</span>
+            <span class="over">
+              <button class="ib" aria-label="Ask the Lead about api r-4e1c9" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for api r-4e1c9" title="Actions for api r-4e1c9">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="gate">
+            <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+            <a class="hit clip" href="#" title="Approved, ‹reviewer›, 10:39">Approved</a>
+            <span class="low clip" title="‹reviewer›, 10:39">‹reviewer›, 10:39</span>
+            <span class="over">
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for api: Approved" title="Actions for api: Approved">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="run">
+            <span class="mk" aria-label="Failing" data-s="bad" role="img" title="Failing"></span>
+            <a class="hit mono clip" href="#" title="api in nonprod: Failing, 3.1% answer 500 since 10:41. r-8c1d4 is warm at 0%">2026.12.26.4</a>
+            <span>ORD-812</span>
+            <span class="low mono clip">r-0f3a2 · 10:41</span>
+            <span class="num">2 of 2</span>
+            <span class="over">
+              <button class="ib" aria-label="Ask the Lead about api r-0f3a2" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for api r-0f3a2" title="Actions for api r-0f3a2">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="gate">
+            <span class="mk" aria-label="Not yet" data-s="none" role="img" title="Not yet"></span>
+            <a class="hit clip" href="#" title="Held by the Lead, needs nonprod healthy">Held by the Lead</a>
+            <span class="low clip" title="needs nonprod healthy">needs nonprod healthy</span>
+            <span class="over">
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for api: Held by the Lead" title="Actions for api: Held by the Lead">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="run">
+            <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+            <a class="hit mono clip" href="#" title="api in prod: Healthy, r-77ad1 since 19 Dec">2026.12.19.1</a>
+            <span>ORD-790</span>
+            <span class="low mono clip">r-77ad1 · 19 Dec</span>
+            <span class="num">4 of 4</span>
+            <span class="over">
+              <button class="ib" aria-label="Ask the Lead about api r-77ad1" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for api r-77ad1" title="Actions for api r-77ad1">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+        </div>
+        <div class="prow">
+          <span class="pname mono">bff</span>
+          <div class="run">
+            <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+            <a class="hit mono clip" href="#" title="bff in dev: Healthy, r-3b7e0 since 08:08">2026.12.26.1</a>
+            <span>ORD-799</span>
+            <span class="low mono clip">r-3b7e0 · 08:08</span>
+            <span class="num">1 of 1</span>
+            <span class="over">
+              <button class="ib" aria-label="Ask the Lead about bff r-3b7e0" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for bff r-3b7e0" title="Actions for bff r-3b7e0">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="gate">
+            <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+            <a class="hit clip" href="#" title="Passed, #51904, 08:20">Passed</a>
+            <span class="low clip" title="#51904, 08:20">#51904, 08:20</span>
+            <span class="over">
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for bff: Passed" title="Actions for bff: Passed">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="run">
+            <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
+            <a class="hit mono clip" href="#" title="bff in nonprod: To watch, its 5xx come from the api">2026.12.26.1</a>
+            <span>ORD-799</span>
+            <span class="low mono clip">r-5d2c8 · 08:20</span>
+            <span class="num">2 of 2</span>
+            <span class="over">
+              <button class="ib" aria-label="Ask the Lead about bff r-5d2c8" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for bff r-5d2c8" title="Actions for bff r-5d2c8">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="gate">
+            <span class="mk" aria-label="Waits for you" data-s="wait" role="img" title="Waits for you"></span>
+            <a class="hit clip" href="#" title="Waits for you, 2 h 37 min">Waits for you</a>
+            <span class="low clip" title="2 h 37 min">2 h 37 min</span>
+            <span class="over">
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for bff: Waits for you" title="Actions for bff: Waits for you">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="run">
+            <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+            <a class="hit mono clip" href="#" title="bff in prod: Healthy, r-77ad1 since 19 Dec">2026.12.19.1</a>
+            <span></span>
+            <span class="low mono clip">r-77ad1 · 19 Dec</span>
+            <span class="num">3 of 3</span>
+            <span class="over">
+              <button class="ib" aria-label="Ask the Lead about bff r-77ad1" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for bff r-77ad1" title="Actions for bff r-77ad1">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+        </div>
+        <div class="prow">
+          <span class="pname mono">fe</span>
+          <div class="run">
+            <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+            <a class="hit mono clip" href="#" title="fe in dev: Healthy, r-4e1c9 since 10:36">2026.12.26.4</a>
+            <span></span>
+            <span class="low mono clip">r-4e1c9 · 10:36</span>
+            <span class="num">1 of 1</span>
+            <span class="over">
+              <button class="ib" aria-label="Ask the Lead about fe r-4e1c9" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for fe r-4e1c9" title="Actions for fe r-4e1c9">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="gate">
+            <span class="mk" aria-label="Not yet" data-s="none" role="img" title="Not yet"></span>
+            <a class="hit clip" href="#" title="1 build behind, goes with its next run">1 build behind</a>
+            <span class="low clip" title="goes with its next run">goes with its next run</span>
+            <span class="over">
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for fe: 1 build behind" title="Actions for fe: 1 build behind">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="run">
+            <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+            <a class="hit mono clip" href="#" title="fe in nonprod: Healthy, r-9b210 since 23 Dec">2026.12.23.1</a>
+            <span></span>
+            <span class="low mono clip">r-9b210 · 23 Dec</span>
+            <span class="num">2 of 2</span>
+            <span class="over">
+              <button class="ib" aria-label="Ask the Lead about fe r-9b210" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for fe r-9b210" title="Actions for fe r-9b210">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="gate">
+            <span class="mk" aria-label="Not yet" data-s="none" role="img" title="Not yet"></span>
+            <a class="hit clip" href="#" title="1 build behind, not asked">1 build behind</a>
+            <span class="low clip" title="not asked">not asked</span>
+            <span class="over">
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for fe: 1 build behind" title="Actions for fe: 1 build behind">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="run">
+            <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+            <a class="hit mono clip" href="#" title="fe in prod: Healthy, r-77ad1 since 19 Dec">2026.12.19.1</a>
+            <span></span>
+            <span class="low mono clip">r-77ad1 · 19 Dec</span>
+            <span class="num">2 of 2</span>
+            <span class="over">
+              <button class="ib" aria-label="Ask the Lead about fe r-77ad1" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for fe r-77ad1" title="Actions for fe r-77ad1">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+        </div>
+        <div class="prow">
+          <span class="pname clip" style="font-weight: 400" title="Postgres">Postgres</span>
+          <div class="plat">
+            <span class="c"></span>
+            <a class="hit clip" href="#" title="Postgres in dev: 20261226_AddRotation applied">20261226_AddRotation applied</a>
+            <span class="over">
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for Postgres" title="Actions for Postgres">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <span></span>
+          <div class="plat">
+            <span class="c"><span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span></span>
+            <a class="hit clip" href="#" title="Postgres in nonprod: CPU 61%, one list 40× slower · was 31% until 10:40 · storage 41 GB of 128">
+              CPU 61%, one list 40× slower
+            </a>
+            <span class="over">
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for Postgres" title="Actions for Postgres">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <span></span>
+          <div class="plat">
+            <span class="c"></span>
+            <a class="hit clip" href="#" title="Postgres in prod: Before 20261226_AddRotation">Before 20261226_AddRotation</a>
+            <span class="over">
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for Postgres" title="Actions for Postgres">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+        </div>
+        <div class="prow">
+          <span class="pname clip" style="font-weight: 400" title="App Configuration">App Configuration</span>
+          <div class="plat">
+            <span class="c"></span>
+            <a class="hit clip" href="#" title="App Configuration in dev: 142 keys">142 keys</a>
+            <span class="over">
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for App Configuration" title="Actions for App Configuration">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <span></span>
+          <div class="plat">
+            <span class="c"><span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span></span>
+            <a class="hit clip" href="#" title="App Configuration in nonprod: Certificates:Issuer empty, 10:37 · 143 keys">Certificates:Issuer empty, 10:37</a>
+            <span class="over">
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for App Configuration" title="Actions for App Configuration">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <span></span>
+          <div class="plat">
+            <span class="c"></span>
+            <a class="hit clip" href="#" title="App Configuration in prod: 140 keys">140 keys</a>
+            <span class="over">
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for App Configuration" title="Actions for App Configuration">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+        </div>
+        <div class="prow">
+          <span class="pname clip" style="font-weight: 400" title="Service Bus">Service Bus</span>
+          <div class="plat">
+            <span class="c"></span>
+            <a class="hit clip" href="#" title="Service Bus in dev: 0 dead letters">0 dead letters</a>
+            <span class="over">
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for Service Bus" title="Actions for Service Bus">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <span></span>
+          <div class="plat">
+            <span class="c"><span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span></span>
+            <a class="hit clip" href="#" title="Service Bus in nonprod: 2 dead letters">2 dead letters</a>
+            <span class="over">
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for Service Bus" title="Actions for Service Bus">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <span></span>
+          <div class="plat">
+            <span class="c"></span>
+            <a class="hit clip" href="#" title="Service Bus in prod: 0 dead letters">0 dead letters</a>
+            <span class="over">
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for Service Bus" title="Actions for Service Bus">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+        </div>
+        <div class="prow">
+          <span class="pname clip" style="font-weight: 400" title="Storage">Storage</span>
+          <div class="plat">
+            <span class="c"></span>
+            <a class="hit clip" href="#" title="Storage in dev: Every rule ran">Every rule ran</a>
+            <span class="over">
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for Storage" title="Actions for Storage">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <span></span>
+          <div class="plat">
+            <span class="c"><span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span></span>
+            <a class="hit clip" href="#" title="Storage in nonprod: A clean-up rule never ran · st-orders-np-eus-001">A clean-up rule never ran</a>
+            <span class="over">
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for Storage" title="Actions for Storage">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <span></span>
+          <div class="plat">
+            <span class="c"></span>
+            <a class="hit clip" href="#" title="Storage in prod: Every rule ran">Every rule ran</a>
+            <span class="over">
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for Storage" title="Actions for Storage">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+        </div>
+        <button class="fold" aria-expanded="false"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="m6 3.5 4.5 4.5L6 12.5"></path></svg>5 healthy in all three</button>
+      </section>
+      <section class="sec" aria-label="Ready for prod">
+        <div class="sh">
+          <h2 title="Each waiting release, checked against what prod has now">Ready for prod?</h2>
+          <span class="n">2</span>
+        </div>
+        <div class="tbl" style="--cols: 12px 136px minmax(0,1fr) 56px 56px 64px 56px 56px 80px" aria-label="Ready for prod" role="table">
+          <div class="tr th" role="row">
+            <span></span>
+            <span role="columnheader">Release</span>
+            <span role="columnheader">Goes with it</span>
+            <span class="c" role="columnheader" title="Healthy in nonprod for 30 minutes">Nonprod</span>
+            <span class="c" role="columnheader" title="Every key it reads has a value in prod">Keys</span>
+            <span class="c" role="columnheader" title="What its migration does to prod’s tables">Migration</span>
+            <span class="c" role="columnheader" title="Its secrets and roles exist in prod">Access</span>
+            <span class="c" role="columnheader" title="High findings in the image">Image</span>
+            <span></span>
+          </div>
+          <div class="tr" role="row">
+            <span class="mk" aria-label="Waits for you" data-s="wait" role="img" title="Waits for you"></span>
+            <a class="hit mono" href="#" title="bff 2026.12.26.1">bff 2026.12.26.1</a>
+            <span title="ORD-799 · ExpiryColumn turns on">ORD-799 · ExpiryColumn turns on</span>
+            <span class="c up">
+              <span class="mk" aria-label="Healthy since 08:20. Its 5xx come from the api" data-s="ok" role="img" title="Healthy since 08:20. Its 5xx come from the api">
+              </span>
+            </span>
+            <span class="c up">
+              <span class="mk" aria-label="Every key it reads is set in prod" data-s="ok" role="img" title="Every key it reads is set in prod"></span>
+            </span>
+            <span class="c up"><span class="mk" aria-label="No migration" data-s="ok" role="img" title="No migration"></span></span>
+            <span class="c up"><span class="mk" aria-label="Secrets and roles are there" data-s="ok" role="img" title="Secrets and roles are there"></span></span>
+            <span class="c up"><span class="mk" aria-label="0 high findings" data-s="ok" role="img" title="0 high findings"></span></span>
+            <span class="acts on">
+              <button class="ib" aria-label="Approve bff 2026.12.26.1" title="Approve…">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="m3.5 8.5 3 3 6-7"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-label="Ask the Lead about bff 2026.12.26.1" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for bff 2026.12.26.1" title="Actions for bff 2026.12.26.1">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="tr" role="row">
+            <span class="mk" aria-label="Failing" data-s="bad" role="img" title="Failing"></span>
+            <a class="hit mono" href="#" title="api 2026.12.26.4">api 2026.12.26.4</a>
+            <span title="ORD-812 · 20261226_AddRotation">ORD-812 · 20261226_AddRotation</span>
+            <span class="c up"><span class="mk" aria-label="3.1% answer 500 since 10:41" data-s="bad" role="img" title="3.1% answer 500 since 10:41"></span></span>
+            <span class="c up">
+              <span class="mk" aria-label="Every key it reads is set in prod. Certificates:Issuer is orders-ca-01" data-s="ok" role="img" title="Every key it reads is set in prod. Certificates:Issuer is orders-ca-01">
+              </span>
+            </span>
+            <span class="c up">
+              <span class="mk" aria-label="Drops ix_certificates_expires_at, which the certificates list needs" data-s="warn" role="img" title="Drops ix_certificates_expires_at, which the certificates list needs">
+              </span>
+            </span>
+            <span class="c up"><span class="mk" aria-label="It reads no secret yet" data-s="ok" role="img" title="It reads no secret yet"></span></span>
+            <span class="c up"><span class="mk" aria-label="0 high findings" data-s="ok" role="img" title="0 high findings"></span></span>
+            <span class="acts on">
+              <button class="ib" aria-label="Ask the Lead about api 2026.12.26.4" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for api 2026.12.26.4" title="Actions for api 2026.12.26.4">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+        </div>
+      </section>
+      <section class="sec" aria-label="Differs from the infra files">
+        <div class="sh">
+          <h2 title="What is live is not what the repo says">Drift from the infra files</h2>
+          <span class="n">3</span>
+          <span class="end"><a href="#">Compare All</a></span>
+        </div>
+        <div class="tbl" style="--cols: 12px minmax(0,1fr) 72px 200px 72px 72px 168px 132px" aria-label="Drift" role="table">
+          <div class="tr th" role="row">
+            <span></span>
+            <span role="columnheader">Setting</span>
+            <span role="columnheader">Where</span>
+            <span role="columnheader">File</span>
+            <span class="num" role="columnheader">In file</span>
+            <span class="num" role="columnheader">Live</span>
+            <span style="padding-left: 8px" role="columnheader">Changed</span>
+            <span></span>
+          </div>
+          <div class="tr" role="row">
+            <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
+            <a class="hit" href="#" title="api, most replicas">api, most replicas</a>
+            <span><span class="env" data-env="nonprod">nonprod</span></span>
+            <a class="up mono" href="#" title="Go to infra/containerapps/api.tf">containerapps/api.tf</a>
+            <span class="num">4</span>
+            <span class="num" style="color: var(--fg-strong)">6</span>
+            <a class="up" style="padding-left: 8px" href="#" title="23 Dec, by hand">23 Dec, by hand</a>
+            <span class="acts on">
+              <a class="ib" aria-label="Update containerapps/api.tf from live" href="#" title="Update File from Live…">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"></path>
+                </svg>
+              </a>
+              <button class="ib" aria-label="Change Scale…" title="Change Scale…">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M5 3 2 6l3 3M2.5 6H10a3.5 3.5 0 0 1 0 7H6"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-label="Ask the Lead about api, most replicas" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for api, most replicas" title="Actions for api, most replicas">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="tr" role="row">
+            <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
+            <a class="hit" href="#" title="log-orders-prod-eus-001, daily cap">log-orders-prod-eus-001, daily cap</a>
+            <span><span class="env" data-env="prod">prod</span></span>
+            <a class="up mono" href="#" title="Go to infra/monitoring/main.tf">monitoring/main.tf</a>
+            <span class="num">5 GB</span>
+            <span class="num" style="color: var(--fg-strong)">10 GB</span>
+            <a class="up" style="padding-left: 8px" href="#" title="12 Dec, by hand">12 Dec, by hand</a>
+            <span class="acts on">
+              <button class="ib note" aria-label="The Lead’s note: Update the file, not prod: 6.2 GB comes in every day and a cap of 5 would drop the rest.">
+                <span class="face" aria-hidden="true">
+                  <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                    <path d="M4 14.25V2.25"></path>
+                    <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+                  </svg>
+                </span>
+              </button>
+              <a class="ib" aria-label="Update monitoring/main.tf from live" href="#" title="Update File from Live…">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"></path>
+                </svg>
+              </a>
+              <button class="ib" aria-label="Set Live from File…" title="Set Live from File…">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M5 3 2 6l3 3M2.5 6H10a3.5 3.5 0 0 1 0 7H6"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-label="Ask the Lead about log-orders-prod-eus-001, daily cap" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for log-orders-prod-eus-001, daily cap" title="Actions for log-orders-prod-eus-001, daily cap">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="tr" role="row">
+            <span class="mk" aria-label="Not yet" data-s="none" role="img" title="Not yet"></span>
+            <a class="hit" href="#" title="Key Vault Secrets User for the api">Key Vault Secrets User for the api</a>
+            <span><span class="env" data-env="nonprod">nonprod</span></span>
+            <a class="up mono" href="#" title="Go to infra/role-assignments/main.tf">role-assignments/main.tf</a>
+            <span class="num">set</span>
+            <span class="num" style="color: var(--fg-strong)">missing</span>
+            <a class="up" style="padding-left: 8px" href="#" title="09:58, #51918 refused">09:58, #51918 refused</a>
+            <span class="acts on">
+              <button class="ib" aria-label="Run Again…" title="Run Again…">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M5 3 2 6l3 3M2.5 6H10a3.5 3.5 0 0 1 0 7H6"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-label="Ask the Lead about Key Vault Secrets User for the api" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for Key Vault Secrets User for the api" title="Actions for Key Vault Secrets User for the api">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+  <aside class="lead" aria-label="Lead">
+    <header>
+      <span class="face" aria-hidden="true">
+        <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+          <path d="M4 14.25V2.25"></path>
+          <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+        </svg>
+      </span>
+      <h2 style="flex: 1">Lead</h2>
+      <button class="ib" aria-label="Close the Lead’s window" title="Close">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="m4 4 8 8M12 4l-8 8"></path>
+        </svg>
+      </button>
+    </header>
+    <div class="log" aria-label="Messages" role="log">
+      <article aria-label="Lead, 10:52">
+        <header>
+          <span class="face" aria-hidden="true">
+            <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+              <path d="M4 14.25V2.25"></path>
+              <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+            </svg>
+          </span>
+          <b>Lead</b>
+          <time>10:52</time>
+          <span>Promotion to prod</span>
+        </header>
+        <span>The bff may go: everything it needs is in prod. I’m holding the api until the cause in nonprod is confirmed.</span>
+        <ul>
+          <li>Nonprod fails: <a href="#">212 requests</a> since 10:41</li>
+          <li>Prod keeps its <a href="#">Certificates:Issuer</a>: PR 8837 changed only nonprod’s file</li>
+          <li>To watch: its migration drops an index the <a href="#">certificates list</a> needs</li>
+        </ul>
+      </article>
+    </div>
+    <div class="ask">
+      <div class="field">
+        <textarea aria-label="Message the Lead" data-keep="" placeholder="Message the Lead" rows="2"></textarea>
+        <button class="ib" aria-label="Send" title="Send (⌘↩)">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M8 13V3.5M4 7.5l4-4 4 4"></path>
+          </svg>
+        </button>
+      </div>
+      <span style="font-size: 11px; color: var(--fg-muted)">Sees System, nonprod, 10:58</span>
+    </div>
+  </aside>
+  <footer class="stat" aria-label="Status bar">
+    <span class="path clip">Azure <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">Environments</span></span>
+    <span class="end"><span class="bi">main</span></span>
+  </footer>
+</div>

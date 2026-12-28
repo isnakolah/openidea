@@ -1,0 +1,8 @@
+/* src/features/agents/ReadingReply.module.css */
+.ReadingReply__words {
+  -webkit-user-select: none;
+  user-select: none;
+  color: var(--fg-subtle);
+  font-size: var(--agent-fs-small, var(--fs-small));
+  white-space: nowrap;
+}

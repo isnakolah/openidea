@@ -1,0 +1,562 @@
+<div class="ide shell" style="min-height: 1028px;position:relative;inset:auto;box-sizing:border-box;width:1440px;height:1072px" data-theme="dark">
+  <div class="page">
+    <div class="bar">
+      <nav aria-label="Views">
+        <a class="view" href="#">Board</a>
+        <button class="view">Standup</button>
+        <button class="view">Design</button>
+        <button class="view">Browser</button>
+        <button class="view">Factory</button>
+        <a class="view" aria-current="page" href="#">Azure<i class="dot" aria-label="Nonprod is failing" role="img"></i></a>
+      </nav>
+    </div>
+    <div class="tabs">
+      <nav aria-label="Azure">
+        <a class="tab" href="#">System</a>
+        <a class="tab" href="#">Environments</a>
+        <a class="tab" aria-current="page" href="#">Resources</a>
+        <a class="tab" href="#">Pipelines <span class="badge" title="Runs that wait for you or failed">2</span></a>
+        <a class="tab" href="#">Alerts <span class="badge" title="Alerts firing">4</span></a>
+        <a class="tab" href="#">Logs</a>
+        <a class="tab late" href="#">Access</a>
+        <a class="tab late" href="#">Cost</a>
+      </nav>
+      <span style="flex: 1"></span>
+      <button class="ib" aria-label="Search Azure" title="Search Everywhere, Azure tab (⇧⇧)">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="7" cy="7" r="4.5"></circle>
+          <path d="m10.5 10.5 3 3"></path>
+        </svg>
+      </button>
+      <a class="vpn" href="#" title="Connected. Private resources can be read"><span class="mk" aria-label="Connected" data-s="ok" role="img"></span>VPN</a>
+      <div class="time" aria-label="Time" data-past="false" role="group">
+        <button class="ib" aria-label="Pause" title="Pause">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M5.5 3.5v9M10.5 3.5v9"></path>
+          </svg>
+        </button>
+        <span class="mono">10:58:00</span>
+        <span>live</span>
+      </div>
+      <a class="ib" aria-label="Azure settings" href="#" title="Azure settings">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="8" cy="8" r="2"></circle>
+          <path d="M8 1.75v2M8 12.25v2M1.75 8h2M12.25 8h2M3.6 3.6 5 5M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4"></path>
+        </svg>
+      </a>
+    </div>
+    <div class="body">
+      <div class="crow">
+        <nav class="crumbs" aria-label="Breadcrumb">
+          <a href="#">Resources</a>
+          <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+            <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+          </svg>
+          <span aria-current="page">Postgres <span class="mono">psql-orders-np-eus</span></span>
+        </nav>
+        <button class="ib" style="margin-left: -12px" aria-haspopup="menu" aria-label="Actions for psql-orders-np-eus" title="Actions for psql-orders-np-eus">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+          </svg>
+        </button>
+        <nav class="here" aria-label="Neighbours"><a href="#"><span class="mk" aria-label="Failing" data-s="bad" role="img"></span>api</a><i></i><b><span class="mk" aria-label="To watch" data-s="warn" role="img"></span>Postgres</b></nav>
+      </div>
+      <header class="head">
+        <div class="state">
+          <span class="mk" aria-label="To watch" data-s="warn" role="img"></span>
+          <h1>Postgres in nonprod is to watch</h1>
+          <span class="sub clip facts" title="The certificates list is 40× slower since 10:40. It is not the cause of the 500s">
+            The certificates list is 40× slower since 10:40. It is not the cause of the 500s
+          </span>
+          <div style="display: flex; gap: 4px" aria-label="Environment" role="group">
+            <button class="pick" aria-pressed="false" title="No slow query"><span class="env" data-env="dev">dev</span><span class="mk" aria-label="Healthy" data-s="ok" role="img"></span>healthy</button>
+            <button class="pick" aria-pressed="true" title="The certificates list is 40× slower"><span class="env" data-env="nonprod">nonprod</span><span class="mk" aria-label="To watch" data-s="warn" role="img"></span>1 slow</button>
+            <button class="pick" aria-pressed="false" title="No slow query"><span class="env" data-env="prod">prod</span><span class="mk" aria-label="Healthy" data-s="ok" role="img"></span>healthy</button>
+          </div>
+        </div>
+        <div class="lead1" aria-label="The Lead says">
+          <span class="face" aria-hidden="true">
+            <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+              <path d="M4 14.25V2.25"></path>
+              <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+            </svg>
+          </span>
+          <span class="clip" aria-live="polite" title="20261226_AddRotation dropped the index the certificates list needs. Put it back before prod: there it would read 2.1 million rows a call.">
+            20261226_AddRotation dropped the index the certificates list needs. Put it back before prod: there it would read 2.1 million rows a call.
+          </span>
+          <button class="btn sm">Let the Lead Fix It</button>
+          <button class="fo" aria-pressed="false" title="Follow the Lead’s work (⌃⌥F)"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M2.5 5.5V3.5A1 1 0 0 1 3.5 2.5H5.5M10.5 2.5H12.5A1 1 0 0 1 13.5 3.5V5.5M13.5 10.5V12.5A1 1 0 0 1 12.5 13.5H10.5M5.5 13.5H3.5A1 1 0 0 1 2.5 12.5V10.5"></path><circle cx="8" cy="8" fill="currentColor" r="2.25" stroke="none"></circle></svg>Follow</button>
+          <div class="field tell" title="Quotes this page: Postgres, nonprod, 10:58. ↩ sends">
+            <input aria-label="Tell the Lead" placeholder="Tell the Lead…" type="text">
+          </div>
+          <button class="ib" aria-label="Open the Lead’s window" aria-pressed="false" title="Open the Lead’s window">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <rect height="10" rx="1.5" width="12" x="2" y="3"></rect>
+              <path d="M10 3v10"></path>
+            </svg>
+          </button>
+        </div>
+      </header>
+      <div class="split" style="--side: 560px">
+        <div class="col">
+          <section class="sec" aria-label="Queries">
+            <div class="sh">
+              <h2 title="From Query Store, by total time, since 10:00">Queries</h2>
+              <span class="n">4 by total time in ordersdb</span>
+              <span class="qm">
+                <span class="rf" aria-label="A Builder reads this" data-r="builder" role="img" title="A Builder reads this">
+                  <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                    <path d="M3.25 12.75L8.5 7.5" stroke-width="2"></path>
+                    <path d="M7.5 2.75L13.25 8.5L10.75 11L5 5.25Z" fill="currentColor"></path>
+                  </svg>
+                </span>
+              </span>
+              <span class="end"><a class="btn ghost sm" href="#" title="ordersdb in the Database tool window, read-only">Open In › Database</a></span>
+            </div>
+            <div class="tbl" style="--cols: 12px minmax(0,1fr) 56px 56px 56px 64px 80px" aria-label="Queries by total time" role="table">
+              <div class="tr th" role="row">
+                <span></span>
+                <span role="columnheader">Query</span>
+                <span class="num" role="columnheader">Mean</span>
+                <span class="num" role="columnheader">Before</span>
+                <span class="num" role="columnheader">Calls</span>
+                <span role="columnheader" title="Share of the server’s time">Share</span>
+                <span></span>
+              </div>
+              <div class="tr" data-on="true" role="row">
+                <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
+                <button class="hit" aria-pressed="true" title="Certificates expiring soon">Certificates expiring soon</button>
+                <span class="num">1.61 s</span>
+                <span class="num">40 ms</span>
+                <span class="num">2,340</span>
+                <span title="62% of the server’s time">
+                  <span class="share"><i style="width: 62%" data-s="warn"></i></span>
+                </span>
+                <span class="acts">
+                  <a class="ib" aria-label="Open Certificates expiring soon in Database" href="#" title="Open In › Database">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M3 8h9.5M8.5 4l4 4-4 4"></path>
+                    </svg>
+                  </a>
+                  <button class="ib" aria-label="Ask the Lead about Certificates expiring soon" title="Ask the Lead (⌘L)">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                    </svg>
+                  </button>
+                  <button class="ib" aria-haspopup="menu" aria-label="Actions for Certificates expiring soon" title="Actions for Certificates expiring soon">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                    </svg>
+                  </button>
+                </span>
+              </div>
+              <div class="tr" data-on="false" role="row">
+                <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+                <button class="hit" aria-pressed="false" title="Orders of a certificate">Orders of a certificate</button>
+                <span class="num">4 ms</span>
+                <span class="num">4 ms</span>
+                <span class="num">4,880</span>
+                <span title="9% of the server’s time">
+                  <span class="share"><i style="width: 9%" data-s="ok"></i></span>
+                </span>
+                <span class="acts">
+                  <a class="ib" aria-label="Open Orders of a certificate in Database" href="#" title="Open In › Database">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M3 8h9.5M8.5 4l4 4-4 4"></path>
+                    </svg>
+                  </a>
+                  <button class="ib" aria-label="Ask the Lead about Orders of a certificate" title="Ask the Lead (⌘L)">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                    </svg>
+                  </button>
+                  <button class="ib" aria-haspopup="menu" aria-label="Actions for Orders of a certificate" title="Actions for Orders of a certificate">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                    </svg>
+                  </button>
+                </span>
+              </div>
+              <div class="tr" data-on="false" role="row">
+                <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+                <button class="hit" aria-pressed="false" title="Write a certificate event">Write a certificate event</button>
+                <span class="num">2 ms</span>
+                <span class="num">2 ms</span>
+                <span class="num">1,212</span>
+                <span title="3% of the server’s time">
+                  <span class="share"><i style="width: 3%" data-s="ok"></i></span>
+                </span>
+                <span class="acts">
+                  <a class="ib" aria-label="Open Write a certificate event in Database" href="#" title="Open In › Database">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M3 8h9.5M8.5 4l4 4-4 4"></path>
+                    </svg>
+                  </a>
+                  <button class="ib" aria-label="Ask the Lead about Write a certificate event" title="Ask the Lead (⌘L)">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                    </svg>
+                  </button>
+                  <button class="ib" aria-haspopup="menu" aria-label="Actions for Write a certificate event" title="Actions for Write a certificate event">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                    </svg>
+                  </button>
+                </span>
+              </div>
+              <div class="tr" data-on="false" role="row">
+                <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+                <button class="hit" aria-pressed="false" title="Set rotation due">Set rotation due</button>
+                <span class="num">6 ms</span>
+                <span class="num">new</span>
+                <span class="num">96</span>
+                <span title="1% of the server’s time">
+                  <span class="share"><i style="width: 1%" data-s="ok"></i></span>
+                </span>
+                <span class="acts">
+                  <a class="ib" aria-label="Open Set rotation due in Database" href="#" title="Open In › Database">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M3 8h9.5M8.5 4l4 4-4 4"></path>
+                    </svg>
+                  </a>
+                  <button class="ib" aria-label="Ask the Lead about Set rotation due" title="Ask the Lead (⌘L)">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                    </svg>
+                  </button>
+                  <button class="ib" aria-haspopup="menu" aria-label="Actions for Set rotation due" title="Actions for Set rotation due">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                    </svg>
+                  </button>
+                </span>
+              </div>
+            </div>
+          </section>
+          <section class="sec" aria-label="Migrations">
+            <div class="sh">
+              <h2>Migrations</h2>
+              <span class="n">in ordersdb</span>
+            </div>
+            <div class="tbl" style="--cols: 12px minmax(0,1fr) 64px 56px 56px 56px 80px" aria-label="Migrations and where they ran" role="table">
+              <div class="tr th" role="row">
+                <span></span>
+                <span role="columnheader">Migration</span>
+                <span role="columnheader">Ticket</span>
+                <span class="num" role="columnheader">Dev</span>
+                <span class="num" role="columnheader">Nonprod</span>
+                <span class="num" role="columnheader">Prod</span>
+                <span></span>
+              </div>
+              <div class="tr" data-on="false" role="row">
+                <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
+                <button class="hit mono" aria-pressed="false" title="20261226_AddRotation">20261226_AddRotation</button>
+                <a style="position: relative; z-index: 1" href="#">ORD-812</a>
+                <span class="num">10:35</span>
+                <span class="num">10:40</span>
+                <span class="num">held</span>
+                <span class="acts">
+                  <a class="ib" aria-label="Open 20261226_AddRotation.cs" href="#" title="Go to Source (F4)">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"></path>
+                    </svg>
+                  </a>
+                  <button class="ib" aria-label="Ask the Lead about 20261226_AddRotation" title="Ask the Lead (⌘L)">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                    </svg>
+                  </button>
+                  <button class="ib" aria-haspopup="menu" aria-label="Actions for 20261226_AddRotation" title="Actions for 20261226_AddRotation">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                    </svg>
+                  </button>
+                </span>
+              </div>
+            </div>
+            <button class="fold" aria-expanded="false"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="m6 3.5 4.5 4.5L6 12.5"></path></svg>3 applied everywhere</button>
+          </section>
+          <section class="sec" aria-label="Connections">
+            <div class="sh">
+              <h2>Connections</h2>
+              <span class="n">38 of 859</span>
+            </div>
+            <div class="tbl" style="--cols: 12px minmax(0,1fr) 56px 56px 176px 80px" aria-label="Connections by client" role="table">
+              <div class="tr th" role="row">
+                <span></span>
+                <span role="columnheader">Client</span>
+                <span class="num" role="columnheader">Open</span>
+                <span class="num" role="columnheader">Busy</span>
+                <span role="columnheader">Signs in as</span>
+                <span></span>
+              </div>
+              <div class="tr" role="row">
+                <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
+                <a class="hit" href="#" title="api">api</a>
+                <span class="num">30</span>
+                <span class="num">11</span>
+                <span class="mono" title="id-orders-np-api">id-orders-np-api</span>
+                <span class="acts">
+                  <button class="ib" aria-label="Ask the Lead about api" title="Ask the Lead (⌘L)">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                    </svg>
+                  </button>
+                  <button class="ib" aria-haspopup="menu" aria-label="Actions for api" title="Actions for api">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                    </svg>
+                  </button>
+                </span>
+              </div>
+              <div class="tr" role="row">
+                <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+                <a class="hit" href="#" title="integration">integration</a>
+                <span class="num">5</span>
+                <span class="num">1</span>
+                <span class="mono" title="id-orders-np-integration">id-orders-np-integration</span>
+                <span class="acts">
+                  <button class="ib" aria-label="Ask the Lead about integration" title="Ask the Lead (⌘L)">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                    </svg>
+                  </button>
+                  <button class="ib" aria-haspopup="menu" aria-label="Actions for integration" title="Actions for integration">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                    </svg>
+                  </button>
+                </span>
+              </div>
+              <div class="tr" role="row">
+                <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+                <a class="hit" href="#" title="PgBouncer and monitoring">PgBouncer and monitoring</a>
+                <span class="num">3</span>
+                <span class="num">0</span>
+                <span class="mono" title="Azure">Azure</span>
+                <span class="acts">
+                  <button class="ib" aria-label="Ask the Lead about PgBouncer and monitoring" title="Ask the Lead (⌘L)">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                    </svg>
+                  </button>
+                  <button class="ib" aria-haspopup="menu" aria-label="Actions for PgBouncer and monitoring" title="Actions for PgBouncer and monitoring">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                    </svg>
+                  </button>
+                </span>
+              </div>
+            </div>
+          </section>
+        </div>
+        <section class="col" style="gap: 12px" aria-label="Certificates expiring soon">
+          <div class="sec">
+            <div class="sh">
+              <span class="mk" aria-label="To watch" data-s="warn" role="img"></span>
+              <h2 class="clip" title="Certificates expiring soon">Certificates expiring soon</h2>
+              <span class="end">
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for Certificates expiring soon" title="Actions for Certificates expiring soon">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <dl class="kv" style="grid-template-columns: 72px minmax(0, 1fr)">
+              <dt>Called by</dt>
+              <dd><a class="jl" href="#">GET /certificates</a></dd>
+              <dt>In code</dt>
+              <dd><a class="jl" href="#">CertificateQueries.cs:88</a></dd>
+              <dt>Prod</dt>
+              <dd>Held. There it would take about 7 s a call</dd>
+            </dl>
+          </div>
+          <section class="sec" aria-label="Rows read">
+            <div class="sh">
+              <h2>Rows read to show 50</h2>
+            </div>
+            <div class="bars">
+              <span>Before</span>
+              <i style="width: 2px"></i>
+              <span class="num">50</span>
+              <span>Now</span>
+              <i style="width: 22.4%" data-now="true"></i>
+              <span class="num">471,524</span>
+              <span>Prod</span>
+              <i style="width: 100%; opacity: 0.5" data-now="true"></i>
+              <span class="num">2,104,330 if it ran</span>
+            </div>
+          </section>
+          <section class="sec" aria-label="Statement">
+            <div class="sh">
+              <h2>SQL</h2>
+              <span class="end"></span>
+            </div>
+            <pre class="code lns" style="overflow:hidden" data-keep=""><span class="ln" data-d="" data-keep=""><span class="sk" data-keep="">SELECT</span><span data-keep=""> c.id, c.order_id, c.expires_at</span></span><span class="ln" data-d="" data-keep=""><span class="sk" data-keep="">FROM</span><span data-keep=""> certificates c</span></span><span class="ln" data-d="" data-keep=""><span class="sk" data-keep="">WHERE</span><span data-keep=""> c.customer_id = $</span><span class="sn" data-keep="">1</span></span><span class="ln" data-d="hot" data-keep=""><span data-keep="">  </span><span class="sk" data-keep="">AND</span><span data-keep=""> c.expires_at &lt; $</span><span class="sn" data-keep="">2</span></span><span class="ln" data-d="" data-keep=""><span class="sk" data-keep="">ORDER</span><span data-keep=""> </span><span class="sk" data-keep="">BY</span><span data-keep=""> c.expires_at</span></span><span class="ln" data-d="" data-keep=""><span class="sk" data-keep="">LIMIT</span><span data-keep=""> </span><span class="sn" data-keep="">50</span></span></pre>
+          </section>
+          <section class="sec" aria-label="Plan">
+            <div class="sh">
+              <h2>Plan</h2>
+              <span class="n">40 ms → 1.61 s</span>
+            </div>
+            <pre class="code lns" style="overflow:hidden" data-keep=""><span class="ln" data-d="" data-keep=""><span data-keep="">  </span><span class="sk" data-keep="">Limit</span><span data-keep="">  (rows=</span><span class="sn" data-keep="">50</span><span data-keep="">)</span></span><span class="ln" data-d="del" data-keep=""><span data-keep="">− </span><span data-keep="">  </span><span class="sk" data-keep="">Index</span><span data-keep=""> Scan </span><span class="sk" data-keep="">using</span><span data-keep=""> ix_certificates_expires_at  (rows=</span><span class="sn" data-keep="">50</span><span data-keep="">)</span></span><span class="ln" data-d="add" data-keep=""><span data-keep="">+ </span><span data-keep="">  Sort </span><span class="sk" data-keep="">by</span><span data-keep=""> expires_at  (rows=</span><span class="sn" data-keep="">471</span><span data-keep="">,</span><span class="sn" data-keep="">524</span><span data-keep="">)</span></span><span class="ln" data-d="add" data-keep=""><span data-keep="">+ </span><span data-keep="">    Seq Scan </span><span class="sk" data-keep="">on</span><span data-keep=""> certificates  (rows=</span><span class="sn" data-keep="">471</span><span data-keep="">,</span><span class="sn" data-keep="">524</span><span data-keep="">)</span></span></pre>
+          </section>
+        </section>
+      </div>
+      <section class="sec" aria-label="Measures">
+        <div class="sh">
+          <h2 title="Drag along a chart to see the page at that time">Since 09:00</h2>
+          <span class="n"></span>
+        </div>
+        <div class="ms" style="--n: 5">
+          <div>
+            <div class="mh" title="Certificates list: 1.61 s, was 40 ms">
+              <span class="clip">Certificates list</span>
+              <span class="clip">was 40 ms</span>
+              <span class="mk" aria-label="To watch" data-s="warn" role="img"></span>
+              <b>1.61 s</b>
+            </div>
+            <div class="rail">
+              <svg class="g" aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 1000 36">
+                <path style="fill: var(--warning)" d="M0,36 L0.0,32.1 L16.9,32.2 L33.9,33.4 L50.8,33.3 L67.8,31.5 L84.7,30.3 L101.7,31.3 L118.6,32.5 L135.6,31.9 L152.5,30.8 L169.5,31.4 L186.4,33.4 L203.4,33.9 L220.3,32.7 L237.3,31.9 L254.2,32.9 L271.2,33.7 L288.1,32.5 L305.1,30.7 L322.0,30.7 L339.0,32.1 L355.9,32.4 L372.9,31.1 L389.8,30.8 L406.8,32.4 L423.7,33.9 L440.7,33.3 L457.6,32.0 L474.6,32.3 L491.5,33.6 L508.5,33.4 L525.4,31.5 L542.4,30.5 L559.3,31.5 L576.3,32.5 L593.2,31.7 L610.2,30.6 L627.1,31.4 L644.1,33.3 L661.0,33.8 L678.0,32.5 L694.9,31.9 L711.9,33.1 L728.8,33.9 L745.8,32.5 L762.7,30.8 L779.7,30.9 L796.6,32.2 L813.6,32.3 L830.5,30.9 L847.5,8.5 L864.4,10.2 L881.4,11.6 L898.3,10.9 L915.3,9.8 L932.2,10.3 L949.2,11.6 L966.1,11.3 L983.1,9.3 L1000.0,8.4 L1000,36 Z" fill-opacity="0.16">
+                </path>
+                <path style="stroke: var(--warning)" d="M0.0,32.1 L16.9,32.2 L33.9,33.4 L50.8,33.3 L67.8,31.5 L84.7,30.3 L101.7,31.3 L118.6,32.5 L135.6,31.9 L152.5,30.8 L169.5,31.4 L186.4,33.4 L203.4,33.9 L220.3,32.7 L237.3,31.9 L254.2,32.9 L271.2,33.7 L288.1,32.5 L305.1,30.7 L322.0,30.7 L339.0,32.1 L355.9,32.4 L372.9,31.1 L389.8,30.8 L406.8,32.4 L423.7,33.9 L440.7,33.3 L457.6,32.0 L474.6,32.3 L491.5,33.6 L508.5,33.4 L525.4,31.5 L542.4,30.5 L559.3,31.5 L576.3,32.5 L593.2,31.7 L610.2,30.6 L627.1,31.4 L644.1,33.3 L661.0,33.8 L678.0,32.5 L694.9,31.9 L711.9,33.1 L728.8,33.9 L745.8,32.5 L762.7,30.8 L779.7,30.9 L796.6,32.2 L813.6,32.3 L830.5,30.9 L847.5,8.5 L864.4,10.2 L881.4,11.6 L898.3,10.9 L915.3,9.8 L932.2,10.3 L949.2,11.6 L966.1,11.3 L983.1,9.3 L1000.0,8.4" fill="none" stroke-width="1.5" vector-effect="non-scaling-stroke">
+                </path>
+              </svg>
+              <input class="scrub" aria-label="Certificates list: time, from 09:00 to now" aria-valuetext="10:58" max="658" min="540" type="range" value="658">
+            </div>
+          </div>
+          <div>
+            <div class="mh" title="CPU: 61%, was 31%">
+              <span class="clip">CPU</span>
+              <span class="clip">was 31%</span>
+              <span class="mk" aria-label="To watch" data-s="warn" role="img"></span>
+              <b>61%</b>
+            </div>
+            <div class="rail">
+              <svg class="g" aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 1000 36">
+                <path style="fill: var(--warning)" d="M0,36 L0.0,24.6 L16.9,24.7 L33.9,25.9 L50.8,25.8 L67.8,24.0 L84.7,22.8 L101.7,23.8 L118.6,25.0 L135.6,24.4 L152.5,23.3 L169.5,23.9 L186.4,25.9 L203.4,26.4 L220.3,25.2 L237.3,24.4 L254.2,25.4 L271.2,26.2 L288.1,25.0 L305.1,23.2 L322.0,23.2 L339.0,24.6 L355.9,24.9 L372.9,23.6 L389.8,23.3 L406.8,24.9 L423.7,26.4 L440.7,25.8 L457.6,24.5 L474.6,24.8 L491.5,26.1 L508.5,25.9 L525.4,24.0 L542.4,23.0 L559.3,24.0 L576.3,25.0 L593.2,24.2 L610.2,23.1 L627.1,23.9 L644.1,25.8 L661.0,26.3 L678.0,25.0 L694.9,24.4 L711.9,25.6 L728.8,26.4 L745.8,25.0 L762.7,23.3 L779.7,23.4 L796.6,24.7 L813.6,24.8 L830.5,23.4 L847.5,14.2 L864.4,15.9 L881.4,17.3 L898.3,16.6 L915.3,15.5 L932.2,16.0 L949.2,17.3 L966.1,17.0 L983.1,15.0 L1000.0,14.1 L1000,36 Z" fill-opacity="0.16">
+                </path>
+                <path style="stroke: var(--warning)" d="M0.0,24.6 L16.9,24.7 L33.9,25.9 L50.8,25.8 L67.8,24.0 L84.7,22.8 L101.7,23.8 L118.6,25.0 L135.6,24.4 L152.5,23.3 L169.5,23.9 L186.4,25.9 L203.4,26.4 L220.3,25.2 L237.3,24.4 L254.2,25.4 L271.2,26.2 L288.1,25.0 L305.1,23.2 L322.0,23.2 L339.0,24.6 L355.9,24.9 L372.9,23.6 L389.8,23.3 L406.8,24.9 L423.7,26.4 L440.7,25.8 L457.6,24.5 L474.6,24.8 L491.5,26.1 L508.5,25.9 L525.4,24.0 L542.4,23.0 L559.3,24.0 L576.3,25.0 L593.2,24.2 L610.2,23.1 L627.1,23.9 L644.1,25.8 L661.0,26.3 L678.0,25.0 L694.9,24.4 L711.9,25.6 L728.8,26.4 L745.8,25.0 L762.7,23.3 L779.7,23.4 L796.6,24.7 L813.6,24.8 L830.5,23.4 L847.5,14.2 L864.4,15.9 L881.4,17.3 L898.3,16.6 L915.3,15.5 L932.2,16.0 L949.2,17.3 L966.1,17.0 L983.1,15.0 L1000.0,14.1" fill="none" stroke-width="1.5" vector-effect="non-scaling-stroke">
+                </path>
+              </svg>
+              <input class="scrub" aria-label="CPU: time, from 09:00 to now" aria-valuetext="10:58" max="658" min="540" type="range" value="658">
+            </div>
+          </div>
+          <div>
+            <div class="mh" title="Reads a second: 2,410, was 180">
+              <span class="clip">Reads a second</span>
+              <span class="clip">was 180</span>
+              <span class="mk" aria-label="To watch" data-s="warn" role="img"></span>
+              <b>2,410</b>
+            </div>
+            <div class="rail">
+              <svg class="g" aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 1000 36">
+                <path style="fill: var(--warning)" d="M0,36 L0.0,30.9 L16.9,31.0 L33.9,32.2 L50.8,32.1 L67.8,30.3 L84.7,29.1 L101.7,30.1 L118.6,31.3 L135.6,30.7 L152.5,29.6 L169.5,30.2 L186.4,32.2 L203.4,32.7 L220.3,31.5 L237.3,30.7 L254.2,31.7 L271.2,32.5 L288.1,31.3 L305.1,29.5 L322.0,29.5 L339.0,30.9 L355.9,31.2 L372.9,29.9 L389.8,29.6 L406.8,31.2 L423.7,32.7 L440.7,32.1 L457.6,30.8 L474.6,31.1 L491.5,32.4 L508.5,32.2 L525.4,30.3 L542.4,29.3 L559.3,30.3 L576.3,31.3 L593.2,30.5 L610.2,29.4 L627.1,30.2 L644.1,32.1 L661.0,32.6 L678.0,31.3 L694.9,30.7 L711.9,31.9 L728.8,32.7 L745.8,31.3 L762.7,29.6 L779.7,29.7 L796.6,31.0 L813.6,31.1 L830.5,29.7 L847.5,9.1 L864.4,10.8 L881.4,12.2 L898.3,11.5 L915.3,10.4 L932.2,10.9 L949.2,12.2 L966.1,11.9 L983.1,9.9 L1000.0,9.0 L1000,36 Z" fill-opacity="0.16">
+                </path>
+                <path style="stroke: var(--warning)" d="M0.0,30.9 L16.9,31.0 L33.9,32.2 L50.8,32.1 L67.8,30.3 L84.7,29.1 L101.7,30.1 L118.6,31.3 L135.6,30.7 L152.5,29.6 L169.5,30.2 L186.4,32.2 L203.4,32.7 L220.3,31.5 L237.3,30.7 L254.2,31.7 L271.2,32.5 L288.1,31.3 L305.1,29.5 L322.0,29.5 L339.0,30.9 L355.9,31.2 L372.9,29.9 L389.8,29.6 L406.8,31.2 L423.7,32.7 L440.7,32.1 L457.6,30.8 L474.6,31.1 L491.5,32.4 L508.5,32.2 L525.4,30.3 L542.4,29.3 L559.3,30.3 L576.3,31.3 L593.2,30.5 L610.2,29.4 L627.1,30.2 L644.1,32.1 L661.0,32.6 L678.0,31.3 L694.9,30.7 L711.9,31.9 L728.8,32.7 L745.8,31.3 L762.7,29.6 L779.7,29.7 L796.6,31.0 L813.6,31.1 L830.5,29.7 L847.5,9.1 L864.4,10.8 L881.4,12.2 L898.3,11.5 L915.3,10.4 L932.2,10.9 L949.2,12.2 L966.1,11.9 L983.1,9.9 L1000.0,9.0" fill="none" stroke-width="1.5" vector-effect="non-scaling-stroke">
+                </path>
+              </svg>
+              <input class="scrub" aria-label="Reads a second: time, from 09:00 to now" aria-valuetext="10:58" max="658" min="540" type="range" value="658">
+            </div>
+          </div>
+          <div>
+            <div class="mh" title="Connections: 38, of 859"><span class="clip">Connections</span><span class="clip">of 859</span><b>38</b></div>
+            <div class="rail">
+              <svg class="g" aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 1000 36">
+                <path style="fill: var(--chart-1)" d="M0,36 L0.0,24.9 L16.9,25.0 L33.9,26.2 L50.8,26.1 L67.8,24.3 L84.7,23.1 L101.7,24.1 L118.6,25.3 L135.6,24.7 L152.5,23.6 L169.5,24.2 L186.4,26.2 L203.4,26.7 L220.3,25.5 L237.3,24.7 L254.2,25.7 L271.2,26.5 L288.1,25.3 L305.1,23.5 L322.0,23.5 L339.0,24.9 L355.9,25.2 L372.9,23.9 L389.8,23.6 L406.8,25.2 L423.7,26.7 L440.7,26.1 L457.6,24.8 L474.6,25.1 L491.5,26.4 L508.5,26.2 L525.4,24.3 L542.4,23.3 L559.3,24.3 L576.3,25.3 L593.2,24.5 L610.2,23.4 L627.1,24.2 L644.1,26.1 L661.0,26.6 L678.0,25.3 L694.9,24.7 L711.9,25.9 L728.8,26.7 L745.8,25.3 L762.7,23.6 L779.7,23.7 L796.6,25.0 L813.6,25.1 L830.5,23.7 L847.5,23.5 L864.4,25.2 L881.4,26.6 L898.3,25.9 L915.3,24.8 L932.2,25.3 L949.2,26.6 L966.1,26.3 L983.1,24.3 L1000.0,23.4 L1000,36 Z" fill-opacity="0.16">
+                </path>
+                <path style="stroke: var(--chart-1)" d="M0.0,24.9 L16.9,25.0 L33.9,26.2 L50.8,26.1 L67.8,24.3 L84.7,23.1 L101.7,24.1 L118.6,25.3 L135.6,24.7 L152.5,23.6 L169.5,24.2 L186.4,26.2 L203.4,26.7 L220.3,25.5 L237.3,24.7 L254.2,25.7 L271.2,26.5 L288.1,25.3 L305.1,23.5 L322.0,23.5 L339.0,24.9 L355.9,25.2 L372.9,23.9 L389.8,23.6 L406.8,25.2 L423.7,26.7 L440.7,26.1 L457.6,24.8 L474.6,25.1 L491.5,26.4 L508.5,26.2 L525.4,24.3 L542.4,23.3 L559.3,24.3 L576.3,25.3 L593.2,24.5 L610.2,23.4 L627.1,24.2 L644.1,26.1 L661.0,26.6 L678.0,25.3 L694.9,24.7 L711.9,25.9 L728.8,26.7 L745.8,25.3 L762.7,23.6 L779.7,23.7 L796.6,25.0 L813.6,25.1 L830.5,23.7 L847.5,23.5 L864.4,25.2 L881.4,26.6 L898.3,25.9 L915.3,24.8 L932.2,25.3 L949.2,26.6 L966.1,26.3 L983.1,24.3 L1000.0,23.4" fill="none" stroke-width="1.5" vector-effect="non-scaling-stroke">
+                </path>
+              </svg>
+              <input class="scrub" aria-label="Connections: time, from 09:00 to now" aria-valuetext="10:58" max="658" min="540" type="range" value="658">
+            </div>
+          </div>
+          <div>
+            <div class="mh" title="Storage: 41 GB, 32% of 128"><span class="clip">Storage</span><span class="clip">32% of 128</span><b>41 GB</b></div>
+            <div class="rail">
+              <svg class="g" aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 1000 36">
+                <path style="fill: var(--chart-1)" d="M0,36 L0.0,24.4 L16.9,24.4 L33.9,24.4 L50.8,24.4 L67.8,24.4 L84.7,24.4 L101.7,24.4 L118.6,24.4 L135.6,24.4 L152.5,24.4 L169.5,24.4 L186.4,24.4 L203.4,24.4 L220.3,24.4 L237.3,24.4 L254.2,24.4 L271.2,24.4 L288.1,24.4 L305.1,24.4 L322.0,24.4 L339.0,24.4 L355.9,24.4 L372.9,24.4 L389.8,24.4 L406.8,24.4 L423.7,24.4 L440.7,24.4 L457.6,24.4 L474.6,24.4 L491.5,24.4 L508.5,24.4 L525.4,24.4 L542.4,24.4 L559.3,24.4 L576.3,24.4 L593.2,24.4 L610.2,24.4 L627.1,24.4 L644.1,24.4 L661.0,24.4 L678.0,24.4 L694.9,24.4 L711.9,24.4 L728.8,24.4 L745.8,24.4 L762.7,24.4 L779.7,24.4 L796.6,24.4 L813.6,24.4 L830.5,24.4 L847.5,24.4 L864.4,24.4 L881.4,24.4 L898.3,24.4 L915.3,24.4 L932.2,24.4 L949.2,24.4 L966.1,24.4 L983.1,24.4 L1000.0,24.4 L1000,36 Z" fill-opacity="0.16">
+                </path>
+                <path style="stroke: var(--chart-1)" d="M0.0,24.4 L16.9,24.4 L33.9,24.4 L50.8,24.4 L67.8,24.4 L84.7,24.4 L101.7,24.4 L118.6,24.4 L135.6,24.4 L152.5,24.4 L169.5,24.4 L186.4,24.4 L203.4,24.4 L220.3,24.4 L237.3,24.4 L254.2,24.4 L271.2,24.4 L288.1,24.4 L305.1,24.4 L322.0,24.4 L339.0,24.4 L355.9,24.4 L372.9,24.4 L389.8,24.4 L406.8,24.4 L423.7,24.4 L440.7,24.4 L457.6,24.4 L474.6,24.4 L491.5,24.4 L508.5,24.4 L525.4,24.4 L542.4,24.4 L559.3,24.4 L576.3,24.4 L593.2,24.4 L610.2,24.4 L627.1,24.4 L644.1,24.4 L661.0,24.4 L678.0,24.4 L694.9,24.4 L711.9,24.4 L728.8,24.4 L745.8,24.4 L762.7,24.4 L779.7,24.4 L796.6,24.4 L813.6,24.4 L830.5,24.4 L847.5,24.4 L864.4,24.4 L881.4,24.4 L898.3,24.4 L915.3,24.4 L932.2,24.4 L949.2,24.4 L966.1,24.4 L983.1,24.4 L1000.0,24.4" fill="none" stroke-width="1.5" vector-effect="non-scaling-stroke">
+                </path>
+              </svg>
+              <input class="scrub" aria-label="Storage: time, from 09:00 to now" aria-valuetext="10:58" max="658" min="540" type="range" value="658">
+            </div>
+          </div>
+        </div>
+      </section>
+      <div class="two">
+        <section class="sec" aria-label="Server">
+          <div class="sh">
+            <h2>Server</h2>
+            <span class="n"></span>
+            <span class="end"><a class="jl mono" href="#">infra/postgres/main.tf</a></span>
+          </div>
+          <dl class="kv">
+            <dt>Version</dt>
+            <dd class="clip" title="PostgreSQL 16.4">PostgreSQL 16.4</dd>
+            <dt>Size</dt>
+            <dd class="clip" title="D4ds_v5, 4 vCores">D4ds_v5, 4 vCores</dd>
+            <dt>Standby</dt>
+            <dd class="clip" title="zone 2, 0 s behind">zone 2, 0 s behind</dd>
+            <dt>Restore from</dt>
+            <dd class="clip" title="19 Dec 10:58 onwards, 7 days">19 Dec 10:58 onwards, 7 days</dd>
+            <dt>Maintenance</dt>
+            <dd class="clip" title="Sundays 02:00 UTC">Sundays 02:00 UTC</dd>
+            <dt>Network</dt>
+            <dd class="clip" title="private endpoint only">private endpoint only</dd>
+          </dl>
+        </section>
+        <section class="sec" aria-label="Your access">
+          <div class="sh">
+            <h2>Your access</h2>
+            <span class="n"></span>
+            <span class="end"><a href="#">Access</a></span>
+          </div>
+          <dl class="kv">
+            <dt>ordersdb</dt>
+            <dd class="clip" title="read-only, through grp-orders-db-read">read-only, through grp-orders-db-read</dd>
+            <dt>Server</dt>
+            <dd class="clip" title="Contributor until 12:40, for ORD-812">Contributor until 12:40, for ORD-812</dd>
+            <dt>Sign-in</dt>
+            <dd class="clip" title="Microsoft Entra only">Microsoft Entra only</dd>
+            <dt>Personal data</dt>
+            <dd class="clip" title="masked: holder_name, holder_email">masked: holder_name, holder_email</dd>
+            <dt>Schema</dt>
+            <dd class="clip" title="only by migration, on a ticket">only by migration, on a ticket</dd>
+          </dl>
+        </section>
+      </div>
+    </div>
+  </div>
+  <div class="dlgs">
+    <div class="scrim"></div>
+    <section class="dlg" aria-label="Restart psql-orders-np-eus?" aria-modal="true" role="alertdialog">
+      <div style="display: flex; align-items: center; gap: 8px">
+        <h2 style="flex: 1">Restart psql-orders-np-eus?</h2>
+        <span class="env" data-env="nonprod">nonprod</span>
+      </div>
+      <pre class="code" style="overflow:hidden" data-keep=""><span class="sx" data-keep="">az</span><span data-keep=""> postgres flexible-server restart -g rg-orders-containers-nonprod-eus-001 -n psql-orders-np-eus</span></pre>
+      <dl class="kv">
+        <dt>Does</dt>
+        <dd><span>Drops every connection for about a minute. It does not bring the index back.</span></dd>
+        <dt>Now</dt>
+        <dd><span>38 connections open</span></dd>
+        <dt>As</dt>
+        <dd><span>you, Contributor until 12:40</span></dd>
+        <dt>Undo</dt>
+        <dd><span>Nothing to undo</span></dd>
+      </dl>
+      <footer>
+        <button class="btn" id="no">Cancel</button>
+        <button class="btn primary" id="float">Restart</button>
+      </footer>
+    </section>
+  </div>
+  <footer class="stat" aria-label="Status bar">
+    <span class="path clip">Azure <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">Postgres</span></span>
+    <span class="end"><span class="bi">main</span></span>
+  </footer>
+</div>

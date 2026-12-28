@@ -1,0 +1,308 @@
+<div class="ide shell win" style="min-height: 900px;position:relative;inset:auto;box-sizing:border-box;width:1440px;height:900px" data-theme="dark">
+  <header class="tbar" aria-label="Title bar">
+    <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+    <div class="grp">
+      <button class="gb" title="Project">orders<svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></button>
+      <button class="gb" title="Branch"><svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14"><circle cx="4.5" cy="4" r="1.75"></circle><circle cx="11" cy="6" r="1.75"></circle><path d="M4.5 5.75V14M11 7.75c0 2.25-1.5 3.25-6.5 3.25"></path></svg>main<svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></button>
+    </div>
+    <a class="gb" href="#" title="Work (⌘1)">Work</a>
+    <span style="flex: 1"></span>
+    <div class="grp">
+      <button class="gb" title="Run configuration">Orders.AppHost<svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></button>
+      <button class="gb sq" aria-label="Run" title="Run (⌃R)">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M5 3.5v9L12.5 8Z"></path>
+        </svg>
+      </button>
+    </div>
+    <button class="gb sq" aria-label="Search Everywhere" title="Search Everywhere (⇧⇧)">
+      <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+        <circle cx="7" cy="7" r="4.5"></circle>
+        <path d="m10.5 10.5 3 3"></path>
+      </svg>
+    </button>
+    <button class="gb sq" aria-label="Settings" title="Settings (⌘,)">
+      <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+        <circle cx="8" cy="8" r="2.25"></circle>
+        <path d="M8 1.75v2M8 12.25v2M1.75 8h2M12.25 8h2M3.6 3.6 5 5M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4"></path>
+      </svg>
+    </button>
+  </header>
+  <div class="mid">
+    <div class="stripe" aria-label="Tool windows, left" role="toolbar">
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M2 4.5A1 1 0 0 1 3 3.5h3.2l1.5 1.7H13a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1Z"></path>
+        </svg>
+        <span>Project</span>
+      </button>
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="8" cy="8" r="2.5"></circle>
+          <path d="M1.5 8h4M10.5 8h4"></path>
+        </svg>
+        <span>Commit</span>
+      </button>
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="4" cy="3.5" r="1.5"></circle>
+          <circle cx="4" cy="12.5" r="1.5"></circle>
+          <circle cx="12" cy="12.5" r="1.5"></circle>
+          <path d="M4 5v6M12 11V6.5a2 2 0 0 0-2-2H8M9.5 2.5l-2 2 2 2"></path>
+        </svg>
+        <span>Pulls</span>
+      </button>
+      <span style="flex: 1"></span>
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <rect height="10.5" rx="1.5" width="12.5" x="1.75" y="2.75"></rect>
+          <path d="m4.5 6 2 2-2 2M8.5 10h3"></path>
+        </svg>
+        <span>Terminal</span>
+      </button>
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M8 2.75 14 13.25H2ZM8 6.5v3.25M8 11.5v.01"></path>
+        </svg>
+        <span>Problems</span>
+      </button>
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="4.5" cy="4" r="1.75"></circle>
+          <circle cx="11" cy="6" r="1.75"></circle>
+          <path d="M4.5 5.75V14M11 7.75c0 2.25-1.5 3.25-6.5 3.25"></path>
+        </svg>
+        <span>Git</span>
+      </button>
+    </div>
+    <div class="eds">
+      <section class="isl" style="flex: 1" aria-label="Query" data-r="lead">
+        <div class="etabs">
+          <button class="tab" aria-current="page" title="Your own query on ordersdb"><svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14"><ellipse cx="8" cy="3.75" rx="5" ry="1.9"></ellipse><path d="M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8"></path></svg>ordersdb</button>
+          <span style="flex: 1"></span>
+          <span class="env" data-env="nonprod">nonprod</span>
+        </div>
+        <div class="tools" aria-label="Query Console" role="toolbar">
+          <button class="ib" aria-label="Execute" title="Execute (⌘↩)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M5 3.5v9L12.5 8Z"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-label="Browse Query History" title="Browse Query History">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M3 8a5 5 0 1 0 1.5-3.5M3 2.5v3h3M8 5.5V8l1.75 1.25"></path>
+            </svg>
+          </button>
+          <span class="ro" title="SELECT and EXPLAIN only, for you and for every agent"><svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14"><rect height="6.5" rx="1" width="9" x="3.5" y="7"></rect><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"></path></svg>Read-only</span>
+          <span class="clip" style="flex: 1" title="Signed in with Microsoft Entra">As you</span>
+        </div>
+        <div class="cbk" style="flex: none; border-radius: 0; background: none;overflow:hidden" data-keep=""><div class="cin" data-keep=""><div class="cdl" data-keep="" data-r="lead"><span class="no" data-keep="">1</span><span class="tx" data-keep=""><span class="sk" data-keep="">SELECT</span><span data-keep=""> id, name, confirmed_at</span></span></div><div class="cdl" data-keep="" data-r="lead"><span class="no" data-keep="">2</span><span class="tx" data-keep=""><span class="sk" data-keep="">FROM</span><span data-keep=""> orders</span></span></div><div class="cdl" data-keep="" data-r="lead"><span class="no" data-keep="">3</span><span class="tx" data-keep=""><span class="sk" data-keep="">WHERE</span><span data-keep=""> certificate_id = </span><span class="sn" data-keep="">8807</span><span data-keep="">;</span></span></div><div class="cdl" data-keep="" data-r="lead"><span class="no" data-keep="">4</span><span class="tx" data-keep=""></span></div></div></div>
+        <div class="tools" style="border-top: 1px solid var(--border-content)" aria-label="Result actions" role="toolbar">
+          <b style="padding: 0 6px; font-weight: 600; color: var(--fg-strong)">3 rows</b>
+          <span class="ro" title="holder_name and holder_email are personal data. You and the agents see the same">4 ms</span>
+          <span style="flex: 1"></span>
+          <button class="ib" aria-label="Search" title="Search (⌘F)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <circle cx="7" cy="7" r="4.5"></circle>
+              <path d="m10.5 10.5 3 3"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-label="Export Data" title="Export Data">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 10V2.75M5 5.5 8 2.5l3 3M3 9.5v3a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-3"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="fit">
+          <div class="scr" style="overflow:hidden">
+            <div class="tbl grid" style="--cols: 32px 88px minmax(0,1fr) minmax(0,1fr)" aria-label="Rows of the query" role="table">
+              <div class="tr th" role="row">
+                <span role="columnheader"></span>
+                <span role="columnheader">id</span>
+                <span role="columnheader">name</span>
+                <span role="columnheader">confirmed_at</span>
+              </div>
+              <div class="tr" data-r="lead" role="row">
+                <span class="cel num no1" role="cell"><span class="clip" title="1">1</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="31207">31207</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="orders:read">orders:read</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2026-11-18 09:12">2026-11-18 09:12</span></span>
+              </div>
+              <div class="tr" data-r="lead" role="row">
+                <span class="cel num no1" role="cell"><span class="clip" title="2">2</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="31208">31208</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="orders:write">orders:write</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2026-11-18 09:12">2026-11-18 09:12</span></span>
+              </div>
+              <div class="tr" data-r="lead" role="row">
+                <span class="cel num no1" role="cell"><span class="clip" title="3">3</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="31209">31209</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="certificates:renew">certificates:renew</span></span>
+                <span class="cel mono" role="cell"><span class="hid" title="No value">&lt;null&gt;</span></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <aside class="isl" style="flex: none; width: 300px" aria-label="Database">
+      <div class="twh">
+        <h3>Database</h3>
+        <span style="flex: 1"></span>
+        <button class="ib" aria-label="New" title="New (⌘N)">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M8 3v10M3 8h10"></path>
+          </svg>
+        </button>
+        <button class="ib" aria-label="Refresh" title="Refresh">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M13 8a5 5 0 1 1-1.5-3.5M13 2.5v3h-3"></path>
+          </svg>
+        </button>
+        <button class="ib" aria-label="Jump to Query Console" title="Jump to Query Console">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <rect height="10.5" rx="1.5" width="12.5" x="1.75" y="2.75"></rect>
+            <path d="m4.5 6 2 2-2 2M8.5 10h3"></path>
+          </svg>
+        </button>
+      </div>
+      <div class="tree" aria-label="Data sources" role="group">
+        <button class="nd" style="padding-left: 6px" aria-current="true" data-r="lead" title="ordersdb in nonprod, read-only">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <ellipse cx="8" cy="3.75" rx="5" ry="1.9"></ellipse>
+            <path d="M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8"></path>
+          </svg>
+          <span class="clip">ordersdb</span>
+          <span class="qm">
+            <span class="fwf" aria-label="The Lead reads this" data-r="lead" role="img" title="The Lead reads this">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M4 14.25V2.25"></path>
+                <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+              </svg>
+            </span>
+          </span>
+          <span class="env" data-env="nonprod">nonprod</span>
+        </button>
+        <button class="nd" style="padding-left: 22px" aria-current="false" data-r="lead" title="public">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M2 4.5A1 1 0 0 1 3 3.5h3.2l1.5 1.7H13a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1Z"></path>
+          </svg>
+          <span class="clip">public</span>
+        </button>
+        <button class="nd" style="padding-left: 38px" aria-current="false" data-r="lead" title="certificates: the Lead reads 41 rows">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <rect height="10.5" rx="1" width="11.5" x="2.25" y="2.75"></rect>
+            <path d="M2.25 6.25h11.5M6.5 6.25v7"></path>
+          </svg>
+          <span class="clip">certificates</span>
+          <span class="qm">
+            <span class="fwf" aria-label="The Lead reads this" data-r="lead" role="img" title="The Lead reads this">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M4 14.25V2.25"></path>
+                <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+              </svg>
+            </span>
+          </span>
+        </button>
+        <button class="nd" style="padding-left: 38px" aria-current="false" data-r="lead" title="customers">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <rect height="10.5" rx="1" width="11.5" x="2.25" y="2.75"></rect>
+            <path d="M2.25 6.25h11.5M6.5 6.25v7"></path>
+          </svg>
+          <span class="clip">customers</span>
+        </button>
+        <button class="nd" style="padding-left: 38px" aria-current="false" data-r="lead" title="orders">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <rect height="10.5" rx="1" width="11.5" x="2.25" y="2.75"></rect>
+            <path d="M2.25 6.25h11.5M6.5 6.25v7"></path>
+          </svg>
+          <span class="clip">orders</span>
+        </button>
+        <button class="nd" style="padding-left: 38px" aria-current="false" data-r="lead" title="__EFMigrationsHistory">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <rect height="10.5" rx="1" width="11.5" x="2.25" y="2.75"></rect>
+            <path d="M2.25 6.25h11.5M6.5 6.25v7"></path>
+          </svg>
+          <span class="clip">__EFMigrationsHistory</span>
+        </button>
+        <button class="nd" style="padding-left: 6px" aria-current="false" data-r="lead" title="ordersdb in dev">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <ellipse cx="8" cy="3.75" rx="5" ry="1.9"></ellipse>
+            <path d="M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8"></path>
+          </svg>
+          <span class="clip">ordersdb</span>
+          <span class="env" data-env="dev">dev</span>
+        </button>
+        <button class="nd" style="padding-left: 6px" aria-current="false" data-r="lead" title="ordersdb in the local container">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <ellipse cx="8" cy="3.75" rx="5" ry="1.9"></ellipse>
+            <path d="M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8"></path>
+          </svg>
+          <span class="clip">ordersdb</span>
+          <span class="env" data-env="local">local</span>
+        </button>
+      </div>
+    </aside>
+    <div class="stripe" aria-label="Tool windows, right" role="toolbar">
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="6" cy="5.5" r="2.25"></circle>
+          <path d="M1.75 13c.4-2.4 2-3.75 4.25-3.75S9.85 10.6 10.25 13M10.5 3.5a2.1 2.1 0 0 1 0 4M12 9.75c1.3.5 2 1.6 2.25 3.25"></path>
+        </svg>
+        <span>Agents</span>
+      </button>
+      <button class="sb" aria-pressed="true">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <ellipse cx="8" cy="3.75" rx="5" ry="1.9"></ellipse>
+          <path d="M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8"></path>
+        </svg>
+        <span>Database</span>
+        <span class="qm" style="position: absolute; top: 2px; right: 6px">
+          <span class="fwf" aria-label="The Lead reads ordersdb" data-r="lead" role="img" title="The Lead reads ordersdb">
+            <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+              <path d="M4 14.25V2.25"></path>
+              <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+            </svg>
+          </span>
+        </span>
+      </button>
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M2.5 5.5h9M9 3l2.5 2.5L9 8M13.5 10.5h-9M7 8 4.5 10.5 7 13"></path>
+        </svg>
+        <span>Endpoints</span>
+      </button>
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="8" cy="8" r="5.75"></circle>
+          <path d="M2.25 8h11.5M8 2.25c2.2 1.8 2.2 9.7 0 11.5M8 2.25c-2.2 1.8-2.2 9.7 0 11.5"></path>
+        </svg>
+        <span>Browser</span>
+      </button>
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M4 11V7a4 4 0 0 1 8 0v4l1 1H3ZM6.75 13.75h2.5"></path>
+        </svg>
+        <span>Notices</span>
+      </button>
+    </div>
+  </div>
+  <footer class="stat">
+    <span class="fsw" aria-label="Follow" data-on="false" data-r="lead" role="group">
+      <button class="ib" aria-label="Follow" aria-pressed="false" title="Follow (⌃⌥F)">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M2.5 5.5V3.5A1 1 0 0 1 3.5 2.5H5.5M10.5 2.5H12.5A1 1 0 0 1 13.5 3.5V5.5M13.5 10.5V12.5A1 1 0 0 1 12.5 13.5H10.5M5.5 13.5H3.5A1 1 0 0 1 2.5 12.5V10.5">
+          </path>
+          <circle cx="8" cy="8" fill="currentColor" r="2.25" stroke="none"></circle>
+        </svg>
+      </button>
+      <a class="ib whm" aria-label="Who to Follow" href="#" title="Who to Follow">
+        <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+          <path d="M3.5 6 8 10.5 12.5 6"></path>
+        </svg>
+      </a>
+    </span>
+    <span class="path clip">Database <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">ordersdb, nonprod</span></span>
+    <span class="end"><span class="bi">main</span><span class="bi">2 agents work</span></span>
+  </footer>
+</div>

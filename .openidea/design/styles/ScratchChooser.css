@@ -1,0 +1,60 @@
+/* src/features/scratch/ScratchChooser.module.css */
+.ScratchChooser__popup {
+  width: 320px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.ScratchChooser__body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding-bottom: var(--space-1);
+  font-size: var(--fs-ui);
+}
+.ScratchChooser__header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  color: var(--fg-strong);
+  line-height: 1.4;
+}
+.ScratchChooser__search {
+  flex: none;
+  margin: 0 var(--space-2) var(--space-1);
+  border-bottom: 1px solid var(--border-popup);
+}
+.ScratchChooser__list {
+  max-height: calc(20 * var(--h-list-row) + var(--space-2));
+}
+.ScratchChooser__divider {
+  width: 100%;
+  height: 1px;
+  background: var(--border-popup);
+}
+.ScratchChooser__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  flex: 1;
+}
+.ScratchChooser__label {
+  min-width: 0;
+  color: var(--fg-emphasis);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ScratchChooser__icon {
+  flex: none;
+}
+.ScratchChooser__active .ScratchChooser__label {
+  color: var(--fg-strong);
+}
+.ScratchChooser__empty {
+  padding: 6px 10px;
+  color: var(--fg-faint);
+  font-size: var(--fs-small);
+}

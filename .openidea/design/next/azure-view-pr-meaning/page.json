@@ -1,0 +1,26 @@
+{
+  "title": "Review: by meaning",
+  "group": "azure-review",
+  "place": 120,
+  "ownStyles": true,
+  "rows": [
+    { "id": "reading-the-change", "title": "Reading the change" }
+  ],
+  "frames": [
+    {
+      "id": "pr-meaning",
+      "title": "Review: by meaning",
+      "caption": "One window to read a change and decide on it, for a finished task and for a pull request.",
+      "row": "reading-the-change",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 960,
+      "states": [
+        { "id": "usual", "title": "Usual" },
+        { "id": "by-file", "title": "By file" },
+        { "id": "by-commit", "title": "By commit" }
+      ]
+    }
+  ]
+}

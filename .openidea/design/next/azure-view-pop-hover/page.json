@@ -1,0 +1,25 @@
+{
+  "title": "Hovering code",
+  "group": "azure-popups",
+  "place": 10,
+  "ownStyles": true,
+  "rows": [
+    { "id": "code-everything-that-shows-code", "title": "Code: everything that shows code" }
+  ],
+  "frames": [
+    {
+      "id": "pop-hover",
+      "title": "Hovering code",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "code-everything-that-shows-code",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1303,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1343 },
+        { "id": "pinned", "title": "Pinned", "height": 1343 }
+      ]
+    }
+  ]
+}

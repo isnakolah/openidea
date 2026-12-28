@@ -1,0 +1,106 @@
+{
+  "title": "Activity",
+  "group": "factory",
+  "place": 140,
+  "frames": [
+    {
+      "id": "comments",
+      "title": "Comments",
+      "x": 0,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "comments-reply",
+      "title": "Comments reply",
+      "x": 1480,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "comments-sent",
+      "title": "Comments sent",
+      "x": 2960,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "comments-write",
+      "title": "Comments write",
+      "x": 4440,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "comments-resolved",
+      "title": "Comments resolved",
+      "x": 5920,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "comments-long",
+      "title": "Comments long",
+      "x": 7400,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "activity-failed",
+      "title": "Activity failed",
+      "x": 8880,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "activity-permission",
+      "title": "Activity permission",
+      "x": 10360,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "activity-handover",
+      "title": "Activity handover",
+      "x": 11840,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

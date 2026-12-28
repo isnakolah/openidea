@@ -1,0 +1,62 @@
+{
+  "title": "Coin",
+  "group": "factory",
+  "place": 190,
+  "frames": [
+    {
+      "id": "coin-task",
+      "title": "Coin task",
+      "x": 0,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "coin-return",
+      "title": "Coin return",
+      "x": 1480,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "coin-pin",
+      "title": "Coin pin",
+      "x": 2960,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "coin-round",
+      "title": "Coin round",
+      "x": 4440,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "coin-restore",
+      "title": "Coin restore",
+      "x": 5920,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

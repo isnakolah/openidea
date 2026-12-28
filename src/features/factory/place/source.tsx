@@ -141,6 +141,8 @@ export const factorySource: AgentSource = {
   owns: (key) => (isLeadRow(key) ? hasLead() : !!useFactory.getState().factory && cardOf(taskOfRow(key)) !== undefined),
   home: () => (hasLead() ? LEAD_ROW : null),
   takes: ({ kind }: EditorInput) => {
+    // Without a factory Work has no views, so the design book stands beside it.
+    if (kind === DESIGN_KIND && !useFactory.getState().factory) return false;
     // A task has a tab of its own.
     if (LEAD_PAGES.has(kind) || OTHER_PAGES.has(kind)) return true;
     // With a factory the project's browser and its running game are views of the work.

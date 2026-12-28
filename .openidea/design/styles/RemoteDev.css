@@ -1,0 +1,110 @@
+/* src/features/remote-dev/RemoteDev.module.css */
+.RemoteDev__hint {
+  margin: 0 0 6px;
+  color: var(--fg-muted);
+  line-height: 1.5;
+}
+.RemoteDev__folders {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 4px 0;
+  max-height: 220px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.RemoteDev__listing {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: 3px 8px;
+  color: var(--fg-muted);
+  overflow-wrap: anywhere;
+}
+.RemoteDev__folder {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  width: 100%;
+  padding: 3px 8px;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+.RemoteDev__folder:hover, .RemoteDev__folder[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.RemoteDev__error {
+  color: var(--danger);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.RemoteDev__progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  margin-top: 4px;
+}
+.RemoteDev__progressLine {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  color: var(--fg-muted);
+}
+.RemoteDev__percent {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.RemoteDev__lost {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--warning);
+}
+.RemoteDev__statusContent {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.RemoteDev__relayed {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--warning);
+}
+.RemoteDev__statusLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.RemoteDev__flexGrow {
+  flex: 1;
+  min-width: 0;
+}
+.RemoteDev__pairBox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-elev);
+}
+.RemoteDev__pairHint {
+  margin: 0;
+  color: var(--fg-muted);
+  line-height: 1.45;
+}
+.RemoteDev__pairRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}

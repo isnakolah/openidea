@@ -1,0 +1,112 @@
+/* src/features/vcs/Worktrees.module.css */
+:root[data-form-factor="phone"] .Toolbar__toolWindowActions, :root[data-form-factor="phone"] .Toolbar__toolWindowRail {
+  --size-icon-button-small: var(--h-list-row);
+  --toolbar-icon-button-size: var(--size-icon-button-small);
+}
+:root[data-form-factor="phone"] .Toolbar__toolWindowRail {
+  --w-toolwindow-toolbar: var(--h-header);
+}
+.Toolbar__toolWindowRail {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: var(--w-toolwindow-toolbar);
+  min-height: 0;
+  gap: var(--space-0-5);
+  padding: var(--space-1) 0;
+  border-inline-end: 1px solid var(--border);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.Toolbar__toolWindowRail::-webkit-scrollbar {
+  display: none;
+}
+.Toolbar__toolWindowRail[aria-orientation="vertical"] {
+  --toolbar-icon-button-size: var(--size-icon-button-small);
+}
+.Worktrees__panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.Worktrees__body {
+  display: flex;
+  flex: 1;
+  gap: var(--space-1);
+  min-width: 0;
+  min-height: 0;
+  font-size: var(--fs-ui);
+}
+.Worktrees__tree {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.Worktrees__flat [data-tree-toggle] {
+  display: none;
+}
+.Worktrees__icon {
+  flex: none;
+  color: var(--fg-muted);
+}
+.Worktrees__blank {
+  width: 16px;
+  height: 16px;
+}
+.Worktrees__name {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  width: calc(var(--worktree-name-width) + var(--space-4) * 2);
+  max-width: 35%;
+  min-width: 0;
+  padding-inline-end: var(--space-4);
+}
+.Worktrees__name > svg {
+  flex: none;
+}
+.Worktrees__branch {
+  flex: none;
+  width: calc(var(--worktree-branch-width) + var(--space-4) * 2);
+  max-width: 30%;
+  padding-inline-end: var(--space-4);
+  color: var(--fg-muted);
+}
+.Worktrees__path {
+  flex: 1 1 0;
+  color: var(--fg-muted);
+}
+.Worktrees__hasReviews .Worktrees__path {
+  flex: 0 1 auto;
+  width: calc(var(--worktree-path-width) + var(--space-4) * 2);
+  max-width: 35%;
+  padding-inline-end: var(--space-4);
+}
+.Worktrees__truncated {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Worktrees__main {
+  font-weight: 600;
+}
+.Worktrees__kind {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.Worktrees__review {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--fg-secondary);
+}
+.Worktrees__review > svg {
+  flex: none;
+}

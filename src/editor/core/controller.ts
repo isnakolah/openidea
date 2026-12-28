@@ -1458,7 +1458,7 @@ export class EditorController implements SlotHost {
     const generation = {
       project: this.projectGeneration,
       admission: this.admissionGeneration,
-      sequence: ++this.openSequence,
+      sequence: o.background ? this.openSequence : ++this.openSequence,
       activation: this.activationGeneration,
       pane: o.pane && s.panes[o.pane] ? o.pane : s.activePane,
     };
@@ -1736,7 +1736,7 @@ export class EditorController implements SlotHost {
   async openInput(input: EditorInput, o: OpenOptions = {}) {
     const { kind, path } = input;
     if (path && (isClassFile(path) || (kind === "file" && isLibraryJavaSource(path)))) return this.openFile(path, o);
-    this.recordLeaving();
+    if (!o.background) this.recordLeaving();
     return this.toldWhenRefused(tabName(input, useContributions.getState().editorKinds), () =>
       this.admitInput(input, o, this.openingGeneration(o)),
     );
@@ -1848,7 +1848,7 @@ export class EditorController implements SlotHost {
     try {
       const before = withGroup(useTabs.getState());
       let s = before;
-      const activate = this.isCurrentOpening(generation);
+      const activate = !o.background && this.isCurrentOpening(generation);
       const restored = activate ? restoreMaximizedToolWindow() : false;
       const kinds = useContributions.getState().editorKinds;
       const lifecycle = documentLifecycle(input, kinds);

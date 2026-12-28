@@ -1,0 +1,30 @@
+{
+  "title": "Context menus",
+  "group": "azure-popups",
+  "place": 140,
+  "ownStyles": true,
+  "rows": [
+    { "id": "the-popup-system", "title": "The popup system" }
+  ],
+  "frames": [
+    {
+      "id": "pop-menu",
+      "title": "Context menus",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "the-popup-system",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1375,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1415 },
+        { "id": "refactor", "title": "Refactor", "height": 1415 },
+        { "id": "go-to", "title": "Go To", "height": 1415 },
+        { "id": "close-tabs", "title": "Close Tabs", "height": 1415 },
+        { "id": "new", "title": "New", "height": 1415 },
+        { "id": "git", "title": "Git", "height": 1415 },
+        { "id": "without-menu-icons", "title": "Without menu icons", "height": 1415 }
+      ]
+    }
+  ]
+}

@@ -8,7 +8,7 @@ import { PictureFolder, Pictures, type Picture } from "./pictures.ts";
 import { findPrivate } from "./privacy.ts";
 import { messageOf } from "./runtime.ts";
 import type { Stage } from "./stage.ts";
-import { chooseStates, planStates, type Click, type PlannedState } from "./states.ts";
+import { areaOf, chooseStates, planStates, type Click, type PlannedState } from "./states.ts";
 import { fontsInMarkup, parseCss, shareStyles } from "./styles.ts";
 
 /** The book does not show a drawing that is larger. */
@@ -35,6 +35,8 @@ export interface Job {
   /** Boards that only show another one in some state, and which. */
   statesOf?: Record<string, string>;
   clicks?: Click[];
+  /** Boards with more states than a frame takes: the area each further frame starts at, and its title. */
+  parts?: Record<string, { from: string; title: string }[]>;
   /** The Built frame a board will be. */
   becomes?: Record<string, string>;
   /** A class that turns the boards dark. */
@@ -117,7 +119,7 @@ export async function convert(job: Job, stage: Pick<Stage, "draw">, options: Con
       const others = Object.keys(shownBy).filter((name) => shownBy[name] === frame.board);
       // oxlint-disable-next-line no-await-in-loop -- one stage draws one board at a time
       const made = await drawBoard(job, frame, boards, others, pictureFolder, stage, result);
-      if (made.kept.length) drawn.push(made);
+      drawn.push(...made.filter(({ kept }) => kept.length));
     }
     finishPage({ job, page, id, drawn, pictureFolder, words: options.words ?? [], result });
   }
@@ -171,7 +173,7 @@ async function drawBoard(
   pictures: PictureFolder,
   stage: Pick<Stage, "draw">,
   result: Converted,
-): Promise<DrawnBoard> {
+): Promise<DrawnBoard[]> {
   const board = boards[frame.board]!;
   const drawn: Drawn[] = [];
   const states = planStates(board, { shownBy: shownBy.map((name) => boards[name]!), clicks: job.clicks });
@@ -195,14 +197,34 @@ async function drawBoard(
       if (state === states[0]) break;
     }
   }
-  const { kept, left } = chooseStates(drawn);
+  const chosen = inParts(frame, chooseStates(drawn, Infinity).kept, job.parts?.[board.name]).map((part) => ({
+    frame: part.frame,
+    ...chooseStates(part.drawn),
+  }));
+  const kept = chosen.flatMap((part) => part.kept);
+  const left = chosen.flatMap((part) => part.left);
   if (left.length) result.notes.push(`${board.name}: left out ${left.map(({ state }) => state.title).join(", ")}`);
   const said = (list: string[]) => [...new Set(list)].join(", ");
   const missing = said(kept.flatMap(({ shot }) => shot.missing));
   if (missing) result.notes.push(`${board.name}: a grey box for a picture that is not there: ${missing}`);
   const unresolved = said(kept.flatMap(({ shot }) => shot.unresolved));
   if (unresolved) result.notes.push(`${board.name}: nothing for ${unresolved}`);
-  return { frame, kept };
+  return chosen.map((part) => ({ frame: part.frame, kept: part.kept }));
+}
+
+/** The frames of a board: one, or one more from each area on that `parts` names. */
+function inParts(frame: FrameLayout, drawn: Drawn[], parts: { from: string; title: string }[] = []) {
+  const frames = [{ frame, drawn: [] as Drawn[] }];
+  for (const one of drawn) {
+    const next = parts[frames.length - 1];
+    if (next && areaOf(one.state) === next.from) {
+      frames.push({ frame: { ...frame, id: `${frame.id}-${next.from}`, title: next.title }, drawn: [] });
+    }
+    frames.at(-1)!.drawn.push(one);
+  }
+  if (drawn.length && frames.length <= parts.length)
+    throw new Error(`${frame.board} has no part “${parts[frames.length - 1]!.from}”`);
+  return frames;
 }
 
 /** Only the boards one needs travel to the page: a folder of them is many megabytes. */

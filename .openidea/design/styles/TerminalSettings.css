@@ -1,0 +1,48 @@
+/* src/features/settings/pages/TerminalSettings.module.css */
+.TerminalSettings__field, .TerminalSettings__shellControls {
+  width: 100%;
+}
+.TerminalSettings__shellControls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.TerminalSettings__shellControls > input {
+  flex: 1;
+  min-width: 0;
+}
+.TerminalSettings__families {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(265px, 100%), 1fr));
+  column-gap: var(--space-4);
+}
+.TerminalSettings__fontPicker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.TerminalSettings__metrics {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-4);
+}
+.TerminalSettings__metrics > div {
+  margin-inline: 0;
+  padding-inline: 0;
+}
+.TerminalSettings__options > div:first-child {
+  grid-template-columns: repeat(auto-fit, minmax(min(245px, 100%), 1fr));
+}
+@container settings-content (max-width: 440px) {
+  section .TerminalSettings__textRow[class] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .TerminalSettings__textRow > label {
+    padding-top: 0;
+  }
+  .TerminalSettings__textRow > :last-child {
+    grid-column: 1;
+  }
+}

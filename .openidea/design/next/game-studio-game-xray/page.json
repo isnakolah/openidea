@@ -1,0 +1,24 @@
+{
+  "title": "See how it works",
+  "group": "game-studio",
+  "place": 130,
+  "ownStyles": true,
+  "rows": [
+    { "id": "game-more-ways-to-direct", "title": "Game: more ways to direct" }
+  ],
+  "frames": [
+    {
+      "id": "game-xray",
+      "title": "See how it works",
+      "caption": "One round, never built. It is kept whole, because the screens are one loop.",
+      "row": "game-more-ways-to-direct",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 900,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

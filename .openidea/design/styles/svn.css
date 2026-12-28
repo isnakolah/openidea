@@ -1,0 +1,432 @@
+/* src/features/vcs/svn.module.css */
+.svn__properties {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 14px;
+}
+.svn__property {
+  display: grid;
+  grid-template-columns: minmax(0, 12em) minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-2);
+}
+.svn__value {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control, 4px);
+  background: var(--bg-field, var(--bg-button));
+  box-shadow: inset 0 0 0 1px var(--border-button);
+  color: var(--fg-strong);
+  font-family: var(--font-mono);
+  font-size: var(--fs-ui);
+  resize: vertical;
+  outline: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.svn__value:focus, .svn__value[data-shown~="focus"] {
+  box-shadow: inset 0 0 0 1px var(--focus-ring), 0 0 0 1px var(--focus-ring);
+}
+.svn__empty {
+  margin: 0;
+  color: var(--fg-secondary);
+}
+.svn__error {
+  margin: 0;
+  color: var(--danger);
+}
+.svn__modeTabs {
+  display: flex;
+  gap: var(--space-1);
+}
+.svn__inlineRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.svn__grow {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.svn__eligibleList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-height: 220px;
+  overflow-y: auto;
+  padding: var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control, 4px);
+}
+.svn__revInput {
+  width: 96px;
+  flex: 0 0 auto;
+}
+.svn__browserWrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  height: min(62vh, 540px);
+  min-height: 360px;
+  padding: var(--space-3);
+}
+.svn__browserBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.svn__browserSplit {
+  flex: 1 1 0;
+  min-height: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control, 4px);
+}
+.svn__eligibleRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-control, 4px);
+  font-size: var(--fs-ui);
+}
+.svn__eligibleRow:hover, .svn__eligibleRow[data-shown~="hover"] {
+  background: var(--bg-hover, var(--bg-button));
+}
+.svn__fieldRows {
+  row-gap: var(--space-2);
+}
+.svn__propBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.svn__propMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-left: var(--space-1);
+}
+.svn__badge {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  color: var(--fg-secondary);
+}
+.svn__metaCell {
+  flex: 0 0 auto;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.svn__browserPane {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.svn__browserTree {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-1);
+}
+.svn__browserEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  height: 100%;
+  padding: var(--space-4);
+  color: var(--fg-secondary);
+  text-align: center;
+}
+.svn__branchRow {
+  display: flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-control, 4px);
+  cursor: default;
+}
+.svn__branchRow:hover, .svn__branchRow[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.svn__branchRow[data-selected] {
+  background: var(--bg-list-selected);
+  color: var(--fg-strong);
+}
+.svn__browserRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  width: 100%;
+  min-width: 0;
+  font-size: var(--fs-ui);
+}
+.svn__disclosure {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  flex: 0 0 14px;
+}
+.svn__disclosureSpacer {
+  width: 14px;
+  flex: 0 0 14px;
+}
+.svn__propMeta .svn__metaCell {
+  white-space: normal;
+  word-break: break-all;
+}
+.svn__path {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.svn__emptyBox {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-3);
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.svn__browserMeta {
+  flex: 0 0 auto;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.svn__browserTabs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+.svn__branchesPaneUrl {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-inline-start: var(--space-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.svn__previewCode {
+  flex: 1 1 0;
+  min-height: 0;
+  margin: 0;
+  padding: var(--space-3);
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.svn__revBadge {
+  flex: 0 0 auto;
+  padding: 0 var(--space-1-5);
+  border-radius: var(--radius-control, 4px);
+  background: var(--bg-island);
+  color: var(--fg-strong);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.svn__logBox {
+  max-height: 140px;
+  overflow: auto;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control, 4px);
+  background: var(--bg-island);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  line-height: 1.4;
+  white-space: pre-wrap;
+  color: var(--fg-secondary);
+}
+.svn__panelWrap {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.svn__panelToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+.svn__toolbarCount {
+  margin-inline-start: auto;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.svn__panelEmpty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 0;
+  padding: var(--space-4);
+  color: var(--fg-secondary);
+}
+.svn__panelList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-2) var(--space-3);
+}
+.svn__panelRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-control, 4px);
+  font-size: var(--fs-ui);
+}
+.svn__panelRow:hover, .svn__panelRow[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.svn__panelRow .svn__path {
+  font-family: var(--font-mono);
+}
+.svn__metaLabel {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.svn__statusBadge, .svn__statusAdded, .svn__statusDeleted, .svn__statusModified {
+  flex: 0 0 auto;
+  width: 1.5em;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-size: var(--fs-small);
+}
+.svn__statusAdded {
+  color: var(--vcs-added);
+}
+.svn__statusDeleted {
+  color: var(--vcs-deleted);
+}
+.svn__statusModified {
+  color: var(--vcs-modified);
+}
+.svn__conflictTag {
+  flex: 0 0 auto;
+  padding: 0 var(--space-1-5);
+  border-radius: var(--radius-control, 4px);
+  background: var(--bg-island);
+  color: var(--danger);
+  font-size: var(--fs-small);
+}
+.svn__wcCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control, 4px);
+  background: var(--bg-island);
+}
+.svn__wcHeader, .svn__wcMetaLine, .svn__wcActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.svn__wcActions {
+  column-gap: var(--space-4);
+}
+.svn__wcTitle {
+  font-weight: 600;
+  color: var(--fg-strong);
+}
+.svn__locationColumn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+.svn__compareResultsWrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+}
+.svn__compareList {
+  max-height: 280px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control, 4px);
+  padding: var(--space-1);
+}
+.svn__variants {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 14px;
+}
+.svn__variant {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+.svn__variantText {
+  max-width: 100%;
+  color: var(--fg-muted);
+  font-size: var(--fs-ui);
+  white-space: pre-line;
+}
+.svn__eligibleRow[data-focused] {
+  background: var(--bg-selected, var(--bg-hover, var(--bg-button)));
+}
+.svn__mergedTag {
+  flex: 0 0 auto;
+  color: var(--fg-muted);
+  font-size: var(--fs-ui);
+}
+.svn__mergeFiles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-height: 140px;
+  overflow-y: auto;
+  padding: var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control, 4px);
+}
+.svn__mergeFile {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fs-ui);
+}
+.svn__promptText {
+  margin: 0;
+  padding: 14px;
+  white-space: pre-line;
+}
+.svn__intersectionFiles {
+  margin: 0 14px 14px;
+}

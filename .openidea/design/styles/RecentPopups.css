@@ -1,0 +1,292 @@
+/* src/features/search/recent/RecentPopups.module.css */
+.RecentPopups__dialog {
+  --rp-bg-chrome: var(--bg-frame, var(--bg-app));
+  container-type: inline-size;
+  max-height: 100%;
+  background: var(--bg-popup, var(--bg-elev));
+}
+.RecentPopups__dialog > [data-dialog-body] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.RecentPopups__header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 40px;
+  padding: 0 12px 0 16px;
+  background: var(--rp-bg-chrome);
+  border-bottom: 1px solid var(--border-popup);
+  color: var(--fg);
+}
+.RecentPopups__title {
+  flex: 1;
+  min-width: 0;
+  color: var(--fg-strong);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.RecentPopups__speed {
+  flex: 0 1 240px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 24px;
+  padding: 0 6px;
+  border-radius: var(--radius-small);
+}
+.RecentPopups__speed .RecentPopups__filterIcon {
+  visibility: hidden;
+}
+.RecentPopups__speed .RecentPopups__filter {
+  caret-color: transparent;
+}
+.RecentPopups__speedActive, .RecentPopups__speedWide {
+  margin-left: auto;
+  background: var(--bg-input);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.RecentPopups__speedActive .RecentPopups__filterIcon, .RecentPopups__speedWide .RecentPopups__filterIcon {
+  visibility: visible;
+}
+.RecentPopups__speedActive .RecentPopups__filter, .RecentPopups__speedWide .RecentPopups__filter {
+  caret-color: var(--fg-strong);
+}
+.RecentPopups__filterIcon {
+  flex: none;
+  color: var(--fg-subtle);
+}
+.RecentPopups__filter {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  background: none;
+  border: 0;
+  outline: none;
+  color: var(--fg-strong);
+  font: inherit;
+}
+.RecentPopups__filter::placeholder {
+  color: var(--fg-faint);
+}
+.RecentPopups__hint {
+  margin-left: 4px;
+  color: var(--fg-subtle);
+  font-family: var(--font-keys);
+}
+.RecentPopups__columns {
+  display: flex;
+  flex: 1 1 auto;
+  height: 440px;
+  min-height: 0;
+  outline: none;
+}
+.RecentPopups__tools {
+  flex: none;
+  width: clamp(140px, 32%, 230px);
+  display: flex;
+  flex-direction: column;
+  padding: 6px 0 4px;
+  border-right: 1px solid var(--border-popup);
+}
+.RecentPopups__files {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 6px 0;
+}
+.RecentPopups__tools > [role="listbox"], .RecentPopups__files > *, .RecentPopups__locations > * {
+  flex: 1;
+}
+.RecentPopups__switcher {
+  min-height: min(350px, 80vh);
+}
+.RecentPopups__switcher .RecentPopups__columns {
+  flex: auto;
+  height: auto;
+  max-height: 440px;
+}
+.RecentPopups__switcher .RecentPopups__tools {
+  width: clamp(112px, 32%, 184px);
+}
+.RecentPopups__switcher .RecentPopups__footer {
+  font-size: var(--fs-small);
+}
+.RecentPopups__locationsLink {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 28px;
+  margin: 2px 10px 0;
+  padding: 0 4px;
+  border: 0;
+  border-top: 1px solid var(--border-popup);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+}
+.RecentPopups__locationsLink:hover, .RecentPopups__locationsLink[data-shown~="hover"] {
+  color: var(--fg-strong);
+}
+.RecentPopups__locationsLink:focus-visible, .RecentPopups__locationsLink[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring, var(--accent));
+}
+.RecentPopups__icon {
+  flex: none;
+  color: var(--fg-icon);
+}
+.RecentPopups__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg-strong);
+}
+.RecentPopups__current {
+  font-style: italic;
+}
+.RecentPopups__fileName, .RecentPopups__locationName {
+  flex: 0 1 auto;
+}
+.RecentPopups__shortcut {
+  flex: none;
+  color: var(--fg-subtle);
+  font-family: var(--font-keys);
+}
+.RecentPopups__locations {
+  display: flex;
+  height: 440px;
+  min-height: 0;
+  padding: 4px 0;
+}
+.RecentPopups__location {
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-0-5);
+  border-bottom: 1px solid var(--border-popup);
+}
+.RecentPopups__locationHeader {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  height: 20px;
+}
+.RecentPopups__locationName {
+  font-weight: 600;
+}
+.RecentPopups__dir {
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg-subtle);
+}
+.RecentPopups__changed {
+  flex: none;
+  margin-left: auto;
+  color: var(--vcs-modified);
+  font-size: var(--fs-small);
+}
+.RecentPopups__snippet {
+  margin: 0;
+  font-size: var(--fs-code);
+  color: var(--fg-muted);
+  overflow: hidden;
+}
+.RecentPopups__snippetLine {
+  display: flex;
+  gap: 10px;
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.RecentPopups__caretLine {
+  color: var(--fg);
+}
+.RecentPopups__lineNo {
+  flex: none;
+  width: 36px;
+  text-align: right;
+  color: var(--fg-gutter);
+}
+.RecentPopups__footer {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 12px;
+  background: var(--rp-bg-chrome);
+  border-top: 1px solid var(--border-popup);
+  color: var(--fg-subtle);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.RecentPopups__footerPath {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  direction: rtl;
+  text-align: left;
+}
+.RecentPopups__time {
+  flex: none;
+  margin-left: auto;
+  padding-right: 8px;
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+}
+.RecentPopups__changed ~ .RecentPopups__time {
+  margin-left: 0;
+}
+.RecentPopups__code {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@container (max-width: 480px) {
+  .RecentPopups__header {
+    height: auto;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+  }
+  .RecentPopups__speed {
+    order: 1;
+    flex-basis: 100%;
+    background: var(--bg-input);
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+  .RecentPopups__speed .RecentPopups__filterIcon {
+    visibility: visible;
+  }
+  .RecentPopups__speed .RecentPopups__filter {
+    caret-color: var(--fg-strong);
+  }
+  .RecentPopups__hint, .RecentPopups__tools .RecentPopups__shortcut {
+    display: none;
+  }
+  .RecentPopups__switcher .RecentPopups__columns {
+    --list-inset: var(--space-1);
+  }
+  .RecentPopups__switcher .RecentPopups__columns [role="option"] {
+    gap: var(--space-1);
+    padding-inline: var(--space-1);
+  }
+  .RecentPopups__locationsLink {
+    margin-inline: var(--space-1);
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "title": "Terminal and browser",
+  "group": "azure-popups",
+  "place": 460,
+  "ownStyles": true,
+  "rows": [
+    { "id": "data-and-the-other-tool-windows", "title": "Data and the other tool windows" }
+  ],
+  "frames": [
+    {
+      "id": "pop-terminal",
+      "title": "Terminal and browser",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "data-and-the-other-tool-windows",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1818,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1858 },
+        { "id": "split", "title": "Split", "height": 1858 },
+        { "id": "split-ttab", "title": "Split (ttab)", "height": 1858 },
+        { "id": "page-size", "title": "Page Size", "height": 1858 },
+        { "id": "page-size-narrow", "title": "Page Size (narrow)", "height": 1858 }
+      ]
+    }
+  ]
+}

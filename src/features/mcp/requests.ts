@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { executeActionOrThrow } from "@/platform/actions";
 import { getContext } from "@/platform/context";
 import { call, commands, type McpUiRequest } from "@/platform/ipc";
+import { projectIdentity, useProject } from "@/platform/project";
 import { editorService, opensExternally } from "@/workbench/contributions";
 
 type Confirm = Extract<McpUiRequest, { type: "confirm" }> & { id: number; error?: string };
@@ -50,6 +51,20 @@ export function denyAll(send: Respond = respond) {
   sending.clear();
   for (const c of queue) if (!c.background) void send(c.id, false).catch(() => {});
 }
+/** A page of the design book as `.openidea/design` has it; its own file is the whole book. */
+const DESIGN_FILE = /^\/\.openidea\/design\/(?:book|(?:built|next)\/([^/]+)\/page)\.json$/;
+
+/** What to show of the design book for one of its files; `null` for any other file. */
+function designOf(path: string): { page?: string } | null {
+  const { project } = useProject.getState();
+  for (const root of [project?.root, projectIdentity(project)]) {
+    if (!root || !path.startsWith(root)) continue;
+    const found = DESIGN_FILE.exec(path.slice(root.length).replaceAll("\\", "/"));
+    if (found) return found[1] ? { page: found[1] } : {};
+  }
+  return null;
+}
+
 export async function handleMcpRequest(
   id: number,
   request: McpUiRequest,
@@ -314,6 +329,13 @@ export async function handleMcpRequest(
     const inAgentPanel = focused?.closest('[data-toolwindow="agents"]');
     const inAgentTab = !inAgentPanel && (getContext().agentSessionFocus || focused?.closest("[data-agent-composer]"));
     const moveFocus = focus ?? !(inAgentPanel || inAgentTab);
+    // The book is what a person means by it, not its JSON; a line is asked for by who means the file.
+    const design = line == null ? designOf(path) : null;
+    if (design) {
+      await executeActionOrThrow("factory.design.open", { ...design, focus: moveFocus });
+      await respondValue(id, true, null, JSON.stringify({ alreadyOpen, preview: false }));
+      return;
+    }
     // Activating a file in the composer's own pane would unmount the focused input.
     const kind = service.activeInput?.()?.kind;
     const besideAgent = !moveFocus && inAgentTab && (kind === "agent-session" || kind === "agent-home");

@@ -1,0 +1,895 @@
+<div class="ide board" style="min-height: 1379px;box-sizing:border-box;width:1440px;height:1419px" data-theme="dark">
+  <header class="top">
+    <h1>Beside the code</h1>
+  </header>
+  <div class="band">
+    <section class="cell" style="width: 360px">
+      <div class="cap">
+        <h2>Line number</h2>
+        <span class="clip">marks first; how the edge looks, last</span>
+      </div>
+      <div class="srf" style="height: 386px">
+        <div class="ed" aria-label="Editor">
+          <div class="el" data-keep=""><i data-keep="">15</i>{</div>
+          <div class="el cur" data-keep=""><i data-keep="">16</i><span class="ec" data-keep="">    <span class="sk" data-keep="">var</span> days = <span class="sf" data-keep="">DaysLeft</span>(c.<span class="sp" data-keep="">NotAfter</span>);</span></div>
+          <div class="el" data-keep=""><i data-keep="">17</i><span class="ec" data-keep="">    <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(c.<span class="sp" data-keep="">Name</span>, days);</span></div>
+          <div class="el" data-keep=""><i data-keep="">18</i>}</div>
+        </div>
+        <div class="pp at" style="left: 20px; top: 44px; width: 290px; z-index: 7" aria-label="Line 16" role="menu">
+          <div class="pb">
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="true" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="Add Breakpoint">Add Breakpoint</span>
+              <kbd class="pk">⌘F8</kbd>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi">
+                <svg class="art" aria-hidden="true" height="14" viewBox="0 0 16 16" width="14">
+                  <path class="gfy" d="M3 3.5C3 2.4 3.9 1.5 5 1.5H11C12.1 1.5 13 2.4 13 3.5V14.92C13 15.34 12.51 15.57 12.19 15.31L8 11.95L3.81 15.31C3.49 15.57 3 15.34 3 14.92V3.5Z">
+                  </path>
+                  <path d=""></path>
+                  <path d=""></path>
+                </svg>
+              </span>
+              <span class="pl" title="Add Bookmark">Add Bookmark</span>
+              <kbd class="pk">F3</kbd>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi">
+                <svg class="art" aria-hidden="true" height="14" viewBox="0 0 16 16" width="14">
+                  <path class="gfy" d="M3 3.5C3 2.4 3.9 1.5 5 1.5H11C12.1 1.5 13 2.4 13 3.5V14.92C13 15.34 12.51 15.57 12.19 15.31L8 11.95L3.81 15.31C3.49 15.57 3 15.34 3 14.92V3.5Z">
+                  </path>
+                  <path d=""></path>
+                  <path d=""></path>
+                </svg>
+              </span>
+              <span class="pl" title="Add Bookmark with Letter…">Add Bookmark with Letter…</span>
+              <kbd class="pk">⌥F3</kbd>
+            </button>
+            <div class="px" role="separator"></div>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi">
+                <svg class="art" aria-hidden="true" height="14" viewBox="0 0 16 16" width="14">
+                  <path class="gsc" d="M1.5 8A6.5 6.5 0 1 1 14.5 8A6.5 6.5 0 1 1 1.5 8ZM8 5V8L10.5 9.5"></path>
+                  <path d=""></path>
+                  <path d=""></path>
+                </svg>
+              </span>
+              <span class="pl" title="Annotate with Git Blame">Annotate with Git Blame</span>
+            </button>
+            <div class="px" role="separator"></div>
+            <div class="psub">
+              <button class="pr" aria-disabled="false" aria-expanded="false" aria-haspopup="menu" data-on="false" data-red="false" role="menuitem">
+                <span class="pi"></span>
+                <span class="pl" title="Appearance">Appearance</span>
+                <svg class="pa" aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                  <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+                </svg>
+              </button>
+            </div>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="Configure Gutter Icons…">Configure Gutter Icons…</span>
+            </button>
+          </div>
+          <div class="pt">
+            <label class="ask">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+              </svg>
+              <input aria-label="Ask Claude about line 16" placeholder="Ask Claude about line 16" type="text">
+              <kbd class="pk">⌥⌘I</kbd>
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 440px">
+      <div class="cap">
+        <h2>Blame column</h2>
+        <span class="clip">a commit, and how the column reads</span>
+      </div>
+      <div class="srf" style="height: 386px">
+        <div style="position: absolute; left: 0; top: 8px; width: 140px; z-index: 1">
+          <button class="ann on"><span>2 days ago</span><span class="clip">you</span></button>
+          <button class="ann"><span>12 May</span><span class="clip">a teammate</span></button>
+        </div>
+        <div class="ed" style="margin-left: 140px" aria-label="Editor">
+          <div class="el" data-keep=""><i data-keep="">16</i><span class="ec" data-keep=""><span class="sk" data-keep="">var</span> days = <span class="sf" data-keep="">DaysLeft</span>(c.<span class="sp" data-keep="">NotAfter</span>);</span></div>
+          <div class="el" data-keep=""><i data-keep="">17</i><span class="ec" data-keep=""><span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(c.<span class="sp" data-keep="">Name</span>, days);</span></div>
+        </div>
+        <div class="pp at" style="left: 40px; top: 22px; width: 290px; z-index: 7" aria-label="Commit a41c09e" role="menu">
+          <div class="pb">
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="true" data-red="false" role="menuitem">
+              <span class="pi">
+                <svg class="art" aria-hidden="true" height="14" viewBox="0 0 16 16" width="14">
+                  <path class="gfc ge" d="M5.85 8.15C5.66 7.95 5.34 7.95 5.15 8.15C4.95 8.34 4.95 8.66 5.15 8.85L7.29 11H0.5C0.22 11 0 11.22 0 11.5C0 11.78 0.22 12 0.5 12H7.29L5.15 14.15C4.95 14.34 4.95 14.66 5.15 14.85C5.34 15.05 5.66 15.05 5.85 14.85L8.85 11.85L9.21 11.5L8.85 11.15L5.85 8.15ZM10.15 1.15C10.34 0.95 10.66 0.95 10.85 1.15C11.05 1.34 11.05 1.66 10.85 1.85L8.71 4H15.5C15.78 4 16 4.22 16 4.5C16 4.78 15.78 5 15.5 5H8.71L10.85 7.15C11.05 7.34 11.05 7.66 10.85 7.85C10.66 8.05 10.34 8.05 10.15 7.85L7.15 4.85L6.79 4.5L7.15 4.15L10.15 1.15Z">
+                  </path>
+                  <path d=""></path>
+                  <path d=""></path>
+                </svg>
+              </span>
+              <span class="pl" title="Show Diff">Show Diff</span>
+              <kbd class="pk">⌘D</kbd>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="Close Annotations">Close Annotations</span>
+            </button>
+            <div class="px" role="separator"></div>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="Show in Git Log">Show in Git Log</span>
+            </button>
+            <div class="px" role="separator"></div>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi">
+                <svg class="art" aria-hidden="true" height="14" viewBox="0 0 16 16" width="14">
+                  <path class="gsc" d="M4 3.5L10 3.5A1.5 1.5 0 0 1 11.5 5L11.5 12A1.5 1.5 0 0 1 10 13.5L4 13.5A1.5 1.5 0 0 1 2.5 12L2.5 5A1.5 1.5 0 0 1 4 3.5Z"></path>
+                  <path class="gfc" d="M5.5 6L8.5 6A0.5 0.5 0 0 1 9 6.5L9 6.5A0.5 0.5 0 0 1 8.5 7L5.5 7A0.5 0.5 0 0 1 5 6.5L5 6.5A0.5 0.5 0 0 1 5.5 6ZM5.5 8L8.5 8A0.5 0.5 0 0 1 9 8.5L9 8.5A0.5 0.5 0 0 1 8.5 9L5.5 9A0.5 0.5 0 0 1 5 8.5L5 8.5A0.5 0.5 0 0 1 5.5 8ZM5.5 10L8.5 10A0.5 0.5 0 0 1 9 10.5L9 10.5A0.5 0.5 0 0 1 8.5 11L5.5 11A0.5 0.5 0 0 1 5 10.5L5 10.5A0.5 0.5 0 0 1 5.5 10Z">
+                  </path>
+                  <path class="gfc ge" d="M11 2H11.6C12.37 2 13 2.63 13 3.4V3.91C13 3.94 13 3.97 13 4V11.55C13.61 11.11 14 10.4 14 9.6V3.4C14 2.07 12.93 1 11.6 1H6.4C5.6 1 4.89 1.39 4.45 2H6.4H11Z">
+                  </path>
+                </svg>
+              </span>
+              <span class="pl" title="Copy Revision Number">Copy Revision Number</span>
+              <kbd class="pk">⌥⇧⌘C</kbd>
+            </button>
+            <div class="px" role="separator"></div>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi">
+                <svg class="art" aria-hidden="true" height="14" viewBox="0 0 16 16" width="14">
+                  <path class="gsc" d="M1.5 8A6.5 6.5 0 1 1 14.5 8A6.5 6.5 0 1 1 1.5 8ZM8 5V8L10.5 9.5"></path>
+                  <path d=""></path>
+                  <path d=""></path>
+                </svg>
+              </span>
+              <span class="pl" title="Annotate Revision">Annotate Revision</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi">
+                <svg class="art" aria-hidden="true" height="14" viewBox="0 0 16 16" width="14">
+                  <path class="gsc" d="M1.5 8A6.5 6.5 0 1 1 14.5 8A6.5 6.5 0 1 1 1.5 8ZM8 5V8L10.5 9.5"></path>
+                  <path d=""></path>
+                  <path d=""></path>
+                </svg>
+              </span>
+              <span class="pl" title="Annotate Previous Revision">Annotate Previous Revision</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi">
+                <svg class="art" aria-hidden="true" height="14" viewBox="0 0 16 16" width="14">
+                  <path class="gsc" d="M1.5 8A6.5 6.5 0 1 1 14.5 8A6.5 6.5 0 1 1 1.5 8ZM8 5V8L10.5 9.5"></path>
+                  <path d=""></path>
+                  <path d=""></path>
+                </svg>
+              </span>
+              <span class="pl" title="Annotate at Revision…">Annotate at Revision…</span>
+            </button>
+            <div class="px" role="separator"></div>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi">
+                <svg class="art" aria-hidden="true" height="14" viewBox="0 0 16 16" width="14">
+                  <path class="gfc" d="M2 8.5C1.72 8.5 1.5 8.28 1.5 8C1.5 7.72 1.72 7.5 2 7.5L2 8.5ZM14 7.5C14.28 7.5 14.5 7.72 14.5 8C14.5 8.28 14.28 8.5 14 8.5L14 7.5ZM2 7.5L14 7.5L14 8.5L2 8.5L2 7.5Z">
+                  </path>
+                  <path d=""></path>
+                  <path d=""></path>
+                </svg>
+              </span>
+              <span class="pl" title="Ignore This Commit">Ignore This Commit</span>
+            </button>
+            <div class="psub">
+              <button class="pr" aria-disabled="false" aria-expanded="false" aria-haspopup="menu" data-on="false" data-red="false" role="menuitem">
+                <span class="pi"></span>
+                <span class="pl" title="Options">Options</span>
+                <svg class="pa" aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                  <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div class="pt">
+            <label class="ask">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+              </svg>
+              <input aria-label="Ask Claude about this commit" placeholder="Ask Claude about this commit" type="text">
+              <kbd class="pk">⌥⌘I</kbd>
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 560px">
+      <div class="cap">
+        <h2>Breakpoint</h2>
+        <span class="clip">it applies as you go; Done or Esc returns to the line</span>
+      </div>
+      <div class="srf" style="height: 386px">
+        <div class="ed" aria-label="Editor">
+          <div class="el" data-keep=""><i data-keep="">38</i><span class="ec" data-keep=""><span class="sk" data-keep="">foreach</span> (<span class="sk" data-keep="">var</span> c <span class="sk" data-keep="">in</span> store.<span class="sf" data-keep="">Load</span>())</span></div>
+          <div class="el" data-keep=""><i data-keep="">39</i>{</div>
+          <div class="el cur" data-keep=""><i style="display: flex; justify-content: flex-end; align-items: center; padding-right: 9px" data-keep=""><span class="bp" data-keep="" data-off="false"></span></i><span class="ec" data-keep="">    queue.<span class="sf" data-keep="">Add</span>(map.<span class="sf" data-keep="">Map</span>(c));</span></div>
+          <div class="el" data-keep=""><i data-keep="">41</i>}</div>
+        </div>
+        <div class="pp at" style="left: 26px; top: 78px; width: 400px" aria-label="Breakpoint on line 40" role="dialog">
+          <div class="ph">
+            <h3>Breakpoint</h3>
+            <span class="n">RenewalJob.cs:40</span>
+          </div>
+          <div class="po">
+            <label>
+              Enabled
+              <span>
+                <input checked="" type="checkbox">
+              </span>
+            </label>
+            <div class="fl">
+              <span>Suspend</span>
+              <span class="seg" aria-label="Suspend" role="radiogroup">
+                <button aria-checked="true" role="radio">All Threads</button>
+                <button aria-checked="false" role="radio">This Thread</button>
+              </span>
+            </div>
+            <label>
+              Condition
+              <span class="fd on">
+                <input class="mono" type="text" value="c.DaysLeft < 0">
+              </span>
+            </label>
+            <label>
+              Hit count
+              <span class="fd" style="width: 88px">
+                <input class="num" type="text" value="1">
+              </span>
+            </label>
+            <label>
+              Log
+              <span class="fd">
+                <input class="mono" placeholder="c.Name, or leave empty" type="text">
+              </span>
+            </label>
+          </div>
+          <div class="pt">
+            <button class="btn sm" title="⇧⌘F8">More</button>
+            <span class="e" style="gap: 6px">
+              <button class="btn sm" title="⌘F8">Remove</button>
+              <button class="btn primary sm" title="Esc">Done</button>
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="band">
+    <section class="cell" style="width: 265px">
+      <div class="cap">
+        <h2>Run a test</h2>
+        <span class="clip"></span>
+      </div>
+      <div class="srf" style="height: 225px">
+        <div class="ed" aria-label="Editor">
+          <div class="el" data-keep=""><i data-keep="">11</i><span class="ec" data-keep=""><span class="sa" data-keep="">[Fact]</span></span></div>
+          <div class="el cur" data-keep=""><i style="display: flex; justify-content: flex-end; align-items: center; padding-right: 8px; color: var(--success)" data-keep=""><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M5 3.5v9L12.5 8Z"></path></svg></i><span class="ec" data-keep=""><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">void</span> <span class="sf" data-keep="">Past_is_neg</span>()</span></div>
+        </div>
+        <div class="pp at" style="left: 6px; top: 56px; width: 254px; z-index: 7" aria-label="Run a test" role="menu">
+          <div class="pb">
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="true" data-red="false" role="menuitem">
+              <span class="pi">
+                <svg class="art" aria-hidden="true" height="14" viewBox="0 0 16 16" width="14">
+                  <path class="gfN gsn" d="M13.5 7.13C14.17 7.52 14.17 8.48 13.5 8.87L4.5 14.06C3.83 14.45 3 13.97 3 13.2L3 2.8C3 2.03 3.83 1.55 4.5 1.94L13.5 7.13Z"></path>
+                  <path d=""></path>
+                  <path d=""></path>
+                </svg>
+              </span>
+              <span class="pl" title="Run ‘Past_is_neg’">Run ‘Past_is_neg’</span>
+              <kbd class="pk">⌃⇧R</kbd>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi">
+                <svg class="art" aria-hidden="true" height="14" viewBox="0 0 16 16" width="14">
+                  <path class="gfn ge" d="M10.69 4.43C10.7 4.36 10.7 4.28 10.7 4.2C10.7 2.71 9.49 1.5 8 1.5C6.51 1.5 5.3 2.71 5.3 4.2C5.3 4.28 5.3 4.36 5.31 4.43C4.84 4.69 4.43 5.06 4.13 5.5L2.02 4.36C1.77 4.23 1.47 4.32 1.34 4.56C1.21 4.81 1.3 5.11 1.54 5.24L3.68 6.39C3.56 6.74 3.5 7.11 3.5 7.5V8.5H1C0.72 8.5 0.5 8.72 0.5 9C0.5 9.28 0.72 9.5 1 9.5H3.5V10C3.5 10.49 3.58 10.96 3.72 11.4L1.53 12.67C1.29 12.81 1.21 13.11 1.35 13.35C1.48 13.59 1.79 13.67 2.03 13.53L4.14 12.31C4.93 13.62 6.36 14.5 8 14.5C9.64 14.5 11.07 13.62 11.86 12.32L13.97 13.53C14.21 13.67 14.51 13.59 14.65 13.35C14.79 13.11 14.71 12.81 14.47 12.67L12.28 11.4C12.42 10.96 12.5 10.49 12.5 10V9.5H15C15.28 9.5 15.5 9.28 15.5 9C15.5 8.72 15.28 8.5 15 8.5H12.5V7.5C12.5 7.11 12.44 6.74 12.32 6.39L14.46 5.24C14.7 5.11 14.79 4.8 14.66 4.56C14.53 4.32 14.22 4.23 13.98 4.36L11.87 5.5C11.57 5.06 11.16 4.7 10.69 4.43ZM6.31 4.07C6.53 4.02 6.76 4 7 4H9C9.24 4 9.47 4.02 9.7 4.07C9.63 3.19 8.9 2.5 8 2.5C7.11 2.5 6.37 3.19 6.31 4.07ZM4.5 7.5C4.5 6.12 5.62 5 7 5H9C10.38 5 11.5 6.12 11.5 7.5V10C11.5 11.93 9.93 13.5 8 13.5C6.07 13.5 4.5 11.93 4.5 10V7.5Z">
+                  </path>
+                  <path class="gfN" d="M7 4C6.76 4 6.53 4.02 6.31 4.07C6.37 3.19 7.11 2.5 8 2.5C8.9 2.5 9.63 3.19 9.7 4.07C9.47 4.02 9.24 4 9 4H7ZM7 5C5.62 5 4.5 6.12 4.5 7.5V10C4.5 11.93 6.07 13.5 8 13.5C9.93 13.5 11.5 11.93 11.5 10V7.5C11.5 6.12 10.38 5 9 5H7Z">
+                  </path>
+                  <path d=""></path>
+                </svg>
+              </span>
+              <span class="pl" title="Debug ‘Past_is_neg’">Debug ‘Past_is_neg’</span>
+              <kbd class="pk">⌃⇧D</kbd>
+            </button>
+            <div class="psub">
+              <button class="pr" aria-disabled="false" aria-expanded="false" aria-haspopup="menu" data-on="false" data-red="false" role="menuitem">
+                <span class="pi"></span>
+                <span class="pl" title="More Run/Debug">More Run/Debug</span>
+                <svg class="pa" aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                  <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div class="pt">
+            <label class="ask">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+              </svg>
+              <input aria-label="Ask Claude about this test" placeholder="Ask Claude about this test" type="text">
+              <kbd class="pk">⌥⌘I</kbd>
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 265px">
+      <div class="cap">
+        <h2>Run a script</h2>
+        <span class="clip"></span>
+      </div>
+      <div class="srf" style="height: 225px">
+        <div class="ed" aria-label="Editor">
+          <div class="el" data-keep=""><i data-keep="">5</i><span class="ec" data-keep=""><span class="sp" data-keep="">"scripts"</span>: {</span></div>
+          <div class="el cur" data-keep=""><i style="display: flex; justify-content: flex-end; align-items: center; padding-right: 8px; color: var(--success)" data-keep=""><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M5 3.5v9L12.5 8Z"></path></svg></i><span class="ec" data-keep="">  <span class="sp" data-keep="">"build"</span>: <span class="ss" data-keep="">"vite build"</span>,</span></div>
+        </div>
+        <div class="pp at" style="left: 6px; top: 56px; width: 254px" aria-label="Run a script" role="menu">
+          <div class="pb">
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="true" data-red="false" role="menuitem">
+              <span class="pi">
+                <svg class="art" aria-hidden="true" height="14" viewBox="0 0 16 16" width="14">
+                  <path class="gfN gsn" d="M13.5 7.13C14.17 7.52 14.17 8.48 13.5 8.87L4.5 14.06C3.83 14.45 3 13.97 3 13.2L3 2.8C3 2.03 3.83 1.55 4.5 1.94L13.5 7.13Z"></path>
+                  <path d=""></path>
+                  <path d=""></path>
+                </svg>
+              </span>
+              <span class="pl" title="Run ‘build’">Run ‘build’</span>
+              <kbd class="pk">⌃⇧R</kbd>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi">
+                <svg class="art" aria-hidden="true" height="14" viewBox="0 0 16 16" width="14">
+                  <path class="gfn ge" d="M10.69 4.43C10.7 4.36 10.7 4.28 10.7 4.2C10.7 2.71 9.49 1.5 8 1.5C6.51 1.5 5.3 2.71 5.3 4.2C5.3 4.28 5.3 4.36 5.31 4.43C4.84 4.69 4.43 5.06 4.13 5.5L2.02 4.36C1.77 4.23 1.47 4.32 1.34 4.56C1.21 4.81 1.3 5.11 1.54 5.24L3.68 6.39C3.56 6.74 3.5 7.11 3.5 7.5V8.5H1C0.72 8.5 0.5 8.72 0.5 9C0.5 9.28 0.72 9.5 1 9.5H3.5V10C3.5 10.49 3.58 10.96 3.72 11.4L1.53 12.67C1.29 12.81 1.21 13.11 1.35 13.35C1.48 13.59 1.79 13.67 2.03 13.53L4.14 12.31C4.93 13.62 6.36 14.5 8 14.5C9.64 14.5 11.07 13.62 11.86 12.32L13.97 13.53C14.21 13.67 14.51 13.59 14.65 13.35C14.79 13.11 14.71 12.81 14.47 12.67L12.28 11.4C12.42 10.96 12.5 10.49 12.5 10V9.5H15C15.28 9.5 15.5 9.28 15.5 9C15.5 8.72 15.28 8.5 15 8.5H12.5V7.5C12.5 7.11 12.44 6.74 12.32 6.39L14.46 5.24C14.7 5.11 14.79 4.8 14.66 4.56C14.53 4.32 14.22 4.23 13.98 4.36L11.87 5.5C11.57 5.06 11.16 4.7 10.69 4.43ZM6.31 4.07C6.53 4.02 6.76 4 7 4H9C9.24 4 9.47 4.02 9.7 4.07C9.63 3.19 8.9 2.5 8 2.5C7.11 2.5 6.37 3.19 6.31 4.07ZM4.5 7.5C4.5 6.12 5.62 5 7 5H9C10.38 5 11.5 6.12 11.5 7.5V10C11.5 11.93 9.93 13.5 8 13.5C6.07 13.5 4.5 11.93 4.5 10V7.5Z">
+                  </path>
+                  <path class="gfN" d="M7 4C6.76 4 6.53 4.02 6.31 4.07C6.37 3.19 7.11 2.5 8 2.5C8.9 2.5 9.63 3.19 9.7 4.07C9.47 4.02 9.24 4 9 4H7ZM7 5C5.62 5 4.5 6.12 4.5 7.5V10C4.5 11.93 6.07 13.5 8 13.5C9.93 13.5 11.5 11.93 11.5 10V7.5C11.5 6.12 10.38 5 9 5H7Z">
+                  </path>
+                  <path d=""></path>
+                </svg>
+              </span>
+              <span class="pl" title="Debug ‘build’">Debug ‘build’</span>
+              <kbd class="pk">⌃⇧D</kbd>
+            </button>
+            <div class="px" role="separator"></div>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi">
+                <svg class="art" aria-hidden="true" height="14" viewBox="0 0 16 16" width="14">
+                  <path class="gsc" d="M11.6 7.65L13.69 5.56C14.11 5.15 14.1 4.5 13.69 4.09L12.03 2.31L12.02 2.31C11.61 1.9 10.94 1.89 10.53 2.31L8.39 4.44M11.6 7.65L8.39 4.44M11.6 7.65L5.74 13.5H2.5L2.5 10.32L8.39 4.44">
+                  </path>
+                  <path d=""></path>
+                  <path d=""></path>
+                </svg>
+              </span>
+              <span class="pl" title="Modify Run Configuration…">Modify Run Configuration…</span>
+            </button>
+          </div>
+          <div class="pt">
+            <label class="ask">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+              </svg>
+              <input aria-label="Ask Claude about ‘build’" placeholder="Ask Claude about ‘build’" type="text">
+              <kbd class="pk">⌥⌘I</kbd>
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 266px">
+      <div class="cap">
+        <h2>Dockerfile</h2>
+        <span class="clip"></span>
+      </div>
+      <div class="srf" style="height: 225px">
+        <div class="ed" aria-label="Editor">
+          <div class="el cur" data-keep=""><i style="display: flex; justify-content: flex-end; align-items: center; padding-right: 8px; color: var(--success)" data-keep=""><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M5 3.5v9L12.5 8Z"></path></svg></i><span class="ec" data-keep=""><span class="sk" data-keep="">FROM</span> node:<span class="sn" data-keep="">22</span>-alpine</span></div>
+          <div class="el" data-keep=""><i data-keep="">2</i><span class="ec" data-keep=""><span class="sk" data-keep="">WORKDIR</span> /app</span></div>
+        </div>
+        <div class="pp at" style="left: 6px; top: 34px; width: 255px" aria-label="Dockerfile" role="menu">
+          <div class="pb">
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="true" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="Build Image">Build Image</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="Run Container">Run Container</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="Build and Push…">Build and Push…</span>
+            </button>
+            <div class="px" role="separator"></div>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi">
+                <svg class="art" aria-hidden="true" height="14" viewBox="0 0 16 16" width="14">
+                  <path class="gsc" d="M11.6 7.65L13.69 5.56C14.11 5.15 14.1 4.5 13.69 4.09L12.03 2.31L12.02 2.31C11.61 1.9 10.94 1.89 10.53 2.31L8.39 4.44M11.6 7.65L8.39 4.44M11.6 7.65L5.74 13.5H2.5L2.5 10.32L8.39 4.44">
+                  </path>
+                  <path d=""></path>
+                  <path d=""></path>
+                </svg>
+              </span>
+              <span class="pl" title="Modify Run Configuration…">Modify Run Configuration…</span>
+            </button>
+          </div>
+          <div class="pt">
+            <label class="ask">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+              </svg>
+              <input aria-label="Ask Claude about this file" placeholder="Ask Claude about this file" type="text">
+              <kbd class="pk">⌥⌘I</kbd>
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 266px">
+      <div class="cap">
+        <h2>Endpoint</h2>
+        <span class="clip"></span>
+      </div>
+      <div class="srf" style="height: 225px">
+        <div class="ed" aria-label="Editor">
+          <div class="el cur" data-keep=""><i style="display: flex; justify-content: flex-end; align-items: center; padding-right: 8px; color: var(--fg-icon)" data-keep=""><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2M2 8h12M8 2c-4 4-4 8 0 12M8 2c4 4 4 8 0 12"></path></svg></i><span class="ec" data-keep="">app.<span class="sf" data-keep="">MapGet</span>(<span class="ss" data-keep="">"/orders"</span>,</span></div>
+          <div class="el" data-keep=""><i data-keep="">22</i><span class="ec" data-keep="">    <span class="sy" data-keep="">List</span>);</span></div>
+        </div>
+        <div class="pp at" style="left: 6px; top: 34px; width: 255px" aria-label="Endpoint" role="menu">
+          <div class="pb">
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="true" data-red="false" role="menuitem">
+              <span class="pi">
+                <svg class="art" aria-hidden="true" height="14" viewBox="0 0 16 16" width="14">
+                  <path class="gfa" d="M2.25 13L3.81 4H5.34L6.93 13H5.75L4.66 5.93L4.58 5.33L4.49 5.93L3.47 13H2.25ZM3.15 10.65V9.67H5.93V10.65H3.15ZM8 12.99V4H9.77C10.28 4 10.7 4.1 11.03 4.29C11.36 4.48 11.6 4.77 11.76 5.16C11.92 5.55 12 6.04 12 6.63C12 7.23 11.92 7.72 11.75 8.11C11.6 8.5 11.35 8.8 11.01 8.99C10.67 9.18 10.24 9.28 9.72 9.28H9.17V12.99H8ZM9.76 8.22C10.12 8.22 10.37 8.09 10.53 7.84C10.69 7.59 10.77 7.18 10.77 6.63C10.77 6.09 10.69 5.7 10.53 5.45C10.37 5.19 10.12 5.06 9.76 5.06H9.17V8.22H9.76ZM13 13V4H14V13H13Z">
+                  </path>
+                  <path d=""></path>
+                  <path d=""></path>
+                </svg>
+              </span>
+              <span class="pl" title="Open in HTTP Client">Open in HTTP Client</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="Show in Endpoints">Show in Endpoints</span>
+            </button>
+            <div class="px" role="separator"></div>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi">
+                <svg class="art" aria-hidden="true" height="14" viewBox="0 0 16 16" width="14">
+                  <path class="gsc" d="M1.5 4A2 2 0 1 1 5.5 4A2 2 0 1 1 1.5 4ZM1.5 12A2 2 0 1 1 5.5 12A2 2 0 1 1 1.5 12ZM11 8A2 2 0 1 1 15 8A2 2 0 1 1 11 8ZM5.5 4H7c1.5 0 1.5 4 3 4h1M5.5 12H7c1.5 0 1.5-4 3-4">
+                  </path>
+                  <path d=""></path>
+                  <path d=""></path>
+                </svg>
+              </span>
+              <span class="pl" title="Create Flow…">Create Flow…</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="Run Flow ‘Orders’">Run Flow ‘Orders’</span>
+            </button>
+          </div>
+          <div class="pt">
+            <label class="ask">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+              </svg>
+              <input aria-label="Ask Claude about this route" placeholder="Ask Claude about this" type="text">
+              <kbd class="pk">⌥⌘I</kbd>
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 266px">
+      <div class="cap">
+        <h2>Spring bean</h2>
+        <span class="clip"></span>
+      </div>
+      <div class="srf" style="height: 225px">
+        <div class="ed" aria-label="Editor">
+          <div class="el" data-keep=""><i data-keep="">9</i><span class="ec" data-keep=""><span class="an" data-keep=""><span class="sa" data-keep="">@Service</span></span></span></div>
+          <div class="el cur" data-keep=""><i style="display: flex; justify-content: flex-end; align-items: center; padding-right: 8px; color: var(--success)" data-keep=""><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M3 13C3 6 7 3 13.5 3c0 7-3.5 9.5-8.5 8.5M3 13c2-3.500 4-5 7-6.500"></path></svg></i><span class="ec" data-keep=""><span class="sk" data-keep="">class</span> <span class="sy" data-keep="">OrderService</span> {</span></div>
+        </div>
+        <div class="pp at" style="left: 6px; top: 56px; width: 255px" aria-label="Spring bean" role="menu">
+          <div class="pb">
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="true" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="InvoiceController">InvoiceController</span>
+              <span class="pd" title="uses it">uses it</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="OrderJob">OrderJob</span>
+              <span class="pd" title="uses it">uses it</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="OrderRepository">OrderRepository</span>
+              <span class="pd" title="used here">used here</span>
+            </button>
+            <div class="px" role="separator"></div>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="Show in Bean Diagram">Show in Bean Diagram</span>
+            </button>
+          </div>
+          <div class="pt">
+            <label class="ask">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+              </svg>
+              <input aria-label="Ask Claude about this bean" placeholder="Ask Claude about this" type="text">
+              <kbd class="pk">⌥⌘I</kbd>
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="band">
+    <section class="cell" style="width: 265px">
+      <div class="cap">
+        <h2>Line above code</h2>
+        <span class="clip"></span>
+      </div>
+      <div class="srf" style="height: 234px">
+        <div class="ed" aria-label="Editor">
+          <div class="el" data-keep=""><i data-keep="">14</i><span class="ec" data-keep=""><span class="gh" data-keep="">5 usages</span>   <span class="gh" data-keep="">a teammate</span></span></div>
+          <div class="el" data-keep=""><i data-keep="">15</i><span class="ec" data-keep=""><span class="sk" data-keep="">public</span> <span class="sy" data-keep="">ExpiryRow</span> <span class="sf" data-keep="">Map</span>(</span></div>
+        </div>
+        <div class="pp at" style="left: 30px; top: 34px; width: 230px" aria-label="Line above code" role="menu">
+          <div class="pb">
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="true" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="Show Usages">Show Usages</span>
+              <kbd class="pk">⌥⌘F7</kbd>
+            </button>
+            <div class="px" role="separator"></div>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="Hide Usages">Hide Usages</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="Code Vision Settings…">Code Vision Settings…</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 265px">
+      <div class="cap">
+        <h2>Hint in the line</h2>
+        <span class="clip"></span>
+      </div>
+      <div class="srf" style="height: 234px">
+        <div class="ed" aria-label="Editor">
+          <div class="el cur" data-keep=""><i data-keep="">18</i><span class="ec" data-keep=""><span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(<span class="inl" data-keep=""><span class="sy" data-keep="">Name</span>:</span> c.<span class="sp" data-keep="">N</span>,</span></div>
+        </div>
+        <div class="pp at" style="left: 6px; top: 34px; width: 254px" aria-label="Hint in the line" role="menu">
+          <div class="pb">
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="true" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="Jump to Parameter">Jump to Parameter</span>
+              <kbd class="pk">⌘B</kbd>
+            </button>
+            <div class="px" role="separator"></div>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="Write It into the Code">Write It into the Code</span>
+            </button>
+            <div class="px" role="separator"></div>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="Disable Parameter name hints">Disable Parameter name hints</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="Inlay Hints Settings…">Inlay Hints Settings…</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 266px">
+      <div class="cap">
+        <h2>Address in code</h2>
+        <span class="clip"></span>
+      </div>
+      <div class="srf" style="height: 234px">
+        <div class="ed" aria-label="Editor">
+          <div class="el" data-keep=""><i data-keep="">33</i><span class="ec" data-keep="">.<span class="sf" data-keep="">GetAsync</span>(</span></div>
+          <div class="el cur" data-keep=""><i data-keep="">34</i><span class="ec" data-keep="">  <span class="ss" data-keep="">"</span><span class="wd" data-keep=""><span class="ss" data-keep="">/api/orders</span></span><span class="ss" data-keep="">"</span>);</span></div>
+        </div>
+        <div class="pp at" style="left: 6px; top: 56px; width: 255px; z-index: 7" aria-label="Address in code" role="menu">
+          <div class="pb">
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="true" data-red="false" role="menuitem">
+              <span class="pi">
+                <svg class="art" aria-hidden="true" height="14" viewBox="0 0 16 16" width="14">
+                  <path class="gfa" d="M2.25 13L3.81 4H5.34L6.93 13H5.75L4.66 5.93L4.58 5.33L4.49 5.93L3.47 13H2.25ZM3.15 10.65V9.67H5.93V10.65H3.15ZM8 12.99V4H9.77C10.28 4 10.7 4.1 11.03 4.29C11.36 4.48 11.6 4.77 11.76 5.16C11.92 5.55 12 6.04 12 6.63C12 7.23 11.92 7.72 11.75 8.11C11.6 8.5 11.35 8.8 11.01 8.99C10.67 9.18 10.24 9.28 9.72 9.28H9.17V12.99H8ZM9.76 8.22C10.12 8.22 10.37 8.09 10.53 7.84C10.69 7.59 10.77 7.18 10.77 6.63C10.77 6.09 10.69 5.7 10.53 5.45C10.37 5.19 10.12 5.06 9.76 5.06H9.17V8.22H9.76ZM13 13V4H14V13H13Z">
+                  </path>
+                  <path d=""></path>
+                  <path d=""></path>
+                </svg>
+              </span>
+              <span class="pl" title="Open in HTTP Client">Open in HTTP Client</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="Show Module Endpoints">Show Module Endpoints</span>
+            </button>
+            <div class="px" role="separator"></div>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi">
+                <svg class="art" aria-hidden="true" height="14" viewBox="0 0 16 16" width="14">
+                  <path class="gsc" d="M4 3.5L10 3.5A1.5 1.5 0 0 1 11.5 5L11.5 12A1.5 1.5 0 0 1 10 13.5L4 13.5A1.5 1.5 0 0 1 2.5 12L2.5 5A1.5 1.5 0 0 1 4 3.5Z"></path>
+                  <path class="gfc" d="M5.5 6L8.5 6A0.5 0.5 0 0 1 9 6.5L9 6.5A0.5 0.5 0 0 1 8.5 7L5.5 7A0.5 0.5 0 0 1 5 6.5L5 6.5A0.5 0.5 0 0 1 5.5 6ZM5.5 8L8.5 8A0.5 0.5 0 0 1 9 8.5L9 8.5A0.5 0.5 0 0 1 8.5 9L5.5 9A0.5 0.5 0 0 1 5 8.5L5 8.5A0.5 0.5 0 0 1 5.5 8ZM5.5 10L8.5 10A0.5 0.5 0 0 1 9 10.5L9 10.5A0.5 0.5 0 0 1 8.5 11L5.5 11A0.5 0.5 0 0 1 5 10.5L5 10.5A0.5 0.5 0 0 1 5.5 10Z">
+                  </path>
+                  <path class="gfc ge" d="M11 2H11.6C12.37 2 13 2.63 13 3.4V3.91C13 3.94 13 3.97 13 4V11.55C13.61 11.11 14 10.4 14 9.6V3.4C14 2.07 12.93 1 11.6 1H6.4C5.6 1 4.89 1.39 4.45 2H6.4H11Z">
+                  </path>
+                </svg>
+              </span>
+              <span class="pl" title="Copy URL">Copy URL</span>
+            </button>
+            <div class="px" role="separator"></div>
+            <div class="psub">
+              <button class="pr" aria-disabled="false" aria-expanded="false" aria-haspopup="menu" data-on="false" data-red="false" role="menuitem">
+                <span class="pi"></span>
+                <span class="pl" title="Generate Requests">Generate Requests</span>
+                <svg class="pa" aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                  <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div class="pt">
+            <label class="ask">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+              </svg>
+              <input aria-label="Ask Claude about this URL" placeholder="Ask Claude about this URL" type="text">
+              <kbd class="pk">⌥⌘I</kbd>
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 266px">
+      <div class="cap">
+        <h2>Colour written as</h2>
+        <span class="clip"></span>
+      </div>
+      <div class="srf" style="height: 234px">
+        <div class="ed" aria-label="Editor">
+          <div class="el cur" data-keep=""><i style="display: flex; justify-content: flex-end; align-items: center; padding-right: 8px; color: var(--danger)" data-keep=""><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M4.5 4.5h7v7h-7Z"></path></svg></i><span class="ec" data-keep="">--late: <span class="wd" data-keep="">crimson</span>;</span></div>
+        </div>
+        <div class="pp at" style="left: 6px; top: 34px; width: 255px" aria-label="Colour written as" role="menu">
+          <div class="pb">
+            <button class="pr" aria-checked="true" aria-disabled="false" data-on="true" data-red="false" role="menuitemradio">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="m3.5 8.5 3 3 6-7"></path>
+                </svg>
+              </span>
+              <span class="pl" title="crimson"><span>crimson</span></span>
+              <span class="pv">name</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemradio">
+              <span class="pi"></span>
+              <span class="pl" data-keep="" title="rgb(220 20 60)"><span class="sf">rgb</span><span>(</span><span class="sn">220</span><span> </span><span class="sn">20</span><span> </span><span class="sn">60</span><span>)</span></span>
+              <span class="pv">RGB</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemradio">
+              <span class="pi"></span>
+              <span class="pl" data-keep="" title="hsl(348 83% 47%)"><span class="sf">hsl</span><span>(</span><span class="sn">348</span><span> </span><span class="sn">83</span><span>% </span><span class="sn">47</span><span>%)</span></span>
+              <span class="pv">HSL</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemradio">
+              <span class="pi"></span>
+              <span class="pl" data-keep="" title="oklch(58% .23 21)"><span class="sf">oklch</span><span>(</span><span class="sn">58</span><span>% .</span><span class="sn">23</span><span> </span><span class="sn">21</span><span>)</span></span>
+              <span class="pv">OKLCH</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 266px">
+      <div class="cap">
+        <h2>Plugin, more</h2>
+        <span class="clip"></span>
+      </div>
+      <div class="srf" style="height: 234px">
+        <div class="ed" aria-label="Editor">
+          <div class="el cur" data-keep=""><i style="display: flex; justify-content: flex-end; align-items: center; padding-right: 8px; color: var(--warning)" data-keep=""><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M8 2.5 14.25 13.25H1.75ZM8 6.5v3M8 11.4v.01"></path></svg></i><span class="ec" data-keep="">queue.<span class="sf" data-keep="">Add</span>(map.<span class="sf" data-keep="">Map</span>(c));</span></div>
+        </div>
+        <div class="pp at" style="left: 6px; top: 34px; width: 255px" aria-label="Plugin, more" role="menu">
+          <div class="pb">
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="true" data-red="false" role="menuitem">
+              <span class="pi">
+                <svg class="art" aria-hidden="true" height="14" viewBox="0 0 16 16" width="14">
+                  <path class="gfn ge" d="M9 9.5C9 8.32 10.3 7.61 11.29 8.23L15.3 10.73C16.24 11.31 16.24 12.69 15.3 13.27L11.29 15.77C10.3 16.39 9 15.68 9 14.5V9.5ZM10.76 9.08C10.43 8.87 10 9.11 10 9.5V14.5C10 14.89 10.43 15.13 10.76 14.92L14.77 12.42C15.08 12.23 15.08 11.77 14.77 11.58L10.76 9.08Z">
+                  </path>
+                  <path class="gfN" d="M10 9.5C10 9.11 10.43 8.87 10.76 9.08L14.77 11.58C15.08 11.77 15.08 12.23 14.77 12.42L10.76 14.92C10.43 15.13 10 14.89 10 14.5V9.5Z">
+                  </path>
+                  <path class="gfc" d="M14 3L8 0.46L2 3V8.78C2 10.54 2.89 11.84 4.03 12.86C4.87 13.61 5.89 14.25 6.83 14.84C7.14 15.04 7.44 15.23 7.72 15.42L8 15.6L8 14.4C7.77 14.25 7.54 14.11 7.3 13.96C6.38 13.38 5.47 12.8 4.7 12.11C3.68 11.2 3 10.16 3 8.78V3.66L8 1.54L13 3.66V8.12L14 8.74V3Z">
+                  </path>
+                </svg>
+              </span>
+              <span class="pl" title="Run with Coverage">Run with Coverage</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="Generate a Test…">Generate a Test…</span>
+            </button>
+            <div class="px" role="separator"></div>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi">
+                <svg class="art" aria-hidden="true" height="14" viewBox="0 0 16 16" width="14">
+                  <path class="gsc" d="M3.5 12.5L12.5 3.5M12.5 12.5L3.5 3.5"></path>
+                  <path d=""></path>
+                  <path d=""></path>
+                </svg>
+              </span>
+              <span class="pl" title="Hide Coverage">Hide Coverage</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="Configure Coverage…">Configure Coverage…</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="band">
+    <section class="cell" style="width: 453px">
+      <div class="cap">
+        <h2>Selected code</h2>
+        <span class="clip">one strip, one row over the text</span>
+      </div>
+      <div class="srf" style="height: 104px">
+        <div class="ed" aria-label="Editor">
+          <div class="el" data-keep=""><i data-keep="">15</i>{</div>
+          <div class="el cur" data-keep=""><i data-keep="">16</i><span class="ec" data-keep="">    <span class="se" data-keep=""><span class="sk" data-keep="">var</span> days = <span class="sf" data-keep="">DaysLeft</span>(c.<span class="sp" data-keep="">NotAfter</span>);</span></span></div>
+          <div class="el" data-keep=""><i data-keep="">17</i><span class="ec" data-keep="">    <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(c.<span class="sp" data-keep="">Name</span>, days);</span></div>
+          <div class="el" data-keep=""><i data-keep="">18</i>}</div>
+        </div>
+        <div class="strip at" style="left: 362px; top: 2px" aria-label="Selection" role="toolbar">
+          <button class="ib" aria-label="Ask Claude about Selection" title="Ask Claude about Selection (⌥⌘I)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-label="Copy" title="Copy (⌘C)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M5.5 5.5h8v8h-8ZM10.5 3.5V2.5h-8v8h1"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-expanded="false" aria-haspopup="menu" aria-label="More" title="More">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 3.5v.01M8 8v.01M8 12.5v.01"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 453px">
+      <div class="cap">
+        <h2>While paused</h2>
+        <span class="clip">the line you point at, run to it</span>
+      </div>
+      <div class="srf" style="height: 104px">
+        <div class="ed" aria-label="Editor">
+          <div class="el cur" data-keep=""><i style="display: flex; justify-content: flex-end; align-items: center; padding-right: 8px; color: var(--accent)" data-keep=""><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M5 3.5v9L12.5 8Z"></path></svg></i>{</div>
+          <div class="el" data-keep=""><i data-keep="">16</i><span class="ec" data-keep="">    <span class="sk" data-keep="">var</span> days = <span class="sf" data-keep="">DaysLeft</span>(c.<span class="sp" data-keep="">NotAfter</span>);</span></div>
+          <div class="el" data-keep=""><i data-keep="">17</i><span class="ec" data-keep="">    <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(c.<span class="sp" data-keep="">Name</span>, days);</span></div>
+          <div class="el" data-keep=""><i data-keep="">18</i>}</div>
+        </div>
+        <div class="strip at" style="left: 362px; top: 50px" aria-label="Line 17" role="toolbar">
+          <button class="ib" aria-label="Run to Cursor" title="Run to Cursor (⌥F9)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M5 3.5v9L12.5 8Z"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-label="Add Inline Watch" title="Add Inline Watch">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8M8 6.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-expanded="false" aria-haspopup="menu" aria-label="More" title="More">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 3.5v.01M8 8v.01M8 12.5v.01"></path>
+            </svg>
+          </button>
+        </div>
+        <svg style="position: absolute; z-index: 8; pointer-events: none; left: 300px; top: 62px" aria-hidden="true" height="16" viewBox="0 0 16 16" width="16">
+          <path d="M3 1.5v11l3-2.7 1.8 4 1.9-.9-1.8-3.9H12Z" fill="var(--fg-strong)" stroke="var(--bg-island)"></path>
+        </svg>
+      </div>
+    </section>
+    <section class="cell" style="width: 454px">
+      <div class="cap">
+        <h2>Text size</h2>
+        <span class="clip">shows while you turn the wheel</span>
+      </div>
+      <div class="srf" style="height: 104px">
+        <div class="ed" aria-label="Editor">
+          <div class="el" data-keep=""><i data-keep="">15</i>{</div>
+          <div class="el" data-keep=""><i data-keep="">16</i><span class="ec" data-keep="">    <span class="sk" data-keep="">var</span> days = <span class="sf" data-keep="">DaysLeft</span>(c.<span class="sp" data-keep="">NotAfter</span>);</span></div>
+          <div class="el" data-keep=""><i data-keep="">17</i><span class="ec" data-keep="">    <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(c.<span class="sp" data-keep="">Name</span>, days);</span></div>
+          <div class="el" data-keep=""><i data-keep="">18</i>}</div>
+        </div>
+        <div class="strip at" style="right: 8px; bottom: 8px" aria-label="Text size" role="toolbar">
+          <span class="num" style="padding: 0 8px" role="status">15 px</span>
+          <button class="btn sm" style="box-shadow: none">Reset</button>
+          <button class="ib" aria-label="Font Settings…" title="Font Settings…">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4M8 1.75v2M8 12.25v2M1.75 8h2M12.25 8h2M3.6 3.6 5 5M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="band">
+    <section class="cell" style="width: 453px">
+      <div class="cap">
+        <h2>A word from the editor</h2>
+        <span class="clip">one line, gone in 4 s</span>
+      </div>
+      <div class="srf" style="height: 96px">
+        <div class="ed" aria-label="Editor">
+          <div class="el cur" data-keep=""><i data-keep="">20</i><span class="ec" data-keep=""><span class="sk" data-keep="">private</span> <span class="sk" data-keep="">int</span> <span class="wd" data-keep=""><span class="sf" data-keep="">DaysLeft</span></span>(<span class="sy" data-keep="">DateTimeOffset</span> d)</span></div>
+        </div>
+        <div class="tip at" style="left: 123px; top: 36px" role="tooltip">No super method</div>
+      </div>
+    </section>
+    <section class="cell" style="width: 453px">
+      <div class="cap">
+        <h2>With something to press</h2>
+        <span class="clip">then it is a card and stays</span>
+      </div>
+      <div class="srf" style="height: 96px">
+        <div class="ed" aria-label="Editor">
+          <div class="el cur" data-keep=""><i data-keep="">41</i><span class="ec" data-keep=""><span class="sk" data-keep="">var</span> row = map.<span class="wd" data-keep=""><span class="sf" data-keep="">Map</span></span>(certificate);</span></div>
+        </div>
+        <div class="pp at" style="left: 138px; top: 34px; width: 300px" aria-label="No source for Map" role="dialog">
+          <div class="cs bad" aria-label="Problem" role="group">
+            <span style="color: var(--warning)">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M8 2.5 14.25 13.25H1.75ZM8 6.5v3M8 11.4v.01"></path>
+              </svg>
+            </span>
+            <span>No source for ‘Map’</span>
+            <span class="s">
+              <button class="lk">Download Sources</button>
+              <button class="lk" style="margin-left: 12px">Decompile</button>
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 454px">
+      <div class="cap">
+        <h2>With a key</h2>
+        <span class="clip">it names the next one</span>
+      </div>
+      <div class="srf" style="height: 96px">
+        <div class="ed" aria-label="Editor">
+          <div class="el cur" data-keep=""><i data-keep="">40</i><span class="ec" data-keep="">queue.<span class="sf" data-keep="">Add</span>(map.<span class="wd" data-keep=""><span class="sf" data-keep="">Map</span></span>(c));</span></div>
+        </div>
+        <div class="tip at" style="left: 138px; top: 36px" role="tooltip">
+          Copied with its line number
+          <kbd>⇧⌘V</kbd>
+          <span class="sub">history</span>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>

@@ -1,0 +1,437 @@
+/* src/features/factory/task/Activity.module.css */
+.Activity__activity {
+  container: activity / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  margin-top: 10px;
+}
+.Activity__head {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-0-5) var(--space-1);
+  min-height: 30px;
+  background: var(--bg-island);
+}
+.Activity__activity .Activity__head > h2 {
+  margin: 0 6px 0 0;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+.Activity__tools {
+  display: flex;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+.Activity__tabs {
+  min-width: 0;
+}
+.Activity__tabs > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-0-5) var(--space-1);
+}
+.Activity__tabs button, .Activity__tool {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg-secondary);
+  font: inherit;
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.Activity__tabs button {
+  position: relative;
+  isolation: isolate;
+  gap: 5px;
+  padding: 0 8px;
+}
+.Activity__tabs button[aria-selected="true"] {
+  color: var(--fg-strong);
+}
+.Activity__tabs small {
+  color: var(--fg-muted);
+  font-size: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.Activity__pill {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--bg-toolbar-pressed);
+}
+.Activity__tool {
+  flex: none;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: 24px;
+  padding: 0 5px;
+}
+.Activity__filter > span {
+  min-width: 1ch;
+  font-variant-numeric: tabular-nums;
+}
+.Activity__either {
+  text-align: end;
+}
+.Activity__either::after {
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  content: attr(data-other);
+}
+.Activity__tool.Activity__on {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--link);
+}
+.Activity__tool.Activity__order {
+  padding: 0 6px 0 8px;
+}
+@container activity (max-width: 480px) {
+  .Activity__tool.Activity__order {
+    padding: 0 5px;
+  }
+  .Activity__order > .Activity__either {
+    display: none;
+  }
+}
+@container activity (max-width: 420px) {
+  .Activity__head, .Activity__tabs > div {
+    column-gap: var(--space-0-5);
+  }
+  .Activity__tabs button {
+    padding-inline: 6px;
+  }
+}
+.Activity__tabs button:not([aria-selected="true"]):hover, .Activity__tabs button:not([aria-selected="true"])[data-shown~="hover"], .Activity__tool:not(.Activity__on):hover, .Activity__tool:not(.Activity__on)[data-shown~="hover"], .Activity__earlier:hover, .Activity__earlier[data-shown~="hover"] {
+  background: var(--bg-toolbar-hover);
+  color: var(--fg-strong);
+}
+.Activity__order > svg, .Activity__order > img, .Activity__earlier > svg, .Activity__earlier > img {
+  transition: transform var(--dur-slow) var(--ease);
+}
+.Activity__order > .Activity__turned, .Activity__earlier[aria-expanded="true"] > svg, .Activity__earlier[aria-expanded="true"] > img {
+  transform: rotate(180deg);
+}
+.Activity__stream {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  overflow-anchor: none;
+  list-style: none;
+}
+.Activity__stream > li {
+  position: relative;
+  min-width: 0;
+  scroll-margin: 42px 0 12px;
+}
+.Activity__stream > .Activity__said {
+  margin: 4px 0;
+  padding: 0 12px 0 10px;
+  border: 1px solid var(--border-content);
+  border-radius: 8px;
+}
+.Activity__stream > .Activity__said > :not(.Activity__mark, [data-comment-thread]), .Activity__stream > .Activity__said > [data-comment-thread] > article {
+  padding-block: 8px;
+  border-start-start-radius: 7px;
+  border-end-start-radius: 7px;
+}
+.Activity__stream > .Activity__day {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 22px;
+  margin-top: 6px;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+}
+.Activity__day::after {
+  flex: 1;
+  height: 1px;
+  background: var(--border-content);
+  content: "";
+}
+.Activity__mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -8px;
+  width: 2px;
+  background: var(--info);
+}
+.Activity__found {
+  border-radius: 8px;
+  outline: 2px solid color-mix(in srgb, var(--focus-ring) 60%, transparent);
+  outline-offset: 2px;
+}
+.Activity__earlier {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--space-1);
+  height: 22px;
+  margin: 4px 0;
+  padding: 0 6px 0 4px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg-secondary);
+  font: inherit;
+  font-size: var(--fs-small);
+}
+.Activity__history {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 24px;
+  padding: 0 13px 0 11px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  line-height: 18px;
+}
+.Activity__sign {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  width: 20px;
+  color: var(--fg-muted);
+}
+.Activity__what {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+button.Activity__what {
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+button.Activity__what:hover, button.Activity__what[data-shown~="hover"] {
+  color: var(--fg-strong);
+}
+.Activity__counts {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.Activity__counts > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.Activity__counts > svg, .Activity__counts > img, .Activity__turns {
+  flex: none;
+  transition: transform var(--dur-fast) var(--ease);
+}
+.Activity__counts[aria-expanded="true"] > svg, .Activity__counts[aria-expanded="true"] > img, .Activity__down {
+  transform: rotate(90deg);
+}
+.Activity__parts {
+  margin: 0;
+  padding: 0 13px 4px 41px;
+  list-style: none;
+}
+.Activity__parts > li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 22px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  line-height: 18px;
+}
+.Activity__parts b {
+  color: var(--fg-secondary);
+  font-weight: 400;
+}
+.Activity__parts code {
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-tiny);
+}
+.Activity__by {
+  flex: none;
+  max-width: 160px;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Activity__history > time, .Activity__parts time {
+  flex: none;
+  min-width: 34px;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+.Activity__question {
+  display: flex;
+  gap: 10px;
+  margin-left: -10px;
+  padding: 10px 0 10px 8px;
+  border-left: 2px solid transparent;
+}
+.Activity__question.Activity__waits {
+  border-left-color: var(--warning);
+}
+.Activity__face {
+  flex: none;
+  padding-top: 1px;
+}
+.Activity__asked {
+  flex: 1;
+  min-width: 0;
+}
+.Activity__asked > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+  min-height: 22px;
+}
+.Activity__asked > header b {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.Activity__asked > header time {
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+}
+.Activity__state {
+  min-width: 0;
+}
+.Activity__bell, .Activity__answered {
+  display: flex;
+  align-items: center;
+}
+.Activity__bell {
+  justify-content: center;
+  width: 16px;
+  color: var(--warning);
+}
+.Activity__answered {
+  gap: var(--space-1);
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.Activity__answered > span {
+  overflow-wrap: anywhere;
+}
+.Activity__words {
+  line-height: 20px;
+  text-wrap: pretty;
+}
+.Activity__words p {
+  margin: 0;
+}
+.Activity__answers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin: 0 -3px;
+  padding: 6px 3px 3px;
+}
+.Activity__question .Activity__stale {
+  margin: 4px 0 0;
+  color: var(--warning);
+  font-size: var(--fs-small);
+}
+.Activity__activity .Activity__typing {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 26px;
+  margin: 0;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.Activity__typing > :first-child {
+  margin: 0 2px;
+}
+.Activity__typing > span:nth-child(2) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Activity__again {
+  flex: none;
+  height: 18px;
+  color: var(--fg-secondary);
+}
+.Activity__history > .Activity__then {
+  opacity: 0;
+}
+.Activity__history:hover > .Activity__then, .Activity__history[data-shown~="hover"] > .Activity__then, .Activity__history > .Activity__then:focus-visible, .Activity__history > .Activity__then[data-shown~="focus-visible"] {
+  opacity: 1;
+}
+.Activity__missing > .Activity__again {
+  margin-inline-start: 4px;
+  vertical-align: top;
+}
+.Activity__empty {
+  margin: 0;
+  padding: 8px 0;
+  color: var(--fg-secondary);
+}
+.Activity__missing {
+  margin: 0;
+  padding: 4px 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  line-height: 18px;
+}
+.Activity__failed {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1-5);
+  padding: 6px 0;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.Activity__failed > svg {
+  flex: none;
+  color: var(--warning);
+}
+.Activity__failed > span {
+  flex: 1;
+  min-width: 0;
+}
+.Activity__history:focus, .Activity__history[data-shown~="focus"], .Activity__question:focus, .Activity__question[data-shown~="focus"] {
+  outline: none;
+}
+.Activity__tabs button:focus-visible, .Activity__tabs button[data-shown~="focus-visible"], .Activity__tool:focus-visible, .Activity__tool[data-shown~="focus-visible"], .Activity__earlier:focus-visible, .Activity__earlier[data-shown~="focus-visible"], .Activity__history:focus-visible, .Activity__history[data-shown~="focus-visible"] {
+  border-radius: var(--radius-small);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+button.Activity__what:focus-visible, button.Activity__what[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.Activity__question:focus-visible, .Activity__question[data-shown~="focus-visible"] {
+  border-radius: var(--radius-small);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}

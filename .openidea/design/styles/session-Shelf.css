@@ -1,0 +1,172 @@
+/* src/features/agents/session/Shelf.module.css */
+.session-Shelf__shelf {
+  flex: none;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elev);
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.session-Shelf__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  min-width: 0;
+  min-height: 34px;
+  padding: 0 var(--space-1);
+}
+.session-Shelf__item {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: var(--radius-toolbar-button);
+  background: transparent;
+  color: var(--fg-secondary);
+  font: inherit;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.session-Shelf__item:hover, .session-Shelf__item[data-shown~="hover"], .session-Shelf__item[aria-expanded="true"] {
+  background: var(--bg-toolbar-hover);
+  color: var(--fg-strong);
+}
+.session-Shelf__item:focus-visible, .session-Shelf__item[data-shown~="focus-visible"], .session-Shelf__fileMain:focus-visible, .session-Shelf__fileMain[data-shown~="focus-visible"], .session-Shelf__link:focus-visible, .session-Shelf__link[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+.session-Shelf__plan {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.session-Shelf__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.session-Shelf__short {
+  display: none;
+}
+@container (max-width: 320px) {
+  .session-Shelf__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+  .session-Shelf__short {
+    display: inline;
+  }
+}
+.session-Shelf__spacer {
+  flex: 1;
+}
+.session-Shelf__item.session-Shelf__review {
+  color: var(--link);
+}
+.session-Shelf__counts {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-1);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.session-Shelf__added {
+  color: var(--success);
+}
+.session-Shelf__removed {
+  color: var(--danger);
+}
+.session-Shelf__drawer {
+  display: flex;
+  flex-direction: column;
+  max-height: min(240px, 30vh);
+  padding: var(--space-1-5);
+  overflow-y: auto;
+  border-top: 1px solid var(--border);
+}
+.session-Shelf__drawer > ol {
+  padding-inline: var(--space-1);
+}
+.session-Shelf__file {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-height: 26px;
+  padding-inline-end: var(--space-1);
+  border-radius: var(--radius-row);
+}
+.session-Shelf__file:hover, .session-Shelf__file[data-shown~="hover"] {
+  background: var(--bg-tree-hover);
+}
+.session-Shelf__fileMain {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  height: 26px;
+  padding: 0 var(--space-1-5);
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  text-align: start;
+}
+.session-Shelf__name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.session-Shelf__dir {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.session-Shelf__seen {
+  display: inline-flex;
+  flex: none;
+  color: var(--success);
+}
+.session-Shelf__fileActions {
+  display: none;
+  flex: none;
+  gap: var(--space-0-5);
+}
+.session-Shelf__file:hover .session-Shelf__fileActions, .session-Shelf__file[data-shown~="hover"] .session-Shelf__fileActions, .session-Shelf__file:focus-within .session-Shelf__fileActions, .session-Shelf__file[data-shown~="focus-within"] .session-Shelf__fileActions {
+  display: inline-flex;
+}
+@media (hover: none) {
+  .session-Shelf__fileActions {
+    display: inline-flex;
+  }
+}
+.session-Shelf__foot {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1-5) 0;
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+.session-Shelf__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+}
+.session-Shelf__link:hover, .session-Shelf__link[data-shown~="hover"] {
+  text-decoration: underline;
+}

@@ -1,0 +1,36 @@
+{
+  "title": "Tabs, crumbs and conversations",
+  "group": "azure-popups",
+  "place": 290,
+  "ownStyles": true,
+  "rows": [
+    { "id": "the-window-s-chrome", "title": "The window's chrome" }
+  ],
+  "frames": [
+    {
+      "id": "pop-tabs",
+      "title": "Tabs, crumbs and conversations",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "the-window-s-chrome",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1824,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1864 },
+        { "id": "nothing", "title": "Nothing", "height": 1864 },
+        { "id": "open-in", "title": "Open In", "height": 1864 },
+        { "id": "compare-with", "title": "Compare With", "height": 1864 },
+        { "id": "local-history", "title": "Local History", "height": 1864 },
+        { "id": "git", "title": "Git", "height": 1864 },
+        { "id": "file-color", "title": "File Color", "height": 1864 },
+        { "id": "new", "title": "New", "height": 1864 },
+        { "id": "open-in-cf", "title": "Open In (cf)", "height": 1864 },
+        { "id": "refactor", "title": "Refactor", "height": 1864 },
+        { "id": "local-history-cf", "title": "Local History (cf)", "height": 1864 },
+        { "id": "git-cf", "title": "Git (cf)", "height": 1864 },
+        { "id": "mark-directory-as", "title": "Mark Directory as", "height": 1864 }
+      ]
+    }
+  ]
+}

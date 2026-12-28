@@ -1,0 +1,59 @@
+<div class="ui-Dialog__dialog ui-Dialog__window" style="width: 600px;position:relative;inset:auto;translate:none;box-sizing:border-box;width:600px;height:349px" aria-label="Unstash Changes" aria-modal="true" data-platform="mac" role="dialog">
+  <div class="ui-Dialog__titleBar ui-Dialog__macTitleBar"><span class="ui-Dialog__title">Unstash Changes</span></div>
+  <div class="ui-Dialog__body" style="overflow:hidden" data-dialog-body="">
+    <form class="UnstashDialog__form">
+      <span class="UnstashDialog__label">Repository:</span>
+      <span class="UnstashDialog__fact">acme-api</span>
+      <span class="UnstashDialog__label">Current branch:</span>
+      <span class="UnstashDialog__fact" title="main">main</span>
+      <span class="UnstashDialog__listLabel">Stashes:</span>
+      <div class="UnstashDialog__stashPanel">
+        <div class="UnstashDialog__stashes" style="overflow:hidden" aria-busy="false" role="radiogroup">
+          <label class="Checkbox__row UnstashDialog__stash">
+            <span class="Checkbox__boxWrap">
+              <input class="Checkbox__native" checked="" name="_r_1e_-stash" type="radio">
+              <span class="Checkbox__box Checkbox__radio Checkbox__on" aria-hidden="true"></span>
+            </span>
+            <span class="Checkbox__label"><span class="UnstashDialog__stashText" title="stash@{0}: Update API totals">stash@{0}: Update API totals</span></span>
+          </label>
+          <label class="Checkbox__row UnstashDialog__stash">
+            <span class="Checkbox__boxWrap">
+              <input class="Checkbox__native" name="_r_1e_-stash" type="radio">
+              <span class="Checkbox__box Checkbox__radio" aria-hidden="true"></span>
+            </span>
+            <span class="Checkbox__label"><span class="UnstashDialog__stashText" title="stash@{1}: Review cache changes">stash@{1}: Review cache changes</span></span>
+          </label>
+        </div>
+        <div class="UnstashDialog__actions">
+          <button class="Button__button Button__secondary" type="button">Show Changes</button>
+          <button class="Button__button Button__secondary" type="button">Drop Stash</button>
+          <button class="Button__button Button__secondary" type="button">Clear Stashes…</button>
+        </div>
+      </div>
+      <div class="UnstashDialog__options">
+        <label class="Checkbox__row">
+          <span class="Checkbox__boxWrap">
+            <input class="Checkbox__native" aria-checked="false" data-shown="focus focus-visible" type="checkbox">
+            <span class="Checkbox__box" aria-hidden="true"></span>
+          </span>
+          <span class="Checkbox__label">Pop stash</span>
+        </label>
+        <label class="Checkbox__row">
+          <span class="Checkbox__boxWrap">
+            <input class="Checkbox__native" aria-checked="false" type="checkbox">
+            <span class="Checkbox__box" aria-hidden="true"></span>
+          </span>
+          <span class="Checkbox__label">Reinstate index</span>
+        </label>
+      </div>
+      <label class="UnstashDialog__label">As new branch:</label>
+      <input class="Input__input Input__framed Input__mono" aria-invalid="false" aria-label="As new branch">
+    </form>
+  </div>
+  <div class="ui-Dialog__footer" data-dialog-footer="">
+    <div class="ui-Dialog__buttons">
+      <button class="Button__button Button__secondary" type="button">Cancel</button>
+      <button class="Button__button Button__primary" data-dialog-default="" type="button">Apply Stash</button>
+    </div>
+  </div>
+</div>

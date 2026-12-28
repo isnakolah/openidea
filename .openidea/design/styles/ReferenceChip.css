@@ -1,0 +1,316 @@
+/* src/features/agents/ReferenceChip.module.css */
+.ReferenceChip__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  height: max(20px, 1.5em);
+  padding: 0 6px 0 4px;
+  margin: 0 1px;
+  vertical-align: baseline;
+  border-radius: var(--radius-selection);
+  background: color-mix(in srgb, var(--fg) 9%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 14%, transparent);
+  color: var(--fg-strong);
+  font-size: var(--agent-fs-small, var(--fs-small));
+  line-height: max(20px, 1.5em);
+  white-space: nowrap;
+  cursor: default;
+  user-select: none;
+  transition: background var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+.ReferenceChip__chip:hover, .ReferenceChip__chip[data-shown~="hover"] {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+.ReferenceChip__chip.ReferenceChip__selected, .ReferenceChip__chip.ReferenceChip__selected:hover, .ReferenceChip__chip.ReferenceChip__selected[data-shown~="hover"] {
+  background: var(--composer-selection-bg, var(--bg-editor-selection));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent);
+  transition: none;
+}
+.ReferenceChip__chip:focus-visible, .ReferenceChip__chip[data-shown~="focus-visible"] {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+.ReferenceChip__chip > svg, .ReferenceChip__chip > img {
+  flex: none;
+}
+.ReferenceChip__chip > .cm-openidea-icon {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+.ReferenceChip__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  align-self: baseline;
+}
+.ReferenceChip__lines {
+  flex: none;
+  align-self: baseline;
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ReferenceChip__removable {
+  padding-right: 2px;
+}
+.ReferenceChip__chipRemove {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg-muted);
+}
+.ReferenceChip__chipRemove:hover, .ReferenceChip__chipRemove[data-shown~="hover"] {
+  background: var(--bg-hover);
+  color: var(--fg-strong);
+}
+.ReferenceChip__missing {
+  color: var(--fg-muted);
+  background: transparent;
+  box-shadow: none;
+  outline: 1px dashed var(--border-strong);
+  outline-offset: -1px;
+}
+.ReferenceChip__missing .ReferenceChip__name {
+  text-decoration: line-through;
+}
+.ReferenceChip__command {
+  display: inline;
+  padding: 1px 3px;
+  margin: 0 -3px;
+  border-radius: var(--radius-selection);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.ReferenceChip__argHint {
+  color: var(--fg-faint);
+  font-style: italic;
+  pointer-events: none;
+  user-select: none;
+}
+.ReferenceChip__pending {
+  color: var(--fg-strong);
+  text-decoration: underline dotted color-mix(in srgb, var(--fg) 40%, transparent);
+  text-underline-offset: 3px;
+}
+.ReferenceChip__quote {
+  margin: 2px 0 6px;
+  padding: 0 10px;
+  border-inline-start: 3px solid var(--border-strong);
+  color: var(--fg-secondary);
+}
+.ReferenceChip__card {
+  position: fixed;
+  z-index: 1000;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: min(520px, calc(100vw - 24px));
+  border-radius: var(--radius-popup);
+  background: var(--bg-popup);
+  box-shadow: 0 0 0 1px var(--border-popup), var(--shadow-popup);
+  color: var(--fg);
+  font-size: var(--fs-small);
+  pointer-events: none;
+  overflow: hidden;
+}
+.ReferenceChip__cardHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: 6px 10px;
+}
+.ReferenceChip__cardPath {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-strong);
+}
+.ReferenceChip__cardMeta {
+  flex: none;
+  margin-left: auto;
+  padding-left: 12px;
+  color: var(--fg-subtle);
+}
+.ReferenceChip__cardImage {
+  display: block;
+  max-width: min(360px, calc(100vw - 24px));
+  max-height: min(240px, 40vh);
+  margin: 0 auto;
+}
+.ReferenceChip__cardCode {
+  display: flex;
+  margin: 0;
+  padding: 6px 10px 8px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-editor-inline, var(--bg-elev));
+  color: var(--fg-editor);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  line-height: 1.5;
+  white-space: pre;
+  overflow: hidden;
+  tab-size: 4;
+}
+.ReferenceChip__cardLine {
+  flex: none;
+  min-width: 3ch;
+  margin-right: 10px;
+  color: var(--fg-line-number);
+  text-align: right;
+  user-select: none;
+}
+.ReferenceChip__quoteLine {
+  margin-inline-start: 0;
+  padding-inline-start: 10px !important;
+  border-inline-start: 3px solid var(--border-strong);
+  color: var(--fg-secondary);
+}
+.ReferenceChip__quoteFirst {
+  margin-top: 2px;
+}
+.ReferenceChip__quoteLast {
+  margin-bottom: 4px;
+}
+.ReferenceChip__text {
+  display: contents;
+}
+.ReferenceChip__codeCard {
+  display: block;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+  margin: 4px 0 6px;
+  border-radius: var(--radius-control);
+  background: var(--bg-editor-inline, var(--bg-elev));
+  box-shadow: inset 0 0 0 1px var(--border);
+  white-space: normal;
+  overflow: hidden;
+  cursor: default;
+}
+.ReferenceChip__codeHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 26px;
+  padding: 0 4px 0 8px;
+  border-bottom: 1px solid var(--border);
+  color: var(--fg-strong);
+  font-size: var(--fs-small);
+}
+.ReferenceChip__codeTitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ReferenceChip__codeMeta {
+  flex: none;
+  margin-left: auto;
+  color: var(--fg-subtle);
+}
+.ReferenceChip__codeRemove, .ReferenceChip__codeCopy {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg-muted);
+}
+.ReferenceChip__codeRemove:hover, .ReferenceChip__codeRemove[data-shown~="hover"], .ReferenceChip__codeCopy:hover, .ReferenceChip__codeCopy[data-shown~="hover"] {
+  background: var(--bg-hover);
+  color: var(--fg-strong);
+}
+.ReferenceChip__codeBody {
+  margin: 0;
+  padding: 6px 10px;
+  color: var(--fg-editor);
+  font-family: var(--font-mono);
+  font-size: var(--agent-fs-small, var(--fs-small));
+  line-height: 1.5;
+  white-space: pre;
+  overflow-x: auto;
+  tab-size: 4;
+}
+.ReferenceChip__codeFaded {
+  -webkit-mask-image: linear-gradient(to bottom, var(--fg) 55%, transparent);
+  mask-image: linear-gradient(to bottom, var(--fg) 55%, transparent);
+}
+.ReferenceChip__codeMore {
+  display: block;
+  width: 100%;
+  height: 24px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: none;
+  color: var(--link);
+  font-size: var(--fs-small);
+}
+.ReferenceChip__codeMore:hover, .ReferenceChip__codeMore[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.ReferenceChip__codeCard[title]:hover, .ReferenceChip__codeCard[title][data-shown~="hover"] {
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.ReferenceChip__codeLine {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  background: var(--bg-editor-inline, var(--bg-elev));
+}
+.cm-content .cm-line.ReferenceChip__codeBlock {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  background: var(--bg-hover, var(--bg-editor-inline, var(--bg-elev)));
+  box-shadow: inset 1px 0 0 color-mix(in srgb, var(--border) 55%, transparent), inset -1px 0 0 color-mix(in srgb, var(--border) 55%, transparent);
+  padding: 2px 12px;
+}
+.cm-content .cm-line.ReferenceChip__codeBlockFirst {
+  margin-top: 4px;
+  padding-top: 8px;
+  box-shadow: inset 1px 0 0 color-mix(in srgb, var(--border) 55%, transparent), inset -1px 0 0 color-mix(in srgb, var(--border) 55%, transparent), inset 0 1px 0 color-mix(in srgb, var(--border) 55%, transparent);
+  border-radius: var(--radius-control) var(--radius-control) 0 0;
+  overflow: hidden;
+}
+.cm-content .cm-line.ReferenceChip__codeBlockLast {
+  margin-bottom: 4px;
+  padding-bottom: 8px;
+  box-shadow: inset 1px 0 0 color-mix(in srgb, var(--border) 55%, transparent), inset -1px 0 0 color-mix(in srgb, var(--border) 55%, transparent), inset 0 -1px 0 color-mix(in srgb, var(--border) 55%, transparent);
+  border-radius: 0 0 var(--radius-control) var(--radius-control);
+  overflow: hidden;
+}
+.cm-content .cm-line.ReferenceChip__codeBlockFirst.ReferenceChip__codeBlockLast {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border) 55%, transparent);
+  border-radius: var(--radius-control);
+}
+.cm-content .cm-line.ReferenceChip__hiddenFence {
+  display: none;
+}
+.ReferenceChip__markdownBlock {
+  display: block;
+  box-sizing: border-box;
+  max-width: 100%;
+  margin: 4px 0;
+  padding: 8px 12px;
+  background: var(--bg-input, var(--bg-elev));
+  border: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+  border-radius: var(--radius-control);
+  white-space: normal;
+}
+.ReferenceChip__link {
+  max-width: min(320px, 100%);
+  cursor: pointer;
+}

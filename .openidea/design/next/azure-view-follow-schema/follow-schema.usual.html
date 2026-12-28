@@ -1,0 +1,590 @@
+<div class="ide shell win" style="min-height: 900px;position:relative;inset:auto;box-sizing:border-box;width:1440px;height:900px" data-theme="dark">
+  <header class="tbar" aria-label="Title bar">
+    <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+    <div class="grp">
+      <button class="gb" title="Project">orders<svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></button>
+      <button class="gb" title="Branch"><svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14"><circle cx="4.5" cy="4" r="1.75"></circle><circle cx="11" cy="6" r="1.75"></circle><path d="M4.5 5.75V14M11 7.75c0 2.25-1.5 3.25-6.5 3.25"></path></svg>main<svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></button>
+    </div>
+    <a class="gb" href="#" title="Work (⌘1)">Work</a>
+    <span style="flex: 1"></span>
+    <div class="grp">
+      <button class="gb" title="Run configuration">Orders.AppHost<svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></button>
+      <button class="gb sq" aria-label="Run" title="Run (⌃R)">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M5 3.5v9L12.5 8Z"></path>
+        </svg>
+      </button>
+    </div>
+    <button class="gb sq" aria-label="Search Everywhere" title="Search Everywhere (⇧⇧)">
+      <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+        <circle cx="7" cy="7" r="4.5"></circle>
+        <path d="m10.5 10.5 3 3"></path>
+      </svg>
+    </button>
+    <button class="gb sq" aria-label="Settings" title="Settings (⌘,)">
+      <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+        <circle cx="8" cy="8" r="2.25"></circle>
+        <path d="M8 1.75v2M8 12.25v2M1.75 8h2M12.25 8h2M3.6 3.6 5 5M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4"></path>
+      </svg>
+    </button>
+  </header>
+  <div class="mid">
+    <div class="stripe" aria-label="Tool windows, left" role="toolbar">
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M2 4.5A1 1 0 0 1 3 3.5h3.2l1.5 1.7H13a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1Z"></path>
+        </svg>
+        <span>Project</span>
+      </button>
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="8" cy="8" r="2.5"></circle>
+          <path d="M1.5 8h4M10.5 8h4"></path>
+        </svg>
+        <span>Commit</span>
+      </button>
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="4" cy="3.5" r="1.5"></circle>
+          <circle cx="4" cy="12.5" r="1.5"></circle>
+          <circle cx="12" cy="12.5" r="1.5"></circle>
+          <path d="M4 5v6M12 11V6.5a2 2 0 0 0-2-2H8M9.5 2.5l-2 2 2 2"></path>
+        </svg>
+        <span>Pulls</span>
+      </button>
+      <span style="flex: 1"></span>
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <rect height="10.5" rx="1.5" width="12.5" x="1.75" y="2.75"></rect>
+          <path d="m4.5 6 2 2-2 2M8.5 10h3"></path>
+        </svg>
+        <span>Terminal</span>
+      </button>
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M8 2.75 14 13.25H2ZM8 6.5v3.25M8 11.5v.01"></path>
+        </svg>
+        <span>Problems</span>
+      </button>
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="4.5" cy="4" r="1.75"></circle>
+          <circle cx="11" cy="6" r="1.75"></circle>
+          <path d="M4.5 5.75V14M11 7.75c0 2.25-1.5 3.25-6.5 3.25"></path>
+        </svg>
+        <span>Git</span>
+      </button>
+    </div>
+    <div class="eds">
+      <section class="isl" style="flex: 1" aria-label="certificates">
+        <div class="etabs">
+          <button class="tab" aria-current="page"><svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14"><rect height="10.5" rx="1" width="11.5" x="2.25" y="2.75"></rect><path d="M2.25 6.25h11.5M6.5 6.25v7"></path></svg>certificates<span class="mk" aria-label="Waits for you" data-s="wait" role="img" title="Waits for you"></span></button>
+          <button class="tab"><svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14"><ellipse cx="8" cy="3.75" rx="5" ry="1.9"></ellipse><path d="M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8"></path></svg>ordersdb</button>
+          <span style="flex: 1"></span>
+          <span class="env" data-env="dev">dev</span>
+        </div>
+        <div class="tools" aria-label="Table" role="toolbar">
+          <b style="padding: 0 6px; font-weight: 600; color: var(--fg-strong)">24 rows</b>
+          <span class="ro">ORDER BY</span>
+          <div class="field" style="flex: 1; height: 24px">
+            <span class="cl" data-keep=""><span data-keep="">rotation_due_at NULLS FIRST</span></span>
+          </div>
+          <button class="ib" aria-label="Reload" title="Reload">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M13 8a5 5 0 1 1-1.5-3.5M13 2.5v3h-3"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-label="Export Data" title="Export Data">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 10V2.75M5 5.5 8 2.5l3 3M3 9.5v3a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-3"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="fit">
+          <div class="scr" style="overflow:hidden">
+            <div class="tbl grid" style="padding-bottom: 0; --cols: 16px 72px 112px minmax(0,1fr) 144px 144px 144px" aria-label="Rows of certificates" role="table">
+              <div class="tr th" role="row">
+                <span></span>
+                <span role="columnheader">id</span>
+                <span role="columnheader">customer_id</span>
+                <span role="columnheader">holder_name</span>
+                <span role="columnheader">expires_at</span>
+                <span role="columnheader">rotation_due_at</span>
+                <span role="columnheader">becomes</span>
+              </div>
+              <div class="tr lit" data-r="lead" role="row">
+                <span class="cel"><span class="mk" aria-label="Waits for you" data-s="wait" role="img" title="Waits for you"></span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8807">8807</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1042">1042</span></span>
+                <span class="cel hid" role="cell"><span class="clip" title="Masked before it reaches the screen, a log or an agent">masked</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2026-12-26 18:00">2026-12-26 18:00</span></span>
+                <span class="cel mono" role="cell"><span class="hid" title="No value">&lt;null&gt;</span></span>
+                <span class="cel mono new" role="cell"><span class="clip" title="2026-11-26 18:00">2026-11-26 18:00</span></span>
+                <span class="flg">Lead</span>
+              </div>
+              <div class="tr lit" data-r="lead" role="row">
+                <span class="cel"><span class="mk" aria-label="Waits for you" data-s="wait" role="img" title="Waits for you"></span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8812">8812</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1017">1017</span></span>
+                <span class="cel hid" role="cell"><span class="clip" title="Masked before it reaches the screen, a log or an agent">masked</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-01-04 16:30">2027-01-04 16:30</span></span>
+                <span class="cel mono" role="cell"><span class="hid" title="No value">&lt;null&gt;</span></span>
+                <span class="cel mono new" role="cell"><span class="clip" title="2026-12-05 16:30">2026-12-05 16:30</span></span>
+              </div>
+              <div class="tr lit" data-r="lead" role="row">
+                <span class="cel"><span class="mk" aria-label="Waits for you" data-s="wait" role="img" title="Waits for you"></span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8819">8819</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1042">1042</span></span>
+                <span class="cel hid" role="cell"><span class="clip" title="Masked before it reaches the screen, a log or an agent">masked</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-01-19 08:15">2027-01-19 08:15</span></span>
+                <span class="cel mono" role="cell"><span class="hid" title="No value">&lt;null&gt;</span></span>
+                <span class="cel mono new" role="cell"><span class="clip" title="2026-12-20 08:15">2026-12-20 08:15</span></span>
+              </div>
+            </div>
+            <div style="padding: 4px 8px">
+              <div class="chg" aria-label="Change 3 rows of certificates?" role="group">
+                <header>
+                  <span class="fwf" aria-label="Lead" data-r="lead" role="img" title="Lead">
+                    <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                      <path d="M4 14.25V2.25"></path>
+                      <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+                    </svg>
+                  </span>
+                  <b class="clip" style="flex: 1">Change 3 rows of certificates?</b>
+                  <span>for ORD-812</span>
+                  <span class="env" data-env="dev">dev</span>
+                </header>
+                <pre class="code" style="overflow:hidden" data-keep=""><span class="sk" data-keep="">UPDATE</span><span data-keep=""> certificates
+</span><span class="sk" data-keep="">SET</span><span data-keep=""> rotation_due_at = expires_at - </span><span class="sk" data-keep="">interval</span><span data-keep=""> </span><span class="ss" data-keep="">'30 days'</span><span data-keep="">
+</span><span class="sk" data-keep="">WHERE</span><span data-keep=""> rotation_due_at </span><span class="sk" data-keep="">IS</span><span data-keep=""> </span><span class="sk" data-keep="">NULL</span><span data-keep="">
+  </span><span class="sk" data-keep="">AND</span><span data-keep=""> expires_at &lt; </span><span class="sf" data-keep="">now</span><span data-keep="">() + </span><span class="sk" data-keep="">interval</span><span data-keep=""> </span><span class="ss" data-keep="">'30 days'</span><span data-keep="">;</span></pre>
+                <dl class="kv">
+                  <dt>Does</dt>
+                  <dd>Sets rotation_due_at in 3 of 24 rows. The Builder tests the list with them</dd>
+                  <dt>Now</dt>
+                  <dd>Empty in all 3</dd>
+                  <dt>As</dt>
+                  <dd>you, Contributor in dev, always</dd>
+                  <dt>Stands</dt>
+                  <dd>until one of the 3 rows changes. Asked 11:34</dd>
+                  <dt>Undo</dt>
+                  <dd>Empties the same 3 again</dd>
+                </dl>
+                <footer>
+                  <button class="btn ghost" title="Ask the Lead about this (⌥⌘I)">Ask the Lead</button>
+                  <span style="flex: 1"></span>
+                  <button class="btn">Not Now</button>
+                  <button class="btn primary">Change 3 Rows</button>
+                </footer>
+              </div>
+            </div>
+            <div class="tbl grid" style="--cols: 16px 72px 112px minmax(0,1fr) 144px 144px 144px" aria-label="Rows it leaves alone" role="table">
+              <div class="tr" data-r="lead" role="row">
+                <span class="cel"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8801">8801</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1108">1108</span></span>
+                <span class="cel hid" role="cell"><span class="clip" title="Masked before it reaches the screen, a log or an agent">masked</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-02-02 12:00">2027-02-02 12:00</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-01-03 12:00">2027-01-03 12:00</span></span>
+                <span class="cel" role="cell"><span class="clip" title=""></span></span>
+              </div>
+              <div class="tr" data-r="lead" role="row">
+                <span class="cel"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8803">8803</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1063">1063</span></span>
+                <span class="cel hid" role="cell"><span class="clip" title="Masked before it reaches the screen, a log or an agent">masked</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-02-10 21:36">2027-02-10 21:36</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-01-11 21:36">2027-01-11 21:36</span></span>
+                <span class="cel" role="cell"><span class="clip" title=""></span></span>
+              </div>
+              <div class="tr" data-r="lead" role="row">
+                <span class="cel"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8804">8804</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1017">1017</span></span>
+                <span class="cel hid" role="cell"><span class="clip" title="Masked before it reaches the screen, a log or an agent">masked</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-02-19 07:12">2027-02-19 07:12</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-01-20 07:12">2027-01-20 07:12</span></span>
+                <span class="cel" role="cell"><span class="clip" title=""></span></span>
+              </div>
+              <div class="tr" data-r="lead" role="row">
+                <span class="cel"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8805">8805</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1090">1090</span></span>
+                <span class="cel hid" role="cell"><span class="clip" title="Masked before it reaches the screen, a log or an agent">masked</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-02-27 16:48">2027-02-27 16:48</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-01-28 16:48">2027-01-28 16:48</span></span>
+                <span class="cel" role="cell"><span class="clip" title=""></span></span>
+              </div>
+              <div class="tr" data-r="lead" role="row">
+                <span class="cel"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8806">8806</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1042">1042</span></span>
+                <span class="cel hid" role="cell"><span class="clip" title="Masked before it reaches the screen, a log or an agent">masked</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-03-08 02:24">2027-03-08 02:24</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-02-06 02:24">2027-02-06 02:24</span></span>
+                <span class="cel" role="cell"><span class="clip" title=""></span></span>
+              </div>
+              <div class="tr" data-r="lead" role="row">
+                <span class="cel"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8808">8808</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1108">1108</span></span>
+                <span class="cel hid" role="cell"><span class="clip" title="Masked before it reaches the screen, a log or an agent">masked</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-03-16 12:00">2027-03-16 12:00</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-02-14 12:00">2027-02-14 12:00</span></span>
+                <span class="cel" role="cell"><span class="clip" title=""></span></span>
+              </div>
+              <div class="tr" data-r="lead" role="row">
+                <span class="cel"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8809">8809</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1063">1063</span></span>
+                <span class="cel hid" role="cell"><span class="clip" title="Masked before it reaches the screen, a log or an agent">masked</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-03-24 21:36">2027-03-24 21:36</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-02-22 21:36">2027-02-22 21:36</span></span>
+                <span class="cel" role="cell"><span class="clip" title=""></span></span>
+              </div>
+              <div class="tr" data-r="lead" role="row">
+                <span class="cel"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8810">8810</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1017">1017</span></span>
+                <span class="cel hid" role="cell"><span class="clip" title="Masked before it reaches the screen, a log or an agent">masked</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-04-02 07:12">2027-04-02 07:12</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-03-03 07:12">2027-03-03 07:12</span></span>
+                <span class="cel" role="cell"><span class="clip" title=""></span></span>
+              </div>
+              <div class="tr" data-r="lead" role="row">
+                <span class="cel"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8811">8811</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1090">1090</span></span>
+                <span class="cel hid" role="cell"><span class="clip" title="Masked before it reaches the screen, a log or an agent">masked</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-04-10 16:48">2027-04-10 16:48</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-03-11 16:48">2027-03-11 16:48</span></span>
+                <span class="cel" role="cell"><span class="clip" title=""></span></span>
+              </div>
+              <div class="tr" data-r="lead" role="row">
+                <span class="cel"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8813">8813</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1042">1042</span></span>
+                <span class="cel hid" role="cell"><span class="clip" title="Masked before it reaches the screen, a log or an agent">masked</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-04-19 02:24">2027-04-19 02:24</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-03-20 02:24">2027-03-20 02:24</span></span>
+                <span class="cel" role="cell"><span class="clip" title=""></span></span>
+              </div>
+              <div class="tr" data-r="lead" role="row">
+                <span class="cel"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8814">8814</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1108">1108</span></span>
+                <span class="cel hid" role="cell"><span class="clip" title="Masked before it reaches the screen, a log or an agent">masked</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-04-27 12:00">2027-04-27 12:00</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-03-28 12:00">2027-03-28 12:00</span></span>
+                <span class="cel" role="cell"><span class="clip" title=""></span></span>
+              </div>
+              <div class="tr" data-r="lead" role="row">
+                <span class="cel"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8815">8815</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1063">1063</span></span>
+                <span class="cel hid" role="cell"><span class="clip" title="Masked before it reaches the screen, a log or an agent">masked</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-05-05 21:36">2027-05-05 21:36</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-04-05 21:36">2027-04-05 21:36</span></span>
+                <span class="cel" role="cell"><span class="clip" title=""></span></span>
+              </div>
+              <div class="tr" data-r="lead" role="row">
+                <span class="cel"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8816">8816</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1017">1017</span></span>
+                <span class="cel hid" role="cell"><span class="clip" title="Masked before it reaches the screen, a log or an agent">masked</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-05-14 07:12">2027-05-14 07:12</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-04-14 07:12">2027-04-14 07:12</span></span>
+                <span class="cel" role="cell"><span class="clip" title=""></span></span>
+              </div>
+              <div class="tr" data-r="lead" role="row">
+                <span class="cel"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8817">8817</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1090">1090</span></span>
+                <span class="cel hid" role="cell"><span class="clip" title="Masked before it reaches the screen, a log or an agent">masked</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-05-22 16:48">2027-05-22 16:48</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-04-22 16:48">2027-04-22 16:48</span></span>
+                <span class="cel" role="cell"><span class="clip" title=""></span></span>
+              </div>
+              <div class="tr" data-r="lead" role="row">
+                <span class="cel"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8818">8818</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1042">1042</span></span>
+                <span class="cel hid" role="cell"><span class="clip" title="Masked before it reaches the screen, a log or an agent">masked</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-05-31 02:24">2027-05-31 02:24</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-05-01 02:24">2027-05-01 02:24</span></span>
+                <span class="cel" role="cell"><span class="clip" title=""></span></span>
+              </div>
+              <div class="tr" data-r="lead" role="row">
+                <span class="cel"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8820">8820</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1108">1108</span></span>
+                <span class="cel hid" role="cell"><span class="clip" title="Masked before it reaches the screen, a log or an agent">masked</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-06-08 12:00">2027-06-08 12:00</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-05-09 12:00">2027-05-09 12:00</span></span>
+                <span class="cel" role="cell"><span class="clip" title=""></span></span>
+              </div>
+              <div class="tr" data-r="lead" role="row">
+                <span class="cel"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8821">8821</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1063">1063</span></span>
+                <span class="cel hid" role="cell"><span class="clip" title="Masked before it reaches the screen, a log or an agent">masked</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-06-16 21:36">2027-06-16 21:36</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-05-17 21:36">2027-05-17 21:36</span></span>
+                <span class="cel" role="cell"><span class="clip" title=""></span></span>
+              </div>
+              <div class="tr" data-r="lead" role="row">
+                <span class="cel"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8822">8822</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1017">1017</span></span>
+                <span class="cel hid" role="cell"><span class="clip" title="Masked before it reaches the screen, a log or an agent">masked</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-06-25 07:12">2027-06-25 07:12</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-05-26 07:12">2027-05-26 07:12</span></span>
+                <span class="cel" role="cell"><span class="clip" title=""></span></span>
+              </div>
+              <div class="tr" data-r="lead" role="row">
+                <span class="cel"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8823">8823</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1090">1090</span></span>
+                <span class="cel hid" role="cell"><span class="clip" title="Masked before it reaches the screen, a log or an agent">masked</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-07-03 16:48">2027-07-03 16:48</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-06-03 16:48">2027-06-03 16:48</span></span>
+                <span class="cel" role="cell"><span class="clip" title=""></span></span>
+              </div>
+              <div class="tr" data-r="lead" role="row">
+                <span class="cel"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8824">8824</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1042">1042</span></span>
+                <span class="cel hid" role="cell"><span class="clip" title="Masked before it reaches the screen, a log or an agent">masked</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-07-12 02:24">2027-07-12 02:24</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-06-12 02:24">2027-06-12 02:24</span></span>
+                <span class="cel" role="cell"><span class="clip" title=""></span></span>
+              </div>
+              <div class="tr" data-r="lead" role="row">
+                <span class="cel"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8825">8825</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1108">1108</span></span>
+                <span class="cel hid" role="cell"><span class="clip" title="Masked before it reaches the screen, a log or an agent">masked</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-07-20 12:00">2027-07-20 12:00</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-06-20 12:00">2027-06-20 12:00</span></span>
+                <span class="cel" role="cell"><span class="clip" title=""></span></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <aside class="isl" style="flex: none; width: 340px" aria-label="Database" data-r="builder">
+      <div class="twh">
+        <h3>Database</h3>
+        <span style="flex: 1"></span>
+        <button class="ib" aria-label="New" title="New (⌘N)">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M8 3v10M3 8h10"></path>
+          </svg>
+        </button>
+        <button class="ib" aria-label="Refresh" title="Refresh">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M13 8a5 5 0 1 1-1.5-3.5M13 2.5v3h-3"></path>
+          </svg>
+        </button>
+        <button class="ib" aria-label="Jump to Query Console" title="Jump to Query Console">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <rect height="10.5" rx="1.5" width="12.5" x="1.75" y="2.75"></rect>
+            <path d="m4.5 6 2 2-2 2M8.5 10h3"></path>
+          </svg>
+        </button>
+      </div>
+      <div class="tree" aria-label="Data sources" role="group">
+        <button class="nd" style="padding-left: 6px" aria-current="false" data-r="lead" title="ordersdb in nonprod, read-only">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <ellipse cx="8" cy="3.75" rx="5" ry="1.9"></ellipse>
+            <path d="M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8"></path>
+          </svg>
+          <span class="clip">ordersdb</span>
+          <span class="env" data-env="nonprod">nonprod</span>
+        </button>
+        <button class="nd" style="padding-left: 6px" aria-current="false" data-r="lead" title="ordersdb in dev">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <ellipse cx="8" cy="3.75" rx="5" ry="1.9"></ellipse>
+            <path d="M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8"></path>
+          </svg>
+          <span class="clip">ordersdb</span>
+          <span class="env" data-env="dev">dev</span>
+        </button>
+        <button class="nd" style="padding-left: 22px" aria-current="false" data-r="lead" title="public">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M2 4.5A1 1 0 0 1 3 3.5h3.2l1.5 1.7H13a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1Z"></path>
+          </svg>
+          <span class="clip">public</span>
+        </button>
+        <button class="nd" style="padding-left: 38px" aria-current="true" data-r="lead" title="certificates: a Builder and the Tester read it">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <rect height="10.5" rx="1" width="11.5" x="2.25" y="2.75"></rect>
+            <path d="M2.25 6.25h11.5M6.5 6.25v7"></path>
+          </svg>
+          <span class="clip">certificates</span>
+          <span class="qm">
+            <span class="fwf" aria-label="The Builder reads this" data-r="builder" role="img" title="The Builder reads this">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M3.25 12.75L8.5 7.5" stroke-width="2"></path>
+                <path d="M7.5 2.75L13.25 8.5L10.75 11L5 5.25Z" fill="currentColor"></path>
+              </svg>
+            </span>
+            <span class="fwf" aria-label="The Tester reads this" data-r="tester" role="img" title="The Tester reads this">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M6 2H10M6.75 2V6.25L3.5 12.25C3 13.25 3.5 14 4.5 14H11.5C12.5 14 13 13.25 12.5 12.25L9.25 6.25V2"></path>
+                <path d="M5.25 10.25H10.75L12 12.75C12.2 13.2 12 13.5 11.5 13.5H4.5C4 13.5 3.8 13.2 4 12.75Z" fill="currentColor" stroke="none"></path>
+              </svg>
+            </span>
+          </span>
+        </button>
+        <button class="nd" style="padding-left: 54px" aria-current="false" data-r="lead" title="id">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <circle cx="5.25" cy="10.75" r="2.5"></circle>
+            <path d="m7 9 5.75-5.75M10.5 5.5l1.75 1.75"></path>
+          </svg>
+          <span class="clip">id</span>
+          <span class="ty">bigint</span>
+        </button>
+        <button class="nd" style="padding-left: 54px" aria-current="false" data-r="lead" title="customer_id">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M5 2.75h6v10.5H5ZM5 6.25h6"></path>
+          </svg>
+          <span class="clip">customer_id</span>
+          <span class="ty">bigint</span>
+        </button>
+        <button class="nd" style="padding-left: 54px" aria-current="false" data-r="lead" title="holder_id">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M5 2.75h6v10.5H5ZM5 6.25h6"></path>
+          </svg>
+          <span class="clip">holder_id</span>
+          <span class="ty">bigint</span>
+        </button>
+        <button class="nd" style="padding-left: 54px" aria-current="false" data-r="lead" title="holder_name">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M5 2.75h6v10.5H5ZM5 6.25h6"></path>
+          </svg>
+          <span class="clip">holder_name</span>
+          <span class="ty">text</span>
+        </button>
+        <button class="nd" style="padding-left: 54px" aria-current="false" data-r="lead" title="holder_email">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M5 2.75h6v10.5H5ZM5 6.25h6"></path>
+          </svg>
+          <span class="clip">holder_email</span>
+          <span class="ty">text</span>
+        </button>
+        <button class="nd" style="padding-left: 54px" aria-current="false" data-r="lead" title="order_id">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M5 2.75h6v10.5H5ZM5 6.25h6"></path>
+          </svg>
+          <span class="clip">order_id</span>
+          <span class="ty">bigint</span>
+        </button>
+        <button class="nd" style="padding-left: 54px" aria-current="false" data-r="lead" title="expires_at">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M5 2.75h6v10.5H5ZM5 6.25h6"></path>
+          </svg>
+          <span class="clip">expires_at</span>
+          <span class="ty">timestamptz</span>
+        </button>
+        <button class="nd" style="padding-left: 54px" aria-current="false" data-r="lead" title="rotation_due_at">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M5 2.75h6v10.5H5ZM5 6.25h6"></path>
+          </svg>
+          <span class="clip">rotation_due_at</span>
+          <span class="ty">timestamptz</span>
+        </button>
+        <button class="nd" style="padding-left: 54px" aria-current="false" data-r="lead" title="ix_certificates_rotation_due_at">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <circle cx="5.25" cy="10.75" r="2.5"></circle>
+            <path d="m7 9 5.75-5.75M10.5 5.5l1.75 1.75"></path>
+          </svg>
+          <span class="clip">ix_certificates_rotation_due_at</span>
+        </button>
+        <button class="nd" style="padding-left: 38px" aria-current="false" data-r="lead" title="customers">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <rect height="10.5" rx="1" width="11.5" x="2.25" y="2.75"></rect>
+            <path d="M2.25 6.25h11.5M6.5 6.25v7"></path>
+          </svg>
+          <span class="clip">customers</span>
+        </button>
+        <button class="nd" style="padding-left: 38px" aria-current="false" data-r="lead" title="orders">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <rect height="10.5" rx="1" width="11.5" x="2.25" y="2.75"></rect>
+            <path d="M2.25 6.25h11.5M6.5 6.25v7"></path>
+          </svg>
+          <span class="clip">orders</span>
+        </button>
+        <button class="nd" style="padding-left: 38px" aria-current="false" data-r="lead" title="__EFMigrationsHistory">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <rect height="10.5" rx="1" width="11.5" x="2.25" y="2.75"></rect>
+            <path d="M2.25 6.25h11.5M6.5 6.25v7"></path>
+          </svg>
+          <span class="clip">__EFMigrationsHistory</span>
+        </button>
+        <button class="nd" style="padding-left: 6px" aria-current="false" data-r="lead" title="ordersdb in the local container">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <ellipse cx="8" cy="3.75" rx="5" ry="1.9"></ellipse>
+            <path d="M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8"></path>
+          </svg>
+          <span class="clip">ordersdb</span>
+          <span class="env" data-env="local">local</span>
+        </button>
+      </div>
+    </aside>
+    <div class="stripe" aria-label="Tool windows, right" role="toolbar">
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="6" cy="5.5" r="2.25"></circle>
+          <path d="M1.75 13c.4-2.4 2-3.75 4.25-3.75S9.85 10.6 10.25 13M10.5 3.5a2.1 2.1 0 0 1 0 4M12 9.75c1.3.5 2 1.6 2.25 3.25"></path>
+        </svg>
+        <span>Agents</span>
+      </button>
+      <button class="sb" aria-pressed="true">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <ellipse cx="8" cy="3.75" rx="5" ry="1.9"></ellipse>
+          <path d="M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8"></path>
+        </svg>
+        <span>Database</span>
+      </button>
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M2.5 5.5h9M9 3l2.5 2.5L9 8M13.5 10.5h-9M7 8 4.5 10.5 7 13"></path>
+        </svg>
+        <span>Endpoints</span>
+      </button>
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="8" cy="8" r="5.75"></circle>
+          <path d="M2.25 8h11.5M8 2.25c2.2 1.8 2.2 9.7 0 11.5M8 2.25c-2.2 1.8-2.2 9.7 0 11.5"></path>
+        </svg>
+        <span>Browser</span>
+      </button>
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M4 11V7a4 4 0 0 1 8 0v4l1 1H3ZM6.75 13.75h2.5"></path>
+        </svg>
+        <span>Notices</span>
+      </button>
+    </div>
+  </div>
+  <footer class="stat">
+    <span class="fsw" aria-label="Follow" data-on="false" data-r="builder" role="group">
+      <button class="ib" aria-label="Follow" aria-pressed="false" title="Follow (⌃⌥F)">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M2.5 5.5V3.5A1 1 0 0 1 3.5 2.5H5.5M10.5 2.5H12.5A1 1 0 0 1 13.5 3.5V5.5M13.5 10.5V12.5A1 1 0 0 1 12.5 13.5H10.5M5.5 13.5H3.5A1 1 0 0 1 2.5 12.5V10.5">
+          </path>
+          <circle cx="8" cy="8" fill="currentColor" r="2.25" stroke="none"></circle>
+        </svg>
+      </button>
+      <a class="ib whm" aria-label="Who to Follow" href="#" title="Who to Follow">
+        <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+          <path d="M3.5 6 8 10.5 12.5 6"></path>
+        </svg>
+      </a>
+    </span>
+    <span class="path clip">Database <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">certificates, dev</span></span>
+    <span class="end"><span class="bi">main</span><span class="bi">2 agents work</span></span>
+  </footer>
+</div>

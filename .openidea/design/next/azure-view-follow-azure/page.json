@@ -1,0 +1,27 @@
+{
+  "title": "Following the Lead through Azure",
+  "group": "azure-agents-followed",
+  "place": 40,
+  "ownStyles": true,
+  "rows": [
+    { "id": "a-day-followed-from-start-to-end", "title": "A day followed, from start to end" }
+  ],
+  "frames": [
+    {
+      "id": "follow-azure",
+      "title": "Following the Lead through Azure",
+      "caption": "Follow for agents in Azure, the database, requests, the browser and the terminal.",
+      "row": "a-day-followed-from-start-to-end",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 900,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 906 },
+        { "id": "an-offer", "title": "An offer", "height": 906 },
+        { "id": "following", "title": "Following", "height": 906 },
+        { "id": "afterwards", "title": "Afterwards", "height": 906 }
+      ]
+    }
+  ]
+}

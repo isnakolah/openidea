@@ -1,0 +1,231 @@
+body {
+  margin: 0;
+}
+a {
+  color: #71a1fe;
+}
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.t-dark {
+  --frame: #26282c;
+  --island: #191a1c;
+  --elev: #212326;
+  --popup: #26282c;
+  --edge: #33353b;
+  --edge2: #40434a;
+  --strong: #dfe1e5;
+  --fg: #d1d3d9;
+  --sec: #9fa2a8;
+  --muted: #8c8f95;
+  --faint: #5f6269;
+  --ed: #bcbec4;
+  --ln: #4b5059;
+  --caret: #1f2024;
+  --link: #71a1fe;
+  --focus: #3871e1;
+  --danger: #f57e84;
+  --warn: #d59637;
+  --info: #71a1fe;
+  --ok: #73bd79;
+  --kw: #cf8e6d;
+  --str: #6aab73;
+  --fn: #56a8f5;
+  --prop: #c77dbb;
+  --num: #2aacb8;
+  --cm: #7a7e85;
+  --hover: #ffffff17;
+  --soft: rgba(56,113,225,.16);
+  --shadow: 0 6px 20px rgba(0,0,0,.45);
+  --miss: rgba(245,126,132,.16);
+  --del: #484a4a;
+  --ins: #294436;
+  --sk: #33353b;
+  --tok: #ffffff12;
+  --agent: #d97757;
+}
+.board {
+  box-sizing: border-box;
+  padding: 6px;
+  background: var(--frame);
+  font-family: Inter Variable,system-ui,sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--fg);
+}
+.island {
+  position: relative;
+  height: 100%;
+  box-sizing: border-box;
+  background: var(--island);
+  border-radius: 10px;
+  overflow: hidden;
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.bh h1 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--strong);
+}
+.bh p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  max-width: 620px;
+}
+.row {
+  display: flex;
+  gap: 32px;
+  align-items: flex-start;
+}
+.row > .col {
+  flex: none;
+  width: 600px;
+  padding-bottom: 24px;
+}
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.cap {
+  color: var(--muted);
+  font-size: 12px;
+}
+.fn {
+  color: var(--fn);
+}
+.mono {
+  font-family: JetBrains Mono Variable,monospace;
+  font-size: 12px;
+}
+.lk {
+  color: var(--link);
+  text-decoration: none;
+  border-radius: 2px;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+}
+.hc {
+  position: relative;
+  width: 560px;
+  font-size: 12px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  background: var(--popup);
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  flex: none;
+}
+.slot {
+  padding: 8px 12px;
+}
+.slot + .slot {
+  padding-top: 0;
+}
+.hh {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 12px;
+}
+.ki {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px var(--edge2);
+  color: var(--sec);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+  font-family: JetBrains Mono Variable,monospace;
+}
+.hn {
+  flex: none;
+  color: var(--strong);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.hp {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  font-size: 12px;
+}
+.hp .lk {
+  color: var(--muted);
+}
+.meta {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr);
+  gap: 4px 12px;
+  align-items: baseline;
+  font-size: 12px;
+}
+.meta dt {
+  color: var(--muted);
+  font-size: 11px;
+}
+.meta dd {
+  margin: 0;
+  min-width: 0;
+  color: var(--fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ft {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border-top: 1px solid var(--edge);
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 4px;
+}
+.ib {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--sec);
+  padding: 0;
+  flex: none;
+}
+.sp {
+  flex: 1;
+}
+.hn.code {
+  font-family: JetBrains Mono Variable,monospace;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ed);
+}
+.hn.code.fn {
+  color: var(--fn);
+}

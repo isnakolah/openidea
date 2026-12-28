@@ -1,0 +1,88 @@
+/* src/features/vcs/ThreePaneDiff.module.css */
+.ThreePaneDiff__root {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ThreePaneDiff__labels, .ThreePaneDiff__panes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.ThreePaneDiff__labels {
+  flex: none;
+  height: var(--h-row);
+  border-bottom: 1px solid var(--border);
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.ThreePaneDiff__labels > span {
+  line-height: var(--h-row);
+  padding-inline: var(--space-3);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ThreePaneDiff__labels > span + span, .ThreePaneDiff__pane + .ThreePaneDiff__pane {
+  border-left: 1px solid var(--border);
+}
+.ThreePaneDiff__versionLabels {
+  font-size: var(--fs-ui);
+}
+.ThreePaneDiff__versionLabels > span, .ThreePaneDiff__labelFile {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.ThreePaneDiff__labelFile {
+  min-width: 0;
+  color: var(--fg-strong);
+}
+.ThreePaneDiff__labelFile > svg {
+  flex: none;
+}
+.ThreePaneDiff__labelFilename {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ThreePaneDiff__versionLabels .ThreePaneDiff__versionName {
+  flex: none;
+}
+.ThreePaneDiff__absent {
+  color: var(--fg-subtle);
+}
+.ThreePaneDiff__panes {
+  flex: 1;
+  min-height: 0;
+}
+.ThreePaneDiff__pane {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+.ThreePaneDiff__pane > .cm-editor {
+  flex: 1;
+  min-width: 0;
+}
+.ThreePaneDiff__status {
+  color: var(--fg-secondary);
+  padding: var(--space-3);
+}
+.ThreePaneDiff__findRow {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: var(--bg-editor-inline, var(--bg-elev));
+  border-bottom: 1px solid var(--border-editor-tabs, var(--border));
+}
+.ThreePaneDiff__findRow > * {
+  min-width: 0;
+}
+.ThreePaneDiff__findRow > * > * {
+  border-bottom: none;
+}
+.ThreePaneDiff__findRow > [data-pane="1"] {
+  border-inline: 1px solid var(--border);
+}

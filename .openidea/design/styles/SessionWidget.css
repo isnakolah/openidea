@@ -1,0 +1,108 @@
+/* src/features/agents/sessions/SessionWidget.module.css */
+.SessionWidget__control {
+  --session-chevron-room: calc(12px + var(--space-2));
+  --toolbar-name-width: calc( var(--session-control-width) - 2 * var(--space-2) - 16px - var(--space-2) - var(--session-chevron-room) - 3px - 4 * var(--bar-group-button) );
+  inline-size: var(--session-control-width);
+}
+[data-toolbar-fit~="1"] .SessionWidget__control {
+  inline-size: auto;
+}
+[data-toolbar-fit~="1"] .SessionWidget__control [data-toolbar-label] {
+  --toolbar-label-max: 160px;
+  inline-size: auto;
+}
+[data-toolbar-fit~="6"] .SessionWidget__slot {
+  display: none;
+}
+:root[data-compact] .SessionWidget__control {
+  --session-chevron-room: 0px;
+}
+.SessionWidget__widget {
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+}
+.SessionWidget__icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+.SessionWidget__chevron {
+  flex: none;
+  color: var(--fg-muted);
+}
+.SessionWidget__plus {
+  width: var(--bar-group-button);
+}
+.SessionWidget__slot {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--bar-group-button);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg-icon);
+  cursor: default;
+}
+.SessionWidget__slot:hover, .SessionWidget__slot[data-shown~="hover"] {
+  background: var(--bg-toolbar-hover);
+}
+.SessionWidget__slot:focus-visible, .SessionWidget__slot[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring-bar);
+  outline-offset: -2px;
+}
+.SessionWidget__needs, .SessionWidget__needs:hover, .SessionWidget__needs[data-shown~="hover"] {
+  background: var(--bg-feedback-warning);
+  color: var(--warning);
+  --icon-color: currentColor;
+}
+.SessionWidget__popup {
+  display: flex;
+  flex-direction: column;
+  width: min(400px, calc(100vw - 2 * var(--space-3)));
+  max-height: min(560px, 80vh);
+  padding-top: 6px;
+}
+.SessionWidget__none {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  color: var(--fg-muted);
+}
+.SessionWidget__foot {
+  flex: none;
+  padding: var(--space-1) 6px;
+  border-top: 1px solid var(--border);
+}
+.SessionWidget__all {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 28px;
+  padding: 0 8px 0 6px;
+  border: 0;
+  border-radius: var(--radius-selection);
+  background: none;
+  color: var(--fg-strong);
+  font: inherit;
+}
+.SessionWidget__all:hover, .SessionWidget__all[data-shown~="hover"] {
+  background: var(--bg-toolbar-hover);
+}
+.SessionWidget__all:focus-visible, .SessionWidget__all[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.SessionWidget__key {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+@media (forced-colors: active) {
+  .SessionWidget__needs {
+    outline: 1px solid Highlight;
+  }
+}

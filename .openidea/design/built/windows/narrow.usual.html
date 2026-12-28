@@ -1,0 +1,429 @@
+<div id="root" style="box-sizing:border-box;width:700px;height:600px" data-shown="hover">
+  <div class="Workbench__workbench Workbench__framed" style="--project-color: var(--project-color-2, var(--warning)); --project-color-end: var(--project-color-2-end, var(--syn-type)); --project-gradient-x: 30px;" data-shown="hover">
+    <div class="Workbench__content" data-shown="hover">
+      <header class="TitleBar__bar" data-shown="hover" data-toolbar-fit="1">
+        <div class="ToolbarGroup__group TitleBar__checkout" aria-label="Checkout" role="group">
+          <button class="BarButton__button BarButton__title TitleBar__widget" aria-expanded="false" aria-haspopup="dialog" aria-label="acme-api" data-toolbar-icon-dropdown="" type="button">
+            <span class="TitleBar__avatar" aria-hidden="true">AA</span>
+            <span class="TitleBar__widgetText" data-toolbar-label="">acme-api</span>
+            <svg class="icons__icon TitleBar__chevron ToolbarGroup__chevron" data-icon="chevron-down" aria-hidden="true" height="16" width="16"></svg>
+          </button>
+          <span class="ToolbarGroup__divider" aria-hidden="true"></span>
+          <div class="TitleBar__item" data-title-item="vcs.branch"></div>
+        </div>
+        <div class="TitleBar__drag"></div>
+        <div class="TitleBar__item" data-title-item="run.widget">
+          <div class="ToolbarGroup__group RunControl__control" aria-label="Run" data-run-control="" role="group">
+            <button class="BarButton__button BarButton__title RunControl__chooser" aria-expanded="false" aria-haspopup="dialog" aria-label="Run/Debug Configurations" data-toolbar-icon-dropdown="" type="button">
+              <span class="RunControl__mark"><span class="RunControl__ring" aria-hidden="true"></span></span>
+              <span class="ToolbarGroup__name" data-toolbar-label="fixed">Select Configuration</span>
+              <svg class="icons__icon RunControl__chevron ToolbarGroup__chevron" data-icon="chevron-down" aria-hidden="true" height="12" width="12"></svg>
+            </button>
+            <span class="ToolbarGroup__divider" aria-hidden="true"></span>
+            <button class="Button__iconButton Button__is-large RunControl__button RunControl__run" aria-keyshortcuts="⌃R" aria-label="Run" disabled="" title="" type="button">
+              <svg class="icons__icon" data-icon="run" aria-hidden="true" height="16" width="16"></svg>
+            </button>
+            <button class="Button__iconButton Button__is-large RunControl__button" aria-keyshortcuts="⌃D" aria-label="Debug" disabled="" title="" type="button">
+              <svg class="icons__icon" data-icon="debug" aria-hidden="true" height="16" width="16"></svg>
+            </button>
+            <button class="Button__iconButton Button__is-large RunControl__button RunControl__stop" aria-keyshortcuts="⌘F2" aria-label="Stop" disabled="" title="" type="button">
+              <svg class="icons__icon" data-icon="stop" aria-hidden="true" height="16" width="16"></svg>
+            </button>
+          </div>
+        </div>
+        <div class="TitleBar__item" data-title-item="agents.newTask">
+          <div class="ToolbarGroup__group SessionWidget__control" aria-label="Agents" role="group">
+            <button class="BarButton__button BarButton__title SessionWidget__widget" aria-expanded="false" aria-haspopup="dialog" aria-label="Choose a conversation. Agents" data-toolbar-icon-dropdown="" type="button">
+              <span class="SessionWidget__icon"><svg class="icons__icon icons__mono" data-icon="toolwindow-agents@20" aria-hidden="true" height="20" width="20"></svg></span>
+              <span class="ToolbarGroup__name" data-toolbar-label="fixed">Agents</span>
+              <svg class="icons__icon SessionWidget__chevron ToolbarGroup__chevron" data-icon="chevron-down" aria-hidden="true" height="12" width="12"></svg>
+            </button>
+            <span class="ToolbarGroup__divider" aria-hidden="true"></span>
+            <button class="Button__iconButton Button__is-normal SessionWidget__plus" aria-keyshortcuts="⇧⌘I" aria-label="New" title="" type="button">
+              <svg class="icons__icon icons__mono" data-icon="plus" aria-hidden="true" height="16" width="16"></svg>
+            </button>
+          </div>
+        </div>
+        <div class="TitleBar__tools">
+          <button class="Button__iconButton Button__is-normal TitleBar__tool" aria-keyshortcuts="⇧⇧" aria-label="Search Everywhere" title="" type="button">
+            <svg class="icons__icon icons__mono" data-icon="search@20" aria-hidden="true" height="20" width="20"></svg>
+          </button>
+        </div>
+        <div class="TitleBar__tools">
+          <button class="Button__iconButton Button__is-normal TitleBar__tool" aria-expanded="false" aria-haspopup="menu" aria-label="IDE and Project Settings" title="" type="button">
+            <svg class="icons__icon icons__mono" data-icon="settings@20" aria-hidden="true" height="20" width="20"></svg>
+          </button>
+        </div>
+      </header>
+      <div class="ToolWindows__frame">
+        <nav class="ToolWindows__stripe ToolWindows__stripeSideLeft" style="--stripe-button-w: 56px;overflow:hidden" aria-label="Tool windows" aria-orientation="vertical" role="toolbar">
+          <div class="ToolWindows__stripeGroup">
+            <div class="ToolWindows__stripeSlot">
+              <button class="ToolWindows__stripeButton ToolWindows__stripeActive" aria-keyshortcuts="⌘1" aria-label="Project" aria-pressed="true" type="button">
+                <span class="ToolWindows__stripeIcon">
+                  <svg class="icons__icon icons__mono" data-icon="toolwindow-project@20" aria-hidden="true" height="20" width="20"></svg>
+                </span>
+              </button>
+            </div>
+            <div class="ToolWindows__stripeSlot">
+              <button class="ToolWindows__stripeButton" aria-keyshortcuts="⌘0" aria-label="Commit" aria-pressed="false" type="button">
+                <span class="ToolWindows__stripeIcon">
+                  <svg class="icons__icon icons__mono" data-icon="toolwindow-commit@20" aria-hidden="true" height="20" width="20"></svg>
+                </span>
+              </button>
+            </div>
+            <div class="ToolWindows__stripeSlot ToolWindows__stripeSlotEnd"></div>
+          </div>
+          <div class="ToolWindows__stripeSeparator" role="separator"></div>
+          <div class="ToolWindows__stripeGroup">
+            <div class="ToolWindows__stripeSlot">
+              <button class="ToolWindows__stripeButton" aria-keyshortcuts="⌘7" aria-label="Structure" aria-pressed="false" type="button">
+                <span class="ToolWindows__stripeIcon">
+                  <svg class="icons__icon icons__mono" data-icon="toolwindow-structure@20" aria-hidden="true" height="20" width="20"></svg>
+                </span>
+              </button>
+            </div>
+            <div class="ToolWindows__stripeSlot ToolWindows__stripeSlotEnd"></div>
+          </div>
+          <button class="ToolWindows__stripeButton ToolWindows__stripeMore" aria-expanded="false" aria-haspopup="menu" aria-label="More Tool Windows" type="button">
+            <svg class="icons__icon icons__mono" data-icon="more-horizontal@20" aria-hidden="true" height="20" width="20"></svg>
+          </button>
+          <div class="ToolWindows__stripeSpacer"></div>
+          <div class="ToolWindows__stripeGroup">
+            <div class="ToolWindows__stripeSlot">
+              <button class="ToolWindows__stripeButton" aria-keyshortcuts="⌥F12" aria-label="Terminal" aria-pressed="false" type="button">
+                <span class="ToolWindows__stripeIcon">
+                  <svg class="icons__icon icons__mono" data-icon="toolwindow-terminal@20" aria-hidden="true" height="20" width="20"></svg>
+                </span>
+              </button>
+            </div>
+            <div class="ToolWindows__stripeSlot">
+              <button class="ToolWindows__stripeButton" aria-keyshortcuts="⌘6" aria-label="Problems" aria-pressed="false" type="button">
+                <span class="ToolWindows__stripeIcon">
+                  <svg class="icons__icon icons__mono" data-icon="toolwindow-problems@20" aria-hidden="true" height="20" width="20"></svg>
+                </span>
+              </button>
+            </div>
+            <div class="ToolWindows__stripeSlot">
+              <button class="ToolWindows__stripeButton" aria-label="API Runs" aria-pressed="false" type="button">
+                <span class="ToolWindows__stripeIcon"><svg class="icons__icon icons__mono" data-icon="api-flow" aria-hidden="true" height="20" width="20"></svg></span>
+              </button>
+            </div>
+            <div class="ToolWindows__stripeSlot">
+              <button class="ToolWindows__stripeButton" aria-keyshortcuts="⌘9" aria-label="Git" aria-pressed="false" type="button">
+                <span class="ToolWindows__stripeIcon"><svg class="icons__icon icons__mono" data-icon="toolwindow-git@20" aria-hidden="true" height="20" width="20"></svg></span>
+              </button>
+            </div>
+            <div class="ToolWindows__stripeSlot ToolWindows__stripeSlotEnd"></div>
+          </div>
+        </nav>
+        <div class="ToolWindows__stripeHandle" aria-label="Resize tool window bar" aria-orientation="vertical" role="separator" tabindex="0"></div>
+        <div class="ToolWindows__grid ToolWindows__widescreen" style="--tw-left: 240px; --gap-left: var(--island-gap); --tw-right: 0px; --gap-right: 0px; --tw-bottom: 0px; --gap-bottom: 0px;">
+          <div class="ToolWindows__side" data-anchor="left">
+            <div class="ToolWindows__island ToolWindows__anchor BackgroundImage__surface" style="flex-grow: 1;" data-slot="left">
+              <div class="ToolWindows__surface">
+                <div class="ToolWindows__surface">
+                  <section class="ToolWindows__window" aria-label="Project" data-focus-scope="" data-toolwindow="project">
+                    <header class="ToolWindows__header">
+                      <button class="ToolWindows__titleButton" aria-expanded="false" aria-haspopup="menu" title="Project" type="button">
+                        <span class="ToolWindows__title">Project</span>
+                        <svg class="icons__icon ToolWindows__titleChevron" data-icon="chevron-down" aria-hidden="true" height="12" width="12"></svg>
+                      </button>
+                      <div class="ToolWindows__headerActions Toolbar__toolWindowActions">
+                        <div class="ToolWindows__headerContributedActions" style="overflow:hidden">
+                          <button class="Button__iconButton Button__is-small" aria-label="Select Opened File" title="" type="button">
+                            <svg class="icons__icon icons__mono" data-icon="locate" aria-hidden="true" height="16" width="16"></svg>
+                          </button>
+                          <button class="Button__iconButton Button__is-small" aria-label="Expand Selected" title="" type="button">
+                            <svg class="icons__icon icons__mono" data-icon="expand-all" aria-hidden="true" height="16" width="16"></svg>
+                          </button>
+                          <button class="Button__iconButton Button__is-small" aria-keyshortcuts="⌘-" aria-label="Collapse All" title="" type="button">
+                            <svg class="icons__icon icons__mono" data-icon="collapse-all" aria-hidden="true" height="16" width="16"></svg>
+                          </button>
+                        </div>
+                        <button class="Button__iconButton Button__is-small" aria-expanded="false" aria-haspopup="menu" aria-label="Options" title="" type="button">
+                          <svg class="icons__icon icons__mono" data-icon="more" aria-hidden="true" height="16" width="16"></svg>
+                        </button>
+                        <button class="Button__iconButton Button__is-small" aria-keyshortcuts="⇧⎋" aria-label="Hide" title="" type="button">
+                          <svg class="icons__icon icons__mono" data-icon="minus" aria-hidden="true" height="16" width="16"></svg>
+                        </button>
+                      </div>
+                    </header>
+                    <div class="ToolWindows__body">
+                      <div class="ProjectView__view">
+                        <div class="Tree__wrap">
+                          <div class="Tree__tree Scrollbar__hideNative Scrollbar__hideNativeHorizontal" style="overflow:hidden" aria-label="Project" aria-multiselectable="true" role="tree" tabindex="0">
+                            <div class="Tree__sizer" style="height: 224px;">
+                              <div class="Tree__contentWidth" style="width: 199px;" aria-hidden="true"></div>
+                              <div class="Tree__row Tree__wideRow" style="top: 4px; height: 24px; padding-left: calc(0px + 0 * var(--tree-indent, 18px));" aria-expanded="true" aria-level="1" aria-posinset="1" aria-selected="false" aria-setsize="1" role="treeitem">
+                                <span class="Tree__chevron" data-tree-toggle="true"><svg class="icons__icon" data-icon="chevron-down" aria-hidden="true" height="16" width="16"></svg></span>
+                                <span class="ProjectView__content" title="/dev/acme-api">
+                                  <span class="ProjectView__iconStack"><svg class="icons__icon ProjectView__icon" data-icon="module" aria-hidden="true" height="16" width="16"></svg></span>
+                                  <span class="ProjectView__labelGroup">
+                                    <span class="ProjectView__label ProjectView__rootLabel"><span>acme-api</span></span>
+                                    <span class="ProjectView__detail" title="/dev/acme-api">/dev/acme-api</span>
+                                  </span>
+                                </span>
+                              </div>
+                              <div class="Tree__row Tree__wideRow Tree__tinted" style="top: 28px; height: 24px; padding-left: calc(0px + 1 * var(--tree-indent, 18px)); --row-tint: var(--vcs-ignored);" aria-expanded="false" aria-level="2" aria-posinset="1" aria-selected="false" aria-setsize="8" role="treeitem">
+                                <span class="Tree__chevron" data-tree-toggle="true"><svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="16" width="16"></svg></span>
+                                <span class="ProjectView__content">
+                                  <span class="ProjectView__iconStack">
+                                    <svg class="icons__icon ProjectView__icon ProjectView__faded" data-icon="folder-excluded" aria-hidden="true" height="16" width="16"></svg>
+                                  </span>
+                                  <span class="ProjectView__labelGroup">
+                                    <span class="ProjectView__label ProjectView__excluded"><span>build</span></span>
+                                  </span>
+                                </span>
+                              </div>
+                              <div class="Tree__row Tree__wideRow Tree__tinted" style="top: 52px; height: 24px; padding-left: calc(0px + 1 * var(--tree-indent, 18px)); --row-tint: var(--vcs-ignored);" aria-expanded="false" aria-level="2" aria-posinset="2" aria-selected="false" aria-setsize="8" role="treeitem">
+                                <span class="Tree__chevron" data-tree-toggle="true"><svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="16" width="16"></svg></span>
+                                <span class="ProjectView__content">
+                                  <span class="ProjectView__iconStack">
+                                    <svg class="icons__icon ProjectView__icon ProjectView__faded" data-icon="folder-excluded" aria-hidden="true" height="16" width="16"></svg>
+                                  </span>
+                                  <span class="ProjectView__labelGroup">
+                                    <span class="ProjectView__label ProjectView__excluded"><span>generated</span></span>
+                                  </span>
+                                </span>
+                              </div>
+                              <div class="Tree__row Tree__wideRow" style="top: 76px; height: 24px; padding-left: calc(0px + 1 * var(--tree-indent, 18px));" aria-expanded="false" aria-level="2" aria-posinset="3" aria-selected="false" aria-setsize="8" role="treeitem">
+                                <span class="Tree__chevron" data-tree-toggle="true"><svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="16" width="16"></svg></span>
+                                <span class="ProjectView__content">
+                                  <span class="ProjectView__iconStack"><svg class="icons__icon ProjectView__icon" data-icon="folder" aria-hidden="true" height="16" width="16"></svg></span>
+                                  <span class="ProjectView__labelGroup">
+                                    <span class="ProjectView__label"><span>src</span></span>
+                                  </span>
+                                </span>
+                              </div>
+                              <div class="Tree__row Tree__wideRow" style="top: 100px; height: 24px; padding-left: calc(0px + 1 * var(--tree-indent, 18px));" aria-level="2" aria-posinset="4" aria-selected="false" aria-setsize="8" role="treeitem">
+                                <span class="Tree__chevron" data-tree-toggle="true"></span>
+                                <span class="ProjectView__content">
+                                  <span class="ProjectView__iconStack"><svg class="icons__icon ProjectView__icon" data-icon="file-ignored" aria-hidden="true" height="16" width="16"></svg></span>
+                                  <span class="ProjectView__labelGroup">
+                                    <span class="ProjectView__label"><span>.gitignore</span></span>
+                                  </span>
+                                </span>
+                              </div>
+                              <div class="Tree__row Tree__wideRow Tree__selected Tree__lead" style="top: 124px; height: 24px; padding-left: calc(0px + 1 * var(--tree-indent, 18px));" aria-level="2" aria-posinset="5" aria-selected="true" aria-setsize="8" role="treeitem">
+                                <span class="Tree__chevron" data-tree-toggle="true"></span>
+                                <span class="ProjectView__content">
+                                  <span class="ProjectView__iconStack"><svg class="icons__icon ProjectView__icon" data-icon="file-tsx" aria-hidden="true" height="16" width="16"></svg></span>
+                                  <span class="ProjectView__labelGroup">
+                                    <span class="ProjectView__label"><span>App.tsx</span></span>
+                                  </span>
+                                </span>
+                              </div>
+                              <div class="Tree__row Tree__wideRow" style="top: 148px; height: 24px; padding-left: calc(0px + 1 * var(--tree-indent, 18px));" aria-level="2" aria-posinset="6" aria-selected="false" aria-setsize="8" role="treeitem">
+                                <span class="Tree__chevron" data-tree-toggle="true"></span>
+                                <span class="ProjectView__content">
+                                  <span class="ProjectView__iconStack">
+                                    <svg class="icons__icon ProjectView__icon" data-icon="file-gradle-kts" aria-hidden="true" height="16" width="16"></svg>
+                                  </span>
+                                  <span class="ProjectView__labelGroup">
+                                    <span class="ProjectView__label"><span>build.gradle.kts</span></span>
+                                  </span>
+                                </span>
+                              </div>
+                              <div class="Tree__row Tree__wideRow" style="top: 172px; height: 24px; padding-left: calc(0px + 1 * var(--tree-indent, 18px));" aria-level="2" aria-posinset="7" aria-selected="false" aria-setsize="8" role="treeitem">
+                                <span class="Tree__chevron" data-tree-toggle="true"></span>
+                                <span class="ProjectView__content">
+                                  <span class="ProjectView__iconStack"><svg class="icons__icon ProjectView__icon" data-icon="file-md" aria-hidden="true" height="16" width="16"></svg></span>
+                                  <span class="ProjectView__labelGroup">
+                                    <span class="ProjectView__label"><span>README.md</span></span>
+                                  </span>
+                                </span>
+                              </div>
+                              <div class="Tree__row Tree__wideRow" style="top: 196px; height: 24px; padding-left: calc(0px + 1 * var(--tree-indent, 18px));" aria-level="2" aria-posinset="8" aria-selected="false" aria-setsize="8" role="treeitem">
+                                <span class="Tree__chevron" data-tree-toggle="true"></span>
+                                <span class="ProjectView__content">
+                                  <span class="ProjectView__iconStack">
+                                    <svg class="icons__icon ProjectView__icon" data-icon="file-gradle-kts" aria-hidden="true" height="16" width="16"></svg>
+                                  </span>
+                                  <span class="ProjectView__labelGroup">
+                                    <span class="ProjectView__label"><span>settings.gradle.kts</span></span>
+                                  </span>
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="ToolWindows__gap" aria-label="Resize left tool window" aria-orientation="vertical" data-gap="left" role="separator" tabindex="0"></div>
+          <div class="ToolWindows__island ToolWindows__editorIsland">
+            <div class="workbench-EditorArea__area BackgroundImage__surface BackgroundImage__glassClear" data-editor-area="">
+              <div class="view-EditorArea__area">
+                <div class="view-EditorArea__paneFrame view-EditorArea__paneFrameSingle">
+                  <section class="view-EditorArea__pane" aria-label="Editor" data-focus-active="" data-focus-scope="">
+                    <div class="src-ui-Tabs__strip src-ui-Tabs__editor view-EditorArea__tabs">
+                      <div class="src-ui-Tabs__scroller" style="overflow:hidden" aria-label="Editor tabs" role="tablist">
+                        <div class="src-ui-Tabs__tab src-ui-Tabs__selected src-ui-Tabs__closable" style="--tab-tint-strength: var(--file-tint-strength);">
+                          <button class="src-ui-Tabs__tabButton" aria-selected="true" role="tab" tabindex="0" type="button">
+                            <svg class="icons__icon src-ui-Tabs__tabIcon" data-icon="file-tsx" aria-hidden="true" height="14" width="14"></svg>
+                            <span class="src-ui-Tabs__tabLabel">App.tsx</span>
+                          </button>
+                          <span class="src-ui-Tabs__closeSlot">
+                            <button class="Button__iconButton Button__is-small Button__closeButton src-ui-Tabs__close" aria-label="Close Tab" title="" type="button">
+                              <svg class="icons__icon Button__closeIdle" data-icon="project-tab-close" aria-hidden="true" height="16" width="16"></svg>
+                              <svg class="icons__icon Button__closeHovered" data-icon="project-tab-close-hovered" aria-hidden="true" height="16" width="16"></svg>
+                            </button>
+                          </span>
+                        </div>
+                      </div>
+                      <div class="src-ui-Tabs__trailing">
+                        <div class="view-EditorArea__tabActions">
+                          <button class="Button__iconButton Button__is-small" aria-label="Split Right" title="" type="button">
+                            <svg class="icons__icon icons__mono" data-icon="split" aria-hidden="true" height="16" width="16"></svg>
+                          </button>
+                          <button class="Button__iconButton Button__is-small" aria-expanded="false" aria-haspopup="menu" aria-label="Tab Actions" title="" type="button">
+                            <svg class="icons__icon icons__mono" data-icon="more" aria-hidden="true" height="16" width="16"></svg>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="view-EditorArea__body">
+                      <div class="view-EditorArea__content" role="tabpanel">
+                        <div class="view-EditorArea__host BackgroundImage__editor">
+                          <div class="view-EditorArea__editorMount">
+                            <div class="cm-editor cm-focused cm__08a4de cm__7d7376 cm__26f191 cm__dc299b cm__c6fbe2 cm__edebdc cm__3ab4eb cm__c265cc cm__9a4fde cm__4ee698 cm__b676cc cm__2e3b12 cm__40c894 cm-openidea-hideGutter-lambda cm-openidea-withOverview" style="--cm-corner-inset: 28px;" data-language="TSX">
+                              <div class="cm-scroller" style="--openidea-space: 8px;overflow:hidden">
+                                <div class="cm-gutters cm-gutters-before" style="min-height: 154px; position: sticky;" aria-hidden="true">
+                                  <div class="cm-gutter cm-lineNumbers">
+                                    <div class="cm-gutterElement" style="height: 0px; visibility: hidden; pointer-events: none;">9</div>
+                                    <div class="cm-gutterElement cm-activeLineGutter" style="height: 22px;">1</div>
+                                    <div class="cm-gutterElement" style="height: 22px;">2</div>
+                                  </div>
+                                  <div class="cm-gutter cm-openidea-iconArea">
+                                    <div class="cm-gutterElement cm-activeLineGutter" style="height: 22px;"></div>
+                                  </div>
+                                  <div class="cm-gutter cm-openidea-bookmarks">
+                                    <div class="cm-gutterElement cm-activeLineGutter" style="height: 22px;"></div>
+                                  </div>
+                                  <div class="cm-gutter ColorPreview__gutter cm-openidea-gutter-colors">
+                                    <div class="cm-gutterElement cm-activeLineGutter" style="height: 22px;"></div>
+                                  </div>
+                                  <div class="cm-gutter cm-openidea-lane">
+                                    <div class="cm-gutterElement cm-activeLineGutter" style="height: 22px;"></div>
+                                  </div>
+                                  <div class="cm-gutter cm-foldGutter">
+                                    <div class="cm-gutterElement cm-activeLineGutter" style="height: 22px;"></div>
+                                  </div>
+                                </div>
+                                <div class="cm-content cm-openidea-guidesOn" style="tab-size: 2; background-image: linear-gradient(var(--border-right-margin, var(--border)), var(--border-right-margin, var(--border))); background-position: calc(120ch + 3px) 0px; background-size: 1px 100%; background-repeat: no-repeat; --openidea-doc-width: 350px;" aria-autocomplete="list" aria-label="Editor for /dev/acme-api/App.tsx" aria-multiline="true" data-keep="" data-language="typescript" data-shown="focus focus-visible" role="textbox" translate="no" writingsuggestions="false"><div class="cm-line cm-activeLine" data-keep=""><span class="cm__4a56ae" data-keep="">// /dev/acme-api/App.tsx</span></div><div class="cm-line" data-keep=""><br data-keep=""></div></div>
+                                <div class="cm-layer cm-layer-above cm-cursorLayer" style="z-index: 150; animation-duration: 1000ms;" aria-hidden="true">
+                                  <div class="cm-cursor cm-cursor-primary" style="left: 48px; top: 2px; height: 17px;"></div>
+                                </div>
+                              </div>
+                              <div class="cm-openidea-overview" style="bottom: 0px;" aria-hidden="true">
+                                <div class="cm-openidea-overviewCaret" style="top: 0px;"></div>
+                              </div>
+                              <div class="cm-openidea-corner" style="position: absolute; top: 4px; right: calc(var(--cm-overview-width, 12px) + 4px); z-index: 5; display: flex; align-items: center; gap: 4px;">
+                                <div class="cm-openidea-inspection" aria-label="Inspections" role="toolbar">
+                                  <button class="cm-openidea-inspection-button cm-openidea-inspection-summary" aria-label="No problems found" title="No problems found" type="button">
+                                    <span class="cm-openidea-icon cm-openidea-inspection-ok" aria-hidden="true">
+                                      <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="14" width="14"></svg>
+                                    </span>
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="ToolWindows__stageLine"></div>
+        </div>
+        <div class="ToolWindows__stripeHandle ToolWindows__stripeHandleRight" aria-label="Resize right tool window bar" aria-orientation="vertical" role="separator" tabindex="0">
+        </div>
+        <nav class="ToolWindows__stripe ToolWindows__stripeSideRight" style="--stripe-button-w: 56px;overflow:hidden" aria-label="Right tool windows" aria-orientation="vertical" role="toolbar">
+          <div class="ToolWindows__stripeGroup">
+            <div class="ToolWindows__stripeSlot">
+              <button class="ToolWindows__stripeButton" aria-label="Notifications" aria-pressed="false" type="button">
+                <span class="ToolWindows__stripeIcon"><svg class="icons__icon icons__mono" data-icon="bell@20" aria-hidden="true" height="20" width="20"></svg></span>
+              </button>
+            </div>
+            <div class="ToolWindows__stripeSlot">
+              <button class="ToolWindows__stripeButton" aria-label="Agents" aria-pressed="false" type="button">
+                <span class="ToolWindows__stripeIcon">
+                  <svg class="icons__icon icons__mono" data-icon="toolwindow-agents@20" aria-hidden="true" height="20" width="20"></svg>
+                </span>
+              </button>
+            </div>
+            <div class="ToolWindows__stripeSlot">
+              <button class="ToolWindows__stripeButton" aria-label="Endpoints" aria-pressed="false" type="button">
+                <span class="ToolWindows__stripeIcon">
+                  <svg class="icons__icon icons__mono" data-icon="toolwindow-endpoints@20" aria-hidden="true" height="20" width="20"></svg>
+                </span>
+              </button>
+            </div>
+            <div class="ToolWindows__stripeSlot ToolWindows__stripeSlotEnd"></div>
+          </div>
+          <div class="ToolWindows__stripeSpacer"></div>
+          <div class="ToolWindows__stripeGroup">
+            <div class="ToolWindows__stripeSlot ToolWindows__stripeSlotEnd"></div>
+          </div>
+        </nav>
+      </div>
+      <footer class="StatusBar__bar" aria-label="Status bar">
+        <div class="StatusBar__item StatusBar__shrink" style="min-width:152px" data-status-item="editor.breadcrumbs">
+          <nav class="view-EditorArea__status view-EditorArea__statusCrumbs" aria-label="Breadcrumbs">
+            <div class="view-EditorArea__crumbStrip" style="overflow:hidden">
+              <button class="BarButton__button BarButton__status view-EditorArea__crumbButton" aria-haspopup="listbox" type="button">
+                <svg class="icons__icon view-EditorArea__crumbIcon" data-icon="module" aria-hidden="true" height="12" width="12"></svg>
+                <span class="view-EditorArea__crumbLabel">acme-api</span>
+              </button>
+              <svg class="icons__icon view-EditorArea__statusSep" data-icon="chevron-right" aria-hidden="true" height="16" width="16"></svg>
+              <button class="BarButton__button BarButton__status view-EditorArea__crumbButton" aria-current="location" aria-haspopup="listbox" type="button">
+                <svg class="icons__icon view-EditorArea__crumbIcon" data-icon="file-tsx" aria-hidden="true" height="16" width="16"></svg>
+                <span class="view-EditorArea__crumbLabel">App.tsx</span>
+              </button>
+            </div>
+          </nav>
+        </div>
+        <div class="StatusBar__spacer"></div>
+        <div class="StatusBar__slot"></div>
+        <div class="StatusBar__slot"></div>
+        <div class="StatusBar__slot"></div>
+        <div class="StatusBar__slot"></div>
+        <div class="StatusBar__slot"></div>
+        <div class="StatusBar__slot"></div>
+        <div class="StatusBar__slot"></div>
+        <div class="StatusBar__slot"></div>
+        <div class="StatusBar__slot"></div>
+        <div class="StatusBar__slot">
+          <div class="StatusBar__item" data-status-item="editor.caret">
+            <button class="BarButton__button BarButton__status view-EditorArea__caretStatus" type="button"><span>1:1</span></button>
+          </div>
+        </div>
+        <div class="StatusBar__slot"></div>
+        <div class="StatusBar__slot"></div>
+        <div class="StatusBar__slot"></div>
+        <div class="StatusBar__slot"></div>
+        <div class="StatusBar__slot"></div>
+        <div class="StatusBar__slot"></div>
+        <div class="StatusBar__slot"></div>
+        <div class="StatusBar__slot"></div>
+        <div class="StatusBar__slot"></div>
+        <div class="StatusBar__slot">
+          <div class="StatusBar__item" data-status-item="editor.file">
+            <button class="BarButton__button BarButton__status view-EditorArea__fileCorner" aria-expanded="false" aria-haspopup="menu" aria-label="This file: TypeScript JSX" type="button">
+              <svg class="icons__icon" data-icon="file-tsx" aria-hidden="true" height="14" width="14"></svg>
+              <span>TypeScript JSX</span>
+            </button>
+          </div>
+        </div>
+      </footer>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,61 @@
+{
+  "title": "Project",
+  "group": "azure-popups",
+  "place": 310,
+  "ownStyles": true,
+  "rows": [
+    { "id": "project-version-control-reviews", "title": "Project, version control, reviews" }
+  ],
+  "frames": [
+    {
+      "id": "pop-project",
+      "title": "Project",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "project-version-control-reviews",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1699,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1739 },
+        { "id": "new", "title": "New", "height": 1739 },
+        { "id": "open-in", "title": "Open In", "height": 1739 },
+        { "id": "refactor", "title": "Refactor", "height": 1739 },
+        { "id": "more-run-debug", "title": "More Run/Debug", "height": 1739 },
+        { "id": "compare-with", "title": "Compare With", "height": 1739 },
+        { "id": "local-history", "title": "Local History", "height": 1739 },
+        { "id": "git", "title": "Git", "height": 1739 },
+        { "id": "mark-directory-as", "title": "Mark Directory As", "height": 1739 },
+        { "id": "open-in-mul", "title": "Open In (mul)", "height": 1739 },
+        { "id": "refactor-mul", "title": "Refactor (mul)", "height": 1739 },
+        { "id": "git-mul", "title": "Git (mul)", "height": 1739 },
+        { "id": "mark-files-as", "title": "Mark Files As", "height": 1739 }
+      ]
+    },
+    {
+      "id": "pop-project-mod",
+      "title": "Project: a module, a solution, Select In",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "project-version-control-reviews",
+      "x": 1520,
+      "y": 0,
+      "width": 1440,
+      "height": 1699,
+      "states": [
+        { "id": "new-mod", "title": "New (mod)", "height": 1739 },
+        { "id": "open-in-mod", "title": "Open In (mod)", "height": 1739 },
+        { "id": "more-run-debug-mod", "title": "More Run/Debug (mod)", "height": 1739 },
+        { "id": "local-history-mod", "title": "Local History (mod)", "height": 1739 },
+        { "id": "git-mod", "title": "Git (mod)", "height": 1739 },
+        { "id": "import", "title": "Import", "height": 1739 },
+        { "id": "local-history-awy", "title": "Local History (awy)", "height": 1739 },
+        { "id": "new-sol", "title": "New (sol)", "height": 1739 },
+        { "id": "open-in-sol", "title": "Open In (sol)", "height": 1739 },
+        { "id": "git-sol", "title": "Git (sol)", "height": 1739 },
+        { "id": "new-grp", "title": "New (grp)", "height": 1739 },
+        { "id": "new-emp", "title": "New (emp)", "height": 1739 },
+        { "id": "project-view", "title": "Project View", "height": 1739 }
+      ]
+    }
+  ]
+}

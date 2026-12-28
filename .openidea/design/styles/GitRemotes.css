@@ -1,0 +1,88 @@
+/* src/features/vcs/GitRemotes.module.css */
+.GitRemotes__dialog {
+  height: 380px;
+}
+.GitRemotes__dialog > [data-dialog-body] {
+  display: flex;
+  flex-direction: column;
+}
+.GitRemotes__content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  padding: var(--space-3) var(--space-4);
+}
+.GitRemotes__panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: calc(var(--h-list-row) * 4);
+  overflow: hidden;
+  border: 1px solid var(--border-popup);
+  border-radius: var(--radius-small);
+}
+.GitRemotes__toolbar {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--border-popup);
+}
+.GitRemotes__scroller {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  scroll-padding-block-start: var(--h-list-row);
+}
+.GitRemotes__table {
+  width: 100%;
+  table-layout: fixed;
+  border-spacing: 0;
+  font-size: var(--fs-ui);
+}
+.GitRemotes__nameColumn {
+  width: 30%;
+}
+.GitRemotes__table th, .GitRemotes__table td {
+  height: var(--h-list-row);
+  overflow: hidden;
+  padding: 0 var(--space-2);
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.GitRemotes__table th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: var(--bg-popup);
+  box-shadow: inset 0 -1px var(--border-popup);
+  color: var(--fg-subtle);
+  font-weight: 500;
+}
+.GitRemotes__table tr[aria-selected]:hover, .GitRemotes__table tr[aria-selected][data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.GitRemotes__table tr[aria-selected="true"] {
+  background: var(--bg-tree-selected);
+  color: var(--fg-strong);
+}
+.GitRemotes__table tr:focus-visible, .GitRemotes__table tr[data-shown~="focus-visible"] {
+  outline: 1px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+.GitRemotes__editor {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--fs-ui);
+}
+.GitRemotes__error {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}

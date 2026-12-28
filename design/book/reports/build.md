@@ -173,3 +173,76 @@ Every cargo call has `CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO
   added. This is also in the script the app puts in a product (`capture.js`): **the built app has the script from before this fix**; it matters only
   when a captured product uses CodeMirror.
 - Not run again since B, C and D: the whole workspace, the whole frontend suite, Playwright.
+
+## H. The Built book
+
+- Product committed as `8cfe0147d`. Full capture with the last fix: 524 screens, 539 states on 49 pages, 1,192 s, none failed, 17 "not alike"
+  (0.6 to 2.5 %: tooltips outside the part, half pixels, a selected text). 477 left out by name, 457 of them "later".
+- `pnpm design:check`: 0 to mend, 91 warnings (drawings over 96 KB). `own_book` passed. 1,179 files, 31 MB on disk.
+- 27 drawings differ from those of the pass before. Looked at after the commit.
+- Setup writes two files into a project that has a book of format 2: `README.md` and `.gitattributes`. Written with `ide_design::screens::ensure`
+  itself and committed; a second call writes nothing. `book.json` stays: setup proposes what it says (`command`), and only another choice of
+  the person changes `built` and `capture`. `screens/` comes only when OpenIDEA's browser fills Built.
+
+## I. Coming Next, group by group
+
+- Dry run of Game (1 page), then of all (`--at azure-view=…`): 248 pages wanted, 247 converted, one stopped by the private check (`Network`).
+- Agent workbench: 1 page, 1 state, looked at.
+- Hover card: 2 pages, 2 states, looked at. Two long notes of the canvas are not in it (over 200 characters).
+- Azure: Agents, followed, the first time: 39 pages, 112 states. Its sample names were not all made up; it is replaced since by 41 pages, with `FollowMode` and `FollowCost`, see the later entry.
+- Game studio: 73 pages, 73 states, 5.8 MB, 468 s; 15 looked at. 21 drawings are over 96 KB, the largest 502 KB.
+- The groups of the Azure boards were held until the sample names in them were renamed. All are in since.
+- `Network` was stopped for two things: addresses of a private network (10.30/10.40/10.50, made by the board's own script) and one host in a
+  button, the storage account `storders…eus001` at `blob.core.windows.net` (the word "orders" inside it does not stand alone, so it is no sample).
+
+## The last capture pass
+
+524 screens, 1,275 s, none failed, 17 not alike as before. 492 drawings changed: 443 only lose a left-over `tabindex="-1"`. Three were taken too early
+before and now have their diff: `factory-commit/commit-left`, `factory-commit/commit-secret`, `factory-changes/changes-unified`. The rest is spacing, focus and small measures.
+
+- The capture waits until nothing is loaded any more (400 ms without a request and without a change).
+- A picture inside a drawing that looks like the book's keeps the book's file. Sheets, and the rules of the editor's sheet, keep the book's order. **Departure:** a changed order of sheets in the product does not reach the book by itself.
+- Not shown yet: that a further pass changes nothing. The second pass was stopped by order; `pnpm design:capture --check` tells it.
+- `own_book` failed on Game studio (6b6e4fdf8) over a text, "Look book: lamp light". The test took it for an address; it now asks for `book:` without a blank behind it.
+- `FollowMode` and `FollowCost` are sorted in. `acr-shared-d-eus` is a sample.
+- Azure: Agents, followed, again from the renamed boards: 41 pages, 114 states, 3.2 MB, 25 s; `FollowMode` and `FollowCost` are in. 6 looked at. None of the old sample names is left in it.
+- Azure: Live in the board: 33 pages, 35 frames, 242 states, 8.5 MB, 37 s, two choices open; `Network` is in. 13 looked at.
+- Azure: Popups: 55 pages, 60 frames, 233 states, 15.6 MB, 44 s, five choices open; 12 looked at. Over 12 states a board stops: PopTabs, PopProject, PopCommit and PopData have opened submenus left out.
+- In boards whose code line `.el` is `display: flex`, blanks between two coloured words do not show ("publicsealedclass"). It is so in the board too; the text itself has them.
+- Azure: Review: 45 pages, 46 frames, 76 states, 2.3 MB, 16 s, one choice open; 12 looked at. With it every group of Coming Next is in.
+
+## Leg 2: the Azure sources
+
+`design/azure-view` is replaced by round 2 (4da41f11e), 261 files, 21 MB, as they are but for one line: the link to the canvas in its README is taken out. In `design/README.md` only the line of azure-view.
+
+## Coming Next, whole
+
+250 pages, 258 frames, 741 states, eight choices open. A second conversion of all groups but Game studio (it takes 8 minutes) changed no file.
+
+States left out, because a board gets 12: PopTabs 1, PopProject 14, PopCommit 7, PopData 9. All are submenus opened, and two views ("Project View", "Data Source").
+
+The book: 2,450 files, 79 MB on disk, about 8 MB as git objects. Not run again since the first full checks: the whole workspace, the whole frontend suite, Playwright.
+
+## No state stays out
+
+By the coordinator's decision a frame takes up to 24 states, what the book's format allows, in place of 12. A board with more gets a further frame (`parts` in `sorted.json`). PopTabs has 13 states, PopCommit 19, PopData 21, PopProject 26 in two frames of 13, split between "Three files" and "Module". No other board was cut. Coming Next now has 250 pages, 259 frames, 772 states.
+
+`design/azure-view` is at 58fda3e4a: code lines keep their blanks. Popups and Review are converted from it.
+
+`design/azure-view` is at f6c9ffaa8: code stays in its panel, the path in the status bar is one line, "Notifications" is whole. Popups (21 states changed), Review (1) and Agents, followed (5) are converted from it.
+
+`design/azure-view` is at f21d4f4e68: a found word in a code preview stands on `--bg-search-result`. Popups is converted from it (4 states and three sheets changed). The word's contrast is 2.9 to 1.
+
+## The book without a factory
+
+Taken from `design/board-entry/reports/design-entry.md`, with one correction. With a factory the book is a view inside the
+Work tab, which many pages share. The written tab therefore replaced Work instead of standing beside it. Now the book has
+a tab of its own only while there is no factory. When the factory starts, that tab goes and Work shows the book, and this
+does not count as closing it.
+
+- Checked: 80 design tests of `ide-host`, typecheck, vitest for the design, setup, place, board, MCP and text folders, and
+  the `factory-design`, `factory-setup` and `factory-setup-plan` specs. The last one ran before the correction.
+- `src/platform/locales/actionTitles.test.ts` runs out of memory with Node's usual 4 GB here. It passes with 12 GB. Whether
+  it did so before this change was not checked.
+- Not built: the Lead of setup does not know what "move to the design" means. A book in the earlier form is read only once
+  a factory was started.

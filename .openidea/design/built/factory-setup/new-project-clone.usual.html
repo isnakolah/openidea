@@ -1,0 +1,154 @@
+<div class="ui-Dialog__dialog ui-Dialog__window newProject__dialog" style="width: 880px;height:620px;position:relative;inset:auto;max-width:none;max-height:none;box-sizing:border-box;width:880px;height:620px" aria-label="New Project" aria-modal="true" data-platform="mac" role="dialog">
+  <div class="ui-Dialog__titleBar ui-Dialog__macTitleBar"><span class="ui-Dialog__title">New Project</span></div>
+  <div class="ui-Dialog__body" data-dialog-body="">
+    <div class="Splitter__group newProject__layout" style="height: 100%; width: 100%; overflow: hidden; display: flex; flex-flow: row; touch-action: pan-y;" data-group="true">
+      <div style="min-height: 0px; max-height: 100%; height: auto; min-width: 0px; max-width: 100%; width: auto; border: 0px; padding: 0px; margin: 0px; display: flex; flex: 25 1 0px; overflow: visible;" data-panel="true">
+        <div class="Splitter__panel newProject__sidebar" style="max-height: 100%; max-width: 100%; flex-grow: 1; overflow: auto; touch-action: pan-y;overflow:hidden">
+          <input class="Input__input Input__framed newProject__search" aria-label="Search generators" placeholder="Search">
+          <div class="newProject__list" style="overflow:hidden" aria-label="Generators" role="listbox">
+            <div aria-label="Software Factory" role="group">
+              <div class="newProject__groupLabel">Software Factory</div>
+              <button class="newProject__entry" aria-selected="false" role="option" title="Say what you want built" type="button">
+                <svg class="icons__icon icons__mono" data-icon="hot-reload" aria-hidden="true" height="16" width="16"></svg>
+                <span>Say what you want built</span>
+              </button>
+            </div>
+            <div aria-label="Repository" role="group">
+              <div class="newProject__groupLabel">Repository</div>
+              <button class="newProject__entry" aria-selected="true" role="option" tabindex="0" title="Repository URL" type="button">
+                <svg class="icons__icon icons__mono" data-icon="branch" aria-hidden="true" height="16" width="16"></svg>
+                <span>Repository URL</span>
+              </button>
+              <button class="newProject__entry" aria-selected="false" role="option" title="GitHub" type="button">
+                <svg class="icons__icon" data-icon="github" aria-hidden="true" height="16" width="16"></svg>
+                <span>GitHub</span>
+              </button>
+              <button class="newProject__entry" aria-selected="false" role="option" title="Subversion" type="button">
+                <svg class="icons__icon icons__mono" data-icon="subversion" aria-hidden="true" height="16" width="16"></svg>
+                <span>Subversion</span>
+              </button>
+            </div>
+            <div aria-label="Remote" role="group">
+              <div class="newProject__groupLabel">Remote</div>
+              <button class="newProject__entry" aria-selected="false" role="option" title="SSH" type="button">
+                <svg class="icons__icon icons__mono" data-icon="remote" aria-hidden="true" height="16" width="16"></svg>
+                <span>SSH</span>
+              </button>
+              <button class="newProject__entry" aria-selected="false" role="option" title="P2P (iroh)" type="button">
+                <svg class="icons__icon icons__mono" data-icon="remote" aria-hidden="true" height="16" width="16"></svg>
+                <span>P2P (iroh)</span>
+              </button>
+              <button class="newProject__entry" aria-selected="false" role="option" title="Dev Container" type="button">
+                <svg class="icons__icon" data-icon="docker-devcontainer" aria-hidden="true" height="16" width="16"></svg>
+                <span>Dev Container</span>
+              </button>
+            </div>
+            <div aria-label="Project" role="group">
+              <div class="newProject__groupLabel">Project</div>
+              <button class="newProject__entry" aria-selected="false" role="option" title="Empty Project" type="button">
+                <svg class="icons__icon" data-icon="folder" aria-hidden="true" height="16" width="16"></svg>
+                <span>Empty Project</span>
+              </button>
+            </div>
+            <div aria-label="Java" role="group">
+              <div class="newProject__groupLabel">Java</div>
+              <button class="newProject__entry" aria-selected="false" role="option" title="Java" type="button">
+                <svg class="icons__icon icons__mono" data-icon="project-java@24" aria-hidden="true" height="16" width="16"></svg>
+                <span>Java</span>
+              </button>
+            </div>
+            <div aria-label="JavaScript" role="group">
+              <div class="newProject__groupLabel">JavaScript</div>
+              <button class="newProject__entry" aria-selected="false" role="option" title="Vite" type="button">
+                <svg class="icons__icon" data-icon="project-vite@24" aria-hidden="true" height="16" width="16"></svg>
+                <span>Vite</span>
+              </button>
+            </div>
+            <div aria-label="Python" role="group">
+              <div class="newProject__groupLabel">Python</div>
+              <button class="newProject__entry" aria-selected="false" role="option" title="Python" type="button">
+                <svg class="icons__icon" data-icon="project-python@24" aria-hidden="true" height="16" width="16"></svg>
+                <span>Python</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="Splitter__handle" style="flex: 0 0 auto; touch-action: none;" aria-label="Generators" aria-orientation="vertical" aria-valuemax="45" aria-valuemin="16.876" aria-valuenow="25" data-separator="inactive" role="separator" tabindex="0">
+      </div>
+      <div style="min-height: 0px; max-height: 100%; height: auto; min-width: 0px; max-width: 100%; width: auto; border: 0px; padding: 0px; margin: 0px; display: flex; flex: 75 1 0px; overflow: visible;" data-panel="true">
+        <div class="Splitter__panel" style="max-height: 100%; max-width: 100%; flex-grow: 1; overflow: auto; touch-action: pan-y;overflow:hidden">
+          <div class="newProject__forms">
+            <div class="newProject__pane">
+              <form class="Pane__form" style="overflow:hidden">
+                <header class="Pane__head">
+                  <div>
+                    <h2>Repository URL</h2>
+                    <p>Copies a Git repository to this computer and opens it.</p>
+                  </div>
+                </header>
+                <div class="Pane__row">
+                  <label>URL:</label>
+                  <div class="Pane__control">
+                    <div class="clone__comboField" data-grow="true" data-shown="focus-within">
+                      <input class="Input__input Input__bare clone__fieldInput" data-shown="focus focus-visible" placeholder="https://example.com/team/repository.git" value="https://example.test/noor/orders.git">
+                      <button class="Button__iconButton Button__is-normal clone__fieldButton" aria-label="No recent repository URLs" disabled="" title="" type="button">
+                        <svg class="icons__icon" data-icon="chevron-down" aria-hidden="true" height="16" width="16"></svg>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="Pane__row">
+                  <label>Name:</label>
+                  <div class="Pane__control">
+                    <input class="Input__input Input__framed" maxlength="100" value="orders">
+                  </div>
+                </div>
+                <div class="Pane__row">
+                  <label>Location:</label>
+                  <div class="Pane__control">
+                    <input class="Input__input Input__framed" value="/Users/noor/projects">
+                    <button class="Button__iconButton Button__is-normal" aria-label="Browse…" title="" type="button">
+                      <svg class="icons__icon" data-icon="folder-open" aria-hidden="true" height="16" width="16"></svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="Pane__under">Cloned into /Users/noor/projects/orders</div>
+                <div class="Pane__row">
+                  <span></span>
+                  <div class="Pane__control">
+                    <label class="Checkbox__row">
+                      <span class="Checkbox__boxWrap">
+                        <input class="Checkbox__native" aria-checked="false" type="checkbox">
+                        <span class="Checkbox__box" aria-hidden="true"></span>
+                      </span>
+                      <span class="Checkbox__label">Shallow clone with a history truncated to</span>
+                    </label>
+                    <div class="clone__depthGroup">
+                      <input class="Input__input Input__framed clone__depthInput" aria-label="Clone depth" disabled="" min="1" step="1" type="number" value="1">
+                      commits
+                    </div>
+                  </div>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="ui-Dialog__footer" data-dialog-footer="">
+    <div class="ui-Dialog__buttons">
+      <button class="Button__button Button__secondary" type="button">Cancel</button>
+      <button class="Button__button Button__primary" data-dialog-default="" type="button">Clone</button>
+    </div>
+  </div>
+  <div class="ui-Dialog__resizeEdge ui-Dialog__resizeN" aria-hidden="true"></div>
+  <div class="ui-Dialog__resizeEdge ui-Dialog__resizeS" aria-hidden="true"></div>
+  <div class="ui-Dialog__resizeEdge ui-Dialog__resizeW" aria-hidden="true"></div>
+  <div class="ui-Dialog__resizeEdge ui-Dialog__resizeE" aria-hidden="true"></div>
+  <div class="ui-Dialog__resizeEdge ui-Dialog__resizeNW" aria-hidden="true"></div>
+  <div class="ui-Dialog__resizeEdge ui-Dialog__resizeNE" aria-hidden="true"></div>
+  <div class="ui-Dialog__resizeEdge ui-Dialog__resizeSW" aria-hidden="true"></div>
+  <div class="ui-Dialog__resizeGrip" aria-label="Resize" aria-orientation="vertical" role="separator"></div>
+</div>

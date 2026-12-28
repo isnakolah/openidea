@@ -1,0 +1,2261 @@
+<div class="ide board" style="min-height: 1840px;box-sizing:border-box;width:1440px;height:1880px" data-theme="dark">
+  <style>
+    .art {
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .ge {
+      fill-rule: evenodd;
+      clip-rule: evenodd;
+    }
+    .gfc {
+      fill: currentColor;
+    }
+    .gsc {
+      stroke: currentColor;
+    }
+    .pl {
+      flex: none;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .pr>.pl {
+      flex: 0 1 auto;
+      min-width: 48px;
+    }
+    .pd {
+      flex: 1 1 0;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 12px;
+      color: var(--d);
+    }
+    .pv {
+      flex: none;
+      margin-left: auto;
+      font-size: 12px;
+      color: var(--d);
+      font-variant-numeric: tabular-nums;
+    }
+    .pk {
+      flex: none;
+      margin-left: auto;
+      font-family: var(--font-keys);
+      font-size: 12px;
+      color: var(--k);
+    }
+    .pa {
+      flex: none;
+      margin-left: auto;
+      margin-right: -4px;
+      color: var(--k);
+    }
+    .hl {
+      border-radius: 2px;
+      background: var(--bg-list-match);
+      color: var(--fg-list-match);
+      font-weight: 400;
+    }
+    .kd {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      box-shadow: inset 0 0 0 1px var(--border-strong);
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 500;
+      line-height: 16px;
+      color: var(--fg-secondary);
+    }
+    .pr .kd {
+      color: var(--d);
+    }
+    .px {
+      height: 1px;
+      margin: 4px 14px;
+      background: var(--border-content);
+    }
+    .pg {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 24px;
+      padding: 0 14px;
+      font-size: 12px;
+      color: var(--fg-muted);
+    }
+    .psub {
+      position: relative;
+    }
+    .pt {
+      flex: none;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      height: 36px;
+      padding: 0 6px;
+      border-top: 1px solid var(--border-content);
+      font-size: 12px;
+      color: var(--fg-secondary);
+    }
+    .pt .e {
+      flex: none;
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+    .kh {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 0 8px;
+      white-space: nowrap;
+    }
+    .kh kbd {
+      font-family: var(--font-keys);
+      font-size: 12px;
+      color: var(--fg-strong);
+    }
+    .ask {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 24px;
+      padding: 0 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      color: var(--fg-muted);
+    }
+    .ask .pk {
+      color: var(--fg-muted);
+    }
+    .cs {
+      padding: 6px 14px;
+    }
+    .cn {
+      font-family: var(--mono);
+      font-size: 13px;
+      white-space: nowrap;
+    }
+    .bad {
+      display: grid;
+      grid-template-columns: 16px minmax(0,1fr);
+      gap: 2px 8px;
+      align-items: center;
+    }
+    .bad>svg {
+      color: var(--danger);
+    }
+    .bad .s {
+      grid-column: 2;
+      font-size: 12px;
+      color: var(--fg-secondary);
+    }
+    .kvp {
+      display: grid;
+      grid-template-columns: 72px minmax(0,1fr);
+      gap: 4px 12px;
+      margin: 0;
+      font-size: 12px;
+    }
+    .kvp dt {
+      color: var(--fg-muted);
+    }
+    .kvp dd {
+      margin: 0;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--fg-strong);
+    }
+    .hr {
+      height: 1px;
+      background: var(--border-content);
+    }
+    .lk {
+      color: var(--link);
+      white-space: nowrap;
+    }
+    .strip {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px;
+      border: 1px solid var(--border-popup);
+      border-radius: 6px;
+      background: var(--bg-popup);
+      box-shadow: var(--shadow-tooltip);
+      color: var(--fg-strong);
+      font-size: 12px;
+    }
+    .strip.at, .drag.at {
+      position: absolute;
+      z-index: 4;
+    }
+    .strip .ib {
+      border-radius: 4px;
+    }
+    .drag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 24px;
+      padding: 0 8px;
+      border: 1px solid var(--border-popup);
+      border-radius: 4px;
+      background: var(--bg-popup);
+      box-shadow: var(--shadow-tooltip);
+      color: var(--fg-strong);
+      opacity: .85;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      flex: none;
+      height: 28px;
+      min-width: 72px;
+      padding: 0 16px;
+      border-radius: 4px;
+      box-shadow: inset 0 0 0 1px var(--border-strong);
+      color: var(--fg-strong);
+      white-space: nowrap;
+    }
+    .btn.sm {
+      height: 24px;
+      min-width: 0;
+      padding: 0 10px;
+      font-size: 12px;
+    }
+    .ib {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      color: var(--fg-muted);
+    }
+    .ib[aria-haspopup][aria-expanded="true"] {
+      background: var(--bg-pressed);
+      color: var(--fg-strong);
+    }
+    .ib[aria-disabled="true"] {
+      background: none;
+      color: var(--fg-faint);
+    }
+    .skel {
+      display: block;
+      height: 8px;
+      border-radius: 4px;
+      background: var(--bg-pressed);
+      animation: skel 1.6s ease-in-out infinite;
+    }
+    .busy {
+      flex: none;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 2px solid var(--bg-pressed);
+      border-top-color: var(--accent);
+      animation: turn .8s linear infinite;
+    }
+    .skel, .busy {
+      animation: none;
+    }
+    .board {
+      padding: 16px 24px 24px;
+      background: var(--bg-frame);
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+    .top {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      height: 24px;
+    }
+    .top h1 {
+      white-space: nowrap;
+    }
+    .band {
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+    }
+    .cell {
+      flex: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+    .cap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 24px;
+      font-size: 12px;
+      color: var(--fg-secondary);
+      white-space: nowrap;
+    }
+    .cap h2 {
+      color: var(--fg-strong);
+    }
+    .srf {
+      position: relative;
+      border-radius: 10px;
+      background: var(--bg-island);
+    }
+    .ed {
+      padding: 8px 0;
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 22px;
+      color: var(--fg-editor);
+    }
+    .srf>.ed {
+      max-height: 100%;
+      overflow: hidden;
+      border-radius: 10px;
+    }
+    .el {
+      display: flex;
+      height: 22px;
+      overflow: hidden;
+      white-space: pre;
+    }
+    .el>i {
+      flex: none;
+      width: 44px;
+      padding-right: 12px;
+      text-align: right;
+      font-style: normal;
+      color: var(--fg-line-number);
+    }
+    .ec {
+      flex: none;
+      white-space: pre;
+    }
+    .el.cur {
+      background: var(--bg-current-line);
+    }
+    .sk {
+      color: var(--syn-keyword);
+    }
+    .ss {
+      color: var(--syn-string);
+    }
+    .sn {
+      color: var(--syn-number);
+    }
+    .sf {
+      color: var(--syn-function);
+    }
+    .sp {
+      color: var(--syn-property);
+    }
+    .tbs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      height: 38px;
+      padding: 0 8px;
+      border-bottom: 1px solid var(--border-content);
+    }
+    .tb {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      height: 28px;
+      padding: 0 8px;
+      border-radius: 6px;
+      color: var(--fg-secondary);
+      white-space: nowrap;
+    }
+    .tb.on {
+      background: var(--bg-tab-selected);
+      box-shadow: inset 0 0 0 1px var(--border-tab-selected);
+      color: var(--fg-strong);
+    }
+    .gw {
+      position: relative;
+      overflow: hidden;
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--fg-editor);
+    }
+    .gl {
+      display: grid;
+      height: 24px;
+    }
+    .gl>* {
+      min-width: 0;
+      height: 24px;
+      padding: 0 6px;
+      border-right: 1px solid var(--border-content);
+      border-bottom: 1px solid var(--border-content);
+      line-height: 23px;
+      white-space: pre;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .gl>.hd {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--bg-island);
+      color: var(--fg-strong);
+    }
+    .gl>i {
+      font-style: normal;
+      text-align: right;
+      color: var(--fg-line-number);
+    }
+    .gl.cu>* {
+      background: var(--bg-current-line);
+    }
+    .gl>.rt {
+      text-align: right;
+    }
+    .gl>.sl {
+      background: var(--bg-editor-selection);
+    }
+    .gl>.nu {
+      font-style: italic;
+      color: var(--fg-muted);
+    }
+    .fn {
+      flex: none;
+      margin-left: auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      color: var(--fg-muted);
+    }
+    .fn[aria-expanded="true"], .fn.set {
+      color: var(--accent);
+    }
+    .wh {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 30px;
+      padding: 0 12px;
+      border-bottom: 1px solid var(--border-content);
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--fg-editor);
+      white-space: nowrap;
+    }
+    .wh .q {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow: hidden;
+    }
+    .js {
+      margin: 0;
+      padding: 6px 14px;
+      max-height: 150px;
+      overflow: auto;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 18px;
+      white-space: pre;
+      color: var(--fg-editor);
+    }
+    .dl {
+      position: absolute;
+      width: 2px;
+      background: var(--accent);
+    }
+    .gf {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 28px;
+      padding: 0 6px 0 14px;
+      border-top: 1px solid var(--border-content);
+      font-size: 12px;
+      color: var(--fg-secondary);
+    }
+    .pgb {
+      flex: none;
+      height: 24px;
+      padding: 0 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      color: var(--fg-strong);
+    }
+    .pgb[aria-expanded="true"] {
+      background: var(--bg-hover);
+    }
+    .cx {
+      display: inline-block;
+      width: 1px;
+      height: 16px;
+      background: var(--fg-strong);
+      vertical-align: -3px;
+    }
+    .ide {
+      --syn-type: #bcbec4;
+      --syn-punct: #bcbec4;
+      --syn-shell-command: #c57633;
+    }
+  </style>
+  <header class="top">
+    <h1>Data grid</h1>
+  </header>
+  <div class="band">
+    <section class="cell" style="width: 688px">
+      <div class="cap">
+        <h2>A cell</h2>
+        <span class="clip" title="right-click; Copy As takes every way to copy">right-click; Copy As takes every way to copy</span>
+      </div>
+      <div class="srf" style="height: 600px">
+        <div class="tbs">
+          <span class="tb on"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M2.5 3h11v10h-11ZM2.5 6.5h11M6.5 6.5V13"></path></svg>orders</span>
+          <span class="tb"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M2.5 3h11v10h-11ZM5 6l2 2-2 2M8.5 10h2.5"></path></svg>console</span>
+          <span style="flex: 1"></span>
+          <button class="ib" aria-expanded="false" aria-haspopup="dialog" aria-label="Columns" title="Columns (⌘F12)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M5.5 2.5h5v11h-5Z"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-expanded="false" aria-haspopup="menu" aria-label="Table Coloring Options" title="Table Coloring Options">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 2.5c2.5 3 4 5 4 7a4 4 0 0 1-8 0c0-2 1.5-4 4-7"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-expanded="false" aria-haspopup="menu" aria-label="Export" title="Export">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 10V2.5M5 5.5l3-3 3 3M3 9.5V13h10V9.5"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="wh"><span class="q"><span class="sk">WHERE</span><span class="clip">total &gt; -<span class="sn">100</span></span></span><span class="q"><span class="sk">ORDER BY</span><span class="clip">placed_at <span class="sk">desc</span></span></span></div>
+        <div class="gw" style="border-radius: 0 0 10px 10px">
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px 200px 248px">
+            <span class="hd" data-keep=""></span>
+            <span class="hd" data-keep=""><span class="clip" title="order_no">order_no</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of order_no" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+            <span class="hd" data-keep=""><span class="clip" title="customer_id">customer_id</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of customer_id" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+            <span class="hd" data-keep=""><span class="clip" title="status">status</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of status" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+            <span class="hd" data-keep=""><span class="clip" title="total">total</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of total" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+            <span class="hd" data-keep=""><span class="clip" title="note">note</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of note" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+            <span class="hd" data-keep=""><span class="clip" title="payload">payload</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of payload" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+          </div>
+          <div class="gl cu" style="grid-template-columns: 40px 92px 112px 104px 96px 200px 248px"><i data-keep="">1</i><span class="tx" data-keep="">ORD-812</span><span class="rt sl" data-keep="">4107</span><span class="tx" data-keep="">paid</span><span class="rt" data-keep="">248.50</span><span class="tx" data-keep="" title="Side door, ring twice, then leave it with the neighbour at 14">Side door, ring twice, then leave it with the neighbour at 14</span><span class="tx" data-keep="" title="{&quot;gift&quot;:true,&quot;lines&quot;:3,&quot;coupon&quot;:&quot;XMAS&quot;}">{<span class="sp" data-keep="">"gift"</span>:<span class="sk" data-keep="">true</span>,<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">3</span>,<span class="sp" data-keep="">"coupon"</span>:<span class="ss" data-keep="">"XMAS"</span>}</span></div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px 200px 248px"><i data-keep="">2</i><span class="tx" data-keep="">ORD-811</span><span class="rt" data-keep="">3980</span><span class="tx" data-keep="">held</span><span class="rt" data-keep="">1204.00</span><span class="tx" data-keep="">Zoë: “crème” ×2, no nuts</span><span class="tx" data-keep="">{<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">12</span>,<span class="sp" data-keep="">"reason"</span>:<span class="ss" data-keep="">"credit"</span>}</span></div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px 200px 248px"><i data-keep="">3</i><span class="tx" data-keep="">ORD-810</span><span class="rt" data-keep="">4107</span><span class="tx" data-keep="">shipped</span><span class="rt" data-keep="">19.90</span><span class="nu" data-keep="">NULL</span><span class="tx" data-keep="">{<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">1</span>}</span></div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px 200px 248px"><i data-keep="">4</i><span class="tx" data-keep="">ORD-809</span><span class="rt" data-keep="">4055</span><span class="tx" data-keep="">shipped</span><span class="rt" data-keep="">0.00</span><span class="tx" data-keep=""></span><span class="tx" data-keep="" title="{&quot;lines&quot;:1,&quot;replacement&quot;:&quot;ORD-774&quot;}">{<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">1</span>,<span class="sp" data-keep="">"replacement"</span>:<span class="ss" data-keep="">"ORD-774"</span>}</span></div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px 200px 248px"><i data-keep="">5</i><span class="tx" data-keep="">ORD-808</span><span class="rt" data-keep="">3911</span><span class="tx" data-keep="">refunded</span><span class="rt" data-keep="">-64.20</span><span class="tx" data-keep="" title="Arrived broken ↵ photo attached">Arrived broken ↵ photo attached</span><span class="tx" data-keep="" title="{&quot;lines&quot;:2,&quot;photos&quot;:[&quot;a.jpg&quot;,&quot;b.jpg&quot;]}">{<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">2</span>,<span class="sp" data-keep="">"photos"</span>:[<span class="ss" data-keep="">"a.jpg"</span>,<span class="ss" data-keep="">"b.jpg"</span>]}</span></div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px 200px 248px"><i data-keep="">6</i><span class="tx" data-keep="">ORD-807</span><span class="rt" data-keep="">4021</span><span class="tx" data-keep="">paid</span><span class="rt" data-keep="">372.15</span><span class="nu" data-keep="">NULL</span><span class="tx" data-keep="">{<span class="sp" data-keep="">"gift"</span>:<span class="sk" data-keep="">true</span>,<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">4</span>}</span></div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px 200px 248px">
+            <i data-keep="">7</i>
+            <span class="tx" data-keep="">ORD-806</span>
+            <span class="rt" data-keep="">4107</span>
+            <span class="nu" data-keep="">NULL</span>
+            <span class="rt" data-keep="">88.00</span>
+            <span class="tx" data-keep="" title="imported without a status">imported without a status</span>
+            <span class="nu" data-keep="">NULL</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px 200px 248px"><i data-keep="">8</i><span class="tx" data-keep="">ORD-805</span><span class="rt" data-keep="">3866</span><span class="tx" data-keep="">shipped</span><span class="rt" data-keep="">142.75</span><span class="nu" data-keep="">NULL</span><span class="tx" data-keep="">{<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">2</span>}</span></div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px 200px 248px"><i data-keep="">9</i><span class="tx" data-keep="">ORD-804</span><span class="rt" data-keep="">4033</span><span class="tx" data-keep="">cancelled</span><span class="rt" data-keep="">56.40</span><span class="tx" data-keep="">Ordered twice</span><span class="tx" data-keep="">{<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">1</span>,<span class="sp" data-keep="">"by"</span>:<span class="ss" data-keep="">"customer"</span>}</span></div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px 200px 248px"><i data-keep="">10</i><span class="tx" data-keep="">ORD-803</span><span class="rt" data-keep="">4090</span><span class="tx" data-keep="">shipped</span><span class="rt" data-keep="">233.10</span><span class="nu" data-keep="">NULL</span><span class="tx" data-keep="">{<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">5</span>,<span class="sp" data-keep="">"gift"</span>:<span class="sk" data-keep="">false</span>}</span></div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px 200px 248px"><i data-keep="">11</i><span class="tx" data-keep="">ORD-802</span><span class="rt" data-keep="">3980</span><span class="tx" data-keep="">paid</span><span class="rt" data-keep="">97.25</span><span class="nu" data-keep="">NULL</span><span class="tx" data-keep="">{<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">2</span>}</span></div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px 200px 248px"><i data-keep="">12</i><span class="tx" data-keep="">ORD-801</span><span class="rt" data-keep="">4002</span><span class="tx" data-keep="">shipped</span><span class="rt" data-keep="">310.00</span><span class="tx" data-keep="">PO 4500 117</span><span class="tx" data-keep="">{<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">3</span>,<span class="sp" data-keep="">"po"</span>:<span class="ss" data-keep="">"4500 117"</span>}</span></div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px 200px 248px"><i data-keep="">13</i><span class="tx" data-keep="">ORD-800</span><span class="rt" data-keep="">3871</span><span class="tx" data-keep="">shipped</span><span class="rt" data-keep="">45.60</span><span class="nu" data-keep="">NULL</span><span class="tx" data-keep="">{<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">1</span>}</span></div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px 200px 248px"><i data-keep="">14</i><span class="tx" data-keep="">ORD-799</span><span class="rt" data-keep="">4107</span><span class="tx" data-keep="">paid</span><span class="rt" data-keep="">128.80</span><span class="tx" data-keep="">Call before 9</span><span class="tx" data-keep="">{<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">2</span>}</span></div>
+        </div>
+        <div class="strip at" style="right: 12px; bottom: 12px" aria-label="Result pages" role="toolbar">
+          <button class="ib" aria-disabled="true" aria-label="First Page" title="First Page">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M11 3.5 6.5 8l4.5 4.5M4.5 3.5v9"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-disabled="true" aria-label="Previous Page" title="Previous Page (⌥⌘↑)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M10 3.5 5.5 8l4.5 4.5"></path>
+            </svg>
+          </button>
+          <button class="pgb" aria-label="Count rows" title="Count rows">1–14 of 41,208</button>
+          <button class="ib" aria-label="Next Page" title="Next Page (⌥⌘↓)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-label="Last Page" title="Last Page">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="m5 3.5 4.5 4.5L5 12.5M11.5 3.5v9"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="pp at" style="left: 140px; top: 106px; width: 288px; z-index: 5" aria-label="customer_id of ORD-812" role="menu">
+          <div class="pb">
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="true" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="Open in Value Editor">Open in Value Editor</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="Show Record View">Show Record View</span>
+            </button>
+            <div class="px" role="separator"></div>
+            <div class="psub">
+              <button class="pr" aria-disabled="false" aria-expanded="false" aria-haspopup="menu" data-on="false" data-red="false" role="menuitem">
+                <span class="pi"></span>
+                <span class="pl" title="Go to Related Rows">Go to Related Rows</span>
+                <svg class="pa" aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                  <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+                </svg>
+              </button>
+            </div>
+            <div class="px" role="separator"></div>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="Copy">Copy</span>
+              <kbd class="pk">⌘C</kbd>
+            </button>
+            <div class="psub">
+              <button class="pr" aria-disabled="false" aria-expanded="false" aria-haspopup="menu" data-on="false" data-red="false" role="menuitem">
+                <span class="pi"></span>
+                <span class="pl" title="Copy As">Copy As</span>
+                <svg class="pa" aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                  <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+                </svg>
+              </button>
+            </div>
+            <div class="px" role="separator"></div>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="Edit Cell">Edit Cell</span>
+              <kbd class="pk">↩</kbd>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="Set NULL">Set NULL</span>
+              <kbd class="pk">⌘⌫</kbd>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="Set DEFAULT">Set DEFAULT</span>
+              <kbd class="pk">⇧⌘⌫</kbd>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="Duplicate Rows">Duplicate Rows</span>
+              <kbd class="pk">⌘D</kbd>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="true" data-on="false" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="Revert Selected">Revert Selected</span>
+              <span class="pd" title="Nothing changed">Nothing changed</span>
+            </button>
+            <div class="px" role="separator"></div>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="Local Filter…">Local Filter…</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="Show Aggregate View">Show Aggregate View</span>
+            </button>
+            <div class="psub">
+              <button class="pr" aria-disabled="false" aria-expanded="false" aria-haspopup="menu" data-on="false" data-red="false" role="menuitem">
+                <span class="pi"></span>
+                <span class="pl" title="Data Extractor">Data Extractor</span>
+                <svg class="pa" aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                  <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+                </svg>
+              </button>
+            </div>
+            <div class="px" role="separator"></div>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi">
+                <svg class="art" aria-hidden="true" height="14" viewBox="0 0 16 16" width="14">
+                  <path class="gfc ge" d="M7 2H9C9.55 2 10 2.45 10 3H6C6 2.45 6.45 2 7 2ZM5 3C5 1.9 5.9 1 7 1H9C10.1 1 11 1.9 11 3H13C13.55 3 14 3.45 14 4V5V6H13V13C13 14.1 12.1 15 11 15H5C3.9 15 3 14.1 3 13V6H2V5V4C2 3.45 2.45 3 3 3H5ZM11 4H10H6H5H3V5H4H12H13V4H11ZM4 6H12V13C12 13.55 11.55 14 11 14H5C4.45 14 4 13.55 4 13V6ZM6.5 7C6.22 7 6 7.22 6 7.5V11.5C6 11.78 6.22 12 6.5 12C6.78 12 7 11.78 7 11.5V7.5C7 7.22 6.78 7 6.5 7ZM9 7.5C9 7.22 9.22 7 9.5 7C9.78 7 10 7.22 10 7.5V11.5C10 11.78 9.78 12 9.5 12C9.22 12 9 11.78 9 11.5V7.5Z">
+                  </path>
+                  <path d=""></path>
+                </svg>
+              </span>
+              <span class="pl" title="Delete Rows">Delete Rows</span>
+              <kbd class="pk">⌫</kbd>
+            </button>
+          </div>
+          <div class="pt">
+            <label class="ask">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+              </svg>
+              <input aria-label="Ask Claude about this value" placeholder="Ask Claude about this value" type="text">
+              <kbd class="pk">⌥⌘I</kbd>
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 336px">
+      <div class="cap">
+        <h2>Column filter</h2>
+        <span class="clip" title="counts are of the loaded rows">counts are of the loaded rows</span>
+      </div>
+      <div class="srf" style="height: 600px">
+        <div class="tbs">
+          <span class="tb on"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M2.5 3h11v10h-11ZM2.5 6.5h11M6.5 6.5V13"></path></svg>orders</span>
+          <span style="flex: 1"></span>
+          <button class="ib" aria-expanded="false" aria-haspopup="dialog" aria-label="Columns" title="Columns (⌘F12)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M5.5 2.5h5v11h-5Z"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-expanded="false" aria-haspopup="menu" aria-label="Table Coloring Options" title="Table Coloring Options">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 2.5c2.5 3 4 5 4 7a4 4 0 0 1-8 0c0-2 1.5-4 4-7"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-expanded="false" aria-haspopup="menu" aria-label="Export" title="Export">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 10V2.5M5 5.5l3-3 3 3M3 9.5V13h10V9.5"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="wh"><span class="q"><span class="sk">WHERE</span><span class="clip">total &gt; -<span class="sn">100</span></span></span></div>
+        <div class="gw">
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 96px">
+            <span class="hd" data-keep=""></span>
+            <span class="hd" data-keep=""><span class="clip" title="order_no">order_no</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of order_no" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+            <span class="hd" data-keep=""><span class="clip" title="status">status</span><button class="fn set" aria-expanded="true" aria-haspopup="dialog" aria-label="Local Filter of status" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+            <span class="hd" data-keep=""><span class="clip" title="total">total</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of total" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 96px">
+            <i data-keep="">1</i>
+            <span class="tx" data-keep="">ORD-812</span>
+            <span class="tx" data-keep="">paid</span>
+            <span class="rt" data-keep="">248.50</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 96px">
+            <i data-keep="">2</i>
+            <span class="tx" data-keep="">ORD-811</span>
+            <span class="tx" data-keep="">held</span>
+            <span class="rt" data-keep="">1204.00</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 96px">
+            <i data-keep="">6</i>
+            <span class="tx" data-keep="">ORD-807</span>
+            <span class="tx" data-keep="">paid</span>
+            <span class="rt" data-keep="">372.15</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 96px">
+            <i data-keep="">11</i>
+            <span class="tx" data-keep="">ORD-802</span>
+            <span class="tx" data-keep="">paid</span>
+            <span class="rt" data-keep="">97.25</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 96px">
+            <i data-keep="">14</i>
+            <span class="tx" data-keep="">ORD-799</span>
+            <span class="tx" data-keep="">paid</span>
+            <span class="rt" data-keep="">128.80</span>
+          </div>
+        </div>
+        <div class="pp at" style="left: 10px; top: 96px; width: 320px; z-index: 5" aria-label="Local Filter of status" role="dialog">
+          <div class="pq">
+            <div class="fd">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9M10.5 10.5l3 3"></path>
+              </svg>
+              <input aria-label="Values of status" placeholder="Values of status" type="text">
+            </div>
+          </div>
+          <div class="pb" aria-label="Local Filter of status" role="listbox">
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi"></span>
+              <span class="pl" title="shipped">shipped</span>
+              <span class="pv">6</span>
+            </button>
+            <button class="pr" aria-checked="true" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="m3.5 8.5 3 3 6-7"></path>
+                </svg>
+              </span>
+              <span class="pl" title="paid">paid</span>
+              <span class="pv">4</span>
+            </button>
+            <button class="pr" aria-checked="true" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="m3.5 8.5 3 3 6-7"></path>
+                </svg>
+              </span>
+              <span class="pl" title="held">held</span>
+              <span class="pv">1</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi"></span>
+              <span class="pl" title="refunded">refunded</span>
+              <span class="pv">1</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi"></span>
+              <span class="pl" title="cancelled">cancelled</span>
+              <span class="pv">1</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi"></span>
+              <span class="pl" title="NULL">NULL</span>
+              <span class="pv">1</span>
+            </button>
+          </div>
+          <div class="pt">
+            <span class="e" style="margin: 0 0 0 auto">
+              <button class="btn sm">Clear</button>
+              <button class="btn sm">Clear All Filters</button>
+            </span>
+          </div>
+        </div>
+        <div class="strip at" style="right: 12px; bottom: 12px; padding-left: 8px" role="status">
+          <span>5 of 14 rows</span>
+          <button class="ib" aria-label="Clear Local Filter" title="Clear Local Filter">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="m4 4 8 8M12 4l-8 8"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 336px">
+      <div class="cap">
+        <h2>Columns</h2>
+        <span class="clip" title="12 rows, then it scrolls">12 rows, then it scrolls</span>
+      </div>
+      <div class="srf" style="height: 600px">
+        <div class="tbs">
+          <span class="tb on"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M2.5 3h11v10h-11ZM2.5 6.5h11M6.5 6.5V13"></path></svg>orders</span>
+          <span style="flex: 1"></span>
+          <button class="ib" aria-expanded="true" aria-haspopup="dialog" aria-label="Columns" title="Columns (⌘F12)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M5.5 2.5h5v11h-5Z"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-expanded="false" aria-haspopup="menu" aria-label="Table Coloring Options" title="Table Coloring Options">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 2.5c2.5 3 4 5 4 7a4 4 0 0 1-8 0c0-2 1.5-4 4-7"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-expanded="false" aria-haspopup="menu" aria-label="Export" title="Export">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 10V2.5M5 5.5l3-3 3 3M3 9.5V13h10V9.5"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="wh"><span class="q"><span class="sk">WHERE</span><span class="clip">total &gt; -<span class="sn">100</span></span></span></div>
+        <div class="gw" style="border-radius: 0 0 10px 10px">
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 96px">
+            <span class="hd" data-keep=""></span>
+            <span class="hd" data-keep=""><span class="clip" title="order_no">order_no</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of order_no" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+            <span class="hd" data-keep=""><span class="clip" title="customer_id">customer_id</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of customer_id" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+            <span class="hd" data-keep=""><span class="clip" title="total">total</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of total" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 96px">
+            <i data-keep="">1</i>
+            <span class="tx" data-keep="">ORD-812</span>
+            <span class="rt" data-keep="">4107</span>
+            <span class="rt" data-keep="">248.50</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 96px">
+            <i data-keep="">2</i>
+            <span class="tx" data-keep="">ORD-811</span>
+            <span class="rt" data-keep="">3980</span>
+            <span class="rt" data-keep="">1204.00</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 96px">
+            <i data-keep="">3</i>
+            <span class="tx" data-keep="">ORD-810</span>
+            <span class="rt" data-keep="">4107</span>
+            <span class="rt" data-keep="">19.90</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 96px">
+            <i data-keep="">4</i>
+            <span class="tx" data-keep="">ORD-809</span>
+            <span class="rt" data-keep="">4055</span>
+            <span class="rt" data-keep="">0.00</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 96px">
+            <i data-keep="">5</i>
+            <span class="tx" data-keep="">ORD-808</span>
+            <span class="rt" data-keep="">3911</span>
+            <span class="rt" data-keep="">-64.20</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 96px">
+            <i data-keep="">6</i>
+            <span class="tx" data-keep="">ORD-807</span>
+            <span class="rt" data-keep="">4021</span>
+            <span class="rt" data-keep="">372.15</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 96px">
+            <i data-keep="">7</i>
+            <span class="tx" data-keep="">ORD-806</span>
+            <span class="rt" data-keep="">4107</span>
+            <span class="rt" data-keep="">88.00</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 96px">
+            <i data-keep="">8</i>
+            <span class="tx" data-keep="">ORD-805</span>
+            <span class="rt" data-keep="">3866</span>
+            <span class="rt" data-keep="">142.75</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 96px">
+            <i data-keep="">9</i>
+            <span class="tx" data-keep="">ORD-804</span>
+            <span class="rt" data-keep="">4033</span>
+            <span class="rt" data-keep="">56.40</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 96px">
+            <i data-keep="">10</i>
+            <span class="tx" data-keep="">ORD-803</span>
+            <span class="rt" data-keep="">4090</span>
+            <span class="rt" data-keep="">233.10</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 96px">
+            <i data-keep="">11</i>
+            <span class="tx" data-keep="">ORD-802</span>
+            <span class="rt" data-keep="">3980</span>
+            <span class="rt" data-keep="">97.25</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 96px">
+            <i data-keep="">12</i>
+            <span class="tx" data-keep="">ORD-801</span>
+            <span class="rt" data-keep="">4002</span>
+            <span class="rt" data-keep="">310.00</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 96px">
+            <i data-keep="">13</i>
+            <span class="tx" data-keep="">ORD-800</span>
+            <span class="rt" data-keep="">3871</span>
+            <span class="rt" data-keep="">45.60</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 96px">
+            <i data-keep="">14</i>
+            <span class="tx" data-keep="">ORD-799</span>
+            <span class="rt" data-keep="">4107</span>
+            <span class="rt" data-keep="">128.80</span>
+          </div>
+        </div>
+        <div class="pp at" style="left: 10px; top: 35px; width: 320px; z-index: 5" aria-label="Columns" role="dialog">
+          <div class="pq">
+            <div class="fd on">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9M10.5 10.5l3 3"></path>
+              </svg>
+              <input aria-label="Search columns" placeholder="Search columns" type="text">
+            </div>
+          </div>
+          <div class="pb" style="max-height: 300px; overflow: auto;overflow:hidden" aria-label="Columns" role="listbox">
+            <button class="pr" aria-checked="true" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="m3.5 8.5 3 3 6-7"></path>
+                </svg>
+              </span>
+              <span class="pl" title="order_no">order_no</span>
+              <span class="pv"><span class="sk">text</span></span>
+            </button>
+            <button class="pr" aria-checked="true" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="m3.5 8.5 3 3 6-7"></path>
+                </svg>
+              </span>
+              <span class="pl" title="customer_id">customer_id</span>
+              <span class="pv"><span class="sk">integer</span></span>
+            </button>
+            <button class="pr" aria-checked="true" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="m3.5 8.5 3 3 6-7"></path>
+                </svg>
+              </span>
+              <span class="pl" title="status">status</span>
+              <span class="pv"><span class="sk">text</span></span>
+            </button>
+            <button class="pr" aria-checked="true" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="m3.5 8.5 3 3 6-7"></path>
+                </svg>
+              </span>
+              <span class="pl" title="total">total</span>
+              <span class="pv" data-keep=""><span class="sk">numeric</span><span>(</span><span class="sn">12</span><span>,</span><span class="sn">2</span><span>)</span></span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi"></span>
+              <span class="pl" title="currency">currency</span>
+              <span class="pv" data-keep=""><span class="sk">char</span><span>(</span><span class="sn">3</span><span>)</span></span>
+            </button>
+            <button class="pr" aria-checked="true" aria-disabled="false" data-on="true" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="m3.5 8.5 3 3 6-7"></path>
+                </svg>
+              </span>
+              <span class="pl" title="placed_at">placed_at</span>
+              <span class="pv"><span class="sk">timestamptz</span></span>
+            </button>
+            <button class="pr" aria-checked="true" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="m3.5 8.5 3 3 6-7"></path>
+                </svg>
+              </span>
+              <span class="pl" title="shipped_at">shipped_at</span>
+              <span class="pv"><span class="sk">timestamptz</span></span>
+            </button>
+            <button class="pr" aria-checked="true" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="m3.5 8.5 3 3 6-7"></path>
+                </svg>
+              </span>
+              <span class="pl" title="note">note</span>
+              <span class="pv"><span class="sk">text</span></span>
+            </button>
+            <button class="pr" aria-checked="true" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="m3.5 8.5 3 3 6-7"></path>
+                </svg>
+              </span>
+              <span class="pl" title="payload">payload</span>
+              <span class="pv"><span class="sk">jsonb</span></span>
+            </button>
+            <button class="pr" aria-checked="true" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="m3.5 8.5 3 3 6-7"></path>
+                </svg>
+              </span>
+              <span class="pl" title="billing_address_id">billing_address_id</span>
+              <span class="pv"><span class="sk">integer</span></span>
+            </button>
+            <button class="pr" aria-checked="true" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="m3.5 8.5 3 3 6-7"></path>
+                </svg>
+              </span>
+              <span class="pl" title="shipping_address_id">shipping_address_id</span>
+              <span class="pv"><span class="sk">integer</span></span>
+            </button>
+            <button class="pr" aria-checked="true" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="m3.5 8.5 3 3 6-7"></path>
+                </svg>
+              </span>
+              <span class="pl" title="created_by">created_by</span>
+              <span class="pv"><span class="sk">text</span></span>
+            </button>
+            <button class="pr" aria-checked="true" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="m3.5 8.5 3 3 6-7"></path>
+                </svg>
+              </span>
+              <span class="pl" title="updated_at">updated_at</span>
+              <span class="pv"><span class="sk">timestamptz</span></span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi"></span>
+              <span class="pl" title="row_version">row_version</span>
+              <span class="pv"><span class="sk">bigint</span></span>
+            </button>
+          </div>
+          <div class="pt">
+            <span class="kh">
+              <kbd>↩</kbd>
+              Go to Column
+            </span>
+            <span class="kh">
+              <kbd>Space</kbd>
+              Show
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="band">
+    <section class="cell" style="width: 504px">
+      <div class="cap">
+        <h2>Aggregate</h2>
+        <span class="clip" title="every function with its answer for the selection">every function with its answer for the selection</span>
+      </div>
+      <div class="srf" style="height: 330px">
+        <div class="gw" style="border-radius: 10px 10px 0 0; height: 302px">
+          <div class="gl" style="grid-template-columns: 40px 96px 104px 164px 200px">
+            <span class="hd" data-keep=""></span>
+            <span class="hd" data-keep=""><span class="clip" title="total">total</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of total" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+            <span class="hd" data-keep=""><span class="clip" title="status">status</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of status" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+            <span class="hd" data-keep=""><span class="clip" title="placed_at">placed_at</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of placed_at" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+            <span class="hd" data-keep=""><span class="clip" title="note">note</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of note" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 96px 104px 164px 200px">
+            <i data-keep="">1</i>
+            <span class="rt" data-keep="">248.50</span>
+            <span class="tx" data-keep="">paid</span>
+            <span class="tx" data-keep="">2026-12-26 09:12:44</span>
+            <span class="tx" data-keep="" title="Side door, ring twice, then leave it with the neighbour at 14">Side door, ring twice, then leave it with the neighbour at 14</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 96px 104px 164px 200px">
+            <i data-keep="">2</i>
+            <span class="rt" data-keep="">1204.00</span>
+            <span class="tx" data-keep="">held</span>
+            <span class="tx" data-keep="">2026-12-26 08:57:03</span>
+            <span class="tx" data-keep="">Zoë: “crème” ×2, no nuts</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 96px 104px 164px 200px">
+            <i data-keep="">3</i>
+            <span class="rt sl" data-keep="">19.90</span>
+            <span class="tx" data-keep="">shipped</span>
+            <span class="tx" data-keep="">2026-12-26 07:40:18</span>
+            <span class="nu" data-keep="">NULL</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 96px 104px 164px 200px">
+            <i data-keep="">4</i>
+            <span class="rt sl" data-keep="">0.00</span>
+            <span class="tx" data-keep="">shipped</span>
+            <span class="tx" data-keep="">2026-12-25 22:14:09</span>
+            <span class="tx" data-keep=""></span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 96px 104px 164px 200px">
+            <i data-keep="">5</i>
+            <span class="rt sl" data-keep="">-64.20</span>
+            <span class="tx" data-keep="">refunded</span>
+            <span class="tx" data-keep="">2026-12-25 21:02:55</span>
+            <span class="tx" data-keep="" title="Arrived broken ↵ photo attached">Arrived broken ↵ photo attached</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 96px 104px 164px 200px">
+            <i data-keep="">6</i>
+            <span class="rt sl" data-keep="">372.15</span>
+            <span class="tx" data-keep="">paid</span>
+            <span class="tx" data-keep="">2026-12-25 19:33:20</span>
+            <span class="nu" data-keep="">NULL</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 96px 104px 164px 200px">
+            <i data-keep="">7</i>
+            <span class="rt sl" data-keep="">88.00</span>
+            <span class="nu" data-keep="">NULL</span>
+            <span class="tx" data-keep="">2026-12-25 18:21:37</span>
+            <span class="tx" data-keep="" title="imported without a status">imported without a status</span>
+          </div>
+          <div class="gl cu" style="grid-template-columns: 40px 96px 104px 164px 200px">
+            <i data-keep="">8</i>
+            <span class="rt sl" data-keep="">142.75</span>
+            <span class="tx" data-keep="">shipped</span>
+            <span class="tx" data-keep="">2026-12-25 16:08:12</span>
+            <span class="nu" data-keep="">NULL</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 96px 104px 164px 200px">
+            <i data-keep="">9</i>
+            <span class="rt" data-keep="">56.40</span>
+            <span class="tx" data-keep="">cancelled</span>
+            <span class="tx" data-keep="">2026-12-25 11:47:50</span>
+            <span class="tx" data-keep="">Ordered twice</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 96px 104px 164px 200px">
+            <i data-keep="">10</i>
+            <span class="rt" data-keep="">233.10</span>
+            <span class="tx" data-keep="">shipped</span>
+            <span class="tx" data-keep="">2026-12-24 20:19:31</span>
+            <span class="nu" data-keep="">NULL</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 96px 104px 164px 200px">
+            <i data-keep="">11</i>
+            <span class="rt" data-keep="">97.25</span>
+            <span class="tx" data-keep="">paid</span>
+            <span class="tx" data-keep="">2026-12-24 17:55:06</span>
+            <span class="nu" data-keep="">NULL</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 96px 104px 164px 200px">
+            <i data-keep="">12</i>
+            <span class="rt" data-keep="">310.00</span>
+            <span class="tx" data-keep="">shipped</span>
+            <span class="tx" data-keep="">2026-12-24 12:30:00</span>
+            <span class="tx" data-keep="">PO 4500 117</span>
+          </div>
+        </div>
+        <div class="gf">
+          <span>6 cells in 1 column</span>
+          <button class="pgb" style="margin-left: auto" aria-expanded="true" aria-haspopup="dialog">Sum 558.60</button>
+        </div>
+        <div class="pp at" style="left: 178px; bottom: 30px; width: 320px; z-index: 5" aria-label="Aggregate function" role="dialog">
+          <div class="pb" aria-label="Aggregate function" role="listbox">
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi"></span>
+              <span class="pl" title="Count">Count</span>
+              <span class="pv">6</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi"></span>
+              <span class="pl" title="Distinct">Distinct</span>
+              <span class="pv">6</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi"></span>
+              <span class="pl" title="Nulls">Nulls</span>
+              <span class="pv">0</span>
+            </button>
+            <button class="pr" aria-checked="true" aria-disabled="false" data-on="true" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="m3.5 8.5 3 3 6-7"></path>
+                </svg>
+              </span>
+              <span class="pl" title="Sum">Sum</span>
+              <span class="pv">558.60</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi"></span>
+              <span class="pl" title="Average">Average</span>
+              <span class="pv">93.10</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi"></span>
+              <span class="pl" title="Median">Median</span>
+              <span class="pv">53.95</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi"></span>
+              <span class="pl" title="Min">Min</span>
+              <span class="pv">-64.20</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi"></span>
+              <span class="pl" title="Max">Max</span>
+              <span class="pv">372.15</span>
+            </button>
+          </div>
+          <div class="pt">
+            <span class="kh">
+              <kbd>↩</kbd>
+              Show in Status
+            </span>
+            <span class="kh">
+              <kbd>⌘C</kbd>
+              Copy
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 432px">
+      <div class="cap">
+        <h2>Go to Related Rows</h2>
+        <span class="clip" title="the count before you go">the count before you go</span>
+      </div>
+      <div class="srf" style="height: 330px">
+        <div class="gw" style="border-radius: 10px">
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px">
+            <span class="hd" data-keep=""></span>
+            <span class="hd" data-keep=""><span class="clip" title="order_no">order_no</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of order_no" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+            <span class="hd" data-keep=""><span class="clip" title="customer_id">customer_id</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of customer_id" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+            <span class="hd" data-keep=""><span class="clip" title="status">status</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of status" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+            <span class="hd" data-keep=""><span class="clip" title="total">total</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of total" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+          </div>
+          <div class="gl cu" style="grid-template-columns: 40px 92px 112px 104px 96px">
+            <i data-keep="">1</i>
+            <span class="tx" data-keep="">ORD-812</span>
+            <span class="rt sl" data-keep="">4107</span>
+            <span class="tx" data-keep="">paid</span>
+            <span class="rt" data-keep="">248.50</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px">
+            <i data-keep="">2</i>
+            <span class="tx" data-keep="">ORD-811</span>
+            <span class="rt" data-keep="">3980</span>
+            <span class="tx" data-keep="">held</span>
+            <span class="rt" data-keep="">1204.00</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px">
+            <i data-keep="">3</i>
+            <span class="tx" data-keep="">ORD-810</span>
+            <span class="rt" data-keep="">4107</span>
+            <span class="tx" data-keep="">shipped</span>
+            <span class="rt" data-keep="">19.90</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px">
+            <i data-keep="">4</i>
+            <span class="tx" data-keep="">ORD-809</span>
+            <span class="rt" data-keep="">4055</span>
+            <span class="tx" data-keep="">shipped</span>
+            <span class="rt" data-keep="">0.00</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px">
+            <i data-keep="">5</i>
+            <span class="tx" data-keep="">ORD-808</span>
+            <span class="rt" data-keep="">3911</span>
+            <span class="tx" data-keep="">refunded</span>
+            <span class="rt" data-keep="">-64.20</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px">
+            <i data-keep="">6</i>
+            <span class="tx" data-keep="">ORD-807</span>
+            <span class="rt" data-keep="">4021</span>
+            <span class="tx" data-keep="">paid</span>
+            <span class="rt" data-keep="">372.15</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px">
+            <i data-keep="">7</i>
+            <span class="tx" data-keep="">ORD-806</span>
+            <span class="rt" data-keep="">4107</span>
+            <span class="nu" data-keep="">NULL</span>
+            <span class="rt" data-keep="">88.00</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px">
+            <i data-keep="">8</i>
+            <span class="tx" data-keep="">ORD-805</span>
+            <span class="rt" data-keep="">3866</span>
+            <span class="tx" data-keep="">shipped</span>
+            <span class="rt" data-keep="">142.75</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px">
+            <i data-keep="">9</i>
+            <span class="tx" data-keep="">ORD-804</span>
+            <span class="rt" data-keep="">4033</span>
+            <span class="tx" data-keep="">cancelled</span>
+            <span class="rt" data-keep="">56.40</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px">
+            <i data-keep="">10</i>
+            <span class="tx" data-keep="">ORD-803</span>
+            <span class="rt" data-keep="">4090</span>
+            <span class="tx" data-keep="">shipped</span>
+            <span class="rt" data-keep="">233.10</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px">
+            <i data-keep="">11</i>
+            <span class="tx" data-keep="">ORD-802</span>
+            <span class="rt" data-keep="">3980</span>
+            <span class="tx" data-keep="">paid</span>
+            <span class="rt" data-keep="">97.25</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px">
+            <i data-keep="">12</i>
+            <span class="tx" data-keep="">ORD-801</span>
+            <span class="rt" data-keep="">4002</span>
+            <span class="tx" data-keep="">shipped</span>
+            <span class="rt" data-keep="">310.00</span>
+          </div>
+        </div>
+        <div class="pp at" style="left: 106px; top: 52px; width: 320px; z-index: 5" aria-label="Go to Related Rows" role="dialog">
+          <div class="pb" aria-label="Go to Related Rows" role="listbox">
+            <div class="pg" role="presentation">Referenced rows</div>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="true" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M5.5 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M8 8h5.5v2.5M11 8v2"></path>
+                </svg>
+              </span>
+              <span class="pl" title="customers">customers</span>
+              <span class="pd" data-keep="" title="id = 4107"><span>id = </span><span class="sn">4107</span></span>
+              <span class="pv">1</span>
+            </button>
+            <div class="px" role="separator"></div>
+            <div class="pg" role="presentation">Referencing rows</div>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M7 9a2.5 2.5 0 0 0 3.5 0l2-2A2.5 2.5 0 0 0 9 3.5l-1 1M9 7a2.5 2.5 0 0 0-3.5 0l-2 2A2.5 2.5 0 0 0 7 12.5l1-1"></path>
+                </svg>
+              </span>
+              <span class="pl" title="order_lines">order_lines</span>
+              <span class="pd" title="order_no"><span>order_no</span></span>
+              <span class="pv">3</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M7 9a2.5 2.5 0 0 0 3.5 0l2-2A2.5 2.5 0 0 0 9 3.5l-1 1M9 7a2.5 2.5 0 0 0-3.5 0l-2 2A2.5 2.5 0 0 0 7 12.5l1-1"></path>
+                </svg>
+              </span>
+              <span class="pl" title="invoices">invoices</span>
+              <span class="pd" title="order_no"><span>order_no</span></span>
+              <span class="pv">1</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M7 9a2.5 2.5 0 0 0 3.5 0l2-2A2.5 2.5 0 0 0 9 3.5l-1 1M9 7a2.5 2.5 0 0 0-3.5 0l-2 2A2.5 2.5 0 0 0 7 12.5l1-1"></path>
+                </svg>
+              </span>
+              <span class="pl" title="shipments">shipments</span>
+              <span class="pd" title="order_no"><span>order_no</span></span>
+              <span class="pv">0</span>
+            </button>
+          </div>
+          <div class="pt">
+            <span class="kh">
+              <kbd>↩</kbd>
+              Open
+            </span>
+            <span class="kh">
+              <kbd>⇧↩</kbd>
+              Split Right
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 424px">
+      <div class="cap">
+        <h2>Dragging columns</h2>
+        <span class="clip" title="to a new place, or into a query">to a new place, or into a query</span>
+      </div>
+      <div class="srf" style="height: 330px">
+        <div class="gw" style="height: 168px; border-radius: 10px 10px 0 0; border-bottom: 1px solid var(--border-content)">
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px">
+            <span class="hd" data-keep=""></span>
+            <span class="hd" data-keep=""><span class="clip" title="order_no">order_no</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of order_no" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+            <span class="hd" data-keep=""><span class="clip" title="customer_id">customer_id</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of customer_id" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+            <span class="hd" data-keep=""><span class="clip" title="status">status</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of status" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+            <span class="hd" data-keep=""><span class="clip" title="total">total</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of total" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px">
+            <i data-keep="">1</i>
+            <span class="tx" data-keep="">ORD-812</span>
+            <span class="rt" data-keep="">4107</span>
+            <span class="tx" data-keep="">paid</span>
+            <span class="rt" data-keep="">248.50</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px">
+            <i data-keep="">2</i>
+            <span class="tx" data-keep="">ORD-811</span>
+            <span class="rt" data-keep="">3980</span>
+            <span class="tx" data-keep="">held</span>
+            <span class="rt" data-keep="">1204.00</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px">
+            <i data-keep="">3</i>
+            <span class="tx" data-keep="">ORD-810</span>
+            <span class="rt" data-keep="">4107</span>
+            <span class="tx" data-keep="">shipped</span>
+            <span class="rt" data-keep="">19.90</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px">
+            <i data-keep="">4</i>
+            <span class="tx" data-keep="">ORD-809</span>
+            <span class="rt" data-keep="">4055</span>
+            <span class="tx" data-keep="">shipped</span>
+            <span class="rt" data-keep="">0.00</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px">
+            <i data-keep="">5</i>
+            <span class="tx" data-keep="">ORD-808</span>
+            <span class="rt" data-keep="">3911</span>
+            <span class="tx" data-keep="">refunded</span>
+            <span class="rt" data-keep="">-64.20</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px">
+            <i data-keep="">6</i>
+            <span class="tx" data-keep="">ORD-807</span>
+            <span class="rt" data-keep="">4021</span>
+            <span class="tx" data-keep="">paid</span>
+            <span class="rt" data-keep="">372.15</span>
+          </div>
+        </div>
+        <span class="dl" style="left: 243px; top: 0; height: 168px"></span>
+        <div class="drag at" style="left: 252px; top: 30px"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M5.5 2.5h5v11h-5Z"></path></svg>placed_at</div>
+        <div class="ed" style="padding-top: 16px" aria-label="Editor">
+          <div class="el cur" data-keep=""><i data-keep="">1</i><span class="ec" data-keep=""><span class="sk" data-keep="">select</span> order_no, <span style="display: inline-block; vertical-align: top; margin-top: 2px; width: 2px; height: 18px; background: var(--accent)" data-keep=""></span></span></div>
+          <div class="el" data-keep=""><i data-keep="">2</i><span class="ec" data-keep=""><span class="sk" data-keep="">from</span> orders</span></div>
+          <div class="el" data-keep=""><i data-keep="">3</i><span class="ec" data-keep=""><span class="sk" data-keep="">where</span> status = <span class="ss" data-keep="">'held'</span>;</span></div>
+        </div>
+        <div class="drag at" style="left: 188px; top: 206px"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M5.5 2.5h5v11h-5Z"></path></svg>2 columns</div>
+      </div>
+    </section>
+  </div>
+  <div class="band">
+    <section class="cell" style="width: 336px">
+      <div class="cap">
+        <h2>Result tab</h2>
+        <span class="clip" title="starts as every tab does">starts as every tab does</span>
+      </div>
+      <div class="srf" style="height: 330px">
+        <div class="tbs"><span class="tb on"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M2.5 3h11v10h-11ZM2.5 6.5h11M6.5 6.5V13"></path></svg>orders 2</span><span class="tb"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M2.5 3h11v10h-11ZM2.5 6.5h11M6.5 6.5V13"></path></svg>customers</span></div>
+        <div class="gw" style="border-radius: 0 0 10px 10px">
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 96px">
+            <span class="hd" data-keep=""></span>
+            <span class="hd" data-keep=""><span class="clip" title="order_no">order_no</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of order_no" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+            <span class="hd" data-keep=""><span class="clip" title="status">status</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of status" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+            <span class="hd" data-keep=""><span class="clip" title="total">total</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of total" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 96px">
+            <i data-keep="">1</i>
+            <span class="tx" data-keep="">ORD-812</span>
+            <span class="tx" data-keep="">paid</span>
+            <span class="rt" data-keep="">248.50</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 96px">
+            <i data-keep="">2</i>
+            <span class="tx" data-keep="">ORD-811</span>
+            <span class="tx" data-keep="">held</span>
+            <span class="rt" data-keep="">1204.00</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 96px">
+            <i data-keep="">3</i>
+            <span class="tx" data-keep="">ORD-810</span>
+            <span class="tx" data-keep="">shipped</span>
+            <span class="rt" data-keep="">19.90</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 96px">
+            <i data-keep="">4</i>
+            <span class="tx" data-keep="">ORD-809</span>
+            <span class="tx" data-keep="">shipped</span>
+            <span class="rt" data-keep="">0.00</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 96px">
+            <i data-keep="">5</i>
+            <span class="tx" data-keep="">ORD-808</span>
+            <span class="tx" data-keep="">refunded</span>
+            <span class="rt" data-keep="">-64.20</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 96px">
+            <i data-keep="">6</i>
+            <span class="tx" data-keep="">ORD-807</span>
+            <span class="tx" data-keep="">paid</span>
+            <span class="rt" data-keep="">372.15</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 96px">
+            <i data-keep="">7</i>
+            <span class="tx" data-keep="">ORD-806</span>
+            <span class="nu" data-keep="">NULL</span>
+            <span class="rt" data-keep="">88.00</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 96px">
+            <i data-keep="">8</i>
+            <span class="tx" data-keep="">ORD-805</span>
+            <span class="tx" data-keep="">shipped</span>
+            <span class="rt" data-keep="">142.75</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 96px">
+            <i data-keep="">9</i>
+            <span class="tx" data-keep="">ORD-804</span>
+            <span class="tx" data-keep="">cancelled</span>
+            <span class="rt" data-keep="">56.40</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 96px">
+            <i data-keep="">10</i>
+            <span class="tx" data-keep="">ORD-803</span>
+            <span class="tx" data-keep="">shipped</span>
+            <span class="rt" data-keep="">233.10</span>
+          </div>
+        </div>
+        <div class="pp at" style="left: 90px; top: 26px; width: 240px; z-index: 5" aria-label="orders 2" role="menu">
+          <div class="pb">
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="true" data-red="false" role="menuitem">
+              <span class="pi">
+                <svg class="art" aria-hidden="true" height="14" viewBox="0 0 16 16" width="14">
+                  <path class="gsc" d="M3.5 12.5L12.5 3.5M12.5 12.5L3.5 3.5"></path>
+                  <path d=""></path>
+                </svg>
+              </span>
+              <span class="pl" title="Close Tab">Close Tab</span>
+              <kbd class="pk">⌘W</kbd>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="Close Other Tabs">Close Other Tabs</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="Close All Tabs">Close All Tabs</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="Close All but Pinned">Close All but Pinned</span>
+            </button>
+            <div class="px" role="separator"></div>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="Next Tab">Next Tab</span>
+              <kbd class="pk">⇧⌘]</kbd>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="Previous Tab">Previous Tab</span>
+              <kbd class="pk">⇧⌘[</kbd>
+            </button>
+            <div class="px" role="separator"></div>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi">
+                <svg class="art" aria-hidden="true" height="14" viewBox="0 0 16 16" width="14">
+                  <path class="gsc" d="M11.6 7.65L13.69 5.56C14.11 5.15 14.1 4.5 13.69 4.09L12.03 2.31L12.02 2.31C11.61 1.9 10.94 1.89 10.53 2.31L8.39 4.44M11.6 7.65L8.39 4.44M11.6 7.65L5.74 13.5H2.5L2.5 10.32L8.39 4.44">
+                  </path>
+                  <path d=""></path>
+                </svg>
+              </span>
+              <span class="pl" title="Rename…">Rename…</span>
+              <kbd class="pk">⇧F6</kbd>
+            </button>
+            <div class="px" role="separator"></div>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi">
+                <svg class="art" aria-hidden="true" height="14" viewBox="0 0 16 16" width="14">
+                  <path class="gfc ge" d="M6.48 5.71L6.27 7.2C6.2 7.69 5.9 8.07 5.54 8.29C4.79 8.75 4.4 9.41 4.2 10H11.8C11.6 9.41 11.21 8.75 10.46 8.29C10.1 8.07 9.8 7.69 9.73 7.2L9.52 5.71C9.39 4.81 10.09 4 11 4V3L5 3V4C5.91 4 6.61 4.81 6.48 5.71ZM5.28 7.06C5.25 7.22 5.16 7.35 5.02 7.44C3.85 8.14 3.36 9.23 3.15 10.01C3.01 10.55 3.45 11 4 11H12C12.55 11 12.99 10.55 12.85 10.01C12.64 9.23 12.15 8.14 10.98 7.44C10.84 7.35 10.75 7.22 10.72 7.06L10.51 5.57C10.47 5.27 10.7 5 11 5C11.55 5 12 4.55 12 4V3C12 2.45 11.55 2 11 2H5C4.45 2 4 2.45 4 3V4C4 4.55 4.45 5 5 5C5.3 5 5.53 5.27 5.49 5.57L5.28 7.06Z">
+                  </path>
+                  <path class="gfc" d="M7.5 11H8.5V14.5C8.5 14.78 8.28 15 8 15V15C7.72 15 7.5 14.78 7.5 14.5V11Z"></path>
+                </svg>
+              </span>
+              <span class="pl" title="Pin Tab">Pin Tab</span>
+            </button>
+          </div>
+          <div class="pt">
+            <label class="ask">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+              </svg>
+              <input aria-label="Ask Claude about this result" placeholder="Ask Claude about this" type="text">
+              <kbd class="pk">⌥⌘I</kbd>
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 336px">
+      <div class="cap">
+        <h2>Export</h2>
+        <span class="clip" title="the last format used has the check">the last format used has the check</span>
+      </div>
+      <div class="srf" style="height: 330px">
+        <div class="tbs">
+          <span class="tb on"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M2.5 3h11v10h-11ZM2.5 6.5h11M6.5 6.5V13"></path></svg>orders</span>
+          <span style="flex: 1"></span>
+          <button class="ib" aria-expanded="false" aria-haspopup="dialog" aria-label="Columns" title="Columns (⌘F12)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M5.5 2.5h5v11h-5Z"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-expanded="false" aria-haspopup="menu" aria-label="Table Coloring Options" title="Table Coloring Options">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 2.5c2.5 3 4 5 4 7a4 4 0 0 1-8 0c0-2 1.5-4 4-7"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-expanded="true" aria-haspopup="menu" aria-label="Export" title="Export">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 10V2.5M5 5.5l3-3 3 3M3 9.5V13h10V9.5"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="gw" style="border-radius: 0 0 10px 10px">
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 96px">
+            <span class="hd" data-keep=""></span>
+            <span class="hd" data-keep=""><span class="clip" title="order_no">order_no</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of order_no" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+            <span class="hd" data-keep=""><span class="clip" title="status">status</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of status" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+            <span class="hd" data-keep=""><span class="clip" title="total">total</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of total" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 96px">
+            <i data-keep="">1</i>
+            <span class="tx" data-keep="">ORD-812</span>
+            <span class="tx" data-keep="">paid</span>
+            <span class="rt" data-keep="">248.50</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 96px">
+            <i data-keep="">2</i>
+            <span class="tx" data-keep="">ORD-811</span>
+            <span class="tx" data-keep="">held</span>
+            <span class="rt" data-keep="">1204.00</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 96px">
+            <i data-keep="">3</i>
+            <span class="tx" data-keep="">ORD-810</span>
+            <span class="tx" data-keep="">shipped</span>
+            <span class="rt" data-keep="">19.90</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 96px">
+            <i data-keep="">4</i>
+            <span class="tx" data-keep="">ORD-809</span>
+            <span class="tx" data-keep="">shipped</span>
+            <span class="rt" data-keep="">0.00</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 96px">
+            <i data-keep="">5</i>
+            <span class="tx" data-keep="">ORD-808</span>
+            <span class="tx" data-keep="">refunded</span>
+            <span class="rt" data-keep="">-64.20</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 96px">
+            <i data-keep="">6</i>
+            <span class="tx" data-keep="">ORD-807</span>
+            <span class="tx" data-keep="">paid</span>
+            <span class="rt" data-keep="">372.15</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 96px">
+            <i data-keep="">7</i>
+            <span class="tx" data-keep="">ORD-806</span>
+            <span class="nu" data-keep="">NULL</span>
+            <span class="rt" data-keep="">88.00</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 96px">
+            <i data-keep="">8</i>
+            <span class="tx" data-keep="">ORD-805</span>
+            <span class="tx" data-keep="">shipped</span>
+            <span class="rt" data-keep="">142.75</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 96px">
+            <i data-keep="">9</i>
+            <span class="tx" data-keep="">ORD-804</span>
+            <span class="tx" data-keep="">cancelled</span>
+            <span class="rt" data-keep="">56.40</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 96px">
+            <i data-keep="">10</i>
+            <span class="tx" data-keep="">ORD-803</span>
+            <span class="tx" data-keep="">shipped</span>
+            <span class="rt" data-keep="">233.10</span>
+          </div>
+        </div>
+        <div class="pp at" style="left: 90px; top: 35px; width: 240px; z-index: 5" aria-label="Export" role="menu">
+          <div class="pb">
+            <div class="pg" role="presentation">Copy as</div>
+            <button class="pr" aria-checked="true" aria-disabled="false" data-on="true" data-red="false" role="menuitemradio">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="m3.5 8.5 3 3 6-7"></path>
+                </svg>
+              </span>
+              <span class="pl" title="CSV">CSV</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemradio">
+              <span class="pi"></span>
+              <span class="pl" title="TSV">TSV</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemradio">
+              <span class="pi"></span>
+              <span class="pl" title="JSON">JSON</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemradio">
+              <span class="pi"></span>
+              <span class="pl" title="SQL Inserts">SQL Inserts</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemradio">
+              <span class="pi"></span>
+              <span class="pl" title="SQL Updates">SQL Updates</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemradio">
+              <span class="pi"></span>
+              <span class="pl" title="SQL Deletes">SQL Deletes</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemradio">
+              <span class="pi"></span>
+              <span class="pl" title="Where Clause">Where Clause</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemradio">
+              <span class="pi"></span>
+              <span class="pl" title="Markdown">Markdown</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemradio">
+              <span class="pi"></span>
+              <span class="pl" title="One-Row">One-Row</span>
+            </button>
+            <div class="px" role="separator"></div>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi">
+                <svg class="art" aria-hidden="true" height="14" viewBox="0 0 16 16" width="14">
+                  <path class="gsc" d="M2.5 9.5V12C2.5 12.83 3.17 13.5 4 13.5H12C12.83 13.5 13.5 12.83 13.5 12V9.5M8 10V2.5M5 5.5L8 2.5L11 5.5"></path>
+                  <path d=""></path>
+                </svg>
+              </span>
+              <span class="pl" title="Export Data…">Export Data…</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 688px">
+      <div class="cap">
+        <h2>Filter history</h2>
+        <span class="clip" title="each with what it found last time">each with what it found last time</span>
+      </div>
+      <div class="srf" style="height: 330px">
+        <div class="tbs">
+          <span class="tb on"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M2.5 3h11v10h-11ZM2.5 6.5h11M6.5 6.5V13"></path></svg>orders</span>
+          <span style="flex: 1"></span>
+          <button class="ib" aria-expanded="false" aria-haspopup="dialog" aria-label="Columns" title="Columns (⌘F12)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M5.5 2.5h5v11h-5Z"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-expanded="false" aria-haspopup="menu" aria-label="Table Coloring Options" title="Table Coloring Options">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 2.5c2.5 3 4 5 4 7a4 4 0 0 1-8 0c0-2 1.5-4 4-7"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-expanded="false" aria-haspopup="menu" aria-label="Export" title="Export">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 10V2.5M5 5.5l3-3 3 3M3 9.5V13h10V9.5"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="wh" style="padding-left: 10px">
+          <button class="ib" aria-expanded="true" aria-haspopup="dialog" aria-label="Filter History" title="Filter History">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11M8 5v3l2 1.5"></path>
+            </svg>
+          </button>
+          <span class="q"><span class="sk">WHERE</span><span class="clip">total &gt; -<span class="sn">100</span></span></span>
+          <span class="q">
+            <span class="sk">ORDER BY</span>
+            <span class="clip">placed_at <span class="sk">desc</span></span>
+          </span>
+        </div>
+        <div class="gw" style="border-radius: 0 0 10px 10px">
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px 200px 248px">
+            <span class="hd" data-keep=""></span>
+            <span class="hd" data-keep=""><span class="clip" title="order_no">order_no</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of order_no" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+            <span class="hd" data-keep=""><span class="clip" title="customer_id">customer_id</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of customer_id" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+            <span class="hd" data-keep=""><span class="clip" title="status">status</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of status" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+            <span class="hd" data-keep=""><span class="clip" title="total">total</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of total" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+            <span class="hd" data-keep=""><span class="clip" title="note">note</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of note" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+            <span class="hd" data-keep=""><span class="clip" title="payload">payload</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of payload" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px 200px 248px"><i data-keep="">1</i><span class="tx" data-keep="">ORD-812</span><span class="rt" data-keep="">4107</span><span class="tx" data-keep="">paid</span><span class="rt" data-keep="">248.50</span><span class="tx" data-keep="" title="Side door, ring twice, then leave it with the neighbour at 14">Side door, ring twice, then leave it with the neighbour at 14</span><span class="tx" data-keep="" title="{&quot;gift&quot;:true,&quot;lines&quot;:3,&quot;coupon&quot;:&quot;XMAS&quot;}">{<span class="sp" data-keep="">"gift"</span>:<span class="sk" data-keep="">true</span>,<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">3</span>,<span class="sp" data-keep="">"coupon"</span>:<span class="ss" data-keep="">"XMAS"</span>}</span></div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px 200px 248px"><i data-keep="">2</i><span class="tx" data-keep="">ORD-811</span><span class="rt" data-keep="">3980</span><span class="tx" data-keep="">held</span><span class="rt" data-keep="">1204.00</span><span class="tx" data-keep="">Zoë: “crème” ×2, no nuts</span><span class="tx" data-keep="">{<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">12</span>,<span class="sp" data-keep="">"reason"</span>:<span class="ss" data-keep="">"credit"</span>}</span></div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px 200px 248px"><i data-keep="">3</i><span class="tx" data-keep="">ORD-810</span><span class="rt" data-keep="">4107</span><span class="tx" data-keep="">shipped</span><span class="rt" data-keep="">19.90</span><span class="nu" data-keep="">NULL</span><span class="tx" data-keep="">{<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">1</span>}</span></div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px 200px 248px"><i data-keep="">4</i><span class="tx" data-keep="">ORD-809</span><span class="rt" data-keep="">4055</span><span class="tx" data-keep="">shipped</span><span class="rt" data-keep="">0.00</span><span class="tx" data-keep=""></span><span class="tx" data-keep="" title="{&quot;lines&quot;:1,&quot;replacement&quot;:&quot;ORD-774&quot;}">{<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">1</span>,<span class="sp" data-keep="">"replacement"</span>:<span class="ss" data-keep="">"ORD-774"</span>}</span></div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px 200px 248px"><i data-keep="">5</i><span class="tx" data-keep="">ORD-808</span><span class="rt" data-keep="">3911</span><span class="tx" data-keep="">refunded</span><span class="rt" data-keep="">-64.20</span><span class="tx" data-keep="" title="Arrived broken ↵ photo attached">Arrived broken ↵ photo attached</span><span class="tx" data-keep="" title="{&quot;lines&quot;:2,&quot;photos&quot;:[&quot;a.jpg&quot;,&quot;b.jpg&quot;]}">{<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">2</span>,<span class="sp" data-keep="">"photos"</span>:[<span class="ss" data-keep="">"a.jpg"</span>,<span class="ss" data-keep="">"b.jpg"</span>]}</span></div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px 200px 248px"><i data-keep="">6</i><span class="tx" data-keep="">ORD-807</span><span class="rt" data-keep="">4021</span><span class="tx" data-keep="">paid</span><span class="rt" data-keep="">372.15</span><span class="nu" data-keep="">NULL</span><span class="tx" data-keep="">{<span class="sp" data-keep="">"gift"</span>:<span class="sk" data-keep="">true</span>,<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">4</span>}</span></div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px 200px 248px">
+            <i data-keep="">7</i>
+            <span class="tx" data-keep="">ORD-806</span>
+            <span class="rt" data-keep="">4107</span>
+            <span class="nu" data-keep="">NULL</span>
+            <span class="rt" data-keep="">88.00</span>
+            <span class="tx" data-keep="" title="imported without a status">imported without a status</span>
+            <span class="nu" data-keep="">NULL</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px 200px 248px"><i data-keep="">8</i><span class="tx" data-keep="">ORD-805</span><span class="rt" data-keep="">3866</span><span class="tx" data-keep="">shipped</span><span class="rt" data-keep="">142.75</span><span class="nu" data-keep="">NULL</span><span class="tx" data-keep="">{<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">2</span>}</span></div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px 200px 248px"><i data-keep="">9</i><span class="tx" data-keep="">ORD-804</span><span class="rt" data-keep="">4033</span><span class="tx" data-keep="">cancelled</span><span class="rt" data-keep="">56.40</span><span class="tx" data-keep="">Ordered twice</span><span class="tx" data-keep="">{<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">1</span>,<span class="sp" data-keep="">"by"</span>:<span class="ss" data-keep="">"customer"</span>}</span></div>
+          <div class="gl" style="grid-template-columns: 40px 92px 112px 104px 96px 200px 248px"><i data-keep="">10</i><span class="tx" data-keep="">ORD-803</span><span class="rt" data-keep="">4090</span><span class="tx" data-keep="">shipped</span><span class="rt" data-keep="">233.10</span><span class="nu" data-keep="">NULL</span><span class="tx" data-keep="">{<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">5</span>,<span class="sp" data-keep="">"gift"</span>:<span class="sk" data-keep="">false</span>}</span></div>
+        </div>
+        <div class="pp at" style="left: 10px; top: 72px; width: 480px; z-index: 5" aria-label="WHERE history" role="dialog">
+          <div class="pb" aria-label="WHERE history" role="listbox">
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="true" data-red="false" role="option">
+              <span class="pl" data-keep="" title="status = 'held' and total > 1000"><span>status = </span><span class="ss">'held'</span><span> </span><span class="sk">and</span><span> total &gt; </span><span class="sn">1000</span></span>
+              <span class="pv">12 rows</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pl" data-keep="" title="status <> 'shipped' and placed_at < now() - interval '2 days'"><span>status &lt;&gt; </span><span class="ss">'shipped'</span><span> </span><span class="sk">and</span><span> placed_at &lt; </span><span class="sf">now</span><span>() - </span><span class="sk">interval</span><span> </span><span class="ss">'2 days'</span></span>
+              <span class="pv">31 rows</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pl" data-keep="" title="payload ->> 'coupon' = 'XMAS'"><span>payload -&gt;&gt; </span><span class="ss">'coupon'</span><span> = </span><span class="ss">'XMAS'</span></span>
+              <span class="pv">406 rows</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pl" data-keep="" title="customer_id = 4107"><span>customer_id = </span><span class="sn">4107</span></span>
+              <span class="pv">9 rows</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pl" data-keep="" title="note ilike '%neighbour%'"><span>note ilike </span><span class="ss">'%neighbour%'</span></span>
+              <span class="pv">18 rows</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pl" data-keep="" title="total < 0"><span>total &lt; </span><span class="sn">0</span></span>
+              <span class="pv">77 rows</span>
+            </button>
+          </div>
+          <div class="pt">
+            <span class="kh">
+              <kbd>↩</kbd>
+              Apply
+            </span>
+            <span class="kh">
+              <kbd>⌫</kbd>
+              Remove
+            </span>
+            <span class="e">
+              <button class="btn sm">Clear History</button>
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="band">
+    <section class="cell" style="width: 453px">
+      <div class="cap">
+        <h2>Filter completion</h2>
+        <span class="clip" title="values of the column first">values of the column first</span>
+      </div>
+      <div class="srf" style="height: 300px">
+        <div class="tbs">
+          <span class="tb on"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M2.5 3h11v10h-11ZM2.5 6.5h11M6.5 6.5V13"></path></svg>orders</span>
+          <span style="flex: 1"></span>
+          <button class="ib" aria-expanded="false" aria-haspopup="dialog" aria-label="Columns" title="Columns (⌘F12)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M5.5 2.5h5v11h-5Z"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-expanded="false" aria-haspopup="menu" aria-label="Table Coloring Options" title="Table Coloring Options">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 2.5c2.5 3 4 5 4 7a4 4 0 0 1-8 0c0-2 1.5-4 4-7"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-expanded="false" aria-haspopup="menu" aria-label="Export" title="Export">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 10V2.5M5 5.5l3-3 3 3M3 9.5V13h10V9.5"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="wh">
+          <span class="q">
+            <span class="sk">WHERE</span>
+            <span data-keep="">status = <span class="ss">'pa</span><span class="cx"></span></span>
+          </span>
+        </div>
+        <div class="gw" style="border-radius: 0 0 10px 10px">
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 164px 200px">
+            <span class="hd" data-keep=""></span>
+            <span class="hd" data-keep=""><span class="clip" title="order_no">order_no</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of order_no" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+            <span class="hd" data-keep=""><span class="clip" title="status">status</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of status" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+            <span class="hd" data-keep=""><span class="clip" title="placed_at">placed_at</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of placed_at" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+            <span class="hd" data-keep=""><span class="clip" title="note">note</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of note" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 164px 200px">
+            <i data-keep="">1</i>
+            <span class="tx" data-keep="">ORD-812</span>
+            <span class="tx" data-keep="">paid</span>
+            <span class="tx" data-keep="">2026-12-26 09:12:44</span>
+            <span class="tx" data-keep="" title="Side door, ring twice, then leave it with the neighbour at 14">Side door, ring twice, then leave it with the neighbour at 14</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 164px 200px">
+            <i data-keep="">2</i>
+            <span class="tx" data-keep="">ORD-811</span>
+            <span class="tx" data-keep="">held</span>
+            <span class="tx" data-keep="">2026-12-26 08:57:03</span>
+            <span class="tx" data-keep="">Zoë: “crème” ×2, no nuts</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 164px 200px">
+            <i data-keep="">3</i>
+            <span class="tx" data-keep="">ORD-810</span>
+            <span class="tx" data-keep="">shipped</span>
+            <span class="tx" data-keep="">2026-12-26 07:40:18</span>
+            <span class="nu" data-keep="">NULL</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 164px 200px">
+            <i data-keep="">4</i>
+            <span class="tx" data-keep="">ORD-809</span>
+            <span class="tx" data-keep="">shipped</span>
+            <span class="tx" data-keep="">2026-12-25 22:14:09</span>
+            <span class="tx" data-keep=""></span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 164px 200px">
+            <i data-keep="">5</i>
+            <span class="tx" data-keep="">ORD-808</span>
+            <span class="tx" data-keep="">refunded</span>
+            <span class="tx" data-keep="">2026-12-25 21:02:55</span>
+            <span class="tx" data-keep="" title="Arrived broken ↵ photo attached">Arrived broken ↵ photo attached</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 164px 200px">
+            <i data-keep="">6</i>
+            <span class="tx" data-keep="">ORD-807</span>
+            <span class="tx" data-keep="">paid</span>
+            <span class="tx" data-keep="">2026-12-25 19:33:20</span>
+            <span class="nu" data-keep="">NULL</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 164px 200px">
+            <i data-keep="">7</i>
+            <span class="tx" data-keep="">ORD-806</span>
+            <span class="nu" data-keep="">NULL</span>
+            <span class="tx" data-keep="">2026-12-25 18:21:37</span>
+            <span class="tx" data-keep="" title="imported without a status">imported without a status</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 164px 200px">
+            <i data-keep="">8</i>
+            <span class="tx" data-keep="">ORD-805</span>
+            <span class="tx" data-keep="">shipped</span>
+            <span class="tx" data-keep="">2026-12-25 16:08:12</span>
+            <span class="nu" data-keep="">NULL</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 164px 200px">
+            <i data-keep="">9</i>
+            <span class="tx" data-keep="">ORD-804</span>
+            <span class="tx" data-keep="">cancelled</span>
+            <span class="tx" data-keep="">2026-12-25 11:47:50</span>
+            <span class="tx" data-keep="">Ordered twice</span>
+          </div>
+        </div>
+        <div class="pp at" style="left: 90px; top: 68px; width: 340px; z-index: 5" aria-label="Completion" role="dialog">
+          <div class="pb" aria-label="Completion" role="listbox">
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="true" data-red="false" role="option">
+              <span class="pi"><span class="kd" aria-hidden="true">=</span></span>
+              <span class="pl" data-keep="" title="'paid'"><span class="ss">'</span><b class="hl">pa</b><span class="ss">id'</span></span>
+              <span class="pv">4,102 rows</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi"><span class="kd" aria-hidden="true">=</span></span>
+              <span class="pl" data-keep="" title="'partly refunded'"><span class="ss">'</span><b class="hl">pa</b><span class="ss">rtly refunded'</span></span>
+              <span class="pv">38 rows</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi"><span class="kd" aria-hidden="true">c</span></span>
+              <span class="pl" data-keep="" title="payload"><b class="hl">pa</b><span>yload</span></span>
+              <span class="pd" title="jsonb">jsonb</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi"><span class="kd" aria-hidden="true">f</span></span>
+              <span class="pl" data-keep="" title="parse_ident()"><b class="hl">pa</b><span class="sf">rse_ident</span><span>()</span></span>
+              <span class="pd" title="text[]">text[]</span>
+            </button>
+          </div>
+          <div class="pt">
+            <span class="kh">
+              <kbd>↩</kbd>
+              Insert
+            </span>
+            <span class="kh">
+              <kbd>⇥</kbd>
+              Replace
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 453px">
+      <div class="cap">
+        <h2>Value card</h2>
+        <span class="clip" title="hover a value that is clipped or JSON">hover a value that is clipped or JSON</span>
+      </div>
+      <div class="srf" style="height: 300px">
+        <div class="gw" style="border-radius: 10px">
+          <div class="gl" style="grid-template-columns: 40px 92px 248px 96px">
+            <span class="hd" data-keep=""></span>
+            <span class="hd" data-keep=""><span class="clip" title="order_no">order_no</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of order_no" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+            <span class="hd" data-keep=""><span class="clip" title="payload">payload</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of payload" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+            <span class="hd" data-keep=""><span class="clip" title="total">total</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of total" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+          </div>
+          <div class="gl cu" style="grid-template-columns: 40px 92px 248px 96px"><i data-keep="">1</i><span class="tx" data-keep="">ORD-812</span><span class="tx sl" data-keep="" title="{&quot;gift&quot;:true,&quot;lines&quot;:3,&quot;coupon&quot;:&quot;XMAS&quot;}">{<span class="sp" data-keep="">"gift"</span>:<span class="sk" data-keep="">true</span>,<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">3</span>,<span class="sp" data-keep="">"coupon"</span>:<span class="ss" data-keep="">"XMAS"</span>}</span><span class="rt" data-keep="">248.50</span></div>
+          <div class="gl" style="grid-template-columns: 40px 92px 248px 96px"><i data-keep="">2</i><span class="tx" data-keep="">ORD-811</span><span class="tx" data-keep="">{<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">12</span>,<span class="sp" data-keep="">"reason"</span>:<span class="ss" data-keep="">"credit"</span>}</span><span class="rt" data-keep="">1204.00</span></div>
+          <div class="gl" style="grid-template-columns: 40px 92px 248px 96px"><i data-keep="">3</i><span class="tx" data-keep="">ORD-810</span><span class="tx" data-keep="">{<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">1</span>}</span><span class="rt" data-keep="">19.90</span></div>
+          <div class="gl" style="grid-template-columns: 40px 92px 248px 96px"><i data-keep="">4</i><span class="tx" data-keep="">ORD-809</span><span class="tx" data-keep="" title="{&quot;lines&quot;:1,&quot;replacement&quot;:&quot;ORD-774&quot;}">{<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">1</span>,<span class="sp" data-keep="">"replacement"</span>:<span class="ss" data-keep="">"ORD-774"</span>}</span><span class="rt" data-keep="">0.00</span></div>
+          <div class="gl" style="grid-template-columns: 40px 92px 248px 96px"><i data-keep="">5</i><span class="tx" data-keep="">ORD-808</span><span class="tx" data-keep="" title="{&quot;lines&quot;:2,&quot;photos&quot;:[&quot;a.jpg&quot;,&quot;b.jpg&quot;]}">{<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">2</span>,<span class="sp" data-keep="">"photos"</span>:[<span class="ss" data-keep="">"a.jpg"</span>,<span class="ss" data-keep="">"b.jpg"</span>]}</span><span class="rt" data-keep="">-64.20</span></div>
+          <div class="gl" style="grid-template-columns: 40px 92px 248px 96px"><i data-keep="">6</i><span class="tx" data-keep="">ORD-807</span><span class="tx" data-keep="">{<span class="sp" data-keep="">"gift"</span>:<span class="sk" data-keep="">true</span>,<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">4</span>}</span><span class="rt" data-keep="">372.15</span></div>
+          <div class="gl" style="grid-template-columns: 40px 92px 248px 96px">
+            <i data-keep="">7</i>
+            <span class="tx" data-keep="">ORD-806</span>
+            <span class="nu" data-keep="">NULL</span>
+            <span class="rt" data-keep="">88.00</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 248px 96px"><i data-keep="">8</i><span class="tx" data-keep="">ORD-805</span><span class="tx" data-keep="">{<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">2</span>}</span><span class="rt" data-keep="">142.75</span></div>
+          <div class="gl" style="grid-template-columns: 40px 92px 248px 96px"><i data-keep="">9</i><span class="tx" data-keep="">ORD-804</span><span class="tx" data-keep="">{<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">1</span>,<span class="sp" data-keep="">"by"</span>:<span class="ss" data-keep="">"customer"</span>}</span><span class="rt" data-keep="">56.40</span></div>
+          <div class="gl" style="grid-template-columns: 40px 92px 248px 96px"><i data-keep="">10</i><span class="tx" data-keep="">ORD-803</span><span class="tx" data-keep="">{<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">5</span>,<span class="sp" data-keep="">"gift"</span>:<span class="sk" data-keep="">false</span>}</span><span class="rt" data-keep="">233.10</span></div>
+          <div class="gl" style="grid-template-columns: 40px 92px 248px 96px"><i data-keep="">11</i><span class="tx" data-keep="">ORD-802</span><span class="tx" data-keep="">{<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">2</span>}</span><span class="rt" data-keep="">97.25</span></div>
+        </div>
+        <section class="pp at" style="left: 47px; top: 52px; width: 400px" aria-label="payload of ORD-812" role="dialog">
+          <div class="ph hc">
+            <span class="kd" aria-hidden="true">c</span>
+            <span class="cn">payload</span>
+            <span class="clip n" title="jsonb of ORD-812">jsonb of ORD-812</span>
+          </div>
+          <pre class="js" style="padding-top: 0;overflow:hidden" data-keep="">{
+  <span class="sp" data-keep="">"gift"</span>: <span class="sk" data-keep="">true</span>,
+  <span class="sp" data-keep="">"lines"</span>: <span class="sn" data-keep="">3</span>,
+  <span class="sp" data-keep="">"coupon"</span>: <span class="ss" data-keep="">"XMAS"</span>
+}</pre>
+          <div class="hr"></div>
+          <dl class="cs kvp">
+            <dt>Same coupon</dt>
+            <dd>
+              <button class="lk">406 rows</button>
+            </dd>
+          </dl>
+          <div class="pt">
+            <label class="ask">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+              </svg>
+              <input aria-label="Ask Claude about this value" placeholder="Ask Claude about this value" type="text">
+              <kbd class="pk">⌥⌘I</kbd>
+            </label>
+            <span class="e">
+              <button class="ib" aria-label="Copy" title="Copy (⌘C)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M5.5 5.5h8v8h-8ZM10.5 3.5V2.5h-8v8h1"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-label="Open in Value Editor" title="Open in Value Editor">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-label="Pin" title="Pin (⌘↓)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M9.5 2 14 6.5l-2 .7-2.5 2.5.3 3-1.3 1.3L2 7.5l1.3-1.3 3 .3 2.5-2.5ZM5.5 10.5 2 14"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+        </section>
+      </div>
+    </section>
+    <section class="cell" style="width: 454px">
+      <div class="cap">
+        <h2>Nothing, or not yet</h2>
+        <span class="clip" title="in the place of the rows">in the place of the rows</span>
+      </div>
+      <div class="srf" style="height: 300px">
+        <div class="gw" style="border-radius: 10px">
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 164px 200px">
+            <span class="hd" data-keep=""></span>
+            <span class="hd" data-keep=""><span class="clip" title="order_no">order_no</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of order_no" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+            <span class="hd" data-keep=""><span class="clip" title="status">status</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of status" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+            <span class="hd" data-keep=""><span class="clip" title="placed_at">placed_at</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of placed_at" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+            <span class="hd" data-keep=""><span class="clip" title="note">note</span><button class="fn" aria-expanded="false" aria-haspopup="dialog" aria-label="Local Filter of note" data-keep="" title="Local Filter"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path></svg></button></span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 164px 200px">
+            <i data-keep="">1</i>
+            <span class="tx" data-keep="">ORD-812</span>
+            <span class="tx" data-keep="">paid</span>
+            <span class="tx" data-keep="">2026-12-26 09:12:44</span>
+            <span class="tx" data-keep="" title="Side door, ring twice, then leave it with the neighbour at 14">Side door, ring twice, then leave it with the neighbour at 14</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 164px 200px">
+            <i data-keep="">2</i>
+            <span class="tx" data-keep="">ORD-811</span>
+            <span class="tx" data-keep="">held</span>
+            <span class="tx" data-keep="">2026-12-26 08:57:03</span>
+            <span class="tx" data-keep="">Zoë: “crème” ×2, no nuts</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 164px 200px">
+            <i data-keep="">3</i>
+            <span class="tx" data-keep="">ORD-810</span>
+            <span class="tx" data-keep="">shipped</span>
+            <span class="tx" data-keep="">2026-12-26 07:40:18</span>
+            <span class="nu" data-keep="">NULL</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 164px 200px">
+            <i data-keep="">4</i>
+            <span class="tx" data-keep="">ORD-809</span>
+            <span class="tx" data-keep="">shipped</span>
+            <span class="tx" data-keep="">2026-12-25 22:14:09</span>
+            <span class="tx" data-keep=""></span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 164px 200px">
+            <i data-keep="">5</i>
+            <span class="tx" data-keep="">ORD-808</span>
+            <span class="tx" data-keep="">refunded</span>
+            <span class="tx" data-keep="">2026-12-25 21:02:55</span>
+            <span class="tx" data-keep="" title="Arrived broken ↵ photo attached">Arrived broken ↵ photo attached</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 164px 200px">
+            <i data-keep="">6</i>
+            <span class="tx" data-keep="">ORD-807</span>
+            <span class="tx" data-keep="">paid</span>
+            <span class="tx" data-keep="">2026-12-25 19:33:20</span>
+            <span class="nu" data-keep="">NULL</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 164px 200px">
+            <i data-keep="">7</i>
+            <span class="tx" data-keep="">ORD-806</span>
+            <span class="nu" data-keep="">NULL</span>
+            <span class="tx" data-keep="">2026-12-25 18:21:37</span>
+            <span class="tx" data-keep="" title="imported without a status">imported without a status</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 164px 200px">
+            <i data-keep="">8</i>
+            <span class="tx" data-keep="">ORD-805</span>
+            <span class="tx" data-keep="">shipped</span>
+            <span class="tx" data-keep="">2026-12-25 16:08:12</span>
+            <span class="nu" data-keep="">NULL</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 164px 200px">
+            <i data-keep="">9</i>
+            <span class="tx" data-keep="">ORD-804</span>
+            <span class="tx" data-keep="">cancelled</span>
+            <span class="tx" data-keep="">2026-12-25 11:47:50</span>
+            <span class="tx" data-keep="">Ordered twice</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 164px 200px">
+            <i data-keep="">10</i>
+            <span class="tx" data-keep="">ORD-803</span>
+            <span class="tx" data-keep="">shipped</span>
+            <span class="tx" data-keep="">2026-12-24 20:19:31</span>
+            <span class="nu" data-keep="">NULL</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 92px 104px 164px 200px">
+            <i data-keep="">11</i>
+            <span class="tx" data-keep="">ORD-802</span>
+            <span class="tx" data-keep="">paid</span>
+            <span class="tx" data-keep="">2026-12-24 17:55:06</span>
+            <span class="nu" data-keep="">NULL</span>
+          </div>
+        </div>
+        <div class="pp at" style="left: 67px; top: 10px; width: 320px" aria-label="Columns, nothing found" role="dialog">
+          <div class="pq">
+            <div class="fd on">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9M10.5 10.5l3 3"></path>
+              </svg>
+              <input aria-label="Search columns" placeholder="Search columns" type="text" value="shpd">
+            </div>
+          </div>
+          <div class="cs" style="color: var(--fg-secondary)">No column ‘shpd’</div>
+        </div>
+        <div class="pp at" style="left: 67px; top: 92px; width: 320px" aria-label="Filter, loading" role="dialog">
+          <div class="pq">
+            <div class="fd">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9M10.5 10.5l3 3"></path>
+              </svg>
+              <input aria-label="Values of status" placeholder="Values of status" type="text">
+              <span class="busy" aria-label="Loading" role="status"></span>
+            </div>
+          </div>
+          <div class="pb" style="display: grid; gap: 12px; padding: 12px 14px" aria-label="Loading" role="status">
+            <span class="skel" style="width: 60%"></span>
+            <span class="skel" style="width: 44%"></span>
+          </div>
+        </div>
+        <div class="pp at" style="left: 67px; top: 192px; width: 320px" aria-label="Related rows, failed" role="dialog">
+          <div class="cs bad">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 1.75a6.25 6.25 0 1 0 0 12.5 6.25 6.25 0 0 0 0-12.5M8 4.75v4M8 11.2v.01"></path>
+            </svg>
+            <span>Cannot read the foreign keys</span>
+            <span class="s">
+              <button class="lk">Try Again</button>
+            </span>
+          </div>
+        </div>
+        <div class="pp at" style="left: 67px; top: 256px; width: 320px" aria-label="History, empty" role="dialog">
+          <div class="cs" style="color: var(--fg-secondary)">No filter used here yet</div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>

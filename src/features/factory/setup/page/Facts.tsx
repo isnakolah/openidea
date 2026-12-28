@@ -1,6 +1,7 @@
 /** What was found, in cells of one line; each is corrected where it stands. */
 import clsx from "clsx";
 import { useRef, useState, type KeyboardEvent } from "react";
+import { executeAction } from "@/platform/actions";
 import { tx, useTx } from "@/platform/i18n";
 import type { DesignBuiltBy, Setup } from "@/platform/ipc";
 import { Icon, Menu, tooltipAttrs, type MenuItem } from "@/ui";
@@ -66,7 +67,7 @@ const limitItems = (setup: Setup): MenuItem[] => [
   { label: "Set Each Limit…", run: () => change("limits", setup) },
 ];
 
-/** The three ways Built is filled; a command is one only when the project has it. */
+/** The book itself, then the three ways Built is filled; a command is one only when the project has it. */
 function designItems({ design }: Setup, command: string | null): MenuItem[] {
   const item = (by: DesignBuiltBy, label: string, more: { disabled?: boolean; why?: string } = {}): MenuItem => ({
     label,
@@ -78,6 +79,13 @@ function designItems({ design }: Setup, command: string | null): MenuItem[] {
     ...more,
   });
   return [
+    {
+      label: "Open the Design Book",
+      icon: "toolwindow-documentation",
+      run: () => void executeAction("factory.design.open"),
+    },
+    { kind: "separator" },
+    { kind: "header", label: "How Built Is Filled" },
     item("browser", tx("The Browser Draws the Screens")),
     item("pictures", tx("The Tester’s Pictures")),
     item(
@@ -93,7 +101,7 @@ function designItems({ design }: Setup, command: string | null): MenuItem[] {
 const MENU_TITLES: Readonly<Record<MenuFact, string>> = {
   finish: "What happens to finished work",
   limits: "How much runs at once",
-  design: "How Built Is Filled",
+  design: "Design",
 };
 
 function Value({ fact, still }: { fact: Fact; still: boolean }) {

@@ -1,0 +1,40 @@
+/* src/features/templates/files/ResourceBundleDialog.module.css */
+.ResourceBundleDialog__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4) var(--space-4);
+}
+.ResourceBundleDialog__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-ui);
+}
+.ResourceBundleDialog__known {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  max-height: 96px;
+  overflow-y: auto;
+  color: var(--fg-muted);
+  font-size: var(--fs-ui);
+}
+.ResourceBundleDialog__files {
+  max-height: 120px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+.ResourceBundleDialog__error {
+  color: var(--danger);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}

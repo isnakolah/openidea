@@ -1,0 +1,81 @@
+/* src/features/vim/Vim.module.css */
+.Vim__status {
+  min-width: 7ch;
+  justify-content: center;
+  font-weight: 600;
+}
+.Vim__status[data-mode="insert"] {
+  color: var(--success);
+}
+.Vim__status[data-mode="visual"] {
+  color: var(--info);
+}
+.Vim__status[data-mode="replace"] {
+  color: var(--warning);
+}
+.Vim__off {
+  min-width: 0;
+  color: var(--fg-subtle);
+  font-weight: normal;
+}
+.Vim__page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  color: var(--fg);
+  font-size: var(--fs-ui);
+}
+.Vim__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+.Vim__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--fg-muted);
+}
+.Vim__hint {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.Vim__mono {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.Vim__ignored {
+  margin: 0;
+  padding-left: 16px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.Vim__table {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1px solid var(--border-strong);
+}
+.Vim__table th {
+  text-align: left;
+  font-weight: normal;
+  color: var(--fg-muted);
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border-strong);
+}
+.Vim__table td {
+  padding: 2px 8px;
+  height: 28px;
+}
+@container settings-content (max-width: 480px) {
+  .Vim__header {
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
+  .Vim__mono, .Vim__hint, .Vim__table {
+    overflow-wrap: anywhere;
+  }
+  .Vim__table td, .Vim__table th {
+    padding-inline: var(--space-1);
+  }
+}

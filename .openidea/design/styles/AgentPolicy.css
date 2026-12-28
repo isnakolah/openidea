@@ -1,0 +1,105 @@
+/* src/features/agents/AgentPolicy.module.css */
+.AgentPolicy__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 760px;
+}
+.AgentPolicy__alignedForm button[aria-haspopup="listbox"] {
+  width: min(320px, 100%);
+  min-width: 0;
+}
+.AgentPolicy__hint {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  line-height: 1.45;
+}
+.AgentPolicy__rulesFootnote {
+  margin-top: var(--space-2);
+}
+.AgentPolicy__notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1-5);
+  margin-bottom: var(--space-3);
+  padding: 7px 10px;
+  border-radius: var(--radius-control);
+  background: var(--bg-feedback-warning);
+  box-shadow: inset 0 0 0 1px var(--border-feedback-warning);
+  color: var(--fg);
+  font-size: var(--fs-small);
+  line-height: 1.45;
+}
+.AgentPolicy__notice > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--warning);
+}
+.AgentPolicy__notice > span {
+  flex: 1;
+}
+.AgentPolicy__notice > button {
+  flex: none;
+  margin-left: var(--space-2);
+}
+.AgentPolicy__rulesGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto auto minmax(0, 1fr);
+  column-gap: var(--space-3);
+  row-gap: var(--space-1-5);
+}
+.AgentPolicy__rulesBypassed {
+  opacity: 0.72;
+}
+.AgentPolicy__ruleColumn {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 3;
+  min-width: 0;
+}
+.AgentPolicy__ruleTitle {
+  margin: 0;
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  color: var(--fg-strong);
+}
+.AgentPolicy__footerNote {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding-left: 18px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+@container settings-content (max-width: 580px) {
+  .AgentPolicy__rulesGrid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    row-gap: var(--space-3);
+  }
+  .AgentPolicy__ruleColumn {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1-5);
+    grid-row: auto;
+  }
+}
+.AgentPolicy__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+.AgentPolicy__link:hover, .AgentPolicy__link[data-shown~="hover"] {
+  text-decoration: underline;
+}
+.AgentPolicy__link:focus-visible, .AgentPolicy__link[data-shown~="focus-visible"] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-small);
+}

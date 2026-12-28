@@ -1,0 +1,52 @@
+{
+  "title": "Database dialogs",
+  "group": "dialogs",
+  "place": 40,
+  "frames": [
+    {
+      "id": "new-source",
+      "title": "New Data Source",
+      "x": 0,
+      "y": 0,
+      "width": 760,
+      "height": 658,
+      "states": [
+        { "id": "usual", "title": "Usual" },
+        { "id": "ssh", "title": "SSH and SSL" }
+      ]
+    },
+    {
+      "id": "password",
+      "title": "Password",
+      "x": 840,
+      "y": 0,
+      "width": 400,
+      "height": 207,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "ssh-secret",
+      "title": "SSH password",
+      "x": 1320,
+      "y": 0,
+      "width": 440,
+      "height": 205,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "parameters",
+      "title": "Query parameters",
+      "x": 1840,
+      "y": 0,
+      "width": 480,
+      "height": 215,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

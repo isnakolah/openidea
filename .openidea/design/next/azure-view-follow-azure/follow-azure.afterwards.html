@@ -1,0 +1,479 @@
+<div class="ide shell fz" style="min-height: 900px;position:relative;inset:auto;box-sizing:border-box;width:1440px;height:906px" data-theme="dark">
+  <div class="mid">
+    <main class="page" aria-label="Azure" data-r="lead">
+      <div class="bar">
+        <nav aria-label="Views">
+          <a class="view" href="#">Board</a>
+          <button class="view">Standup</button>
+          <button class="view">Design</button>
+          <button class="view">Browser</button>
+          <button class="view">Factory</button>
+          <a class="view" aria-current="page" href="#">Azure<i class="dot" aria-label="Nonprod is failing" role="img"></i></a>
+        </nav>
+      </div>
+      <div class="tabs">
+        <nav aria-label="Azure">
+          <a class="tab" aria-current="false" href="#">System</a>
+          <a class="tab" aria-current="false" href="#">Environments</a>
+          <a class="tab" aria-current="page" href="#">Resources</a>
+          <a class="tab" aria-current="false" href="#">Pipelines <span class="badge" title="Runs that wait for you or failed">2</span></a>
+          <a class="tab" aria-current="false" href="#">Alerts <span class="badge" title="Alerts firing">3</span></a>
+          <a class="tab" aria-current="false" href="#">Logs</a>
+          <a class="tab" href="#">Access</a>
+          <a class="tab" href="#">Cost</a>
+        </nav>
+        <span style="flex: 1"></span>
+        <a class="ib" aria-label="Search Azure" href="#" title="Search Everywhere, Azure tab (⇧⇧)">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <circle cx="7" cy="7" r="4.5"></circle>
+            <path d="m10.5 10.5 3 3"></path>
+          </svg>
+        </a>
+        <a class="vpn" href="#" title="Connected. Private resources can be read"><span class="mk" aria-label="Connected" data-s="ok" role="img"></span>VPN</a>
+        <div class="time" aria-label="Time" data-past="true" role="group">
+          <button class="ib" aria-label="Play from 10:48" title="Play from 10:48">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M5 3.5v9L12.5 8Z"></path>
+            </svg>
+          </button>
+          <span class="mono">10:48</span>
+          <button class="btn sm">Back to Now</button>
+        </div>
+      </div>
+      <div class="body">
+        <nav class="crumbs" aria-label="Breadcrumb">
+          <a href="#">Resources</a>
+          <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+            <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+          </svg>
+          <span aria-current="page">App Configuration <span class="mono">appcs-orders-np-eus-001</span></span>
+        </nav>
+        <header class="head">
+          <div class="state">
+            <span class="mk" aria-label="To watch" data-s="warn" role="img"></span>
+            <h1>App Configuration in nonprod is to watch</h1>
+            <span class="sub clip facts" title="Certificates:Issuer is empty since 10:37">Certificates:Issuer is empty since 10:37</span>
+            <span class="env" data-env="nonprod">nonprod</span>
+          </div>
+          <div class="lead1" aria-label="The Lead says">
+            <span class="fwf" aria-hidden="true" data-r="lead">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M4 14.25V2.25"></path>
+                <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+              </svg>
+            </span>
+            <span class="clip" aria-live="polite" title="An empty setting breaks the api: Certificates:Issuer, since 10:37">
+              An empty setting breaks the api: Certificates:Issuer, since 10:37
+            </span>
+            <div class="field tell" title="Quotes this page. ↩ sends">
+              <input aria-label="Tell the Lead" placeholder="Tell the Lead…" type="text">
+            </div>
+          </div>
+        </header>
+        <div class="fsp">
+          <div style="display: flex; flex-direction: column; gap: 12px; min-width: 0">
+            <section class="sec" aria-label="Keys">
+              <div class="sh">
+                <h2>Keys</h2>
+                <span class="n">143</span>
+              </div>
+              <div class="tbl" style="--cols: 12px minmax(0,1fr) 104px 112px 104px 56px" aria-label="Keys" role="table">
+                <div class="tr th" role="row">
+                  <span></span>
+                  <span role="columnheader">Key</span>
+                  <span role="columnheader">dev</span>
+                  <span role="columnheader">nonprod</span>
+                  <span role="columnheader">prod</span>
+                  <span class="num" role="columnheader">Changed</span>
+                </div>
+                <div class="tr" data-r="lead" role="row">
+                  <span class="mk" aria-label="Failing" data-s="bad" role="img"></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="Certificates:Issuer">Certificates:Issuer</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="orders-ca-01">orders-ca-01</span></span>
+                  <span class="cel mono lit box" role="cell"><span class="clip" title="empty">empty</span><span class="flg">Lead</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="orders-ca-01">orders-ca-01</span></span>
+                  <span class="cel num" role="cell"><span class="clip" title="10:37">10:37</span></span>
+                </div>
+                <div class="tr" data-r="lead" role="row">
+                  <span class="mk" aria-label="To watch" data-s="warn" role="img"></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="Certificates:IssuerName">Certificates:IssuerName</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="–">–</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="orders-ca-01">orders-ca-01</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="–">–</span></span>
+                  <span class="cel num" role="cell"><span class="clip" title="10:37">10:37</span></span>
+                </div>
+                <div class="tr" data-r="lead" role="row">
+                  <span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="Certificates:RotationDays">Certificates:RotationDays</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="14">14</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="14">14</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="30">30</span></span>
+                  <span class="cel num" role="cell"><span class="clip" title="12 Nov">12 Nov</span></span>
+                </div>
+                <div class="tr" data-r="lead" role="row">
+                  <span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="Certificates:ExpiryWarningDays">Certificates:ExpiryWarningDays</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="30">30</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="30">30</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="30">30</span></span>
+                  <span class="cel num" role="cell"><span class="clip" title="18 Dec">18 Dec</span></span>
+                </div>
+                <div class="tr" data-r="lead" role="row">
+                  <span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="Cache:TtlMinutes">Cache:TtlMinutes</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="5">5</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="15">15</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="60">60</span></span>
+                  <span class="cel num" role="cell"><span class="clip" title="12 Nov">12 Nov</span></span>
+                </div>
+                <div class="tr" data-r="lead" role="row">
+                  <span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="Import:MaxRows">Import:MaxRows</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="5000">5000</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="5000">5000</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="–">–</span></span>
+                  <span class="cel num" role="cell"><span class="clip" title="4 Dec">4 Dec</span></span>
+                </div>
+                <div class="tr" data-r="lead" role="row">
+                  <span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="Logging:LogLevel:Default">Logging:LogLevel:Default</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="Information">Information</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="Information">Information</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="Warning">Warning</span></span>
+                  <span class="cel num" role="cell"><span class="clip" title="2 Oct">2 Oct</span></span>
+                </div>
+                <div class="tr" data-r="lead" role="row">
+                  <span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="OpenTelemetry:SamplingRatio">OpenTelemetry:SamplingRatio</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="1.0">1.0</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="1.0">1.0</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="0.1">0.1</span></span>
+                  <span class="cel num" role="cell"><span class="clip" title="2 Oct">2 Oct</span></span>
+                </div>
+                <div class="tr" data-r="lead" role="row">
+                  <span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="ServiceBus:MaxConcurrentCalls">ServiceBus:MaxConcurrentCalls</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="2">2</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="4">4</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="16">16</span></span>
+                  <span class="cel num" role="cell"><span class="clip" title="2 Oct">2 Oct</span></span>
+                </div>
+                <div class="tr" data-r="lead" role="row">
+                  <span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="ServiceBus:Topic">ServiceBus:Topic</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="sbt-fulfilment">sbt-fulfilment</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="sbt-fulfilment">sbt-fulfilment</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="sbt-fulfilment">sbt-fulfilment</span></span>
+                  <span class="cel num" role="cell"><span class="clip" title="2 Oct">2 Oct</span></span>
+                </div>
+                <div class="tr" data-r="lead" role="row">
+                  <span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="ServiceBus:Subscription">ServiceBus:Subscription</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="sbts-orders">sbts-orders</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="sbts-orders">sbts-orders</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="sbts-orders">sbts-orders</span></span>
+                  <span class="cel num" role="cell"><span class="clip" title="2 Oct">2 Oct</span></span>
+                </div>
+                <div class="tr" data-r="lead" role="row">
+                  <span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="Sentinel">Sentinel</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="41">41</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="43">43</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="12">12</span></span>
+                  <span class="cel num" role="cell"><span class="clip" title="18 Dec">18 Dec</span></span>
+                </div>
+              </div>
+            </section>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 12px; min-width: 0">
+            <section class="sec" aria-label="Certificates:Issuer">
+              <div class="sh">
+                <h2>Certificates:Issuer</h2>
+                <span class="n">nonprod</span>
+              </div>
+              <div class="tbl" style="--cols: 12px 72px minmax(0,1fr)" aria-label="Certificates:Issuer" role="table">
+                <div class="tr" data-r="lead" role="row">
+                  <span></span>
+                  <span class="cel" role="cell"><span class="clip" title="Value">Value</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="empty">empty</span></span>
+                </div>
+                <div class="tr" data-r="lead" role="row">
+                  <span></span>
+                  <span class="cel" role="cell"><span class="clip" title="Read by">Read by</span></span>
+                  <span class="cel" role="cell"><span class="clip" title="api">api</span></span>
+                </div>
+                <div class="tr" data-r="lead" role="row">
+                  <span></span>
+                  <span class="cel" role="cell"><span class="clip" title="In the code">In the code</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="CertificateExpiryMapper.cs:27">CertificateExpiryMapper.cs:27</span></span>
+                </div>
+              </div>
+            </section>
+            <section class="sec" aria-label="History">
+              <div class="sh">
+                <h2>History</h2>
+                <span class="n">3</span>
+              </div>
+              <div class="tbl" style="--cols: 12px 56px minmax(0,1fr) 120px" aria-label="History" role="table">
+                <div class="tr" data-r="lead" role="row">
+                  <span class="mk" aria-label="Failing" data-s="bad" role="img"></span>
+                  <span class="cel" role="cell"><span class="clip" title="10:37">10:37</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="empty">empty</span></span>
+                  <span class="cel num" role="cell"><span class="clip" title="#51941 · PR 8837">#51941 · PR 8837</span></span>
+                </div>
+                <div class="tr" data-r="lead" role="row">
+                  <span class="mk" aria-label="Healthy" data-s="ok" role="img"></span>
+                  <span class="cel" role="cell"><span class="clip" title="18 Nov">18 Nov</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="orders-ca-01">orders-ca-01</span></span>
+                  <span class="cel num" role="cell"><span class="clip" title="#50288 · PR 8590">#50288 · PR 8590</span></span>
+                </div>
+                <div class="tr" data-r="lead" role="row">
+                  <span class="mk" aria-label="Healthy" data-s="ok" role="img"></span>
+                  <span class="cel" role="cell"><span class="clip" title="2 Oct">2 Oct</span></span>
+                  <span class="cel mono" role="cell"><span class="clip" title="orders-ca-01">orders-ca-01</span></span>
+                  <span class="cel num" role="cell"><span class="clip" title="#48112 · PR 8344">#48112 · PR 8344</span></span>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </main>
+    <aside class="trl" aria-label="What the Lead did">
+      <header>
+        <span class="fwf" aria-hidden="true" data-r="lead">
+          <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+            <path d="M4 14.25V2.25"></path>
+            <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+          </svg>
+        </span>
+        <h2 style="flex: 1">Why nonprod fails</h2>
+        <a class="ib" aria-label="Show What the Agents Did" href="#" title="Show What the Agents Did">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"></path>
+          </svg>
+        </a>
+        <button class="ib" aria-label="Close the trail" title="Close (Esc)">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="m4 4 8 8M12 4l-8 8"></path>
+          </svg>
+        </button>
+      </header>
+      <p class="read">
+        The api in nonprod fails 3.1% of its requests since r-0f3a2 went live. All of them are one error, at CertificateExpiryMapper.cs:41, where it trims Certificates:Issuer. That key is empty: run #51941 emptied it at 10:37. Dev runs the same code and answers 200. The bff only passes the errors on
+      </p>
+      <div class="srcs">
+        <button class="btn ghost sm" title="The Lead says which step shows each sentence. One turn, about 340 tokens. The steps themselves are free">
+          Name the Sources
+          <span>about 340 tokens</span>
+        </button>
+      </div>
+      <div class="rmh">Nobody looked at</div>
+      <div class="lst">
+        <div class="gap">
+          <span class="clip">Logs of the bff</span>
+          <button class="ib" aria-label="Let the Lead Look" title="Let the Lead Look">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M4 14.25V2.25"></path>
+              <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="gap">
+          <span class="clip">Redis</span>
+          <button class="ib" aria-label="Let the Lead Look" title="Let the Lead Look">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M4 14.25V2.25"></path>
+              <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="gap">
+          <span class="clip">Certificates:Issuer in prod</span>
+          <button class="ib" aria-label="Let the Lead Look" title="Let the Lead Look">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M4 14.25V2.25"></path>
+              <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div class="rmh">Steps</div>
+      <div class="lst">
+        <button class="rl" aria-current="false" title="HTTP 5xx and API errors: 3 alerts fire">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M4.5 12.5h7a3 3 0 0 0 .4-5.97A4 4 0 0 0 4.2 7.1 2.75 2.75 0 0 0 4.5 12.5Z"></path>
+          </svg>
+          <span class="clip">HTTP 5xx and API errors</span>
+          <time>10:45</time>
+        </button>
+        <button class="rl" aria-current="false" title="api, failures by revision: 10:41 to 10:45, all on r-0f3a2">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M4.5 12.5h7a3 3 0 0 0 .4-5.97A4 4 0 0 0 4.2 7.1 2.75 2.75 0 0 0 4.5 12.5Z"></path>
+          </svg>
+          <span class="clip">api, failures by revision</span>
+          <time>10:45</time>
+        </button>
+        <button class="rl" aria-current="false" title="Changes since 10:30: 4 of 4 in nonprod">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M4.5 12.5h7a3 3 0 0 0 .4-5.97A4 4 0 0 0 4.2 7.1 2.75 2.75 0 0 0 4.5 12.5Z"></path>
+          </svg>
+          <span class="clip">Changes since 10:30</span>
+          <time>10:45</time>
+        </button>
+        <button class="rl" aria-current="false" title="az containerapp logs show: Not run. It read Logs instead">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <circle cx="8" cy="8" r="5.75"></circle>
+            <path d="m4 4 8 8"></path>
+          </svg>
+          <span class="clip">az containerapp logs show</span>
+          <time>10:46</time>
+        </button>
+        <button class="rl" aria-current="false" title="Errors of the api: 1 kind, 62 times">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M4.5 12.5h7a3 3 0 0 0 .4-5.97A4 4 0 0 0 4.2 7.1 2.75 2.75 0 0 0 4.5 12.5Z"></path>
+          </svg>
+          <span class="clip">Errors of the api</span>
+          <time>10:46</time>
+        </button>
+        <button class="rl" aria-current="false" title="50 of 2,140 log lines: r-0f3a2, newest first">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M4.5 12.5h7a3 3 0 0 0 .4-5.97A4 4 0 0 0 4.2 7.1 2.75 2.75 0 0 0 4.5 12.5Z"></path>
+          </svg>
+          <span class="clip">50 of 2,140 log lines</span>
+          <time>10:47</time>
+        </button>
+        <a class="rl" href="#" title="Read 2 files: CertificateExpiryMapper.cs, Program.cs">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M4 1.75h5l3.5 3.5v9H4ZM9 1.75v3.5h3.5"></path>
+          </svg>
+          <span class="clip">Read 2 files</span>
+          <time>10:47</time>
+        </a>
+        <button class="rl" aria-current="step" title="Certificates:Issuer: empty in nonprod">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M4.5 12.5h7a3 3 0 0 0 .4-5.97A4 4 0 0 0 4.2 7.1 2.75 2.75 0 0 0 4.5 12.5Z"></path>
+          </svg>
+          <span class="clip">Certificates:Issuer</span>
+          <time>10:48</time>
+        </button>
+        <button class="rl" aria-current="false" title="History of Certificates:Issuer: 3 of 3 changes">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M4.5 12.5h7a3 3 0 0 0 .4-5.97A4 4 0 0 0 4.2 7.1 2.75 2.75 0 0 0 4.5 12.5Z"></path>
+          </svg>
+          <span class="clip">History of Certificates:Issuer</span>
+          <time>10:48</time>
+        </button>
+        <button class="rl" aria-current="false" title="Runs #51941 and #51938: #51941 emptied the key">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M4.5 12.5h7a3 3 0 0 0 .4-5.97A4 4 0 0 0 4.2 7.1 2.75 2.75 0 0 0 4.5 12.5Z"></path>
+          </svg>
+          <span class="clip">Runs #51941 and #51938</span>
+          <time>10:49</time>
+        </button>
+        <a class="rl" href="#" title="ordersdb, 1 query: 41 rows match, no error">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <ellipse cx="8" cy="3.75" rx="5" ry="1.9"></ellipse>
+            <path d="M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8"></path>
+          </svg>
+          <span class="clip">ordersdb, 1 query</span>
+          <time>10:49</time>
+        </a>
+        <a class="rl" href="#" title="GET /api/v1/certificates: nonprod answers 500">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M2.5 5.5h9M9 3l2.5 2.5L9 8M13.5 10.5h-9M7 8 4.5 10.5 7 13"></path>
+          </svg>
+          <span class="clip">GET /api/v1/certificates</span>
+          <time>10:50</time>
+        </a>
+        <a class="rl" href="#" title="GET /api/v1/certificates: dev answers 200">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M2.5 5.5h9M9 3l2.5 2.5L9 8M13.5 10.5h-9M7 8 4.5 10.5 7 13"></path>
+          </svg>
+          <span class="clip">GET /api/v1/certificates</span>
+          <time>10:50</time>
+        </a>
+        <button class="rl" aria-current="false" title="2 dead letters: sbts-orders: names and errors, no bodies">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M4.5 12.5h7a3 3 0 0 0 .4-5.97A4 4 0 0 0 4.2 7.1 2.75 2.75 0 0 0 4.5 12.5Z"></path>
+          </svg>
+          <span class="clip">2 dead letters</span>
+          <time>10:51</time>
+        </button>
+        <button class="rl" aria-current="false" title="Wrote why nonprod fails: from the 14 steps before it">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="m3 13 .75-3L11 2.75 13.25 5 6 12.25ZM9.5 4.25l2.25 2.25"></path>
+          </svg>
+          <span class="clip">Wrote why nonprod fails</span>
+          <time>10:52</time>
+        </button>
+      </div>
+      <div class="sayb">
+        <div class="field">
+          <input aria-label="Write to the Lead" placeholder="Write to the Lead about this step" type="text">
+        </div>
+        <button class="ib" aria-label="Send to the Lead" title="Send (⌘↩)">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M8 13V3.5M4 7.5l4-4 4 4"></path>
+          </svg>
+        </button>
+      </div>
+    </aside>
+  </div>
+  <section class="fot" aria-label="Steps">
+    <button class="ib" aria-label="Previous Step" title="Previous Step (←)">
+      <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+        <path d="M10 3.5 5.5 8l4.5 4.5"></path>
+      </svg>
+    </button>
+    <button class="ib" aria-label="Next Step" title="Next Step (→)">
+      <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+        <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+      </svg>
+    </button>
+    <button class="ib" aria-label="Replay" title="Replay, a step every 1.8 s (Space)">
+      <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+        <path d="M5 3.5v9L12.5 8Z"></path>
+      </svg>
+    </button>
+    <span class="tks">
+      <button class="tk" aria-current="false" aria-label="1, 10:45 HTTP 5xx and API errors" data-s="seen" title="1, 10:45 HTTP 5xx and API errors"></button>
+      <button class="tk" aria-current="false" aria-label="2, 10:45 api, failures by revision" data-s="seen" title="2, 10:45 api, failures by revision"></button>
+      <button class="tk" aria-current="false" aria-label="3, 10:45 Changes since 10:30" data-s="seen" title="3, 10:45 Changes since 10:30"></button>
+      <button class="tk" aria-current="false" aria-label="4, 10:46 az containerapp logs show" data-s="stop" title="4, 10:46 az containerapp logs show"></button>
+      <button class="tk" aria-current="false" aria-label="5, 10:46 Errors of the api" data-s="seen" title="5, 10:46 Errors of the api"></button>
+      <button class="tk" aria-current="false" aria-label="6, 10:47 50 of 2,140 log lines" data-s="seen" title="6, 10:47 50 of 2,140 log lines"></button>
+      <button class="tk" aria-current="false" aria-label="7, 10:47 Read 2 files" data-s="seen" title="7, 10:47 Read 2 files"></button>
+      <button class="tk" aria-current="step" aria-label="8, 10:48 Certificates:Issuer" data-s="seen" title="8, 10:48 Certificates:Issuer"></button>
+      <button class="tk" aria-current="false" aria-label="9, 10:48 History of Certificates:Issuer" data-s="seen" title="9, 10:48 History of Certificates:Issuer">
+      </button>
+      <button class="tk" aria-current="false" aria-label="10, 10:49 Runs #51941 and #51938" data-s="seen" title="10, 10:49 Runs #51941 and #51938"></button>
+      <button class="tk" aria-current="false" aria-label="11, 10:49 ordersdb, 1 query" data-s="seen" title="11, 10:49 ordersdb, 1 query"></button>
+      <button class="tk" aria-current="false" aria-label="12, 10:50 GET /api/v1/certificates" data-s="seen" title="12, 10:50 GET /api/v1/certificates"></button>
+      <button class="tk" aria-current="false" aria-label="13, 10:50 GET /api/v1/certificates" data-s="seen" title="13, 10:50 GET /api/v1/certificates"></button>
+      <button class="tk" aria-current="false" aria-label="14, 10:51 2 dead letters" data-s="seen" title="14, 10:51 2 dead letters"></button>
+      <button class="tk" aria-current="false" aria-label="15, 10:52 Wrote why nonprod fails" data-s="seen" title="15, 10:52 Wrote why nonprod fails"></button>
+    </span>
+    <span>Step 8 of 15</span>
+    <span class="cap clip" style="flex: 1; color: var(--fg-secondary)" title="Certificates:Issuer, empty in nonprod">Certificates:Issuer, empty in nonprod</span>
+    <span class="asr"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><circle cx="8" cy="8" r="5.5"></circle><path d="M8 5v3l2 1.5"></path></svg>as at 10:48</span>
+  </section>
+  <footer class="stat">
+    <span class="fsw" aria-label="Follow" data-on="false" data-r="lead" role="group">
+      <button class="ib" aria-label="Follow" aria-pressed="false" title="Follow (⌃⌥F)">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M2.5 5.5V3.5A1 1 0 0 1 3.5 2.5H5.5M10.5 2.5H12.5A1 1 0 0 1 13.5 3.5V5.5M13.5 10.5V12.5A1 1 0 0 1 12.5 13.5H10.5M5.5 13.5H3.5A1 1 0 0 1 2.5 12.5V10.5">
+          </path>
+          <circle cx="8" cy="8" fill="currentColor" r="2.25" stroke="none"></circle>
+        </svg>
+      </button>
+      <a class="ib whm" aria-label="Who to Follow" href="#" title="Who to Follow">
+        <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+          <path d="M3.5 6 8 10.5 12.5 6"></path>
+        </svg>
+      </a>
+    </span>
+    <span class="path clip">Azure <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">App Configuration</span></span>
+    <span class="end"><span class="bi">main</span><span class="bi">2 agents work</span></span>
+  </footer>
+</div>

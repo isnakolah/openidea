@@ -1,0 +1,130 @@
+/* src/features/factory/task/TaskHeader.module.css */
+.TaskHeader__header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  height: 40px;
+  padding: 0 8px 0 6px;
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--border-content);
+}
+.TaskHeader__header > * {
+  flex: none;
+}
+.TaskHeader__id {
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.TaskHeader__header > h1 {
+  flex: 0 1 auto;
+  min-width: 120px;
+  margin: 0;
+  overflow: hidden;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.TaskHeader__header > .TaskHeader__grow {
+  flex: 1 0 0;
+  margin-inline-start: calc(-1 * var(--space-2));
+}
+.TaskHeader__views {
+  display: flex;
+  gap: var(--space-2);
+}
+.TaskHeader__views > button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg-secondary);
+  font: inherit;
+  white-space: nowrap;
+}
+.TaskHeader__views > button:hover, .TaskHeader__views > button[data-shown~="hover"] {
+  background: var(--bg-toolbar-hover);
+  color: var(--fg-strong);
+}
+.TaskHeader__views > button[aria-pressed="true"] {
+  background: var(--bg-toolbar-pressed);
+  color: var(--fg-strong);
+}
+.TaskHeader__views > button:focus-visible, .TaskHeader__views > button[data-shown~="focus-visible"], .TaskHeader__tree:focus-visible, .TaskHeader__tree[data-shown~="focus-visible"], .TaskHeader__read:focus-visible, .TaskHeader__read[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.TaskHeader__views small {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.TaskHeader__views .TaskHeader__failed {
+  color: var(--danger);
+}
+.TaskHeader__tree {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 180px;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-inline-start: 1px solid var(--border-content);
+  background: none;
+  color: var(--fg-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.TaskHeader__tree:hover, .TaskHeader__tree[data-shown~="hover"] {
+  color: var(--fg-strong);
+}
+.TaskHeader__tree > svg {
+  flex: none;
+}
+.TaskHeader__tree > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.TaskHeader__read {
+  padding: 2px 4px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.TaskHeader__read:hover, .TaskHeader__read[data-shown~="hover"] {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+.TaskHeader__header > .TaskHeader__details {
+  display: none;
+}
+@container task-tab (max-width: 640px) {
+  .TaskHeader__header > .TaskHeader__details {
+    display: inline-flex;
+  }
+}
+.TaskHeader__header [data-folded]:not([data-chip]), .TaskHeader__views:not(:has(> :not([data-folded]))) {
+  display: none;
+}
+.TaskHeader__header > [data-chip][data-folded] [data-status] > :last-child {
+  position: absolute;
+  width: 1px;
+  clip-path: inset(50%);
+}
+.TaskHeader__header[data-folded] > h1 {
+  min-width: 0;
+}

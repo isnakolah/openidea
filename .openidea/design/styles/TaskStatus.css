@@ -1,0 +1,12 @@
+/* src/features/factory/shared/TaskStatus.module.css */
+.TaskStatus__chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 22px;
+  color: var(--fg);
+  font-size: var(--fs-small);
+}
+.TaskStatus__mark {
+  max-width: 180px;
+}

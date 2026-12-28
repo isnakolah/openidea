@@ -1,0 +1,27 @@
+/* src/features/vcs/MergeRebaseWidget.module.css */
+.MergeRebaseWidget__widget {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+.MergeRebaseWidget__go, .MergeRebaseWidget__abort {
+  --icon-color: var(--fg-on-accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--titlebar-tool-button);
+  height: var(--titlebar-tool-button);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-toolbar-button);
+}
+.MergeRebaseWidget__go {
+  background: var(--success);
+}
+.MergeRebaseWidget__abort {
+  background: var(--danger);
+}
+.MergeRebaseWidget__go:disabled, .MergeRebaseWidget__abort:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

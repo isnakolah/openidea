@@ -1,0 +1,25 @@
+{
+  "title": "Idea: approve a part",
+  "group": "azure-review",
+  "place": 410,
+  "ownStyles": true,
+  "rows": [
+    { "id": "explorations", "title": "Explorations" }
+  ],
+  "frames": [
+    {
+      "id": "pr-part-idea",
+      "title": "Idea: approve a part",
+      "caption": "An idea nobody has chosen yet. One window to read a change and decide on it, for a finished task and for a pull request.",
+      "row": "explorations",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 900,
+      "states": [
+        { "id": "usual", "title": "Usual" },
+        { "id": "checks-run-again", "title": "Checks run again" }
+      ]
+    }
+  ]
+}

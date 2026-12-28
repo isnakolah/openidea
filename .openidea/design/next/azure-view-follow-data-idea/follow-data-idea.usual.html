@@ -1,0 +1,522 @@
+<div class="ide shell win" style="min-height: 900px;position:relative;inset:auto;box-sizing:border-box;width:1440px;height:900px" data-theme="dark">
+  <header class="tbar" aria-label="Title bar">
+    <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+    <div class="grp">
+      <button class="gb" title="Project">orders<svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></button>
+      <button class="gb" title="Branch"><svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14"><circle cx="4.5" cy="4" r="1.75"></circle><circle cx="11" cy="6" r="1.75"></circle><path d="M4.5 5.75V14M11 7.75c0 2.25-1.5 3.25-6.5 3.25"></path></svg>main<svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></button>
+    </div>
+    <a class="gb" href="#" title="Work (⌘1)">Work</a>
+    <span style="flex: 1"></span>
+    <div class="grp">
+      <button class="gb" title="Run configuration">Orders.AppHost<svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></button>
+      <button class="gb sq" aria-label="Run" title="Run (⌃R)">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M5 3.5v9L12.5 8Z"></path>
+        </svg>
+      </button>
+    </div>
+    <button class="gb sq" aria-label="Search Everywhere" title="Search Everywhere (⇧⇧)">
+      <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+        <circle cx="7" cy="7" r="4.5"></circle>
+        <path d="m10.5 10.5 3 3"></path>
+      </svg>
+    </button>
+    <button class="gb sq" aria-label="Settings" title="Settings (⌘,)">
+      <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+        <circle cx="8" cy="8" r="2.25"></circle>
+        <path d="M8 1.75v2M8 12.25v2M1.75 8h2M12.25 8h2M3.6 3.6 5 5M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4"></path>
+      </svg>
+    </button>
+  </header>
+  <div class="mid">
+    <div class="stripe" aria-label="Tool windows, left" role="toolbar">
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M2 4.5A1 1 0 0 1 3 3.5h3.2l1.5 1.7H13a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1Z"></path>
+        </svg>
+        <span>Project</span>
+      </button>
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="8" cy="8" r="2.5"></circle>
+          <path d="M1.5 8h4M10.5 8h4"></path>
+        </svg>
+        <span>Commit</span>
+      </button>
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="4" cy="3.5" r="1.5"></circle>
+          <circle cx="4" cy="12.5" r="1.5"></circle>
+          <circle cx="12" cy="12.5" r="1.5"></circle>
+          <path d="M4 5v6M12 11V6.5a2 2 0 0 0-2-2H8M9.5 2.5l-2 2 2 2"></path>
+        </svg>
+        <span>Pulls</span>
+      </button>
+      <span style="flex: 1"></span>
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <rect height="10.5" rx="1.5" width="12.5" x="1.75" y="2.75"></rect>
+          <path d="m4.5 6 2 2-2 2M8.5 10h3"></path>
+        </svg>
+        <span>Terminal</span>
+      </button>
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M8 2.75 14 13.25H2ZM8 6.5v3.25M8 11.5v.01"></path>
+        </svg>
+        <span>Problems</span>
+      </button>
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="4.5" cy="4" r="1.75"></circle>
+          <circle cx="11" cy="6" r="1.75"></circle>
+          <path d="M4.5 5.75V14M11 7.75c0 2.25-1.5 3.25-6.5 3.25"></path>
+        </svg>
+        <span>Git</span>
+      </button>
+    </div>
+    <div class="eds">
+      <section class="isl" style="flex: 1" aria-label="Query">
+        <div class="etabs">
+          <button class="tab" aria-current="page"><svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14"><ellipse cx="8" cy="3.75" rx="5" ry="1.9"></ellipse><path d="M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8"></path></svg>ordersdb</button>
+          <span style="flex: 1"></span>
+          <span class="env" data-env="nonprod">nonprod</span>
+        </div>
+        <div class="tools" aria-label="Query Console" role="toolbar">
+          <button class="ib" aria-label="Execute" title="Execute (⌘↩)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M5 3.5v9L12.5 8Z"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-label="Browse Query History" title="Browse Query History">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M3 8a5 5 0 1 0 1.5-3.5M3 2.5v3h3M8 5.5V8l1.75 1.25"></path>
+            </svg>
+          </button>
+          <span class="ro"><svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14"><rect height="6.5" rx="1" width="9" x="3.5" y="7"></rect><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"></path></svg>Read-only</span>
+          <span class="clip" style="flex: 1">As you</span>
+        </div>
+        <div class="cbk" style="flex: none; border-radius: 0; background: none;overflow:hidden" data-keep=""><div class="cin" data-keep=""><div class="cdl" data-keep=""><span class="no" data-keep="">1</span><span class="tx" data-keep=""><span class="sk" data-keep="">SELECT</span><span data-keep=""> id, customer_id, expires_at, rotation_due_at</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">2</span><span class="tx" data-keep=""><span class="sk" data-keep="">FROM</span><span data-keep=""> certificates</span></span><span class="pq" data-keep=""><button class="pinb" aria-label="Does this read every row? Still true" data-keep="" data-on="true" title="Does this read every row? Still true"><svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14"><path d="M3 3.5h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H7L4 14v-2.5H3a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1Z"></path></svg></button></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">3</span><span class="tx" data-keep=""><span class="sk" data-keep="">WHERE</span><span data-keep=""> expires_at &lt; </span><span class="sf" data-keep="">now</span><span data-keep="">() + </span><span class="sk" data-keep="">interval</span><span data-keep=""> </span><span class="ss" data-keep="">'30 days'</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">4</span><span class="tx" data-keep=""><span class="sk" data-keep="">ORDER</span><span data-keep=""> </span><span class="sk" data-keep="">BY</span><span data-keep=""> expires_at;</span></span></div></div></div>
+        <div class="tools" style="border-top: 1px solid var(--border-content)">
+          <b style="padding: 0 6px; font-weight: 600; color: var(--fg-strong)">40 rows</b>
+          <span style="flex: 1"></span>
+          <button class="ib" aria-label="Search" title="Search (⌘F)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <circle cx="7" cy="7" r="4.5"></circle>
+              <path d="m10.5 10.5 3 3"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-label="Export Data" title="Export Data">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 10V2.75M5 5.5 8 2.5l3 3M3 9.5v3a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-3"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="fit">
+          <div class="scr" style="overflow:hidden">
+            <div class="tbl grid" style="padding-bottom: 0; --cols: 24px 96px minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)" aria-label="Rows" role="table">
+              <div class="tr th" role="row">
+                <span></span>
+                <span role="columnheader">id</span>
+                <span role="columnheader">customer_id</span>
+                <span role="columnheader">expires_at</span>
+                <span role="columnheader">rotation_due_at</span>
+              </div>
+              <div class="tr" role="row">
+                <span class="pc">
+                  <button class="pinb" aria-label="Why has this one no rotation date? No longer true" data-on="old" title="Why has this one no rotation date? No longer true">
+                    <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                      <path d="M3 3.5h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H7L4 14v-2.5H3a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1Z"></path>
+                    </svg>
+                  </button>
+                </span>
+                <span class="cel mono" role="cell"><span class="clip" title="8807">8807</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1042">1042</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2026-12-26 18:00">2026-12-26 18:00</span></span>
+                <span class="cel mono now" role="cell"><span class="clip" title="2026-11-26 18:00">2026-11-26 18:00</span></span>
+              </div>
+            </div>
+            <section class="thr" aria-label="Question on row 8807">
+              <header>
+                <b class="mono">8807</b>
+                <span class="clip" style="flex: 1">No longer true</span>
+                <span class="asr" title="The IDE reads the row again when you open the table, never more than once a minute"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><circle cx="8" cy="8" r="5.5"></circle><path d="M8 5v3l2 1.5"></path></svg>read 14:05</span>
+                <button class="ib" aria-label="Minimize" title="Minimize">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M3.5 10 8 5.5l4.5 4.5"></path>
+                  </svg>
+                </button>
+              </header>
+              <div class="msg">
+                <span class="fwf" aria-label="You" data-r="you" role="img" title="You">
+                  <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                    <circle cx="8" cy="5" r="2.5"></circle>
+                    <path d="M3 13.75C3.5 11.25 5.4 10 8 10C10.6 10 12.5 11.25 13 13.75Z"></path>
+                  </svg>
+                </span>
+                <p>Why has this one no rotation date?</p>
+                <time>10:58</time>
+              </div>
+              <div class="msg old">
+                <span class="fwf" aria-label="Lead" data-r="lead" role="img" title="Lead">
+                  <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                    <path d="M4 14.25V2.25"></path>
+                    <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+                  </svg>
+                </span>
+                <p>
+                  The column is new: migration 20261226_AddRotation added it at 10:39. A job fills it, CertificateExpiryJob.cs:27, and it runs at 14:00. Until then it stays empty.
+                </p>
+                <time>10:59</time>
+              </div>
+              <div class="chd" role="status">
+                <span class="mk" aria-label="No longer true" data-s="warn" role="img"></span>
+                <b style="font-weight: 600">No longer true since 14:00</b>
+                <span class="cl" data-keep=""><span data-keep="">rotation_due_at = </span><span class="ss" data-keep="">'2026-11-26 18:00'</span></span>
+                <span style="flex: 1"></span>
+                <button class="btn sm" title="The Lead answers again, with the row as it is now">Ask Again</button>
+              </div>
+              <div class="sayb">
+                <div class="field">
+                  <input aria-label="Write to the Lead about row 8807" placeholder="Write to the Lead about this row" type="text">
+                </div>
+                <button class="ib" aria-label="Send to the Lead" title="Send (⌘↩)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 13V3.5M4 7.5l4-4 4 4"></path>
+                  </svg>
+                </button>
+              </div>
+            </section>
+            <div class="tbl grid" style="--cols: 24px 96px minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)" aria-label="More rows" role="table">
+              <div class="tr" role="row">
+                <span class="pc"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8824">8824</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1017">1017</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2026-12-27 11:15">2026-12-27 11:15</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2026-11-27 11:15">2026-11-27 11:15</span></span>
+              </div>
+              <div class="tr" role="row">
+                <span class="pc"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8841">8841</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1108">1108</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2026-12-28 04:30">2026-12-28 04:30</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2026-11-28 04:30">2026-11-28 04:30</span></span>
+              </div>
+              <div class="tr" role="row">
+                <span class="pc"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8817">8817</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1042">1042</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2026-12-28 21:45">2026-12-28 21:45</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2026-11-28 21:45">2026-11-28 21:45</span></span>
+              </div>
+              <div class="tr" role="row">
+                <span class="pc"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8834">8834</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1063">1063</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2026-12-29 15:00">2026-12-29 15:00</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2026-11-29 15:00">2026-11-29 15:00</span></span>
+              </div>
+              <div class="tr" role="row">
+                <span class="pc"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8810">8810</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1017">1017</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2026-12-30 08:15">2026-12-30 08:15</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2026-11-30 08:15">2026-11-30 08:15</span></span>
+              </div>
+              <div class="tr" role="row">
+                <span class="pc"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8827">8827</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1090">1090</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2026-12-31 01:30">2026-12-31 01:30</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2026-12-01 01:30">2026-12-01 01:30</span></span>
+              </div>
+              <div class="tr" role="row">
+                <span class="pc"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8803">8803</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1042">1042</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2026-12-31 18:45">2026-12-31 18:45</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2026-12-01 18:45">2026-12-01 18:45</span></span>
+              </div>
+              <div class="tr" role="row">
+                <span class="pc"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8820">8820</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1017">1017</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-01-01 12:00">2027-01-01 12:00</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2026-12-02 12:00">2026-12-02 12:00</span></span>
+              </div>
+              <div class="tr" role="row">
+                <span class="pc"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8837">8837</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1108">1108</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-01-02 05:15">2027-01-02 05:15</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2026-12-03 05:15">2026-12-03 05:15</span></span>
+              </div>
+              <div class="tr" role="row">
+                <span class="pc"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8813">8813</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1042">1042</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-01-02 22:30">2027-01-02 22:30</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2026-12-03 22:30">2026-12-03 22:30</span></span>
+              </div>
+              <div class="tr" role="row">
+                <span class="pc"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8830">8830</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1063">1063</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-01-03 15:45">2027-01-03 15:45</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2026-12-04 15:45">2026-12-04 15:45</span></span>
+              </div>
+              <div class="tr" role="row">
+                <span class="pc"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8806">8806</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1017">1017</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-01-04 09:00">2027-01-04 09:00</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2026-12-05 09:00">2026-12-05 09:00</span></span>
+              </div>
+              <div class="tr" role="row">
+                <span class="pc"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8823">8823</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1090">1090</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-01-05 02:15">2027-01-05 02:15</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2026-12-06 02:15">2026-12-06 02:15</span></span>
+              </div>
+              <div class="tr" role="row">
+                <span class="pc"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8840">8840</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1042">1042</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-01-05 19:30">2027-01-05 19:30</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2026-12-06 19:30">2026-12-06 19:30</span></span>
+              </div>
+              <div class="tr" role="row">
+                <span class="pc"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8816">8816</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1017">1017</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-01-06 12:45">2027-01-06 12:45</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2026-12-07 12:45">2026-12-07 12:45</span></span>
+              </div>
+              <div class="tr" role="row">
+                <span class="pc"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8833">8833</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1108">1108</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-01-07 06:00">2027-01-07 06:00</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2026-12-08 06:00">2026-12-08 06:00</span></span>
+              </div>
+              <div class="tr" role="row">
+                <span class="pc"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8809">8809</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1042">1042</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-01-07 23:15">2027-01-07 23:15</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2026-12-08 23:15">2026-12-08 23:15</span></span>
+              </div>
+              <div class="tr" role="row">
+                <span class="pc"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8826">8826</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1063">1063</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-01-08 16:30">2027-01-08 16:30</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2026-12-09 16:30">2026-12-09 16:30</span></span>
+              </div>
+              <div class="tr" role="row">
+                <span class="pc"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8802">8802</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1017">1017</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-01-09 09:45">2027-01-09 09:45</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2026-12-10 09:45">2026-12-10 09:45</span></span>
+              </div>
+              <div class="tr" role="row">
+                <span class="pc"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8819">8819</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1090">1090</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-01-10 03:00">2027-01-10 03:00</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2026-12-11 03:00">2026-12-11 03:00</span></span>
+              </div>
+              <div class="tr" role="row">
+                <span class="pc"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8836">8836</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1042">1042</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-01-10 20:15">2027-01-10 20:15</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2026-12-11 20:15">2026-12-11 20:15</span></span>
+              </div>
+              <div class="tr" role="row">
+                <span class="pc"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8829">8829</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1108">1108</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-01-12 06:45">2027-01-12 06:45</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2026-12-13 06:45">2026-12-13 06:45</span></span>
+              </div>
+              <div class="tr" role="row">
+                <span class="pc"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8805">8805</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1042">1042</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-01-13 00:00">2027-01-13 00:00</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2026-12-14 00:00">2026-12-14 00:00</span></span>
+              </div>
+              <div class="tr" role="row">
+                <span class="pc"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8822">8822</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1063">1063</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-01-13 17:15">2027-01-13 17:15</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2026-12-14 17:15">2026-12-14 17:15</span></span>
+              </div>
+              <div class="tr" role="row">
+                <span class="pc"></span>
+                <span class="cel mono" role="cell"><span class="clip" title="8839">8839</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="1017">1017</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2027-01-14 10:30">2027-01-14 10:30</span></span>
+                <span class="cel mono" role="cell"><span class="clip" title="2026-12-15 10:30">2026-12-15 10:30</span></span>
+              </div>
+              <div style="flex:none;height:336px;list-style:none"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <aside class="isl" style="flex: none; width: 300px" aria-label="Database">
+      <div class="twh">
+        <h3>Database</h3>
+        <span style="flex: 1"></span>
+        <button class="ib" aria-label="New" title="New (⌘N)">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M8 3v10M3 8h10"></path>
+          </svg>
+        </button>
+        <button class="ib" aria-label="Refresh" title="Refresh">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M13 8a5 5 0 1 1-1.5-3.5M13 2.5v3h-3"></path>
+          </svg>
+        </button>
+        <button class="ib" aria-label="Jump to Query Console" title="Jump to Query Console">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <rect height="10.5" rx="1.5" width="12.5" x="1.75" y="2.75"></rect>
+            <path d="m4.5 6 2 2-2 2M8.5 10h3"></path>
+          </svg>
+        </button>
+      </div>
+      <div class="tree" aria-label="Data sources" role="group">
+        <button class="nd" style="padding-left: 6px" aria-current="true" data-r="lead" title="ordersdb in nonprod, read-only">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <ellipse cx="8" cy="3.75" rx="5" ry="1.9"></ellipse>
+            <path d="M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8"></path>
+          </svg>
+          <span class="clip">ordersdb</span>
+          <span class="env" data-env="nonprod">nonprod</span>
+        </button>
+        <button class="nd" style="padding-left: 22px" aria-current="false" data-r="lead" title="public">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M2 4.5A1 1 0 0 1 3 3.5h3.2l1.5 1.7H13a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1Z"></path>
+          </svg>
+          <span class="clip">public</span>
+        </button>
+        <button class="nd" style="padding-left: 38px" aria-current="false" data-r="lead" title="certificates">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <rect height="10.5" rx="1" width="11.5" x="2.25" y="2.75"></rect>
+            <path d="M2.25 6.25h11.5M6.5 6.25v7"></path>
+          </svg>
+          <span class="clip">certificates</span>
+        </button>
+        <button class="nd" style="padding-left: 38px" aria-current="false" data-r="lead" title="customers">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <rect height="10.5" rx="1" width="11.5" x="2.25" y="2.75"></rect>
+            <path d="M2.25 6.25h11.5M6.5 6.25v7"></path>
+          </svg>
+          <span class="clip">customers</span>
+        </button>
+        <button class="nd" style="padding-left: 38px" aria-current="false" data-r="lead" title="orders">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <rect height="10.5" rx="1" width="11.5" x="2.25" y="2.75"></rect>
+            <path d="M2.25 6.25h11.5M6.5 6.25v7"></path>
+          </svg>
+          <span class="clip">orders</span>
+        </button>
+        <button class="nd" style="padding-left: 6px" aria-current="false" data-r="lead" title="ordersdb in dev">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <ellipse cx="8" cy="3.75" rx="5" ry="1.9"></ellipse>
+            <path d="M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8"></path>
+          </svg>
+          <span class="clip">ordersdb</span>
+          <span class="env" data-env="dev">dev</span>
+        </button>
+        <button class="nd" style="padding-left: 6px" aria-current="false" data-r="lead" title="ordersdb in the local container">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <ellipse cx="8" cy="3.75" rx="5" ry="1.9"></ellipse>
+            <path d="M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8"></path>
+          </svg>
+          <span class="clip">ordersdb</span>
+          <span class="env" data-env="local">local</span>
+        </button>
+      </div>
+      <div style="margin-top: 8px; border-top: 1px solid var(--border-content); padding: 6px">
+        <div class="rmh">Your questions</div>
+        <button class="rl" aria-current="step" title="8807: why no rotation date? No longer true">
+          <span class="mk" aria-label="No longer true" data-s="warn" role="img"></span>
+          <span class="clip">8807: why no rotation date?</span>
+          <span class="no">14:00</span>
+        </button>
+        <button class="rl" aria-current="false" title="Query: does it read every row? Still true: the index is still gone">
+          <span class="mk" aria-label="Still true: the index is still gone" data-s="ok" role="img"></span>
+          <span class="clip">Query: does it read every row?</span>
+          <span class="no"></span>
+        </button>
+        <button class="rl" aria-current="false" title="POST renew: why 409? Still true, on a request in Endpoints">
+          <span class="mk" aria-label="Still true, on a request in Endpoints" data-s="ok" role="img"></span>
+          <span class="clip">POST renew: why 409?</span>
+          <span class="no"></span>
+        </button>
+        <div class="sub" style="padding: 6px 6px 0; font-size: 12px" title="They count against the 600 reads an hour, on a line of their own">
+          6 reads this hour to keep them true
+        </div>
+      </div>
+    </aside>
+    <div class="stripe" aria-label="Tool windows, right" role="toolbar">
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="6" cy="5.5" r="2.25"></circle>
+          <path d="M1.75 13c.4-2.4 2-3.75 4.25-3.75S9.85 10.6 10.25 13M10.5 3.5a2.1 2.1 0 0 1 0 4M12 9.75c1.3.5 2 1.6 2.25 3.25"></path>
+        </svg>
+        <span>Agents</span>
+      </button>
+      <button class="sb" aria-pressed="true">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <ellipse cx="8" cy="3.75" rx="5" ry="1.9"></ellipse>
+          <path d="M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8"></path>
+        </svg>
+        <span>Database</span>
+      </button>
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M2.5 5.5h9M9 3l2.5 2.5L9 8M13.5 10.5h-9M7 8 4.5 10.5 7 13"></path>
+        </svg>
+        <span>Endpoints</span>
+      </button>
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="8" cy="8" r="5.75"></circle>
+          <path d="M2.25 8h11.5M8 2.25c2.2 1.8 2.2 9.7 0 11.5M8 2.25c-2.2 1.8-2.2 9.7 0 11.5"></path>
+        </svg>
+        <span>Browser</span>
+      </button>
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M4 11V7a4 4 0 0 1 8 0v4l1 1H3ZM6.75 13.75h2.5"></path>
+        </svg>
+        <span>Notices</span>
+      </button>
+    </div>
+  </div>
+  <footer class="stat">
+    <span class="fsw" aria-label="Follow" data-on="false" data-r="lead" role="group">
+      <a class="ib" aria-label="Follow" href="#" title="Follow (⌃⌥F)">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M2.5 5.5V3.5A1 1 0 0 1 3.5 2.5H5.5M10.5 2.5H12.5A1 1 0 0 1 13.5 3.5V5.5M13.5 10.5V12.5A1 1 0 0 1 12.5 13.5H10.5M5.5 13.5H3.5A1 1 0 0 1 2.5 12.5V10.5">
+          </path>
+          <circle cx="8" cy="8" fill="currentColor" r="2.25" stroke="none"></circle>
+        </svg>
+      </a>
+      <a class="ib whm" aria-label="Who to Follow" href="#" title="Who to Follow">
+        <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+          <path d="M3.5 6 8 10.5 12.5 6"></path>
+        </svg>
+      </a>
+    </span>
+    <span class="path clip">Database <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">ordersdb, nonprod</span></span>
+    <span class="end"><span class="bi">main</span><span class="bi">1 agent works</span></span>
+  </footer>
+</div>

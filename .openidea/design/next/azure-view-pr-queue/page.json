@@ -1,0 +1,46 @@
+{
+  "title": "Review: what waits, one after the other",
+  "group": "azure-review",
+  "place": 300,
+  "ownStyles": true,
+  "rows": [
+    { "id": "in-the-rest-of-the-ide", "title": "In the rest of the IDE" },
+    { "id": "explorations", "title": "Explorations" }
+  ],
+  "frames": [
+    {
+      "id": "pr-queue",
+      "title": "Review: what waits, one after the other",
+      "caption": "One window to read a change and decide on it, for a finished task and for a pull request.",
+      "row": "in-the-rest-of-the-ide",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1502,
+      "option": "A",
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1542 }
+      ]
+    },
+    {
+      "id": "pr-queue-idea",
+      "title": "Idea: one question each. A vote goes out with one press, unlike the window",
+      "row": "explorations",
+      "x": 0,
+      "y": 1702,
+      "width": 1440,
+      "height": 920,
+      "option": "B",
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ],
+  "choice": {
+    "question": "How are the changes that wait gone through?",
+    "options": [
+      { "letter": "A", "title": "One review after the other", "tradeoff": "Each opens in the window, and a vote is sent in two steps." },
+      { "letter": "B", "title": "One question each", "tradeoff": "Answered in place, with the line that decides it. A vote goes out with one press, and Undo." }
+    ]
+  }
+}

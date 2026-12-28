@@ -1,0 +1,299 @@
+/* src/features/settings/components/Form.module.css */
+.components-Form__mark {
+  background: color-mix(in srgb, var(--warning) 28%, transparent);
+  color: var(--fg-strong);
+  border-radius: 2px;
+}
+.components-Form__section + .components-Form__section {
+  margin-top: 22px;
+}
+.components-Form__sectionTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 22px;
+  margin-bottom: 6px;
+  color: var(--fg-strong);
+}
+.components-Form__sectionRule {
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+.components-Form__sectionBody {
+  padding-left: 22px;
+}
+.components-Form__sectionBody.components-Form__untitled {
+  padding-left: 0;
+}
+.components-Form__formGroup {
+  display: grid;
+  grid-template-columns: fit-content(45%) minmax(0, 1fr);
+  grid-auto-rows: min-content;
+  column-gap: var(--space-2);
+  min-width: 0;
+}
+.components-Form__formGroup > * {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.components-Form__formGroup > .components-Form__row, .components-Form__formGroup > .components-Form__formGroup:not(.components-Form__indented), .components-Form__formGroup > .components-Form__section, .components-Form__formGroup > .components-Form__section > .components-Form__sectionBody {
+  grid-template-columns: subgrid;
+}
+.components-Form__formGroup > .components-Form__section {
+  display: grid;
+}
+.components-Form__formGroup > .components-Form__section > * {
+  grid-column: 1 / -1;
+}
+.components-Form__formGroup > .components-Form__stacked, .components-Form__formGroup > .components-Form__toggleRow {
+  grid-template-columns: minmax(0, 1fr);
+}
+.components-Form__indented {
+  padding-left: 22px;
+}
+.components-Form__row {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  grid-auto-rows: min-content;
+  align-items: start;
+  column-gap: var(--space-2);
+  min-height: 28px;
+  padding: 2px 6px;
+  margin: 0 -6px;
+  border-radius: var(--radius-row);
+}
+.components-Form__matched {
+  background: color-mix(in srgb, var(--warning) 8%, transparent);
+}
+.components-Form__disabled > .components-Form__label {
+  color: var(--fg-faint);
+}
+.components-Form__stacked {
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--space-1-5);
+  align-items: start;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+.components-Form__label {
+  color: var(--fg);
+  padding-top: max(0px, calc((var(--h-field) - 1.4em) / 2));
+  white-space: nowrap;
+}
+.components-Form__stacked > .components-Form__label {
+  padding-top: 0;
+}
+.components-Form__row:not(.components-Form__stacked) > .components-Form__label::after {
+  content: ":";
+}
+:lang(fr) .components-Form__row:not(.components-Form__stacked) > .components-Form__label::after {
+  content: "\00a0:";
+}
+.components-Form__control {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--h-field);
+}
+.components-Form__control > * {
+  max-width: 100%;
+}
+.components-Form__hint {
+  grid-column: 2;
+  margin-top: var(--space-1);
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  padding-bottom: 2px;
+}
+.components-Form__toggleRow {
+  grid-template-columns: minmax(0, 1fr);
+  min-height: var(--h-field);
+}
+.components-Form__toggleHint {
+  grid-column: 1 / -1;
+  padding-left: calc(16px + var(--space-2));
+}
+.components-Form__stacked > .components-Form__hint {
+  grid-column: 1 / -1;
+  margin-top: 0;
+}
+.components-Form__number {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+.components-Form__numberInput {
+  width: 64px;
+  font-variant-numeric: tabular-nums;
+}
+.components-Form__unit {
+  color: var(--fg-subtle);
+}
+.components-Form__select {
+  min-width: min(180px, 100%);
+  max-width: min(320px, 100%);
+}
+.components-Form__text {
+  width: 240px;
+}
+@container settings-content (max-width: 480px) {
+  .components-Form__label {
+    white-space: normal;
+  }
+}
+@container settings-content (max-width: 440px) {
+  .components-Form__sectionBody.components-Form__untitled.components-Form__stackFields {
+    padding-left: 22px;
+  }
+  .components-Form__stackFields > .components-Form__row:not(.components-Form__toggleRow) {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--space-1-5);
+  }
+  .components-Form__stackFields > .components-Form__row:not(.components-Form__toggleRow) > .components-Form__label {
+    padding-top: 0;
+  }
+  .components-Form__stackFields > .components-Form__row:not(.components-Form__toggleRow) > .components-Form__label::after {
+    content: none;
+  }
+  .components-Form__stackFields > .components-Form__row:not(.components-Form__toggleRow) > .components-Form__hint {
+    grid-column: 1;
+    margin-top: 0;
+  }
+}
+.components-Form__swatches {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.components-Form__swatch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.components-Form__swatchColor {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--bg-control);
+}
+.components-Form__swatchOn {
+  box-shadow: inset 0 0 0 2px var(--fg-emphasis);
+}
+.components-Form__custom .components-Form__swatchColor:not([style]) {
+  background: conic-gradient( var(--danger), var(--warning), var(--success), var(--info), var(--syn-annotation), var(--danger) );
+}
+.components-Form__colorNative {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  border: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+}
+.components-Form__custom:focus-within, .components-Form__custom[data-shown~="focus-within"] {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}
+.components-Form__hexInput {
+  width: 86px;
+}
+.components-Form__globEditor {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  border-radius: var(--radius-small);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  overflow: hidden;
+}
+.components-Form__globCompact {
+  max-width: 480px;
+}
+.components-Form__listToolbar {
+  display: flex;
+  gap: var(--space-0-5);
+  height: 28px;
+  align-items: center;
+  padding: 0 4px;
+  border-bottom: 1px solid var(--border);
+}
+.components-Form__globList {
+  list-style: none;
+  margin: 0;
+  padding: 2px 0;
+  min-height: 120px;
+  max-height: 260px;
+  overflow: auto;
+  outline: none;
+}
+.components-Form__globRow {
+  display: flex;
+  align-items: center;
+  height: var(--h-row);
+  padding: 0 8px;
+  color: var(--fg);
+}
+.components-Form__globMono {
+  font-family: var(--font-mono);
+}
+.components-Form__globSelected {
+  background: var(--bg-selected);
+  color: var(--fg-strong);
+}
+.components-Form__globList:focus .components-Form__globSelected, .components-Form__globList[data-shown~="focus"] .components-Form__globSelected {
+  background: var(--bg-selected-strong);
+}
+.components-Form__globText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.components-Form__globInput {
+  flex: 1;
+  height: 100%;
+}
+.components-Form__globEmpty {
+  padding: 6px 8px;
+  color: var(--fg-subtle);
+}
+:root[data-form-factor="phone"] .components-Form__formGroup, :root[data-form-factor="phone"] .components-Form__formGroup > .components-Form__row, :root[data-form-factor="phone"] .components-Form__formGroup > .components-Form__formGroup, :root[data-form-factor="phone"] .components-Form__row:not(.components-Form__toggleRow) {
+  grid-template-columns: minmax(0, 1fr);
+}
+:root[data-form-factor="phone"] .components-Form__row:not(.components-Form__toggleRow) {
+  row-gap: var(--space-1);
+  padding-block: var(--space-2);
+}
+:root[data-form-factor="phone"] .components-Form__row:not(.components-Form__toggleRow) > .components-Form__label::after {
+  content: none;
+}
+:root[data-form-factor="phone"] .components-Form__label {
+  white-space: normal;
+}
+:root[data-form-factor="phone"] .components-Form__text {
+  width: 100%;
+}
+:root[data-form-factor="phone"] .components-Form__sectionTitle {
+  height: auto;
+  min-height: var(--h-list-row);
+  overflow-wrap: anywhere;
+}
+:root[data-form-factor="phone"] .components-Form__toggleRow {
+  align-items: center;
+  min-height: var(--h-list-row);
+}
+:root[data-form-factor="phone"] .components-Form__sectionBody.components-Form__untitled.components-Form__stackFields, :root[data-form-factor="phone"] .components-Form__sectionBody {
+  padding-left: 0;
+}
+:root[data-form-factor="phone"] .components-Form__row:not(.components-Form__toggleRow) > * {
+  grid-column: 1 / -1;
+}

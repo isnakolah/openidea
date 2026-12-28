@@ -1,0 +1,75 @@
+<div class="ui-Dialog__dialog ui-Dialog__window" style="width: 440px;position:relative;inset:auto;translate:none;box-sizing:border-box;width:440px;height:362px" aria-label="Specify Inspection Scope" aria-modal="true" data-platform="mac" role="dialog">
+  <div class="ui-Dialog__titleBar ui-Dialog__macTitleBar"><span class="ui-Dialog__title">Specify Inspection Scope</span></div>
+  <div class="ui-Dialog__body" style="overflow:hidden" data-dialog-body="">
+    <div class="Analysis__form">
+      <fieldset class="Analysis__scope">
+        <legend class="Analysis__fieldLabel">Scope</legend>
+        <div class="Analysis__scopeOptions">
+          <label class="Checkbox__row Analysis__radioRow">
+            <span class="Checkbox__boxWrap">
+              <input class="Checkbox__native" checked="" data-shown="focus focus-visible" name="inspect-scope" type="radio">
+              <span class="Checkbox__box Checkbox__radio Checkbox__on" aria-hidden="true"></span>
+            </span>
+            <span class="Checkbox__label">Whole project</span>
+          </label>
+          <label class="Checkbox__row Analysis__radioRow Analysis__scopeWithField">
+            <span class="Checkbox__boxWrap">
+              <input class="Checkbox__native" name="inspect-scope" type="radio">
+              <span class="Checkbox__box Checkbox__radio" aria-hidden="true"></span>
+            </span>
+            <span class="Checkbox__label">Module or directory</span>
+          </label>
+          <div class="Analysis__scopeControl">
+            <input class="Input__input Input__framed Analysis__grow" aria-label="Directory" disabled="" value="/dev/acme-api">
+            <button class="Button__button Button__secondary" disabled="" type="button">Browse…</button>
+          </div>
+          <label class="Checkbox__row Checkbox__disabled Analysis__radioRow">
+            <span class="Checkbox__boxWrap">
+              <input class="Checkbox__native" disabled="" name="inspect-scope" type="radio">
+              <span class="Checkbox__box Checkbox__radio" aria-hidden="true"></span>
+            </span>
+            <span class="Checkbox__label">Current file</span>
+          </label>
+          <label class="Checkbox__row Analysis__radioRow">
+            <span class="Checkbox__boxWrap">
+              <input class="Checkbox__native" name="inspect-scope" type="radio">
+              <span class="Checkbox__box Checkbox__radio" aria-hidden="true"></span>
+            </span>
+            <span class="Checkbox__label">Uncommitted files</span>
+          </label>
+          <label class="Checkbox__row Analysis__radioRow Analysis__scopeWithField">
+            <span class="Checkbox__boxWrap">
+              <input class="Checkbox__native" name="inspect-scope" type="radio">
+              <span class="Checkbox__box Checkbox__radio" aria-hidden="true"></span>
+            </span>
+            <span class="Checkbox__label">Custom scope</span>
+          </label>
+          <div class="Analysis__scopeControl">
+            <button class="Select__trigger Select__framed Analysis__grow" aria-expanded="false" aria-haspopup="listbox" aria-label="Custom scope" disabled="" type="button">
+              <span class="Select__value Select__placeholder">No custom scopes</span>
+              <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+            </button>
+            <button class="Button__iconButton Button__is-normal" aria-label="Edit Scopes…" disabled="" title="" type="button">
+              <svg class="icons__icon icons__mono" data-icon="more-horizontal" aria-hidden="true" height="16" width="16"></svg>
+            </button>
+          </div>
+        </div>
+      </fieldset>
+      <div class="Analysis__fieldRow">
+        <span>Inspection profile:</span>
+        <button class="Select__trigger Select__framed Analysis__grow" aria-expanded="false" aria-haspopup="listbox" aria-label="Inspection profile" type="button">
+          <span class="Select__value">Default</span>
+          <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+        </button>
+        <button class="Button__button Button__secondary" aria-label="Configure inspections" type="button">…</button>
+      </div>
+      <div class="Analysis__hint">Files are checked by their language servers; files without one are skipped.</div>
+    </div>
+  </div>
+  <div class="ui-Dialog__footer" data-dialog-footer="">
+    <div class="ui-Dialog__buttons">
+      <button class="Button__button Button__secondary" type="button">Cancel</button>
+      <button class="Button__button Button__primary" data-dialog-default="" type="button">Analyze</button>
+    </div>
+  </div>
+</div>

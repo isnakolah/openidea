@@ -1,0 +1,29 @@
+{
+  "title": "Follow start",
+  "group": "factory",
+  "place": 280,
+  "frames": [
+    {
+      "id": "follow-start",
+      "title": "Follow start",
+      "x": 0,
+      "y": 0,
+      "width": 268,
+      "height": 272,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "follow-start-task",
+      "title": "Follow start task",
+      "x": 348,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

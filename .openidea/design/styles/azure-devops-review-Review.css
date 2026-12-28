@@ -1,0 +1,189 @@
+/* src/features/azure-devops/review/Review.module.css */
+.azure-devops-review-Review__inlay {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: min(calc(42em + 60px), calc(100cqw - 96px));
+  margin: 4px 12px 4px 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-editor);
+  color: var(--fg);
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+  white-space: normal;
+  cursor: auto;
+}
+.azure-devops-review-Review__threadHead, .azure-devops-review-Review__replyHead, .azure-devops-review-Review__buttons {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.azure-devops-review-Review__author {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.azure-devops-review-Review__muted {
+  color: var(--fg-muted);
+}
+.azure-devops-review-Review__grow {
+  flex: 1;
+}
+.azure-devops-review-Review__status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--fg-secondary);
+}
+.azure-devops-review-Review__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.azure-devops-review-Review__statusActive .azure-devops-review-Review__dot {
+  background: var(--accent);
+}
+.azure-devops-review-Review__statusDone .azure-devops-review-Review__dot {
+  background: var(--success);
+}
+.azure-devops-review-Review__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+.azure-devops-review-Review__link:hover, .azure-devops-review-Review__link[data-shown~="hover"] {
+  text-decoration: underline;
+}
+.azure-devops-review-Review__link:focus-visible, .azure-devops-review-Review__link[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-small);
+}
+.azure-devops-review-Review__comment {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.azure-devops-review-Review__reply {
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--border);
+}
+.azure-devops-review-Review__body {
+  color: var(--fg);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.azure-devops-review-Review__body > :first-child {
+  margin-top: 0;
+}
+.azure-devops-review-Review__body > :last-child {
+  margin-bottom: 0;
+}
+.azure-devops-review-Review__body p {
+  margin: 0 0 6px;
+}
+.azure-devops-review-Review__body pre {
+  padding: 6px 8px;
+  overflow: auto;
+  background: var(--bg-editor);
+  border-radius: var(--radius-small);
+  font-family: var(--font-mono);
+  font-size: var(--fs-code);
+}
+.azure-devops-review-Review__body code {
+  font-family: var(--font-mono);
+}
+.azure-devops-review-Review__body a {
+  color: var(--link);
+}
+.azure-devops-review-Review__body img {
+  max-width: 100%;
+}
+.azure-devops-review-Review__body blockquote {
+  margin: 0 0 6px;
+  padding: 0 10px;
+  border-left: 3px solid var(--border-strong);
+  color: var(--fg-secondary);
+}
+.azure-devops-review-Review__replyLabel {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.azure-devops-review-Review__textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 3em;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--bg-input);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  color: var(--fg);
+  font: inherit;
+  line-height: 1.45;
+  resize: vertical;
+}
+.azure-devops-review-Review__textarea:focus, .azure-devops-review-Review__textarea[data-shown~="focus"] {
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--focus-ring), 0 0 0 1px var(--focus-ring);
+}
+.azure-devops-review-Review__error {
+  margin: 0;
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+.azure-devops-review-Review__draftInlay {
+  padding: 6px 10px;
+  border-style: dashed;
+}
+.azure-devops-review-Review__draftRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.azure-devops-review-Review__draftTag {
+  flex: none;
+  padding: 0 6px;
+  border-radius: var(--radius-control);
+  background: var(--bg-control);
+  color: var(--fg-secondary);
+  font-size: var(--fs-tiny);
+  font-weight: 600;
+  line-height: 18px;
+}
+.azure-devops-review-Review__draftText {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.azure-devops-review-Review__draftLink {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+.azure-devops-review-Review__draftLink:hover, .azure-devops-review-Review__draftLink[data-shown~="hover"] {
+  text-decoration: underline;
+}
+.azure-devops-review-Review__draftLink:focus-visible, .azure-devops-review-Review__draftLink[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}

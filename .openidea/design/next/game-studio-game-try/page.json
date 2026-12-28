@@ -1,0 +1,24 @@
+{
+  "title": "Play an agent's unfinished work, then let go",
+  "group": "game-studio",
+  "place": 170,
+  "ownStyles": true,
+  "rows": [
+    { "id": "game-more-ways-to-direct", "title": "Game: more ways to direct" }
+  ],
+  "frames": [
+    {
+      "id": "game-try",
+      "title": "Play an agent's unfinished work, then let go",
+      "caption": "One round, never built. It is kept whole, because the screens are one loop.",
+      "row": "game-more-ways-to-direct",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 900,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

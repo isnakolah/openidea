@@ -1,0 +1,673 @@
+<div class="ide board" style="min-height: 959px;box-sizing:border-box;width:1440px;height:999px" data-theme="dark">
+  <style>
+    .pl {
+      flex: none;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .pr>.pl {
+      flex: 0 1 auto;
+      min-width: 48px;
+    }
+    .pd {
+      flex: 1 1 0;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 12px;
+      color: var(--d);
+    }
+    .pv {
+      flex: none;
+      margin-left: auto;
+      font-size: 12px;
+      color: var(--d);
+      font-variant-numeric: tabular-nums;
+    }
+    .px {
+      height: 1px;
+      margin: 4px 14px;
+      background: var(--border-content);
+    }
+    .pg {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 24px;
+      padding: 0 14px;
+      font-size: 12px;
+      color: var(--fg-muted);
+    }
+    .pt {
+      flex: none;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      height: 36px;
+      padding: 0 6px;
+      border-top: 1px solid var(--border-content);
+      font-size: 12px;
+      color: var(--fg-secondary);
+    }
+    .pt .e {
+      flex: none;
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+    .kh {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 0 8px;
+      white-space: nowrap;
+    }
+    .kh kbd {
+      font-family: var(--font-keys);
+      font-size: 12px;
+      color: var(--fg-strong);
+    }
+    .ib {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      color: var(--fg-muted);
+    }
+    .busy {
+      flex: none;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 2px solid var(--bg-pressed);
+      border-top-color: var(--accent);
+      animation: turn .8s linear infinite;
+    }
+    .busy {
+      animation: none;
+    }
+    .board {
+      padding: 16px 24px 24px;
+      background: var(--bg-frame);
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+    .top {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      height: 24px;
+    }
+    .top h1 {
+      white-space: nowrap;
+    }
+    .band {
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+    }
+    .cell {
+      flex: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+    .cap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 24px;
+      font-size: 12px;
+      color: var(--fg-secondary);
+      white-space: nowrap;
+    }
+    .cap h2 {
+      color: var(--fg-strong);
+    }
+    .ed {
+      padding: 8px 0;
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 22px;
+      color: var(--fg-editor);
+    }
+    .el {
+      display: flex;
+      height: 22px;
+      overflow: hidden;
+      white-space: pre;
+    }
+    .el>i {
+      flex: none;
+      width: 44px;
+      padding-right: 12px;
+      text-align: right;
+      font-style: normal;
+      color: var(--fg-line-number);
+    }
+    .ec {
+      flex: none;
+      white-space: pre;
+    }
+    .el.cur {
+      background: var(--bg-current-line);
+    }
+    .sk {
+      color: var(--syn-keyword);
+    }
+    .sf {
+      color: var(--syn-function);
+    }
+    .sp {
+      color: var(--syn-property);
+    }
+    .tbs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      height: 38px;
+      padding: 0 8px;
+      border-bottom: 1px solid var(--border-content);
+    }
+    .tb {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      height: 28px;
+      padding: 0 8px;
+      border-radius: 6px;
+      color: var(--fg-secondary);
+      white-space: nowrap;
+    }
+    .tb.on {
+      background: var(--bg-tab-selected);
+      box-shadow: inset 0 0 0 1px var(--border-tab-selected);
+      color: var(--fg-strong);
+    }
+    .twh {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      height: 40px;
+      padding: 0 8px 0 14px;
+      border-bottom: 1px solid var(--border-content);
+    }
+    .twh h3 {
+      margin: 0 auto 0 0;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--fg-strong);
+      white-space: nowrap;
+    }
+    .tree {
+      padding: 4px 0;
+    }
+    .nt {
+      display: flex;
+      overflow: hidden;
+      align-items: center;
+      gap: 6px;
+      height: 24px;
+      margin: 0 6px;
+      padding: 0 8px;
+      border-radius: 4px;
+      color: var(--fg-strong);
+      white-space: nowrap;
+    }
+    .nt.on {
+      background: var(--bg-tree-selected-inactive);
+    }
+    .nt svg {
+      color: var(--fg-icon);
+    }
+    .bar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      height: 40px;
+      padding: 0 8px;
+      color: var(--fg-strong);
+    }
+    .bi {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      height: 28px;
+      padding: 0 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+    .stb {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      height: 32px;
+      padding: 0 8px;
+      font-size: 12px;
+      color: var(--fg-secondary);
+      white-space: nowrap;
+    }
+    .stb .bi {
+      height: 24px;
+    }
+    .an {
+      position: relative;
+      flex: none;
+      display: flex;
+    }
+    .pp {
+      white-space: normal;
+    }
+    .win {
+      position: relative;
+      border-radius: 10px;
+    }
+    .win>.stb {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+    }
+    .bi svg, .stb svg {
+      color: var(--fg-icon);
+    }
+    .bi[aria-expanded="true"] {
+      background: var(--bg-hover);
+    }
+    .bdg {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 16px;
+      color: var(--on-accent);
+    }
+    .ia {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      border-radius: 4px;
+      color: var(--fg-strong);
+    }
+    .lr {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 28px;
+      margin: 0 6px;
+      padding: 0 8px;
+      white-space: nowrap;
+      --i: var(--fg-icon);
+      --d: var(--fg-secondary);
+    }
+    .lr .e {
+      flex: none;
+      margin-left: auto;
+      margin-right: -4px;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+    .lr .pv {
+      margin-left: 0;
+    }
+    .dot {
+      flex: none;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--fg-muted);
+    }
+    .mt {
+      flex: 1;
+      min-width: 0;
+      height: 4px;
+      border-radius: 2px;
+      background: var(--bg-track);
+      overflow: hidden;
+    }
+    .mt i {
+      display: block;
+      height: 4px;
+      border-radius: 2px;
+      background: var(--accent);
+    }
+    .k88 {
+      flex: none;
+      width: 72px;
+      color: var(--fg-secondary);
+    }
+    .v88 {
+      flex: none;
+      width: 116px;
+      text-align: right;
+      font-size: 12px;
+      color: var(--fg-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+    .isl {
+      position: absolute;
+      border-radius: 10px;
+      background: var(--bg-island);
+      overflow: hidden;
+    }
+    .stripe {
+      position: absolute;
+      left: 0;
+      top: 40px;
+      width: 40px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    .sbtn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 6px;
+      color: var(--fg-muted);
+    }
+    .sbtn.act {
+      background: var(--accent);
+      color: var(--on-accent);
+    }
+    .pr .chev {
+      color: var(--k);
+      margin-right: -4px;
+    }
+    .pr .pv+.chev {
+      margin-left: 0;
+    }
+    .seen {
+      display: flex;
+      align-items: center;
+      height: 32px;
+      padding: 0 8px;
+      border-radius: 10px;
+      background: var(--bg-island);
+    }
+    .big {
+      height: 24px;
+      font-size: 12px;
+      color: var(--fg-strong);
+    }
+    .ide {
+      --syn-type: #bcbec4;
+      --syn-punct: #bcbec4;
+      --syn-shell-command: #c57633;
+    }
+    .sy {
+      color: var(--syn-type);
+    }
+  </style>
+  <header class="top">
+    <h1>One status item for the whole window</h1>
+  </header>
+  <div class="band">
+    <section class="cell" style="width: 1392px">
+      <div class="cap">
+        <h2>The corner says one thing</h2>
+        <span class="clip">the worst first; everything about this window is behind it</span>
+      </div>
+      <div class="win" style="height: 755px">
+        <div class="bar">
+          <button class="bi" aria-expanded="false" aria-haspopup="dialog"><span class="bdg" style="background: var(--accent)" aria-hidden="true">O</span>orders<svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></button>
+          <button class="bi" aria-expanded="false" aria-haspopup="dialog"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M4.5 5.5v5M4.5 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M4.5 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 5.5c0 2.5-3 3-7 3"></path></svg>certificate-expiry<svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></button>
+          <span style="flex: 1"></span>
+          <button class="bi" aria-expanded="false" aria-haspopup="dialog"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M5 3.5v9L12.5 8Z"></path></svg>OrderTests<svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></button>
+          <button class="ib" aria-label="Run" title="Run (⌃R)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M5 3.5v9L12.5 8Z"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-label="Debug" title="Debug (⌃D)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M5 6.5h6v4a3 3 0 0 1-6 0ZM6 6V4.5h4V6M2.5 5.5 5 7.5M13.5 5.5 11 7.5M2.5 12.5 5 11M13.5 12.5 11 11M2.5 9H5M11 9h2.5"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-label="Settings" title="Settings (⌘,)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4M8 1.75v2M8 12.25v2M1.75 8h2M12.25 8h2M3.6 3.6 5 5M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="stripe">
+          <span class="sbtn act" title="Project">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M2 4.5h4l1.5 1.5H14v7H2Z"></path>
+            </svg>
+          </span>
+          <span class="sbtn" title="Commit">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 5.25a2.75 2.75 0 1 0 0 5.5 2.75 2.75 0 0 0 0-5.5M1.5 8h3.75M10.75 8h3.75"></path>
+            </svg>
+          </span>
+          <span class="sbtn" title="Structure">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M2.5 3h4v3h-4ZM9.5 7h4v3h-4ZM9.5 11.5h4M4.5 6v5.5h5M4.5 8.5h5"></path>
+            </svg>
+          </span>
+        </div>
+        <div class="isl" style="left: 40px; top: 40px; bottom: 36px; width: 280px">
+          <div class="twh">
+            <h3>Project</h3>
+          </div>
+          <div class="tree">
+            <div class="nt"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M2 4.5h4l1.5 1.5H14v7H2Z"></path></svg>src</div>
+            <div class="nt" style="padding-left: 26px"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M2 4.5h4l1.5 1.5H14v7H2Z"></path></svg>Certificates</div>
+            <div class="nt on" style="padding-left: 44px"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M4 2h5l3 3v9H4ZM9 2v3h3"></path></svg>ExpiryRow.cs</div>
+            <div class="nt" style="padding-left: 26px"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M4 2h5l3 3v9H4ZM9 2v3h3"></path></svg>Program.cs</div>
+            <div class="nt"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M2 4.5h4l1.5 1.5H14v7H2Z"></path></svg>tests</div>
+          </div>
+        </div>
+        <div class="isl" style="left: 326px; top: 40px; right: 6px; bottom: 36px">
+          <div class="tbs"><span class="tb on"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M4 2h5l3 3v9H4ZM9 2v3h3"></path></svg>ExpiryRow.cs</span><span class="tb"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M4 2h5l3 3v9H4ZM9 2v3h3"></path></svg>Program.cs</span></div>
+          <div class="ed" aria-label="Editor">
+            <div class="el" data-keep=""><i data-keep="">1</i><span class="ec" data-keep=""><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">sealed</span> <span class="sk" data-keep="">class</span> <span class="sf" data-keep="">CertificateExpiryMapper</span>(<span class="sy" data-keep="">IClock</span> clock)</span></div>
+            <div class="el" data-keep=""><i data-keep="">2</i>{</div>
+            <div class="el" data-keep=""><i data-keep="">3</i><span class="ec" data-keep="">    <span class="sk" data-keep="">public</span> <span class="sy" data-keep="">ExpiryRow</span> <span class="sf" data-keep="">Map</span>(<span class="sy" data-keep="">Certificate</span> certificate)</span></div>
+            <div class="el" data-keep=""><i data-keep="">4</i>    {</div>
+            <div class="el cur" data-keep=""><i data-keep="">5</i><span class="ec" data-keep="">        <span class="sk" data-keep="">var</span> days = <span class="sf" data-keep="">DaysLeft</span>(certificate.<span class="sp" data-keep="">NotAfter</span>);</span></div>
+            <div class="el" data-keep=""><i data-keep="">6</i><span class="ec" data-keep="">        <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(certificate.<span class="sp" data-keep="">Name</span>, days);</span></div>
+            <div class="el" data-keep=""><i data-keep="">7</i>    }</div>
+            <div class="el" data-keep=""><i data-keep="">8</i></div>
+            <div class="el" data-keep=""><i data-keep="">9</i><span class="ec" data-keep="">    <span class="sk" data-keep="">private</span> <span class="sk" data-keep="">int</span> <span class="sf" data-keep="">DaysLeft</span>(<span class="sy" data-keep="">DateTimeOffset</span> end) =&gt;</span></div>
+            <div class="el" data-keep=""><i data-keep="">10</i><span class="ec" data-keep="">        (end - clock.<span class="sp" data-keep="">Now</span>).<span class="sp" data-keep="">Days</span>;</span></div>
+            <div class="el" data-keep=""><i data-keep="">11</i>}</div>
+            <div class="el" data-keep=""><i data-keep="">12</i><span class="ec" data-keep=""><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">sealed</span> <span class="sk" data-keep="">class</span> <span class="sf" data-keep="">CertificateExpiryMapper</span>(<span class="sy" data-keep="">IClock</span> clock)</span></div>
+          </div>
+        </div>
+        <div class="stb">
+          <span class="bi">orders › src › Certificates › ExpiryRow.cs</span>
+          <span style="flex: 1"></span>
+          <span class="bi">5:18</span>
+          <span class="an">
+            <button class="bi big" aria-expanded="true" aria-haspopup="dialog"><span class="dot" style="background: var(--accent)"></span>Indexing 62%</button>
+            <div class="pp at" style="right: 0; bottom: 28px; width: 400px" aria-label="This window" role="dialog">
+              <div class="pq">
+                <div class="fd">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9M10.5 10.5l3 3"></path>
+                  </svg>
+                  <input aria-label="Find or change: LF, UTF-8, restart" placeholder="Find or change: LF, UTF-8, restart" type="text">
+                </div>
+              </div>
+              <div class="pb">
+                <div class="pg">This file, ExpiryRow.cs</div>
+                <button class="pr" aria-expanded="false">
+                  <span class="pl">Language</span>
+                  <span class="pv">C#</span>
+                  <svg class="chev" aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                    <path d="M3.5 6 8 10.5 12.5 6"></path>
+                  </svg>
+                </button>
+                <button class="pr" aria-expanded="false">
+                  <span class="pl">Encoding</span>
+                  <span class="pv">UTF-8</span>
+                  <svg class="chev" aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                    <path d="M3.5 6 8 10.5 12.5 6"></path>
+                  </svg>
+                </button>
+                <button class="pr" aria-expanded="false">
+                  <span class="pl">Line Separator</span>
+                  <span class="pv">LF</span>
+                  <svg class="chev" aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                    <path d="M3.5 6 8 10.5 12.5 6"></path>
+                  </svg>
+                </button>
+                <button class="pr" aria-expanded="false">
+                  <span class="pl">Indent</span>
+                  <span class="pv">4 Spaces</span>
+                  <svg class="chev" aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                    <path d="M3.5 6 8 10.5 12.5 6"></path>
+                  </svg>
+                </button>
+                <button class="pr" aria-expanded="false">
+                  <span class="pl">Vim Keys</span>
+                  <span class="pv">Off</span>
+                  <svg class="chev" aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                    <path d="M3.5 6 8 10.5 12.5 6"></path>
+                  </svg>
+                </button>
+                <div class="px" role="separator"></div>
+                <div class="pg">Language servers</div>
+                <div class="lr">
+                  <span class="pi"><span class="dot" style="background: var(--success)"></span></span>
+                  <span class="pl">Roslyn</span>
+                  <span class="pd" title="ready">ready</span>
+                  <span class="pv">412 MB</span>
+                  <span class="e">
+                    <button class="ia" aria-label="Restart Roslyn" title="Restart Roslyn">
+                      <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                        <path d="M13 8a5 5 0 1 1-1.5-3.5M13 2v3h-3"></path>
+                      </svg>
+                    </button>
+                    <button class="ia" aria-label="Stop Roslyn" title="Stop Roslyn">
+                      <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                        <path d="M4.5 4.5h7v7h-7Z"></path>
+                      </svg>
+                    </button>
+                  </span>
+                </div>
+                <div class="px" role="separator"></div>
+                <div class="pg">In the background</div>
+                <div class="lr">
+                  <span class="pi"><span class="busy" aria-hidden="true"></span></span>
+                  <span class="pl">Indexing orders</span>
+                  <span class="pd" title="1,204 of 1,940 files">1,204 of 1,940 files</span>
+                  <span class="pv">62%</span>
+                  <span class="e">
+                    <button class="ia" aria-label="Pause" title="Pause">
+                      <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                        <path d="M5.5 3.5v9M10.5 3.5v9"></path>
+                      </svg>
+                    </button>
+                    <button class="ia" aria-label="Cancel" title="Cancel">
+                      <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                        <path d="m4 4 8 8M12 4l-8 8"></path>
+                      </svg>
+                    </button>
+                  </span>
+                </div>
+                <div style="height: 12px; margin: 0 14px 0 38px">
+                  <div class="mt" aria-label="Indexing" aria-valuemax="100" aria-valuemin="0" aria-valuenow="62" role="progressbar"><i style="width: 62%"></i></div>
+                </div>
+                <div class="px" role="separator"></div>
+                <div class="pg">build-host, 24 ms</div>
+                <div class="lr">
+                  <span class="k88">CPU</span>
+                  <span class="mt" aria-label="CPU" aria-valuemax="100" aria-valuemin="0" aria-valuenow="71" role="meter">
+                    <i style="width: 71%; background: var(--accent)"></i>
+                  </span>
+                  <span class="v88">8 cores, load 5.7</span>
+                </div>
+                <div class="lr">
+                  <span class="k88">Memory</span>
+                  <span class="mt" aria-label="Memory" aria-valuemax="100" aria-valuemin="0" aria-valuenow="48" role="meter">
+                    <i style="width: 48%; background: var(--accent)"></i>
+                  </span>
+                  <span class="v88">16.6 GB free</span>
+                </div>
+                <div class="lr">
+                  <span class="k88">Disk</span>
+                  <span class="mt" aria-label="Disk" aria-valuemax="100" aria-valuemin="0" aria-valuenow="62" role="meter">
+                    <i style="width: 62%; background: var(--accent)"></i>
+                  </span>
+                  <span class="v88">190 GB free</span>
+                </div>
+              </div>
+              <div class="pt">
+                <span class="kh">
+                  <kbd>Esc</kbd>
+                  Close
+                </span>
+                <span class="e">
+                  <button class="ib" aria-label="Copy Diagnostics" title="Copy Diagnostics">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M5.5 5.5h8v8h-8ZM10.5 3.5V2.5h-8v8h1"></path>
+                    </svg>
+                  </button>
+                  <button class="ib" aria-label="Status Bar Settings…" title="Status Bar Settings…">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M8 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4M8 1.75v2M8 12.25v2M1.75 8h2M12.25 8h2M3.6 3.6 5 5M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4"></path>
+                    </svg>
+                  </button>
+                </span>
+              </div>
+            </div>
+          </span>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="band">
+    <section class="cell" style="width: 453px">
+      <div class="cap">
+        <h2>Quiet</h2>
+        <span class="clip">nothing to say, so a language</span>
+      </div>
+      <div class="seen" style="height: 32px">
+        <span style="flex: 1"></span>
+        <button class="bi big" aria-pressed="false"><span class="dot" style="background: var(--success)"></span>C#</button>
+      </div>
+    </section>
+    <section class="cell" style="width: 453px">
+      <div class="cap">
+        <h2>Busy</h2>
+        <span class="clip">what runs, and how far</span>
+      </div>
+      <div class="seen" style="height: 32px">
+        <span style="flex: 1"></span>
+        <button class="bi big" aria-pressed="true"><span class="dot" style="background: var(--accent)"></span>Indexing 62%</button>
+      </div>
+    </section>
+    <section class="cell" style="width: 454px">
+      <div class="cap">
+        <h2>Needs you</h2>
+        <span class="clip">the name of what stopped</span>
+      </div>
+      <div class="seen" style="height: 32px">
+        <span style="flex: 1"></span>
+        <button class="bi big" aria-pressed="false"><span class="dot" style="background: var(--danger)"></span>Bicep stopped</button>
+      </div>
+    </section>
+  </div>
+</div>

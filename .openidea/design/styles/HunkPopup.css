@@ -1,0 +1,131 @@
+/* src/features/vcs/HunkPopup.module.css */
+.HunkPopup__popup {
+  --hunk-surface-width: min(720px, var(--hunk-popup-width), calc(100vw - var(--space-4)));
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  overflow: hidden;
+}
+.HunkPopup__toolbar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-self: flex-start;
+  max-width: var(--hunk-surface-width);
+  gap: var(--space-0-5) var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  background: var(--bg-popup);
+  border: 1px solid var(--border-popup);
+  border-radius: var(--radius-small);
+}
+.HunkPopup__toolbar:has(+ .HunkPopup__preview), .HunkPopup__toolbar:has(+ .HunkPopup__versions) {
+  border-bottom: 0;
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+.HunkPopup__versions {
+  max-width: var(--hunk-surface-width);
+  max-height: 280px;
+  overflow: auto;
+  border: 1px solid var(--border-popup);
+  border-radius: 0 var(--radius-small) var(--radius-small) var(--radius-small);
+}
+.HunkPopup__versionLabel {
+  padding: var(--space-1) var(--space-2);
+  background: var(--bg-popup);
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.HunkPopup__versions .HunkPopup__preview {
+  border: 0;
+  border-radius: 0;
+}
+.HunkPopup__title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+  padding-inline: var(--space-1);
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+.HunkPopup__counter {
+  color: var(--fg-faint);
+}
+.HunkPopup__commitField {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  width: 248px;
+  max-width: 100%;
+  min-width: 0;
+  min-height: var(--h-field);
+  padding: var(--space-0-5) var(--space-1) var(--space-0-5) var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--bg-field);
+  box-shadow: inset 0 0 0 1px var(--border-button);
+}
+.HunkPopup__commitField:focus-within, .HunkPopup__commitField[data-shown~="focus-within"] {
+  box-shadow: inset 0 0 0 1px var(--focus-ring), 0 0 0 1px var(--focus-ring);
+}
+.HunkPopup__commitField textarea {
+  flex: 1;
+  min-width: 0;
+  max-height: 5lh;
+  padding: 0;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: var(--fg-strong);
+  font: inherit;
+  font-size: var(--fs-ui);
+  line-height: 1.4;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.HunkPopup__commitField textarea::placeholder {
+  color: var(--fg-faint);
+}
+.HunkPopup__divider {
+  flex: 0 0 1px;
+  height: var(--space-4);
+  margin-inline: var(--space-0-5);
+  background: var(--border-button);
+}
+.HunkPopup__preview {
+  max-width: var(--hunk-surface-width);
+  min-height: 0;
+  max-height: 280px;
+  margin: 0;
+  padding: var(--space-1) var(--space-2) var(--space-1) 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  white-space: pre;
+  color: var(--fg);
+  background: color-mix(in srgb, var(--gutter-deleted) 12%, var(--bg-editor));
+  border: 1px solid var(--border-popup);
+  border-radius: 0 var(--radius-small) var(--radius-small) var(--radius-small);
+}
+.HunkPopup__preview:focus-visible, .HunkPopup__preview[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.HunkPopup__preview.HunkPopup__wrap {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.HunkPopup__preview mark {
+  color: inherit;
+}
+.HunkPopup__modified {
+  background-color: color-mix(in srgb, var(--diff-modified) 85%, transparent);
+}
+.HunkPopup__inserted {
+  background-color: color-mix(in srgb, var(--diff-inserted) 85%, transparent);
+}
+.HunkPopup__deleted {
+  background-color: var(--diff-deleted);
+}

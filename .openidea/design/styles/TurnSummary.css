@@ -1,0 +1,129 @@
+/* src/features/agents/session/TurnSummary.module.css */
+.TurnSummary__row {
+  display: flex;
+  min-width: 0;
+}
+.TurnSummary__lines {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.TurnSummary__done {
+  flex: none;
+  color: var(--success);
+}
+.TurnSummary__failed {
+  flex: none;
+  color: var(--danger);
+}
+.TurnSummary__added {
+  color: var(--vcs-added);
+}
+.TurnSummary__removed {
+  color: var(--danger);
+}
+.TurnSummary__files {
+  display: flex;
+  flex-direction: column;
+  margin-inline: calc(-1 * var(--space-1));
+}
+.TurnSummary__note {
+  color: var(--fg-muted);
+  font-size: var(--agent-fs-small, var(--fs-small));
+}
+.TurnSummary__file {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+  min-height: var(--h-row);
+  padding: 0 var(--space-1);
+  border: none;
+  border-radius: var(--radius-row);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+}
+.TurnSummary__file:hover, .TurnSummary__file[data-shown~="hover"] {
+  background: var(--bg-tree-hover);
+}
+.TurnSummary__file:focus-visible, .TurnSummary__file[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.TurnSummary__more {
+  color: var(--fg-muted);
+  font-size: var(--agent-fs-small, var(--fs-small));
+}
+.TurnSummary__dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.TurnSummary__dot.TurnSummary__modified {
+  background: var(--vcs-modified);
+}
+.TurnSummary__dot.TurnSummary__deleted {
+  background: var(--vcs-deleted);
+}
+.TurnSummary__dot.TurnSummary__added {
+  background: var(--vcs-added);
+}
+.TurnSummary__path {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+}
+.TurnSummary__dir {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  text-overflow: ellipsis;
+}
+.TurnSummary__name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.TurnSummary__counts {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-1);
+  font-size: var(--agent-fs-small, var(--fs-small));
+}
+.TurnSummary__checkList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.TurnSummary__check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.TurnSummary__command {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-small);
+  background: var(--bg-control);
+  font-family: var(--font-mono);
+  font-size: var(--agent-fs-small, var(--fs-small));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.TurnSummary__result {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--agent-fs-small, var(--fs-small));
+}

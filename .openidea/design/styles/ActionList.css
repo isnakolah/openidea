@@ -1,0 +1,100 @@
+/* src/features/vim/ActionList.module.css */
+.ActionList__dialog {
+  display: flex;
+  flex-direction: column;
+}
+.ActionList__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border-popup);
+}
+.ActionList__search {
+  flex: 1;
+  min-width: 0;
+}
+.ActionList__count {
+  flex: none;
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+}
+.ActionList__results {
+  display: flex;
+  flex-direction: column;
+  height: min(448px, max(184px, calc(100vh - 220px)));
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--border-popup);
+}
+.ActionList__list {
+  flex: 1;
+}
+.ActionList__row {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-0-5);
+  width: 100%;
+  min-width: 0;
+}
+.ActionList__top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.ActionList__ids {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+.ActionList__actionId {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--font-mono);
+  font-size: var(--fs-ui);
+  color: var(--fg-strong);
+}
+.ActionList__ideaIds {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  color: var(--fg-muted);
+}
+.ActionList__shortcuts {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+}
+.ActionList__meta {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1-5);
+  min-width: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.ActionList__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ActionList__category {
+  flex: none;
+  color: var(--fg-subtle);
+}
+.ActionList__hint {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

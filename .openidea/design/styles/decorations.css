@@ -1,0 +1,128 @@
+/* src/features/plugins/decorations.module.css */
+.decorations__highlight, .decorations__search, .decorations__added, .decorations__modified, .decorations__removed {
+  background-color: var(--plugin-mark-bg);
+  background: linear-gradient(var(--plugin-mark-bg), var(--plugin-mark-bg)) center / 100% 1lh no-repeat;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.decorations__highlight {
+  --plugin-mark-bg: var(--accent-soft);
+}
+.decorations__search {
+  --plugin-mark-bg: var(--bg-search-match);
+  color: var(--fg-search-match);
+}
+.decorations__added {
+  --plugin-mark-bg: color-mix(in srgb, var(--vcs-added) 18%, transparent);
+}
+.decorations__modified {
+  --plugin-mark-bg: color-mix(in srgb, var(--vcs-modified) 18%, transparent);
+}
+.decorations__removed {
+  --plugin-mark-bg: color-mix(in srgb, var(--vcs-deleted) 18%, transparent);
+}
+.decorations__warning {
+  text-decoration: underline wavy var(--warning);
+  font-weight: var(--wave-warning-bold, inherit);
+  font-style: var(--wave-warning-italic, inherit);
+}
+.decorations__error {
+  text-decoration: underline wavy var(--danger);
+  font-weight: var(--wave-error-bold, inherit);
+  font-style: var(--wave-error-italic, inherit);
+}
+.decorations__info {
+  text-decoration: underline dotted var(--info);
+}
+.decorations__typo {
+  text-decoration: underline wavy var(--wave-typo, var(--success));
+  font-weight: var(--wave-typo-bold, inherit);
+  font-style: var(--wave-typo-italic, inherit);
+}
+.decorations__weak {
+  color: var(--fg-weak-warning);
+}
+.decorations__underline {
+  text-decoration: underline;
+}
+.decorations__strikethrough {
+  text-decoration: line-through;
+}
+.decorations__muted {
+  color: var(--fg-muted);
+}
+.decorations__after {
+  --openidea-message-offset: var(--space-2);
+  display: inline-block;
+  width: 0;
+  position: relative;
+  height: var(--openidea-editor-line-height, var(--lh-code));
+  vertical-align: top;
+  user-select: none;
+}
+.decorations__afterInner {
+  position: absolute;
+  left: var(--openidea-message-offset);
+  top: 0;
+  white-space: pre;
+  color: var(--fg-muted);
+  pointer-events: auto;
+}
+.decorations__after .decorations__error {
+  color: var(--wave-error);
+  font-style: inherit;
+  font-weight: inherit;
+  text-decoration: none;
+}
+.decorations__after .decorations__warning {
+  color: var(--wave-warning);
+  font-style: inherit;
+  font-weight: inherit;
+  text-decoration: none;
+}
+.decorations__after .decorations__info {
+  color: var(--info, var(--fg-weak-warning));
+  text-decoration: none;
+}
+.decorations__after .decorations__typo {
+  color: var(--wave-typo, var(--success));
+  font-style: inherit;
+  font-weight: inherit;
+  text-decoration: none;
+}
+.decorations__after .decorations__weak {
+  color: var(--fg-weak-warning);
+  text-decoration: none;
+}
+.decorations__after .decorations__underline, .decorations__after .decorations__strikethrough {
+  text-decoration: none;
+}
+.decorations__after .decorations__highlight {
+  background: none;
+  color: var(--accent);
+  font-weight: 600;
+}
+.decorations__label {
+  position: relative;
+}
+.decorations__label::before {
+  content: attr(data-label);
+  position: absolute;
+  top: 50%;
+  left: 0;
+  z-index: 1;
+  transform: translateY(-50%);
+  white-space: pre;
+  border-radius: var(--radius-small);
+  background-color: var(--label-bg, var(--accent));
+  color: var(--label-fg, var(--fg-on-accent));
+  font-family: var(--label-font-family, inherit);
+  font-size: var(--label-font-size, inherit);
+  font-style: var(--label-font-style, normal);
+  font-weight: var(--label-font-weight, 600);
+  pointer-events: none;
+}
+.decorations__labelFlip::before {
+  right: 0;
+  left: auto;
+}

@@ -1,0 +1,84 @@
+{
+  "title": "Brief",
+  "group": "factory",
+  "place": 340,
+  "frames": [
+    {
+      "id": "brief-clear",
+      "title": "Brief clear",
+      "x": 0,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "brief-waits",
+      "title": "Brief waits",
+      "x": 1480,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "brief-unread",
+      "title": "Brief unread",
+      "x": 2960,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "brief-narrow",
+      "title": "Brief narrow",
+      "x": 4440,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "brief-reading",
+      "title": "Brief reading",
+      "x": 5920,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "brief-failed",
+      "title": "Brief failed",
+      "x": 7400,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "brief-approved",
+      "title": "Brief approved",
+      "x": 8880,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

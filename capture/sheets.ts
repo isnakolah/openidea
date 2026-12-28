@@ -4,6 +4,7 @@ import path from "node:path";
 import { namedApart } from "./rules.ts";
 
 export {
+  asBefore,
   askedTokens,
   blocks,
   scopedName,

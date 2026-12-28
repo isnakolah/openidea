@@ -2,6 +2,7 @@
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  asBefore,
   askedTokens,
   blocks,
   nameOf,
@@ -102,6 +103,12 @@ describe("the text of a sheet", () => {
     ]);
     expect(all.map((one) => one.source)).toEqual(["a", "b", "c"]);
     expect(all[0]!.css).toBe(rule("x") + rule("z"));
+  });
+
+  it("keeps the order the book has, with what is new behind the one it follows", () => {
+    expect(asBefore(["c", "new", "a"], ["a", "gone", "b", "c"])).toEqual(["a", "c", "new"]);
+    expect(asBefore(["b", "a"], [])).toEqual(["b", "a"]);
+    expect(asBefore(["B", "A"], ["a", "b"], (one) => one.toLowerCase())).toEqual(["A", "B"]);
   });
 
   it("knows where a rule ends, also one with rules in it", () => {

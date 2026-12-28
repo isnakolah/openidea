@@ -1,0 +1,24 @@
+{
+  "title": "Take the controls: the bell post in Blender",
+  "group": "game-studio",
+  "place": 90,
+  "ownStyles": true,
+  "rows": [
+    { "id": "game-play-pause-point-say-watch-keep", "title": "Game: play, pause, point, say, watch, keep" }
+  ],
+  "frames": [
+    {
+      "id": "game-hands",
+      "title": "Take the controls: the bell post in Blender",
+      "caption": "One round, never built. It is kept whole, because the screens are one loop.",
+      "row": "game-play-pause-point-say-watch-keep",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 900,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

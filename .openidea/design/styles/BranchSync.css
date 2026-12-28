@@ -1,0 +1,23 @@
+/* src/features/vcs/BranchSync.module.css */
+.BranchSync__sync {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  line-height: 1;
+  vertical-align: middle;
+}
+.BranchSync__item {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+.BranchSync__incoming {
+  color: var(--accent);
+}
+.BranchSync__outgoing {
+  color: var(--success);
+}

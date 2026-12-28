@@ -1,0 +1,56 @@
+/* src/workbench/WindowResizeHandles.module.css */
+.WindowResizeHandles__n, .WindowResizeHandles__s, .WindowResizeHandles__e, .WindowResizeHandles__w, .WindowResizeHandles__ne, .WindowResizeHandles__nw, .WindowResizeHandles__se, .WindowResizeHandles__sw {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: auto;
+}
+.WindowResizeHandles__n, .WindowResizeHandles__s {
+  left: 8px;
+  right: 8px;
+  height: 6px;
+}
+.WindowResizeHandles__e, .WindowResizeHandles__w {
+  top: 8px;
+  bottom: 8px;
+  width: 6px;
+}
+.WindowResizeHandles__ne, .WindowResizeHandles__nw, .WindowResizeHandles__se, .WindowResizeHandles__sw {
+  width: 12px;
+  height: 12px;
+}
+.WindowResizeHandles__n {
+  top: 0;
+  cursor: ns-resize;
+}
+.WindowResizeHandles__s {
+  bottom: 0;
+  cursor: ns-resize;
+}
+.WindowResizeHandles__e {
+  right: 0;
+  cursor: ew-resize;
+}
+.WindowResizeHandles__w {
+  left: 0;
+  cursor: ew-resize;
+}
+.WindowResizeHandles__ne {
+  top: 0;
+  right: 0;
+  cursor: nesw-resize;
+}
+.WindowResizeHandles__nw {
+  top: 0;
+  left: 0;
+  cursor: nwse-resize;
+}
+.WindowResizeHandles__se {
+  bottom: 0;
+  right: 0;
+  cursor: nwse-resize;
+}
+.WindowResizeHandles__sw {
+  bottom: 0;
+  left: 0;
+  cursor: nesw-resize;
+}

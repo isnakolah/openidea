@@ -1,0 +1,29 @@
+{
+  "title": "Ask the Lead about anything live",
+  "group": "azure-live-in-the-board",
+  "place": 250,
+  "ownStyles": true,
+  "rows": [
+    { "id": "part-of-the-ide", "title": "Part of the IDE" }
+  ],
+  "frames": [
+    {
+      "id": "ask",
+      "title": "Ask the Lead about anything live",
+      "caption": "The second round of the Azure view: one control for time, a menu on every live thing, and ten new screens.",
+      "row": "part-of-the-ide",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1174,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1218 },
+        { "id": "menu", "title": "Menu", "height": 1218 },
+        { "id": "point", "title": "Point", "height": 1218 },
+        { "id": "confirm", "title": "Confirm", "height": 1218 },
+        { "id": "past", "title": "Past", "height": 1218 },
+        { "id": "at-the-end", "title": "At the end", "height": 1218 }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="953" height="582" viewBox="0 0 953 582" font-family="ui-monospace, Menlo, monospace" font-size="13" font-weight="600">
+<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd0f0"/><stop offset=".7" stop-color="#cfeefa"/></linearGradient>
+<pattern id="g" width="72" height="8" patternUnits="userSpaceOnUse"><rect width="36" height="8" fill="#5b8c3a"/><rect x="36" width="36" height="8" fill="#55843a"/></pattern></defs>
+<rect width="953" height="582" fill="url(#s)"/><rect y="453.96000000000004" width="953" height="128.03999999999996" fill="url(#g)"/><rect y="453.96000000000004" width="953" height="6" fill="#7fbf4d"/>
+<rect x="228.72" y="337.56" width="190.6" height="14" rx="2" fill="#7a5230"/><rect x="228.72" y="337.56" width="190.6" height="5" rx="2" fill="#7fbf4d"/><rect x="514.62" y="256.08" width="171.54" height="14" rx="2" fill="#7a5230"/><rect x="514.62" y="256.08" width="171.54" height="5" rx="2" fill="#7fbf4d"/>
+
+<rect x="266.84" y="267.72" width="32" height="17" rx="4" fill="#2e7d4f"/><text x="272.84" y="280.22" font-size="11" fill="#fff">+10</text><rect x="371.67" y="186.24" width="25" height="17" rx="4" fill="#b9404b"/><text x="377.67" y="198.74" font-size="11" fill="#fff">+1</text><rect x="476.5" y="267.72" width="25" height="17" rx="4" fill="#b9404b"/><text x="482.5" y="280.22" font-size="11" fill="#fff">+1</text>
+<rect x="562.27" y="228.07999999999998" width="22" height="28" rx="4" fill="#d6453d"/><rect x="562.27" y="248.07999999999998" width="22" height="8" rx="3" fill="#a6322c"/>
+<rect x="14" y="12" width="82.4" height="26" rx="6" fill="#000" fill-opacity=".6"/><text x="24" y="29.5" fill="#fff">Score 12</text><rect x="833.2" y="12" width="105.8" height="26" rx="6" fill="#000" fill-opacity=".6"/><text x="843.2" y="29.5" fill="#fff">10 per coin</text></svg>

@@ -2,19 +2,20 @@
 import { create } from "zustand";
 import { getContext } from "@/platform/context";
 import { tx } from "@/platform/i18n";
-import type {
-  DesignBook,
-  DesignCaptured,
-  DesignDrawRequest,
-  DesignFrame,
-  DesignFrameChange,
-  DesignFrameState,
-  DesignKind,
-  DesignPage,
-  DesignPageChange,
-  DesignShelf,
-  FactoryAction,
-  FactoryReceipt,
+import {
+  isErrorKind,
+  type DesignBook,
+  type DesignCaptured,
+  type DesignDrawRequest,
+  type DesignFrame,
+  type DesignFrameChange,
+  type DesignFrameState,
+  type DesignKind,
+  type DesignPage,
+  type DesignPageChange,
+  type DesignShelf,
+  type FactoryAction,
+  type FactoryReceipt,
 } from "@/platform/ipc";
 import { projectIdentity, useProject } from "@/platform/project";
 import { notifications, useDesignCapture } from "@/workbench/contributions";
@@ -41,7 +42,7 @@ export type Compare =
 export interface DesignUi {
   /** `undefined` until it was read. */
   book: DesignBook | undefined;
-  /** Of the book that was read; the host sends no book while it is still the same. */
+  /** Of the book that was read; the host sends no book while it is still the same. Empty: the project has none. */
   stamp: string | null;
   /** Why it could not be read. */
   error: string | null;
@@ -221,14 +222,21 @@ let reading: Promise<void> | null = null;
 let after: Promise<void> | null = null;
 let wanted = false;
 
+/** The stamp of a project without a book. */
+const NO_BOOK = "";
+
 async function read(): Promise<void> {
   const root = useProject.getState().project?.root;
   try {
     const { stamp, book } = await factoryClient().design(get().book ? get().stamp : null);
     if (useProject.getState().project?.root !== root) return;
-    if (book) set((s) => ({ book, stamp, error: null, shelf: s.shelf ?? storedShelf() }));
+    if (stamp === NO_BOOK) set({ book: undefined, stamp, error: null });
+    else if (book) set((s) => ({ book, stamp, error: null, shelf: s.shelf ?? storedShelf() }));
     else set({ error: null });
   } catch (e) {
+    // A host of an earlier version has no book to show before the factory is there.
+    if (useFactory.getState().factory === null && isErrorKind(e, "unavailable"))
+      return set({ book: undefined, stamp: NO_BOOK, error: null });
     set({ error: worded(e instanceof Error ? e.message : String(e)) });
   }
 }
@@ -249,8 +257,13 @@ export function wantBook() {
 
 export function startDesign(): () => void {
   const offFactory = useFactory.subscribe((s, before) => {
-    if (wanted && s.factory && s.factory.revision !== before.factory?.revision) void loadBook();
+    if (wanted && s.factory !== undefined && s.factory?.revision !== before.factory?.revision) void loadBook();
   });
+  // Without a factory nobody says that the files changed.
+  const onFocus = () => {
+    if (wanted && useFactory.getState().factory === null) void loadBook();
+  };
+  window.addEventListener("focus", onFocus);
   const offProject = useProject.subscribe((s, before) => {
     if (s.project?.root === before.project?.root) return;
     set({ ...FRESH, commentsShown: get().commentsShown });
@@ -258,13 +271,34 @@ export function startDesign(): () => void {
   });
   return () => {
     offFactory();
+    window.removeEventListener("focus", onFocus);
     offProject();
     wanted = false;
   };
 }
 
+/** Why the book can only be read: there is no factory to take a change. */
+export const onlyToRead = (): string | undefined =>
+  useFactory.getState().factory === null
+    ? tx("Start the factory first. Until then the design book can only be read.")
+    : undefined;
+
+function saysOnlyToRead(): boolean {
+  const body = onlyToRead();
+  if (body === undefined) return false;
+  notifications().notify({
+    level: "info",
+    key: "factory.design.onlyToRead",
+    title: tx("The design book was not changed"),
+    body,
+    userInitiated: true,
+  });
+  return true;
+}
+
 /** One change of the design; the book is current again when it resolves. */
 export async function change(action: FactoryAction): Promise<FactoryReceipt | null> {
+  if (saysOnlyToRead()) return null;
   const receipt = await act(action);
   if (receipt) await loadBook();
   return receipt;
@@ -272,6 +306,7 @@ export async function change(action: FactoryAction): Promise<FactoryReceipt | nu
 
 /** One drawing that the host copies or brings back; a refusal is shown and `null` returned. */
 export async function draw(request: DesignDrawRequest): Promise<FactoryReceipt | null> {
+  if (saysOnlyToRead()) return null;
   let receipt: FactoryReceipt;
   try {
     receipt = await factoryClient().draw(request);
@@ -291,7 +326,7 @@ export const isCapturing = () => get().asking || useDesignCapture.getState().job
 
 /** Draws the built screens anew, all of them without names; with `find` the product's links are followed first. */
 export async function capture(screens: readonly string[] = [], find = false) {
-  if (isCapturing()) return;
+  if (isCapturing() || saysOnlyToRead()) return;
   set({ asking: true, uncaptured: null, putAway: useDesignCapture.getState().last, accepted: [] });
   try {
     await factoryClient().capture({ screens: [...screens], find });

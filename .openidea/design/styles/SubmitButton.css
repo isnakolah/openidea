@@ -1,0 +1,25 @@
+/* src/features/agents/SubmitButton.module.css */
+.SubmitButton__submit {
+  --button-radius: var(--radius-toolbar-button);
+  width: var(--h-control);
+  padding: 0;
+}
+.SubmitButton__submit:disabled {
+  background: var(--bg-toolbar-hover);
+  color: var(--fg-faint);
+  box-shadow: none;
+}
+.SubmitButton__submit.SubmitButton__stop {
+  background: transparent;
+  box-shadow: none;
+}
+.SubmitButton__submit.SubmitButton__stop:disabled {
+  background: transparent;
+  opacity: 0.65;
+}
+.SubmitButton__submit.SubmitButton__stop:not(:disabled):hover, .SubmitButton__submit.SubmitButton__stop:not(:disabled)[data-shown~="hover"] {
+  background: var(--bg-toolbar-hover);
+}
+.SubmitButton__submit.SubmitButton__stop:not(:disabled):active, .SubmitButton__submit.SubmitButton__stop:not(:disabled)[data-shown~="active"] {
+  background: var(--bg-toolbar-pressed);
+}

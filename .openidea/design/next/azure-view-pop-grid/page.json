@@ -1,0 +1,55 @@
+{
+  "title": "Data grid",
+  "group": "azure-popups",
+  "place": 450,
+  "ownStyles": true,
+  "rows": [
+    { "id": "data-and-the-other-tool-windows", "title": "Data and the other tool windows" },
+    { "id": "explorations", "title": "Explorations" }
+  ],
+  "frames": [
+    {
+      "id": "pop-grid",
+      "title": "Data grid",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "data-and-the-other-tool-windows",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1840,
+      "option": "A",
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1880 },
+        { "id": "nothing", "title": "Nothing", "height": 1880 },
+        { "id": "go-to-related-rows", "title": "Go to Related Rows", "height": 1880 },
+        { "id": "data-extractor", "title": "Data Extractor", "height": 1880 }
+      ]
+    },
+    {
+      "id": "pop-grid-idea",
+      "title": "The column head answers",
+      "row": "explorations",
+      "x": 0,
+      "y": 2040,
+      "width": 1440,
+      "height": 1152,
+      "option": "B",
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1192 },
+        { "id": "nothing", "title": "Nothing", "height": 1192 },
+        { "id": "customer-id", "title": "Customer_id", "height": 1192 },
+        { "id": "status", "title": "Status", "height": 1192 },
+        { "id": "placed-at", "title": "Placed_at", "height": 1192 },
+        { "id": "note", "title": "Note", "height": 1192 },
+        { "id": "payload", "title": "Payload", "height": 1192 }
+      ]
+    }
+  ],
+  "choice": {
+    "question": "Where are the tools of a column in the data grid?",
+    "options": [
+      { "letter": "A", "title": "A popup for each", "tradeoff": "Sorting, filtering and hiding each have their own place, as today." },
+      { "letter": "B", "title": "In its head", "tradeoff": "One popup sorts, filters, hides and shows the shape of the values. It holds much at once." }
+    ]
+  }
+}

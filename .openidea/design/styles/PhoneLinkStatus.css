@@ -1,0 +1,22 @@
+/* src/phone/PhoneLinkStatus.module.css */
+.PhoneLinkStatus__footer {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: var(--space-1-5) calc(var(--space-1-5) + var(--space-2)) 0;
+  padding: var(--space-2) 0 var(--space-0-5);
+  border-top: 1px solid var(--border);
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.PhoneLinkStatus__peer {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.PhoneLinkStatus__latency {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

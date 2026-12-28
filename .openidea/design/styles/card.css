@@ -1,0 +1,361 @@
+/* src/features/factory/board/card.module.css */
+.card__card {
+  --icon-color: currentColor;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 9px 8px 7px 12px;
+  border: 1px solid var(--border-content);
+  border-radius: 8px;
+  background: var(--bg-elev);
+  touch-action: pan-y;
+}
+.card__card:hover, .card__card[data-shown~="hover"] {
+  border-color: var(--border-strong);
+}
+.card__asks, .card__asks:hover, .card__asks[data-shown~="hover"] {
+  border-color: var(--border-feedback-warning);
+}
+.card__failed, .card__failed:hover, .card__failed[data-shown~="hover"] {
+  border-color: var(--border-feedback-error);
+}
+.card__mirror {
+  border-color: var(--border-strong);
+  border-style: dashed;
+  background: none;
+}
+.card__mirror:hover, .card__mirror[data-shown~="hover"] {
+  background: var(--bg-elev);
+}
+.card__still {
+  background: none;
+}
+.card__card:has(> .card__open:focus-visible), .card__card:has(> .card__open[data-shown~="focus-visible"]) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+.card__grow {
+  flex: 1;
+}
+.card__top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 16px;
+  min-width: 0;
+  padding-right: 4px;
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-tiny);
+  white-space: nowrap;
+}
+.card__ref {
+  flex: none;
+}
+.card__ref.card__branch {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.card__chip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+button.card__chip:hover:enabled, button.card__chip[data-shown~="hover"]:enabled {
+  text-decoration: underline;
+}
+.card__az:hover, .card__az[data-shown~="hover"] {
+  color: var(--fg);
+}
+.card__az[aria-pressed="true"] {
+  background: var(--bg-selected);
+  box-shadow: 0 0 0 2px var(--bg-selected);
+  color: var(--fg-strong);
+}
+.card__link {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--link);
+  text-overflow: ellipsis;
+}
+.card__priority {
+  display: flex;
+  flex: none;
+  margin-left: -3px;
+}
+.card__high {
+  color: var(--warning);
+}
+.card__low {
+  color: var(--info);
+}
+.card__good {
+  color: var(--success);
+}
+.card__request {
+  color: var(--syn-property);
+}
+.card__changes {
+  width: 5px;
+  height: 5px;
+  margin-left: 1px;
+  border-radius: 50%;
+  background: var(--warning);
+}
+.card__when {
+  flex: none;
+  font-family: var(--font-ui);
+}
+.card__more.card__more {
+  width: 22px;
+  height: 20px;
+  margin: -2px -4px -2px 0;
+}
+.card__follow.card__follow {
+  display: none;
+  width: 22px;
+  height: 20px;
+  margin: -2px 0;
+}
+.card__card:hover .card__follow, .card__card[data-shown~="hover"] .card__follow, .card__card:focus-within .card__follow, .card__card[data-shown~="focus-within"] .card__follow {
+  display: inline-flex;
+}
+.card__done .card__more {
+  position: absolute;
+  top: 9px;
+  right: 12px;
+  background: var(--bg-elev);
+  opacity: 0;
+}
+.card__done:hover .card__more, .card__done[data-shown~="hover"] .card__more, .card__done .card__more:focus-visible, .card__done .card__more[data-shown~="focus-visible"] {
+  opacity: 1;
+}
+.card__done:hover .card__when, .card__done[data-shown~="hover"] .card__when, .card__done .card__when:has(+ .card__more:focus-visible), .card__done .card__when:has(+ .card__more[data-shown~="focus-visible"]) {
+  opacity: 0;
+}
+.card__open {
+  width: 100%;
+  height: 18px;
+  margin-top: 3px;
+  padding: 0 4px 0 0;
+  border: 0;
+  outline: 0;
+  overflow: hidden;
+  background: none;
+  color: var(--fg-strong);
+  font: inherit;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.card__parent {
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+}
+.card__parent:hover, .card__parent[data-shown~="hover"] {
+  color: var(--fg);
+}
+.card__parent > svg {
+  flex: none;
+}
+.card__parentName {
+  white-space: nowrap;
+}
+.card__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  height: 30px;
+  min-width: 0;
+  margin-top: 2px;
+  padding-right: 4px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-tiny);
+  line-height: 15px;
+}
+.card__short {
+  height: 15px;
+}
+.card__line {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.card__short .card__line, .card__one {
+  -webkit-line-clamp: 1;
+}
+.card__bad {
+  color: var(--danger);
+}
+.card__ticket {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  height: 15px;
+  white-space: nowrap;
+}
+.card__waits {
+  height: 15px;
+}
+.card__where, .card__behind {
+  height: 15px;
+}
+.card__where {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+}
+.card__where > .card__ticket {
+  min-width: 0;
+}
+.card__behind {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  white-space: nowrap;
+}
+.card__behind > svg {
+  flex: none;
+}
+.card__behind > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.card__owner {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  text-overflow: ellipsis;
+}
+.card__changed {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  height: 15px;
+}
+.card__changed > svg {
+  flex: none;
+  color: var(--info);
+}
+.card__changed > :nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.card__changed b {
+  color: var(--fg);
+  font-weight: inherit;
+}
+.card__foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 24px;
+  margin-top: 6px;
+  padding-right: 4px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-tiny);
+  white-space: nowrap;
+}
+.card__foot > button {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+.card__tag {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.card__tag.card__high {
+  color: var(--warning);
+}
+.card__tag.card__bad {
+  color: var(--danger);
+}
+.card__age {
+  flex: none;
+  color: var(--fg-muted);
+}
+.card__age.card__paused {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.card__checks {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+}
+.card__checks > i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: conic-gradient( var(--success) var(--passed), var(--danger) var(--passed) var(--answered), var(--border-strong) 0 );
+  -webkit-mask: radial-gradient(circle, transparent 3px, black 3.6px);
+  mask: radial-gradient(circle, transparent 3px, black 3.6px);
+}
+@container lane (max-width: 260px) {
+  .card__tag ~ .card__paused > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@container lane (max-width: 224px) {
+  .card__card {
+    padding-inline: 9px 6px;
+  }
+  .card__top {
+    gap: 5px;
+  }
+  .card__number, .card__top .card__parentName {
+    display: none;
+  }
+  .card__card:not(.card__done) .card__more {
+    position: absolute;
+    top: 8px;
+    right: 9px;
+    background: var(--bg-elev);
+    opacity: 0;
+  }
+  .card__card .card__follow {
+    position: absolute;
+    top: 8px;
+    right: 31px;
+    background: var(--bg-elev);
+  }
+  .card__card:hover .card__more, .card__card[data-shown~="hover"] .card__more, .card__card .card__more:focus-visible, .card__card .card__more[data-shown~="focus-visible"], .card__card:focus-within .card__follow + .card__more, .card__card[data-shown~="focus-within"] .card__follow + .card__more {
+    opacity: 1;
+  }
+  .card__card:not(.card__done):hover > .card__top:has(.card__more), .card__card:not(.card__done)[data-shown~="hover"] > .card__top:has(.card__more), .card__card:not(.card__done) > .card__top:has(.card__more:focus-visible), .card__card:not(.card__done) > .card__top:has(.card__more[data-shown~="focus-visible"]) {
+    padding-right: 26px;
+  }
+  .card__card:not(.card__done):hover > .card__top:has(.card__follow), .card__card:not(.card__done)[data-shown~="hover"] > .card__top:has(.card__follow), .card__card:not(.card__done):focus-within > .card__top:has(.card__follow), .card__card:not(.card__done)[data-shown~="focus-within"] > .card__top:has(.card__follow) {
+    padding-right: 48px;
+  }
+}

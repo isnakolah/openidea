@@ -1,0 +1,905 @@
+<div class="ide shell" style="min-height: 758px;position:relative;inset:auto;box-sizing:border-box;width:1440px;height:802px" data-theme="dark">
+  <style>
+    body {
+      margin: 0;
+    }
+    .ide {
+      color-scheme: dark;
+      --bg-frame: #26282c;
+      --bg-island: #191a1c;
+      --bg-elev: #212326;
+      --bg-popup: #26282c;
+      --bg-tooltip: #33353b;
+      --bg-field: #191a1c;
+      --bg-hover: #ffffff17;
+      --bg-pressed: #ffffff29;
+      --bg-selected: #2a4371;
+      --bg-tab-selected: #233558;
+      --bg-track: #40434a;
+      --border-content: #33353b;
+      --border-strong: #40434a;
+      --border-popup: #40434a;
+      --border-tab-selected: #2e4d89;
+      --fg-strong: #dfe1e5;
+      --fg: #d1d3d9;
+      --fg-secondary: #9fa2a8;
+      --fg-muted: #8c8f95;
+      --fg-faint: #5f6269;
+      --accent: #3871e1;
+      --on-accent: #ffffff;
+      --link: #71a1fe;
+      --danger: #f57e84;
+      --warning: #d59637;
+      --success: #6db083;
+      --info: #548af7;
+      --bg-feedback-error: #56272b;
+      --border-feedback-error: #80383e;
+      --bg-feedback-warning: #44321d;
+      --border-feedback-warning: #694820;
+      --bg-feedback-success: #203b2a;
+      --border-feedback-success: #29583c;
+      --bg-feedback-info: #233558;
+      --border-feedback-info: #2e4d89;
+      --fg-editor: #bcbec4;
+      --syn-keyword: #cf8e6d;
+      --syn-string: #6aab73;
+      --syn-number: #2aacb8;
+      --syn-function: #56a8f5;
+      --syn-property: #c77dbb;
+      --syn-tag: #d5b778;
+      --syn-comment: #7a7e85;
+      --chart-1: #3871e1;
+      --chart-2: #42c3d4;
+      --chart-before: #8c8f95;
+      --map-line: #4b5059;
+      --env-dev-bg: #191a1c;
+      --env-dev-fg: #dfe1e5;
+      --env-dev-line: #5f6269;
+      --env-nonprod-bg: #40434a;
+      --env-nonprod-fg: #dfe1e5;
+      --env-nonprod-line: #5f6269;
+      --env-prod-bg: #dfe1e5;
+      --env-prod-fg: #191a1c;
+      --env-prod-line: #dfe1e5;
+      --kind-deploy: #3871e1;
+      --kind-config: #c77dbb;
+      --kind-database: #2aa395;
+      --kind-events: #b78cf2;
+      --kind-infra: #9fa2a8;
+      --role-lead: #b3ae60;
+      --role-builder: #2aa395;
+      --role-tester: #6db083;
+      --role-reviewer: #c77dbb;
+      --status-testing: #3bb0ba;
+      --status-review: #b78cf2;
+      --shadow-popup: 0 6px 20px rgba(0,0,0,.45);
+      --shadow-dialog: 0 0 0 .5px rgba(0,0,0,.6),0 10px 24px rgba(0,0,0,.35),0 24px 72px rgba(0,0,0,.45);
+      --mono: JetBrains Mono Variable,ui-monospace,Menlo,monospace;
+      font-family: Inter Variable,system-ui,sans-serif;
+      font-size: 13px;
+      line-height: 1.4;
+      color: var(--fg);
+    }
+    :where(.ide) * {
+      box-sizing: border-box;
+    }
+    :where(.ide) button {
+      font: inherit;
+      color: inherit;
+      cursor: default;
+      border: 0;
+      background: none;
+      padding: 0;
+      text-align: left;
+    }
+    :where(.ide) a {
+      color: var(--link);
+      text-decoration: none;
+    }
+    :where(.ide) h1, :where(.ide) h2 {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--fg-strong);
+    }
+    :where(.ide) h1 {
+      font-size: 15px;
+    }
+    .ide svg {
+      display: block;
+      flex: none;
+    }
+    .ide ::placeholder {
+      color: var(--fg-muted);
+    }
+    .mono {
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+    .sub {
+      font-size: 12px;
+      color: var(--fg-secondary);
+    }
+    .clip {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .mk {
+      flex: none;
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+    }
+    .mk[data-s="ok"] {
+      background: var(--success);
+      -webkit-mask: url(book:pictures/daebd9637a7ef5a28778f6c6d32a410a.svg) center / contain no-repeat;
+      mask: url(book:pictures/daebd9637a7ef5a28778f6c6d32a410a.svg) center / contain no-repeat;
+    }
+    .mk[data-s="bad"] {
+      background: var(--danger);
+      -webkit-mask: url(book:pictures/30ad8ff83adcb51290ae17b5a3bd4dec.svg) center / contain no-repeat;
+      mask: url(book:pictures/30ad8ff83adcb51290ae17b5a3bd4dec.svg) center / contain no-repeat;
+    }
+    .mk[data-s="warn"] {
+      background: var(--warning);
+      -webkit-mask: url(book:pictures/63de57e77f5ad214d9f6a444071e322a.svg) center / contain no-repeat;
+      mask: url(book:pictures/63de57e77f5ad214d9f6a444071e322a.svg) center / contain no-repeat;
+    }
+    .shell {
+      position: relative;
+      display: flex;
+      gap: 6px;
+      padding: 6px 6px 38px;
+      background: var(--bg-frame);
+    }
+    .page {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      border-radius: 10px;
+      background: var(--bg-island);
+      container: page / inline-size;
+    }
+    .bar {
+      flex: none;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      height: 40px;
+      padding: 0 8px;
+      border-bottom: 1px solid var(--border-content);
+    }
+    .bar nav, .tabs nav {
+      display: flex;
+      gap: 2px;
+    }
+    .view, .tab {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 6px;
+      color: var(--fg-secondary);
+      white-space: nowrap;
+    }
+    :where(.ide) a.view, :where(.ide) a.tab {
+      color: var(--fg-secondary);
+    }
+    .ide .view[aria-current="page"] {
+      background: var(--bg-pressed);
+      color: var(--fg-strong);
+    }
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--warning);
+    }
+    .tabs {
+      flex: none;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      height: 38px;
+      padding: 0 8px;
+      border-bottom: 1px solid var(--border-content);
+    }
+    .ide .tab[aria-current="page"] {
+      background: var(--bg-tab-selected);
+      box-shadow: inset 0 0 0 1px var(--border-tab-selected);
+      color: var(--fg-strong);
+    }
+    @container page (max-width:1000px) {
+      .tab.late:not([aria-current]) {
+        display: none;
+      }
+    }
+    .badge {
+      min-width: 16px;
+      height: 16px;
+      padding: 0 4px;
+      border-radius: 4px;
+      background: var(--bg-pressed);
+      color: var(--fg-strong);
+      font-size: 11px;
+      line-height: 16px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+    .time {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      height: 28px;
+      padding: 0 8px 0 2px;
+      border-radius: 6px;
+      font-size: 12px;
+      color: var(--fg-secondary);
+    }
+    .time .mono {
+      color: var(--fg-strong);
+    }
+    .vpn {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      height: 28px;
+      padding: 0 8px;
+      border-radius: 6px;
+      font-size: 12px;
+    }
+    :where(.ide) a.vpn {
+      color: var(--fg-secondary);
+    }
+    .body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      padding: 12px 16px 16px;
+    }
+    .head {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .state {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 28px;
+    }
+    .state h1 {
+      flex: none;
+      white-space: nowrap;
+    }
+    .facts {
+      flex: 1;
+    }
+    @container page (max-width:1250px) {
+      .state {
+        flex-wrap: wrap;
+      }
+      .state h1 {
+        margin-right: auto;
+      }
+      .facts {
+        order: 9;
+        flex: 1 0 100%;
+        padding-left: 20px;
+      }
+    }
+    .lead1 {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 32px;
+      padding: 0 4px 0 8px;
+      border-radius: 6px;
+      background: var(--bg-elev);
+      font-size: 12px;
+    }
+    .lead1 .clip {
+      flex: 1;
+      color: var(--fg);
+    }
+    .tell {
+      flex: none;
+      width: 200px;
+      height: 24px;
+    }
+    .face {
+      flex: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 4px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--role-lead);
+      background: color-mix(in srgb,var(--role-lead) 16%,transparent);
+      box-shadow: inset 0 0 0 1px color-mix(in srgb,var(--role-lead) 40%,transparent);
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      flex: none;
+      height: 28px;
+      padding: 0 16px;
+      border-radius: 4px;
+      box-shadow: inset 0 0 0 1px var(--border-strong);
+      color: var(--fg-strong);
+      white-space: nowrap;
+    }
+    .btn.primary {
+      background: var(--accent);
+      box-shadow: none;
+      color: var(--on-accent);
+    }
+    .ib {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      color: var(--fg-muted);
+    }
+    :where(.ide) a.ib {
+      color: var(--fg-muted);
+    }
+    .env {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 18px;
+      padding: 0 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+    .env {
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+    .env[data-env="nonprod"] {
+      background: var(--env-nonprod-bg);
+      color: var(--env-nonprod-fg);
+      box-shadow: inset 0 0 0 1px var(--env-nonprod-line);
+    }
+    .kd {
+      flex: none;
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--k,var(--kind-infra));
+    }
+    [data-k="deploy"] {
+      --k: var(--kind-deploy);
+    }
+    [data-k="config"] {
+      --k: var(--kind-config);
+    }
+    [data-k="database"] {
+      --k: var(--kind-database);
+    }
+    [data-k="infra"] {
+      --k: var(--kind-infra);
+    }
+    .kd[data-k="config"] {
+      border-radius: 2px;
+    }
+    .sec {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+    .ide .hit {
+      color: var(--fg-strong);
+    }
+    .hit::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 4px;
+    }
+    .field {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      height: 28px;
+      padding: 0 8px;
+      border-radius: 4px;
+      background: var(--bg-field);
+      box-shadow: inset 0 0 0 1px var(--border-strong);
+      color: var(--fg-muted);
+    }
+    .field input {
+      flex: 1;
+      min-width: 0;
+      padding: 0;
+      border: 0;
+      outline: 0;
+      background: none;
+      font: inherit;
+      color: var(--fg-strong);
+      resize: none;
+    }
+    .ide {
+      --syn-type: #bcbec4;
+      --syn-annotation: #b3ae60;
+      --syn-shell-command: #c57633;
+      --scrollbar-thumb: #ffffff33;
+      --fg-icon: #ced0d6;
+    }
+    .stat {
+      flex: none;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      height: 32px;
+      padding: 0 8px;
+      font-size: 12px;
+      color: var(--fg-secondary);
+      white-space: nowrap;
+    }
+    .stat>.path {
+      display: block;
+      flex: 0 1 auto;
+      min-width: 0;
+      padding: 0 8px;
+    }
+    .stat>.end {
+      flex: none;
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+    .stat .bi {
+      display: flex;
+      align-items: center;
+      height: 24px;
+      padding: 0 6px;
+    }
+    .shell>.stat {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+    }
+    @container page (max-width:1000px) {
+      .time .wd, .vpn .wd {
+        display: none;
+      }
+      .tell {
+        width: 140px;
+      }
+    }
+    @container page (max-width:880px) {
+      .tab.late2:not([aria-current]), .tabs>.gear {
+        display: none;
+      }
+      .tell {
+        width: 120px;
+      }
+    }
+    .lanes {
+      position: relative;
+      display: grid;
+      grid-template-columns: 200px minmax(0,1fr) 176px;
+      border-top: 1px solid var(--border-content);
+    }
+    .lane {
+      display: contents;
+    }
+    .lane>* {
+      height: 40px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      border-bottom: 1px solid var(--border-content);
+      font-size: 12px;
+      color: var(--fg-secondary);
+    }
+    .lane .hit {
+      position: static;
+      font-weight: 600;
+    }
+    .lane .hit::after {
+      content: none;
+    }
+    .lane .way {
+      position: relative;
+    }
+    .lane .acts {
+      display: flex;
+      margin-left: auto;
+      opacity: 0;
+    }
+    .seg {
+      position: absolute;
+      bottom: 0;
+    }
+    .pin {
+      position: absolute;
+      z-index: 3;
+      top: 4px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      height: 18px;
+      margin-left: -5px;
+      padding: 0 4px 0 0;
+      border-radius: 4px;
+      font-size: 11px;
+      color: var(--fg-strong);
+      white-space: nowrap;
+    }
+    .pin.l {
+      margin-left: 0;
+      transform: translateX(calc(-100% + 5px));
+      flex-direction: row-reverse;
+      padding: 0 0 0 4px;
+    }
+    .over {
+      position: absolute;
+      z-index: 2;
+      left: 200px;
+      right: 176px;
+      top: 0;
+      bottom: 0;
+      pointer-events: none;
+    }
+    .over svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .veil {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      right: 0;
+      border-left: 2px solid var(--fg-strong);
+      background: color-mix(in srgb,var(--bg-island) 78%,transparent);
+    }
+    .scrub {
+      width: 100%;
+      height: 20px;
+      margin: 0;
+      accent-color: var(--accent);
+    }
+    .axis {
+      display: grid;
+      grid-template-columns: 200px minmax(0,1fr) 176px;
+      align-items: center;
+    }
+    .ticks {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--fg-muted);
+    }
+  </style>
+  <div class="page">
+    <div class="bar">
+      <nav aria-label="Views">
+        <a class="view" href="#">Board</a>
+        <button class="view">Standup</button>
+        <button class="view">Design</button>
+        <button class="view">Browser</button>
+        <button class="view">Factory</button>
+        <a class="view" aria-current="page" href="#">Azure<i class="dot" aria-label="Nonprod is failing" role="img"></i></a>
+      </nav>
+    </div>
+    <div class="tabs">
+      <nav aria-label="Azure">
+        <a class="tab" aria-current="page" href="#">System</a>
+        <a class="tab late2" href="#">Environments</a>
+        <a class="tab late2" href="#">Resources</a>
+        <a class="tab" href="#">Pipelines <span class="badge" title="Runs that wait for you or failed">2</span></a>
+        <a class="tab" href="#">Alerts <span class="badge" title="Alerts firing">4</span></a>
+        <a class="tab late" href="#">Logs</a>
+        <a class="tab late" href="#">Access</a>
+        <a class="tab late" href="#">Cost</a>
+      </nav>
+      <span style="flex: 1"></span>
+      <button class="ib" aria-label="Search Azure" title="Search Everywhere, Azure tab (⇧⇧)">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="7" cy="7" r="4.5"></circle>
+          <path d="m10.5 10.5 3 3"></path>
+        </svg>
+      </button>
+      <a class="vpn" href="#" title="Connected. Private resources can be read">
+        <span class="mk" aria-label="Connected" data-s="ok" role="img"></span>
+        <span class="wd">VPN</span>
+      </a>
+      <div class="time" aria-label="Time" data-past="false" role="group">
+        <button class="ib" aria-label="Pause" title="Pause">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M5.5 3.5v9M10.5 3.5v9"></path>
+          </svg>
+        </button>
+        <span class="mono">10:58:30</span>
+        <span class="wd">live</span>
+      </div>
+      <a class="ib gear" aria-label="Azure settings" href="#" title="Azure settings">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="8" cy="8" r="2"></circle>
+          <path d="M8 1.75v2M8 12.25v2M1.75 8h2M12.25 8h2M3.6 3.6 5 5M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4"></path>
+        </svg>
+      </a>
+    </div>
+    <div class="body">
+      <header class="head">
+        <div class="state">
+          <span class="mk" aria-label="Failing" data-s="bad" role="img"></span>
+          <h1>Nonprod: the api is failing</h1>
+          <span class="sub clip facts" title="3.1% of requests answer 500 since 10:41">3.1% of requests answer 500 since 10:41</span>
+          <span class="env" data-env="nonprod">nonprod</span>
+          <button class="btn primary">Restore Issuer…</button>
+        </div>
+        <div class="lead1" aria-label="The Lead says">
+          <span class="face" aria-hidden="true">
+            <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+              <path d="M4 14.25V2.25"></path>
+              <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+            </svg>
+          </span>
+          <span class="clip" aria-live="polite" title="One line runs from the Issuer to every red lane. Restore it and they clear.">
+            One line runs from the Issuer to every red lane. Restore it and they clear.
+          </span>
+          <div class="field tell" title="Quotes this page: System, nonprod, 10:58. ↩ sends">
+            <input aria-label="Tell the Lead" placeholder="Tell the Lead…" type="text">
+          </div>
+        </div>
+      </header>
+      <section class="sec" aria-label="The system over time">
+        <div class="axis">
+          <h2>This morning</h2>
+          <div>
+            <input class="scrub" aria-label="Time, from 09:00 to now" aria-valuetext="10:58" max="658" min="540" type="range" value="658">
+            <div class="ticks"><span>09:00</span><span>09:30</span><span>10:00</span><span>10:30</span><span>10:58</span></div>
+          </div>
+          <span class="mono" style="padding-left: 12px">10:58</span>
+        </div>
+        <div class="lanes">
+          <div class="lane">
+            <span>
+              <span class="mk" aria-label="Failing" data-s="bad" role="img" title="Failing"></span>
+              <a class="hit clip" href="#" title="Tests, people">Tests, people</a>
+              <span class="acts">
+                <button class="ib" aria-label="Ask the Lead about Tests, people" title="Ask the Lead (⌘L)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for Tests, people" title="Actions for Tests, people">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </span>
+            <span class="way">
+              <i class="seg" style="left: 0.00%; width: 85.59%; height: 3px; background: var(--map-line)" title="09:00 Healthy: 38 test req / h"></i>
+              <i class="seg" style="left: 85.59%; width: 14.41%; height: 20px; background: color-mix(in srgb, var(--danger) 60%, transparent)" title="10:41 Failing: 500 at 1.92 s">
+              </i>
+            </span>
+            <span class="clip" style="padding-left: 12px; display: block; line-height: 40px" title="500 at 1.92 s">500 at 1.92 s</span>
+          </div>
+          <div class="lane">
+            <span>
+              <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+              <a class="hit clip" href="#" title="fe">fe</a>
+              <span class="acts">
+                <button class="ib" aria-label="Ask the Lead about fe" title="Ask the Lead (⌘L)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for fe" title="Actions for fe">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </span>
+            <span class="way"><i class="seg" style="left: 0.00%; width: 100.00%; height: 3px; background: var(--map-line)" title="09:00 Healthy: 2 of 2"></i></span>
+            <span class="clip" style="padding-left: 12px; display: block; line-height: 40px" title="2 of 2">2 of 2</span>
+          </div>
+          <div class="lane">
+            <span>
+              <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
+              <a class="hit clip" href="#" title="bff">bff</a>
+              <span class="acts">
+                <button class="ib" aria-label="Ask the Lead about bff" title="Ask the Lead (⌘L)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for bff" title="Actions for bff">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </span>
+            <span class="way">
+              <i class="seg" style="left: 0.00%; width: 85.59%; height: 3px; background: var(--map-line)" title="09:00 Healthy: 0.1% 5xx · 250 ms"></i>
+              <i class="seg" style="left: 85.59%; width: 14.41%; height: 10px; background: color-mix(in srgb, var(--warning) 60%, transparent)" title="10:41 To watch: 0.9% 5xx · 1.9 s">
+              </i>
+            </span>
+            <span class="clip" style="padding-left: 12px; display: block; line-height: 40px" title="0.9% 5xx · 1.9 s">0.9% 5xx · 1.9 s</span>
+          </div>
+          <div class="lane">
+            <span>
+              <span class="mk" aria-label="Failing" data-s="bad" role="img" title="Failing"></span>
+              <a class="hit clip" href="#" title="api">api</a>
+              <span class="acts">
+                <button class="ib" aria-label="Ask the Lead about api" title="Ask the Lead (⌘L)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for api" title="Actions for api">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </span>
+            <span class="way">
+              <i class="seg" style="left: 0.00%; width: 85.59%; height: 3px; background: var(--map-line)" title="09:00 Healthy: 0.1% 5xx · 250 ms"></i>
+              <i class="seg" style="left: 85.59%; width: 14.41%; height: 20px; background: color-mix(in srgb, var(--danger) 60%, transparent)" title="10:41 Failing: 3.1% 5xx · 1.9 s">
+              </i>
+              <button class="pin" style="left: 85.59%" title="10:41 ORD-812 goes live"><span class="kd" data-k="deploy"></span>r-0f3a2</button>
+            </span>
+            <span class="clip" style="padding-left: 12px; display: block; line-height: 40px" title="3.1% 5xx · 1.9 s">3.1% 5xx · 1.9 s</span>
+          </div>
+          <div class="lane">
+            <span>
+              <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
+              <a class="hit clip" href="#" title="App Configuration">App Configuration</a>
+              <span class="acts">
+                <button class="ib" aria-label="Ask the Lead about App Configuration" title="Ask the Lead (⌘L)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for App Configuration" title="Actions for App Configuration">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </span>
+            <span class="way">
+              <i class="seg" style="left: 0.00%; width: 82.20%; height: 3px; background: var(--map-line)" title="09:00 Healthy: no change"></i>
+              <i class="seg" style="left: 82.20%; width: 17.80%; height: 10px; background: color-mix(in srgb, var(--warning) 60%, transparent)" title="10:37 To watch: Issuer empty">
+              </i>
+              <button class="pin l" style="left: 82.20%" title="10:37 #51941, PR 8837"><span class="kd" data-k="config"></span>Issuer emptied</button>
+            </span>
+            <span class="clip" style="padding-left: 12px; display: block; line-height: 40px" title="Issuer empty">Issuer empty</span>
+          </div>
+          <div class="lane">
+            <span>
+              <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
+              <a class="hit clip" href="#" title="Postgres">Postgres</a>
+              <span class="acts">
+                <button class="ib" aria-label="Ask the Lead about Postgres" title="Ask the Lead (⌘L)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for Postgres" title="Actions for Postgres">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </span>
+            <span class="way">
+              <i class="seg" style="left: 0.00%; width: 84.75%; height: 3px; background: var(--map-line)" title="09:00 Healthy: p95 40 ms"></i>
+              <i class="seg" style="left: 84.75%; width: 15.25%; height: 10px; background: color-mix(in srgb, var(--warning) 60%, transparent)" title="10:40 To watch: 1 query 40× slower">
+              </i>
+              <button class="pin l" style="left: 84.75%" title="10:40 migration, ORD-812"><span class="kd" data-k="database"></span>AddRotation</button>
+            </span>
+            <span class="clip" style="padding-left: 12px; display: block; line-height: 40px" title="1 query 40× slower">1 query 40× slower</span>
+          </div>
+          <div class="lane">
+            <span>
+              <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
+              <a class="hit clip" href="#" title="Service Bus">Service Bus</a>
+              <span class="acts">
+                <button class="ib" aria-label="Ask the Lead about Service Bus" title="Ask the Lead (⌘L)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for Service Bus" title="Actions for Service Bus">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </span>
+            <span class="way">
+              <i class="seg" style="left: 0.00%; width: 92.37%; height: 3px; background: var(--map-line)" title="09:00 Healthy: 0 dead letters"></i>
+              <i class="seg" style="left: 92.37%; width: 7.63%; height: 10px; background: color-mix(in srgb, var(--warning) 60%, transparent)" title="10:49 To watch: 2 dead letters">
+              </i>
+            </span>
+            <span class="clip" style="padding-left: 12px; display: block; line-height: 40px" title="2 dead letters">2 dead letters</span>
+          </div>
+          <div class="lane">
+            <span>
+              <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+              <a class="hit clip" href="#" title="Key Vault">Key Vault</a>
+              <span class="acts">
+                <button class="ib" aria-label="Ask the Lead about Key Vault" title="Ask the Lead (⌘L)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for Key Vault" title="Actions for Key Vault">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </span>
+            <span class="way">
+              <i class="seg" style="left: 0.00%; width: 49.15%; height: 3px; background: var(--map-line)" title="09:00 Healthy: 6 of 6 resolved"></i>
+              <i class="seg" style="left: 49.15%; width: 50.85%; height: 3px; background: var(--map-line)" title="09:58 Healthy: 1 role refused"></i>
+              <button class="pin l" style="left: 49.15%" title="09:58 deploy-orders, ORD-807"><span class="kd" data-k="infra"></span>#51918 refused</button>
+            </span>
+            <span class="clip" style="padding-left: 12px; display: block; line-height: 40px" title="1 role refused">1 role refused</span>
+          </div>
+          <div class="lane">
+            <span>
+              <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+              <a class="hit clip" href="#" title="Redis">Redis</a>
+              <span class="acts">
+                <button class="ib" aria-label="Ask the Lead about Redis" title="Ask the Lead (⌘L)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for Redis" title="Actions for Redis">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </span>
+            <span class="way"><i class="seg" style="left: 0.00%; width: 100.00%; height: 3px; background: var(--map-line)" title="09:00 Healthy: hit 97%"></i></span>
+            <span class="clip" style="padding-left: 12px; display: block; line-height: 40px" title="hit 97%">hit 97%</span>
+          </div>
+          <div class="over" aria-hidden="true">
+            <svg fill="none" preserveAspectRatio="none" viewBox="0 0 1000 360">
+              <path style="stroke: var(--danger)" d="M822 180 L856 140 V20 M856 140 L924 260" stroke-width="1.5" vector-effect="non-scaling-stroke"></path>
+            </svg>
+            <span class="veil" style="left: 100.00%"></span>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+  <footer class="stat" aria-label="Status bar">
+    <span class="path clip">Azure <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">System</span></span>
+    <span class="end"><span class="bi">main</span></span>
+  </footer>
+</div>

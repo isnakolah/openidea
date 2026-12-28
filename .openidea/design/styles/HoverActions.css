@@ -1,0 +1,56 @@
+/* src/features/plugins/HoverActions.module.css */
+.HoverActions__layer {
+  position: absolute;
+  z-index: 24;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 90ms ease-out;
+}
+.HoverActions__layer[data-visible="true"] {
+  pointer-events: auto;
+  opacity: 1;
+}
+.HoverActions__button, .HoverActions__overflow {
+  height: 16px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--fg-muted);
+  font-family: var(--font-ui);
+  font-size: var(--fs-small);
+}
+.HoverActions__button {
+  width: 16px;
+}
+.HoverActions__overflow {
+  width: 18px;
+}
+.HoverActions__button:has(.HoverActions__label) {
+  width: auto;
+  padding: 0 4px;
+}
+.HoverActions__button:hover, .HoverActions__button[data-shown~="hover"], .HoverActions__button:focus-visible, .HoverActions__button[data-shown~="focus-visible"], .HoverActions__overflow:hover, .HoverActions__overflow[data-shown~="hover"], .HoverActions__overflow:focus-visible, .HoverActions__overflow[data-shown~="focus-visible"] {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+.HoverActions__button svg {
+  width: 14px;
+  height: 14px;
+  opacity: 0.8;
+}
+.HoverActions__button:hover svg, .HoverActions__button[data-shown~="hover"] svg, .HoverActions__button:focus-visible svg, .HoverActions__button[data-shown~="focus-visible"] svg {
+  opacity: 1;
+}
+.HoverActions__label {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

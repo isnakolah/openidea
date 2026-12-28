@@ -1,0 +1,614 @@
+/* src/features/factory/shared/Message.module.css */
+.Message__text {
+  color: var(--fg-strong);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.Message__text:not(:last-child) {
+  margin-bottom: 3px;
+}
+.Message__delivery code, .Message__record code, .Message__access code, .Message__event code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.Message__more {
+  position: absolute;
+  top: -2px;
+  right: 0;
+  opacity: 0;
+}
+.Message__say:hover .Message__more, .Message__say[data-shown~="hover"] .Message__more, .Message__say:focus-within .Message__more, .Message__say[data-shown~="focus-within"] .Message__more, .Message__moreOpen {
+  opacity: 1;
+}
+.Message__answers {
+  max-width: 100%;
+  padding: 0 0 0 8px;
+  overflow: hidden;
+  border: 0;
+  border-left: 2px solid var(--border-strong);
+  background: none;
+  color: var(--fg-secondary);
+  font: inherit;
+  font-size: var(--fs-tiny);
+  line-height: 16px;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Message__answers:hover, .Message__answers[data-shown~="hover"] {
+  color: var(--fg);
+}
+.Message__link {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  text-align: start;
+}
+.Message__link:hover, .Message__link[data-shown~="hover"], .Message__word:hover, .Message__word[data-shown~="hover"] {
+  text-decoration: underline;
+}
+.Message__earlier {
+  color: var(--fg-secondary);
+  font-size: var(--fs-tiny);
+  line-height: 16px;
+}
+.Message__earlier > p {
+  margin: 2px 0 0;
+}
+.Message__edit {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: var(--space-1-5);
+}
+.Message__edit > div {
+  display: flex;
+  gap: var(--space-1-5);
+}
+.Message__edit textarea {
+  padding: 6px 8px;
+  resize: vertical;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--bg-field);
+  box-shadow: inset 0 0 0 1px var(--border-button);
+  color: var(--fg-strong);
+  font: inherit;
+}
+.Message__edit textarea:focus, .Message__edit textarea[data-shown~="focus"] {
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--focus-ring), 0 0 0 1px var(--focus-ring);
+}
+.Message__event {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  color: var(--fg-secondary);
+  font-size: var(--fs-tiny);
+  line-height: 16px;
+}
+.Message__event::before, .Message__event::after {
+  flex: 1;
+  height: 1px;
+  background: var(--border-content);
+  content: "";
+}
+.Message__event > span {
+  flex: none;
+  max-width: 86%;
+  text-align: center;
+}
+.Message__event b {
+  color: var(--fg);
+  font-weight: 600;
+}
+.Message__round::before, .Message__round::after {
+  background: var(--border-strong);
+}
+.Message__delivery, .Message__fact {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-tiny);
+  line-height: 16px;
+}
+.Message__delivery {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.Message__fact > svg, .Message__fact > span:first-child {
+  flex: none;
+  margin-top: 2px;
+}
+.Message__delivery > b, .Message__word {
+  color: var(--fg);
+  font-weight: 600;
+}
+.Message__word {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: inherit;
+  line-height: inherit;
+}
+.Message__waiting > b, .Message__waiting > .Message__word, .Message__waiting > .Message__deliveryIcon {
+  color: var(--warning);
+}
+.Message__going > b, .Message__going > .Message__word, .Message__going > .Message__deliveryIcon {
+  color: var(--link);
+}
+.Message__good > b, .Message__good > .Message__word, .Message__good > .Message__deliveryIcon {
+  color: var(--success);
+}
+.Message__bad > b, .Message__bad > .Message__word, .Message__bad > .Message__deliveryIcon {
+  color: var(--danger);
+}
+.Message__attachment {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--space-2);
+  max-width: 100%;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--fs-small);
+  line-height: 16px;
+  text-align: start;
+}
+.Message__attachment:hover:not(:disabled), .Message__attachment[data-shown~="hover"]:not(:disabled) {
+  background: var(--bg-elev);
+}
+.Message__attachment:disabled {
+  color: var(--fg-muted);
+}
+.Message__proofTags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.Message__proofTag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  height: 20px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--bg-elev);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--fs-tiny);
+  --icon-color: var(--fg-secondary);
+}
+.Message__proofTag:hover:not(:disabled), .Message__proofTag[data-shown~="hover"]:not(:disabled) {
+  background: var(--bg-hover);
+}
+.Message__proofTag > svg {
+  flex: none;
+}
+.Message__proofTag > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Message__proofTag > small {
+  flex: none;
+  color: var(--fg-secondary);
+  font-size: inherit;
+}
+.Message__proofTagFailed > small {
+  color: var(--danger);
+}
+.Message__proofTag:disabled {
+  color: var(--fg-muted);
+}
+.Message__thumb {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 30px;
+  border-radius: 3px;
+  background: var(--bg-elev);
+  box-shadow: inset 0 0 0 1px var(--border-content);
+  color: var(--fg-secondary);
+}
+.Message__attachmentText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.Message__attachmentText > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Message__attachmentText > small {
+  color: var(--fg-secondary);
+  font-size: var(--fs-tiny);
+}
+.Message__access {
+  --line: var(--border-strong);
+  --wash: var(--bg-elev);
+  --mark: var(--fg-secondary);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--fg);
+  font-size: var(--fs-small);
+  line-height: 17px;
+}
+.Message__asked {
+  --line: var(--border-feedback-warning);
+  --wash: var(--bg-feedback-warning);
+  --mark: var(--warning);
+}
+.Message__open {
+  --line: var(--border-feedback-success);
+  --wash: var(--bg-feedback-success);
+  --mark: var(--success);
+}
+.Message__refused {
+  --line: var(--border-feedback-error);
+  --wash: var(--bg-feedback-error);
+  --mark: var(--danger);
+}
+.Message__access > header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 28px;
+  padding: 0 8px 0 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--wash);
+  white-space: nowrap;
+}
+.Message__access > header > svg, .Message__access > header > span:first-child {
+  color: var(--mark);
+}
+.Message__access b, .Message__accessLine b {
+  font-weight: 600;
+}
+.Message__who {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-secondary);
+  text-overflow: ellipsis;
+}
+.Message__scope {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  min-height: 26px;
+  margin: 8px 10px 0;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--bg-elev);
+  color: var(--fg-secondary);
+}
+.Message__scope > code {
+  overflow: hidden;
+  color: var(--fg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Message__steps, .Message__stepsLine {
+  display: flex;
+  margin: 0;
+  padding: 10px 10px 4px;
+  list-style: none;
+}
+.Message__steps {
+  flex-direction: column;
+}
+.Message__steps > li, .Message__stepsLine > li {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding-bottom: 8px;
+}
+.Message__steps > li:not(:last-child)::before {
+  position: absolute;
+  top: 14px;
+  bottom: -3px;
+  left: 4px;
+  width: 1px;
+  background: var(--border-strong);
+  content: "";
+}
+.Message__steps i, .Message__stepsLine i {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin-top: 4px;
+  border-radius: 50%;
+  background: var(--tone, var(--fg-muted));
+}
+.Message__steps b {
+  flex: none;
+  width: 64px;
+  color: var(--tone, inherit);
+}
+.Message__steps time {
+  flex: none;
+  min-width: 34px;
+  color: var(--fg-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.Message__steps li > span {
+  flex: 1;
+  min-width: 0;
+}
+.Message__access li[data-tone="asked"] {
+  --tone: var(--warning);
+}
+.Message__access li[data-tone="good"] {
+  --tone: var(--success);
+}
+.Message__access li[data-tone="bad"] {
+  --tone: var(--danger);
+}
+.Message__access li[data-tone="later"] i {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--fg-muted);
+}
+.Message__access li[data-tone="later"] b {
+  color: var(--fg-secondary);
+  font-weight: 400;
+}
+.Message__stepsLine {
+  align-items: center;
+  gap: 5px;
+  padding: 8px 10px;
+  font-size: var(--fs-tiny);
+  white-space: nowrap;
+}
+.Message__stepsLine > li {
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+}
+.Message__stepsLine > li:not(:first-child) {
+  flex: 1;
+}
+.Message__stepsLine > li:not(:first-child)::before {
+  flex: 1;
+  min-width: 4px;
+  height: 1px;
+  background: var(--border-strong);
+  content: "";
+}
+.Message__stepsLine i {
+  margin: 0;
+}
+.Message__stepsLine b {
+  color: var(--tone, inherit);
+}
+.Message__stepsLine time {
+  color: var(--fg-secondary);
+}
+.Message__access > footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: 6px 10px;
+  border-top: 1px solid var(--border-strong);
+  color: var(--fg-secondary);
+}
+.Message__accessLine {
+  --wash: var(--bg-elev);
+  --mark: var(--fg);
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--space-1-5);
+  max-width: 100%;
+  margin-top: 4px;
+  padding: 2px 8px 2px 6px;
+  border-radius: 6px;
+  background: var(--wash);
+  color: var(--fg-secondary);
+  font-size: var(--fs-tiny);
+  line-height: 16px;
+}
+.Message__accessLine > b, .Message__accessLine > svg {
+  flex: none;
+  color: var(--mark);
+}
+.Message__accessLine > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Message__record {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: 5px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  color: var(--fg);
+  font-size: var(--fs-small);
+  line-height: 17px;
+}
+.Message__recordWaiting {
+  background: var(--bg-feedback-warning);
+  box-shadow: inset 0 0 0 1px var(--border-feedback-warning);
+}
+.Message__recordWaiting > header > svg {
+  color: var(--warning);
+}
+.Message__record > header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+.Message__record > header > b {
+  font-weight: 600;
+}
+.Message__record dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-0-5) 10px;
+  margin: 0;
+}
+.Message__record dt {
+  color: var(--fg-secondary);
+}
+.Message__record dd {
+  min-width: 0;
+  margin: 0;
+}
+.Message__say {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  line-height: 1.45;
+}
+.Message__say > header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 20px;
+}
+.Message__say > header > b {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.Message__say > header > time {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.Message__say > header > small {
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Message__sayWaiting, .Message__saySoft {
+  padding: 8px 10px;
+  border: 1px solid var(--border-feedback-warning);
+  border-radius: 8px;
+  background: var(--bg-elev);
+}
+.Message__saySoft {
+  border-color: color-mix(in srgb, var(--info) 34%, var(--border-content));
+}
+.Message__said {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  min-width: 0;
+  padding-left: 24px;
+  line-height: 18px;
+}
+.Message__said .Message__text {
+  color: var(--fg);
+}
+.Message__said .Message__text:not(:last-child) {
+  margin-bottom: 0;
+}
+.Message__line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 16px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  line-height: 16px;
+}
+.Message__line > svg {
+  flex: none;
+  --icon-color: currentColor;
+}
+.Message__line > .Message__word {
+  color: inherit;
+  font-weight: 400;
+  text-align: start;
+}
+.Message__lineWaits {
+  color: var(--warning);
+}
+.Message__lineFailed {
+  color: var(--danger);
+}
+.Message__about {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  max-width: 100%;
+  min-height: 18px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: var(--fs-small);
+  text-align: start;
+}
+.Message__about > svg {
+  flex: none;
+}
+.Message__about > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+button.Message__about:hover, button.Message__about[data-shown~="hover"] {
+  color: var(--fg);
+}
+button.Message__about:focus-visible, button.Message__about[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.Message__rowText {
+  max-width: 72ch;
+  line-height: 20px;
+}
+.Message__rowText > .Message__text {
+  margin: 0;
+  color: var(--fg);
+}
+.Message__chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin-top: 4px;
+}
+.Message__chips > .Message__proofTag {
+  height: 22px;
+  padding: 0 8px;
+  background: var(--bg-button);
+  box-shadow: inset 0 0 0 1px var(--border-button);
+  font-size: var(--fs-small);
+}
+.Message__chips > .Message__proofTag:hover:not(:disabled), .Message__chips > .Message__proofTag[data-shown~="hover"]:not(:disabled) {
+  background: var(--bg-hover);
+}

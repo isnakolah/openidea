@@ -1,0 +1,187 @@
+/* src/features/factory/shared/NeedsBadge.module.css */
+.NeedsBadge__badge {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  border-radius: var(--radius-small);
+  color: var(--warning);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.NeedsBadge__badge > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.NeedsBadge__badge:hover, .NeedsBadge__badge[data-shown~="hover"], .NeedsBadge__badge[aria-expanded="true"] {
+  background: var(--bg-toolbar-hover);
+}
+.NeedsBadge__badge:focus-visible, .NeedsBadge__badge[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+.NeedsBadge__card {
+  height: 17px;
+  margin: -1px 0 -1px -4px;
+  padding: 0 5px 0 3px;
+  font-size: var(--fs-tiny);
+  line-height: 15px;
+}
+.NeedsBadge__row {
+  height: 18px;
+  padding: 0 5px 0 3px;
+  font-size: var(--fs-small);
+}
+.NeedsBadge__icon {
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+}
+.NeedsBadge__question {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  box-sizing: border-box;
+  width: 300px;
+  padding: 8px 10px 10px 12px;
+}
+.NeedsBadge__question > * {
+  flex: none;
+}
+.NeedsBadge__question h3 {
+  margin: 0;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.NeedsBadge__question h3:focus, .NeedsBadge__question h3[data-shown~="focus"] {
+  outline: none;
+}
+.NeedsBadge__question p {
+  margin: 0;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  line-height: 17px;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.NeedsBadge__question p > b {
+  font-weight: 600;
+}
+.NeedsBadge__impact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  margin: 0;
+  padding: 0 0 0 16px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  line-height: 17px;
+  list-style: disc;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.NeedsBadge__proof {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.NeedsBadge__proof > button {
+  background: var(--bg-toolbar-hover);
+}
+.NeedsBadge__proof > button:hover:enabled, .NeedsBadge__proof > button[data-shown~="hover"]:enabled {
+  background: var(--bg-toolbar-pressed);
+}
+.NeedsBadge__question > .NeedsBadge__change {
+  align-self: flex-start;
+  max-width: 100%;
+  margin-left: -8px;
+}
+.NeedsBadge__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 22px;
+  font-size: var(--fs-small);
+}
+.NeedsBadge__bell {
+  flex: none;
+  color: var(--warning);
+}
+.NeedsBadge__number {
+  flex: none;
+  font-family: var(--font-mono);
+}
+.NeedsBadge__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.NeedsBadge__waited {
+  flex: none;
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+.NeedsBadge__free {
+  flex: none;
+  color: var(--info);
+  white-space: nowrap;
+}
+.NeedsBadge__question > .NeedsBadge__changed, .NeedsBadge__words > .NeedsBadge__wrong {
+  color: var(--warning);
+}
+.NeedsBadge__answers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin-top: 4px;
+}
+.NeedsBadge__answers > button {
+  max-width: 100%;
+  height: auto;
+  min-height: var(--h-control);
+  padding-block: 3px;
+  line-height: 16px;
+  white-space: normal;
+}
+.NeedsBadge__words {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: 4px;
+}
+.NeedsBadge__words textarea {
+  box-sizing: border-box;
+  min-height: 48px;
+  max-height: 160px;
+  padding: 5px 8px;
+  resize: none;
+  border: 0;
+  border-radius: var(--radius-control);
+  outline: none;
+  background: var(--bg-field);
+  box-shadow: inset 0 0 0 1px var(--border-button);
+  color: var(--fg);
+  font: inherit;
+  line-height: 18px;
+}
+.NeedsBadge__words textarea::placeholder {
+  color: var(--fg-secondary);
+}
+.NeedsBadge__words textarea:focus, .NeedsBadge__words textarea[data-shown~="focus"] {
+  box-shadow: inset 0 0 0 1px var(--focus-ring), 0 0 0 1px var(--focus-ring);
+}
+.NeedsBadge__words textarea[aria-invalid="true"] {
+  box-shadow: inset 0 0 0 1px var(--danger), 0 0 0 1px var(--danger);
+}

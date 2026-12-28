@@ -1,0 +1,134 @@
+<div class="ui-Dialog__dialog ui-Dialog__popup FindInFiles__dialog" style="width: 820px;max-height:798px;position:relative;inset:auto;max-width:none;max-height:none;box-sizing:border-box;width:820px;height:698px" aria-label="Replace in Files" aria-modal="true" data-platform="mac" role="dialog">
+  <div class="ui-Dialog__body" data-dialog-body="">
+    <div class="FindInFiles__root">
+      <header class="FindInFiles__header">
+        <span class="FindInFiles__title">Replace in Files</span>
+        <span class="FindInFiles__spacer"></span>
+        <div class="FindInFiles__tools">
+          <label class="Checkbox__row FindInFiles__maskToggle">
+            <span class="Checkbox__boxWrap">
+              <input class="Checkbox__native" aria-checked="false" type="checkbox">
+              <span class="Checkbox__box" aria-hidden="true"></span>
+            </span>
+            <span class="Checkbox__label"><span>File mask:</span></span>
+          </label>
+          <div class="FindInFiles__mask FindInFiles__maskOff">
+            <input class="FindInFiles__maskInput" aria-label="File mask" placeholder="">
+            <button class="Button__iconButton Button__is-small" aria-label="Recent file masks" title="" type="button">
+              <svg class="icons__icon" data-icon="chevron-down" aria-hidden="true" height="11" width="11"></svg>
+            </button>
+          </div>
+          <button class="Button__iconButton Button__is-normal" aria-label="Search Context" aria-pressed="false" title="" type="button">
+            <svg class="icons__icon icons__mono" data-icon="filter" aria-hidden="true" height="16" width="16"></svg>
+          </button>
+          <button class="Button__iconButton Button__is-normal" aria-label="Pin Window" aria-pressed="false" title="" type="button">
+            <svg class="icons__icon icons__mono" data-icon="pin" aria-hidden="true" height="16" width="16"></svg>
+          </button>
+        </div>
+      </header>
+      <div class="FindInFiles__fields">
+        <div>
+          <div class="Input__searchField Input__framed FindInFiles__field" data-shown="focus-within">
+            <button class="Button__iconButton Button__is-small Input__leading" aria-keyshortcuts="⌥↓" aria-label="Recent Searches" title="" type="button">
+              <svg class="icons__icon icons__mono" data-icon="search-history" aria-hidden="true" height="14" width="14"></svg>
+            </button>
+            <textarea class="Input__searchInput Input__searchArea Input__searchAreaSingle" aria-label="Text to find" aria-multiline="true" data-keep="" data-shown="focus focus-visible" placeholder="Search" rows="1" wrap="off"></textarea>
+            <button class="Button__iconButton Button__is-small" aria-keyshortcuts="⇧⌘↵" aria-label="New Line" title="" type="button">
+              <svg class="icons__icon icons__mono" data-icon="new-line" aria-hidden="true" height="16" width="16"></svg>
+            </button>
+            <button class="Button__iconButton Button__is-small" aria-keyshortcuts="⌥C" aria-label="Match Case" aria-pressed="false" title="" type="button">
+              <svg class="icons__icon icons__mono" data-icon="case" aria-hidden="true" height="16" width="16"></svg>
+            </button>
+            <button class="Button__iconButton Button__is-small" aria-keyshortcuts="⌥W" aria-label="Words" aria-pressed="false" title="" type="button">
+              <svg class="icons__icon icons__mono" data-icon="word" aria-hidden="true" height="16" width="16"></svg>
+            </button>
+            <button class="Button__iconButton Button__is-small" aria-keyshortcuts="⌥X" aria-label="Regex" aria-pressed="false" title="" type="button">
+              <svg class="icons__icon icons__mono" data-icon="regex" aria-hidden="true" height="16" width="16"></svg>
+            </button>
+          </div>
+        </div>
+        <div>
+          <div class="Input__searchField Input__framed FindInFiles__field">
+            <button class="Button__iconButton Button__is-small Input__leading" aria-keyshortcuts="⌥↓" aria-label="Recent Searches" title="" type="button">
+              <svg class="icons__icon icons__mono" data-icon="search-history" aria-hidden="true" height="14" width="14"></svg>
+            </button>
+            <textarea class="Input__searchInput Input__searchArea Input__searchAreaSingle" aria-label="Replace with" aria-multiline="true" data-keep="" placeholder="Replace" rows="1" wrap="off"></textarea>
+            <button class="Button__iconButton Button__is-small" aria-keyshortcuts="⇧⌘↵" aria-label="New Line" title="" type="button">
+              <svg class="icons__icon icons__mono" data-icon="new-line" aria-hidden="true" height="16" width="16"></svg>
+            </button>
+            <button class="Button__iconButton Button__is-small" aria-keyshortcuts="⌥E" aria-label="Preserve Case" aria-pressed="false" title="" type="button">
+              <svg class="icons__icon icons__mono" data-icon="preserve-case" aria-hidden="true" height="16" width="16"></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="FindInFiles__scopeRow">
+        <div class="src-ui-Tabs__strip src-ui-Tabs__compact">
+          <div class="src-ui-Tabs__scroller" style="overflow:hidden" aria-label="Search scope" role="tablist">
+            <div class="src-ui-Tabs__tab src-ui-Tabs__selected">
+              <button class="src-ui-Tabs__tabButton" aria-selected="true" role="tab" tabindex="0" type="button">
+                <span class="src-ui-Tabs__tabLabel"><span>In Project</span></span>
+              </button>
+            </div>
+            <div class="src-ui-Tabs__tab">
+              <button class="src-ui-Tabs__tabButton" aria-selected="false" role="tab" type="button">
+                <span class="src-ui-Tabs__tabLabel"><span>Module</span></span>
+              </button>
+            </div>
+            <div class="src-ui-Tabs__tab">
+              <button class="src-ui-Tabs__tabButton" aria-selected="false" role="tab" type="button">
+                <span class="src-ui-Tabs__tabLabel"><span>Directory</span></span>
+              </button>
+            </div>
+            <div class="src-ui-Tabs__tab">
+              <button class="src-ui-Tabs__tabButton" aria-selected="false" role="tab" type="button">
+                <span class="src-ui-Tabs__tabLabel"><span>Scope</span></span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="FindInFiles__split">
+        <div class="FindInFiles__results" aria-busy="false">
+          <div class="ui-List__list ui-List__emptyWrap" style="overflow:hidden" aria-label="Matches" role="listbox">
+            <div class="FindInFiles__empty">Type search query to find in files</div>
+          </div>
+        </div>
+      </div>
+      <footer class="FindInFiles__footer">
+        <div class="FindInFiles__footerOptions">
+          <label class="Checkbox__row">
+            <span class="Checkbox__boxWrap">
+              <input class="Checkbox__native" aria-checked="false" type="checkbox">
+              <span class="Checkbox__box" aria-hidden="true"></span>
+            </span>
+            <span class="Checkbox__label"><span>Open results in new tab</span></span>
+          </label>
+          <label class="Checkbox__row">
+            <span class="Checkbox__boxWrap">
+              <input class="Checkbox__native" aria-checked="false" type="checkbox">
+              <span class="Checkbox__box" aria-hidden="true"></span>
+            </span>
+            <span class="Checkbox__label">Preview</span>
+          </label>
+        </div>
+        <div class="FindInFiles__footerGroup">
+          <kbd class="FindInFiles__okHint">⌘↵</kbd>
+          <button class="Button__button Button__secondary" disabled="" type="button">Open in Find Window</button>
+        </div>
+        <div class="FindInFiles__footerGroup">
+          <button class="Button__button Button__secondary" disabled="" title="⌥⇧↵" type="button"><span>Replace All</span></button>
+          <button class="Button__button Button__primary" disabled="" type="button">Replace</button>
+        </div>
+      </footer>
+    </div>
+  </div>
+  <div class="ui-Dialog__resizeEdge ui-Dialog__resizeN" aria-hidden="true"></div>
+  <div class="ui-Dialog__resizeEdge ui-Dialog__resizeS" aria-hidden="true"></div>
+  <div class="ui-Dialog__resizeEdge ui-Dialog__resizeW" aria-hidden="true"></div>
+  <div class="ui-Dialog__resizeEdge ui-Dialog__resizeE" aria-hidden="true"></div>
+  <div class="ui-Dialog__resizeEdge ui-Dialog__resizeNW" aria-hidden="true"></div>
+  <div class="ui-Dialog__resizeEdge ui-Dialog__resizeNE" aria-hidden="true"></div>
+  <div class="ui-Dialog__resizeEdge ui-Dialog__resizeSW" aria-hidden="true"></div>
+  <div class="ui-Dialog__resizeGrip" aria-label="Resize" aria-orientation="vertical" role="separator"></div>
+</div>

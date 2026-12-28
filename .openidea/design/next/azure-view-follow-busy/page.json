@@ -1,0 +1,27 @@
+{
+  "title": "A busy hour (29 Dec)",
+  "group": "azure-agents-followed",
+  "place": 230,
+  "ownStyles": true,
+  "rows": [
+    { "id": "asking-and-stopping", "title": "Asking and stopping" }
+  ],
+  "frames": [
+    {
+      "id": "follow-busy",
+      "title": "A busy hour (29 Dec)",
+      "caption": "Follow for agents in Azure, the database, requests, the browser and the terminal.",
+      "row": "asking-and-stopping",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 980,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1020 },
+        { "id": "who-works", "title": "Who works", "height": 1020 },
+        { "id": "findings", "title": "Findings", "height": 1020 },
+        { "id": "changes", "title": "Changes", "height": 1020 }
+      ]
+    }
+  ]
+}

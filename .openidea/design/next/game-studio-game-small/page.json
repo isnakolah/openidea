@@ -1,0 +1,24 @@
+{
+  "title": "In a small window: pointing still works",
+  "group": "game-studio",
+  "place": 660,
+  "ownStyles": true,
+  "rows": [
+    { "id": "dark-theme-a-small-window-and-when-something-is-missing-stopped", "title": "Dark theme, a small window, and when something is missing, stopped, too big or stuck" }
+  ],
+  "frames": [
+    {
+      "id": "game-small",
+      "title": "In a small window: pointing still works",
+      "caption": "One round, never built. It is kept whole, because the screens are one loop.",
+      "row": "dark-theme-a-small-window-and-when-something-is-missing-stopped",
+      "x": 0,
+      "y": 0,
+      "width": 960,
+      "height": 640,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

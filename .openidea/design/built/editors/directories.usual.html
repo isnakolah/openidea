@@ -1,0 +1,169 @@
+<div class="workbench-EditorArea__area BackgroundImage__surface BackgroundImage__glassClear" style="--project-color:#b08b14;--project-color-end:#bb7f19;--project-gradient-x:30px;--project-tint:color-mix( in srgb, #b08b14 22%, transparent );--project-fade-height:300px;--project-gradient:radial-gradient( 600px 300px at 30px 0, color-mix( in srgb, #b08b14 22%, transparent ), transparent );position:relative;inset:auto;box-sizing:border-box;width:1074px;height:822px" data-editor-area="">
+  <div class="view-EditorArea__area">
+    <div class="view-EditorArea__paneFrame view-EditorArea__paneFrameSingle">
+      <section class="view-EditorArea__pane" aria-label="Editor" data-focus-active="" data-focus-scope="">
+        <div class="src-ui-Tabs__strip src-ui-Tabs__editor view-EditorArea__tabs">
+          <div class="src-ui-Tabs__scroller" style="overflow:hidden" aria-label="Editor tabs" role="tablist">
+            <div class="src-ui-Tabs__tab src-ui-Tabs__selected src-ui-Tabs__closable" style="--tab-tint-strength: var(--file-tint-strength);">
+              <button class="src-ui-Tabs__tabButton" aria-selected="true" role="tab" tabindex="0" type="button">
+                <svg class="icons__icon icons__mono src-ui-Tabs__tabIcon" data-icon="diff" aria-hidden="true" height="14" width="14"></svg>
+                <span class="src-ui-Tabs__tabLabel">source ↔ target</span>
+              </button>
+              <span class="src-ui-Tabs__closeSlot">
+                <button class="Button__iconButton Button__is-small Button__closeButton src-ui-Tabs__close" aria-label="Close Tab" title="" type="button">
+                  <svg class="icons__icon Button__closeIdle" data-icon="project-tab-close" aria-hidden="true" height="16" width="16"></svg>
+                  <svg class="icons__icon Button__closeHovered" data-icon="project-tab-close-hovered" aria-hidden="true" height="16" width="16"></svg>
+                </button>
+              </span>
+            </div>
+          </div>
+          <div class="src-ui-Tabs__trailing">
+            <div class="view-EditorArea__tabActions">
+              <button class="Button__iconButton Button__is-small" aria-label="Split Right" title="" type="button">
+                <svg class="icons__icon icons__mono" data-icon="split" aria-hidden="true" height="16" width="16"></svg>
+              </button>
+              <button class="Button__iconButton Button__is-small" aria-expanded="false" aria-haspopup="menu" aria-label="Tab Actions" title="" type="button">
+                <svg class="icons__icon icons__mono" data-icon="more" aria-hidden="true" height="16" width="16"></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="view-EditorArea__body">
+          <div class="view-EditorArea__content" role="tabpanel">
+            <div class="view-EditorArea__kind" data-shown="focus focus-visible" tabindex="-1">
+              <div class="DirectoryCompare__root">
+                <div class="DirectoryCompare__toolbar">
+                  <div class="DirectoryCompare__toolbarGroup">
+                    <button class="Button__iconButton Button__is-small" aria-label="Refresh" title="" type="button">
+                      <svg class="icons__icon icons__mono" data-icon="refresh" aria-hidden="true" height="16" width="16"></svg>
+                    </button>
+                    <button class="Button__iconButton Button__is-small" aria-label="Swap Sides" title="" type="button">
+                      <svg class="icons__icon icons__mono" data-icon="swap-panels" aria-hidden="true" height="16" width="16"></svg>
+                    </button>
+                    <button class="Button__iconButton Button__is-small" aria-keyshortcuts="F4" aria-label="Jump to Source" disabled="" title="" type="button">
+                      <svg class="icons__icon icons__mono" data-icon="edit" aria-hidden="true" height="16" width="16"></svg>
+                    </button>
+                    <button class="Button__iconButton Button__is-small" aria-label="Compare New Files with Each Other" disabled="" title="" type="button">
+                      <svg class="icons__icon icons__mono" data-icon="diff" aria-hidden="true" height="16" width="16"></svg>
+                    </button>
+                    <button class="Select__trigger Select__framed DirectoryCompare__select" aria-expanded="false" aria-haspopup="listbox" aria-label="Compare by" title="Compare by" type="button">
+                      <span class="Select__value">Binary content</span>
+                      <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+                    </button>
+                    <button class="Button__iconButton Button__is-small" aria-label="Show files only on left" aria-pressed="true" title="" type="button">
+                      <svg class="icons__icon icons__mono" data-icon="diff-arrow-right@14" aria-hidden="true" height="16" width="16"></svg>
+                    </button>
+                    <button class="Button__iconButton Button__is-small" aria-label="Show different files" aria-pressed="true" title="" type="button">
+                      <svg class="icons__icon icons__mono" data-icon="diff" aria-hidden="true" height="16" width="16"></svg>
+                    </button>
+                    <button class="Button__iconButton Button__is-small" aria-label="Show identical files" aria-pressed="false" title="" type="button">
+                      <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="16" width="16"></svg>
+                    </button>
+                    <button class="Button__iconButton Button__is-small" aria-label="Show files only on right" aria-pressed="true" title="" type="button">
+                      <svg class="icons__icon icons__mono" data-icon="diff-arrow-left@14" aria-hidden="true" height="16" width="16"></svg>
+                    </button>
+                  </div>
+                  <div class="DirectoryCompare__toolbarGroup">
+                    <button class="Button__button Button__secondary Button__small" disabled="" type="button">Synchronize Selected</button>
+                    <button class="Button__button Button__secondary Button__small" title="Runs the operations of every row the filters show · ⌘↵" type="button">
+                      Synchronize All
+                    </button>
+                  </div>
+                  <input class="Input__input Input__framed DirectoryCompare__filter" aria-label="Filter by name" placeholder="Filter by name" title="Text or a pattern such as *.java; ! excludes, &amp; and | combine">
+                </div>
+                <div class="DirectoryCompare__paths">
+                  <span class="DirectoryCompare__path">
+                    <input class="Input__input Input__framed DirectoryCompare__pathInput" aria-label="Left folder" title="/dev/acme-api/source" value="/dev/acme-api/source">
+                    <button class="Button__iconButton Button__is-small" aria-label="Choose left folder" title="" type="button">
+                      <svg class="icons__icon" data-icon="folder" aria-hidden="true" height="16" width="16"></svg>
+                    </button>
+                  </span>
+                  <span class="DirectoryCompare__path">
+                    <input class="Input__input Input__framed DirectoryCompare__pathInput" aria-label="Right folder" title="/dev/acme-api/target" value="/dev/acme-api/target">
+                    <button class="Button__iconButton Button__is-small" aria-label="Choose right folder" title="" type="button">
+                      <svg class="icons__icon" data-icon="folder" aria-hidden="true" height="16" width="16"></svg>
+                    </button>
+                  </span>
+                </div>
+                <div class="DirectoryCompare__body">
+                  <div class="Splitter__group" style="height: 100%; width: 100%; overflow: hidden; display: flex; flex-flow: column; touch-action: pan-x;" data-group="true">
+                    <div style="min-height: 0px; max-height: 100%; height: auto; min-width: 0px; max-width: 100%; width: auto; border: 0px; padding: 0px; margin: 0px; display: flex; flex: 40 1 0px; overflow: visible;" data-panel="true">
+                      <div class="Splitter__panel DirectoryCompare__panel" style="max-height: 100%; max-width: 100%; flex-grow: 1; overflow: auto; touch-action: pan-x;overflow:hidden">
+                        <div class="DirectoryCompare__table" aria-label="Compared files" aria-multiselectable="true" aria-rowcount="3" role="grid">
+                          <div role="rowgroup">
+                            <div class="DirectoryCompare__head" aria-rowindex="1" role="row">
+                              <span class="DirectoryCompare__cell" role="columnheader">Name</span>
+                              <span class="DirectoryCompare__cell DirectoryCompare__size" role="columnheader">Size</span>
+                              <span class="DirectoryCompare__cell DirectoryCompare__date" role="columnheader">Date</span>
+                              <span aria-label="Status" role="columnheader"></span>
+                              <span class="DirectoryCompare__cell DirectoryCompare__date" role="columnheader">Date</span>
+                              <span class="DirectoryCompare__cell DirectoryCompare__size" role="columnheader">Size</span>
+                              <span class="DirectoryCompare__cell" role="columnheader">Name</span>
+                            </div>
+                          </div>
+                          <div class="ui-List__list DirectoryCompare__list" style="overflow:hidden" role="rowgroup" tabindex="0">
+                            <div class="ui-List__sizer" style="height: 44px;">
+                              <div class="ui-List__row" style="top: 0px; height: 22px;" aria-rowindex="2" aria-selected="false" role="row">
+                                <div class="DirectoryCompare__row DirectoryCompare__leftOnly" role="none">
+                                  <span class="DirectoryCompare__cell" role="gridcell" title="customers.txt · 120 B · 01/08/2026 12:00 PM">
+                                    <svg class="icons__icon icons__mono" data-icon="file-text" aria-hidden="true" height="14" width="14"></svg>
+                                    <span class="DirectoryCompare__text">customers.txt</span>
+                                  </span>
+                                  <span class="DirectoryCompare__cell DirectoryCompare__size" role="gridcell">120 B</span>
+                                  <span class="DirectoryCompare__cell DirectoryCompare__date" role="gridcell">01/08/2026 12:00 PM</span>
+                                  <span class="DirectoryCompare__cell DirectoryCompare__marker" role="gridcell">
+                                    <button class="DirectoryCompare__sync DirectoryCompare__planned" aria-label="Only on left: Copy to Right" title="Only on left: Copy to Right" type="button">
+                                      <svg class="icons__icon icons__mono" data-icon="diff-arrow-right@14" aria-hidden="true" height="14" width="14"></svg>
+                                    </button>
+                                  </span>
+                                  <span class="DirectoryCompare__cell DirectoryCompare__date" role="gridcell"></span>
+                                  <span class="DirectoryCompare__cell DirectoryCompare__size" role="gridcell"></span>
+                                  <span class="DirectoryCompare__cell" role="gridcell"></span>
+                                </div>
+                              </div>
+                              <div class="ui-List__row" style="top: 22px; height: 22px;" aria-rowindex="3" aria-selected="false" role="row">
+                                <div class="DirectoryCompare__row DirectoryCompare__different" role="none">
+                                  <span class="DirectoryCompare__cell" role="gridcell" title="orders.txt · 120 B · 01/08/2026 12:00 PM">
+                                    <svg class="icons__icon icons__mono" data-icon="file-text" aria-hidden="true" height="14" width="14"></svg>
+                                    <span class="DirectoryCompare__text">orders.txt</span>
+                                  </span>
+                                  <span class="DirectoryCompare__cell DirectoryCompare__size" role="gridcell">120 B</span>
+                                  <span class="DirectoryCompare__cell DirectoryCompare__date" role="gridcell">01/08/2026 12:00 PM</span>
+                                  <span class="DirectoryCompare__cell DirectoryCompare__marker" role="gridcell">
+                                    <button class="DirectoryCompare__sync" aria-label="Contents differ: Do nothing" title="Contents differ: Do nothing" type="button">
+                                      <svg class="icons__icon icons__mono" data-icon="diff" aria-hidden="true" height="14" width="14"></svg>
+                                    </button>
+                                  </span>
+                                  <span class="DirectoryCompare__cell DirectoryCompare__date" role="gridcell">01/09/2026 12:00 PM</span>
+                                  <span class="DirectoryCompare__cell DirectoryCompare__size" role="gridcell">144 B</span>
+                                  <span class="DirectoryCompare__cell" role="gridcell" title="orders.txt · 144 B · 01/09/2026 12:00 PM">
+                                    <svg class="icons__icon icons__mono" data-icon="file-text" aria-hidden="true" height="14" width="14"></svg>
+                                    <span class="DirectoryCompare__text">orders.txt</span>
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                        <div class="DirectoryCompare__summary" role="status">
+                          1 different, 1 only on left, 0 only on right, 1 identical · Space or a click in the middle column changes the selected rows' operations
+                        </div>
+                      </div>
+                    </div>
+                    <div class="Splitter__handle" style="flex: 0 0 auto; touch-action: none;" aria-label="Preview" aria-orientation="horizontal" aria-valuemax="85" aria-valuemin="15" aria-valuenow="40" data-separator="inactive" role="separator" tabindex="0">
+                    </div>
+                    <div style="min-height: 0px; max-height: 100%; height: auto; min-width: 0px; max-width: 100%; width: auto; border: 0px; padding: 0px; margin: 0px; display: flex; flex: 60 1 0px; overflow: visible;" data-panel="true">
+                      <div class="Splitter__panel DirectoryCompare__panel" style="max-height: 100%; max-width: 100%; flex-grow: 1; overflow: auto; touch-action: pan-x;overflow:hidden">
+                        <div class="DirectoryCompare__message">Select a file to compare its contents</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>

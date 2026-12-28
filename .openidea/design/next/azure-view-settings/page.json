@@ -1,0 +1,32 @@
+{
+  "title": "Azure settings: azure.toml as a form and a file, and first run",
+  "group": "azure-live-in-the-board",
+  "place": 220,
+  "ownStyles": true,
+  "rows": [
+    { "id": "access-cost-settings", "title": "Access, cost, settings" }
+  ],
+  "frames": [
+    {
+      "id": "settings",
+      "title": "Azure settings: azure.toml as a form and a file, and first run",
+      "caption": "The second round of the Azure view: one control for time, a menu on every live thing, and ten new screens.",
+      "row": "access-cost-settings",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 974,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1018 },
+        { "id": "menu", "title": "Menu", "height": 1018 },
+        { "id": "point", "title": "Point", "height": 1018 },
+        { "id": "confirm", "title": "Confirm", "height": 1018 },
+        { "id": "lead", "title": "Lead", "height": 1570 },
+        { "id": "no-azure-cli", "title": "No Azure CLI", "height": 1018 },
+        { "id": "not-signed-in", "title": "Not signed in", "height": 1018 },
+        { "id": "no-settings-yet", "title": "No settings yet", "height": 1018 },
+        { "id": "environments-found", "title": "Environments found", "height": 1018 }
+      ]
+    }
+  ]
+}

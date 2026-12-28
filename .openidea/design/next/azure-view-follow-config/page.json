@@ -1,0 +1,29 @@
+{
+  "title": "Following into App Configuration and Key Vault",
+  "group": "azure-agents-followed",
+  "place": 90,
+  "ownStyles": true,
+  "rows": [
+    { "id": "each-place-azure", "title": "Each place: Azure" }
+  ],
+  "frames": [
+    {
+      "id": "follow-config",
+      "title": "Following into App Configuration and Key Vault",
+      "caption": "Follow for agents in Azure, the database, requests, the browser and the terminal.",
+      "row": "each-place-azure",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1220,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1226 },
+        { "id": "not-following", "title": "Not following", "height": 1226 },
+        { "id": "its-history", "title": "Its history", "height": 1226 },
+        { "id": "the-key-everywhere", "title": "The key everywhere", "height": 1226 },
+        { "id": "the-secret", "title": "The secret", "height": 1226 },
+        { "id": "at-the-end", "title": "At the end", "height": 1226 }
+      ]
+    }
+  ]
+}

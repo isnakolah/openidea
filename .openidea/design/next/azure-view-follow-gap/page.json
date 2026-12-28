@@ -1,0 +1,27 @@
+{
+  "title": "What the Lead wrote, and what nobody looked at",
+  "group": "azure-agents-followed",
+  "place": 240,
+  "ownStyles": true,
+  "rows": [
+    { "id": "looking-back-and-the-record", "title": "Looking back, and the record" }
+  ],
+  "frames": [
+    {
+      "id": "follow-gap",
+      "title": "What the Lead wrote, and what nobody looked at",
+      "caption": "Follow for agents in Azure, the database, requests, the browser and the terminal.",
+      "row": "looking-back-and-the-record",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 900,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 906 },
+        { "id": "sources-named", "title": "Sources named", "height": 906 },
+        { "id": "the-lead-looks", "title": "The Lead looks", "height": 906 },
+        { "id": "the-lead-looked", "title": "The Lead looked", "height": 906 }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "title": "Review: the pull request lists",
+  "group": "azure-review",
+  "place": 290,
+  "ownStyles": true,
+  "rows": [
+    { "id": "in-the-rest-of-the-ide", "title": "In the rest of the IDE" }
+  ],
+  "frames": [
+    {
+      "id": "pr-lists",
+      "title": "Review: the pull request lists",
+      "caption": "One window to read a change and decide on it, for a finished task and for a pull request.",
+      "row": "in-the-rest-of-the-ide",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 852,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 892 }
+      ]
+    }
+  ]
+}

@@ -517,8 +517,25 @@ pub async fn factory_projects(host: &Arc<Host>) -> IdeResult<Vec<FactoryProject>
 /// The design book as it is shown. Without the book when it is still the one called `known`.
 #[command(trust = always)]
 pub async fn factory_design(host: &Arc<Host>, window: &str, known: Option<String>) -> IdeResult<DesignRead> {
-    let (factory, paths) = designs(host, window).await?;
-    design::read(&factory, &paths, known.as_deref()).await
+    match shown_designs(host, window).await? {
+        (Some(source), paths) => design::read(source, &paths, known.as_deref()).await,
+        (None, _) => Ok(design::no_book()),
+    }
+}
+
+/// The book to look at. It is the project's files, so it is there before a factory was started and after it was
+/// turned off; changing it goes through [`designs`].
+async fn shown_designs(host: &Arc<Host>, window: &str) -> IdeResult<(Option<design::Source>, FactoryPaths)> {
+    let paths = host.factory.paths(host, window)?;
+    let source = match host.factory.of(host, window).await? {
+        Some(factory) => Some(design::Source::Factory(factory)),
+        None => design::Source::files(&paths).await?,
+    };
+    Ok((source, paths))
+}
+
+fn no_designs() -> IdeError {
+    IdeError::not_found("The project has no design book")
 }
 
 async fn designs(host: &Arc<Host>, window: &str) -> IdeResult<(Factory, FactoryPaths)> {
@@ -528,22 +545,22 @@ async fn designs(host: &Arc<Host>, window: &str) -> IdeResult<(Factory, FactoryP
 /// One drawing of the design book as a whole still document.
 #[command(trust = always)]
 pub async fn factory_design_drawing(host: &Arc<Host>, window: &str, of: DesignDrawingOf) -> IdeResult<DesignDrawing> {
-    let (factory, paths) = designs(host, window).await?;
-    design::drawing(&factory, &paths, of).await
+    let (source, paths) = shown_designs(host, window).await?;
+    design::drawing(source.ok_or_else(no_designs)?, &paths, of).await
 }
 
 /// Earlier drawings of a state that this computer kept, the newest first.
 #[command(trust = always)]
 pub async fn factory_design_versions(host: &Arc<Host>, window: &str, spot: String) -> IdeResult<Vec<DesignVersion>> {
-    let factory = host.factory.required(host, window).await?;
-    design::versions(&factory, &spot).await
+    let (source, _) = shown_designs(host, window).await?;
+    design::versions(source.ok_or_else(no_designs)?, &spot).await
 }
 
 /// What a state changes of the built screen it was copied from.
 #[command(trust = always)]
 pub async fn factory_design_difference(host: &Arc<Host>, window: &str, spot: String) -> IdeResult<DesignDifferences> {
-    let (factory, paths) = designs(host, window).await?;
-    design::difference(&factory, &paths, &spot).await
+    let (source, paths) = shown_designs(host, window).await?;
+    design::difference(source.ok_or_else(no_designs)?, &paths, &spot).await
 }
 
 /// Copies a frame, adds a state or brings an earlier drawing back.

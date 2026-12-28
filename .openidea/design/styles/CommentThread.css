@@ -1,0 +1,156 @@
+/* src/features/factory/shared/CommentThread.module.css */
+.CommentThread__thread {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.CommentThread__box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 6px 10px 10px;
+  padding: 6px;
+  border: 1px solid var(--border-popup);
+  border-radius: 6px;
+  background: var(--bg-app);
+}
+.CommentThread__box:focus-within, .CommentThread__box[data-shown~="focus-within"] {
+  border-color: var(--focus-ring);
+}
+.CommentThread__ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-0-5);
+}
+.CommentThread__ways > button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg-secondary);
+  font: inherit;
+}
+.CommentThread__ways > button:hover, .CommentThread__ways > button[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.CommentThread__ways > button[aria-pressed="true"] {
+  background: var(--bg-toolbar-selected);
+  color: var(--fg-strong);
+}
+.CommentThread__ways > button:focus-visible, .CommentThread__ways > button[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+.CommentThread__box > textarea {
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  line-height: 18px;
+  outline: none;
+  resize: none;
+}
+.CommentThread__box > textarea::placeholder {
+  color: var(--fg-muted);
+}
+.CommentThread__end {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+.CommentThread__end > span {
+  flex: 1;
+  min-width: 0;
+  padding: 0 6px;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.CommentThread__pending {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 8px 10px 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-content);
+  border-radius: 6px;
+  background: var(--bg-elev);
+}
+.CommentThread__pending > header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  font-size: var(--fs-small);
+}
+.CommentThread__pending > header > b {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-secondary);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.CommentThread__pending > header > svg {
+  flex: none;
+  --icon-color: currentColor;
+}
+.CommentThread__jira {
+  color: var(--info);
+}
+.CommentThread__pullRequest {
+  color: var(--syn-property);
+}
+.CommentThread__pending > header > span:last-child {
+  flex: none;
+  color: var(--fg-muted);
+}
+.CommentThread__checked {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1-5);
+  margin: 0;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  line-height: 17px;
+  text-wrap: pretty;
+}
+.CommentThread__checked > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--success);
+}
+.CommentThread__doubted > svg {
+  color: var(--warning);
+}
+.CommentThread__failed > svg {
+  color: var(--danger);
+}
+.CommentThread__decide {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin-top: 4px;
+}
+.CommentThread__found {
+  margin: 0;
+}
+.CommentThread__thread article .CommentThread__box, .CommentThread__thread article .CommentThread__pending {
+  margin: 6px 0 0;
+}
+.CommentThread__thread article > .CommentThread__box {
+  margin: 6px 10px 10px;
+}
+.CommentThread__thread article > .CommentThread__pending {
+  margin: 8px 10px 10px;
+}

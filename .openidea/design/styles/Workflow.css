@@ -1,0 +1,390 @@
+/* src/features/settings/pages/Workflow.module.css */
+.Workflow__indented {
+  display: flex;
+  flex-direction: column;
+  padding-left: 20px;
+}
+.Workflow__matched {
+  background: color-mix(in srgb, var(--warning) 8%, transparent);
+}
+.Workflow__disabled {
+  color: var(--fg-subtle);
+}
+.Workflow__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 24px;
+}
+.Workflow__column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.Workflow__fontFamily {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.Workflow__inlineRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+  padding: 2px 6px;
+  margin: 0 -6px;
+  border-radius: var(--radius-row);
+}
+.Workflow__unit {
+  color: var(--fg);
+}
+.Workflow__inlineHint {
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+}
+.Workflow__radios {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+}
+.Workflow__radio {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+.Workflow__radio input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+.Workflow__link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+.Workflow__link:hover, .Workflow__link[data-shown~="hover"] {
+  text-decoration: underline;
+}
+.Workflow__note {
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+  line-height: 1.4;
+}
+.Workflow__ok {
+  color: var(--success, var(--fg-muted));
+}
+.Workflow__error {
+  color: var(--danger);
+}
+.Workflow__wide {
+  width: 360px;
+}
+.Workflow__medium {
+  width: 220px;
+}
+.Workflow__small {
+  width: 64px;
+}
+.Workflow__tableBox {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control, 4px);
+  overflow: hidden;
+}
+.Workflow__toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  padding: 2px 4px;
+  border-bottom: 1px solid var(--border);
+}
+.Workflow__table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.Workflow__table th {
+  text-align: left;
+  font-weight: normal;
+  color: var(--fg-muted);
+  height: var(--h-list-row);
+  padding: 0 8px;
+  border-bottom: 1px solid var(--border);
+}
+.Workflow__table td {
+  height: var(--h-list-row);
+  padding: 0 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Workflow__table tbody tr:hover, .Workflow__table tbody tr[data-shown~="hover"] {
+  background: var(--bg-tree-hover);
+}
+.Workflow__table tbody tr.Workflow__selectedRow {
+  background: var(--bg-tree-selected);
+}
+.Workflow__saveActions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  font-size: var(--fs-ui);
+}
+.Workflow__saveActionsTable th {
+  background: var(--bg-control);
+}
+.Workflow__saveActionsTable td {
+  height: auto;
+  padding-block: var(--space-1);
+  vertical-align: top;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.Workflow__saveActivationColumn {
+  width: 168px;
+}
+@container settings-content (width < 560px) {
+  .Workflow__saveActivationColumn {
+    width: 120px;
+  }
+}
+.Workflow__saveActivation {
+  padding-block-start: var(--space-0-5);
+  color: var(--fg-muted);
+}
+.Workflow__mappingsTable {
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  font-size: var(--fs-ui);
+}
+.Workflow__mappingsTable > .Workflow__toolbar {
+  flex: none;
+}
+.Workflow__mappingRows {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scroll-padding-top: var(--h-list-row);
+  -webkit-user-select: none;
+  user-select: none;
+}
+.Workflow__mappingRows th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg-control);
+  border-bottom: 0;
+  box-shadow: inset 0 -1px var(--border);
+}
+.Workflow__mappingVcsColumn {
+  width: 112px;
+}
+.Workflow__unregisteredMappings {
+  color: var(--fg-subtle);
+  background: var(--bg-control-hover);
+}
+.Workflow__unregisteredMappings .Workflow__mappingGroupHeader {
+  color: var(--fg-muted);
+  font-weight: 600;
+}
+.Workflow__mappingRows .Workflow__mappingSelect {
+  width: 100%;
+  padding-inline-start: 0;
+}
+.Workflow__mappingDirectory {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+.Workflow__mappingPath {
+  display: flex;
+  min-width: 0;
+}
+.Workflow__mappingParent, .Workflow__mappingName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.Workflow__mappingParent {
+  min-width: 0;
+  color: var(--fg-subtle);
+}
+.Workflow__mappingName {
+  flex: none;
+  max-width: 100%;
+}
+.Workflow__mono {
+  font-family: var(--font-mono);
+}
+.Workflow__cellInput {
+  width: 100%;
+}
+.Workflow__empty {
+  color: var(--fg-subtle);
+  text-align: center;
+}
+.Workflow__toolsLayout {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.Workflow__toolList {
+  min-height: 120px;
+  max-height: 220px;
+  overflow: auto;
+}
+.Workflow__toolRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--h-list-row);
+  padding: 0 8px;
+  cursor: default;
+}
+.Workflow__toolRow > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Workflow__toolName {
+  flex: 1;
+}
+.Workflow__toolRow.Workflow__empty {
+  height: auto;
+  min-height: var(--h-list-row);
+  padding-block: 4px;
+  overflow-wrap: anywhere;
+}
+.Workflow__toolRow:hover, .Workflow__toolRow[data-shown~="hover"] {
+  background: var(--bg-tree-hover);
+}
+.Workflow__toolRowSelected, .Workflow__toolRowSelected:hover, .Workflow__toolRowSelected[data-shown~="hover"] {
+  background: var(--bg-tree-selected);
+}
+.Workflow__toolGroup {
+  max-width: 45%;
+  color: var(--fg-subtle);
+  margin-left: auto;
+}
+.Workflow__toolIdentity {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr);
+  column-gap: var(--space-2);
+  padding-inline-start: 18px;
+}
+.Workflow__toolIdentity > * {
+  grid-column: span 2;
+  grid-template-columns: subgrid;
+}
+.Workflow__toolIdentity > .Workflow__toolDescription {
+  grid-column: 1 / -1;
+}
+.Workflow__toolDescription > div {
+  grid-column: 2 / -1;
+}
+@container settings-content (max-width: 560px) {
+  .Workflow__toolIdentity {
+    grid-template-columns: fit-content(45%) minmax(0, 1fr);
+  }
+}
+.Workflow__toolField {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+  width: 100%;
+}
+.Workflow__toolField > input {
+  flex: 1 1 104px;
+  min-width: min(104px, 100%);
+}
+.Workflow__toolOptions > summary {
+  width: fit-content;
+  padding-block: var(--space-1);
+}
+.Workflow__toolOptions > div {
+  padding-top: var(--space-1);
+}
+.Workflow__macroList {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 0;
+  max-height: 320px;
+  overflow: auto;
+}
+.Workflow__macroItem {
+  display: flex;
+  gap: var(--space-3);
+  padding: 3px 12px;
+  border: none;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+}
+.Workflow__macroItem:hover, .Workflow__macroItem[data-shown~="hover"] {
+  background: var(--bg-list-selected);
+}
+.Workflow__macroName {
+  font-family: var(--font-mono);
+  min-width: 200px;
+}
+.Workflow__macroDesc {
+  color: var(--fg-subtle);
+}
+.Workflow__mappingIcon {
+  flex: none;
+}
+.Workflow__toolsLayout *:has(> .Workflow__alignedRow) {
+  display: grid;
+  grid-template-columns: minmax(130px, max-content) minmax(0, 1fr);
+  column-gap: var(--space-2);
+  align-content: start;
+}
+.Workflow__toolsLayout *:has(> .Workflow__alignedRow) > * {
+  grid-column: 1 / -1;
+}
+.Workflow__toolsLayout .Workflow__alignedRow {
+  grid-template-columns: subgrid;
+}
+.Workflow__instructions {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 72px;
+  padding: var(--space-1-5) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control, 4px);
+  background: var(--bg-field, var(--bg-button));
+  box-shadow: inset 0 0 0 1px var(--border-button);
+  color: var(--fg-strong);
+  font: inherit;
+  font-size: var(--fs-ui);
+  resize: vertical;
+  outline: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.Workflow__instructions::placeholder {
+  color: var(--fg-faint);
+}
+.Workflow__instructions:focus, .Workflow__instructions[data-shown~="focus"] {
+  box-shadow: inset 0 0 0 1px var(--focus-ring), 0 0 0 1px var(--focus-ring);
+}
+@container settings-content (max-width: 480px) {
+  .Workflow__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .Workflow__wide {
+    max-width: 100%;
+  }
+}
+:root[data-form-factor="phone"] .Workflow__toolbar {
+  --size-icon-button-small: var(--h-list-row);
+  flex-wrap: wrap;
+}

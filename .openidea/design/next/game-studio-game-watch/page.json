@@ -1,0 +1,24 @@
+{
+  "title": "Watch the 3D artist at the bell",
+  "group": "game-studio",
+  "place": 60,
+  "ownStyles": true,
+  "rows": [
+    { "id": "game-play-pause-point-say-watch-keep", "title": "Game: play, pause, point, say, watch, keep" }
+  ],
+  "frames": [
+    {
+      "id": "game-watch",
+      "title": "Watch the 3D artist at the bell",
+      "caption": "One round, never built. It is kept whole, because the screens are one loop.",
+      "row": "game-play-pause-point-say-watch-keep",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 900,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

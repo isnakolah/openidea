@@ -1,0 +1,28 @@
+/* src/features/vcs/Shelf.module.css */
+.vcs-Shelf__split {
+  flex: 1;
+  min-height: 0;
+}
+.vcs-Shelf__patchName {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-strong);
+  text-overflow: ellipsis;
+}
+.vcs-Shelf__fileText {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.vcs-Shelf__detail {
+  flex: none;
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+}
+.vcs-Shelf__date {
+  flex: 0 10000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

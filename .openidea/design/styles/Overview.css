@@ -1,0 +1,46 @@
+/* src/features/factory/task/Overview.module.css */
+.Overview__column {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.Overview__main {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.Overview__main:focus, .Overview__main[data-shown~="focus"] {
+  outline: none;
+}
+.Overview__main > article {
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 14px 24px calc(24px + var(--room, 0px));
+  box-sizing: border-box;
+}
+.Overview__agreed {
+  max-width: 72ch;
+  margin: 4px 0 0;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  text-wrap: pretty;
+}
+.Overview__section {
+  margin-top: 10px;
+}
+.Overview__section > h2 {
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+  margin: 0;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+@container task-tab (max-width: 640px) {
+  .Overview__main > article {
+    padding: 12px 14px calc(20px + var(--room, 0px));
+  }
+}

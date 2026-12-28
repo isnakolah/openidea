@@ -1,0 +1,689 @@
+<div class="ide board" style="min-height: 1358px;box-sizing:border-box;width:1440px;height:1398px" data-theme="dark">
+  <header class="top">
+    <h1>Commit message and options</h1>
+  </header>
+  <div class="band">
+    <section class="cell" style="width: 352px">
+      <div class="cap">
+        <h2>Commit Options</h2>
+        <span class="clip">applies as you go</span>
+      </div>
+      <div class="srf" style="height: 604px">
+        <div class="twh">
+          <h3>Commit</h3>
+          <button class="ib" aria-label="Rollback…" title="Rollback… (⌥⌘Z)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M5 3 2 6l3 3M2.5 6H10a3.5 3.5 0 0 1 0 7H6"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-expanded="false" aria-haspopup="menu" aria-label="View Options" title="View Options">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8M8 6.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-expanded="false" aria-haspopup="menu" aria-label="More" title="More">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 3.5v.01M8 8v.01M8 12.5v.01"></path>
+            </svg>
+          </button>
+        </div>
+        <div style="padding: 8px 14px">
+          <div class="fd area" style="height: 72px;">
+            <textarea style="height: 60px" aria-label="Commit message" data-keep="" placeholder="Commit message">ORD-812 Show the days left
+
+Co-authored-by: Claude</textarea>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 2px; padding: 0 14px">
+          <label style="display: flex; align-items: center; gap: 6px">
+            <input checked="" type="checkbox">
+            Amend
+          </label>
+          <button class="ib" aria-expanded="false" aria-haspopup="dialog" aria-label="Choose Commit to Amend" title="Choose Commit to Amend">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M3.5 6 8 10.5 12.5 6"></path>
+            </svg>
+          </button>
+          <span style="flex: 1"></span>
+          <button class="ib" aria-expanded="false" aria-haspopup="dialog" aria-label="Commit Message History" title="Commit Message History (⌃M)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11M8 5v3l2 1.5"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-expanded="true" aria-haspopup="dialog" aria-label="Commit Options" title="Commit Options">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4M8 1.75v2M8 12.25v2M1.75 8h2M12.25 8h2M3.6 3.6 5 5M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4"></path>
+            </svg>
+          </button>
+        </div>
+        <section class="pp at" style="left: 18px; top: 156px; width: 320px" aria-label="Commit Options" role="dialog">
+          <div class="ph">
+            <h3>Commit Options</h3>
+          </div>
+          <div class="po" style="gap: 0; padding-top: 0">
+            <div class="pg" style="padding: 0">Message</div>
+            <label style="margin: 4px 0">
+              Author
+              <span class="fd">
+                <input aria-label="Author" placeholder="You" type="text">
+              </span>
+            </label>
+            <label class="ck">
+              <input type="checkbox">
+              <span>Sign Off</span>
+            </label>
+            <label class="ck">
+              <input checked="" type="checkbox">
+              <span>Add Co-authored-by</span>
+              <span class="sub">names Claude</span>
+            </label>
+            <div class="pg" style="padding: 0">Before the commit</div>
+            <label class="ck">
+              <input checked="" type="checkbox">
+              <span>Reformat Code</span>
+            </label>
+            <label class="ck">
+              <input type="checkbox">
+              <span>Optimize Imports</span>
+            </label>
+            <label class="ck">
+              <input checked="" type="checkbox">
+              <span>Analyze Code</span>
+            </label>
+            <label class="ck">
+              <input checked="" type="checkbox">
+              <span>Check TODO</span>
+              <button class="lk" aria-expanded="false" aria-haspopup="menu">All</button>
+            </label>
+            <label class="ck">
+              <input type="checkbox">
+              <span>Run Tests</span>
+              <button class="lk" aria-expanded="false" aria-haspopup="menu">OrderTests</button>
+            </label>
+            <label class="ck">
+              <input checked="" type="checkbox">
+              <span>Run Git Hooks</span>
+            </label>
+            <div class="pg" style="padding: 0">The commit</div>
+            <label class="ck">
+              <input checked="" type="checkbox">
+              <span>Commit All When Nothing Is Staged</span>
+            </label>
+            <label class="ck">
+              <input type="checkbox">
+              <span>Push at Once</span>
+            </label>
+          </div>
+          <div class="pt">
+            <span class="e">
+              <button class="ib" aria-label="In Settings…" title="In Settings…">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4M8 1.75v2M8 12.25v2M1.75 8h2M12.25 8h2M3.6 3.6 5 5M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+        </section>
+      </div>
+    </section>
+    <section class="cell" style="width: 504px">
+      <div class="cap">
+        <h2>Commit Message History</h2>
+        <span class="clip">the whole message under the list</span>
+      </div>
+      <div class="srf" style="height: 604px">
+        <div class="twh">
+          <h3>Commit</h3>
+          <button class="ib" aria-label="Rollback…" title="Rollback… (⌥⌘Z)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M5 3 2 6l3 3M2.5 6H10a3.5 3.5 0 0 1 0 7H6"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-expanded="false" aria-haspopup="menu" aria-label="View Options" title="View Options">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8M8 6.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-expanded="false" aria-haspopup="menu" aria-label="More" title="More">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 3.5v.01M8 8v.01M8 12.5v.01"></path>
+            </svg>
+          </button>
+        </div>
+        <div style="padding: 8px 14px">
+          <div class="fd area" style="height: 72px;">
+            <textarea style="height: 60px" aria-label="Commit message" data-keep="" placeholder="Commit message"></textarea>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 2px; padding: 0 14px">
+          <label style="display: flex; align-items: center; gap: 6px">
+            <input checked="" type="checkbox">
+            Amend
+          </label>
+          <button class="ib" aria-expanded="false" aria-haspopup="dialog" aria-label="Choose Commit to Amend" title="Choose Commit to Amend">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M3.5 6 8 10.5 12.5 6"></path>
+            </svg>
+          </button>
+          <span style="flex: 1"></span>
+          <button class="ib" aria-expanded="true" aria-haspopup="dialog" aria-label="Commit Message History" title="Commit Message History (⌃M)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11M8 5v3l2 1.5"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-expanded="false" aria-haspopup="dialog" aria-label="Commit Options" title="Commit Options">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4M8 1.75v2M8 12.25v2M1.75 8h2M12.25 8h2M3.6 3.6 5 5M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="pp at" style="left: 16px; top: 156px; width: 480px; z-index: 5" aria-label="Commit message history" role="dialog">
+          <div class="ph">
+            <h3>Recent Messages</h3>
+          </div>
+          <div class="pq">
+            <div class="fd">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9M10.5 10.5l3 3"></path>
+              </svg>
+              <input aria-label="Search messages" placeholder="Search messages" type="text">
+            </div>
+          </div>
+          <div class="pb" aria-label="Commit message history" role="listbox">
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="true" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11M8 5v3l2 1.5"></path>
+                </svg>
+              </span>
+              <span class="pl" title="ORD-812 Show the days left of a certificate">ORD-812 Show the days left of a certificate</span>
+              <span class="pv">now</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11M8 5v3l2 1.5"></path>
+                </svg>
+              </span>
+              <span class="pl" title="ORD-812 Map NotAfter to days left">ORD-812 Map NotAfter to days left</span>
+              <span class="pv">1 h</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11M8 5v3l2 1.5"></path>
+                </svg>
+              </span>
+              <span class="pl" title="Read the issuer from configuration">Read the issuer from configuration</span>
+              <span class="pv">1 d</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11M8 5v3l2 1.5"></path>
+                </svg>
+              </span>
+              <span class="pl" title="Test certificates that expire today">Test certificates that expire today</span>
+              <span class="pv">1 d</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11M8 5v3l2 1.5"></path>
+                </svg>
+              </span>
+              <span class="pl" title="Retry a failed payment once">Retry a failed payment once</span>
+              <span class="pv">3 d</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11M8 5v3l2 1.5"></path>
+                </svg>
+              </span>
+              <span class="pl" title="Drop the legacy expiry check">Drop the legacy expiry check</span>
+              <span class="pv">5 d</span>
+            </button>
+          </div>
+          <div class="hr"></div>
+          <div style="padding: 8px 14px; height: 88px">
+            <p class="doc">ORD-812 Show the days left of a certificate</p>
+            <p class="doc" style="margin-top: 8px; color: var(--fg-secondary)">The report counts from today, in the time zone of the server.</p>
+          </div>
+          <div class="pt">
+            <span class="kh">
+              <kbd>↩</kbd>
+              Use
+            </span>
+            <span class="kh">
+              <kbd>⌫</kbd>
+              Remove from History
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 504px">
+      <div class="cap">
+        <h2>Choose Commit to Amend</h2>
+        <span class="clip">only what is not pushed</span>
+      </div>
+      <div class="srf" style="height: 604px">
+        <div class="twh">
+          <h3>Commit</h3>
+          <button class="ib" aria-label="Rollback…" title="Rollback… (⌥⌘Z)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M5 3 2 6l3 3M2.5 6H10a3.5 3.5 0 0 1 0 7H6"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-expanded="false" aria-haspopup="menu" aria-label="View Options" title="View Options">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8M8 6.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-expanded="false" aria-haspopup="menu" aria-label="More" title="More">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 3.5v.01M8 8v.01M8 12.5v.01"></path>
+            </svg>
+          </button>
+        </div>
+        <div style="padding: 8px 14px">
+          <div class="fd area" style="height: 72px;">
+            <textarea style="height: 60px" aria-label="Commit message" data-keep="" placeholder="Commit message">ORD-812 Show the days left</textarea>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 2px; padding: 0 14px">
+          <label style="display: flex; align-items: center; gap: 6px">
+            <input checked="" type="checkbox">
+            Amend
+          </label>
+          <button class="ib" aria-expanded="true" aria-haspopup="dialog" aria-label="Choose Commit to Amend" title="Choose Commit to Amend">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M3.5 6 8 10.5 12.5 6"></path>
+            </svg>
+          </button>
+          <span style="flex: 1"></span>
+          <button class="ib" aria-expanded="false" aria-haspopup="dialog" aria-label="Commit Message History" title="Commit Message History (⌃M)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11M8 5v3l2 1.5"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-expanded="false" aria-haspopup="dialog" aria-label="Commit Options" title="Commit Options">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4M8 1.75v2M8 12.25v2M1.75 8h2M12.25 8h2M3.6 3.6 5 5M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="pp at" style="left: 16px; top: 156px; width: 480px; z-index: 5" aria-label="Choose Commit to Amend" role="dialog">
+          <div class="pq">
+            <div class="fd">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9M10.5 10.5l3 3"></path>
+              </svg>
+              <input aria-label="Search 4 commits not pushed" placeholder="Search 4 commits not pushed" type="text">
+            </div>
+          </div>
+          <div class="pb" aria-label="Choose Commit to Amend" role="listbox">
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="true" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6M8 1v4M8 11v4"></path>
+                </svg>
+              </span>
+              <span class="pl" title="ORD-812 Show the days left of a certificate">ORD-812 Show the days left of a certificate</span>
+              <span class="pd" title="last commit">last commit</span>
+              <span class="pv">9f3c2a1</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6M8 1v4M8 11v4"></path>
+                </svg>
+              </span>
+              <span class="pl" title="ORD-812 Map NotAfter to days left">ORD-812 Map NotAfter to days left</span>
+              <span class="pv">41be7d0</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6M8 1v4M8 11v4"></path>
+                </svg>
+              </span>
+              <span class="pl" title="Read the issuer from configuration">Read the issuer from configuration</span>
+              <span class="pv">c02a918</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6M8 1v4M8 11v4"></path>
+                </svg>
+              </span>
+              <span class="pl" title="Test certificates that expire today">Test certificates that expire today</span>
+              <span class="pv">77d1e5f</span>
+            </button>
+          </div>
+          <div class="pt">
+            <span class="kh">
+              <kbd>↩</kbd>
+              Amend
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="band">
+    <section class="cell" style="width: 336px">
+      <div class="cap">
+        <h2>View Options</h2>
+        <span class="clip">checks only</span>
+      </div>
+      <div class="srf" style="height: 396px">
+        <div class="twh">
+          <h3>Commit</h3>
+          <button class="ib" aria-label="Rollback…" title="Rollback… (⌥⌘Z)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M5 3 2 6l3 3M2.5 6H10a3.5 3.5 0 0 1 0 7H6"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-expanded="true" aria-haspopup="menu" aria-label="View Options" title="View Options">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8M8 6.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-expanded="false" aria-haspopup="menu" aria-label="More" title="More">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 3.5v.01M8 8v.01M8 12.5v.01"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="tree">
+          <div class="nt" style="padding-left: 8px">
+            <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+              <path d="M3.5 6 8 10.5 12.5 6"></path>
+            </svg>
+            <span class="clip">Changes</span>
+            <span class="pd">3 files</span>
+          </div>
+          <div class="nt" style="padding-left: 26px">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M4 2h5l3 3v9H4ZM9 2v3h3"></path>
+            </svg>
+            <span class="clip">OrderService.cs</span>
+            <span class="pd">src/Orders</span>
+          </div>
+        </div>
+        <div class="pp at" style="left: 80px; top: 36px; width: 238px; z-index: 5" aria-label="View Options" role="menu">
+          <div class="pb">
+            <div class="pg" role="presentation">Group By</div>
+            <button class="pr" aria-checked="true" aria-disabled="false" data-on="false" data-red="false" role="menuitemcheckbox">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="m3.5 8.5 3 3 6-7"></path>
+                </svg>
+              </span>
+              <span class="pl" title="Directory">Directory</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemcheckbox">
+              <span class="pi"></span>
+              <span class="pl" title="Repository">Repository</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemcheckbox">
+              <span class="pi"></span>
+              <span class="pl" title="Module">Module</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemcheckbox">
+              <span class="pi"></span>
+              <span class="pl" title="Staging State">Staging State</span>
+            </button>
+            <div class="px" role="separator"></div>
+            <div class="pg" role="presentation">Show</div>
+            <button class="pr" aria-checked="true" aria-disabled="false" data-on="false" data-red="false" role="menuitemcheckbox">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="m3.5 8.5 3 3 6-7"></path>
+                </svg>
+              </span>
+              <span class="pl" title="Unversioned Files Separately">Unversioned Files Separately</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemcheckbox">
+              <span class="pi"></span>
+              <span class="pl" title="Ignored Files">Ignored Files</span>
+            </button>
+            <button class="pr" aria-checked="true" aria-disabled="false" data-on="false" data-red="false" role="menuitemcheckbox">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="m3.5 8.5 3 3 6-7"></path>
+                </svg>
+              </span>
+              <span class="pl" title="Diff Preview">Diff Preview</span>
+            </button>
+            <div class="px" role="separator"></div>
+            <div class="pg" role="presentation">On Double-Click</div>
+            <button class="pr" aria-checked="true" aria-disabled="false" data-on="false" data-red="false" role="menuitemradio">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="m3.5 8.5 3 3 6-7"></path>
+                </svg>
+              </span>
+              <span class="pl" title="Diff">Diff</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemradio">
+              <span class="pi"></span>
+              <span class="pl" title="Source">Source</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemradio">
+              <span class="pi"></span>
+              <span class="pl" title="Follow the Interface">Follow the Interface</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 336px">
+      <div class="cap">
+        <h2>Target changelist</h2>
+        <span class="clip">from Move to Another Changelist…</span>
+      </div>
+      <div class="srf" style="height: 396px">
+        <div class="twh">
+          <h3>Commit</h3>
+          <button class="ib" aria-label="Rollback…" title="Rollback… (⌥⌘Z)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M5 3 2 6l3 3M2.5 6H10a3.5 3.5 0 0 1 0 7H6"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-expanded="false" aria-haspopup="menu" aria-label="View Options" title="View Options">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8M8 6.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-expanded="false" aria-haspopup="menu" aria-label="More" title="More">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 3.5v.01M8 8v.01M8 12.5v.01"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="tree">
+          <div class="nt" style="padding-left: 8px">
+            <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+              <path d="M3.5 6 8 10.5 12.5 6"></path>
+            </svg>
+            <span class="clip">Changes <span class="pd">3 files</span></span>
+          </div>
+          <div class="nt on" style="padding-left: 26px">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M4 2h5l3 3v9H4ZM9 2v3h3"></path>
+            </svg>
+            <span class="clip">OrderService.cs</span>
+            <span class="pd">src/Orders</span>
+          </div>
+        </div>
+        <div class="pp at" style="left: 8px; top: 92px; width: 320px; z-index: 5" aria-label="Target changelist" role="dialog">
+          <div class="ph">
+            <h3>Move to</h3>
+          </div>
+          <div class="pb" aria-label="Target changelist" role="listbox">
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="true" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="m3.5 8.5 3 3 6-7"></path>
+                </svg>
+              </span>
+              <span class="pl" title="Changes">Changes</span>
+              <span class="pd" title="active">active</span>
+              <span class="pv">3 files</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2 4.5h4l1.5 1.5H14v7H2Z"></path>
+                </svg>
+              </span>
+              <span class="pl" title="Issuer from settings">Issuer from settings</span>
+              <span class="pv">3 files</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2 4.5h4l1.5 1.5H14v7H2Z"></path>
+                </svg>
+              </span>
+              <span class="pl" title="Later">Later</span>
+              <span class="pv">none</span>
+            </button>
+            <div class="px" role="separator"></div>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3v10M3 8h10"></path>
+                </svg>
+              </span>
+              <span class="pl" title="New Changelist…">New Changelist…</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <div class="col" style="width: 336px">
+      <section class="cell" style="width: 336px">
+        <div class="cap">
+          <h2>Completion: a trailer</h2>
+          <span class="clip">on a line of its own</span>
+        </div>
+        <div class="srf" style="height: 184px">
+          <div style="padding: 14px">
+            <div class="fd area on" style="height: 72px">
+              <textarea style="height: 60px" aria-label="Commit message" data-keep="">ORD-812 Show the days left
+
+by</textarea>
+            </div>
+          </div>
+          <div class="pp at" style="left: 8px; top: 82px; width: 320px; z-index: 5" aria-label="Trailers" role="dialog">
+            <div class="pb" aria-label="Trailers" role="listbox">
+              <button class="pr" aria-checked="false" aria-disabled="false" data-on="true" data-red="false" role="option"><span class="pi"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M8 2.5a2.75 2.75 0 1 0 0 5.5 2.75 2.75 0 0 0 0-5.5M2.75 13.5c.5-2.6 2.6-4 5.25-4s4.75 1.4 5.25 4"></path></svg></span><span class="pl" title="Signed-off-by:">Signed-off-<b class="hl">by</b>:</span></button>
+              <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option"><span class="pi"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M8 2.5a2.75 2.75 0 1 0 0 5.5 2.75 2.75 0 0 0 0-5.5M2.75 13.5c.5-2.6 2.6-4 5.25-4s4.75 1.4 5.25 4"></path></svg></span><span class="pl" title="Reviewed-by:">Reviewed-<b class="hl">by</b>:</span></button>
+              <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option"><span class="pi"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M8 2.5a2.75 2.75 0 1 0 0 5.5 2.75 2.75 0 0 0 0-5.5M2.75 13.5c.5-2.6 2.6-4 5.25-4s4.75 1.4 5.25 4"></path></svg></span><span class="pl" title="Co-authored-by:">Co-authored-<b class="hl">by</b>:</span></button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="cell" style="width: 336px">
+        <div class="cap">
+          <h2>No message yet</h2>
+          <span class="clip">the way to the first one</span>
+        </div>
+        <div class="srf" style="height: 166px">
+          <div class="twh">
+            <h3>Commit</h3>
+            <button class="ib" aria-label="Rollback…" title="Rollback… (⌥⌘Z)">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M5 3 2 6l3 3M2.5 6H10a3.5 3.5 0 0 1 0 7H6"></path>
+              </svg>
+            </button>
+            <button class="ib" aria-expanded="false" aria-haspopup="menu" aria-label="View Options" title="View Options">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8M8 6.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3"></path>
+              </svg>
+            </button>
+            <button class="ib" aria-expanded="false" aria-haspopup="menu" aria-label="More" title="More">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M8 3.5v.01M8 8v.01M8 12.5v.01"></path>
+              </svg>
+            </button>
+          </div>
+          <section class="pp at" style="left: 8px; top: 48px; width: 320px" aria-label="Recent messages" role="dialog">
+            <div class="ph">
+              <h3>Recent Messages</h3>
+            </div>
+            <div class="cs" style="color: var(--fg-secondary)">No commits in this project</div>
+          </section>
+        </div>
+      </section>
+    </div>
+    <section class="cell" style="width: 336px">
+      <div class="cap">
+        <h2>Completion: a task</h2>
+        <span class="clip">or a pull request, after #</span>
+      </div>
+      <div class="srf" style="height: 396px">
+        <div style="padding: 14px">
+          <div class="fd area on" style="height: 72px">
+            <textarea style="height: 60px" aria-label="Commit message" data-keep="">ORD-812 Show the days left, #8</textarea>
+          </div>
+        </div>
+        <div class="pp at" style="left: 8px; top: 50px; width: 320px; z-index: 5" aria-label="Tasks and pull requests" role="dialog">
+          <div class="pb" aria-label="Tasks and pull requests" role="listbox">
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="true" data-red="false" role="option"><span class="pi"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M2.5 3.5h11v9h-11ZM2.5 10h11"></path></svg></span><span class="pl" title="ORD-812">ORD-<b class="hl">8</b>12</span><span class="pd" title="Certificate end dates">Certificate end dates</span><span class="pv">In Progress</span></button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option"><span class="pi"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M2.5 3.5h11v9h-11ZM2.5 10h11"></path></svg></span><span class="pl" title="ORD-808">ORD-<b class="hl">8</b>08</span><span class="pd" title="Retry failed payments">Retry failed payments</span><span class="pv">To Do</span></button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option"><span class="pi"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M4.5 5.5v5M4.5 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M4.5 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 10.5V6a2 2 0 0 0-2-2H8M9.5 2.5 8 4l1.5 1.5"></path></svg></span><span class="pl" title="#8837">#<b class="hl">8</b>837</span><span class="pd" title="certificate-expiry">certificate-expiry</span><span class="pv">Open</span></button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="band">
+    <section class="cell" style="width: 688px">
+      <div class="cap">
+        <h2>Settings</h2>
+        <span class="clip">the same switch</span>
+      </div>
+      <div class="srf" style="height: 132px">
+        <div class="twh">
+          <h3>Version Control › Commit</h3>
+        </div>
+        <div class="po" style="gap: 0; padding-top: 8px">
+          <label class="ck">
+            <input checked="" type="checkbox">
+            <span>Include changes in the commit by default</span>
+          </label>
+          <label class="ck">
+            <input type="checkbox">
+            <span>Clear initial commit message</span>
+          </label>
+          <label class="ck">
+            <input checked="" type="checkbox">
+            <span>Add Co-authored-by <span class="sub" style="margin-left: 8px">names the agent that helped, in your commits and in the agents’</span></span>
+          </label>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 688px">
+      <div class="cap">
+        <h2>A commit by the Committer</h2>
+        <span class="clip">keeps to the same switch</span>
+      </div>
+      <div class="srf" style="height: 132px">
+        <div class="twh" style="gap: 8px">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M8 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6M8 1v4M8 11v4"></path>
+          </svg>
+          <h3>ORD-812 Show the days left of a certificate</h3>
+          <span class="sub" style="padding-right: 6px">Committer, 10:12</span>
+        </div>
+        <p class="cs doc" style="padding-bottom: 0">The report counts from today, in the time zone of the server.</p>
+        <p class="cs doc" style="color: var(--fg-secondary)">Co-authored-by: Claude</p>
+      </div>
+    </section>
+  </div>
+</div>

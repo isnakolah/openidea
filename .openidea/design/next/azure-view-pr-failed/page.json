@@ -1,0 +1,24 @@
+{
+  "title": "What if: a check fails",
+  "group": "azure-review",
+  "place": 90,
+  "ownStyles": true,
+  "rows": [
+    { "id": "from-approved-to-delivered", "title": "From approved to delivered" }
+  ],
+  "frames": [
+    {
+      "id": "pr-failed",
+      "title": "What if: a check fails",
+      "caption": "One window to read a change and decide on it, for a finished task and for a pull request.",
+      "row": "from-approved-to-delivered",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 940,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "title": "Building",
+  "group": "azure-popups",
+  "place": 430,
+  "ownStyles": true,
+  "rows": [
+    { "id": "agents-run-build", "title": "Agents, run, build" }
+  ],
+  "frames": [
+    {
+      "id": "pop-build",
+      "title": "Building",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "agents-run-build",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1096,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1136 }
+      ]
+    }
+  ]
+}

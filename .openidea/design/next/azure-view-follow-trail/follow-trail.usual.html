@@ -1,0 +1,444 @@
+<div class="ide shell fz" style="min-height: 960px;position:relative;inset:auto;box-sizing:border-box;width:1440px;height:966px" data-theme="dark">
+  <main class="page" aria-label="The steps of ORD-830">
+    <div class="bar">
+      <nav aria-label="Views">
+        <a class="view" href="#">Board</a>
+        <button class="view">Standup</button>
+        <button class="view">Design</button>
+        <button class="view">Browser</button>
+        <button class="view" aria-current="page">Factory</button>
+        <a class="view" href="#">Azure</a>
+      </nav>
+    </div>
+    <div class="tabs">
+      <svg style="margin: 0 4px 0 6px" aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+        <path d="M2.5 5.5V3.5A1 1 0 0 1 3.5 2.5H5.5M10.5 2.5H12.5A1 1 0 0 1 13.5 3.5V5.5M13.5 10.5V12.5A1 1 0 0 1 12.5 13.5H10.5M5.5 13.5H3.5A1 1 0 0 1 2.5 12.5V10.5">
+        </path>
+        <circle cx="8" cy="8" fill="currentColor" r="2.25" stroke="none"></circle>
+      </svg>
+      <h1>Look back</h1>
+      <a class="mono" href="#">ORD-830</a>
+      <span class="sub clip" title="Rename Orders.Shared to Orders.Core">Rename Orders.Shared to Orders.Core</span>
+      <span style="flex: 1"></span>
+      <span class="sub nw">23 and 24 Dec</span>
+      <span class="sub nw">312 files</span>
+      <a class="ib" aria-label="Show What the Agents Did" href="#" title="Show What the Agents Did">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"></path>
+        </svg>
+      </a>
+      <button class="ib" aria-label="Back to My Work" title="Back to My Work (Esc)">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="m4 4 8 8M12 4l-8 8"></path>
+        </svg>
+      </button>
+    </div>
+    <div class="wk">
+      <section class="stg" aria-label="What happened">
+        <header>
+          <span class="fwf" aria-label="Builder" data-r="builder" role="img" title="Builder">
+            <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+              <path d="M3.25 12.75L8.5 7.5" stroke-width="2"></path>
+              <path d="M7.5 2.75L13.25 8.5L10.75 11L5 5.25Z" fill="currentColor"></path>
+            </svg>
+          </span>
+          <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+            <path d="m3 13 .75-3L11 2.75 13.25 5 6 12.25ZM9.5 4.25l2.25 2.25"></path>
+          </svg>
+          <b class="clip mono" title="Program.cs">Program.cs</b>
+          <span class="clip mono" title="src/Orders.Worker">src/Orders.Worker</span>
+          <span class="mono" style="color: var(--success)">+1</span>
+          <span class="mono">−1</span>
+          <span style="flex: 1"></span>
+          <span>11:14</span>
+          <a class="ib" aria-label="Open There" href="#" title="Open There">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"></path>
+            </svg>
+          </a>
+        </header>
+        <div class="in">
+          <div class="cbk" style="overflow:hidden" data-keep=""><div class="cin" data-keep=""><div class="cdl" data-keep=""><span class="no" data-keep="">10</span><span class="sg" data-keep=""></span><span class="tx" data-keep=""><span class="sk" data-keep="">using</span><span data-keep=""> Orders.Core.Time;</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">11</span><span class="sg" data-keep=""></span><span class="tx" data-keep=""></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">12</span><span class="sg" data-keep=""></span><span class="tx" data-keep=""><span class="sk" data-keep="">var</span><span data-keep=""> builder = </span><span class="sy" data-keep="">Host</span><span data-keep="">.</span><span class="sf" data-keep="">CreateApplicationBuilder</span><span data-keep="">(args);</span></span></div><div class="cdl del" data-keep=""><span class="no" data-keep="">13</span><span class="sg" data-keep="">−</span><span class="tx" data-keep=""><span data-keep="">builder.</span><span class="sp" data-keep="">Services</span><span data-keep="">.</span><span class="sf" data-keep="">AddOrdersShared</span><span data-keep="">(builder.</span><span class="sp" data-keep="">Configuration</span><span data-keep="">);</span></span></div><div class="cdl add" data-keep=""><span class="no" data-keep="">13</span><span class="sg" data-keep="">+</span><span class="tx" data-keep=""><span data-keep="">builder.</span><span class="sp" data-keep="">Services</span><span data-keep="">.</span><span class="sf" data-keep="">AddOrdersCore</span><span data-keep="">(builder.</span><span class="sp" data-keep="">Configuration</span><span data-keep="">);</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">14</span><span class="sg" data-keep=""></span><span class="tx" data-keep=""><span data-keep="">builder.</span><span class="sp" data-keep="">Services</span><span data-keep="">.</span><span class="sf" data-keep="">AddHostedService</span><span data-keep="">&lt;</span><span class="sy" data-keep="">CertificateListener</span><span data-keep="">&gt;();</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">15</span><span class="sg" data-keep=""></span><span class="tx" data-keep=""></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">16</span><span class="sg" data-keep=""></span><span class="tx" data-keep=""><span class="sk" data-keep="">await</span><span data-keep=""> builder.</span><span class="sf" data-keep="">Build</span><span data-keep="">().</span><span class="sf" data-keep="">RunAsync</span><span data-keep="">();</span></span></div></div></div>
+          <dl class="kv">
+            <dt>For</dt>
+            <dd>The build of step 196: Orders.Worker no longer finds AddOrdersShared</dd>
+          </dl>
+        </div>
+      </section>
+      <aside class="rail" aria-label="Steps">
+        <div class="fnd">
+          <span class="field">
+            <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+              <circle cx="7" cy="7" r="4.5"></circle>
+              <path d="m10.5 10.5 3 3"></path>
+            </svg>
+            <input aria-label="Find in 400 steps" placeholder="Find in 400 steps" type="search">
+          </span>
+          <button class="ib" aria-label="Only What Changed, Stopped or Failed" aria-pressed="false" title="Only What Changed, Stopped or Failed">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <circle cx="8" cy="8" r="5.75"></circle>
+              <path d="m4 4 8 8"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="lst">
+          <div style="overflow:hidden">
+            <div class="dayh"><span style="flex: 1">23 Dec</span>steps</div>
+            <button class="rl str" aria-expanded="false" title="Find every use: 46 steps, 09:08 to 09:21">
+              <span class="fwf" aria-label="Builder" data-r="builder" role="img" title="Builder">
+                <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                  <path d="M3.25 12.75L8.5 7.5" stroke-width="2"></path>
+                  <path d="M7.5 2.75L13.25 8.5L10.75 11L5 5.25Z" fill="currentColor"></path>
+                </svg>
+              </span>
+              <span class="clip">Find every use</span>
+              <span class="n">46</span>
+              <time>09:08</time>
+            </button>
+            <button class="rl str" aria-expanded="false" title="Move 2 projects: 25 steps, 09:22 to 09:31">
+              <span class="fwf" aria-label="Builder" data-r="builder" role="img" title="Builder">
+                <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                  <path d="M3.25 12.75L8.5 7.5" stroke-width="2"></path>
+                  <path d="M7.5 2.75L13.25 8.5L10.75 11L5 5.25Z" fill="currentColor"></path>
+                </svg>
+              </span>
+              <span class="clip">Move 2 projects</span>
+              <span class="n">25</span>
+              <time>09:22</time>
+            </button>
+            <button class="rl" aria-current="false" title="72, 09:32  Not run: psql -h localhost -d ordersdb -c &quot;\dt&quot;">
+              <svg aria-hidden="true" data-w="stop" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                <path d="M13.75 8a5.75 5.75 0 1 1-11.5 0a5.75 5.75 0 1 1 11.5 0M4 4l8 8"></path>
+              </svg>
+              <span class="clip cl" data-keep=""><span class="sx" data-keep="">psql</span><span data-keep=""> -h localhost -d ordersdb -c </span><span class="ss" data-keep="">"\dt"</span></span>
+              <time>09:32</time>
+            </button>
+            <button class="rl str" aria-expanded="false" title="Fix the namespaces: 96 steps, 09:33 to 10:34">
+              <span class="fwf" aria-label="Builder" data-r="builder" role="img" title="Builder">
+                <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                  <path d="M3.25 12.75L8.5 7.5" stroke-width="2"></path>
+                  <path d="M7.5 2.75L13.25 8.5L10.75 11L5 5.25Z" fill="currentColor"></path>
+                </svg>
+              </span>
+              <span class="clip">Fix the namespaces</span>
+              <span class="n">96</span>
+              <time>09:33</time>
+            </button>
+            <button class="rl str" aria-expanded="false" title="Run the tests: 13 steps, 10:35 to 10:47">
+              <span class="fwf" aria-label="Tester" data-r="tester" role="img" title="Tester">
+                <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                  <path d="M6 2H10M6.75 2V6.25L3.5 12.25C3 13.25 3.5 14 4.5 14H11.5C12.5 14 13 13.25 12.5 12.25L9.25 6.25V2"></path>
+                  <path d="M5.25 10.25H10.75L12 12.75C12.2 13.2 12 13.5 11.5 13.5H4.5C4 13.5 3.8 13.2 4 12.75Z" fill="currentColor" stroke="none"></path>
+                </svg>
+              </span>
+              <span class="clip">Run the tests</span>
+              <span class="n">13</span>
+              <time>10:35</time>
+            </button>
+            <button class="rl str" aria-expanded="true" title="Fix what broke: 50 steps, 10:48 to 11:29">
+              <span class="fwf" aria-label="Builder" data-r="builder" role="img" title="Builder">
+                <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                  <path d="M3.25 12.75L8.5 7.5" stroke-width="2"></path>
+                  <path d="M7.5 2.75L13.25 8.5L10.75 11L5 5.25Z" fill="currentColor"></path>
+                </svg>
+              </span>
+              <span class="clip">Fix what broke</span>
+              <span class="n">50</span>
+              <time>10:48</time>
+            </button>
+            <button class="rl mid" title="The Lead named these steps. Give them your own name">
+              <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                <path d="m3 13 .75-3L11 2.75 13.25 5 6 12.25ZM9.5 4.25l2.25 2.25"></path>
+              </svg>
+              <span class="clip">Rename…</span>
+            </button>
+            <button class="rl inn" aria-current="false" title="182, 10:48  Read 14 files in Orders.Reports">
+              <svg aria-hidden="true" data-w="none" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                <path d="M4 1.75h5l3.5 3.5v9H4ZM9 1.75v3.5h3.5"></path>
+              </svg>
+              <span class="clip">Read 14 files</span>
+              <time>10:48</time>
+            </button>
+            <button class="rl mid" title="Steps 183 to 195. Unfold">
+              <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+              </svg>
+              <span class="clip">10 edits, 3 builds</span>
+            </button>
+            <button class="rl inn" aria-current="false" title="196, 10:59  The build failed, 3 errors in Orders.Worker">
+              <svg aria-hidden="true" data-w="fail" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                <path d="M3.25 2.75h9.5a1.5 1.5 0 0 1 1.5 1.5v7.5a1.5 1.5 0 0 1-1.5 1.5h-9.5a1.5 1.5 0 0 1-1.5-1.5v-7.5a1.5 1.5 0 0 1 1.5-1.5M4.5 6l2 2-2 2M8.5 10h3"></path>
+              </svg>
+              <span class="clip">The build failed, 3 errors</span>
+              <time>10:59</time>
+            </button>
+            <button class="rl mid" title="Steps 197 to 212. Unfold">
+              <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+              </svg>
+              <span class="clip">12 edits, 4 builds</span>
+            </button>
+            <button class="rl inn" aria-current="false" title="213, 11:13  Built the project, no errors">
+              <svg aria-hidden="true" data-w="none" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                <path d="M3.25 2.75h9.5a1.5 1.5 0 0 1 1.5 1.5v7.5a1.5 1.5 0 0 1-1.5 1.5h-9.5a1.5 1.5 0 0 1-1.5-1.5v-7.5a1.5 1.5 0 0 1 1.5-1.5M4.5 6l2 2-2 2M8.5 10h3"></path>
+              </svg>
+              <span class="clip">Built the project</span>
+              <time>11:13</time>
+            </button>
+            <button class="rl inn" aria-current="step" title="214, 11:14  Edited src/Orders.Worker/Program.cs">
+              <svg aria-hidden="true" data-w="none" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                <path d="m3 13 .75-3L11 2.75 13.25 5 6 12.25ZM9.5 4.25l2.25 2.25"></path>
+              </svg>
+              <span class="clip">Edited Program.cs</span>
+              <time>11:14</time>
+            </button>
+            <button class="rl inn" aria-current="false" title="215, 11:15  Built the project, no errors">
+              <svg aria-hidden="true" data-w="none" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                <path d="M3.25 2.75h9.5a1.5 1.5 0 0 1 1.5 1.5v7.5a1.5 1.5 0 0 1-1.5 1.5h-9.5a1.5 1.5 0 0 1-1.5-1.5v-7.5a1.5 1.5 0 0 1 1.5-1.5M4.5 6l2 2-2 2M8.5 10h3"></path>
+              </svg>
+              <span class="clip">Built the project</span>
+              <time>11:15</time>
+            </button>
+            <button class="rl inn" aria-current="false" title="216, 11:16  2 of 386 tests fail">
+              <svg aria-hidden="true" data-w="fail" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                <path d="M13.75 8a5.75 5.75 0 1 1-11.5 0a5.75 5.75 0 1 1 11.5 0M5.5 8.25l1.75 1.75 3.25-3.75"></path>
+              </svg>
+              <span class="clip">2 of 386 tests fail</span>
+              <time>11:16</time>
+            </button>
+            <button class="rl mid" title="Steps 217 to 230. Unfold">
+              <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+              </svg>
+              <span class="clip">10 edits, 4 builds</span>
+            </button>
+            <button class="rl inn" aria-current="false" title="231, 11:29  All 386 tests pass">
+              <svg aria-hidden="true" data-w="none" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                <path d="M13.75 8a5.75 5.75 0 1 1-11.5 0a5.75 5.75 0 1 1 11.5 0M5.5 8.25l1.75 1.75 3.25-3.75"></path>
+              </svg>
+              <span class="clip">All 386 tests pass</span>
+              <time>11:29</time>
+            </button>
+            <div class="dayh"><span style="flex: 1">24 Dec</span>steps</div>
+            <button class="rl" aria-current="false" title="232, 09:14  Added Logging:LogLevel:Orders.Core in dev. You ran it">
+              <svg aria-hidden="true" data-w="done" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                <path d="m3.5 8.5 3 3 6-7"></path>
+              </svg>
+              <span class="clip">Added a log level in dev</span>
+              <time>09:14</time>
+            </button>
+            <button class="rl str" aria-expanded="false" title="Run the tests: 8 steps, 09:15 to 09:23">
+              <span class="fwf" aria-label="Tester" data-r="tester" role="img" title="Tester">
+                <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                  <path d="M6 2H10M6.75 2V6.25L3.5 12.25C3 13.25 3.5 14 4.5 14H11.5C12.5 14 13 13.25 12.5 12.25L9.25 6.25V2"></path>
+                  <path d="M5.25 10.25H10.75L12 12.75C12.2 13.2 12 13.5 11.5 13.5H4.5C4 13.5 3.8 13.2 4 12.75Z" fill="currentColor" stroke="none"></path>
+                </svg>
+              </span>
+              <span class="clip">Run the tests</span>
+              <span class="n">8</span>
+              <time>09:15</time>
+            </button>
+            <button class="rl str" aria-expanded="false" title="Read the change: 28 steps, 09:24 to 09:48">
+              <span class="fwf" aria-label="Reviewer" data-r="reviewer" role="img" title="Reviewer">
+                <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                  <path d="M1.75 8C3.25 5.25 5.4 4 8 4C10.6 4 12.75 5.25 14.25 8C12.75 10.75 10.6 12 8 12C5.4 12 3.25 10.75 1.75 8Z"></path>
+                  <circle cx="8" cy="8" r="1.75"></circle>
+                </svg>
+              </span>
+              <span class="clip">Read the change</span>
+              <span class="n">28</span>
+              <time>09:24</time>
+            </button>
+            <button class="rl str" aria-expanded="false" title="Answer 31 comments: 36 steps, 10:00 to 10:24">
+              <span class="fwf" aria-label="Builder" data-r="builder" role="img" title="Builder">
+                <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                  <path d="M3.25 12.75L8.5 7.5" stroke-width="2"></path>
+                  <path d="M7.5 2.75L13.25 8.5L10.75 11L5 5.25Z" fill="currentColor"></path>
+                </svg>
+              </span>
+              <span class="clip">Answer 31 comments</span>
+              <span class="n">36</span>
+              <time>10:00</time>
+            </button>
+            <button class="rl" aria-current="false" title="305, 10:25  Not run: curl -s http://localhost:5080/healthz">
+              <svg aria-hidden="true" data-w="stop" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                <path d="M13.75 8a5.75 5.75 0 1 1-11.5 0a5.75 5.75 0 1 1 11.5 0M4 4l8 8"></path>
+              </svg>
+              <span class="clip cl" data-keep=""><span class="sx" data-keep="">curl</span><span data-keep=""> -s http://localhost:</span><span class="sn" data-keep="">5080</span><span data-keep="">/healthz</span></span>
+              <time>10:25</time>
+            </button>
+            <button class="rl str" aria-expanded="false" title="Answer 22 comments: 36 steps, 10:26 to 10:55">
+              <span class="fwf" aria-label="Builder" data-r="builder" role="img" title="Builder">
+                <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                  <path d="M3.25 12.75L8.5 7.5" stroke-width="2"></path>
+                  <path d="M7.5 2.75L13.25 8.5L10.75 11L5 5.25Z" fill="currentColor"></path>
+                </svg>
+              </span>
+              <span class="clip">Answer 22 comments</span>
+              <span class="n">36</span>
+              <time>10:26</time>
+            </button>
+            <button class="rl str" aria-expanded="false" title="Run the tests: 8 steps, 10:56 to 11:04">
+              <span class="fwf" aria-label="Tester" data-r="tester" role="img" title="Tester">
+                <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                  <path d="M6 2H10M6.75 2V6.25L3.5 12.25C3 13.25 3.5 14 4.5 14H11.5C12.5 14 13 13.25 12.5 12.25L9.25 6.25V2"></path>
+                  <path d="M5.25 10.25H10.75L12 12.75C12.2 13.2 12 13.5 11.5 13.5H4.5C4 13.5 3.8 13.2 4 12.75Z" fill="currentColor" stroke="none"></path>
+                </svg>
+              </span>
+              <span class="clip">Run the tests</span>
+              <span class="n">8</span>
+              <time>10:56</time>
+            </button>
+            <button class="rl str" aria-expanded="false" title="Answer 27 comments: 38 steps, 13:00 to 13:32">
+              <span class="fwf" aria-label="Builder" data-r="builder" role="img" title="Builder">
+                <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                  <path d="M3.25 12.75L8.5 7.5" stroke-width="2"></path>
+                  <path d="M7.5 2.75L13.25 8.5L10.75 11L5 5.25Z" fill="currentColor"></path>
+                </svg>
+              </span>
+              <span class="clip">Answer 27 comments</span>
+              <span class="n">38</span>
+              <time>13:00</time>
+            </button>
+            <button class="rl str" aria-expanded="false" title="Run every check: 12 steps, 13:33 to 13:49">
+              <span class="fwf" aria-label="Tester" data-r="tester" role="img" title="Tester">
+                <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                  <path d="M6 2H10M6.75 2V6.25L3.5 12.25C3 13.25 3.5 14 4.5 14H11.5C12.5 14 13 13.25 12.5 12.25L9.25 6.25V2"></path>
+                  <path d="M5.25 10.25H10.75L12 12.75C12.2 13.2 12 13.5 11.5 13.5H4.5C4 13.5 3.8 13.2 4 12.75Z" fill="currentColor" stroke="none"></path>
+                </svg>
+              </span>
+              <span class="clip">Run every check</span>
+              <span class="n">12</span>
+              <time>13:33</time>
+            </button>
+            <button class="rl" aria-current="false" title="400, 13:50  Handed it to you: 312 files, 9 that matter">
+              <svg aria-hidden="true" data-w="none" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                <path d="M3 3.5h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H7L4 14v-2.5H3a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1Z"></path>
+              </svg>
+              <span class="clip">Handed it to you</span>
+              <time>13:50</time>
+            </button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+  <section class="fot" aria-label="Steps">
+    <button class="ib" aria-label="Previous Step" title="Previous Step (←)">
+      <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+        <path d="M10 3.5 5.5 8l4.5 4.5"></path>
+      </svg>
+    </button>
+    <button class="ib" aria-label="Next Step" title="Next Step (→)">
+      <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+        <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+      </svg>
+    </button>
+    <button class="ib" aria-label="Replay" title="Replay, a step every 1.8 s (Space)">
+      <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+        <path d="M5 3.5v9L12.5 8Z"></path>
+      </svg>
+    </button>
+    <span class="tks">
+      <button class="tk" aria-current="false" aria-label="194, 10:58  Edited HealthEndpoints.cs" data-s="seen" title="194, 10:58  Edited HealthEndpoints.cs"></button>
+      <button class="tk" aria-current="false" aria-label="195, 10:58  Edited OrderHandler.cs" data-s="seen" title="195, 10:58  Edited OrderHandler.cs"></button>
+      <button class="tk" aria-current="false" aria-label="196, 10:59  The build failed, 3 errors" data-s="fail" title="196, 10:59  The build failed, 3 errors">
+      </button>
+      <button class="tk" aria-current="false" aria-label="197, 11:00  Built the project" data-s="seen" title="197, 11:00  Built the project"></button>
+      <button class="tk" aria-current="false" aria-label="198, 11:01  Edited CertificateRow.cs" data-s="seen" title="198, 11:01  Edited CertificateRow.cs"></button>
+      <button class="tk" aria-current="false" aria-label="199, 11:02  Edited ExpiryReport.cs" data-s="seen" title="199, 11:02  Edited ExpiryReport.cs"></button>
+      <button class="tk" aria-current="false" aria-label="200, 11:03  Edited ImportJob.cs" data-s="seen" title="200, 11:03  Edited ImportJob.cs"></button>
+      <button class="tk" aria-current="false" aria-label="201, 11:03  Built the project" data-s="seen" title="201, 11:03  Built the project"></button>
+      <button class="tk" aria-current="false" aria-label="202, 11:04  Edited OutboxWriter.cs" data-s="seen" title="202, 11:04  Edited OutboxWriter.cs"></button>
+      <button class="tk" aria-current="false" aria-label="203, 11:05  Edited OrdersContext.cs" data-s="seen" title="203, 11:05  Edited OrdersContext.cs"></button>
+      <button class="tk" aria-current="false" aria-label="204, 11:06  Edited ReportWriter.cs" data-s="seen" title="204, 11:06  Edited ReportWriter.cs"></button>
+      <button class="tk" aria-current="false" aria-label="205, 11:07  Built the project" data-s="seen" title="205, 11:07  Built the project"></button>
+      <button class="tk" aria-current="false" aria-label="206, 11:08  Edited OrderTests.cs" data-s="seen" title="206, 11:08  Edited OrderTests.cs"></button>
+      <button class="tk" aria-current="false" aria-label="207, 11:08  Edited HealthEndpoints.cs" data-s="seen" title="207, 11:08  Edited HealthEndpoints.cs"></button>
+      <button class="tk" aria-current="false" aria-label="208, 11:09  Edited OrderHandler.cs" data-s="seen" title="208, 11:09  Edited OrderHandler.cs"></button>
+      <button class="tk" aria-current="false" aria-label="209, 11:10  Built the project" data-s="seen" title="209, 11:10  Built the project"></button>
+      <button class="tk" aria-current="false" aria-label="210, 11:11  Edited CertificateListener.cs" data-s="seen" title="210, 11:11  Edited CertificateListener.cs">
+      </button>
+      <button class="tk" aria-current="false" aria-label="211, 11:12  Edited CertificateRow.cs" data-s="seen" title="211, 11:12  Edited CertificateRow.cs"></button>
+      <button class="tk" aria-current="false" aria-label="212, 11:13  Edited ExpiryReport.cs" data-s="seen" title="212, 11:13  Edited ExpiryReport.cs"></button>
+      <button class="tk" aria-current="false" aria-label="213, 11:13  Built the project" data-s="seen" title="213, 11:13  Built the project"></button>
+      <button class="tk" aria-current="step" aria-label="214, 11:14  Edited Program.cs" data-s="seen" title="214, 11:14  Edited Program.cs"></button>
+      <button class="tk" aria-current="false" aria-label="215, 11:15  Built the project" data-s="seen" title="215, 11:15  Built the project"></button>
+      <button class="tk" aria-current="false" aria-label="216, 11:16  2 of 386 tests fail" data-s="fail" title="216, 11:16  2 of 386 tests fail"></button>
+      <button class="tk" aria-current="false" aria-label="217, 11:17  Built the project" data-s="seen" title="217, 11:17  Built the project"></button>
+      <button class="tk" aria-current="false" aria-label="218, 11:18  Edited PageRequest.cs" data-s="seen" title="218, 11:18  Edited PageRequest.cs"></button>
+      <button class="tk" aria-current="false" aria-label="219, 11:18  Edited OrderTests.cs" data-s="seen" title="219, 11:18  Edited OrderTests.cs"></button>
+      <button class="tk" aria-current="false" aria-label="220, 11:19  Edited HealthEndpoints.cs" data-s="seen" title="220, 11:19  Edited HealthEndpoints.cs"></button>
+      <button class="tk" aria-current="false" aria-label="221, 11:20  Built the project" data-s="seen" title="221, 11:20  Built the project"></button>
+      <button class="tk" aria-current="false" aria-label="222, 11:21  Edited RetryPolicy.cs" data-s="seen" title="222, 11:21  Edited RetryPolicy.cs"></button>
+      <button class="tk" aria-current="false" aria-label="223, 11:22  Edited CertificateListener.cs" data-s="seen" title="223, 11:22  Edited CertificateListener.cs">
+      </button>
+      <button class="tk" aria-current="false" aria-label="224, 11:23  Edited CertificateRow.cs" data-s="seen" title="224, 11:23  Edited CertificateRow.cs"></button>
+      <button class="tk" aria-current="false" aria-label="225, 11:23  Built the project" data-s="seen" title="225, 11:23  Built the project"></button>
+      <button class="tk" aria-current="false" aria-label="226, 11:24  Edited ImportJob.cs" data-s="seen" title="226, 11:24  Edited ImportJob.cs"></button>
+      <button class="tk" aria-current="false" aria-label="227, 11:25  Edited RenewHandler.cs" data-s="seen" title="227, 11:25  Edited RenewHandler.cs"></button>
+      <button class="tk" aria-current="false" aria-label="228, 11:26  Edited OutboxWriter.cs" data-s="seen" title="228, 11:26  Edited OutboxWriter.cs"></button>
+      <button class="tk" aria-current="false" aria-label="229, 11:27  Built the project" data-s="seen" title="229, 11:27  Built the project"></button>
+      <button class="tk" aria-current="false" aria-label="230, 11:28  Edited ReportWriter.cs" data-s="seen" title="230, 11:28  Edited ReportWriter.cs"></button>
+      <button class="tk" aria-current="false" aria-label="231, 11:29  All 386 tests pass" data-s="seen" title="231, 11:29  All 386 tests pass"></button>
+      <button class="tk" aria-current="false" aria-label="232, 09:14  Added a log level in dev" data-s="seen" title="232, 09:14  Added a log level in dev"></button>
+      <button class="tk" aria-current="false" aria-label="233, 09:15  Tests of Orders.Contracts pass" data-s="seen" title="233, 09:15  Tests of Orders.Contracts pass">
+      </button>
+    </span>
+    <span>Step 214 of 400</span>
+    <span style="flex: 1"></span>
+    <div class="band" aria-label="All 400 steps, by who did them" role="group">
+      <button class="sgm" style="left: 0px; width: 46px" aria-label="Find every use, 46 steps" data-r="builder" data-w="none" title="Find every use, 46 steps">
+      </button>
+      <button class="sgm" style="left: 46px; width: 25px" aria-label="Move 2 projects, 25 steps" data-r="builder" data-w="none" title="Move 2 projects, 25 steps">
+      </button>
+      <button class="sgm one" style="left: 71px; width: 3px" aria-label="Not run: psql -h localhost -d ordersdb -c &quot;\dt&quot;" data-r="builder" data-w="none" title="Not run: psql -h localhost -d ordersdb -c &quot;\dt&quot;">
+      </button>
+      <button class="sgm" style="left: 72px; width: 96px" aria-label="Fix the namespaces, 96 steps" data-r="builder" data-w="none" title="Fix the namespaces, 96 steps">
+      </button>
+      <button class="sgm" style="left: 168px; width: 13px" aria-label="Run the tests, 13 steps" data-r="tester" data-w="none" title="Run the tests, 13 steps">
+      </button>
+      <button class="sgm" style="left: 181px; width: 50px" aria-label="Fix what broke, 50 steps" data-r="builder" data-w="none" title="Fix what broke, 50 steps">
+      </button>
+      <button class="sgm one" style="left: 231px; width: 3px" aria-label="Added Logging:LogLevel:Orders.Core in dev. You ran it" data-r="lead" data-w="done" title="Added Logging:LogLevel:Orders.Core in dev. You ran it">
+      </button>
+      <button class="sgm" style="left: 232px; width: 8px" aria-label="Run the tests, 8 steps" data-r="tester" data-w="none" title="Run the tests, 8 steps"></button>
+      <button class="sgm" style="left: 240px; width: 28px" aria-label="Read the change, 28 steps" data-r="reviewer" data-w="none" title="Read the change, 28 steps">
+      </button>
+      <button class="sgm" style="left: 268px; width: 36px" aria-label="Answer 31 comments, 36 steps" data-r="builder" data-w="none" title="Answer 31 comments, 36 steps">
+      </button>
+      <button class="sgm one" style="left: 304px; width: 3px" aria-label="Not run: curl -s http://localhost:5080/healthz" data-r="builder" data-w="none" title="Not run: curl -s http://localhost:5080/healthz">
+      </button>
+      <button class="sgm" style="left: 305px; width: 36px" aria-label="Answer 22 comments, 36 steps" data-r="builder" data-w="none" title="Answer 22 comments, 36 steps">
+      </button>
+      <button class="sgm" style="left: 341px; width: 8px" aria-label="Run the tests, 8 steps" data-r="tester" data-w="none" title="Run the tests, 8 steps"></button>
+      <button class="sgm" style="left: 349px; width: 38px" aria-label="Answer 27 comments, 38 steps" data-r="builder" data-w="none" title="Answer 27 comments, 38 steps">
+      </button>
+      <button class="sgm" style="left: 387px; width: 12px" aria-label="Run every check, 12 steps" data-r="tester" data-w="none" title="Run every check, 12 steps">
+      </button>
+      <button class="sgm" style="left: 399px; width: 3px" aria-label="Handed it to you: 312 files, 9 that matter" data-r="lead" data-w="none" title="Handed it to you: 312 files, 9 that matter">
+      </button>
+      <span class="win" style="left: 193px; width: 40px"></span>
+      <span class="now" style="left: 213px"></span>
+    </div>
+    <span class="asr"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><circle cx="8" cy="8" r="5.5"></circle><path d="M8 5v3l2 1.5"></path></svg>as at 11:14</span>
+  </section>
+  <footer class="stat">
+    <span class="fsw" aria-label="Follow" data-on="false" data-r="lead" role="group">
+      <a class="ib" aria-label="Follow" href="#" title="Follow (⌃⌥F)">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M2.5 5.5V3.5A1 1 0 0 1 3.5 2.5H5.5M10.5 2.5H12.5A1 1 0 0 1 13.5 3.5V5.5M13.5 10.5V12.5A1 1 0 0 1 12.5 13.5H10.5M5.5 13.5H3.5A1 1 0 0 1 2.5 12.5V10.5">
+          </path>
+          <circle cx="8" cy="8" fill="currentColor" r="2.25" stroke="none"></circle>
+        </svg>
+      </a>
+      <a class="ib whm" aria-label="Who to Follow" href="#" title="Who to Follow">
+        <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+          <path d="M3.5 6 8 10.5 12.5 6"></path>
+        </svg>
+      </a>
+    </span>
+    <span class="path clip">Follow <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">ORD-830</span></span>
+    <span class="end"><span class="bi">14:05</span></span>
+  </footer>
+</div>

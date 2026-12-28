@@ -1,0 +1,28 @@
+{
+  "title": "Review: merged, then delivered",
+  "group": "azure-review",
+  "place": 80,
+  "ownStyles": true,
+  "rows": [
+    { "id": "from-approved-to-delivered", "title": "From approved to delivered" }
+  ],
+  "frames": [
+    {
+      "id": "pr-merged",
+      "title": "Review: merged, then delivered",
+      "caption": "One window to read a change and decide on it, for a finished task and for a pull request.",
+      "row": "from-approved-to-delivered",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 900,
+      "states": [
+        { "id": "usual", "title": "Usual" },
+        { "id": "config-run-done", "title": "Config run done" },
+        { "id": "in-dev", "title": "In dev" },
+        { "id": "delivered", "title": "Delivered" },
+        { "id": "release-the-hold", "title": "Release the Hold…" }
+      ]
+    }
+  ]
+}

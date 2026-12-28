@@ -1,0 +1,100 @@
+/* src/features/vcs/UnstashDialog.module.css */
+.UnstashDialog__form {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--fs-ui);
+}
+.UnstashDialog__label, .UnstashDialog__fact {
+  align-self: center;
+}
+.UnstashDialog__label, .UnstashDialog__listLabel {
+  max-inline-size: 12em;
+  overflow-wrap: anywhere;
+}
+.UnstashDialog__listLabel {
+  padding-block-start: var(--space-1);
+}
+.UnstashDialog__fact {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.UnstashDialog__stashPanel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.UnstashDialog__stashes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-block-size: 112px;
+  max-block-size: 224px;
+  overflow: auto;
+  padding: var(--space-1);
+  border: 1px solid var(--border-input, var(--border));
+  border-radius: var(--radius-control);
+  background: var(--bg-input);
+}
+.UnstashDialog__stash {
+  flex: none;
+  min-block-size: var(--h-field);
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-selection);
+}
+.UnstashDialog__stash:hover, .UnstashDialog__stash[data-shown~="hover"] {
+  background: var(--bg-tree-hover);
+}
+.UnstashDialog__stash:has(input:checked) {
+  background: var(--bg-tree-selected);
+}
+.UnstashDialog__stashText {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.UnstashDialog__status {
+  padding: var(--space-1) var(--space-2);
+  color: var(--fg-secondary);
+}
+.UnstashDialog__actions, .UnstashDialog__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.UnstashDialog__actions {
+  flex-direction: column;
+}
+.UnstashDialog__options {
+  grid-column: 2;
+  column-gap: var(--space-4);
+}
+@media (max-width: 540px) {
+  .UnstashDialog__stashPanel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .UnstashDialog__actions {
+    flex-direction: row;
+  }
+}
+@media (max-width: 440px) {
+  .UnstashDialog__form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .UnstashDialog__label, .UnstashDialog__listLabel {
+    max-inline-size: none;
+  }
+  .UnstashDialog__listLabel {
+    padding-block-start: 0;
+  }
+  .UnstashDialog__options {
+    grid-column: 1;
+  }
+}

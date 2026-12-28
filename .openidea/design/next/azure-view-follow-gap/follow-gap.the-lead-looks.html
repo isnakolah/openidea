@@ -1,0 +1,249 @@
+<div class="ide shell fz" style="min-height: 900px;position:relative;inset:auto;box-sizing:border-box;width:1440px;height:906px" data-theme="dark">
+  <main class="page" aria-label="Why nonprod fails">
+    <div class="bar">
+      <nav aria-label="Views">
+        <a class="view" href="#">Board</a>
+        <button class="view">Standup</button>
+        <button class="view">Design</button>
+        <button class="view">Browser</button>
+        <button class="view" aria-current="page">Factory</button>
+        <a class="view" href="#">Azure</a>
+      </nav>
+    </div>
+    <div class="tabs">
+      <span class="fwf" aria-label="Lead" data-r="lead" role="img" title="Lead">
+        <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+          <path d="M4 14.25V2.25"></path>
+          <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+        </svg>
+      </span>
+      <h1>Why nonprod fails</h1>
+      <a class="mono" href="#">ORD-812</a>
+      <span class="env" data-env="nonprod">nonprod</span>
+      <span style="flex: 1"></span>
+      <a class="btn ghost sm" href="#">Look Back at It</a>
+      <a class="ib" aria-label="Show What the Agents Did" href="#" title="Show What the Agents Did">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"></path>
+        </svg>
+      </a>
+    </div>
+    <div class="body">
+      <div class="gp">
+        <div style="display: flex; flex-direction: column; gap: 20px; min-width: 0">
+          <section class="sec" aria-label="What the Lead wrote">
+            <div class="sh">
+              <h2>What the Lead wrote</h2>
+              <span class="n">10:52</span>
+              <span class="end" style="color: var(--fg-secondary)">4 of 5 sentences have a source</span>
+            </div>
+            <div class="snt" data-on="false">
+              <span class="okc">
+                <span class="ok1">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="m3.5 8.5 3 3 6-7"></path>
+                  </svg>
+                </span>
+              </span>
+              <p data-keep="">The api in nonprod fails 3.1% of its requests <button class="cit" aria-label="Step 2" aria-pressed="false" title="10:45 api, failures by revision">2</button> since r-0f3a2 went live <button class="cit" aria-label="Step 3" aria-pressed="false" title="10:45 Changes since 10:30">3</button>.</p>
+            </div>
+            <div class="snt" data-on="false">
+              <span class="okc">
+                <span class="ok1">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="m3.5 8.5 3 3 6-7"></path>
+                  </svg>
+                </span>
+              </span>
+              <p data-keep="">All of them are one error, at CertificateExpiryMapper.cs:41 <button class="cit" aria-label="Step 5" aria-pressed="false" title="10:46 Errors of the api">5</button>, where it trims Certificates:Issuer.</p>
+            </div>
+            <div class="snt" data-on="false">
+              <span class="okc">
+                <span class="ok1">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="m3.5 8.5 3 3 6-7"></path>
+                  </svg>
+                </span>
+              </span>
+              <p data-keep="">That key is empty <button class="cit" aria-label="Step 8" aria-pressed="false" title="10:48 Certificates:Issuer">8</button>: run #51941 emptied it at 10:37 <button class="cit" aria-label="Step 9" aria-pressed="false" title="10:48 History of Certificates:Issuer">9</button><button class="cit" aria-label="Step 10" aria-pressed="false" title="10:49 Runs #51941 and #51938">10</button>.</p>
+            </div>
+            <div class="snt" data-on="false">
+              <span class="okc">
+                <span class="ok1">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="m3.5 8.5 3 3 6-7"></path>
+                  </svg>
+                </span>
+              </span>
+              <p data-keep="">Dev runs the same code and answers 200 <button class="cit" aria-label="Step 13" aria-pressed="false" title="10:50 GET /api/v1/certificates in dev">13</button>.</p>
+            </div>
+            <div class="snt" data-none="true" data-on="true">
+              <span class="mk" aria-label="No source" data-s="none" role="img"></span>
+              <p>
+                <span class="sy1">The bff only passes the errors on</span>
+                <button class="nos" aria-pressed="true" title="The Lead looked at nothing that shows this">no source</button>
+              </p>
+              <span class="lk"><i></i>The Lead looks</span>
+            </div>
+          </section>
+          <section class="sec" aria-label="Nobody looked at">
+            <div class="sh">
+              <h2>Nobody looked at</h2>
+              <span class="n">3</span>
+              <span class="end"></span>
+            </div>
+            <div class="unk"><b class="clip" title="Logs of the bff">Logs of the bff</b><span class="clip" title="0.9% of its requests fail. Why was not read">0.9% of its requests fail. Why was not read</span><span style="display: flex; align-items: center; gap: 4px; min-height: 24px"><span class="lk"><i></i>The Lead looks</span></span></div>
+            <div class="unk"><b class="clip" title="Redis">Redis</b><span class="clip" title="The api and the bff keep lists there">The api and the bff keep lists there</span><span style="display: flex; align-items: center; gap: 4px; min-height: 24px"><span class="lk"><i></i>The Lead looks</span></span></div>
+            <div class="unk"><b class="clip" title="Certificates:Issuer in prod">Certificates:Issuer in prod</b><span class="clip" title="The next place this build goes">The next place this build goes</span><span style="display: flex; align-items: center; gap: 4px; min-height: 24px"><span class="lk"><i></i>The Lead looks</span></span></div>
+          </section>
+          <section class="sec" aria-label="Looked at">
+            <div class="sh">
+              <h2>Looked at</h2>
+              <span class="n" title="What touches the api, taken from the map of the system, less what the steps read">10 of 13 parts that touch the api</span>
+            </div>
+            <div class="seen tbl" aria-label="Looked at" role="group">
+              <div class="tr" aria-label="Alerts" role="group">
+                <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                  <path d="M4.5 12.5h7a3 3 0 0 0 .4-5.97A4 4 0 0 0 4.2 7.1 2.75 2.75 0 0 0 4.5 12.5Z"></path>
+                </svg>
+                <span class="clip" title="Alerts">Alerts</span>
+                <span style="display: flex; gap: 2px">
+                  <button class="cit" aria-label="Step 1" aria-pressed="false" title="10:45 HTTP 5xx and API errors">1</button>
+                </span>
+              </div>
+              <div class="tr" aria-label="api, app and logs" role="group">
+                <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                  <path d="M4.5 12.5h7a3 3 0 0 0 .4-5.97A4 4 0 0 0 4.2 7.1 2.75 2.75 0 0 0 4.5 12.5Z"></path>
+                </svg>
+                <span class="clip" title="api, app and logs">api, app and logs</span>
+                <span style="display: flex; gap: 2px">
+                  <button class="cit" aria-label="Step 2" aria-pressed="false" title="10:45 api, failures by revision">2</button>
+                  <button class="cit" aria-label="Step 5" aria-pressed="false" title="10:46 Errors of the api">5</button>
+                  <button class="cit" aria-label="Step 6" aria-pressed="false" title="10:47 50 of 2,140 log lines">6</button>
+                </span>
+              </div>
+              <div class="tr" aria-label="Activity" role="group">
+                <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                  <path d="M4.5 12.5h7a3 3 0 0 0 .4-5.97A4 4 0 0 0 4.2 7.1 2.75 2.75 0 0 0 4.5 12.5Z"></path>
+                </svg>
+                <span class="clip" title="Activity">Activity</span>
+                <span style="display: flex; gap: 2px">
+                  <button class="cit" aria-label="Step 3" aria-pressed="false" title="10:45 Changes since 10:30">3</button>
+                </span>
+              </div>
+              <div class="tr" aria-label="The code" role="group">
+                <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                  <path d="M4 1.75h5l3.5 3.5v9H4ZM9 1.75v3.5h3.5"></path>
+                </svg>
+                <span class="clip" title="The code">The code</span>
+                <span style="display: flex; gap: 2px">
+                  <button class="cit" aria-label="Step 7" aria-pressed="false" title="10:47 Read 2 files">7</button>
+                </span>
+              </div>
+              <div class="tr" aria-label="App Configuration, nonprod" role="group">
+                <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                  <path d="M4.5 12.5h7a3 3 0 0 0 .4-5.97A4 4 0 0 0 4.2 7.1 2.75 2.75 0 0 0 4.5 12.5Z"></path>
+                </svg>
+                <span class="clip" title="App Configuration, nonprod">App Configuration, nonprod</span>
+                <span style="display: flex; gap: 2px">
+                  <button class="cit" aria-label="Step 8" aria-pressed="false" title="10:48 Certificates:Issuer">8</button>
+                  <button class="cit" aria-label="Step 9" aria-pressed="false" title="10:48 History of Certificates:Issuer">9</button>
+                </span>
+              </div>
+              <div class="tr" aria-label="Pipelines" role="group">
+                <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                  <path d="M4.5 12.5h7a3 3 0 0 0 .4-5.97A4 4 0 0 0 4.2 7.1 2.75 2.75 0 0 0 4.5 12.5Z"></path>
+                </svg>
+                <span class="clip" title="Pipelines">Pipelines</span>
+                <span style="display: flex; gap: 2px">
+                  <button class="cit" aria-label="Step 10" aria-pressed="false" title="10:49 Runs #51941 and #51938">10</button>
+                </span>
+              </div>
+              <div class="tr" aria-label="ordersdb" role="group">
+                <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                  <path d="M3 3.75a5 1.9 0 1 0 10 0a5 1.9 0 1 0-10 0M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8"></path>
+                </svg>
+                <span class="clip" title="ordersdb">ordersdb</span>
+                <span style="display: flex; gap: 2px">
+                  <button class="cit" aria-label="Step 11" aria-pressed="false" title="10:49 ordersdb, 1 query">11</button>
+                </span>
+              </div>
+              <div class="tr" aria-label="The api in nonprod" role="group">
+                <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                  <path d="M2.5 5.5h9M9 3l2.5 2.5L9 8M13.5 10.5h-9M7 8 4.5 10.5 7 13"></path>
+                </svg>
+                <span class="clip" title="The api in nonprod">The api in nonprod</span>
+                <span style="display: flex; gap: 2px">
+                  <button class="cit" aria-label="Step 12" aria-pressed="false" title="10:50 GET /api/v1/certificates in nonprod">12</button>
+                </span>
+              </div>
+              <div class="tr" aria-label="The api in dev" role="group">
+                <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                  <path d="M2.5 5.5h9M9 3l2.5 2.5L9 8M13.5 10.5h-9M7 8 4.5 10.5 7 13"></path>
+                </svg>
+                <span class="clip" title="The api in dev">The api in dev</span>
+                <span style="display: flex; gap: 2px">
+                  <button class="cit" aria-label="Step 13" aria-pressed="false" title="10:50 GET /api/v1/certificates in dev">13</button>
+                </span>
+              </div>
+              <div class="tr" aria-label="Service Bus" role="group">
+                <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                  <path d="M4.5 12.5h7a3 3 0 0 0 .4-5.97A4 4 0 0 0 4.2 7.1 2.75 2.75 0 0 0 4.5 12.5Z"></path>
+                </svg>
+                <span class="clip" title="Service Bus">Service Bus</span>
+                <span style="display: flex; gap: 2px">
+                  <button class="cit" aria-label="Step 14" aria-pressed="false" title="10:51 2 dead letters">14</button>
+                </span>
+              </div>
+            </div>
+          </section>
+        </div>
+        <section class="src" aria-label="The bff only passes the errors on">
+          <div class="sh">
+            <h2 class="clip" title="The bff only passes the errors on">The bff only passes the errors on</h2>
+            <span class="end"></span>
+          </div>
+          <dl class="kv">
+            <dt>Known</dt>
+            <dd>The bff’s HTTP 5xx alert fires since 10:44, with the api’s (step 1)</dd>
+            <dt>Not known</dt>
+            <dd>Whether each of its errors comes from the api</dd>
+            <dt>So</dt>
+            <dd>The Lead thinks this. It did not read it</dd>
+            <dt>Would show it</dt>
+            <dd>The logs of the bff since 10:41, errors by cause</dd>
+          </dl>
+          <span class="lk" style="font-size: 12px; color: var(--fg-secondary)"><i></i>The Lead looks at the logs of the bff</span>
+          <div class="sayb">
+            <div class="field">
+              <input aria-label="Write to the Lead about this sentence" placeholder="Write to the Lead about this sentence" type="text">
+            </div>
+            <button class="ib" aria-label="Send to the Lead" title="Send (⌘↩)">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M8 13V3.5M4 7.5l4-4 4 4"></path>
+              </svg>
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+  <footer class="stat">
+    <span class="fsw" aria-label="Follow" data-on="false" data-r="lead" role="group">
+      <a class="ib" aria-label="Follow" href="#" title="Follow (⌃⌥F)">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M2.5 5.5V3.5A1 1 0 0 1 3.5 2.5H5.5M10.5 2.5H12.5A1 1 0 0 1 13.5 3.5V5.5M13.5 10.5V12.5A1 1 0 0 1 12.5 13.5H10.5M5.5 13.5H3.5A1 1 0 0 1 2.5 12.5V10.5">
+          </path>
+          <circle cx="8" cy="8" fill="currentColor" r="2.25" stroke="none"></circle>
+        </svg>
+      </a>
+      <a class="ib whm" aria-label="Who to Follow" href="#" title="Who to Follow">
+        <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+          <path d="M3.5 6 8 10.5 12.5 6"></path>
+        </svg>
+      </a>
+    </span>
+    <span class="path clip">Factory <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">Why nonprod fails</span></span>
+    <span class="end"><span class="bi">10:58</span></span>
+  </footer>
+</div>

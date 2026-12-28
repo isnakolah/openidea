@@ -1,0 +1,318 @@
+/* src/features/build/Build.module.css */
+.Build__view {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.Build__split {
+  flex: 1;
+  min-height: 0;
+}
+.Build__pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.Build__pane > * {
+  flex: 1;
+  min-height: 0;
+}
+.Build__pane > .Build__notice {
+  flex: none;
+  padding: 4px 12px;
+  font-family: var(--font-ui);
+  font-size: var(--fs-small);
+  line-height: normal;
+  color: var(--fg-subtle);
+  border-bottom: 1px solid var(--border);
+}
+.Build__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  flex: 1;
+  white-space: nowrap;
+}
+.Build__strong {
+  color: var(--fg-strong);
+}
+.Build__strong, .Build__rootDetail, .Build__directory {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.Build__row > svg {
+  flex: none;
+}
+.Build__selected {
+  color: var(--fg-strong);
+}
+.Build__muted {
+  flex: none;
+  color: var(--fg-subtle);
+}
+.Build__rootDetail {
+  max-width: 50%;
+}
+.Build__syncTitle {
+  flex: none;
+  max-width: 60%;
+}
+.Build__fileLabel {
+  display: flex;
+  min-width: 0;
+  gap: var(--space-1-5);
+}
+.Build__fileName {
+  flex: 0 1 auto;
+  min-width: min(100%, 60px);
+  max-width: 100%;
+}
+.Build__muted.Build__directory {
+  flex: 0 1 auto;
+}
+.Build__duration {
+  margin-inline-start: auto;
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+.Build__fileIcon {
+  flex: none;
+  color: var(--fg-muted);
+}
+.Build__fileError {
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: var(--danger);
+  text-decoration-skip-ink: none;
+  text-underline-offset: 3px;
+}
+.Build__message {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.Build__position {
+  flex: none;
+  color: var(--fg-subtle);
+}
+.Build__sev-error, .Build__status-failed {
+  color: var(--danger);
+}
+.Build__sev-warning, .Build__status-cancelled {
+  color: var(--warning);
+}
+.Build__sev-info, .Build__sev-hint {
+  color: var(--fg-muted);
+}
+.Build__status-success {
+  color: var(--success);
+}
+.Build__out {
+  color: var(--fg);
+}
+.Build__err {
+  color: color-mix(in srgb, var(--danger) 88%, var(--fg));
+}
+.Build__system {
+  color: var(--fg-subtle);
+  font-style: italic;
+}
+.Build__link {
+  color: var(--link);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--link) 45%, transparent);
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.Build__link:hover, .Build__link[data-shown~="hover"] {
+  color: var(--link-hover);
+  text-decoration-color: currentColor;
+}
+.Build__build {
+  position: relative;
+  display: flex;
+}
+.Build__build > .Build__hammer {
+  width: var(--bar-group-button);
+  color: var(--fg-secondary);
+}
+.Build__build > .Build__hammer[aria-disabled="true"], .Build__build > .Build__hammer[aria-disabled="true"]:hover, .Build__build > .Build__hammer[aria-disabled="true"][data-shown~="hover"] {
+  background: none;
+  color: color-mix(in srgb, var(--fg-secondary) 45%, transparent);
+  cursor: default;
+}
+.Build__build ~ .Build__arrow {
+  flex: none;
+  width: 16px;
+  min-width: 0;
+  padding: 0;
+  color: var(--fg-muted);
+}
+.Build__sign {
+  position: absolute;
+  right: 1px;
+  bottom: 2px;
+  width: 10px;
+  height: 10px;
+  pointer-events: none;
+}
+.Build__sign > span {
+  display: block;
+  width: 10px;
+  height: 10px;
+}
+.Build__sign svg {
+  display: block;
+}
+.Build__sign-passed {
+  color: var(--success);
+}
+.Build__sign-failed {
+  color: var(--danger);
+}
+.Build__progress {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.Build__progress > span {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--accent);
+}
+.Build__known {
+  transform-origin: left;
+  transition: transform var(--dur-slow) var(--ease);
+}
+.Build__progress > .Build__unknown {
+  inset-inline-end: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .Build__known {
+    transition: none;
+  }
+}
+.Build__treeHost {
+  display: flex;
+  flex-direction: column;
+}
+.Build__treeHost > * {
+  flex: 1;
+  min-height: 0;
+}
+.Build__detail {
+  overflow: auto;
+  padding: 4px 12px;
+  color: var(--fg);
+  background: var(--bg-app);
+  -webkit-user-select: text;
+  user-select: text;
+  outline: none;
+}
+.Build__detailLocation {
+  display: block;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--link);
+  cursor: pointer;
+  text-align: left;
+}
+.Build__detailLocation:hover, .Build__detailLocation[data-shown~="hover"] {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.Build__header {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.Build__header > .Build__tabs {
+  flex: none;
+}
+.Build__head {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  white-space: nowrap;
+  font-weight: 400;
+}
+.Build__place {
+  flex: none;
+  color: var(--fg-secondary);
+}
+.Build__ref {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.Build__placeTitle, .Build__sentence {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.Build__placeTitle {
+  flex: 0 2 auto;
+  color: var(--fg-strong);
+}
+.Build__sentence {
+  flex: 0 1 auto;
+  color: var(--fg-secondary);
+}
+.Build__headerButton {
+  flex: none;
+  height: var(--h-control-small);
+  padding: 0 var(--space-2);
+}
+.Build__headerButton > svg {
+  display: none;
+}
+@container toolwindow-header (max-width: 800px) {
+  .Build__headerButton {
+    padding: 0 5px;
+  }
+  .Build__headerButton > svg {
+    display: block;
+  }
+  .Build__words, .Build__placeTitle {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+.Build__tabs {
+  min-width: 0;
+  border: 0;
+  background: none;
+}
+.Build__detailHint {
+  margin-bottom: var(--space-2);
+  font-family: var(--font-ui);
+  font-weight: 600;
+  color: var(--fg-strong);
+}
+.Build__detailActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  font-family: var(--font-ui);
+}
+.Build__detailText {
+  white-space: pre-wrap;
+  tab-size: 4;
+}

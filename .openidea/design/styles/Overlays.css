@@ -1,0 +1,563 @@
+/* src/features/debugger/ui/Overlays.module.css */
+.Overlays__empty {
+  padding: 16px;
+  color: var(--fg-faint);
+  font-size: var(--fs-ui);
+  text-align: center;
+}
+.Overlays__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.Overlays__label {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.Overlays__coreDump {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-4);
+}
+.Overlays__pathRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.Overlays__pathInput {
+  flex: 1;
+  min-width: 0;
+}
+.Overlays__coreDumpHint {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.Overlays__bpPopover {
+  display: flex;
+  flex-direction: column;
+  width: 400px;
+  overflow: hidden;
+  font-size: var(--fs-ui);
+}
+.Overlays__bpPopoverTitle, .Overlays__bpFooter {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+}
+.Overlays__bpPopoverTitle {
+  color: var(--fg-strong);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.Overlays__bpPopoverTitle > svg {
+  flex: none;
+}
+.Overlays__bpPopoverTitle .Overlays__bpFile {
+  font-family: var(--font-ui);
+}
+.Overlays__bpPopoverFields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  padding: var(--space-1) var(--space-3) var(--space-2);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.Overlays__bpPopoverFields > * {
+  flex: none;
+}
+.Overlays__bpPopoverFields .Overlays__label {
+  font-size: var(--fs-ui);
+}
+.Overlays__suspendRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+}
+.Overlays__bpActions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+}
+.Overlays__bpActions > legend {
+  padding-inline: var(--space-1);
+  color: var(--fg-muted);
+  font-size: var(--fs-ui);
+}
+.Overlays__bpTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--fg-emphasis);
+  font-weight: 500;
+}
+.Overlays__bpFile {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: var(--fs-ui);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Overlays__bpTitle > button {
+  flex: none;
+  white-space: nowrap;
+}
+.Overlays__bpDot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--danger);
+  box-sizing: border-box;
+}
+.Overlays__bpDot[data-look="off"] {
+  background: transparent;
+  border: 1.5px solid var(--danger);
+}
+.Overlays__bpDot[data-look="unverified"] {
+  background: var(--fg-gutter);
+}
+.Overlays__bpFooter {
+  flex-wrap: wrap;
+  border-block-start: 1px solid var(--border-popup);
+}
+.Overlays__bpFooterButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-inline-start: auto;
+}
+.Overlays__bpMore {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5);
+  color: var(--accent);
+  font-size: var(--fs-ui);
+  cursor: pointer;
+}
+.Overlays__bpMore:hover, .Overlays__bpMore[data-shown~="hover"] {
+  color: var(--accent-hover);
+}
+.Overlays__bpWindow [data-dialog-body] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.Overlays__bpDialog {
+  flex: 1 1 420px;
+}
+.Overlays__bpListHeader {
+  min-height: var(--h-header);
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1-5);
+  padding: var(--space-0-5) var(--space-2);
+  border-bottom: 1px solid var(--border-popup);
+}
+.Overlays__bpListActions {
+  display: flex;
+  gap: var(--space-1);
+  margin-inline-start: auto;
+}
+.Overlays__bpList {
+  flex: 1 0 calc(2 * var(--h-list-row));
+  min-height: 0;
+}
+.Overlays__bpAuxiliary {
+  flex: 0 1 auto;
+  max-height: 42%;
+  min-height: 0;
+  overflow: auto;
+}
+.Overlays__bpRow, .Overlays__chooserRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  width: 100%;
+  padding: 0 8px;
+}
+.Overlays__bpName {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: var(--fs-ui);
+  color: var(--fg-emphasis);
+}
+.Overlays__bpLocation {
+  display: inline-flex;
+  min-width: 0;
+  align-items: baseline;
+}
+.Overlays__bpRow .Overlays__bpName, .Overlays__bpLocation .Overlays__bpName {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--font-ui);
+}
+.Overlays__bpLine {
+  flex: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.Overlays__bpRow > svg {
+  flex: none;
+}
+.Overlays__bpMissing :is(.Overlays__bpName, .Overlays__bpLine) {
+  color: var(--fg-subtle);
+}
+.Overlays__bpMissing .Overlays__bpDot {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+.Overlays__srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+.Overlays__bpDir {
+  flex: 1;
+  min-width: 0;
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+}
+.Overlays__bpDescription {
+  text-align: left;
+}
+.Overlays__bpCond {
+  flex: none;
+  color: var(--syn-keyword);
+  font-family: var(--font-mono);
+  font-size: var(--fs-tiny);
+}
+.Overlays__bpDetail {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+.Overlays__detail {
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.Overlays__detail .Overlays__bpTitle {
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+}
+.Overlays__detail :is(.Overlays__bpFile, .Overlays__bpLocation) {
+  flex: 1 1 12ch;
+  font-family: var(--font-ui);
+}
+:is(.Overlays__detail, .Overlays__bpEditor) .Overlays__label {
+  font-size: var(--fs-ui);
+}
+.Overlays__statusLine {
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+}
+.Overlays__bpDescribed {
+  padding: var(--space-3) var(--space-3) 0;
+  overflow-wrap: anywhere;
+}
+.Overlays__unsupportedField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.Overlays__unsupportedField > * {
+  pointer-events: none;
+}
+.Overlays__evalDialog {
+  height: min(440px, 100%);
+}
+.Overlays__evalBody {
+  height: 100%;
+  padding: var(--space-2) var(--space-3) 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.Overlays__evalExpression, .Overlays__evalResult {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: var(--space-1);
+}
+.Overlays__evalExpression {
+  max-height: 50%;
+}
+.Overlays__evalImport {
+  flex: none;
+  max-height: 40%;
+  overflow: auto;
+  padding: var(--space-1);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: start;
+  gap: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+.Overlays__evalImport > button {
+  max-width: 100%;
+  height: auto;
+  min-height: var(--h-control);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.Overlays__evalResult {
+  flex: 1;
+}
+.Overlays__evalResultContent {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-popup);
+  border-radius: var(--radius-small);
+  padding: var(--space-0-5) var(--space-1);
+  overflow: hidden;
+}
+.Overlays__evalHint {
+  padding: var(--space-2);
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  overflow: auto;
+}
+.Overlays__chooser {
+  height: 260px;
+}
+.Overlays__stepPopup {
+  display: flex;
+  flex-direction: column;
+  width: min(460px, calc(100vw - 12px));
+  padding-block-end: var(--space-0-5);
+  overflow: hidden;
+  font-size: var(--fs-ui);
+}
+.Overlays__stepHeading {
+  flex: none;
+  padding: var(--space-1-5) var(--space-3);
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.Overlays__stepTargets {
+  display: flex;
+  min-height: 0;
+}
+.Overlays__stepList {
+  flex: 1;
+  min-width: 0;
+}
+.Overlays__stepLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.Overlays__exceptions {
+  border-top: 1px solid var(--border-popup);
+  padding: 6px 12px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+.Overlays__exceptionsTitle {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--fg-muted);
+  padding: 2px 0 4px;
+}
+.Overlays__exceptionsEmpty {
+  font-size: var(--fs-small);
+  color: var(--fg-subtle);
+}
+.Overlays__exceptionGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+.Overlays__exceptionAdapter {
+  font-size: var(--fs-small);
+  color: var(--fg-subtle);
+  padding-top: 4px;
+}
+.Overlays__exceptionRow {
+  display: flex;
+  align-items: center;
+  min-height: 22px;
+}
+.Overlays__exceptionHint {
+  font-size: var(--fs-small);
+  color: var(--fg-subtle);
+  padding: 0 0 4px 22px;
+}
+.Overlays__exceptionCondition {
+  display: flex;
+  padding: 0 var(--space-2) var(--space-1) 22px;
+}
+.Overlays__exceptionCondition input {
+  flex: 1;
+  min-width: 0;
+}
+.Overlays__attachDialog {
+  height: 520px;
+}
+.Overlays__attachDialog > [data-dialog-body] {
+  display: flex;
+  flex-direction: column;
+}
+.Overlays__attachContent {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  padding: var(--space-3) var(--space-4);
+}
+.Overlays__attachContent > p {
+  margin: 0;
+  color: var(--fg-muted);
+}
+.Overlays__attachGrid {
+  container: attach-processes / inline-size;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: calc(var(--h-list-row) * 4);
+  overflow: hidden;
+  border: 1px solid var(--border-popup);
+  border-radius: var(--radius-small);
+  font-size: var(--fs-ui);
+}
+.Overlays__attachHeader, .Overlays__attachRow {
+  display: grid;
+  grid-template-columns: clamp(112px, 22vw, 184px) 60px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+}
+.Overlays__attachHeader {
+  height: var(--h-list-row);
+  padding: 0 var(--space-2);
+  background: var(--bg-popup);
+  border-bottom: 1px solid var(--border-popup);
+  color: var(--fg-subtle);
+}
+.Overlays__attachList {
+  --list-inset: 0px;
+  flex: 1;
+  scrollbar-gutter: stable;
+}
+.Overlays__attachList [role="row"] {
+  border-radius: 0;
+}
+.Overlays__attachPid {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.Overlays__attachCommand {
+  display: flex;
+  gap: var(--space-2);
+  min-width: 0;
+  font-family: var(--font-mono);
+}
+.Overlays__attachCommand > :first-child {
+  flex: 1;
+}
+.Overlays__attachCell, .Overlays__attachEndpoint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Overlays__attachPort {
+  display: none;
+}
+@container attach-processes (max-width: 480px) {
+  .Overlays__attachFullAddress {
+    display: none;
+  }
+  .Overlays__attachPort {
+    display: inline;
+  }
+}
+.Overlays__attachEndpoint {
+  max-width: 60%;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.Overlays__evalInputRow {
+  display: flex;
+  min-height: 0;
+  border-radius: var(--radius-control, 4px);
+  background: var(--bg-field, var(--bg-button));
+  box-shadow: inset 0 0 0 1px var(--border-button);
+}
+.Overlays__evalInputRow:focus-within, .Overlays__evalInputRow[data-shown~="focus-within"] {
+  box-shadow: inset 0 0 0 1px var(--focus-ring), 0 0 0 1px var(--focus-ring);
+}
+.Overlays__evalInput {
+  --pad: var(--space-2);
+  flex: 1;
+  min-width: 0;
+  max-height: calc(10 * var(--evaluate-line-height, var(--lh-code)) + 2 * var(--space-1));
+  background: var(--bg-editor);
+  clip-path: inset( 1px 0 1px 1px round calc(var(--radius-control, 4px) - 1px) 0 0 calc(var(--radius-control, 4px) - 1px) );
+  color: var(--fg-editor);
+  font-family: var(--evaluate-font, var(--font-mono));
+  font-size: var(--evaluate-font-size, var(--fs-code));
+  font-weight: var(--fw-code);
+  line-height: var(--evaluate-line-height, var(--lh-code));
+}
+.Overlays__evalInput > .cm-editor {
+  max-height: inherit;
+}
+.Overlays__evalInput > .cm-editor.cm-focused {
+  outline: none;
+}
+.Overlays__evalInput > .cm-editor .cm-content {
+  padding-block: var(--space-1);
+}
+.Overlays__evalInput > .cm-editor .cm-placeholder {
+  color: var(--fg-faint);
+  font-family: inherit;
+  font-size: inherit;
+}
+.Overlays__evalHistory {
+  align-self: flex-start;
+  margin: var(--space-1);
+}
+.Overlays__evalHistoryPopup {
+  width: 0;
+  padding-block: var(--space-1);
+}
+.Overlays__evalHistoryPopup [role="menuitem"] {
+  height: max(var(--h-list-row), var(--evaluate-line-height, var(--lh-code)));
+  font-family: var(--evaluate-font, var(--font-mono));
+  font-size: var(--evaluate-font-size, var(--fs-code));
+  font-weight: var(--fw-code);
+}

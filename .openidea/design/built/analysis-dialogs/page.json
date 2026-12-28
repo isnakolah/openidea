@@ -1,0 +1,95 @@
+{
+  "title": "Analysis dialogs",
+  "group": "dialogs",
+  "place": 20,
+  "frames": [
+    {
+      "id": "inspect-code",
+      "title": "Inspect Code",
+      "x": 0,
+      "y": 0,
+      "width": 440,
+      "height": 362,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "code-cleanup",
+      "title": "Code Cleanup",
+      "x": 520,
+      "y": 0,
+      "width": 440,
+      "height": 378,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "locate-duplicates",
+      "title": "Locate Duplicates",
+      "x": 1040,
+      "y": 0,
+      "width": 440,
+      "height": 372,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "structural-search",
+      "title": "Structural Search",
+      "x": 1560,
+      "y": 0,
+      "width": 620,
+      "height": 512,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "structural-replace",
+      "title": "Structural Replace",
+      "x": 2260,
+      "y": 0,
+      "width": 620,
+      "height": 694,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "reformat-code",
+      "title": "Reformat Code",
+      "x": 2960,
+      "y": 0,
+      "width": 440,
+      "height": 372,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "reformat-file",
+      "title": "Reformat File",
+      "x": 3480,
+      "y": 0,
+      "width": 400,
+      "height": 310,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "stack-trace",
+      "title": "Analyze Stack Trace",
+      "x": 3960,
+      "y": 0,
+      "width": 634,
+      "height": 537,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

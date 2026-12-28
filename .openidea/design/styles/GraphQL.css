@@ -1,0 +1,298 @@
+/* src/features/graphql/GraphQL.module.css */
+:root[data-form-factor="phone"] .Toolbar__toolWindowActions, :root[data-form-factor="phone"] .Toolbar__toolWindowRail {
+  --size-icon-button-small: var(--h-list-row);
+  --toolbar-icon-button-size: var(--size-icon-button-small);
+}
+:root[data-form-factor="phone"] .Toolbar__toolWindowRail {
+  --w-toolwindow-toolbar: var(--h-header);
+}
+.Toolbar__toolWindowRail {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: var(--w-toolwindow-toolbar);
+  min-height: 0;
+  gap: var(--space-0-5);
+  padding: var(--space-1) 0;
+  border-inline-end: 1px solid var(--border);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.Toolbar__toolWindowRail::-webkit-scrollbar {
+  display: none;
+}
+.Toolbar__toolWindowRail[aria-orientation="vertical"] {
+  --toolbar-icon-button-size: var(--size-icon-button-small);
+}
+.GraphQL__view {
+  height: 100%;
+  display: flex;
+  min-height: 0;
+}
+.GraphQL__tabs {
+  min-width: 0;
+  border: 0;
+  background: none;
+}
+.GraphQL__toolbarSep {
+  width: 16px;
+  height: 1px;
+  margin: 3px 0;
+  background: var(--border);
+}
+.GraphQL__body {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.GraphQL__tree {
+  flex: 1;
+  min-height: 0;
+}
+.GraphQL__status {
+  height: 26px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: 0 10px;
+  font-size: var(--fs-ui);
+  color: var(--fg-subtle);
+  white-space: nowrap;
+}
+.GraphQL__row {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding-right: 10px;
+  white-space: nowrap;
+}
+.GraphQL__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.GraphQL__muted {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg-subtle);
+}
+.GraphQL__ok {
+  color: var(--success);
+}
+.GraphQL__result {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.GraphQL__resultHeader {
+  height: 28px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: 0 10px;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--border);
+}
+.GraphQL__dotFailed {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 4px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+.GraphQL__outputBox {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: flex-start;
+  overflow: auto;
+  background: var(--bg-editor);
+}
+.GraphQL__outputGutter, .GraphQL__output {
+  margin: 0;
+  padding: 6px 10px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-ui);
+  line-height: 1.6;
+}
+.GraphQL__outputGutter {
+  position: sticky;
+  left: 0;
+  flex: none;
+  min-width: 36px;
+  min-height: 100%;
+  padding-left: 8px;
+  background: var(--bg-editor);
+  color: var(--fg-line-number);
+  text-align: right;
+  user-select: none;
+}
+.GraphQL__output {
+  flex: 1;
+  white-space: pre;
+  user-select: text;
+}
+.GraphQL__editorToolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--h-header);
+  padding: 0 8px;
+  background: var(--bg-editor);
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+  color: var(--fg-secondary);
+}
+.GraphQL__editorToolbarSep {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--border);
+}
+.GraphQL__endpoint {
+  min-width: 160px;
+  max-width: 420px;
+}
+.GraphQL__variablesBox {
+  position: relative;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-editor);
+}
+.GraphQL__variablesLayer, .GraphQL__variables {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 6px 10px;
+  border: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-ui);
+  line-height: 1.5;
+  white-space: pre;
+  tab-size: 2;
+}
+.GraphQL__variablesLayer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: var(--fg);
+  pointer-events: none;
+}
+.GraphQL__variables {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 96px;
+  min-height: 48px;
+  resize: vertical;
+  overflow: auto;
+  outline: none;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--fg);
+}
+.GraphQL__variables::placeholder {
+  color: var(--fg-subtle);
+}
+.GraphQL__variables::selection {
+  background: var(--bg-editor-selection);
+  color: var(--fg);
+}
+.GraphQL__runGutter {
+  width: 28px;
+}
+.GraphQL__runGutter .cm-gutterElement {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+.GraphQL__runMarker {
+  width: var(--openidea-gutter-icon-size, 14px);
+  height: var(--openidea-gutter-icon-size, 14px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-small);
+  cursor: pointer;
+}
+.GraphQL__output .tok-propertyName, .GraphQL__variablesLayer .tok-propertyName {
+  color: var(--syn-property);
+}
+.GraphQL__output .tok-string, .GraphQL__variablesLayer .tok-string, .GraphQL__output .tok-string2, .GraphQL__variablesLayer .tok-string2 {
+  color: var(--syn-string);
+}
+.GraphQL__output .tok-number, .GraphQL__variablesLayer .tok-number {
+  color: var(--syn-number);
+}
+.GraphQL__output .tok-bool, .GraphQL__variablesLayer .tok-bool, .GraphQL__output .tok-null, .GraphQL__variablesLayer .tok-null, .GraphQL__output .tok-atom, .GraphQL__variablesLayer .tok-atom, .GraphQL__output .tok-keyword, .GraphQL__variablesLayer .tok-keyword {
+  color: var(--syn-keyword);
+}
+.GraphQL__output .tok-punctuation, .GraphQL__variablesLayer .tok-punctuation, .GraphQL__output .tok-separator, .GraphQL__variablesLayer .tok-separator, .GraphQL__output .tok-squareBracket, .GraphQL__variablesLayer .tok-squareBracket, .GraphQL__output .tok-brace, .GraphQL__variablesLayer .tok-brace {
+  color: var(--syn-punct);
+}
+.GraphQL__unusedContext {
+  opacity: 0.45;
+}
+.GraphQL__envBox {
+  display: flex;
+  flex-direction: column;
+  height: 300px;
+  border: 1px solid var(--border);
+}
+.GraphQL__envToolbar {
+  flex: none;
+  display: flex;
+  gap: var(--space-0-5);
+  padding: 2px 4px;
+  border-bottom: 1px solid var(--border);
+}
+.GraphQL__envTable {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: var(--fs-ui);
+}
+.GraphQL__envTable th {
+  height: 24px;
+  padding: 0 8px;
+  text-align: left;
+  font-weight: normal;
+  color: var(--fg-secondary);
+  border-bottom: 1px solid var(--border);
+}
+.GraphQL__envTable th + th {
+  border-left: 1px solid var(--border);
+}
+.GraphQL__envTable td {
+  height: 24px;
+  padding: 0;
+}
+.GraphQL__envName {
+  padding: 0 8px !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.GraphQL__envValue {
+  box-sizing: border-box;
+  width: 100%;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-family: var(--font-mono);
+}
+.GraphQL__envValue:focus, .GraphQL__envValue[data-shown~="focus"] {
+  background: var(--bg-selected);
+}

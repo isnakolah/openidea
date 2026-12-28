@@ -1,0 +1,489 @@
+/* src/features/github/details/Details.module.css */
+.details-Details__panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.details-Details__centered {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1-5);
+  min-height: 0;
+  padding: 12px;
+  color: var(--fg-secondary);
+  text-align: center;
+}
+.details-Details__error {
+  color: var(--danger);
+}
+.details-Details__secondary {
+  color: var(--fg-secondary);
+}
+.details-Details__bold {
+  font-weight: 600;
+}
+.details-Details__ellipsis {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.details-Details__link {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-0-5);
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.details-Details__link:hover:not(:disabled), .details-Details__link[data-shown~="hover"]:not(:disabled) {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.details-Details__link:disabled {
+  color: var(--fg-faint);
+  cursor: default;
+}
+.details-Details__dropdownLink {
+  justify-content: flex-end;
+}
+.details-Details__titlePanel {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 16px 14px 16px 16px;
+}
+.details-Details__titleRow {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.details-Details__title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--fg);
+  font-size: calc(var(--fs-ui) + 5px);
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.details-Details__number {
+  color: var(--fg-secondary);
+  text-decoration: none;
+}
+.details-Details__number:hover, .details-Details__number[data-shown~="hover"] {
+  text-decoration: underline;
+}
+.details-Details__tag {
+  margin-top: 4px;
+}
+.details-Details__commitsAndBranches {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 0 14px 4px 16px;
+}
+.details-Details__commits {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 6px 0 5px;
+}
+.details-Details__branch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  min-width: 0;
+  padding: 6px 0 5px;
+}
+.details-Details__branchIcon {
+  display: inline-flex;
+  flex: none;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+}
+.details-Details__branchLink {
+  min-width: 0;
+}
+.details-Details__branchPopup {
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  padding-top: 4px;
+}
+.details-Details__popupRow {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  margin: 0 6px;
+  padding: 0 8px;
+  border-radius: var(--radius-selection);
+  white-space: nowrap;
+}
+.details-Details__popupRow[data-active] {
+  background: var(--bg-list-selected);
+}
+.details-Details__advertiser {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: 4px;
+  padding: 5px 10px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-popup-advertiser);
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.details-Details__commitsPopup {
+  display: flex;
+  flex-direction: column;
+  width: 360px;
+  height: 340px;
+  overflow: hidden;
+  resize: both;
+}
+.details-Details__popupSearch {
+  flex: none;
+  padding: 6px 8px 4px;
+}
+.details-Details__commitsList {
+  flex: 1;
+  min-height: 0;
+  padding-bottom: 4px;
+}
+.details-Details__popupSeparator {
+  height: 1px;
+  margin: 4px 8px;
+  background: var(--border);
+}
+.details-Details__commitRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 100%;
+  margin: 0 6px;
+  padding: 0 8px;
+  border-radius: var(--radius-selection);
+  overflow: hidden;
+}
+.details-Details__commitRow[data-active] {
+  background: var(--bg-list-selected);
+}
+.details-Details__allCommitsRow {
+  height: 26px;
+}
+.details-Details__check {
+  display: inline-flex;
+  flex: none;
+  width: 16px;
+  align-self: flex-start;
+  margin-top: 8px;
+}
+.details-Details__allCommitsRow .details-Details__check {
+  align-self: center;
+  margin-top: 0;
+}
+.details-Details__commitText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.details-Details__commitInfo {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 0 14px 12px 16px;
+}
+.details-Details__commitInfoTop {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.details-Details__commitInfoTitle {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.details-Details__commitDescription {
+  max-height: 120px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.details-Details__changes {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 60px;
+}
+.details-Details__treePane {
+  display: contents;
+}
+.details-Details__tree {
+  flex: 1;
+  min-height: 0;
+}
+.details-Details__treeEmpty {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  color: var(--fg-faint);
+}
+.details-Details__fileRow {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  white-space: nowrap;
+}
+.details-Details__fileIcon {
+  flex: none;
+}
+.details-Details__fileName {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.details-Details__fileDir {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-subtle);
+  text-overflow: ellipsis;
+}
+.details-Details__progress {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  padding: 0 8px 0 4px;
+}
+.details-Details__counter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--fg-secondary);
+}
+.details-Details__readSlot {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+}
+.details-Details__viewedBox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--border-checkbox);
+  border-radius: 3px;
+  background: var(--bg-checkbox);
+}
+.details-Details__viewedChecked {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--fg-on-accent);
+}
+.details-Details__editSource {
+  display: inline-flex;
+}
+.details-Details__onHover {
+  display: none;
+}
+.details-Details__changeRow:hover .details-Details__onHover, .details-Details__changeRow[data-shown~="hover"] .details-Details__onHover {
+  display: inline-flex;
+}
+.details-Details__changeRow:hover .details-Details__noHover, .details-Details__changeRow[data-shown~="hover"] .details-Details__noHover {
+  display: none;
+}
+.details-Details__noHover {
+  display: inline-flex;
+}
+.details-Details__status {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  max-height: 149px;
+  margin: 6px 14px 10px 16px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+.details-Details__statusRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 5px 0;
+}
+.details-Details__statusRow > .details-Details__link {
+  align-self: center;
+}
+.details-Details__reviewerRow {
+  padding: 3px 0;
+}
+.details-Details__statusIcon {
+  flex: none;
+}
+.details-Details__statusText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.details-Details__statusRow > .details-Details__statusIcon + .details-Details__statusText {
+  margin-left: -4px;
+}
+.details-Details__actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px 16px 14px;
+}
+.details-Details__more {
+  flex: none;
+}
+.details-Details__progressText {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  color: var(--fg-secondary);
+}
+.details-Details__optionButton {
+  display: inline-flex;
+  flex: none;
+}
+.details-Details__optionMain {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.details-Details__optionArrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: var(--h-button);
+  margin-left: -1px;
+  padding: 0;
+  border: 1px solid var(--border-button);
+  border-top-right-radius: var(--radius-control);
+  border-bottom-right-radius: var(--radius-control);
+  background: var(--bg-button);
+  color: var(--fg);
+}
+.details-Details__optionArrow:hover, .details-Details__optionArrow[data-shown~="hover"] {
+  background: var(--bg-control-hover);
+}
+.details-Details__submitPopup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 500px;
+  max-width: calc(100vw - 12px);
+  height: 200px;
+  max-height: calc(100vh - 12px);
+  padding: var(--space-3);
+  overflow: auto;
+}
+.details-Details__submitHeader {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-1);
+}
+.details-Details__submitHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-self: center;
+  gap: var(--space-0-5) var(--space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.details-Details__submitCount {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.details-Details__submitHeaderActions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+}
+.details-Details__submitEditor {
+  flex: 1;
+  min-height: 40px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg-input);
+  color: var(--fg);
+  line-height: var(--lh-code);
+}
+.details-Details__submitEditor:focus-within, .details-Details__submitEditor[data-shown~="focus-within"] {
+  border-color: var(--focus-ring);
+}
+.details-Details__submitEditor .cm-content {
+  padding: var(--space-1) var(--space-2);
+}
+.details-Details__submitEditor .cm-editor.cm-focused {
+  outline: none;
+}
+.details-Details__submitError {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 35%;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  color: var(--danger);
+}
+.details-Details__submitButtons {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+.details-Details__submitButtons > button {
+  max-width: 100%;
+  height: auto;
+  min-height: var(--h-button);
+  padding-block: var(--space-1);
+  line-height: 1.2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

@@ -1,0 +1,160 @@
+/* src/features/todo/TodoView.module.css */
+.TodoView__view {
+  height: 100%;
+  display: flex;
+  min-height: 0;
+}
+.TodoView__content {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.TodoView__body {
+  flex: 1;
+  min-height: 0;
+}
+.TodoView__tabs {
+  min-width: 0;
+  border: 0;
+  background: none;
+}
+.TodoView__tabFile {
+  margin-left: 4px;
+  color: var(--fg-muted);
+}
+.TodoView__tabCount {
+  color: var(--fg-muted);
+}
+.TodoView__banner {
+  padding: 2px 10px;
+  font-size: var(--fs-small);
+  color: var(--warning);
+  border-bottom: 1px solid var(--border);
+}
+.TodoView__skippedSummary, .TodoView__skippedOnly {
+  padding: var(--space-2) var(--space-3);
+  overflow: auto;
+}
+.TodoView__skippedSummary {
+  max-block-size: 45%;
+  border-bottom: 1px solid var(--border);
+}
+.TodoView__skippedOnly h3 {
+  margin: 0;
+  font: inherit;
+  font-weight: 600;
+}
+.TodoView__skippedFiles {
+  margin: var(--space-2) 0 0;
+  padding-inline-start: calc(var(--space-4) + var(--space-1));
+  overflow-wrap: anywhere;
+}
+.TodoView__skippedFiles li + li {
+  margin-top: var(--space-2);
+}
+.TodoView__skippedFiles li > * {
+  display: block;
+}
+.TodoView__skipDetail {
+  color: var(--fg-muted);
+}
+.TodoView__scopeBar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+.TodoView__scopeSelect {
+  flex: 0 1 224px;
+  min-width: 0;
+}
+.TodoView__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  flex: 1;
+  white-space: nowrap;
+}
+.TodoView__fileIcon {
+  flex: none;
+  color: var(--fg-icon);
+}
+.TodoView__fileLocation {
+  display: flex;
+  gap: var(--space-1-5);
+  min-width: 0;
+  overflow: hidden;
+}
+.TodoView__fileName {
+  flex: none;
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg-emphasis);
+}
+.TodoView__selectedText {
+  color: var(--fg-strong);
+}
+.TodoView__muted {
+  flex: none;
+  color: var(--fg-subtle);
+}
+.TodoView__directory {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg-subtle);
+}
+.TodoView__count {
+  flex: none;
+  color: var(--fg-subtle);
+}
+.TodoView__position {
+  flex: none;
+  min-inline-size: 3ch;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-subtle);
+}
+.TodoView__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.TodoView__keyword {
+  font-weight: 600;
+}
+.TodoView__loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+}
+.TodoView__panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.TodoView__panel > * {
+  flex: 1;
+  min-height: 0;
+}
+.TodoView__previewEditor, .TodoView__previewError {
+  flex: 1;
+  min-height: 0;
+}
+.TodoView__previewError {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fg-faint);
+  font-family: var(--font-ui);
+}

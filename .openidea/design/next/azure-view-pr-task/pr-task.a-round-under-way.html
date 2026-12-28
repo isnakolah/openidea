@@ -1,0 +1,709 @@
+<div class="ide board" style="min-height: 1684px;box-sizing:border-box;width:1440px;height:1724px" data-theme="dark">
+  <header class="top">
+    <h1>The task’s page</h1>
+    <span class="sub">stays open while the review goes on</span>
+  </header>
+  <section class="win" style="height: 900px;height:900px" aria-label="orders, the project window">
+    <header class="wt">
+      <span class="lts" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="bi">
+        orders
+        <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+          <path d="M3.5 6 8 10.5 12.5 6"></path>
+        </svg>
+      </span>
+      <span class="bi"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M4.5 5.5v5M4.5 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M4.5 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 5.5c0 2.5-3 3-7 3"></path></svg>main <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></span>
+      <span class="gr"></span>
+      <button class="ib" aria-label="Run" title="Run (⌃R)">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M5 3.5v9L12.5 8Z"></path>
+        </svg>
+      </button>
+      <button class="ib" aria-label="Search Everywhere" title="Search Everywhere (⇧⇧)">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9M10.5 10.5l3 3"></path>
+        </svg>
+      </button>
+      <button class="ib" aria-label="Settings" title="Settings (⌘,)">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M8 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4M8 1.75v2M8 12.25v2M1.75 8h2M12.25 8h2M3.6 3.6 5 5M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4"></path>
+        </svg>
+      </button>
+    </header>
+    <div style="flex: 1; min-height: 0; display: flex">
+      <div class="str" aria-label="Tool windows">
+        <button class="ib" aria-label="Project" title="Project">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M2 4.5h4l1.5 1.5H14v7H2Z"></path>
+          </svg>
+        </button>
+        <button class="ib" aria-label="Commit" title="Commit">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="m3.5 8.5 3 3 6-7"></path>
+          </svg>
+        </button>
+        <button class="ib" aria-label="Pull Requests" title="Pull Requests">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M4.5 5.5v5M4.5 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M4.5 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 5.5c0 2.5-3 3-7 3">
+            </path>
+          </svg>
+        </button>
+      </div>
+      <div class="isl" style="flex: 1; display: flex; flex-direction: column">
+        <div class="tbs"><span class="tb"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M2 3h12v10H2ZM8 3v10"></path></svg>Work</span><span class="tb on"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M4 2h5l3 3v9H4ZM9 2v3h3"></path></svg>ORD-812</span></div>
+        <header class="hd in">
+          <button class="ib" aria-label="Back to the Board" title="Back to the Board (⌘[)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M10 3.5 5.5 8l4.5 4.5"></path>
+            </svg>
+          </button>
+          <span class="sc1"><span class="mk" aria-hidden="true" data-s="run"></span>Building</span>
+          <button class="key" title="Open in Jira"><svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14"><path d="M2.5 3.5h11v2.7c-.9.2-1.5.9-1.5 1.8s.6 1.6 1.5 1.8v2.7h-11V9.8C3.4 9.6 4 8.9 4 8s-.6-1.6-1.5-1.8Z"></path></svg>ORD-812</button>
+          <h1 class="clip" title="Rotate certificates before expiry">Rotate certificates before expiry</h1>
+          <span class="gr"></span>
+          <button class="tv" aria-pressed="false">Changes<small>14</small></button>
+          <button class="tv" aria-pressed="false">Checks<small>6/6</small></button>
+          <button class="tv" aria-pressed="false">Delivery</button>
+          <button class="wtr" title="ORD-812-empty-issuer">
+            <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+              <path d="M4.5 5.5v5M4.5 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M4.5 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 5.5c0 2.5-3 3-7 3">
+              </path>
+            </svg>
+            <span class="clip">ORD-812-empty-issuer</span>
+          </button>
+          <button class="ib" aria-expanded="false" aria-haspopup="menu" aria-label="More About This Task" title="More About This Task">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 3.5v.01M8 8v.01M8 12.5v.01"></path>
+            </svg>
+          </button>
+        </header>
+        <div style="flex: 1; min-height: 0; display: flex">
+          <div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+            <div style="flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 780px; margin: 0 auto; padding: 14px 24px 0; overflow: hidden">
+              <div class="nys">
+                <span class="mk" aria-label="Building" data-s="run" role="img"></span>
+                <span class="clip gr" title="Round 3: a Builder is on your 2 comments.">Round 3: a Builder is on your 2 comments.</span>
+                <button class="btn sm" title="Brings the review window to the front">Show Review</button>
+              </div>
+              <section style="flex: 1; min-height: 0; overflow: auto;overflow:hidden" aria-label="Activity">
+                <div class="ach" aria-label="Activity" role="tablist">
+                  <h2>Activity</h2>
+                  <button class="tb1" aria-selected="true" role="tab">All</button>
+                  <button class="tb1" aria-selected="false" role="tab">Comments</button>
+                  <button class="tb1" aria-selected="false" role="tab">Team</button>
+                  <button class="tb1" aria-selected="false" role="tab">History</button>
+                </div>
+                <div class="sid" data-on="false">
+                  <article class="ms" aria-label="Builder">
+                    <span class="face" aria-hidden="true" data-r="builder"></span>
+                    <div class="mb">
+                      <header class="mh"><strong>Builder</strong></header>
+                      <p class="mw" role="status">
+                        <span>is writing CertificateExpiryMapper.cs</span>
+                        <span class="dts" aria-hidden="true"><i></i><i></i><i></i></span>
+                      </p>
+                    </div>
+                  </article>
+                </div>
+                <ul class="evs">
+                  <li>
+                    <div class="ev" data-on="false" data-open="false" data-un="false">
+                      <span class="sg" aria-hidden="true">
+                        <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                          <path d="M2.5 8h10.75M9.25 4l4 4-4 4"></path>
+                        </svg>
+                      </span>
+                      <span class="wh" data-keep="" title="In review → Building, round 3"><span>In review → </span><span class="bo">Building</span><span>, round 3</span></span>
+                      <span class="by" title="Lead">Lead</span>
+                      <time>11:50</time>
+                    </div>
+                  </li>
+                </ul>
+                <div class="sid" data-on="false">
+                  <article class="ms" aria-label="You, 11:49">
+                    <span class="face" aria-hidden="true" data-r="you"></span>
+                    <div class="mb">
+                      <header class="mh">
+                        <strong>You</strong>
+                        <time>11:49</time>
+                        <span class="mto clip">to the Lead</span>
+                      </header>
+                      <p class="mx"><span>Sort empty issuers last.</span></p>
+                      <div class="mc">
+                        <button class="chp" data-on="false" title="Show It in the Review">
+                          <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                            <path d="M4 2h5.5L12.5 5v9h-8.5ZM9.5 2v3h3"></path>
+                          </svg>
+                          <span class="clip">ExpiryReport.cs:14</span>
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                </div>
+                <div class="sid" data-on="false">
+                  <article class="ms" aria-label="You, 11:49">
+                    <span class="face" aria-hidden="true" data-r="you"></span>
+                    <div class="mb">
+                      <header class="mh">
+                        <strong>You</strong>
+                        <time>11:49</time>
+                        <span class="mto clip">to the Lead</span>
+                      </header>
+                      <p class="mx"><span>This logs once per certificate, 400 a minute with an empty key. Once at start is enough.</span></p>
+                      <div class="mc">
+                        <button class="chp" data-on="false" title="Show It in the Review">
+                          <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                            <path d="M4 2h5.5L12.5 5v9h-8.5ZM9.5 2v3h3"></path>
+                          </svg>
+                          <span class="clip">CertificateExpiryMapper.cs:46</span>
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                </div>
+                <ul class="evs">
+                  <li>
+                    <div class="ev" data-on="false" data-open="false" data-un="false">
+                      <span class="sg" aria-hidden="true">
+                        <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                          <path d="M2.5 8h10.75M9.25 4l4 4-4 4"></path>
+                        </svg>
+                      </span>
+                      <span class="wh" data-keep="" title="Needs you → approval"><span>Needs you → </span><span class="bo">approval</span></span>
+                      <span class="by" title="Lead">Lead</span>
+                      <time>11:42</time>
+                    </div>
+                  </li>
+                </ul>
+                <ul class="evs">
+                  <li>
+                    <div class="ev" data-on="false" data-open="false" data-un="false">
+                      <span class="sg" aria-hidden="true">
+                        <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                          <path d="m3.5 8.5 3 3 6-7"></path>
+                        </svg>
+                      </span>
+                      <span class="wh" data-keep="" title="6 of 6 checks passed"><span class="bo">6 of 6</span><span> checks passed</span></span>
+                      <span class="by" title="Tester">Tester</span>
+                      <time>11:41</time>
+                    </div>
+                  </li>
+                </ul>
+                <ul class="evs">
+                  <li>
+                    <div class="ev" data-on="false" data-open="false" data-un="false">
+                      <span class="sg" aria-hidden="true">
+                        <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                          <path d="M4.5 5.5v5M4.5 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M4.5 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 5.5c0 2.5-3 2.5-7 3.5">
+                          </path>
+                        </svg>
+                      </span>
+                      <span class="wh" data-keep="" title="Try B, 3 commits, 14 files"><span class="bo">Try B</span><span>, 3 commits, 14 files</span></span>
+                      <span class="by" title="Builder">Builder</span>
+                      <time>11:36</time>
+                    </div>
+                  </li>
+                </ul>
+                <ul class="evs">
+                  <li>
+                    <div class="ev" data-on="false" data-open="false" data-un="false">
+                      <span class="sg" aria-hidden="true">
+                        <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                          <path d="M6 4.5 9.5 8 6 11.5"></path>
+                        </svg>
+                      </span>
+                      <button class="wh" title="3 changes"><span class="bo">3 changes</span></button>
+                      <span class="by" title="Tester, You">Tester, You</span>
+                      <time>11:21</time>
+                    </div>
+                  </li>
+                </ul>
+              </section>
+            </div>
+            <div style="flex: none; border-top: 1px solid var(--border-content)">
+              <div style="max-width: 780px; margin: 0 auto; padding: 8px 24px 12px">
+                <div class="wrb">
+                  <textarea aria-label="Write to the Lead" data-keep="" placeholder="Write to the Lead about ORD-812" rows="1" value=""></textarea>
+                  <div class="wtl">
+                    <span class="hn clip" title="To the Lead">To the Lead</span>
+                    <button class="ib" aria-label="Add Files" title="Add Files">
+                      <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                        <path d="M8 3v10M3 8h10"></path>
+                      </svg>
+                    </button>
+                    <button class="ib" aria-label="Improve With Claude" title="Improve With Claude">
+                      <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                        <path d="M6.5 2.5 7.4 5.1 10 6 7.4 6.9 6.5 9.5 5.6 6.9 3 6 5.6 5.1ZM11.5 9.5l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6Z"></path>
+                      </svg>
+                    </button>
+                    <button class="snd" aria-disabled="true" aria-label="Send" title="Send (↩)">
+                      <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                        <path d="M8 13.5V2.75M4 6.75l4-4 4 4"></path>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <aside class="dt1" style="overflow:hidden" aria-label="Details">
+            <section aria-label="Where the work is">
+              <div class="sh">
+                <h2>Where the work is</h2>
+              </div>
+              <div class="wk">
+                <span class="mk" aria-label="Done" data-s="ok" role="img" title="Done"></span>
+                <span class="l">Branch</span>
+                <button class="v clip mono" title="ORD-812-empty-issuer">ORD-812-empty-issuer</button>
+              </div>
+              <div class="wk">
+                <span class="mk" aria-label="Done" data-s="ok" role="img" title="Done"></span>
+                <span class="l">Changes</span>
+                <button class="v clip" title="14 files, +164 −27">14 files, +164 −27</button>
+              </div>
+              <div class="wk">
+                <span class="mk" aria-label="Done" data-s="ok" role="img" title="Done"></span>
+                <span class="l">Commits</span>
+                <button class="v clip" title="3">3</button>
+              </div>
+              <div class="wk">
+                <span class="mk" aria-label="Under way" data-s="run" role="img" title="Under way"></span>
+                <span class="l">Checks</span>
+                <button class="v clip" title="Again after round 3">Again after round 3</button>
+              </div>
+              <div class="wk">
+                <span class="mk" aria-label="Under way" data-s="run" role="img" title="Under way"></span>
+                <span class="l">Review</span>
+                <button class="v clip" title="Round 3 under way">Round 3 under way</button>
+              </div>
+              <div class="wk">
+                <span class="mk" aria-label="Done" data-s="ok" role="img" title="Done"></span>
+                <span class="l">First change</span>
+                <button class="v clip" title="PR 8841, merged 10:28">PR 8841, merged 10:28</button>
+              </div>
+              <div class="wk">
+                <span class="mk" aria-label="Not yet" data-s="none" role="img" title="Not yet"></span>
+                <span class="l">Pull request</span>
+                <button class="v clip dim" title="After your approval">After your approval</button>
+              </div>
+              <div class="wk">
+                <span class="mk" aria-label="Not yet" data-s="none" role="img" title="Not yet"></span>
+                <span class="l">Merged</span>
+                <button class="v clip dim" title="Not yet">Not yet</button>
+              </div>
+              <div class="wk">
+                <span class="mk" aria-label="Not yet" data-s="none" role="img" title="Not yet"></span>
+                <span class="l">Delivery</span>
+                <button class="v clip dim" title="Not yet">Not yet</button>
+              </div>
+            </section>
+            <section aria-label="Jira">
+              <div class="sh">
+                <h2>Jira</h2>
+              </div>
+              <div class="wk">
+                <span class="mk" aria-label="Under way" data-s="run" role="img" title="Under way"></span>
+                <span class="l">ORD-812</span>
+                <button class="v clip" title="In Progress">In Progress</button>
+              </div>
+            </section>
+          </aside>
+        </div>
+      </div>
+      <aside class="isl" style="flex: none; width: 340px; margin-left: 6px; display: flex; flex-direction: column" aria-label="Agents">
+        <div class="twh">
+          <h3>Lead</h3>
+          <button class="ib" aria-haspopup="menu" aria-label="More" title="More">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 3.5v.01M8 8v.01M8 12.5v.01"></path>
+            </svg>
+          </button>
+        </div>
+        <div style="flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; overflow: auto;overflow:hidden" aria-label="Messages" role="log">
+          <article class="ms" aria-label="Lead, 11:42">
+            <span class="face" aria-hidden="true" data-r="lead"></span>
+            <div class="mb">
+              <header class="mh">
+                <strong>Lead</strong>
+                <time>11:42</time>
+              </header>
+              <p class="mx" data-keep=""><span>ORD-812 is ready. It makes your 11:02 restore last: look at </span><span class="mono">nonprod.json</span><span> first.</span></p>
+            </div>
+          </article>
+          <article class="ms" aria-label="You, 11:49">
+            <span class="face" aria-hidden="true" data-r="you"></span>
+            <div class="mb">
+              <header class="mh">
+                <strong>You</strong>
+                <time>11:49</time>
+              </header>
+              <p class="mx"><span>Two changes, please.</span></p>
+              <div class="mc">
+                <button class="chp" data-on="false" title="Show It in the Review">
+                  <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                    <path d="M4 2h5.5L12.5 5v9h-8.5ZM9.5 2v3h3"></path>
+                  </svg>
+                  <span class="clip">CertificateExpiryMapper.cs:46</span>
+                </button>
+                <button class="chp" data-on="false" title="Show It in the Review">
+                  <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                    <path d="M4 2h5.5L12.5 5v9h-8.5ZM9.5 2v3h3"></path>
+                  </svg>
+                  <span class="clip">ExpiryReport.cs:14</span>
+                </button>
+              </div>
+            </div>
+          </article>
+          <article class="ms" aria-label="Lead, 11:50">
+            <span class="face" aria-hidden="true" data-r="lead"></span>
+            <div class="mb">
+              <header class="mh">
+                <strong>Lead</strong>
+                <time>11:50</time>
+              </header>
+              <p class="mx"><span>A Builder has both. They land in your review window.</span></p>
+            </div>
+          </article>
+        </div>
+        <div style="padding: 8px; border-top: 1px solid var(--border-content)">
+          <div class="wrb">
+            <textarea aria-label="Message the Lead" data-keep="" placeholder="Message the Lead" rows="1" value=""></textarea>
+            <div class="wtl">
+              <span class="hn clip" title="To the Lead">To the Lead</span>
+              <button class="ib" aria-label="Add Files" title="Add Files">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3v10M3 8h10"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-label="Improve With Claude" title="Improve With Claude">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M6.5 2.5 7.4 5.1 10 6 7.4 6.9 6.5 9.5 5.6 6.9 3 6 5.6 5.1ZM11.5 9.5l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6Z"></path>
+                </svg>
+              </button>
+              <button class="snd" aria-disabled="true" aria-label="Send" title="Send (↩)">
+                <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                  <path d="M8 13.5V2.75M4 6.75l4-4 4 4"></path>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </aside>
+      <div class="str" aria-label="Tool windows">
+        <button class="ib" aria-label="Agents" aria-pressed="true" title="Agents">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+          </svg>
+        </button>
+        <button class="ib" aria-label="Comments" title="Comments">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M5.5 10.5C4.5 9.6 4 8.5 4 7a4 4 0 0 1 8 0c0 1.5-.5 2.6-1.5 3.5v1h-5ZM6.5 14h3"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <div class="stb nb" aria-label="Status bar">
+      <span class="path clip">ORD-812 <span aria-hidden="true">›</span> round 3</span>
+      <span class="end"></span>
+    </div>
+  </section>
+  <div class="band">
+    <section class="cell" style="width: 688px">
+      <div class="cap">
+        <h2>
+          <button aria-pressed="false" title="Show It Above">Ready</button>
+        </h2>
+        <span class="clip" title="one press opens the review">one press opens the review</span>
+      </div>
+      <div class="isl" style="height: 178px; overflow: hidden" data-on="false">
+        <header class="hd in" style="padding-left: 12px">
+          <span class="sc1"><span class="mk" aria-label="Needs you" data-s="wait" role="img" title="Needs you"></span>Needs you</span>
+          <button class="key" title="Open in Jira"><svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14"><path d="M2.5 3.5h11v2.7c-.9.2-1.5.9-1.5 1.8s.6 1.6 1.5 1.8v2.7h-11V9.8C3.4 9.6 4 8.9 4 8s-.6-1.6-1.5-1.8Z"></path></svg>ORD-812</button>
+          <h1 class="clip" title="Rotate certificates before expiry">Rotate certificates before expiry</h1>
+        </header>
+        <div style="padding: 10px 16px">
+          <div class="nys">
+            <span class="mk" aria-label="Needs you" data-s="wait" role="img" title="Needs you"></span>
+            <span class="clip gr" title="Ready since 11:42. Your approval opens its pull request.">Ready since 11:42. Your approval opens its pull request.</span>
+            <button class="btn sm primary" title="Opens the review window">Review</button>
+          </div>
+          <div style="height: 6px"></div>
+          <ul class="evs">
+            <li>
+              <div class="ev" data-on="false" data-open="false" data-un="false">
+                <span class="sg" aria-hidden="true">
+                  <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                    <path d="M2.5 8h10.75M9.25 4l4 4-4 4"></path>
+                  </svg>
+                </span>
+                <span class="wh" data-keep="" title="Needs you → approval"><span>Needs you → </span><span class="bo">approval</span></span>
+                <span class="by" title="Lead">Lead</span>
+                <time>11:42</time>
+              </div>
+            </li>
+            <li>
+              <div class="ev" data-on="false" data-open="false" data-un="false">
+                <span class="sg" aria-hidden="true">
+                  <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                    <path d="m3.5 8.5 3 3 6-7"></path>
+                  </svg>
+                </span>
+                <span class="wh" data-keep="" title="6 of 6 checks passed"><span class="bo">6 of 6</span><span> checks passed</span></span>
+                <span class="by" title="Tester">Tester</span>
+                <time>11:41</time>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 688px">
+      <div class="cap">
+        <h2>
+          <button aria-pressed="false" title="Show It Above">Window open</button>
+        </h2>
+        <span class="clip" title="the page says where you are in it">the page says where you are in it</span>
+      </div>
+      <div class="isl" style="height: 178px; overflow: hidden" data-on="false">
+        <header class="hd in" style="padding-left: 12px">
+          <span class="sc1"><span class="mk" aria-label="Needs you" data-s="wait" role="img" title="Needs you"></span>Needs you</span>
+          <button class="key" title="Open in Jira"><svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14"><path d="M2.5 3.5h11v2.7c-.9.2-1.5.9-1.5 1.8s.6 1.6 1.5 1.8v2.7h-11V9.8C3.4 9.6 4 8.9 4 8s-.6-1.6-1.5-1.8Z"></path></svg>ORD-812</button>
+          <h1 class="clip" title="Rotate certificates before expiry">Rotate certificates before expiry</h1>
+        </header>
+        <div style="padding: 10px 16px">
+          <div class="nys">
+            <span class="mk" aria-label="Needs you" data-s="wait" role="img" title="Needs you"></span>
+            <span class="clip gr" title="You are in the review: 5 of 11 files viewed, 2 comments not sent.">
+              You are in the review: 5 of 11 files viewed, 2 comments not sent.
+            </span>
+            <button class="btn sm" title="Brings the review window to the front">Show Review</button>
+          </div>
+          <div style="height: 6px"></div>
+          <article class="ms" aria-label="You">
+            <span class="face" aria-hidden="true" data-r="you"></span>
+            <div class="mb">
+              <header class="mh"><strong>You</strong></header>
+              <p class="mw" role="status">
+                <span>are reading CertificateExpiryMapper.cs</span>
+                <span class="dts" aria-hidden="true"><i></i><i></i><i></i></span>
+              </p>
+            </div>
+          </article>
+          <ul class="evs">
+            <li>
+              <div class="ev" data-on="false" data-open="false" data-un="false">
+                <span class="sg" aria-hidden="true">
+                  <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                    <path d="M2.5 8h10.75M9.25 4l4 4-4 4"></path>
+                  </svg>
+                </span>
+                <span class="wh" data-keep="" title="Needs you → approval"><span>Needs you → </span><span class="bo">approval</span></span>
+                <span class="by" title="Lead">Lead</span>
+                <time>11:42</time>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="band">
+    <section class="cell" style="width: 688px">
+      <div class="cap">
+        <h2>
+          <button aria-pressed="true" title="Show It Above">A round under way</button>
+        </h2>
+        <span class="clip" title="your comments are being worked on">your comments are being worked on</span>
+      </div>
+      <div class="isl" style="height: 178px; overflow: hidden" data-on="true">
+        <header class="hd in" style="padding-left: 12px">
+          <span class="sc1"><span class="mk" aria-label="Building" data-s="run" role="img" title="Building"></span>Building</span>
+          <button class="key" title="Open in Jira"><svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14"><path d="M2.5 3.5h11v2.7c-.9.2-1.5.9-1.5 1.8s.6 1.6 1.5 1.8v2.7h-11V9.8C3.4 9.6 4 8.9 4 8s-.6-1.6-1.5-1.8Z"></path></svg>ORD-812</button>
+          <h1 class="clip" title="Rotate certificates before expiry">Rotate certificates before expiry</h1>
+        </header>
+        <div style="padding: 10px 16px">
+          <div class="nys">
+            <span class="mk" aria-label="Building" data-s="run" role="img" title="Building"></span>
+            <span class="clip gr" title="Round 3: a Builder is on your 2 comments.">Round 3: a Builder is on your 2 comments.</span>
+            <button class="btn sm" title="Brings the review window to the front">Show Review</button>
+          </div>
+          <div style="height: 6px"></div>
+          <article class="ms" aria-label="Builder">
+            <span class="face" aria-hidden="true" data-r="builder"></span>
+            <div class="mb">
+              <header class="mh"><strong>Builder</strong></header>
+              <p class="mw" role="status">
+                <span>is writing CertificateExpiryMapper.cs</span>
+                <span class="dts" aria-hidden="true"><i></i><i></i><i></i></span>
+              </p>
+            </div>
+          </article>
+          <ul class="evs">
+            <li>
+              <div class="ev" data-on="false" data-open="false" data-un="false">
+                <span class="sg" aria-hidden="true">
+                  <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                    <path d="M2.5 8h10.75M9.25 4l4 4-4 4"></path>
+                  </svg>
+                </span>
+                <span class="wh" data-keep="" title="In review → Building, round 3"><span>In review → </span><span class="bo">Building</span><span>, round 3</span></span>
+                <span class="by" title="Lead">Lead</span>
+                <time>11:50</time>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 688px">
+      <div class="cap">
+        <h2>
+          <button aria-pressed="false" title="Show It Above">A round landed</button>
+        </h2>
+        <span class="clip" title="it needs you again">it needs you again</span>
+      </div>
+      <div class="isl" style="height: 178px; overflow: hidden" data-on="false">
+        <header class="hd in" style="padding-left: 12px">
+          <span class="sc1"><span class="mk" aria-label="Needs you" data-s="wait" role="img" title="Needs you"></span>Needs you</span>
+          <button class="key" title="Open in Jira"><svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14"><path d="M2.5 3.5h11v2.7c-.9.2-1.5.9-1.5 1.8s.6 1.6 1.5 1.8v2.7h-11V9.8C3.4 9.6 4 8.9 4 8s-.6-1.6-1.5-1.8Z"></path></svg>ORD-812</button>
+          <h1 class="clip" title="Rotate certificates before expiry">Rotate certificates before expiry</h1>
+        </header>
+        <div style="padding: 10px 16px">
+          <div class="nys">
+            <span class="mk" aria-label="Needs you" data-s="wait" role="img" title="Needs you"></span>
+            <span class="clip gr" title="Round 3 is ready. Your approval opens its pull request.">Round 3 is ready. Your approval opens its pull request.</span>
+            <button class="btn sm" title="Brings the review window to the front">Show Review</button>
+          </div>
+          <div style="height: 6px"></div>
+          <ul class="evs">
+            <li>
+              <div class="ev" data-on="false" data-open="false" data-un="false">
+                <span class="sg" aria-hidden="true">
+                  <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                    <path d="M2.5 8h10.75M9.25 4l4 4-4 4"></path>
+                  </svg>
+                </span>
+                <span class="wh" data-keep="" title="Needs you → approval"><span>Needs you → </span><span class="bo">approval</span></span>
+                <span class="by" title="Lead">Lead</span>
+                <time>12:01</time>
+              </div>
+            </li>
+            <li>
+              <div class="ev" data-on="false" data-open="false" data-un="false">
+                <span class="sg" aria-hidden="true">
+                  <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                    <path d="m3.5 8.5 3 3 6-7"></path>
+                  </svg>
+                </span>
+                <span class="wh" data-keep="" title="6 of 6 checks passed"><span class="bo">6 of 6</span><span> checks passed</span></span>
+                <span class="by" title="Tester">Tester</span>
+                <time>12:01</time>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="band">
+    <section class="cell" style="width: 688px">
+      <div class="cap">
+        <h2>
+          <button aria-pressed="false" title="Show It Above">In review</button>
+        </h2>
+        <span class="clip" title="others look at it">others look at it</span>
+      </div>
+      <div class="isl" style="height: 178px; overflow: hidden" data-on="false">
+        <header class="hd in" style="padding-left: 12px">
+          <span class="sc1"><span class="mk" aria-label="In review" data-s="run" role="img" title="In review"></span>In review</span>
+          <button class="key" title="Open in Jira"><svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14"><path d="M2.5 3.5h11v2.7c-.9.2-1.5.9-1.5 1.8s.6 1.6 1.5 1.8v2.7h-11V9.8C3.4 9.6 4 8.9 4 8s-.6-1.6-1.5-1.8Z"></path></svg>ORD-812</button>
+          <h1 class="clip" title="Rotate certificates before expiry">Rotate certificates before expiry</h1>
+        </header>
+        <div style="padding: 10px 16px">
+          <div class="nys">
+            <span class="mk" aria-label="In review" data-s="run" role="img" title="In review"></span>
+            <span class="clip gr" title="PR 8852 has 1 of 2 approvals. Nothing waits for you.">PR 8852 has 1 of 2 approvals. Nothing waits for you.</span>
+            <button class="btn sm" title="Opens the review window">Review</button>
+          </div>
+          <div style="height: 6px"></div>
+          <ul class="evs">
+            <li>
+              <div class="ev" data-on="false" data-open="false" data-un="false">
+                <span class="sg" aria-hidden="true">
+                  <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                    <path d="m3.5 8.5 3 3 6-7"></path>
+                  </svg>
+                </span>
+                <span class="wh" data-keep="" title="Pull request 8852 approved"><span>Pull request 8852 </span><span class="bo">approved</span></span>
+                <span class="by" title="Noor Bakr">Noor Bakr</span>
+                <time>13:20</time>
+              </div>
+            </li>
+            <li>
+              <div class="ev" data-on="false" data-open="false" data-un="false">
+                <span class="sg" aria-hidden="true">
+                  <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                    <path d="m3.5 8.5 3 3 6-7"></path>
+                  </svg>
+                </span>
+                <span class="wh" data-keep="" title="3 of 3 checks passed on PR 8852"><span class="bo">3 of 3</span><span> checks passed on PR 8852</span></span>
+                <span class="by" title="Lead">Lead</span>
+                <time>12:11</time>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 688px">
+      <div class="cap">
+        <h2>
+          <button aria-pressed="false" title="Show It Above">Merged</button>
+        </h2>
+        <span class="clip" title="the next step is yours again">the next step is yours again</span>
+      </div>
+      <div class="isl" style="height: 178px; overflow: hidden" data-on="false">
+        <header class="hd in" style="padding-left: 12px">
+          <span class="sc1"><span class="mk" aria-label="Needs you" data-s="wait" role="img" title="Needs you"></span>Needs you</span>
+          <button class="key" title="Open in Jira"><svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14"><path d="M2.5 3.5h11v2.7c-.9.2-1.5.9-1.5 1.8s.6 1.6 1.5 1.8v2.7h-11V9.8C3.4 9.6 4 8.9 4 8s-.6-1.6-1.5-1.8Z"></path></svg>ORD-812</button>
+          <h1 class="clip" title="Rotate certificates before expiry">Rotate certificates before expiry</h1>
+        </header>
+        <div style="padding: 10px 16px">
+          <div class="nys">
+            <span class="mk" aria-label="Needs you" data-s="wait" role="img" title="Needs you"></span>
+            <span class="clip gr" title="Merged. deploy-configuration is still on hold.">Merged. deploy-configuration is still on hold.</span>
+            <button class="btn sm primary" title="Asks first">Release the Hold…</button>
+          </div>
+          <div style="height: 6px"></div>
+          <ul class="evs">
+            <li>
+              <div class="ev" data-on="false" data-open="false" data-un="false">
+                <span class="sg" aria-hidden="true">
+                  <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                    <path d="M3.75 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4M3.75 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4M3.75 6v4M12.25 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4M12.25 10V5.6A1.6 1.6 0 0 0 10.65 4H8M9.75 6l-2-2 2-2">
+                    </path>
+                  </svg>
+                </span>
+                <span class="wh" data-keep="" title="Merged into main"><span>Merged into </span><span class="mono">main</span></span>
+                <span class="by" title="You">You</span>
+                <time>13:35</time>
+              </div>
+            </li>
+            <li>
+              <div class="ev" data-on="false" data-open="false" data-un="false">
+                <span class="sg" aria-hidden="true">
+                  <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                    <path d="m3.5 8.5 3 3 6-7"></path>
+                  </svg>
+                </span>
+                <span class="wh" data-keep="" title="Pull request 8852 approved"><span>Pull request 8852 </span><span class="bo">approved</span></span>
+                <span class="by" title="Ida Holm">Ida Holm</span>
+                <time>13:32</time>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>

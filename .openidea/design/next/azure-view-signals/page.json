@@ -1,0 +1,24 @@
+{
+  "title": "The parts, in both themes",
+  "group": "azure-live-in-the-board",
+  "place": 330,
+  "ownStyles": true,
+  "rows": [
+    { "id": "the-parts-one-map-one-kit", "title": "The parts: one map, one kit" }
+  ],
+  "frames": [
+    {
+      "id": "signals",
+      "title": "The parts, in both themes",
+      "caption": "Sample data Resource, pipeline, topic and alert names are sample names. Numbers, revisions, times, tickets and hosts are made up for the design. The second round of the Azure view: one control for time, a menu on every live thing, and ten new screens.",
+      "row": "the-parts-one-map-one-kit",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1760,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1772 }
+      ]
+    }
+  ]
+}

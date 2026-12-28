@@ -1,0 +1,34 @@
+/* src/features/vcs/CompareBranches.module.css */
+.CompareBranches__editor {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.CompareBranches__header {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+.CompareBranches__ranges {
+  flex: 1;
+  min-height: 0;
+}
+.CompareBranches__range {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.CompareBranches__rangeTitle {
+  flex: none;
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  overflow-wrap: anywhere;
+  font-size: var(--fs-ui);
+  font-weight: 500;
+  background: var(--bg-elev);
+  border-bottom: 1px solid var(--border);
+}

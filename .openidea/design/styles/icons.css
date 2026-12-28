@@ -1,0 +1,66 @@
+/* src/ui/icons.module.css */
+.icons__icon {
+  flex: none;
+  display: block;
+}
+.icons__image {
+  object-fit: cover;
+  border-radius: var(--radius-small);
+}
+.icons__logo {
+  object-fit: contain;
+}
+.icons__logoLight, :root[data-theme="light"] .icons__logoDark {
+  display: none;
+}
+:root[data-theme="light"] .icons__logoLight {
+  display: block;
+}
+:root:not([data-theme="light"]) .icons__logoBlack {
+  filter: invert(1) var(--oi-icon-filter,);
+}
+.icons__mono {
+  color: var(--icon-color, currentColor);
+}
+.icons__light {
+  display: none;
+}
+:root[data-theme="light"] .icons__light {
+  display: inline;
+}
+:root[data-theme="light"] .icons__dark {
+  display: none;
+}
+.icons__symbol {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-ui);
+  line-height: 1;
+  color: var(--fg-subtle);
+}
+:root[data-oi-icon-filter] .icons__icon {
+  filter: var(--oi-icon-filter);
+}
+:root[data-oi-icon-opacity] .icons__icon {
+  opacity: var(--oi-icon-opacity);
+}
+.icons__icon [data-themed="true"][fill] {
+  fill: var(--oi-icon-accent, var(--accent));
+}
+.icons__icon [data-themed="true"][stroke] {
+  stroke: var(--oi-icon-accent, var(--accent));
+}
+:root[data-oi-accent] .icons__icon [data-tint="true"][fill] {
+  fill: var(--oi-icon-accent);
+}
+:root[data-oi-accent] .icons__icon [data-tint="true"][stroke] {
+  stroke: var(--oi-icon-accent);
+}
+:root[data-oi-tree-icon-size] [role="tree"] .icons__icon {
+  width: var(--oi-tree-icon-size);
+  height: var(--oi-tree-icon-size);
+}

@@ -1,0 +1,28 @@
+{
+  "title": "Azure across the IDE",
+  "group": "azure-live-in-the-board",
+  "place": 280,
+  "ownStyles": true,
+  "rows": [
+    { "id": "part-of-the-ide", "title": "Part of the IDE" }
+  ],
+  "frames": [
+    {
+      "id": "everywhere",
+      "title": "Azure across the IDE",
+      "caption": "The second round of the Azure view: one control for time, a menu on every live thing, and ten new screens.",
+      "row": "part-of-the-ide",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 948,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 960 },
+        { "id": "menu", "title": "Menu", "height": 960 },
+        { "id": "point", "title": "Point", "height": 960 },
+        { "id": "confirm", "title": "Confirm", "height": 960 },
+        { "id": "lead", "title": "Lead", "height": 1876 }
+      ]
+    }
+  ]
+}

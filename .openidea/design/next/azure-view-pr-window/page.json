@@ -1,0 +1,24 @@
+{
+  "title": "Review: a finished task",
+  "group": "azure-review",
+  "place": 10,
+  "ownStyles": true,
+  "rows": [
+    { "id": "the-review-window", "title": "The review window" }
+  ],
+  "frames": [
+    {
+      "id": "pr-window",
+      "title": "Review: a finished task",
+      "caption": "One window to read a change and decide on it, for a finished task and for a pull request.",
+      "row": "the-review-window",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 840,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

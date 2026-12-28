@@ -1,0 +1,761 @@
+<div class="ide shell" style="min-height: 1102px;position:relative;inset:auto;box-sizing:border-box;width:1440px;height:1146px" data-theme="dark">
+  <div class="page">
+    <div class="bar">
+      <nav aria-label="Views">
+        <a class="view" href="#">Board</a>
+        <button class="view">Standup</button>
+        <button class="view">Design</button>
+        <button class="view">Browser</button>
+        <button class="view">Factory</button>
+        <a class="view" aria-current="page" href="#">Azure<i class="dot" aria-label="Nonprod is failing" role="img"></i></a>
+      </nav>
+    </div>
+    <div class="tabs">
+      <nav aria-label="Azure">
+        <a class="tab" href="#">System</a>
+        <a class="tab" href="#">Environments</a>
+        <a class="tab" href="#">Resources</a>
+        <a class="tab" href="#">Pipelines <span class="badge" title="Runs that wait for you or failed">2</span></a>
+        <a class="tab" href="#">Alerts <span class="badge" title="Alerts firing">4</span></a>
+        <a class="tab" href="#">Logs</a>
+        <a class="tab late" href="#">Access</a>
+        <a class="tab late" aria-current="page" href="#">Cost</a>
+      </nav>
+      <span style="flex: 1"></span>
+      <button class="ib" aria-label="Search Azure" title="Search Everywhere, Azure tab (⇧⇧)">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="7" cy="7" r="4.5"></circle>
+          <path d="m10.5 10.5 3 3"></path>
+        </svg>
+      </button>
+      <a class="vpn" href="#" title="Connected. Private resources can be read"><span class="mk" aria-label="Connected" data-s="ok" role="img"></span>VPN</a>
+      <div class="time" aria-label="Time" data-past="false" role="group">
+        <button class="ib" aria-label="Pause" title="Pause">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M5.5 3.5v9M10.5 3.5v9"></path>
+          </svg>
+        </button>
+        <span class="mono">10:58:30</span>
+        <span>live</span>
+      </div>
+      <a class="ib" aria-label="Azure settings" href="#" title="Azure settings">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="8" cy="8" r="2"></circle>
+          <path d="M8 1.75v2M8 12.25v2M1.75 8h2M12.25 8h2M3.6 3.6 5 5M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4"></path>
+        </svg>
+      </a>
+    </div>
+    <div class="body">
+      <header class="head">
+        <div class="state">
+          <span class="mk" aria-label="To watch" data-s="warn" role="img"></span>
+          <h1>Nonprod is forecast at 95% of its $1,700</h1>
+          <span class="sub clip facts" title="$86 under · $4,592 so far in December · forecast $5,688 of $6,400 · booked to 25 Dec">
+            $86 under · $4,592 so far in December · forecast $5,688 of $6,400 · booked to 25 Dec
+          </span>
+        </div>
+        <div class="lead1" aria-label="The Lead says">
+          <span class="face" aria-hidden="true">
+            <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+              <path d="M4 14.25V2.25"></path>
+              <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+            </svg>
+          </span>
+          <span class="clip" aria-live="polite" title="It stays under. Prod’s Redis saves the most, $173 a month, but needs a role. The dev Postgres can go now: $110.">
+            It stays under. Prod’s Redis saves the most, $173 a month, but needs a role. The dev Postgres can go now: $110.
+          </span>
+          <button class="btn sm">Change Tier…</button>
+          <div class="field tell" title="Quotes this page: Cost, 10:58. ↩ sends">
+            <input aria-label="Tell the Lead" placeholder="Tell the Lead…" type="text">
+          </div>
+          <button class="ib" aria-label="Open the Lead’s window" aria-pressed="false" title="Open the Lead’s window">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <rect height="10" rx="1.5" width="12" x="2" y="3"></rect>
+              <path d="M10 3v10"></path>
+            </svg>
+          </button>
+        </div>
+      </header>
+      <section class="sec" aria-label="Environments">
+        <div class="tbl" style="--cols: 12px 88px minmax(0,1fr) 72px 72px 72px 64px 72px 88px 80px 52px" aria-label="Environments" role="table">
+          <div class="tr th" role="row"><span></span><span></span><span role="columnheader"><span class="key"><i class="sw"></i>Spent<i class="sw fore"></i>Forecast</span></span><span class="num" role="columnheader">So far</span><span class="num" role="columnheader">Forecast</span><span class="num" role="columnheader">Budget</span><span class="num" role="columnheader">Of budget</span><span class="num" role="columnheader" title="Against the same days of November">vs Nov</span><span class="num" role="columnheader" title="A day of cost over a day of api requests at today’s rate">Per 1k req.</span><span class="num" role="columnheader" title="This month’s forecast, less the savings you try below">January</span><span></span></div>
+          <div class="tr" aria-selected="true" role="row">
+            <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+            <button class="hit" aria-pressed="true" title="Show all three">All</button>
+            <svg class="meter" aria-label="$4,592 spent, $5,688 forecast, of $6,400" preserveAspectRatio="none" role="img" viewBox="0 0 100 12">
+              <title>$4,592 spent, $5,688 forecast, of $6,400</title>
+              <rect style="fill: var(--map-line)" height="2" width="100" x="0" y="5"></rect>
+              <rect style="fill: var(--chart-1)" height="8" width="71.8" x="0" y="2"></rect>
+              <rect style="fill: var(--chart-1)" fill-opacity="0.4" height="8" width="17.1" x="71.8" y="2"></rect>
+            </svg>
+            <span class="num strong">$4,592</span>
+            <span class="num">$5,688</span>
+            <span class="num">$6,400</span>
+            <span class="num strong">89%</span>
+            <span class="num">+1%</span>
+            <span class="num">$0.04</span>
+            <span class="num strong">$5,688</span>
+            <span class="acts">
+              <button class="ib" aria-label="Ask the Lead about All three" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for All three" title="Actions for All three">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="tr" aria-selected="false" role="row">
+            <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+            <button class="hit" aria-pressed="false" title="Show only dev. Its budget mails the team at 90% forecast and 100% spent">
+              <span class="env" data-env="dev">dev</span>
+            </button>
+            <svg class="meter" aria-label="$589 spent, $727 forecast, of $900" preserveAspectRatio="none" role="img" viewBox="0 0 100 12">
+              <title>$589 spent, $727 forecast, of $900</title>
+              <rect style="fill: var(--map-line)" height="2" width="100" x="0" y="5"></rect>
+              <rect style="fill: var(--chart-1)" height="8" width="65.4" x="0" y="2"></rect>
+              <rect style="fill: var(--chart-1)" fill-opacity="0.4" height="8" width="15.4" x="65.4" y="2"></rect>
+            </svg>
+            <span class="num strong">$589</span>
+            <span class="num">$727</span>
+            <span class="num">$900</span>
+            <span class="num strong">81%</span>
+            <span class="num">+1%</span>
+            <span class="num">$0.27</span>
+            <span class="num strong">$727</span>
+            <span class="acts">
+              <button class="ib" aria-label="Ask the Lead about dev" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for dev" title="Actions for dev">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="tr" aria-selected="false" role="row">
+            <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
+            <button class="hit" aria-pressed="false" title="Show only nonprod. Its budget mails the team at 90% forecast and 100% spent">
+              <span class="env" data-env="nonprod">nonprod</span>
+            </button>
+            <svg class="meter" aria-label="$1,304 spent, $1,614 forecast, of $1,700" preserveAspectRatio="none" role="img" viewBox="0 0 100 12">
+              <title>$1,304 spent, $1,614 forecast, of $1,700</title>
+              <rect style="fill: var(--map-line)" height="2" width="100" x="0" y="5"></rect>
+              <rect style="fill: var(--chart-1)" height="8" width="76.7" x="0" y="2"></rect>
+              <rect style="fill: var(--chart-1)" fill-opacity="0.4" height="8" width="18.3" x="76.7" y="2"></rect>
+            </svg>
+            <span class="num strong">$1,304</span>
+            <span class="num">$1,614</span>
+            <span class="num">$1,700</span>
+            <span class="num strong">95%</span>
+            <span class="num">+6%</span>
+            <span class="num">$0.09</span>
+            <span class="num strong">$1,614</span>
+            <span class="acts">
+              <button class="ib" aria-label="Ask the Lead about nonprod" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for nonprod" title="Actions for nonprod">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="tr" aria-selected="false" role="row">
+            <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+            <button class="hit" aria-pressed="false" title="Show only prod. Its budget mails the team at 90% forecast and 100% spent">
+              <span class="env" data-env="prod">prod</span>
+            </button>
+            <svg class="meter" aria-label="$2,700 spent, $3,346 forecast, of $3,800" preserveAspectRatio="none" role="img" viewBox="0 0 100 12">
+              <title>$2,700 spent, $3,346 forecast, of $3,800</title>
+              <rect style="fill: var(--map-line)" height="2" width="100" x="0" y="5"></rect>
+              <rect style="fill: var(--chart-1)" height="8" width="71.0" x="0" y="2"></rect>
+              <rect style="fill: var(--chart-1)" fill-opacity="0.4" height="8" width="17.0" x="71.0" y="2"></rect>
+            </svg>
+            <span class="num strong">$2,700</span>
+            <span class="num">$3,346</span>
+            <span class="num">$3,800</span>
+            <span class="num strong">88%</span>
+            <span class="num">−2%</span>
+            <span class="num">$0.03</span>
+            <span class="num strong">$3,346</span>
+            <span class="acts">
+              <button class="ib" aria-label="Ask the Lead about prod" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for prod" title="Actions for prod">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+        </div>
+      </section>
+      <div class="wide">
+        <section class="sec" aria-label="Daily cost">
+          <div class="sh">
+            <h2>Daily cost, all three</h2>
+            <span class="end sub">
+              <i class="dash" aria-hidden="true"></i>
+              Budget, $206 a day
+              <a style="margin-left: 8px" href="#" title="Forecasts, expiries and freezes">Coming up</a>
+              <button class="ib" aria-label="Show as a table" aria-pressed="false" title="Show as a table">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 4h11M2.5 8h11M2.5 12h7"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="chart">
+            <div class="yax" aria-hidden="true">
+              <span style="bottom: 0.0%">$0</span>
+              <span style="bottom: 33.3%">$100</span>
+              <span style="bottom: 66.7%">$200</span>
+              <span style="bottom: 100.0%">$300</span>
+            </div>
+            <div class="plot">
+              <i style="bottom: 0.0%"></i>
+              <i style="bottom: 33.3%"></i>
+              <i style="bottom: 66.7%"></i>
+              <i style="bottom: 100.0%"></i>
+              <span class="pace" style="bottom: 68.8%"></span>
+              <div class="days" aria-label="One bar a day, December" role="group">
+                <button class="dayb" aria-label="1 December: $183.54"><span class="b" style="height: 61.2%"></span></button>
+                <button class="dayb" aria-label="2 December: $187.40"><span class="b" style="height: 62.5%"></span></button>
+                <button class="dayb" aria-label="3 December: $182.09"><span class="b" style="height: 60.7%"></span></button>
+                <button class="dayb" aria-label="4 December: $184.49"><span class="b" style="height: 61.5%"></span></button>
+                <button class="dayb" aria-label="5 December: $168.31"><span class="b" style="height: 56.1%"></span></button>
+                <button class="dayb" aria-label="6 December: $170.91"><span class="b" style="height: 57.0%"></span></button>
+                <button class="dayb" aria-label="7 December: $186.11"><span class="b" style="height: 62.0%"></span></button>
+                <button class="dayb" aria-label="8 December: $184.00"><span class="b" style="height: 61.3%"></span></button>
+                <button class="dayb" aria-label="9 December: $184.77"><span class="b" style="height: 61.6%"></span></button>
+                <button class="dayb" aria-label="10 December: $182.71"><span class="b" style="height: 60.9%"></span></button>
+                <button class="dayb" aria-label="11 December: $186.23"><span class="b" style="height: 62.1%"></span></button>
+                <button class="dayb" aria-label="12 December: $170.13"><span class="b" style="height: 56.7%"></span></button>
+                <button class="dayb" aria-label="13 December: $170.25"><span class="b" style="height: 56.8%"></span></button>
+                <button class="dayb" aria-label="14 December: $186.18"><span class="b" style="height: 62.1%"></span></button>
+                <button class="dayb" aria-label="15 December: $186.38"><span class="b" style="height: 62.1%"></span></button>
+                <button class="dayb" aria-label="16 December: $186.68"><span class="b" style="height: 62.2%"></span></button>
+                <button class="dayb" aria-label="17 December: $186.66"><span class="b" style="height: 62.2%"></span></button>
+                <button class="dayb" aria-label="18 December: $232.40"><span class="b" style="height: 77.5%"></span></button>
+                <button class="dayb" aria-label="19 December: $167.04"><span class="b" style="height: 55.7%"></span></button>
+                <button class="dayb" aria-label="20 December: $171.94"><span class="b" style="height: 57.3%"></span></button>
+                <button class="dayb" aria-label="21 December: $187.56"><span class="b" style="height: 62.5%"></span></button>
+                <button class="dayb" aria-label="22 December: $188.92"><span class="b" style="height: 63.0%"></span></button>
+                <button class="dayb" aria-label="23 December: $189.25"><span class="b" style="height: 63.1%"></span></button>
+                <button class="dayb" aria-label="24 December: $182.50"><span class="b" style="height: 60.8%"></span></button>
+                <button class="dayb" aria-label="25 December: $185.64"><span class="b" style="height: 61.9%"></span></button>
+                <button class="dayb" aria-label="26 December: $180.49, forecast"><span class="b f" style="height: 60.2%"></span></button>
+                <button class="dayb" aria-label="27 December: $171.03, forecast"><span class="b f" style="height: 57.0%"></span></button>
+                <button class="dayb" aria-label="28 December: $186.62, forecast"><span class="b f" style="height: 62.2%"></span></button>
+                <button class="dayb" aria-label="29 December: $186.43, forecast"><span class="b f" style="height: 62.1%"></span></button>
+                <button class="dayb" aria-label="30 December: $186.90, forecast"><span class="b f" style="height: 62.3%"></span></button>
+                <button class="dayb" aria-label="31 December: $183.96, forecast"><span class="b f" style="height: 61.3%"></span></button>
+              </div>
+            </div>
+            <div class="xax" aria-hidden="true">
+              <span>1</span>
+              <span></span>
+              <span></span>
+              <span></span>
+              <span>5</span>
+              <span></span>
+              <span></span>
+              <span></span>
+              <span></span>
+              <span>10</span>
+              <span></span>
+              <span></span>
+              <span></span>
+              <span></span>
+              <span>15</span>
+              <span></span>
+              <span></span>
+              <span></span>
+              <span></span>
+              <span>20</span>
+              <span></span>
+              <span></span>
+              <span></span>
+              <span></span>
+              <span>25</span>
+              <span></span>
+              <span></span>
+              <span></span>
+              <span></span>
+              <span>30</span>
+              <span></span>
+            </div>
+          </div>
+        </section>
+        <section class="sec" aria-label="What moved">
+          <div class="sh">
+            <h2>What moved</h2>
+          </div>
+          <div class="tbl" style="--cols: 12px minmax(0,1fr) 76px 112px 52px" aria-label="What moved" role="table">
+            <div class="tr th" role="row"><span></span><span role="columnheader">What</span><span></span><span class="num" role="columnheader">By</span><span></span></div>
+            <div class="tr" role="row">
+              <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
+              <a class="hit" href="#" title="appi-orders-np-eus takes 3.2× since 10:41: stack traces and the bff’s retries">Logs of the failing api</a>
+              <span><span class="env" data-env="nonprod">nonprod</span></span>
+              <span class="num strong">+$0.90 an hour</span>
+              <span class="acts">
+                <button class="ib" aria-label="Ask the Lead about Logs of the failing api" title="Ask the Lead (⌘L)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for Logs of the failing api" title="Actions for Logs of the failing api">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <div class="tr" role="row">
+              <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
+              <a class="hit" href="#" title="acrsharednpeus, this month: 18.6 of the 100 GB in its price">Registry storage</a>
+              <span><span class="env" data-env="nonprod">nonprod</span></span>
+              <span class="num strong">+4.1 GB</span>
+              <span class="acts">
+                <button class="ib" aria-label="Ask the Lead about Registry storage" title="Ask the Lead (⌘L)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for Registry storage" title="Actions for Registry storage">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <div class="tr" role="row">
+              <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+              <a class="hit" href="#" title="One day. You marked it as expected">k6 load test on 18 Dec</a>
+              <span><span class="env" data-env="nonprod">nonprod</span></span>
+              <span class="num strong">+$45</span>
+              <span class="acts">
+                <button class="ib" aria-label="Ask the Lead about k6 load test on 18 Dec" title="Ask the Lead (⌘L)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for k6 load test on 18 Dec" title="Actions for k6 load test on 18 Dec">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <div class="tr" role="row">
+              <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+              <a class="hit" href="#" title="Live since 19 Dec, version 2026.12.19.1">Prod since ORD-790</a>
+              <span><span class="env" data-env="prod">prod</span></span>
+              <span class="num strong">within 2%</span>
+              <span class="acts">
+                <button class="ib" aria-label="Ask the Lead about Prod since ORD-790" title="Ask the Lead (⌘L)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for Prod since ORD-790" title="Actions for Prod since ORD-790">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+          </div>
+          <div class="sh gap">
+            <h2>What a release costs</h2>
+            <span class="n">a day</span>
+          </div>
+          <div class="tbl" style="--cols: 12px 64px minmax(0,1fr) 76px 52px 52px 52px" aria-label="What a release costs" role="table">
+            <div class="tr th" role="row">
+              <span></span>
+              <span role="columnheader">Ticket</span>
+              <span></span>
+              <span></span>
+              <span class="num" role="columnheader">Before</span>
+              <span class="num" role="columnheader">After</span>
+              <span></span>
+            </div>
+            <div class="tr" role="row">
+              <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
+              <a class="hit" href="#" title="api r-0f3a2. $0.90 an hour of logs, gone when the Issuer is back. The rotation itself costs nothing">ORD-812</a>
+              <span title="api r-0f3a2. $0.90 an hour of logs, gone when the Issuer is back. The rotation itself costs nothing">while it fails</span>
+              <span><span class="env" data-env="nonprod">nonprod</span></span>
+              <span class="num">$51</span>
+              <span class="num strong">$73</span>
+              <span class="acts">
+                <button class="ib" aria-label="Ask the Lead about ORD-812" title="Ask the Lead (⌘L)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for ORD-812" title="Actions for ORD-812">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <div class="tr" role="row">
+              <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+              <a class="hit" href="#" title="Redis calls up 30% in the same tier, Postgres CPU down 18%">ORD-790</a>
+              <span title="Redis calls up 30% in the same tier, Postgres CPU down 18%">cached lookups</span>
+              <span><span class="env" data-env="prod">prod</span></span>
+              <span class="num">$108</span>
+              <span class="num strong">$108</span>
+              <span class="acts">
+                <button class="ib" aria-label="Ask the Lead about ORD-790" title="Ask the Lead (⌘L)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for ORD-790" title="Actions for ORD-790">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <div class="tr" role="row">
+              <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+              <a class="hit" href="#" title="Same CPU, memory and replicas as before">ORD-799</a>
+              <span title="Same CPU, memory and replicas as before">bff</span>
+              <span><span class="env" data-env="nonprod">nonprod</span></span>
+              <span class="num">$51</span>
+              <span class="num strong">$51</span>
+              <span class="acts">
+                <button class="ib" aria-label="Ask the Lead about ORD-799" title="Ask the Lead (⌘L)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for ORD-799" title="Actions for ORD-799">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+          </div>
+        </section>
+      </div>
+      <section class="sec" aria-label="Save money">
+        <div class="sh">
+          <h2>Save money</h2>
+          <span class="n">$329 a month</span>
+        </div>
+        <div class="tbl" style="--cols: 20px minmax(0,1fr) 240px 96px 124px 52px" aria-label="Save money" role="table">
+          <div class="tr th" role="row">
+            <span role="columnheader" title="Tick one to see January with it">Try</span>
+            <span role="columnheader">What</span>
+            <span role="columnheader">Resource</span>
+            <span class="num" role="columnheader">A month</span>
+            <span></span>
+            <span></span>
+          </div>
+          <div class="tr" role="row">
+            <span>
+              <button class="tick" aria-checked="false" aria-label="Try: Prod Redis has 6 GB and never used more than 3%" role="checkbox" title="See January with it">
+              </button>
+            </span>
+            <a class="hit" href="#" title="Standard C2, 2.5 GB, holds it: that is nonprod’s size and price. Before the freeze of 30 Dec">
+              Prod Redis has 6 GB and never used more than 3%
+            </a>
+            <span class="mono" title="redis-orders-p-eus">redis-orders-p-eus</span>
+            <span class="num strong">$173</span>
+            <span><a class="btn sm" href="#" title="Change Size… needs Contributor on prod">Activate in PIM…</a></span>
+            <span class="acts">
+              <button class="ib" aria-label="Ask the Lead about Prod Redis has 6 GB and never used more than 3%" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for Prod Redis has 6 GB and never used more than 3%" title="Actions for Prod Redis has 6 GB and never used more than 3%">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="tr" role="row">
+            <span>
+              <button class="tick" aria-checked="false" aria-label="Try: Dev Postgres has 2 vCores and runs at 4% CPU" role="checkbox" title="See January with it"></button>
+            </span>
+            <a class="hit" href="#" title="p95 over 30 days. Burstable B2s does the same work">Dev Postgres has 2 vCores and runs at 4% CPU</a>
+            <span class="mono" title="psql-orders-d-eus">psql-orders-d-eus</span>
+            <span class="num strong">$110</span>
+            <span>
+              <button class="btn sm">Change Tier…</button>
+            </span>
+            <span class="acts">
+              <button class="ib" aria-label="Ask the Lead about Dev Postgres has 2 vCores and runs at 4% CPU" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for Dev Postgres has 2 vCores and runs at 4% CPU" title="Actions for Dev Postgres has 2 vCores and runs at 4% CPU">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="tr" role="row">
+            <span>
+              <button class="tick" aria-checked="false" aria-label="Try: Dev apps run at night and at weekends with no requests" role="checkbox" title="See January with it">
+              </button>
+            </span>
+            <a class="hit" href="#" title="No requests from 20:00 to 07:00">Dev apps run at night and at weekends with no requests</a>
+            <span class="mono" title="ca-orders-d-eus-api, -bff, -fe">ca-orders-d-eus-api, -bff, -fe</span>
+            <span class="num strong">$46</span>
+            <span>
+              <button class="btn sm">Change Scale…</button>
+            </span>
+            <span class="acts">
+              <button class="ib" aria-label="Ask the Lead about Dev apps run at night and at weekends with no requests" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for Dev apps run at night and at weekends with no requests" title="Actions for Dev apps run at night and at weekends with no requests">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="tr" role="row">
+            <span></span>
+            <a class="hit" href="#" title="Frees space, saves nothing: 100 GB are included in its price">37 untagged images, 6.1 of the registry’s 18.6 GB</a>
+            <span class="mono" title="acrsharednpeus">acrsharednpeus</span>
+            <span class="num strong">$0</span>
+            <span>
+              <button class="btn sm">Clean Up…</button>
+            </span>
+            <span class="acts">
+              <button class="ib" aria-label="Ask the Lead about 37 untagged images, 6.1 of the registry’s 18.6 GB" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for 37 untagged images, 6.1 of the registry’s 18.6 GB" title="Actions for 37 untagged images, 6.1 of the registry’s 18.6 GB">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="tr" role="row">
+            <span></span>
+            <a class="hit" href="#" title="About $0.90 a day for its one replica, until ORD-812 is fixed">Keep api r-8c1d4 at 0% traffic: it is the way back</a>
+            <span class="mono" title="ca-orders-np-eus-api">ca-orders-np-eus-api</span>
+            <span class="num strong">keep</span>
+            <span></span>
+            <span class="acts">
+              <button class="ib" aria-label="Ask the Lead about Keep api r-8c1d4 at 0% traffic: it is the way back" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for Keep api r-8c1d4 at 0% traffic: it is the way back" title="Actions for Keep api r-8c1d4 at 0% traffic: it is the way back">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+        </div>
+      </section>
+      <section class="sec" aria-label="Where it goes">
+        <div class="sh">
+          <h2>Where it goes, all three</h2>
+          <button class="pick" aria-pressed="true">By resource</button>
+          <button class="pick" aria-pressed="false">By type</button>
+          <span class="end">
+            <div class="field" style="width: 200px; height: 24px">
+              <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                <circle cx="7" cy="7" r="4.5"></circle>
+                <path d="m10.5 10.5 3 3"></path>
+              </svg>
+              <input aria-label="Filter resources" placeholder="Filter" type="search">
+            </div>
+          </span>
+        </div>
+        <div class="tbl" style="--cols: 12px minmax(0,1fr) 128px 80px 72px 72px 72px 72px 192px 52px" aria-label="Where it goes" role="table">
+          <div class="tr th" role="row">
+            <span></span>
+            <span role="columnheader">Name</span>
+            <span role="columnheader">Type</span>
+            <span></span>
+            <span class="num" role="columnheader">So far</span>
+            <span class="num" role="columnheader">Forecast</span>
+            <span class="num" role="columnheader">Share</span>
+            <span class="num" role="columnheader">vs Nov</span>
+            <span></span>
+            <span></span>
+          </div>
+          <div class="tr" role="row">
+            <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+            <a class="hit mono" href="#" title="psql-orders-p-eus">psql-orders-p-eus</a>
+            <span>Postgres</span>
+            <span><span class="env" data-env="prod">prod</span></span>
+            <span class="num strong">$729</span>
+            <span class="num">$903</span>
+            <span class="num">16%</span>
+            <span class="num">0%</span>
+            <span title="CPU down 18% since ORD-790">CPU down 18% since ORD-790</span>
+            <span class="acts">
+              <button class="ib" aria-label="Ask the Lead about psql-orders-p-eus" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for psql-orders-p-eus" title="Actions for psql-orders-p-eus">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="tr" role="row">
+            <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+            <a class="hit mono" href="#" title="ca-orders-p-eus-api">ca-orders-p-eus-api</a>
+            <span>Container App</span>
+            <span><span class="env" data-env="prod">prod</span></span>
+            <span class="num strong">$486</span>
+            <span class="num">$602</span>
+            <span class="num">11%</span>
+            <span class="num">+1%</span>
+            <span title=""></span>
+            <span class="acts">
+              <button class="ib" aria-label="Ask the Lead about ca-orders-p-eus-api" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for ca-orders-p-eus-api" title="Actions for ca-orders-p-eus-api">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="tr" role="row">
+            <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+            <a class="hit mono" href="#" title="appi-orders-p-eus">appi-orders-p-eus</a>
+            <span>App Insights</span>
+            <span><span class="env" data-env="prod">prod</span></span>
+            <span class="num strong">$405</span>
+            <span class="num">$502</span>
+            <span class="num">9%</span>
+            <span class="num">+2%</span>
+            <span title=""></span>
+            <span class="acts">
+              <button class="ib" aria-label="Ask the Lead about appi-orders-p-eus" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for appi-orders-p-eus" title="Actions for appi-orders-p-eus">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="tr" role="row">
+            <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+            <a class="hit mono" href="#" title="psql-orders-np-eus">psql-orders-np-eus</a>
+            <span>Postgres</span>
+            <span><span class="env" data-env="nonprod">nonprod</span></span>
+            <span class="num strong">$313</span>
+            <span class="num">$387</span>
+            <span class="num">7%</span>
+            <span class="num">0%</span>
+            <span title=""></span>
+            <span class="acts">
+              <button class="ib" aria-label="Ask the Lead about psql-orders-np-eus" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for psql-orders-np-eus" title="Actions for psql-orders-np-eus">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="tr" role="row">
+            <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+            <a class="hit mono" href="#" title="ca-orders-p-eus-bff">ca-orders-p-eus-bff</a>
+            <span>Container App</span>
+            <span><span class="env" data-env="prod">prod</span></span>
+            <span class="num strong">$292</span>
+            <span class="num">$361</span>
+            <span class="num">6%</span>
+            <span class="num">+1%</span>
+            <span title=""></span>
+            <span class="acts">
+              <button class="ib" aria-label="Ask the Lead about ca-orders-p-eus-bff" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for ca-orders-p-eus-bff" title="Actions for ca-orders-p-eus-bff">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="tr" role="row">
+            <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+            <a class="hit mono" href="#" title="redis-orders-p-eus">redis-orders-p-eus</a>
+            <span>Redis</span>
+            <span><span class="env" data-env="prod">prod</span></span>
+            <span class="num strong">$270</span>
+            <span class="num">$335</span>
+            <span class="num">6%</span>
+            <span class="num">0%</span>
+            <span title=""></span>
+            <span class="acts">
+              <button class="ib" aria-label="Ask the Lead about redis-orders-p-eus" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for redis-orders-p-eus" title="Actions for redis-orders-p-eus">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+        </div>
+        <button class="fold"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M3.5 6 8 10.5 12.5 6"></path></svg>Show 12 more</button>
+      </section>
+    </div>
+  </div>
+  <footer class="stat" aria-label="Status bar">
+    <span class="path clip">Azure <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">Cost</span></span>
+    <span class="end"><span class="bi">main</span></span>
+  </footer>
+</div>

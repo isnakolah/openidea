@@ -1,0 +1,508 @@
+<div class="ToolWindows__frame" style="--project-color:#3b92b8;--project-color-end:#6183ec;--project-gradient-x:28px;--project-tint:color-mix( in srgb, #3b92b8 22%, transparent );--project-fade-height:300px;--project-gradient:radial-gradient( 600px 300px at 28px 0, color-mix( in srgb, #3b92b8 22%, transparent ), transparent );box-sizing:border-box;width:1400px;height:828px">
+  <nav class="ToolWindows__stripe ToolWindows__stripeSideLeft" style="--stripe-button-w: 56px;overflow:hidden" aria-label="Tool windows" aria-orientation="vertical" role="toolbar">
+    <div class="ToolWindows__stripeGroup">
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-keyshortcuts="⌘1" aria-label="Project" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon">
+            <svg class="icons__icon icons__mono" data-icon="toolwindow-project@20" aria-hidden="true" height="20" width="20"></svg>
+          </span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-keyshortcuts="⌘0" aria-label="Commit" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon">
+            <svg class="icons__icon icons__mono" data-icon="toolwindow-commit@20" aria-hidden="true" height="20" width="20"></svg>
+          </span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot ToolWindows__stripeSlotEnd"></div>
+    </div>
+    <div class="ToolWindows__stripeSeparator" role="separator"></div>
+    <div class="ToolWindows__stripeGroup">
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-keyshortcuts="⌘7" aria-label="Structure" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon">
+            <svg class="icons__icon icons__mono" data-icon="toolwindow-structure@20" aria-hidden="true" height="20" width="20"></svg>
+          </span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot ToolWindows__stripeSlotEnd"></div>
+    </div>
+    <button class="ToolWindows__stripeButton ToolWindows__stripeMore" aria-expanded="false" aria-haspopup="menu" aria-label="More Tool Windows" type="button">
+      <svg class="icons__icon icons__mono" data-icon="more-horizontal@20" aria-hidden="true" height="20" width="20"></svg>
+    </button>
+    <div class="ToolWindows__stripeSpacer"></div>
+    <div class="ToolWindows__stripeGroup">
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-keyshortcuts="⌥F12" aria-label="Terminal" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon">
+            <svg class="icons__icon icons__mono" data-icon="toolwindow-terminal@20" aria-hidden="true" height="20" width="20"></svg>
+          </span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-keyshortcuts="⌘6" aria-label="Problems" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon">
+            <svg class="icons__icon icons__mono" data-icon="toolwindow-problems@20" aria-hidden="true" height="20" width="20"></svg>
+          </span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-label="API Runs" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon"><svg class="icons__icon icons__mono" data-icon="api-flow" aria-hidden="true" height="20" width="20"></svg></span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-keyshortcuts="⌘9" aria-label="Git" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon"><svg class="icons__icon icons__mono" data-icon="toolwindow-git@20" aria-hidden="true" height="20" width="20"></svg></span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot ToolWindows__stripeSlotEnd"></div>
+    </div>
+  </nav>
+  <div class="ToolWindows__stripeHandle" aria-label="Resize tool window bar" aria-orientation="vertical" role="separator" tabindex="0"></div>
+  <div class="ToolWindows__grid ToolWindows__widescreen" style="--tw-left: 0px; --gap-left: 0px; --tw-right: 0px; --gap-right: 0px; --tw-bottom: 0px; --gap-bottom: 0px;">
+    <div class="ToolWindows__island ToolWindows__editorIsland">
+      <div class="workbench-EditorArea__area BackgroundImage__surface BackgroundImage__glassClear" data-editor-area="">
+        <div class="view-EditorArea__area">
+          <div class="view-EditorArea__paneFrame view-EditorArea__paneFrameSingle">
+            <section class="view-EditorArea__pane" aria-label="Editor" data-focus-active="" data-focus-scope="">
+              <div class="src-ui-Tabs__strip src-ui-Tabs__editor view-EditorArea__tabs">
+                <div class="src-ui-Tabs__scroller" style="overflow:hidden" aria-label="Editor tabs" role="tablist">
+                  <div class="src-ui-Tabs__tab src-ui-Tabs__selected src-ui-Tabs__apart src-ui-Tabs__stuck" style="--tab-tint-strength: var(--file-tint-strength); --stuck-left: 0px;">
+                    <button class="src-ui-Tabs__tabButton" aria-selected="true" role="tab" tabindex="0" type="button">
+                      <svg class="icons__icon icons__mono src-ui-Tabs__tabIcon" data-icon="board-columns" aria-hidden="true" height="14" width="14"></svg>
+                      <span class="src-ui-Tabs__tabLabel">Work</span>
+                    </button>
+                  </div>
+                </div>
+                <div class="src-ui-Tabs__trailing"></div>
+              </div>
+              <div class="view-EditorArea__body">
+                <div class="view-EditorArea__content" role="tabpanel">
+                  <div class="view-EditorArea__kind view-EditorArea__kept" data-shown="focus focus-visible" tabindex="-1">
+                    <div class="AgentsFrame__frame">
+                      <div class="AgentsFrame__view">
+                        <div class="view-EditorArea__placeView">
+                          <div class="board__work">
+                            <div class="board__notes"></div>
+                            <div class="work__host">
+                              <div class="work__bar work__oneLine">
+                                <nav class="work__views" style="--all: 374px; --least: 91px;" aria-label="Views">
+                                  <button class="work__view" type="button">Board</button>
+                                  <button class="work__view" type="button">Standup</button>
+                                  <button class="work__view" type="button">Design<i class="work__dot" aria-label="One design waits for your choice" role="img"></i></button>
+                                  <button class="work__view" type="button">Browser</button>
+                                  <button class="work__view" aria-current="page" aria-label="Factory. Health: 3 suggestions" type="button"><span class="work__mark" aria-hidden="true"></span>Factory<span class="work__count"><span class="motion__count"><span class="motion__now">3</span></span></span></button>
+                                </nav>
+                                <div class="work__own">
+                                  <div class="shared-ui__row">
+                                    <div class="shared-ui__rowLeft"></div>
+                                    <button class="Button__iconButton Button__is-normal" aria-label="Search the History" title="" type="button">
+                                      <svg class="icons__icon icons__mono" data-icon="search" aria-hidden="true" height="16" width="16"></svg>
+                                    </button>
+                                  </div>
+                                </div>
+                                <button class="Button__iconButton Button__is-normal" aria-expanded="false" aria-haspopup="menu" aria-label="More Pages" title="" type="button">
+                                  <svg class="icons__icon icons__mono" data-icon="more" aria-hidden="true" height="16" width="16"></svg>
+                                </button>
+                              </div>
+                            </div>
+                            <div class="board__shown">
+                              <div class="FactoryView__view">
+                                <div class="FactoryView__side">
+                                  <nav style="overflow:hidden" aria-label="Factory sections">
+                                    <button aria-description="3 suggestions wait, 0 rules in effect" data-section="health" type="button">
+                                      <svg class="icons__icon icons__mono" data-icon="pulse" aria-hidden="true" height="16" width="16"></svg>
+                                      <span class="FactoryView__name">Health</span>
+                                      <span class="FactoryView__count">
+                                        <span class="motion__count"><span class="motion__now">3</span></span>
+                                      </span>
+                                    </button>
+                                    <button aria-description="Memory at 73%, $25.50 spent today" data-section="limits" type="button">
+                                      <svg class="icons__icon icons__mono" data-icon="gauge" aria-hidden="true" height="16" width="16"></svg>
+                                      <span class="FactoryView__name">Limits and use</span>
+                                    </button>
+                                    <button data-section="team" type="button">
+                                      <svg class="icons__icon icons__mono" data-icon="people" aria-hidden="true" height="16" width="16"></svg>
+                                      <span class="FactoryView__name">Team and delegation</span>
+                                    </button>
+                                    <button aria-current="page" data-section="repos" tabindex="0" type="button">
+                                      <span class="FactoryView__mark" aria-hidden="true"></span>
+                                      <svg class="icons__icon icons__mono" data-icon="repository" aria-hidden="true" height="16" width="16"></svg>
+                                      <span class="FactoryView__name">Repositories</span>
+                                    </button>
+                                    <button data-section="access" type="button">
+                                      <svg class="icons__icon icons__mono" data-icon="lock" aria-hidden="true" height="16" width="16"></svg>
+                                      <span class="FactoryView__name">Access given</span>
+                                    </button>
+                                    <button aria-description="1 edit of yours the team has not taken up yet" data-section="edits" type="button">
+                                      <svg class="icons__icon icons__mono" data-icon="edit" aria-hidden="true" height="16" width="16"></svg>
+                                      <span class="FactoryView__name">Your edits</span>
+                                      <span class="FactoryView__count">
+                                        <span class="motion__count"><span class="motion__now">1</span></span>
+                                      </span>
+                                    </button>
+                                    <button data-section="versions" type="button">
+                                      <svg class="icons__icon icons__mono" data-icon="commit" aria-hidden="true" height="16" width="16"></svg>
+                                      <span class="FactoryView__name">Versions</span>
+                                    </button>
+                                    <button data-section="skills" type="button">
+                                      <svg class="icons__icon icons__mono" data-icon="idea" aria-hidden="true" height="16" width="16"></svg>
+                                      <span class="FactoryView__name">Skills</span>
+                                    </button>
+                                    <button data-section="sources" type="button">
+                                      <svg class="icons__icon icons__mono" data-icon="layers" aria-hidden="true" height="16" width="16"></svg>
+                                      <span class="FactoryView__name">Sources</span>
+                                    </button>
+                                  </nav>
+                                </div>
+                                <div class="FactoryView__content">
+                                  <div class="FactoryView__scroller" style="overflow:hidden">
+                                    <div class="FactoryView__page">
+                                      <header class="FactoryView__head">
+                                        <h1>Repositories</h1>
+                                        <span class="FactoryView__fact">7 repositories, 12 connections, 2 with no owner</span>
+                                        <span class="FactoryView__actions">
+                                          <button class="Button__iconButton Button__is-small" aria-label="Find" aria-pressed="false" title="" type="button">
+                                            <svg class="icons__icon icons__mono" data-icon="search" aria-hidden="true" height="16" width="16"></svg>
+                                          </button>
+                                          <button class="Button__iconButton Button__is-small" aria-label="Ask the Architect" title="" type="button">
+                                            <svg class="icons__icon" data-icon="review-comment" aria-hidden="true" height="16" width="16"></svg>
+                                          </button>
+                                          <button class="Button__iconButton Button__is-small" aria-haspopup="menu" aria-label="Add a Repository" title="" type="button">
+                                            <svg class="icons__icon icons__mono" data-icon="plus" aria-hidden="true" height="16" width="16"></svg>
+                                          </button>
+                                          <button class="Button__iconButton Button__is-small" aria-label="Read Again" title="" type="button">
+                                            <svg class="icons__icon icons__mono" data-icon="refresh" aria-hidden="true" height="16" width="16"></svg>
+                                          </button>
+                                        </span>
+                                      </header>
+                                      <section class="repositories__news" aria-label="Changed since Friday">
+                                        <header>
+                                          <h2>Changed since Friday</h2>
+                                          <button class="Button__iconButton Button__is-small" aria-label="Seen" title="" type="button">
+                                            <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="14" width="14"></svg>
+                                          </button>
+                                        </header>
+                                        <ul>
+                                          <li>
+                                            <svg class="icons__icon icons__mono" data-icon="api-person" aria-hidden="true" height="14" width="14"></svg>
+                                            <span class="repositories__why">You said Sam Okoro owns <code class="shared-ui__code">notify</code>. The code says Ida Holm now.</span>
+                                            <button class="Button__button Button__secondary Button__small" type="button">Keep Mine</button>
+                                            <button class="Button__button Button__ghost Button__small" type="button">Take the Code’s</button>
+                                            <time datetime="2026-12-22T09:00:00.000Z">09:00</time>
+                                            <span class="repositories__undo"></span>
+                                          </li>
+                                          <li>
+                                            <svg class="icons__icon icons__mono" data-icon="plus" aria-hidden="true" height="14" width="14"></svg>
+                                            <span class="repositories__why">
+                                              <code class="shared-ui__code">notify</code>
+                                              uses
+                                              <code class="shared-ui__code">OrderRefused</code>
+                                              of
+                                              <code class="shared-ui__code">orders</code>
+                                              now
+                                            </span>
+                                            <time datetime="2026-12-22T09:00:00.000Z">09:00</time>
+                                            <span class="repositories__undo"></span>
+                                          </li>
+                                          <li>
+                                            <svg class="icons__icon" data-icon="bulb" aria-hidden="true" height="14" width="14"></svg>
+                                            <span class="repositories__why" data-keep="">Learned in <span class="shared-ui__unit" data-keep=""><button class="shared-ui__link shared-ui__whole" aria-description="Card deposits" type="button">#50</button>:</span> a deposit is given back with <code class="shared-ui__code">POST /deposits/{id}/release</code>, not as a refund</span>
+                                            <time datetime="2026-12-21T11:20:00.000Z">Mon</time>
+                                            <span class="repositories__undo">
+                                              <button class="Button__iconButton Button__is-small" aria-label="Undo this change" title="" type="button">
+                                                <svg class="icons__icon icons__mono" data-icon="undo" aria-hidden="true" height="14" width="14"></svg>
+                                              </button>
+                                            </span>
+                                          </li>
+                                          <li>
+                                            <svg class="icons__icon icons__mono" data-icon="plus" aria-hidden="true" height="14" width="14"></svg>
+                                            <span class="repositories__why"><code class="shared-ui__code">shared-contracts</code> joined, read only</span>
+                                            <time datetime="2026-12-21T10:05:00.000Z">Mon</time>
+                                            <span class="repositories__undo">
+                                              <button class="Button__iconButton Button__is-small" aria-label="Undo this change" title="" type="button">
+                                                <svg class="icons__icon icons__mono" data-icon="undo" aria-hidden="true" height="14" width="14"></svg>
+                                              </button>
+                                            </span>
+                                          </li>
+                                          <li>
+                                            <svg class="icons__icon icons__mono" data-icon="minus" aria-hidden="true" height="14" width="14"></svg>
+                                            <span class="repositories__why"><code class="shared-ui__code">payments</code> no longer has <code class="shared-ui__code">GET /refunds/open</code>. Nothing here used it</span>
+                                            <time datetime="2026-12-18T16:40:00.000Z">Fri</time>
+                                            <span class="repositories__undo"></span>
+                                          </li>
+                                        </ul>
+                                      </section>
+                                      <div>
+                                        <div class="FactoryView__table repositories__table" style="--own-columns: 160px minmax(0, 1fr) 78px 78px 92px 76px 72px 52px;" aria-label="Repositories" role="table">
+                                          <div class="FactoryView__tableHead" role="row">
+                                            <span role="columnheader">Repository</span>
+                                            <span role="columnheader">What it is</span>
+                                            <span role="columnheader"><span data-end="">orders uses</span></span>
+                                            <span role="columnheader"><span data-end="">uses orders</span></span>
+                                            <span role="columnheader">Owner</span>
+                                            <span role="columnheader">Team</span>
+                                            <span role="columnheader"><span data-end="">Read</span></span>
+                                            <span role="columnheader"><span class="repositories__hidden">Actions</span></span>
+                                          </div>
+                                          <div class="repositories__row" role="row">
+                                            <span role="cell">
+                                              <button class="repositories__open" type="button">
+                                                <svg class="icons__icon icons__mono repositories__home" data-icon="repository" aria-hidden="true" height="16" width="16"></svg>
+                                                <span>orders</span>
+                                              </button>
+                                            </span>
+                                            <span class="repositories__what" role="cell"><span>Takes orders, bookings and payments from guests</span></span>
+                                            <span class="records__secondary" data-end="" role="cell"></span>
+                                            <span class="records__secondary" data-end="" role="cell"></span>
+                                            <span class="records__secondary" role="cell">Mara Lind</span>
+                                            <span role="cell">Home</span>
+                                            <span class="records__muted" data-end="" role="cell">2 min ago</span>
+                                            <span class="records__act" role="cell">
+                                              <span class="repositories__quiet">
+                                                <button class="Button__iconButton Button__is-small" aria-label="Read orders again" title="" type="button">
+                                                  <svg class="icons__icon icons__mono" data-icon="refresh" aria-hidden="true" height="14" width="14"></svg>
+                                                </button>
+                                                <button class="Button__iconButton Button__is-small" aria-haspopup="menu" aria-label="More for orders" title="" type="button">
+                                                  <svg class="icons__icon icons__mono" data-icon="more-horizontal" aria-hidden="true" height="14" width="14"></svg>
+                                                </button>
+                                              </span>
+                                            </span>
+                                          </div>
+                                          <div class="repositories__row" role="row">
+                                            <span role="cell">
+                                              <button class="repositories__open" type="button">
+                                                <svg class="icons__icon icons__mono" data-icon="repository" aria-hidden="true" height="16" width="16"></svg>
+                                                <span>payments</span>
+                                              </button>
+                                            </span>
+                                            <span class="repositories__what" role="cell"><span>Holds, charges and refunds card payments</span></span>
+                                            <span class="records__secondary" data-end="" role="cell">3</span>
+                                            <span class="records__secondary" data-end="" role="cell"></span>
+                                            <span class="records__secondary" role="cell">Noor Bakr</span>
+                                            <span role="cell">Works here</span>
+                                            <span class="records__muted" data-end="" role="cell">12 min ago</span>
+                                            <span class="records__act" role="cell">
+                                              <span class="repositories__quiet">
+                                                <button class="Button__iconButton Button__is-small" aria-label="Read payments again" title="" type="button">
+                                                  <svg class="icons__icon icons__mono" data-icon="refresh" aria-hidden="true" height="14" width="14"></svg>
+                                                </button>
+                                                <button class="Button__iconButton Button__is-small" aria-haspopup="menu" aria-label="More for payments" title="" type="button">
+                                                  <svg class="icons__icon icons__mono" data-icon="more-horizontal" aria-hidden="true" height="14" width="14"></svg>
+                                                </button>
+                                              </span>
+                                            </span>
+                                          </div>
+                                          <div class="repositories__row" role="row">
+                                            <span role="cell">
+                                              <button class="repositories__open" type="button">
+                                                <svg class="icons__icon icons__mono" data-icon="repository" aria-hidden="true" height="16" width="16"></svg>
+                                                <span>infra-config</span>
+                                              </button>
+                                            </span>
+                                            <span class="repositories__what" role="cell"><span>Pipelines, queues and addresses of every service</span></span>
+                                            <span class="records__secondary" data-end="" role="cell">3</span>
+                                            <span class="records__secondary" data-end="" role="cell"></span>
+                                            <span class="records__secondary" role="cell">Noor Bakr</span>
+                                            <span class="records__muted" role="cell">Read only</span>
+                                            <span class="records__muted" data-end="" role="cell">12 min ago</span>
+                                            <span class="records__act" role="cell">
+                                              <span class="repositories__quiet">
+                                                <button class="Button__iconButton Button__is-small" aria-label="Read infra-config again" title="" type="button">
+                                                  <svg class="icons__icon icons__mono" data-icon="refresh" aria-hidden="true" height="14" width="14"></svg>
+                                                </button>
+                                                <button class="Button__iconButton Button__is-small" aria-haspopup="menu" aria-label="More for infra-config" title="" type="button">
+                                                  <svg class="icons__icon icons__mono" data-icon="more-horizontal" aria-hidden="true" height="14" width="14"></svg>
+                                                </button>
+                                              </span>
+                                            </span>
+                                          </div>
+                                          <div class="repositories__row" role="row">
+                                            <span role="cell">
+                                              <button class="repositories__open" type="button">
+                                                <svg class="icons__icon icons__mono" data-icon="repository" aria-hidden="true" height="16" width="16"></svg>
+                                                <span>shared-contracts</span>
+                                              </button>
+                                            </span>
+                                            <span class="repositories__what" role="cell"><span>The event and API types everyone shares</span></span>
+                                            <span class="records__secondary" data-end="" role="cell">1</span>
+                                            <span class="records__secondary" data-end="" role="cell"></span>
+                                            <span class="records__secondary" role="cell">Sam Okoro</span>
+                                            <span class="records__muted" role="cell">Read only</span>
+                                            <span class="records__muted" data-end="" role="cell">12 min ago</span>
+                                            <span class="records__act" role="cell">
+                                              <span class="repositories__quiet">
+                                                <button class="Button__iconButton Button__is-small" aria-label="Read shared-contracts again" title="" type="button">
+                                                  <svg class="icons__icon icons__mono" data-icon="refresh" aria-hidden="true" height="14" width="14"></svg>
+                                                </button>
+                                                <button class="Button__iconButton Button__is-small" aria-haspopup="menu" aria-label="More for shared-contracts" title="" type="button">
+                                                  <svg class="icons__icon icons__mono" data-icon="more-horizontal" aria-hidden="true" height="14" width="14"></svg>
+                                                </button>
+                                              </span>
+                                            </span>
+                                          </div>
+                                          <div class="repositories__row" role="row">
+                                            <span role="cell">
+                                              <button class="repositories__open" type="button">
+                                                <svg class="icons__icon icons__mono" data-icon="repository" aria-hidden="true" height="16" width="16"></svg>
+                                                <span>kitchen-screen</span>
+                                              </button>
+                                            </span>
+                                            <span class="repositories__what" role="cell"><span>What the kitchen sees of an order</span></span>
+                                            <span class="records__secondary" data-end="" role="cell"></span>
+                                            <span class="records__secondary" data-end="" role="cell">2</span>
+                                            <span class="records__secondary" role="cell">Sam Okoro</span>
+                                            <span role="cell">Works here</span>
+                                            <span class="records__muted" data-end="" role="cell">11 min ago</span>
+                                            <span class="records__act" role="cell">
+                                              <span class="repositories__quiet">
+                                                <button class="Button__iconButton Button__is-small" aria-label="Read kitchen-screen again" title="" type="button">
+                                                  <svg class="icons__icon icons__mono" data-icon="refresh" aria-hidden="true" height="14" width="14"></svg>
+                                                </button>
+                                                <button class="Button__iconButton Button__is-small" aria-haspopup="menu" aria-label="More for kitchen-screen" title="" type="button">
+                                                  <svg class="icons__icon icons__mono" data-icon="more-horizontal" aria-hidden="true" height="14" width="14"></svg>
+                                                </button>
+                                              </span>
+                                            </span>
+                                          </div>
+                                          <div class="repositories__row" role="row">
+                                            <span role="cell">
+                                              <button class="repositories__open" type="button">
+                                                <svg class="icons__icon icons__mono" data-icon="repository" aria-hidden="true" height="16" width="16"></svg>
+                                                <span>notify</span>
+                                              </button>
+                                            </span>
+                                            <span class="repositories__what" role="cell"><span>Sends emails and text messages to guests</span></span>
+                                            <span class="records__secondary" data-end="" role="cell"></span>
+                                            <span class="records__secondary" data-end="" role="cell">2</span>
+                                            <span class="records__secondary" role="cell">Sam Okoro</span>
+                                            <span class="records__muted" role="cell">Read only</span>
+                                            <span class="records__muted" data-end="" role="cell">11 min ago</span>
+                                            <span class="records__act" role="cell">
+                                              <span class="repositories__quiet">
+                                                <button class="Button__iconButton Button__is-small" aria-label="Read notify again" title="" type="button">
+                                                  <svg class="icons__icon icons__mono" data-icon="refresh" aria-hidden="true" height="14" width="14"></svg>
+                                                </button>
+                                                <button class="Button__iconButton Button__is-small" aria-haspopup="menu" aria-label="More for notify" title="" type="button">
+                                                  <svg class="icons__icon icons__mono" data-icon="more-horizontal" aria-hidden="true" height="14" width="14"></svg>
+                                                </button>
+                                              </span>
+                                            </span>
+                                          </div>
+                                          <div class="repositories__row" role="row">
+                                            <span role="cell">
+                                              <button class="repositories__open" type="button">
+                                                <svg class="icons__icon icons__mono" data-icon="repository" aria-hidden="true" height="16" width="16"></svg>
+                                                <span>customer-data</span>
+                                              </button>
+                                            </span>
+                                            <span class="repositories__what" data-trouble="" role="cell">
+                                              <svg class="icons__icon icons__mono" data-icon="lock" aria-hidden="true" height="14" width="14"></svg>
+                                              <span>Not read: you have no access</span>
+                                            </span>
+                                            <span class="records__secondary" data-end="" role="cell">1</span>
+                                            <span class="records__secondary" data-end="" role="cell"></span>
+                                            <span class="records__secondary" role="cell">Not known</span>
+                                            <span role="cell"></span>
+                                            <span class="records__muted" data-end="" role="cell"></span>
+                                            <span class="records__act" role="cell">
+                                              <button class="Button__button Button__secondary Button__small" aria-haspopup="menu" aria-label="Access to customer-data" type="button">Access…</button>
+                                            </span>
+                                          </div>
+                                        </div>
+                                      </div>
+                                      <section class="repositories__part" aria-label="No owner found">
+                                        <header>
+                                          <h2>No owner found</h2>
+                                          <span>A ticket that touches one of these waits for you</span>
+                                        </header>
+                                        <ul class="repositories__plain">
+                                          <li class="repositories__lost">
+                                            <span class="marks__mark" aria-label="No owner found" data-mark="none" role="img">
+                                              <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 16 16" width="14">
+                                                <circle cx="8" cy="8" r="5.75" stroke-dasharray="2 2"></circle>
+                                                <path d="M6.5 6.4A1.6 1.6 0 1 1 8 8.2V8.9" stroke-width="1.5"></path>
+                                                <circle cx="8" cy="11" fill="currentColor" r=".9" stroke="none"></circle>
+                                              </svg>
+                                            </span>
+                                            <code>POST /geocode</code>
+                                            <span class="repositories__why">Called at <code class="shared-ui__code">Maps:BaseUrl</code>. No repository answers it</span>
+                                            <button class="repositories__at" type="button">GeoClient.cs:22</button>
+                                            <button class="Button__button Button__secondary Button__small" aria-haspopup="menu" aria-label="Whose is POST /geocode?" type="button">Whose Is It?</button>
+                                          </li>
+                                          <li class="repositories__lost">
+                                            <span class="marks__mark" aria-label="No owner found" data-mark="none" role="img">
+                                              <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 16 16" width="14">
+                                                <circle cx="8" cy="8" r="5.75" stroke-dasharray="2 2"></circle>
+                                                <path d="M6.5 6.4A1.6 1.6 0 1 1 8 8.2V8.9" stroke-width="1.5"></path>
+                                                <circle cx="8" cy="11" fill="currentColor" r=".9" stroke="none"></circle>
+                                              </svg>
+                                            </span>
+                                            <code>guest-mail</code>
+                                            <span class="repositories__why">Nobody is seen reading it</span>
+                                            <button class="repositories__at" type="button">GuestMail.cs:41</button>
+                                            <button class="Button__button Button__secondary Button__small" aria-haspopup="menu" aria-label="Whose is guest-mail?" type="button">Whose Is It?</button>
+                                          </li>
+                                        </ul>
+                                      </section>
+                                      <section class="repositories__beyond" aria-label="One step further">
+                                        <span>One step further, names only</span>
+                                        <button aria-haspopup="menu" type="button"><svg class="icons__icon icons__mono" data-icon="repository" aria-hidden="true" height="12" width="12"></svg>loyalty</button>
+                                        <button aria-haspopup="menu" type="button"><svg class="icons__icon icons__mono" data-icon="repository" aria-hidden="true" height="12" width="12"></svg>delivery-routes</button>
+                                        <button aria-haspopup="menu" type="button"><svg class="icons__icon icons__mono" data-icon="repository" aria-hidden="true" height="12" width="12"></svg>shop-admin</button>
+                                      </section>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="ToolWindows__stageLine"></div>
+  </div>
+  <div class="ToolWindows__stripeHandle ToolWindows__stripeHandleRight" aria-label="Resize right tool window bar" aria-orientation="vertical" role="separator" tabindex="0">
+  </div>
+  <nav class="ToolWindows__stripe ToolWindows__stripeSideRight" style="--stripe-button-w: 56px;overflow:hidden" aria-label="Right tool windows" aria-orientation="vertical" role="toolbar">
+    <div class="ToolWindows__stripeGroup">
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-label="Notifications" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon">
+            <svg class="icons__icon icons__mono" data-icon="bell@20" aria-hidden="true" height="20" width="20"></svg>
+            <span class="ToolWindows__badge">3</span>
+          </span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-label="Agents" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon">
+            <svg class="icons__icon icons__mono" data-icon="toolwindow-agents@20" aria-hidden="true" height="20" width="20"></svg>
+          </span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-label="Endpoints" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon">
+            <svg class="icons__icon icons__mono" data-icon="toolwindow-endpoints@20" aria-hidden="true" height="20" width="20"></svg>
+          </span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot ToolWindows__stripeSlotEnd"></div>
+    </div>
+    <div class="ToolWindows__stripeSpacer"></div>
+    <div class="ToolWindows__stripeGroup">
+      <div class="ToolWindows__stripeSlot ToolWindows__stripeSlotEnd"></div>
+    </div>
+  </nav>
+</div>

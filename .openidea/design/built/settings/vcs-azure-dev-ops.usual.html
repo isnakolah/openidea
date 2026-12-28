@@ -1,0 +1,41 @@
+<div class="Splitter__panel SettingsDialog__main" style="max-height: 100%; max-width: 100%; flex-grow: 1; overflow: auto; touch-action: pan-y;overflow:hidden;color:rgb(223, 225, 229);background-color:rgb(25, 26, 28);translate:none;box-sizing:border-box;width:758px;height:622px">
+  <div class="SettingsDialog__pageHeader">
+    <div class="SettingsDialog__crumbs" aria-label="Breadcrumb" title="Version Control › Azure DevOps">
+      <span class="SettingsDialog__parentCrumbs">
+        <span class="SettingsDialog__crumb">
+          <button class="SettingsDialog__crumbLink" type="button"><span class="SettingsDialog__crumbLabel">Version Control</span></button>
+          <svg class="icons__icon SettingsDialog__crumbSep" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
+        </span>
+      </span>
+      <span class="SettingsDialog__crumbLabel SettingsDialog__currentCrumb" aria-current="page">Azure DevOps</span>
+    </div>
+    <div class="SettingsDialog__headerSlot"></div>
+    <span class="SettingsDialog__history">
+      <button class="Button__iconButton Button__is-small" aria-label="Back" disabled="" title="" type="button">
+        <svg class="icons__icon icons__mono" data-icon="arrow-left" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+      <button class="Button__iconButton Button__is-small" aria-label="Forward" disabled="" title="" type="button">
+        <svg class="icons__icon icons__mono" data-icon="arrow-right" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+    </span>
+  </div>
+  <div class="SettingsDialog__pageBody" style="overflow:hidden">
+    <div class="azure-devops-settings-Settings__page">
+      <section class="azure-devops-settings-Settings__section">
+        <h2 class="azure-devops-settings-Settings__heading">Sign-in</h2>
+        <p class="azure-devops-settings-Settings__hint">
+          Azure DevOps is read with AZURE_DEVOPS_EXT_PAT first, then with the PAT that `az devops login` stored, then with the personal access token saved here, then with the Azure CLI's sign-in (`az login`).
+        </p>
+        <div class="azure-devops-settings-Settings__row">
+          <label class="azure-devops-settings-Settings__label">Organization:</label>
+          <input class="Input__input Input__framed azure-devops-settings-Settings__field" placeholder="Organization name">
+        </div>
+        <div class="azure-devops-settings-Settings__row">
+          <label class="azure-devops-settings-Settings__label">Personal access token:</label>
+          <input class="Input__input Input__framed azure-devops-settings-Settings__field" placeholder="Code (Read &amp; Write) scope" type="password">
+          <button class="Button__button Button__primary Button__small" disabled="" type="button">Save</button>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>

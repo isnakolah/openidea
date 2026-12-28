@@ -1,6 +1,6 @@
 /** Opens the product in a browser, reaches a state of a screen and cuts it out. */
 import { fileURLToPath } from "node:url";
-import type { Browser, BrowserContext, ElementHandle, Page } from "@playwright/test";
+import type { Browser, BrowserContext, ElementHandle, Page, Request } from "@playwright/test";
 import { createServer, type ViteDevServer } from "vite";
 import { difference, MOST_DIFFERENT, type Pixels } from "./compare.ts";
 import type { Shot } from "./drop.ts";
@@ -55,7 +55,33 @@ export async function freshPage(browser: Browser, address: string, id: string, s
     if (location.protocol.startsWith("http")) localStorage.setItem("openidea.theme", JSON.stringify({ theme: "dark" }));
   });
   await page.addInitScript(inpageScript());
+  const open = new Set<Request>();
+  page.on("request", (request) => open.add(request));
+  page.on("requestfinished", (request) => open.delete(request));
+  page.on("requestfailed", (request) => open.delete(request));
+  asking.set(page, open);
   return page;
+}
+
+/** What each page is loading at the moment. */
+const asking = new WeakMap<Page, Set<Request>>();
+/** Long enough for a part that has just come to ask for the next one. */
+const QUIET = 400;
+const MOST_ROUNDS = 25;
+
+/** Stands still, and still the same after a while in which nothing was loaded: parts of the app come when they are needed. */
+async function settled(page: Page): Promise<string | null> {
+  const drawn = () => page.evaluate(() => document.body.outerHTML);
+  for (let round = 0; ; round++) {
+    // oxlint-disable no-await-in-loop -- one look after the other
+    const spinner = await page.evaluate(() => window.inpage.settle());
+    const before = await drawn();
+    await new Promise((done) => setTimeout(done, QUIET));
+    const loads = asking.get(page)?.size ?? 0;
+    // What still changes by then is a clock of the screen itself.
+    if ((!loads && before === (await drawn())) || round === MOST_ROUNDS) return spinner;
+    // oxlint-enable no-await-in-loop
+  }
 }
 
 /** What moves by itself stands at its end, for the picture and for the cut. */
@@ -157,7 +183,7 @@ export async function draw(browser: Browser, address: string, screen: Screen, st
       style.textContent = css;
       document.head.append(style);
     }, STILL);
-    const spinner = await page.evaluate(() => window.inpage.settle());
+    const spinner = await settled(page);
     // From here on the clock says the same on every run, however long it took to get here.
     await page.clock.pauseAt(SHOWN_AT);
     await page.clock.runFor(100);

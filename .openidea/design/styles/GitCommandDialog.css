@@ -1,0 +1,38 @@
+/* src/features/vcs/GitCommandDialog.module.css */
+.GitCommandDialog__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  font-size: var(--fs-ui);
+}
+.GitCommandDialog__source, .GitCommandDialog__command, .GitCommandDialog__rebaseBase {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.GitCommandDialog__source > .GitCommandDialog__repository {
+  flex: 1 1 124px;
+}
+.GitCommandDialog__command, .GitCommandDialog__noRemotes {
+  flex: 4 1 352px;
+}
+.GitCommandDialog__verb {
+  flex: none;
+  color: var(--fg-secondary);
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+.GitCommandDialog__command > .GitCommandDialog__remote {
+  flex: 1 1 104px;
+}
+.GitCommandDialog__command > .GitCommandDialog__branch, .GitCommandDialog__rebaseBase > .GitCommandDialog__branch {
+  flex: 3 1 208px;
+}
+.GitCommandDialog__message {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}

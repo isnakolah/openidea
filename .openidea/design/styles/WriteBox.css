@@ -1,0 +1,200 @@
+/* src/features/factory/shared/WriteBox.module.css */
+.WriteBox__box {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  border: 1px solid var(--border-popup);
+  border-radius: 10px;
+  background: var(--bg-app);
+  width: calc(100% - 48px);
+  max-width: 712px;
+  box-sizing: border-box;
+  margin: 0 auto 8px;
+}
+.WriteBox__docked {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-input);
+}
+.WriteBox__box:focus-within, .WriteBox__box[data-shown~="focus-within"], .WriteBox__docked:focus-within, .WriteBox__docked[data-shown~="focus-within"] {
+  border-color: var(--focus-ring);
+}
+.WriteBox__box > textarea, .WriteBox__docked > textarea {
+  height: 34px;
+  max-height: 160px;
+  box-sizing: border-box;
+  padding: 8px 10px 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  line-height: 18px;
+  outline: none;
+  resize: none;
+}
+.WriteBox__docked > textarea {
+  height: 32px;
+  padding: 7px 10px 5px;
+  border-radius: 8px;
+  line-height: 20px;
+}
+.WriteBox__box > textarea::placeholder, .WriteBox__docked > textarea::placeholder {
+  color: var(--fg-muted);
+}
+.WriteBox__docked > textarea::placeholder {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.WriteBox__box > textarea:read-only, .WriteBox__docked > textarea:read-only {
+  color: var(--fg-secondary);
+}
+.WriteBox__tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  height: 32px;
+  padding: 0 4px;
+  --icon-color: var(--fg-secondary);
+}
+.WriteBox__docked > .WriteBox__tools {
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 4px 4px 6px;
+}
+.WriteBox__where {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  height: 24px;
+  margin-left: 2px;
+  padding: 0 4px 0 6px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--fs-small);
+}
+.WriteBox__where > svg:first-child {
+  --icon-color: var(--fg-secondary);
+}
+.WriteBox__where[data-to="jira"] > svg:first-child {
+  --icon-color: var(--info);
+}
+.WriteBox__where[data-to="pullRequest"] > svg:first-child {
+  --icon-color: var(--syn-property);
+}
+.WriteBox__where > svg:last-child {
+  --icon-color: var(--fg-muted);
+}
+.WriteBox__where:hover, .WriteBox__where[data-shown~="hover"], .WriteBox__where[aria-expanded="true"] {
+  background: var(--bg-hover);
+}
+.WriteBox__where:focus-visible, .WriteBox__where[data-shown~="focus-visible"], .WriteBox__undo:focus-visible, .WriteBox__undo[data-shown~="focus-visible"], .WriteBox__send:focus-visible, .WriteBox__send[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.WriteBox__hint {
+  flex: 1;
+  min-width: 0;
+  padding: 0 6px;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.WriteBox__undo {
+  flex: none;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-size: var(--fs-small);
+}
+.WriteBox__undo:hover, .WriteBox__undo[data-shown~="hover"] {
+  text-decoration: underline;
+}
+.WriteBox__send {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-left: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: var(--accent);
+  color: var(--fg-on-accent);
+  --icon-color: currentColor;
+}
+.WriteBox__send:disabled {
+  background: var(--border-strong);
+  color: var(--fg-secondary);
+}
+.WriteBox__docked .WriteBox__send {
+  border-radius: 6px;
+}
+.WriteBox__docked .WriteBox__send:disabled {
+  background: var(--bg-progress-track);
+  color: var(--fg-muted);
+}
+.WriteBox__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 4px 0 0;
+  padding: 0 8px;
+  list-style: none;
+}
+.WriteBox__docked > .WriteBox__chips {
+  margin: 0 0 4px;
+}
+.WriteBox__chips > li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 220px;
+  height: 22px;
+  padding-left: 6px;
+  border: 1px solid var(--border-content);
+  border-radius: var(--radius-small);
+  font-size: var(--fs-small);
+}
+.WriteBox__chips span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@container task-tab (max-width: 640px) {
+  .WriteBox__box {
+    position: sticky;
+    bottom: 8px;
+    z-index: 2;
+    width: calc(100% - 28px);
+    box-shadow: 0 8px 0 var(--bg-app);
+  }
+}
+@container task-tab (max-width: 320px) {
+  .WriteBox__docked > .WriteBox__tools {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 28px;
+  }
+  .WriteBox__docked > .WriteBox__tools > :first-child {
+    flex: 1 1 100%;
+  }
+}

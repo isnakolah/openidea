@@ -1,0 +1,70 @@
+/* src/features/settings/pages/GitSettings.module.css */
+.GitSettings__executableControls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+}
+.GitSettings__executableControls > input {
+  flex: 1;
+  min-width: 0;
+}
+.GitSettings__testResult {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.GitSettings__branchPatterns {
+  width: 100%;
+}
+.GitSettings__signingForm {
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-4) var(--space-2);
+  overflow-wrap: anywhere;
+}
+.GitSettings__signingPicker {
+  width: 100%;
+}
+.GitSettings__signingRoot, .GitSettings__signingHint {
+  color: var(--fg-muted);
+  overflow-wrap: anywhere;
+}
+.GitSettings__updateMethods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+}
+@container settings-content (max-width: 440px) {
+  .GitSettings__executable > div {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--space-1);
+  }
+  .GitSettings__executable > div > div {
+    grid-column: 1;
+  }
+}
+section > :has(> .GitSettings__svnPath) {
+  grid-template-columns: fit-content(45%) minmax(0, 1fr) 20px max-content;
+}
+.GitSettings__svnPath > div {
+  grid-column: 2 / -1;
+}
+.GitSettings__svnPath > div:first-of-type {
+  display: grid;
+  grid-template-columns: subgrid;
+}
+.GitSettings__svnPath input {
+  width: 100%;
+  min-width: 0;
+}
+.GitSettings__svnConfig > label {
+  padding-inline-start: var(--space-4);
+}
+@container settings-content (max-width: 440px) {
+  section > :has(> .GitSettings__svnPath) {
+    grid-template-columns: minmax(0, 1fr) 20px max-content;
+  }
+  .GitSettings__svnPath > label, .GitSettings__svnPath > div {
+    grid-column: 1 / -1;
+  }
+}

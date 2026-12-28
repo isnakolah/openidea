@@ -1,0 +1,9 @@
+/* src/features/agents/place/WorkingDot.module.css */
+.WorkingDot__dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-inline-end: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+}

@@ -1,0 +1,200 @@
+/* src/features/plugins/decorationHover.module.css */
+.cm-tooltip:has(> .decorationHover__card.cm-lsp-hover:only-child) {
+  display: flex;
+  flex-direction: column;
+}
+.decorationHover__card.cm-lsp-hover.cm-tooltip, .cm-tooltip .decorationHover__card.cm-lsp-hover {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: min(580px, calc(100vw - var(--space-3) * 2));
+  min-width: 0;
+  min-height: 0;
+  max-width: calc(100vw - var(--space-3) * 2);
+  max-height: min(380px, calc(100vh - var(--space-3) * 2));
+  overflow: hidden;
+  padding: 0;
+  border-radius: var(--radius-popup);
+}
+.cm-tooltip .decorationHover__card.cm-lsp-hover {
+  position: relative;
+}
+.decorationHover__card.cm-lsp-hover.cm-tooltip[data-resized], .cm-tooltip .decorationHover__card.cm-lsp-hover[data-resized] {
+  max-height: calc(100vh - var(--space-3) * 2);
+}
+.decorationHover__card.cm-lsp-hover .decorationHover__content {
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  max-width: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: var(--space-3) var(--space-4);
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+  line-height: 1.55;
+  color: var(--fg-strong);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+.decorationHover__card.cm-lsp-hover .decorationHover__content::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+.decorationHover__card.cm-lsp-hover .decorationHover__content > :first-child {
+  margin-top: 0;
+}
+.decorationHover__card.cm-lsp-hover .decorationHover__content > :last-child {
+  margin-bottom: 0;
+}
+.decorationHover__card.cm-lsp-hover .decorationHover__content :is(pre, code) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  font-family: var(--openidea-editor-font, var(--font-mono));
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+.decorationHover__card.cm-lsp-hover .decorationHover__content pre {
+  margin: var(--space-2) 0;
+  padding: var(--space-2);
+  background: var(--bg-popup-inline, var(--bg-elev));
+  border-radius: var(--radius-small);
+}
+.decorationHover__card.cm-lsp-hover .decorationHover__content table {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.decorationHover__card.cm-lsp-hover .decorationHover__content :is(th, td) {
+  min-width: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--border-strong);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.decorationHover__card.cm-lsp-hover .decorationHover__content blockquote {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  margin: var(--space-2) 0;
+  padding-left: var(--space-3);
+  border-left: 1px solid var(--border-strong);
+  color: var(--fg-muted);
+}
+.decorationHover__card.cm-lsp-hover .decorationHover__content hr {
+  margin: var(--space-3) 0;
+  border: 0;
+  border-top: 1px solid var(--border-popup);
+}
+.decorationHover__card.cm-lsp-hover .decorationHover__content img {
+  max-width: 100%;
+  height: auto;
+}
+.decorationHover__card.cm-lsp-hover .decorationHover__resizeHandle {
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg-muted);
+  appearance: none;
+  touch-action: none;
+}
+.decorationHover__card.cm-lsp-hover .decorationHover__resizeHandle:is([data-edge="n"], [data-edge="s"]) {
+  right: 0;
+  left: 0;
+  height: var(--space-2);
+  cursor: ns-resize;
+}
+.decorationHover__card.cm-lsp-hover .decorationHover__resizeHandle[data-edge="n"] {
+  top: 0;
+}
+.decorationHover__card.cm-lsp-hover .decorationHover__resizeHandle[data-edge="s"] {
+  bottom: 0;
+}
+.decorationHover__card.cm-lsp-hover .decorationHover__resizeHandle:is([data-edge="e"], [data-edge="w"]) {
+  top: 0;
+  bottom: 0;
+  width: var(--space-2);
+  cursor: ew-resize;
+}
+.decorationHover__card.cm-lsp-hover .decorationHover__resizeHandle[data-edge="e"] {
+  right: 0;
+}
+.decorationHover__card.cm-lsp-hover .decorationHover__resizeHandle[data-edge="w"] {
+  left: 0;
+}
+.decorationHover__card.cm-lsp-hover .decorationHover__resizeHandle[data-edge="se"] {
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  width: var(--space-4);
+  height: var(--space-4);
+  cursor: nwse-resize;
+}
+.decorationHover__card.cm-lsp-hover .decorationHover__resizeHandle[data-edge="se"]::after {
+  position: absolute;
+  right: calc(var(--space-2) / 2);
+  bottom: calc(var(--space-2) / 2);
+  width: var(--space-2);
+  height: var(--space-2);
+  border-right: 1px solid var(--border-strong);
+  border-bottom: 1px solid var(--border-strong);
+  content: "";
+}
+.decorationHover__card.cm-lsp-hover .decorationHover__actionRow {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+}
+.decorationHover__card.cm-lsp-hover .decorationHover__action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 20px;
+  min-width: 20px;
+  margin: 0;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--fg-muted);
+  font-family: var(--font-ui);
+  font-size: var(--fs-small);
+  appearance: none;
+}
+.decorationHover__card.cm-lsp-hover .decorationHover__action:hover, .decorationHover__card.cm-lsp-hover .decorationHover__action[data-shown~="hover"], .decorationHover__card.cm-lsp-hover .decorationHover__action:focus-visible, .decorationHover__card.cm-lsp-hover .decorationHover__action[data-shown~="focus-visible"] {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+.decorationHover__card.cm-lsp-hover .decorationHover__action svg {
+  width: 14px;
+  height: 14px;
+}
+.decorationHover__card.cm-lsp-hover .decorationHover__actionLabel {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.decorationHover__card.cm-lsp-hover :is(.decorationHover__content, .decorationHover__resizeHandle, .decorationHover__action):focus-visible, .decorationHover__card.cm-lsp-hover :is(.decorationHover__content, .decorationHover__resizeHandle, .decorationHover__action)[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}

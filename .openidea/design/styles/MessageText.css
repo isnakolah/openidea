@@ -1,0 +1,268 @@
+/* src/features/factory/shared/MessageText.module.css */
+.MessageText__blocks {
+  min-width: 0;
+  line-height: 18px;
+  overflow-wrap: break-word;
+}
+.MessageText__reading {
+  font-size: var(--fs-ui);
+  line-height: 20px;
+}
+.MessageText__doc {
+  color: var(--fg);
+}
+:where(.MessageText__blocks) :where(p, h3, h4, h5, h6, ul, ol, blockquote, pre) {
+  margin: 0;
+}
+:where(.MessageText__blocks) > :not(:first-child) {
+  margin-top: var(--space-2);
+}
+.MessageText__blocks > .MessageText__heading + p, .MessageText__blocks > .MessageText__heading + ul, .MessageText__blocks > .MessageText__heading + ol, .MessageText__blocks > .MessageText__heading + blockquote, .MessageText__blocks > .MessageText__heading + pre, .MessageText__blocks > .MessageText__heading + div {
+  margin-top: var(--space-1);
+}
+.MessageText__blocks > .MessageText__heading:not(:first-child) {
+  margin-top: var(--space-4);
+}
+.MessageText__blocks > :is(p, h3, h4, h5, h6, ul, ol, blockquote, .MessageText__files) {
+  max-width: 72ch;
+  text-wrap: pretty;
+}
+.MessageText__blocks p {
+  white-space: pre-wrap;
+}
+.MessageText__blocks b, .MessageText__heading, .MessageText__opener {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.MessageText__heading {
+  font-size: inherit;
+  line-height: inherit;
+}
+.MessageText__start {
+  display: -webkit-box;
+  max-width: 72ch;
+  margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  color: var(--fg-secondary);
+  font-size: var(--fs-ui);
+  line-height: 20px;
+  overflow-wrap: break-word;
+  text-wrap: pretty;
+}
+.MessageText__blocks a, .MessageText__start a, .MessageText__link {
+  color: var(--link);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.MessageText__blocks a:hover, .MessageText__blocks a[data-shown~="hover"], .MessageText__start a:hover, .MessageText__start a[data-shown~="hover"], .MessageText__link:hover, .MessageText__link[data-shown~="hover"] {
+  text-decoration: underline;
+}
+.MessageText__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.MessageText__whole, .MessageText__person {
+  white-space: nowrap;
+}
+.MessageText__person {
+  color: var(--fg-strong);
+}
+.MessageText__mention {
+  color: var(--link);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.MessageText__code, .MessageText__name {
+  font-family: var(--font-mono);
+  font-size: min(1em, var(--fs-small));
+  font-weight: 400;
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+.MessageText__code, .MessageText__blocks pre {
+  --code-wash: color-mix(in srgb, var(--fg-strong) 7%, transparent);
+}
+.MessageText__code {
+  margin-inline: 4px;
+  padding-block: 1px;
+  border-radius: 3px;
+  background: var(--code-wash);
+  box-shadow: -4px 0 0 var(--code-wash), 4px 0 0 var(--code-wash);
+}
+.MessageText__name {
+  color: var(--fg-secondary);
+}
+.MessageText__blocks pre {
+  max-width: 100%;
+  max-height: 444px;
+  padding: 6px 10px;
+  overflow: auto;
+  border-radius: 6px;
+  background: var(--code-wash);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  line-height: 18px;
+  overflow-wrap: normal;
+  white-space: pre;
+}
+.MessageText__blocks pre[data-more-right]:not(:focus-visible), .MessageText__blocks pre[data-more-right]:not([data-shown~="focus-visible"]) {
+  -webkit-mask-image: linear-gradient(to left, transparent, var(--fg-strong) 28px);
+  mask-image: linear-gradient(to left, transparent, var(--fg-strong) 28px);
+}
+.MessageText__blocks pre:focus-visible, .MessageText__blocks pre[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.MessageText__blocks pre > code {
+  font: inherit;
+}
+.MessageText__blocks blockquote {
+  padding: 0 0 0 10px;
+  border-left: 2px solid var(--border-strong);
+  color: var(--fg-secondary);
+}
+.MessageText__blocks blockquote > :not(:first-child, footer) {
+  margin-top: var(--space-2);
+}
+.MessageText__blocks blockquote > footer {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  line-height: 18px;
+}
+.MessageText__blocks hr {
+  width: 100%;
+  height: 1px;
+  margin-bottom: 0;
+  border: 0;
+  background: var(--border-content);
+}
+.MessageText__blocks > hr:first-child {
+  margin-top: 0;
+}
+.MessageText__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: 0;
+  list-style: none;
+}
+.MessageText__list > li {
+  display: flex;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.MessageText__list > li:not(:has(> .MessageText__marker))::before {
+  flex: none;
+  min-width: max(14px, var(--mark, 0px));
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  content: attr(data-mark);
+}
+.MessageText__item {
+  flex: 1;
+  min-width: 0;
+}
+:where(.MessageText__item) > :not(:first-child) {
+  margin-top: var(--space-1);
+}
+.MessageText__marker {
+  display: flex;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-top: calc(0.75em - 6px);
+  margin-inline-start: 2px;
+  --icon-color: currentColor;
+}
+.MessageText__open {
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.MessageText__good {
+  color: var(--success);
+}
+.MessageText__bad {
+  color: var(--danger);
+}
+.MessageText__unfold {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+  --icon-color: currentColor;
+}
+.MessageText__unfold:hover, .MessageText__unfold[data-shown~="hover"] {
+  text-decoration: underline;
+}
+.MessageText__files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+}
+.MessageText__file {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  max-width: 100%;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: var(--bg-button);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--fs-small);
+  line-height: 18px;
+  vertical-align: middle;
+  --icon-color: var(--fg-muted);
+}
+:is(p, td, th, b, em, del, footer) > .MessageText__file {
+  margin: 2px;
+}
+.MessageText__file > :first-child {
+  flex: none;
+}
+.MessageText__fileName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.MessageText__fileSize {
+  flex: none;
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+button.MessageText__file:hover, button.MessageText__file[data-shown~="hover"] {
+  background: color-mix(in srgb, var(--bg-button) 94%, var(--fg-strong));
+}
+.MessageText__written {
+  min-width: 0;
+}
+.MessageText__cut {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to top, transparent, var(--fg-strong) 40px);
+  mask-image: linear-gradient(to top, transparent, var(--fg-strong) 40px);
+}
+.MessageText__all {
+  margin-top: var(--space-1);
+  font-size: var(--fs-small);
+  line-height: 18px;
+}
+.MessageText__all:focus-visible, .MessageText__all[data-shown~="focus-visible"] {
+  border-radius: var(--radius-small);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}

@@ -1,0 +1,24 @@
+{
+  "title": "The same game, seen from atlas",
+  "group": "game-studio",
+  "place": 730,
+  "ownStyles": true,
+  "rows": [
+    { "id": "dark-theme-a-small-window-and-when-something-is-missing-stopped", "title": "Dark theme, a small window, and when something is missing, stopped, too big or stuck" }
+  ],
+  "frames": [
+    {
+      "id": "other-platform",
+      "title": "The same game, seen from atlas",
+      "caption": "One round, never built. It is kept whole, because the screens are one loop.",
+      "row": "dark-theme-a-small-window-and-when-something-is-missing-stopped",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 900,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

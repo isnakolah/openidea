@@ -1,0 +1,142 @@
+/* src/features/run-anything/RunAnything.module.css */
+.RunAnything__popup {
+  display: flex;
+  flex-direction: column;
+  width: min(670px, calc(100vw - 32px));
+  overflow: hidden;
+}
+.RunAnything__body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  font-family: var(--font-ui);
+}
+.RunAnything__header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--h-field);
+  padding: var(--space-0-5) var(--space-3);
+  border-bottom: 1px solid var(--border-popup);
+  background: var(--bg-frame, var(--bg-app));
+}
+.RunAnything__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  color: var(--fg-strong);
+}
+.RunAnything__link {
+  flex: none;
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font-size: var(--fs-small);
+  cursor: pointer;
+}
+.RunAnything__link:hover, .RunAnything__link[data-shown~="hover"] {
+  color: var(--link-hover);
+}
+.RunAnything__query {
+  flex: none;
+  margin-inline: var(--space-3);
+  border-bottom: 1px solid var(--border-popup);
+}
+.RunAnything__query:focus-within, .RunAnything__query[data-shown~="focus-within"] {
+  border-bottom-color: var(--focus-ring);
+}
+.RunAnything__query .RunAnything__commandField {
+  min-height: 29px;
+  padding-inline: var(--space-0-5);
+}
+.RunAnything__rows {
+  flex: 1 1 auto;
+  min-height: var(--h-row);
+  max-height: 600px;
+  overflow-x: hidden;
+}
+.RunAnything__section {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: var(--space-3);
+  padding: 0;
+  font-size: var(--fs-small);
+  color: var(--fg-subtle);
+}
+.RunAnything__section::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border-popup);
+}
+.RunAnything__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  flex: 1;
+}
+.RunAnything__rowIcon {
+  flex: none;
+  color: var(--fg-icon);
+}
+.RunAnything__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+  color: var(--fg-emphasis);
+}
+.RunAnything__activeRow .RunAnything__label {
+  color: var(--fg-strong);
+}
+.RunAnything__detail {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: min(36%, 26ch);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-left: auto;
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.RunAnything__activeRow .RunAnything__detail {
+  color: var(--fg);
+}
+.RunAnything__empty {
+  padding: var(--space-1) var(--space-3) var(--space-2);
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+}
+.RunAnything__footer {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-0-5) var(--space-3);
+  padding: var(--space-1-5) var(--space-3);
+  border-top: 1px solid var(--border-popup);
+  font-size: var(--fs-small);
+  color: var(--fg-subtle);
+}
+.RunAnything__navigationHint {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}

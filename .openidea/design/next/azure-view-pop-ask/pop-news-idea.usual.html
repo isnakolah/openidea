@@ -1,0 +1,377 @@
+<div class="ide board" style="min-height: 702px;box-sizing:border-box;width:1440px;height:742px" data-theme="dark">
+  <style>
+    .pge .cd {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 2px;
+    }
+    .pge .cd i {
+      display: block;
+      height: 2px;
+      background: var(--accent);
+      transform-origin: left;
+      animation: run 10s linear forwards;
+    }
+    .pge .cd i {
+      animation: none;
+    }
+    .nt .lk, .nt .ib {
+      font-size: 12px;
+    }
+    .nt .r {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--fg-secondary);
+      font-size: 12px;
+    }
+    .gonerow {
+      color: var(--fg-muted);
+    }
+    .gonerow .nm {
+      text-decoration: line-through;
+    }
+    .msg {
+      margin: 0 14px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border-content);
+      display: grid;
+      gap: 4px;
+    }
+    .msg b {
+      font-weight: 600;
+      color: var(--fg-strong);
+    }
+    .msg p {
+      margin: 0;
+      line-height: 18px;
+    }
+    .msg.wait {
+      color: var(--fg-muted);
+    }
+    .btn.fc {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+    .ide {
+      --syn-type: #bcbec4;
+      --syn-punct: #bcbec4;
+      --syn-shell-command: #c57633;
+    }
+    .sy {
+      color: var(--syn-type);
+    }
+    .stb.nb {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      border-radius: 0 0 10px 10px;
+      background: var(--bg-frame);
+      overflow: hidden;
+    }
+    .stb.nb>.end {
+      flex: none;
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+    .pgs {
+      flex: 0 1 auto;
+      display: flex;
+      align-items: center;
+      min-width: 0;
+      height: 32px;
+      margin: 0 -8px 0 8px;
+    }
+    .pge {
+      position: relative;
+      flex: 0 1 auto;
+      width: 480px;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      height: 24px;
+      padding: 0 4px 0 0;
+      border: 1px solid var(--border-strong);
+      border-right: 0;
+      border-radius: 6px 0 0 6px;
+      background: var(--bg-island);
+      color: var(--fg);
+      font-size: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    .pge>* {
+      flex: none;
+    }
+    .pge>.nm {
+      flex: 1 1 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 51px;
+      height: 22px;
+      padding: 0 8px 0 7px;
+      overflow: hidden;
+      color: var(--fg);
+      text-align: left;
+    }
+    .pge .nm>* {
+      flex: none;
+    }
+    .pge .nm b {
+      flex: 0 1 auto;
+      min-width: 40px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-weight: 600;
+      color: var(--fg-strong);
+    }
+    .pge .nm .w {
+      flex: 0 1000 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--fg-secondary);
+    }
+    .pge>.go {
+      height: 18px;
+      padding: 0 6px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    .pge>.go {
+      color: var(--link);
+    }
+    .pge>.ib {
+      width: 18px;
+      height: 18px;
+      border-radius: 4px;
+      color: var(--fg-muted);
+    }
+  </style>
+  <header class="top">
+    <h1>Do it, and give time to take it back</h1>
+    <span class="sub">a question only where time cannot help</span>
+  </header>
+  <div class="band">
+    <section class="cell" style="width: 688px">
+      <div class="cap">
+        <h2>It is done, and waits</h2>
+        <span class="clip" title="the row stays in its place until it is really gone">the row stays in its place until it is really gone</span>
+      </div>
+      <div class="srf" style="height: 240px">
+        <div class="twh">
+          <h3>Branches</h3>
+          <button class="ib" aria-label="New Branch…" title="New Branch… (⌥⌘N)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 3v10M3 8h10"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="tree">
+          <div class="nt">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M4.5 5.5v5M4.5 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M4.5 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 5.5c0 2.5-3 3-7 3">
+              </path>
+            </svg>
+            <span class="nm">main</span>
+            <span class="r">now</span>
+          </div>
+          <div class="nt gonerow">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M4.5 5.5v5M4.5 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M4.5 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 5.5c0 2.5-3 3-7 3">
+              </path>
+            </svg>
+            <span class="nm">certificate-expiry</span>
+            <span class="r">
+              deleted
+              <button class="lk" aria-label="Undo delete of certificate-expiry">Undo</button>
+            </span>
+          </div>
+          <div class="nt">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M4.5 5.5v5M4.5 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M4.5 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 5.5c0 2.5-3 3-7 3">
+              </path>
+            </svg>
+            <span class="nm">service-bus-retry</span>
+            <span class="r">
+              3 days
+              <button class="ib" aria-label="Delete service-bus-retry" title="Delete (⌫)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="m4 4 8 8M12 4l-8 8"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="nt">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M4.5 5.5v5M4.5 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M4.5 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 5.5c0 2.5-3 3-7 3">
+              </path>
+            </svg>
+            <span class="nm">audit-log</span>
+            <span class="r">
+              5 days
+              <button class="ib" aria-label="Delete audit-log" title="Delete (⌫)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="m4 4 8 8M12 4l-8 8"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="nt">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M4.5 5.5v5M4.5 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M4.5 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 5.5c0 2.5-3 3-7 3">
+              </path>
+            </svg>
+            <span class="nm">order-search</span>
+            <span class="r">
+              2 weeks
+              <button class="ib" aria-label="Delete order-search" title="Delete (⌫)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="m4 4 8 8M12 4l-8 8"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="nt">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M4.5 5.5v5M4.5 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M4.5 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 5.5c0 2.5-3 3-7 3">
+              </path>
+            </svg>
+            <span class="nm">release-2026.12</span>
+            <span class="r">
+              3 weeks
+              <button class="ib" aria-label="Delete release-2026.12" title="Delete (⌫)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="m4 4 8 8M12 4l-8 8"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+        </div>
+        <div class="stb nb" style="border-radius: 0 0 10px 10px">
+          <span class="end"><span class="bi">UTF-8</span></span>
+          <div class="pgs">
+            <div class="pge" role="status">
+              <button class="nm" title="Show in Notifications">
+                <svg style="color: var(--success)" aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                  <path d="m3.5 8.5 3 3 6-7"></path>
+                </svg>
+                <b>certificate-expiry deleted</b>
+                <span class="w">4 commits are kept until this is over</span>
+              </button>
+              <button class="go">Undo</button>
+              <button class="ib" aria-label="Dismiss" title="Dismiss">
+                <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                  <path d="m4 4 8 8M12 4l-8 8"></path>
+                </svg>
+              </button>
+              <span class="cd" aria-hidden="true"><i></i></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 688px">
+      <div class="cap">
+        <h2>What reaches others waits too</h2>
+        <span class="clip" title="the pointer on the card stops the clock">the pointer on the card stops the clock</span>
+      </div>
+      <div class="srf" style="height: 240px">
+        <div class="twh">
+          <h3>PR 8841</h3>
+        </div>
+        <div class="msg">
+          <span><b>A teammate</b> <span class="sub">10:41</span></span>
+          <p>Does it count the last day?</p>
+        </div>
+        <div class="msg wait">
+          <span><b>You</b> <span class="sub">not sent yet</span></span>
+          <p>Yes, a certificate that ends today has 0 days left.</p>
+        </div>
+        <div class="stb nb" style="border-radius: 0 0 10px 10px">
+          <span class="end"><span class="bi">UTF-8</span></span>
+          <div class="pgs">
+            <div class="pge" role="status">
+              <button class="nm" title="Show in Notifications">
+                <svg style="color: var(--info)" aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                  <path d="M2.5 8 13.5 3l-3 10.5L8 9Z"></path>
+                </svg>
+                <b>Your reply goes out in 10 s</b>
+                <span class="w">PR 8841, to 2 people</span>
+              </button>
+              <button class="go">Undo</button>
+              <button class="go">Send Now</button>
+              <span class="cd" aria-hidden="true"><i></i></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="band">
+    <section class="cell" style="width: 688px">
+      <div class="cap">
+        <h2>Later, from the status bar</h2>
+        <span class="clip" title="one list of what can still be taken back">one list of what can still be taken back</span>
+      </div>
+      <div class="srf" style="height: 290px">
+        <div class="ed" aria-label="Editor">
+          <div class="el" data-keep=""><i data-keep="">12</i><span class="ec" data-keep=""><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">sealed</span> <span class="sk" data-keep="">class</span> <span class="sf" data-keep="">CertificateExpiryMapper</span>(<span class="sy" data-keep="">IClock</span> clock)</span></div>
+          <div class="el" data-keep=""><i data-keep="">13</i>{</div>
+          <div class="el" data-keep=""><i data-keep="">14</i><span class="ec" data-keep="">    <span class="sk" data-keep="">public</span> <span class="sy" data-keep="">ExpiryRow</span> <span class="sf" data-keep="">Map</span>(<span class="sy" data-keep="">Certificate</span> certificate)</span></div>
+          <div class="el" data-keep=""><i data-keep="">15</i>    {</div>
+          <div class="el cur" data-keep=""><i data-keep="">16</i><span class="ec" data-keep="">        <span class="sk" data-keep="">var</span> days = <span class="sf" data-keep="">DaysLeft</span>(certificate.<span class="sp" data-keep="">NotAfter</span>);</span></div>
+          <div class="el" data-keep=""><i data-keep="">17</i><span class="ec" data-keep="">        <span class="sk" data-keep="">if</span> (days &lt; <span class="sn" data-keep="">30</span>) log.<span class="sf" data-keep="">Warn</span>(<span class="ss" data-keep="">"{Name} ends soon"</span>, certificate.<span class="sp" data-keep="">Name</span>);</span></div>
+          <div class="el" data-keep=""><i data-keep="">18</i><span class="ec" data-keep="">        <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(certificate.<span class="sp" data-keep="">Name</span>, days);</span></div>
+          <div class="el" data-keep=""><i data-keep="">19</i>    }</div>
+          <div class="el" data-keep=""><i data-keep="">20</i></div>
+          <div class="el" data-keep=""><i data-keep="">21</i><span class="ec" data-keep="">    <span class="sc" data-keep="">// Whole days, so today is 0</span></span></div>
+          <div class="el" data-keep=""><i data-keep="">22</i><span class="ec" data-keep="">    <span class="sk" data-keep="">private</span> <span class="sk" data-keep="">int</span> <span class="sf" data-keep="">DaysLeft</span>(<span class="sy" data-keep="">DateTimeOffset</span> until)</span></div>
+        </div>
+        <div class="stb" style="position: absolute; left: 0; right: 0; bottom: 0; background: var(--bg-frame); border-radius: 0 0 10px 10px">
+          <button class="bi on" aria-expanded="true" aria-haspopup="dialog" title="Undo…"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M5 3 2 6l3 3M2.5 6H10a3.5 3.5 0 0 1 0 7H6"></path></svg>certificate-expiry deleted</button>
+          <span class="bi" style="margin-left: auto">main</span>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 688px">
+      <div class="cap">
+        <h2>The one question left</h2>
+        <span class="clip" title="no wait would help">no wait would help</span>
+      </div>
+      <div class="srf" style="height: 290px">
+        <div class="ed" aria-label="Editor">
+          <div class="el" data-keep=""><i data-keep="">12</i><span class="ec" data-keep=""><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">sealed</span> <span class="sk" data-keep="">class</span> <span class="sf" data-keep="">CertificateExpiryMapper</span>(<span class="sy" data-keep="">IClock</span> clock)</span></div>
+          <div class="el" data-keep=""><i data-keep="">13</i>{</div>
+          <div class="el" data-keep=""><i data-keep="">14</i><span class="ec" data-keep="">    <span class="sk" data-keep="">public</span> <span class="sy" data-keep="">ExpiryRow</span> <span class="sf" data-keep="">Map</span>(<span class="sy" data-keep="">Certificate</span> certificate)</span></div>
+          <div class="el" data-keep=""><i data-keep="">15</i>    {</div>
+          <div class="el cur" data-keep=""><i data-keep="">16</i><span class="ec" data-keep="">        <span class="sk" data-keep="">var</span> days = <span class="sf" data-keep="">DaysLeft</span>(certificate.<span class="sp" data-keep="">NotAfter</span>);</span></div>
+          <div class="el" data-keep=""><i data-keep="">17</i><span class="ec" data-keep="">        <span class="sk" data-keep="">if</span> (days &lt; <span class="sn" data-keep="">30</span>) log.<span class="sf" data-keep="">Warn</span>(<span class="ss" data-keep="">"{Name} ends soon"</span>, certificate.<span class="sp" data-keep="">Name</span>);</span></div>
+          <div class="el" data-keep=""><i data-keep="">18</i><span class="ec" data-keep="">        <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(certificate.<span class="sp" data-keep="">Name</span>, days);</span></div>
+          <div class="el" data-keep=""><i data-keep="">19</i>    }</div>
+          <div class="el" data-keep=""><i data-keep="">20</i></div>
+          <div class="el" data-keep=""><i data-keep="">21</i><span class="ec" data-keep="">    <span class="sc" data-keep="">// Whole days, so today is 0</span></span></div>
+          <div class="el" data-keep=""><i data-keep="">22</i><span class="ec" data-keep="">    <span class="sk" data-keep="">private</span> <span class="sk" data-keep="">int</span> <span class="sf" data-keep="">DaysLeft</span>(<span class="sy" data-keep="">DateTimeOffset</span> until)</span></div>
+        </div>
+        <div class="pp at" style="left: 0; right: 0; margin: 0 auto; top: 24px; width: 420px; box-shadow: var(--shadow-dialog)" aria-label="Overwrite origin/main?" aria-modal="true" role="alertdialog">
+          <div class="cf">
+            <h3>Overwrite origin/main?</h3>
+            <p>2 commits of a teammate leave the branch. Nobody can bring them back from here.</p>
+            <footer>
+              <button class="btn fc">Cancel</button>
+              <button class="btn primary">Overwrite</button>
+            </footer>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>

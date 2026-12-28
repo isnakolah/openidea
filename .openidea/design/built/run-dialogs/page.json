@@ -1,0 +1,30 @@
+{
+  "title": "Run and debug dialogs",
+  "group": "dialogs",
+  "place": 30,
+  "frames": [
+    {
+      "id": "breakpoints",
+      "title": "Breakpoints",
+      "x": 0,
+      "y": 0,
+      "width": 760,
+      "height": 518,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "attach-to-process",
+      "title": "Attach to Process",
+      "x": 840,
+      "y": 0,
+      "width": 780,
+      "height": 520,
+      "states": [
+        { "id": "usual", "title": "Usual" },
+        { "id": "no-match", "title": "Nothing matches" }
+      ]
+    }
+  ]
+}

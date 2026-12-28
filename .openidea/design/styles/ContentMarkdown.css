@@ -1,0 +1,111 @@
+/* src/features/plugins/views/ContentMarkdown.module.css */
+.ContentMarkdown__preview {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 28px 32px;
+  outline: none;
+  background: var(--bg-editor, var(--bg-app));
+  color: var(--fg-editor, var(--fg));
+  font-family: var(--font-ui);
+  font-size: var(--markdown-preview-font-size, 14px);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.ContentMarkdown__preview > :first-child {
+  margin-top: 0;
+}
+.ContentMarkdown__preview h1, .ContentMarkdown__preview h2 {
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid var(--border-strong);
+}
+.ContentMarkdown__preview h1, .ContentMarkdown__preview h2, .ContentMarkdown__preview h3, .ContentMarkdown__preview h4, .ContentMarkdown__preview h5, .ContentMarkdown__preview h6 {
+  margin: 1.2em 0 0.6em;
+  color: var(--fg-editor, var(--fg-strong));
+  line-height: 1.25;
+}
+.ContentMarkdown__preview h1 {
+  font-size: 1.9em;
+}
+.ContentMarkdown__preview h2 {
+  font-size: 1.5em;
+}
+.ContentMarkdown__preview h3 {
+  font-size: 1.25em;
+}
+.ContentMarkdown__preview p, .ContentMarkdown__preview ul, .ContentMarkdown__preview ol, .ContentMarkdown__preview blockquote, .ContentMarkdown__preview pre, .ContentMarkdown__preview table {
+  margin: 0 0 1em;
+}
+.ContentMarkdown__preview a {
+  color: var(--link);
+  text-decoration: none;
+  cursor: pointer;
+}
+.ContentMarkdown__preview a:hover, .ContentMarkdown__preview a[data-shown~="hover"] {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.ContentMarkdown__preview code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  padding: 0.1em 0.35em;
+  border-radius: var(--radius-small);
+  background: var(--bg-editor-inline, var(--bg-elev));
+}
+.ContentMarkdown__preview pre {
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  background: var(--bg-editor-inline, var(--bg-elev));
+  overflow: auto;
+  line-height: 1.45;
+}
+.ContentMarkdown__preview pre code {
+  padding: 0;
+  background: none;
+  font-size: 0.93em;
+}
+.ContentMarkdown__preview blockquote {
+  padding: 0 1em;
+  border-left: 3px solid var(--border-strong);
+  color: var(--fg-editor, var(--fg-secondary));
+  opacity: 0.8;
+}
+.ContentMarkdown__preview table {
+  border-collapse: collapse;
+}
+.ContentMarkdown__preview th, .ContentMarkdown__preview td {
+  padding: 4px 10px;
+  border: 1px solid var(--border-strong);
+}
+.ContentMarkdown__preview th {
+  background: var(--bg-editor-inline, var(--bg-elev));
+}
+.ContentMarkdown__preview hr {
+  border: none;
+  border-top: 1px solid var(--border-strong);
+  margin: 1.5em 0;
+}
+.ContentMarkdown__preview img {
+  max-width: 100%;
+}
+.ContentMarkdown__layout {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+}
+.ContentMarkdown__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.ContentMarkdown__body > * {
+  flex: 1 1 50%;
+  min-width: 0;
+}
+.ContentMarkdown__body > :where(:not(:first-child)) {
+  border-left: 1px solid var(--border);
+}
+.ContentMarkdown__hidden {
+  display: none;
+}

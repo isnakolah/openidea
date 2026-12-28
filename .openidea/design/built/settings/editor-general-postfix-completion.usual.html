@@ -1,0 +1,535 @@
+<div class="Splitter__panel SettingsDialog__main" style="max-height: 100%; max-width: 100%; flex-grow: 1; overflow: auto; touch-action: pan-y;overflow:hidden;color:rgb(223, 225, 229);background-color:rgb(25, 26, 28);translate:none;box-sizing:border-box;width:758px;height:622px">
+  <div class="SettingsDialog__pageHeader">
+    <div class="SettingsDialog__crumbs" aria-label="Breadcrumb" title="Editor › General › Postfix Completion">
+      <span class="SettingsDialog__parentCrumbs">
+        <span class="SettingsDialog__crumb">
+          <button class="SettingsDialog__crumbLink" type="button"><span class="SettingsDialog__crumbLabel">Editor</span></button>
+          <svg class="icons__icon SettingsDialog__crumbSep" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
+        </span>
+        <span class="SettingsDialog__crumb">
+          <button class="SettingsDialog__crumbLink" type="button"><span class="SettingsDialog__crumbLabel">General</span></button>
+          <svg class="icons__icon SettingsDialog__crumbSep" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
+        </span>
+      </span>
+      <span class="SettingsDialog__crumbLabel SettingsDialog__currentCrumb" aria-current="page">Postfix Completion</span>
+    </div>
+    <div class="SettingsDialog__headerSlot"></div>
+    <span class="SettingsDialog__history">
+      <button class="Button__iconButton Button__is-small" aria-label="Back" disabled="" title="" type="button">
+        <svg class="icons__icon icons__mono" data-icon="arrow-left" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+      <button class="Button__iconButton Button__is-small" aria-label="Forward" disabled="" title="" type="button">
+        <svg class="icons__icon icons__mono" data-icon="arrow-right" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+    </span>
+  </div>
+  <div class="SettingsDialog__pageBody" style="overflow:hidden">
+    <div class="templates-settings-Settings__page">
+      <div class="templates-settings-Settings__postfixOptions">
+        <label class="Checkbox__row">
+          <span class="Checkbox__boxWrap">
+            <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
+            <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+              <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+            </span>
+          </span>
+          <span class="Checkbox__label">Enable postfix completion</span>
+        </label>
+        <div class="templates-settings-Settings__postfixDependentOptions">
+          <label class="Checkbox__row">
+            <span class="Checkbox__boxWrap">
+              <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
+              <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+              </span>
+            </span>
+            <span class="Checkbox__label">Show postfix templates in code completion</span>
+          </label>
+          <label class="Checkbox__row">
+            <span class="Checkbox__boxWrap">
+              <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
+              <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+              </span>
+            </span>
+            <span class="Checkbox__label">Expand templates with Tab</span>
+          </label>
+        </div>
+      </div>
+      <div class="templates-settings-Settings__hint">Type an expression followed by <code>.key</code>, e.g. <code>user.name.nn</code> or <code>items.for</code>, then press Tab.</div>
+      <div class="templates-settings-Settings__postfixWorkspace">
+        <div class="templates-settings-Settings__postfixBrowser">
+          <div class="templates-settings-Settings__tabs" aria-label="Languages" role="tablist">
+            <button class="templates-settings-Settings__tab templates-settings-Settings__tabActive" aria-selected="true" role="tab" type="button">
+              JavaScript / TypeScript
+            </button>
+            <button class="templates-settings-Settings__tab" aria-selected="false" role="tab" type="button">Rust</button>
+            <button class="templates-settings-Settings__tab" aria-selected="false" role="tab" type="button">Python</button>
+            <button class="templates-settings-Settings__tab" aria-selected="false" role="tab" type="button">Go</button>
+            <button class="templates-settings-Settings__tab" aria-selected="false" role="tab" type="button">Zig</button>
+            <button class="templates-settings-Settings__tab" aria-selected="false" role="tab" type="button">Java</button>
+            <button class="templates-settings-Settings__tab" aria-selected="false" role="tab" type="button">Kotlin</button>
+            <button class="templates-settings-Settings__tab" aria-selected="false" role="tab" type="button">C#</button>
+            <button class="templates-settings-Settings__tab" aria-selected="false" role="tab" type="button">C</button>
+            <button class="templates-settings-Settings__tab" aria-selected="false" role="tab" type="button">C++</button>
+            <button class="templates-settings-Settings__tab" aria-selected="false" role="tab" type="button">PHP</button>
+          </div>
+          <div class="templates-settings-Settings__toolbar">
+            <button class="Button__iconButton Button__is-small" aria-label="Add Template" title="" type="button">
+              <svg class="icons__icon icons__mono" data-icon="plus" aria-hidden="true" height="16" width="16"></svg>
+            </button>
+            <button class="Button__iconButton Button__is-small" aria-label="Duplicate Template" title="" type="button">
+              <svg class="icons__icon icons__mono" data-icon="copy" aria-hidden="true" height="16" width="16"></svg>
+            </button>
+            <button class="Button__iconButton Button__is-small" aria-label="Remove Template" disabled="" title="" type="button">
+              <svg class="icons__icon icons__mono" data-icon="minus" aria-hidden="true" height="16" width="16"></svg>
+            </button>
+          </div>
+          <div class="templates-settings-Settings__list" style="overflow:hidden" aria-label="Postfix templates" role="list">
+            <div class="templates-settings-Settings__listRow templates-settings-Settings__itemSelected" role="listitem">
+              <label class="Checkbox__row">
+                <span class="Checkbox__boxWrap">
+                  <input class="Checkbox__native" aria-checked="true" aria-label="Enable .if" checked="" type="checkbox">
+                  <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                  </span>
+                </span>
+              </label>
+              <button class="templates-settings-Settings__postfixChoice" aria-label=".if" aria-pressed="true" tabindex="0" title="if (expr)" type="button">
+                <span class="templates-settings-Settings__mono">.if</span>
+                <span class="templates-settings-Settings__itemDetail">if (expr)</span>
+              </button>
+            </div>
+            <div class="templates-settings-Settings__listRow" role="listitem">
+              <label class="Checkbox__row">
+                <span class="Checkbox__boxWrap">
+                  <input class="Checkbox__native" aria-checked="true" aria-label="Enable .else" checked="" type="checkbox">
+                  <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                  </span>
+                </span>
+              </label>
+              <button class="templates-settings-Settings__postfixChoice" aria-label=".else" aria-pressed="false" title="if (!expr)" type="button">
+                <span class="templates-settings-Settings__mono">.else</span>
+                <span class="templates-settings-Settings__itemDetail">if (!expr)</span>
+              </button>
+            </div>
+            <div class="templates-settings-Settings__listRow" role="listitem">
+              <label class="Checkbox__row">
+                <span class="Checkbox__boxWrap">
+                  <input class="Checkbox__native" aria-checked="true" aria-label="Enable .not" checked="" type="checkbox">
+                  <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                  </span>
+                </span>
+              </label>
+              <button class="templates-settings-Settings__postfixChoice" aria-label=".not" aria-pressed="false" title="!expr" type="button">
+                <span class="templates-settings-Settings__mono">.not</span>
+                <span class="templates-settings-Settings__itemDetail">!expr</span>
+              </button>
+            </div>
+            <div class="templates-settings-Settings__listRow" role="listitem">
+              <label class="Checkbox__row">
+                <span class="Checkbox__boxWrap">
+                  <input class="Checkbox__native" aria-checked="true" aria-label="Enable .const" checked="" type="checkbox">
+                  <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                  </span>
+                </span>
+              </label>
+              <button class="templates-settings-Settings__postfixChoice" aria-label=".const" aria-pressed="false" title="const name = expr" type="button">
+                <span class="templates-settings-Settings__mono">.const</span>
+                <span class="templates-settings-Settings__itemDetail">const name = expr</span>
+              </button>
+            </div>
+            <div class="templates-settings-Settings__listRow" role="listitem">
+              <label class="Checkbox__row">
+                <span class="Checkbox__boxWrap">
+                  <input class="Checkbox__native" aria-checked="true" aria-label="Enable .var" checked="" type="checkbox">
+                  <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                  </span>
+                </span>
+              </label>
+              <button class="templates-settings-Settings__postfixChoice" aria-label=".var" aria-pressed="false" title="const name = expr" type="button">
+                <span class="templates-settings-Settings__mono">.var</span>
+                <span class="templates-settings-Settings__itemDetail">const name = expr</span>
+              </button>
+            </div>
+            <div class="templates-settings-Settings__listRow" role="listitem">
+              <label class="Checkbox__row">
+                <span class="Checkbox__boxWrap">
+                  <input class="Checkbox__native" aria-checked="true" aria-label="Enable .let" checked="" type="checkbox">
+                  <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                  </span>
+                </span>
+              </label>
+              <button class="templates-settings-Settings__postfixChoice" aria-label=".let" aria-pressed="false" title="let name = expr" type="button">
+                <span class="templates-settings-Settings__mono">.let</span>
+                <span class="templates-settings-Settings__itemDetail">let name = expr</span>
+              </button>
+            </div>
+            <div class="templates-settings-Settings__listRow" role="listitem">
+              <label class="Checkbox__row">
+                <span class="Checkbox__boxWrap">
+                  <input class="Checkbox__native" aria-checked="true" aria-label="Enable .return" checked="" type="checkbox">
+                  <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                  </span>
+                </span>
+              </label>
+              <button class="templates-settings-Settings__postfixChoice" aria-label=".return" aria-pressed="false" title="return expr" type="button">
+                <span class="templates-settings-Settings__mono">.return</span>
+                <span class="templates-settings-Settings__itemDetail">return expr</span>
+              </button>
+            </div>
+            <div class="templates-settings-Settings__listRow" role="listitem">
+              <label class="Checkbox__row">
+                <span class="Checkbox__boxWrap">
+                  <input class="Checkbox__native" aria-checked="true" aria-label="Enable .log" checked="" type="checkbox">
+                  <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                  </span>
+                </span>
+              </label>
+              <button class="templates-settings-Settings__postfixChoice" aria-label=".log" aria-pressed="false" title="console.log(expr)" type="button">
+                <span class="templates-settings-Settings__mono">.log</span>
+                <span class="templates-settings-Settings__itemDetail">console.log(expr)</span>
+              </button>
+            </div>
+            <div class="templates-settings-Settings__listRow" role="listitem">
+              <label class="Checkbox__row">
+                <span class="Checkbox__boxWrap">
+                  <input class="Checkbox__native" aria-checked="true" aria-label="Enable .await" checked="" type="checkbox">
+                  <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                  </span>
+                </span>
+              </label>
+              <button class="templates-settings-Settings__postfixChoice" aria-label=".await" aria-pressed="false" title="await expr" type="button">
+                <span class="templates-settings-Settings__mono">.await</span>
+                <span class="templates-settings-Settings__itemDetail">await expr</span>
+              </button>
+            </div>
+            <div class="templates-settings-Settings__listRow" role="listitem">
+              <label class="Checkbox__row">
+                <span class="Checkbox__boxWrap">
+                  <input class="Checkbox__native" aria-checked="true" aria-label="Enable .par" checked="" type="checkbox">
+                  <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                  </span>
+                </span>
+              </label>
+              <button class="templates-settings-Settings__postfixChoice" aria-label=".par" aria-pressed="false" title="(expr)" type="button">
+                <span class="templates-settings-Settings__mono">.par</span>
+                <span class="templates-settings-Settings__itemDetail">(expr)</span>
+              </button>
+            </div>
+            <div class="templates-settings-Settings__listRow" role="listitem">
+              <label class="Checkbox__row">
+                <span class="Checkbox__boxWrap">
+                  <input class="Checkbox__native" aria-checked="true" aria-label="Enable .for" checked="" type="checkbox">
+                  <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                  </span>
+                </span>
+              </label>
+              <button class="templates-settings-Settings__postfixChoice" aria-label=".for" aria-pressed="false" title="for (const item of expr)" type="button">
+                <span class="templates-settings-Settings__mono">.for</span>
+                <span class="templates-settings-Settings__itemDetail">for (const item of expr)</span>
+              </button>
+            </div>
+            <div class="templates-settings-Settings__listRow" role="listitem">
+              <label class="Checkbox__row">
+                <span class="Checkbox__boxWrap">
+                  <input class="Checkbox__native" aria-checked="true" aria-label="Enable .forin" checked="" type="checkbox">
+                  <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                  </span>
+                </span>
+              </label>
+              <button class="templates-settings-Settings__postfixChoice" aria-label=".forin" aria-pressed="false" title="for (const key in expr)" type="button">
+                <span class="templates-settings-Settings__mono">.forin</span>
+                <span class="templates-settings-Settings__itemDetail">for (const key in expr)</span>
+              </button>
+            </div>
+            <div class="templates-settings-Settings__listRow" role="listitem">
+              <label class="Checkbox__row">
+                <span class="Checkbox__boxWrap">
+                  <input class="Checkbox__native" aria-checked="true" aria-label="Enable .fori" checked="" type="checkbox">
+                  <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                  </span>
+                </span>
+              </label>
+              <button class="templates-settings-Settings__postfixChoice" aria-label=".fori" aria-pressed="false" title="for (let i = 0; i < expr; i++)" type="button">
+                <span class="templates-settings-Settings__mono">.fori</span>
+                <span class="templates-settings-Settings__itemDetail">for (let i = 0; i &lt; expr; i++)</span>
+              </button>
+            </div>
+            <div class="templates-settings-Settings__listRow" role="listitem">
+              <label class="Checkbox__row">
+                <span class="Checkbox__boxWrap">
+                  <input class="Checkbox__native" aria-checked="true" aria-label="Enable .nn" checked="" type="checkbox">
+                  <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                  </span>
+                </span>
+              </label>
+              <button class="templates-settings-Settings__postfixChoice" aria-label=".nn" aria-pressed="false" title="if (expr != null)" type="button">
+                <span class="templates-settings-Settings__mono">.nn</span>
+                <span class="templates-settings-Settings__itemDetail">if (expr != null)</span>
+              </button>
+            </div>
+            <div class="templates-settings-Settings__listRow" role="listitem">
+              <label class="Checkbox__row">
+                <span class="Checkbox__boxWrap">
+                  <input class="Checkbox__native" aria-checked="true" aria-label="Enable .notnull" checked="" type="checkbox">
+                  <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                  </span>
+                </span>
+              </label>
+              <button class="templates-settings-Settings__postfixChoice" aria-label=".notnull" aria-pressed="false" title="if (expr != null)" type="button">
+                <span class="templates-settings-Settings__mono">.notnull</span>
+                <span class="templates-settings-Settings__itemDetail">if (expr != null)</span>
+              </button>
+            </div>
+            <div class="templates-settings-Settings__listRow" role="listitem">
+              <label class="Checkbox__row">
+                <span class="Checkbox__boxWrap">
+                  <input class="Checkbox__native" aria-checked="true" aria-label="Enable .null" checked="" type="checkbox">
+                  <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                  </span>
+                </span>
+              </label>
+              <button class="templates-settings-Settings__postfixChoice" aria-label=".null" aria-pressed="false" title="if (expr == null)" type="button">
+                <span class="templates-settings-Settings__mono">.null</span>
+                <span class="templates-settings-Settings__itemDetail">if (expr == null)</span>
+              </button>
+            </div>
+            <div class="templates-settings-Settings__listRow" role="listitem">
+              <label class="Checkbox__row">
+                <span class="Checkbox__boxWrap">
+                  <input class="Checkbox__native" aria-checked="true" aria-label="Enable .try" checked="" type="checkbox">
+                  <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                  </span>
+                </span>
+              </label>
+              <button class="templates-settings-Settings__postfixChoice" aria-label=".try" aria-pressed="false" title="try { expr } catch" type="button">
+                <span class="templates-settings-Settings__mono">.try</span>
+                <span class="templates-settings-Settings__itemDetail">try { expr } catch</span>
+              </button>
+            </div>
+            <div class="templates-settings-Settings__listRow" role="listitem">
+              <label class="Checkbox__row">
+                <span class="Checkbox__boxWrap">
+                  <input class="Checkbox__native" aria-checked="true" aria-label="Enable .cast" checked="" type="checkbox">
+                  <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                  </span>
+                </span>
+              </label>
+              <button class="templates-settings-Settings__postfixChoice" aria-label=".cast" aria-pressed="false" title="(expr as Type)" type="button">
+                <span class="templates-settings-Settings__mono">.cast</span>
+                <span class="templates-settings-Settings__itemDetail">(expr as Type)</span>
+              </button>
+            </div>
+            <div class="templates-settings-Settings__listRow" role="listitem">
+              <label class="Checkbox__row">
+                <span class="Checkbox__boxWrap">
+                  <input class="Checkbox__native" aria-checked="true" aria-label="Enable .typeof" checked="" type="checkbox">
+                  <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                  </span>
+                </span>
+              </label>
+              <button class="templates-settings-Settings__postfixChoice" aria-label=".typeof" aria-pressed="false" title="typeof expr" type="button">
+                <span class="templates-settings-Settings__mono">.typeof</span>
+                <span class="templates-settings-Settings__itemDetail">typeof expr</span>
+              </button>
+            </div>
+            <div class="templates-settings-Settings__listRow" role="listitem">
+              <label class="Checkbox__row">
+                <span class="Checkbox__boxWrap">
+                  <input class="Checkbox__native" aria-checked="true" aria-label="Enable .throw" checked="" type="checkbox">
+                  <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                  </span>
+                </span>
+              </label>
+              <button class="templates-settings-Settings__postfixChoice" aria-label=".throw" aria-pressed="false" title="throw expr" type="button">
+                <span class="templates-settings-Settings__mono">.throw</span>
+                <span class="templates-settings-Settings__itemDetail">throw expr</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="templates-settings-Settings__postfixDetails" style="overflow:hidden">
+          <section class="templates-settings-Settings__postfixPreview" aria-label="Template preview">
+            <div class="templates-settings-Settings__postfixDescription"><code>.if</code><span>if (expr)</span></div>
+            <div>
+              <span>Before</span>
+              <pre data-keep=""><code data-keep="">expr.if</code></pre>
+            </div>
+            <div>
+              <span>After</span>
+              <pre data-keep=""><code data-keep="">if (expr) {
+	
+}</code></pre>
+            </div>
+          </section>
+          <section class="templates-settings-Settings__postfixEditor" aria-label="Edit postfix template">
+            <label class="templates-settings-Settings__row">
+              <span class="templates-settings-Settings__label">Key</span>
+              <input class="Input__input Input__framed Input__mono templates-settings-Settings__grow" value="if">
+            </label>
+            <label class="templates-settings-Settings__row">
+              <span class="templates-settings-Settings__label">Description</span>
+              <input class="Input__input Input__framed templates-settings-Settings__grow" value="if (expr)">
+            </label>
+            <label>Template text</label>
+            <textarea class="templates-settings-Settings__body" data-keep="">if ($EXPR$) {
+	$END$
+}</textarea>
+            <div class="templates-settings-Settings__hint">
+              <code>$EXPR$</code>
+              the expression before the dot,
+              <code>$END$</code>
+              caret,
+              <code>$NAME$</code>
+              other variables (repeated ones are linked).
+            </div>
+            <label class="Checkbox__row">
+              <span class="Checkbox__boxWrap">
+                <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
+                <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                  <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                </span>
+              </span>
+              <span class="Checkbox__label">Only for an expression at the start of a statement</span>
+            </label>
+            <div class="templates-settings-Settings__row">
+              <span class="templates-settings-Settings__label">Expression types</span>
+              <div class="ChoiceGroup__group ChoiceGroup__inline templates-settings-Settings__grow" aria-label="Expression types" role="group">
+                <div class="ChoiceGroup__choice">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="false" type="checkbox">
+                      <span class="Checkbox__box" aria-hidden="true"></span>
+                    </span>
+                    <span class="Checkbox__label">
+                      <span class="ChoiceGroup__label"><span class="ChoiceGroup__text">String literal</span></span>
+                    </span>
+                  </label>
+                </div>
+                <div class="ChoiceGroup__choice">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="false" type="checkbox">
+                      <span class="Checkbox__box" aria-hidden="true"></span>
+                    </span>
+                    <span class="Checkbox__label">
+                      <span class="ChoiceGroup__label"><span class="ChoiceGroup__text">Number literal</span></span>
+                    </span>
+                  </label>
+                </div>
+                <div class="ChoiceGroup__choice">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="false" type="checkbox">
+                      <span class="Checkbox__box" aria-hidden="true"></span>
+                    </span>
+                    <span class="Checkbox__label">
+                      <span class="ChoiceGroup__label"><span class="ChoiceGroup__text">Boolean value</span></span>
+                    </span>
+                  </label>
+                </div>
+                <div class="ChoiceGroup__choice">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="false" type="checkbox">
+                      <span class="Checkbox__box" aria-hidden="true"></span>
+                    </span>
+                    <span class="Checkbox__label">
+                      <span class="ChoiceGroup__label"><span class="ChoiceGroup__text">Null / nil</span></span>
+                    </span>
+                  </label>
+                </div>
+                <div class="ChoiceGroup__choice">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="false" type="checkbox">
+                      <span class="Checkbox__box" aria-hidden="true"></span>
+                    </span>
+                    <span class="Checkbox__label">
+                      <span class="ChoiceGroup__label"><span class="ChoiceGroup__text">Array / list</span></span>
+                    </span>
+                  </label>
+                </div>
+                <div class="ChoiceGroup__choice">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="false" type="checkbox">
+                      <span class="Checkbox__box" aria-hidden="true"></span>
+                    </span>
+                    <span class="Checkbox__label">
+                      <span class="ChoiceGroup__label"><span class="ChoiceGroup__text">Object / map</span></span>
+                    </span>
+                  </label>
+                </div>
+                <div class="ChoiceGroup__choice">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="false" type="checkbox">
+                      <span class="Checkbox__box" aria-hidden="true"></span>
+                    </span>
+                    <span class="Checkbox__label">
+                      <span class="ChoiceGroup__label"><span class="ChoiceGroup__text">Function / lambda</span></span>
+                    </span>
+                  </label>
+                </div>
+                <div class="ChoiceGroup__choice">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="false" type="checkbox">
+                      <span class="Checkbox__box" aria-hidden="true"></span>
+                    </span>
+                    <span class="Checkbox__label">
+                      <span class="ChoiceGroup__label"><span class="ChoiceGroup__text">Call result</span></span>
+                    </span>
+                  </label>
+                </div>
+                <div class="ChoiceGroup__choice">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="false" type="checkbox">
+                      <span class="Checkbox__box" aria-hidden="true"></span>
+                    </span>
+                    <span class="Checkbox__label">
+                      <span class="ChoiceGroup__label"><span class="ChoiceGroup__text">Member access</span></span>
+                    </span>
+                  </label>
+                </div>
+                <div class="ChoiceGroup__choice">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="false" type="checkbox">
+                      <span class="Checkbox__box" aria-hidden="true"></span>
+                    </span>
+                    <span class="Checkbox__label">
+                      <span class="ChoiceGroup__label"><span class="ChoiceGroup__text">Identifier</span></span>
+                    </span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

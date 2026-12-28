@@ -1,0 +1,55 @@
+{
+  "title": "The board and its cards",
+  "group": "azure-popups",
+  "place": 180,
+  "ownStyles": true,
+  "rows": [
+    { "id": "fields-news-questions-and-the-factory", "title": "Fields, news, questions, and the Factory" },
+    { "id": "explorations", "title": "Explorations" }
+  ],
+  "frames": [
+    {
+      "id": "pop-board",
+      "title": "The board and its cards",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "fields-news-questions-and-the-factory",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1812,
+      "option": "A",
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1852 },
+        { "id": "go-to", "title": "Go To", "height": 1852 },
+        { "id": "priority", "title": "Priority", "height": 1852 },
+        { "id": "size", "title": "Size", "height": 1852 },
+        { "id": "repository", "title": "Repository", "height": 1852 },
+        { "id": "move", "title": "Move", "height": 1852 },
+        { "id": "go-to-ask", "title": "Go To (ask)", "height": 1852 },
+        { "id": "repository-jira", "title": "Repository (jira)", "height": 1852 },
+        { "id": "go-to-done", "title": "Go To (done)", "height": 1852 },
+        { "id": "open-in", "title": "Open In", "height": 1852 }
+      ]
+    },
+    {
+      "id": "pop-board-idea",
+      "title": "Say what should happen",
+      "row": "explorations",
+      "x": 0,
+      "y": 2012,
+      "width": 1440,
+      "height": 1116,
+      "option": "B",
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1156 }
+      ]
+    }
+  ],
+  "choice": {
+    "question": "How does a card on the board take an order?",
+    "options": [
+      { "letter": "A", "title": "A menu", "tradeoff": "Every action can be seen and found. The menu is long." },
+      { "letter": "B", "title": "One line", "tradeoff": "You say what should happen, and likely actions are offered as you type. You have to know what to say." }
+    ]
+  }
+}

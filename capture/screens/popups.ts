@@ -44,6 +44,12 @@ async function everywhere(page: Page, tab: string) {
   await openWorkbench(page);
   await doubleShift(page);
   const popup = await dialog(page, "Search Everywhere");
+  // The gesture is tried again when the popup is slow, and then it turns this on. The second time it is quick.
+  if (await popup.getByRole("checkbox", { name: "Include non-project items" }).isChecked()) {
+    await page.keyboard.press("Escape");
+    await expect(popup).toBeHidden();
+    await doubleShift(page);
+  }
   await popup.getByRole("tab", { name: tab, exact: true }).click();
 }
 

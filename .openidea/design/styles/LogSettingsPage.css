@@ -1,0 +1,30 @@
+/* src/features/vcs/LogSettingsPage.module.css */
+.LogSettingsPage__page {
+  display: grid;
+  gap: var(--space-4);
+  font-size: var(--fs-ui);
+}
+.LogSettingsPage__heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--h-field);
+  margin: 0 0 var(--space-1);
+  color: var(--fg-strong);
+  font-size: inherit;
+  font-weight: 500;
+}
+.LogSettingsPage__heading::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+.LogSettingsPage__options {
+  display: grid;
+  gap: var(--space-1);
+  padding-inline-start: var(--space-4);
+}
+.LogSettingsPage__options > label {
+  min-height: var(--h-field);
+}

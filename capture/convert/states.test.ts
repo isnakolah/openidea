@@ -111,13 +111,13 @@ describe("choosing among the drawings", () => {
     expect(left).toEqual([]);
   });
 
-  it("keeps at most twelve and says which it left", () => {
-    const many = Array.from({ length: 15 }, (_, index) =>
+  it("keeps as many as a frame of the book takes, and says which it left", () => {
+    const many = Array.from({ length: 27 }, (_, index) =>
       drawn(`S${index}`, `${index}`, { turned: index ? "sub" : "" }),
     );
     const { kept, left } = chooseStates(many);
-    expect(kept).toHaveLength(12);
-    expect(names(left)).toEqual(["S12", "S13", "S14"]);
+    expect(kept).toHaveLength(24);
+    expect(names(left)).toEqual(["S24", "S25", "S26"]);
   });
 
   it("keeps the first, what was asked for, and some of each switch, in their order", () => {

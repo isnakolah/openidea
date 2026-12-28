@@ -1,0 +1,25 @@
+{
+  "title": "Plugins and the smaller tools",
+  "group": "azure-popups",
+  "place": 520,
+  "ownStyles": true,
+  "rows": [
+    { "id": "features", "title": "Features" }
+  ],
+  "frames": [
+    {
+      "id": "pop-plugins",
+      "title": "Plugins and the smaller tools",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "features",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1494,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1534 },
+        { "id": "import-theme", "title": "Import Theme", "height": 1534 }
+      ]
+    }
+  ]
+}

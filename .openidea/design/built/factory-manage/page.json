@@ -1,0 +1,150 @@
+{
+  "title": "Manage",
+  "group": "factory",
+  "place": 160,
+  "frames": [
+    {
+      "id": "resources",
+      "title": "Resources",
+      "x": 0,
+      "y": 0,
+      "width": 404,
+      "height": 481,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "limits",
+      "title": "Limits",
+      "x": 484,
+      "y": 0,
+      "width": 404,
+      "height": 526,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "limits-full",
+      "title": "Limits full",
+      "x": 968,
+      "y": 0,
+      "width": 404,
+      "height": 582,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "usage",
+      "title": "Usage",
+      "x": 1452,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "delegation",
+      "title": "Delegation",
+      "x": 2932,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "grant-ledger",
+      "title": "Grant ledger",
+      "x": 4412,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "manual-edits",
+      "title": "Manual edits",
+      "x": 5892,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "memory",
+      "title": "Memory",
+      "x": 7372,
+      "y": 0,
+      "width": 1080,
+      "height": 680,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "restore",
+      "title": "Restore",
+      "x": 8532,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "retro",
+      "title": "Retro",
+      "x": 10012,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "goal-met",
+      "title": "Goal met",
+      "x": 11492,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "skills-view",
+      "title": "Skills view",
+      "x": 12972,
+      "y": 0,
+      "width": 980,
+      "height": 720,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "skill-update",
+      "title": "Skill update",
+      "x": 14032,
+      "y": 0,
+      "width": 980,
+      "height": 720,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,83 @@
+/* src/workbench/Notifications.module.css */
+.Notifications__stack {
+  position: fixed;
+  right: 78px;
+  left: 16px;
+  bottom: calc(var(--h-statusbar) + 16px);
+  z-index: calc(var(--z-dialog) - 1);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+.Notifications__balloon {
+  max-width: 100%;
+  pointer-events: auto;
+  animation: Notifications__slideIn var(--dur) var(--ease);
+}
+[data-mobile-shell] .Notifications__stack {
+  position: absolute;
+  inset: auto var(--space-2) var(--space-2);
+  align-items: center;
+  max-height: calc(100% - var(--space-4));
+  overflow-y: auto;
+}
+[data-mobile-shell] .Notifications__balloon {
+  flex: none;
+  --size-icon-button-small: var(--h-list-row);
+}
+@keyframes Notifications__slideIn {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .Notifications__balloon {
+    animation: none;
+  }
+}
+.Notifications__list {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  outline: none;
+}
+.Notifications__timelineHeader {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  color: var(--fg-muted);
+  font-size: var(--fs-ui);
+}
+.Notifications__timelineHeader h2 {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 500;
+}
+.Notifications__clear {
+  color: var(--link);
+  cursor: pointer;
+}
+.Notifications__clear:hover, .Notifications__clear[data-shown~="hover"] {
+  color: var(--link-hover);
+}
+.Notifications__timeline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  margin: 0;
+  padding: 0 var(--space-2) var(--space-2);
+  overflow: auto;
+  list-style: none;
+}
+.Notifications__timeline > li {
+  flex: none;
+}

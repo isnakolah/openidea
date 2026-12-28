@@ -1,0 +1,28 @@
+{
+  "title": "Beside the code",
+  "group": "azure-popups",
+  "place": 60,
+  "ownStyles": true,
+  "rows": [
+    { "id": "code-everything-that-shows-code", "title": "Code: everything that shows code" }
+  ],
+  "frames": [
+    {
+      "id": "pop-gutter",
+      "title": "Beside the code",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "code-everything-that-shows-code",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1379,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1419 },
+        { "id": "appearance", "title": "Appearance", "height": 1419 },
+        { "id": "options", "title": "Options", "height": 1419 },
+        { "id": "more-run-debug", "title": "More Run/Debug", "height": 1419 },
+        { "id": "generate-requests", "title": "Generate Requests", "height": 1419 }
+      ]
+    }
+  ]
+}

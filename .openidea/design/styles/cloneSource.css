@@ -1,0 +1,9 @@
+/* src/features/plugins/cloneSource.module.css */
+.cloneSource__pane {
+  height: 100%;
+  min-width: 0;
+}
+.cloneSource__pane[aria-disabled="true"] {
+  opacity: 0.6;
+  pointer-events: none;
+}

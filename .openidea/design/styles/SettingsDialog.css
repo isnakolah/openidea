@@ -1,0 +1,325 @@
+/* src/features/settings/dialog/SettingsDialog.module.css */
+.SettingsDialog__dialog {
+  height: min(720px, calc(100vh - 48px));
+  background: var(--bg-dialog, var(--bg-elev));
+}
+.SettingsDialog__layout {
+  height: 100%;
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+}
+.SettingsDialog__sidebar {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.SettingsDialog__search {
+  margin: 7px 8px 9px;
+}
+.SettingsDialog__tree {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 6px;
+}
+.SettingsDialog__node {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.SettingsDialog__topLevel {
+  font-weight: 600;
+  color: var(--fg-strong);
+}
+.SettingsDialog__tree [role="tree"] {
+  padding-inline: 0;
+}
+.SettingsDialog__tree [role="treeitem"] {
+  margin-inline: 0;
+  border-radius: 0;
+}
+.SettingsDialog__tree [data-tree-toggle] {
+  margin-inline-start: 10px;
+}
+.SettingsDialog__tree [role="treeitem"][aria-selected="true"] {
+  background: var(--bg-tree-selected);
+}
+.SettingsDialog__dirty {
+  color: var(--accent);
+}
+.SettingsDialog__noMatch {
+  padding: 8px 12px;
+  color: var(--fg-subtle);
+}
+.SettingsDialog__main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  container: settings-content / inline-size;
+}
+.SettingsDialog__loading {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+}
+.SettingsDialog__pageHeader {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--h-field);
+  padding: 0 12px 0 16px;
+}
+.SettingsDialog__headerSlot {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.SettingsDialog__history {
+  display: inline-flex;
+  gap: var(--space-0-5);
+}
+.SettingsDialog__crumbs {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.SettingsDialog__parentCrumbs {
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
+}
+.SettingsDialog__crumb {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+.SettingsDialog__crumbLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.SettingsDialog__crumbLink {
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.SettingsDialog__crumbLink:hover, .SettingsDialog__crumbLink[data-shown~="hover"] {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.SettingsDialog__crumbLink:focus-visible, .SettingsDialog__crumbLink[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring, var(--accent));
+}
+.SettingsDialog__currentCrumb {
+  flex: none;
+  max-width: 100%;
+}
+.SettingsDialog__crumbSep {
+  flex: none;
+  margin-inline: var(--space-1);
+  color: var(--fg-subtle);
+}
+.SettingsDialog__reset {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+.SettingsDialog__reset:hover, .SettingsDialog__reset[data-shown~="hover"] {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.SettingsDialog__reset:focus-visible, .SettingsDialog__reset[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring, var(--accent));
+}
+.SettingsDialog__scope {
+  display: inline-flex;
+  flex: none;
+  padding: 2px;
+  border-radius: var(--radius-small);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.SettingsDialog__scopeButton {
+  height: var(--h-control-small);
+  padding: 0 10px;
+  border-radius: 3px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.SettingsDialog__scopeButton:hover, .SettingsDialog__scopeButton[data-shown~="hover"] {
+  color: var(--fg-emphasis);
+}
+.SettingsDialog__scopeOn {
+  background: var(--bg-active);
+  color: var(--fg-strong);
+}
+.SettingsDialog__scopeNote {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin: 0 16px 6px;
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+}
+.SettingsDialog__pageBody {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 11px 16px 16px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.SettingsDialog__pageBodyBleed {
+  padding: 0;
+  overflow: hidden;
+}
+.SettingsDialog__groupPage {
+  padding-top: 8px;
+}
+.SettingsDialog__groupDescription {
+  margin: 0 0 14px;
+  max-width: 720px;
+  color: var(--fg);
+  line-height: 1.45;
+}
+.SettingsDialog__groupLinks {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-0-5);
+  padding-left: 32px;
+}
+.SettingsDialog__groupLink {
+  height: 20px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.SettingsDialog__groupLink:hover, .SettingsDialog__groupLink[data-shown~="hover"] {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.SettingsDialog__groupLink:focus-visible, .SettingsDialog__groupLink[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring, var(--accent));
+}
+.SettingsDialog__footerStatus {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.SettingsDialog__error {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  color: var(--danger);
+}
+.SettingsDialog__window {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--bg-dialog, var(--bg-elev));
+  color: var(--fg);
+}
+:root[data-glass] .SettingsDialog__window {
+  background: var(--glass-frame-tint);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
+:root[data-glass] .SettingsDialog__windowBody {
+  background: transparent;
+}
+.SettingsDialog__windowEdge {
+  position: relative;
+}
+.SettingsDialog__windowEdge::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px var(--border-window);
+}
+.SettingsDialog__windowBody {
+  flex: 1;
+  min-height: 0;
+}
+.SettingsDialog__windowFooter {
+  flex: none;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  padding: 11px 15px 11px 16px;
+}
+.SettingsDialog__phoneList, .SettingsDialog__phonePage {
+  height: 100%;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.SettingsDialog__phoneList .SettingsDialog__tree {
+  flex: 1;
+  min-height: 0;
+}
+.SettingsDialog__phonePage > :last-child {
+  flex: 1;
+  min-height: 0;
+}
+.SettingsDialog__phonePage {
+  container: settings-content / inline-size;
+}
+.SettingsDialog__phonePage .SettingsDialog__crumbs, .SettingsDialog__phonePage .SettingsDialog__history {
+  display: none;
+}
+.SettingsDialog__phonePage .SettingsDialog__pageHeader:not(:has(> :not(.SettingsDialog__crumbs, .SettingsDialog__history, .SettingsDialog__headerSlot:empty))) {
+  display: none;
+}
+.SettingsDialog__phonePage .SettingsDialog__pageHeader {
+  padding: var(--space-1) var(--space-3);
+  gap: var(--space-1);
+}
+.SettingsDialog__phonePage .SettingsDialog__headerSlot:not(:empty) {
+  flex: 1 1 240px;
+  justify-content: flex-start;
+}
+.SettingsDialog__phonePage .SettingsDialog__scopeButton, .SettingsDialog__phonePage .SettingsDialog__reset {
+  min-height: var(--h-list-row);
+}
+.SettingsDialog__phonePage[data-showing-detail] > :is(.SettingsDialog__pageHeader, .SettingsDialog__scopeNote) {
+  display: none;
+}

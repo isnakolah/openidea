@@ -1,0 +1,66 @@
+/* src/editor/core/view/PasteHistoryDialog.module.css */
+.PasteHistoryDialog__dialog {
+  height: min(580px, calc(100vh - 48px));
+}
+.PasteHistoryDialog__dialog [data-dialog-body] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.PasteHistoryDialog__body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-3);
+}
+.PasteHistoryDialog__split {
+  flex: 1;
+}
+.PasteHistoryDialog__history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  height: 100%;
+  min-height: 0;
+  padding-bottom: var(--space-2);
+}
+.PasteHistoryDialog__toolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+.PasteHistoryDialog__filter {
+  flex: 1;
+}
+.PasteHistoryDialog__list {
+  flex: 1;
+}
+.PasteHistoryDialog__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--paste-history-font-family, var(--font-mono));
+  font-size: var(--paste-history-font-size, var(--fs-code));
+  font-weight: var(--paste-history-font-weight, normal);
+}
+.PasteHistoryDialog__detail {
+  flex: none;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.PasteHistoryDialog__previewPanel {
+  padding-top: var(--space-2);
+}
+.PasteHistoryDialog__preview {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-small);
+}
+.PasteHistoryDialog__preview > .cm-editor {
+  height: 100%;
+}

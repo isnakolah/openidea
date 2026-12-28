@@ -1,0 +1,30 @@
+{
+  "title": "Container App: api",
+  "group": "azure-live-in-the-board",
+  "place": 120,
+  "ownStyles": true,
+  "rows": [
+    { "id": "each-resource-one-page", "title": "Each resource, one page" }
+  ],
+  "frames": [
+    {
+      "id": "app",
+      "title": "Container App: api",
+      "caption": "The second round of the Azure view: one control for time, a menu on every live thing, and ten new screens.",
+      "row": "each-resource-one-page",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1230,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1274 },
+        { "id": "menu", "title": "Menu", "height": 1274 },
+        { "id": "point", "title": "Point", "height": 1274 },
+        { "id": "confirm", "title": "Confirm", "height": 1274 },
+        { "id": "lead", "title": "Lead", "height": 1480 },
+        { "id": "past", "title": "Past", "height": 1274 },
+        { "id": "at-the-end", "title": "At the end", "height": 1274 }
+      ]
+    }
+  ]
+}

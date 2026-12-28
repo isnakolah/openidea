@@ -223,15 +223,32 @@ describe("converting a topic", () => {
     expect(drawing.asked).toEqual([]);
   });
 
+  it("gives a board with more states than a frame takes a second frame, where its list goes on to another thing", async () => {
+    const options = [
+      "",
+      ...["fol", "mod"].flatMap((area) => Array.from({ length: 15 }, (_, n) => `${area}:Item ${n}`)),
+    ];
+    putBoard("Main", "<p>{{show}}</p>", { switches: { show: { editor: "enum", options, default: "" } } });
+    const parts = { Main: [{ from: "mod", title: "A module" }] };
+    const { pages, notes } = await convert(job({ parts }), stage());
+    expect(notes).toEqual([]);
+    expect(pages[0]!.frames.map(({ id, title, states }) => [id, title, states.length])).toEqual([
+      ["main", "Main board", 16],
+      ["main-mod", "A module", 15],
+    ]);
+    const gone = convert(job({ parts: { Main: [{ from: "sol", title: "A solution" }] } }), stage());
+    await expect(gone).rejects.toThrow("Main has no part “sol”");
+  });
+
   it("says what it left out and what was missing", async () => {
-    const options = ["x", ...Array.from({ length: 14 }, (_, index) => `o${index}`)];
+    const options = ["x", ...Array.from({ length: 26 }, (_, index) => `o${index}`)];
     putBoard("Main", "<p>{{show}}</p>", { switches: { show: { options, default: "x" } } });
     const { notes } = await convert(
       job(),
       stage(() => ({ missing: ["2cd54f"], unresolved: ["Main: {{gone}}"] })),
     );
     expect(notes).toEqual([
-      "Main: left out O11, O12, O13",
+      "Main: left out O23, O24, O25",
       "Main: a grey box for a picture that is not there: 2cd54f",
       "Main: nothing for Main: {{gone}}",
     ]);

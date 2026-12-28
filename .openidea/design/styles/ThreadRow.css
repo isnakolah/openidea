@@ -1,0 +1,54 @@
+/* src/features/factory/task/ThreadRow.module.css */
+.ThreadRow__error {
+  margin: 0;
+  color: var(--danger);
+}
+.ThreadRow__reply {
+  display: flex;
+  flex-direction: column;
+  margin-top: 8px;
+  border: 1px solid var(--border-popup);
+  border-radius: 8px;
+  background: var(--bg-island);
+}
+.ThreadRow__reply:focus-within, .ThreadRow__reply[data-shown~="focus-within"] {
+  border-color: var(--focus-ring);
+}
+.ThreadRow__reply textarea {
+  box-sizing: border-box;
+  height: 52px;
+  padding: 8px 10px 0;
+  resize: none;
+  border: 0;
+  border-radius: 8px;
+  outline: none;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--fs-ui);
+  line-height: 18px;
+}
+.ThreadRow__reply textarea::placeholder {
+  color: var(--fg-muted);
+}
+.ThreadRow__reply > .ThreadRow__error {
+  padding: 0 10px;
+  font-size: var(--fs-small);
+}
+.ThreadRow__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-height: 36px;
+  padding: 0 6px 0 10px;
+}
+.ThreadRow__hint {
+  flex: 1;
+  min-width: 120px;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

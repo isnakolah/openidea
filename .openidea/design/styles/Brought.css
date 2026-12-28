@@ -1,0 +1,118 @@
+/* src/features/factory/task/Brought.module.css */
+.Brought__link {
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-size: var(--fs-small);
+  text-align: start;
+}
+.Brought__link:hover, .Brought__link[data-shown~="hover"] {
+  text-decoration: underline;
+}
+.Brought__fold {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 22px;
+  margin-left: -4px;
+  padding: 0 6px 0 4px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg-secondary);
+  font: inherit;
+  font-size: var(--fs-small);
+}
+.Brought__fold:hover, .Brought__fold[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.Brought__fold > svg {
+  transition: transform var(--dur-slow) var(--ease);
+}
+.Brought__fold[aria-expanded="true"] > svg {
+  transform: rotate(90deg);
+}
+.Brought__work > ul {
+  margin: 0 0 2px 6px;
+  padding: 0 0 0 10px;
+  border-left: 1px solid var(--border-content);
+  font-size: var(--fs-small);
+  list-style: none;
+}
+.Brought__work li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 20px;
+}
+.Brought__work li > b {
+  flex: none;
+  color: var(--fg-muted);
+  font-weight: 400;
+}
+.Brought__work li > span {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Brought__fold:focus-visible, .Brought__fold[data-shown~="focus-visible"], .Brought__link:focus-visible, .Brought__link[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.Brought__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+  margin-top: 4px;
+}
+.Brought__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  max-width: 100%;
+  height: 22px;
+  box-sizing: border-box;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--bg-button);
+  box-shadow: inset 0 0 0 1px var(--border-button);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--fs-small);
+  text-align: start;
+  --icon-color: var(--fg-muted);
+}
+.Brought__chip:hover, .Brought__chip[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.Brought__chip:focus-visible, .Brought__chip[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.Brought__chip > svg, .Brought__chip > img, .Brought__chip > small {
+  flex: none;
+}
+.Brought__chip > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Brought__chip > small {
+  color: var(--fg-muted);
+  font-size: inherit;
+}
+.Brought__chip > .Brought__bad {
+  color: var(--danger);
+}
+@media (prefers-reduced-motion: reduce) {
+  .Brought__fold > svg {
+    transition: none;
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "title": "Commit message and options",
+  "group": "azure-popups",
+  "place": 330,
+  "ownStyles": true,
+  "rows": [
+    { "id": "project-version-control-reviews", "title": "Project, version control, reviews" }
+  ],
+  "frames": [
+    {
+      "id": "pop-commit-message",
+      "title": "Commit message and options",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "project-version-control-reviews",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1358,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1398 },
+        { "id": "coauthored", "title": "Coauthored", "height": 1398 }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,120 @@
+/* src/features/http-client/api/ui/Debug.module.css */
+.Debug__panel {
+  flex: none;
+  max-height: 60%;
+  overflow: auto;
+  border-bottom: 1px solid var(--border);
+}
+.Debug__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 32px;
+  padding: 0 8px 0 12px;
+}
+.Debug__title {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: none;
+  background: none;
+  color: var(--fg-strong);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Debug__steps {
+  margin: 0;
+  padding: 0 6px 6px;
+  overflow: auto;
+  max-height: 202px;
+  list-style: none;
+}
+.Debug__step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--radius-row);
+  white-space: nowrap;
+}
+.Debug__number {
+  flex: none;
+  min-width: 18px;
+  color: var(--fg-muted);
+  text-align: right;
+}
+.Debug__on {
+  background: var(--bg-tree-selected-inactive);
+}
+.Debug__verb {
+  flex: none;
+  width: 54px;
+}
+.Debug__name, .Debug__link {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.Debug__link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.Debug__link:hover, .Debug__link[data-shown~="hover"] {
+  text-decoration: underline;
+}
+.Debug__stop, .Debug__waiting {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin: 0 3px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+.Debug__waiting {
+  width: 4px;
+  height: 4px;
+  margin: 0 6px;
+  background: var(--fg-faint);
+}
+.Debug__through {
+  padding: 10px 6px 6px;
+  border-top: 1px solid var(--border);
+}
+.Debug__through > b {
+  padding: 0 6px;
+}
+.Debug__note {
+  margin: 0;
+  padding: 8px 12px 12px;
+  color: var(--fg-muted);
+}
+.Debug__notice {
+  flex: none;
+  border-bottom: 1px solid var(--border);
+}
+.Debug__noticeHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 32px;
+  padding: 0 12px;
+}
+.Debug__noticeHead .Debug__link {
+  text-align: left;
+}
+.Debug__noticeLog {
+  max-height: 120px;
+  padding: 0 12px 8px;
+  overflow: auto;
+}

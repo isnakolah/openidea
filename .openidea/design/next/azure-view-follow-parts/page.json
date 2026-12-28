@@ -1,0 +1,24 @@
+{
+  "title": "Agents, followed: every part",
+  "group": "azure-agents-followed",
+  "place": 10,
+  "ownStyles": true,
+  "rows": [
+    { "id": "agents-followed-the-parts", "title": "Agents, followed: the parts" }
+  ],
+  "frames": [
+    {
+      "id": "follow-parts",
+      "title": "Agents, followed: every part",
+      "caption": "Follow for agents in Azure, the database, requests, the browser and the terminal.",
+      "row": "agents-followed-the-parts",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1880,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1928 }
+      ]
+    }
+  ]
+}

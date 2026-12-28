@@ -1,0 +1,164 @@
+/* src/features/azure-devops/toolwindow/PullRequests.module.css */
+.PullRequests__root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.PullRequests__tabs {
+  min-width: 0;
+}
+.PullRequests__search {
+  flex: none;
+  padding: var(--space-2) 10px var(--space-1);
+}
+.PullRequests__body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.PullRequests__stripe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1;
+}
+.PullRequests__list {
+  --list-inset: 13px;
+  flex: 1;
+  min-height: 0;
+}
+.PullRequests__row {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  height: 100%;
+  margin: 0 -2px;
+  padding: 4px 0 5px;
+}
+.PullRequests__line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 24px;
+  min-width: 0;
+}
+.PullRequests__title {
+  flex: 0 1 auto;
+  min-width: 30px;
+  overflow: hidden;
+  color: var(--fg-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.PullRequests__issueLink {
+  color: var(--link);
+  text-decoration: none;
+}
+.PullRequests__issueLink:hover, .PullRequests__issueLink[data-shown~="hover"] {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.PullRequests__right {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin-left: auto;
+  padding-left: 6px;
+}
+.PullRequests__tag {
+  flex: none;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  line-height: 16px;
+  white-space: nowrap;
+}
+.PullRequests__tag[data-tag="conflicts"] {
+  border-color: var(--border-feedback-warning);
+  color: var(--warning);
+}
+.PullRequests__tag[data-tag="completed"] {
+  border-color: var(--border-feedback-success);
+  color: var(--success);
+}
+.PullRequests__votes {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1-5);
+  font-variant-numeric: tabular-nums;
+}
+.PullRequests__vote {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  color: var(--fg-secondary);
+}
+.PullRequests__vote[data-vote="approved"] {
+  --icon-color: var(--success);
+}
+.PullRequests__vote[data-vote="waiting"] {
+  --icon-color: var(--warning);
+}
+.PullRequests__vote[data-vote="rejected"] {
+  --icon-color: var(--danger);
+}
+.PullRequests__info {
+  display: flex;
+  gap: var(--space-1-5);
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  line-height: 16px;
+  white-space: nowrap;
+}
+.PullRequests__info > span {
+  flex: none;
+}
+.PullRequests__info > .PullRequests__branches {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.PullRequests__id {
+  font-variant-numeric: tabular-nums;
+}
+.PullRequests__center {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: 0 16px;
+}
+.PullRequests__loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1-5);
+  height: 100%;
+  color: var(--fg-secondary);
+}
+.PullRequests__message {
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.PullRequests__emptyLink {
+  color: var(--link);
+  cursor: pointer;
+}
+.PullRequests__emptyLink:hover, .PullRequests__emptyLink[data-shown~="hover"] {
+  text-decoration: underline;
+}

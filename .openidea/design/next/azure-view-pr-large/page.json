@@ -1,0 +1,24 @@
+{
+  "title": "Review: 312 files",
+  "group": "azure-review",
+  "place": 140,
+  "ownStyles": true,
+  "rows": [
+    { "id": "reading-the-change", "title": "Reading the change" }
+  ],
+  "frames": [
+    {
+      "id": "pr-large",
+      "title": "Review: 312 files",
+      "caption": "One window to read a change and decide on it, for a finished task and for a pull request.",
+      "row": "reading-the-change",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 960,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

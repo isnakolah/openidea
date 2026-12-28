@@ -1,0 +1,44 @@
+/* src/features/macros/macros.module.css */
+.macros__status {
+  gap: var(--space-1-5);
+}
+.macros__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+.macros__edit {
+  display: flex;
+  flex-direction: column;
+  height: 300px;
+  padding: var(--space-3);
+}
+.macros__panes {
+  flex: 1;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+.macros__toolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-0-5);
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+.macros__list {
+  flex: 1;
+  min-height: 0;
+}
+.macros__row {
+  padding: 0 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.macros__empty {
+  padding: 6px 8px;
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+}

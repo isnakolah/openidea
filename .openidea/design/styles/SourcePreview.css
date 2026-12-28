@@ -1,0 +1,113 @@
+/* src/ui/SourcePreview.module.css */
+.BackgroundImage__surface, .BackgroundImage__editor .cm-editor > .cm-scroller, .BackgroundImage__editor .cm-editor .cm-gutters, .BackgroundImage__editor .cm-editor .cm-openidea-stickyGutter, .BackgroundImage__editor .cm-editor .cm-openidea-sticky {
+  --background-image-tint: color-mix( in srgb, var(--background-image-surface) calc((1 - var(--background-image-opacity, 0)) * 100%), transparent );
+  background-image: linear-gradient(var(--background-image-tint), var(--background-image-tint)), var(--workbench-background-image);
+  background-size: auto, var(--background-image-size, cover);
+  background-repeat: no-repeat, var(--background-image-repeat, no-repeat);
+  background-position: center, var(--background-image-position, center);
+  background-attachment: scroll, fixed;
+}
+:root[data-glass] .BackgroundImage__surface:not([data-editor-area]) {
+  --background-image-surface: var(--glass-ui-tint);
+  background-color: var(--glass-ui-tint);
+  background-image: none;
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
+:root[data-glass] .BackgroundImage__editor .cm-editor, :root[data-glass] .BackgroundImage__editor .cm-editor > .cm-scroller, :root[data-glass] .BackgroundImage__editor .cm-editor .cm-gutters, :root[data-glass] .BackgroundImage__editor .cm-editor .cm-openidea-stickyGutter {
+  background-color: transparent;
+  background-image: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root[data-glass] .BackgroundImage__editor .cm-editor .cm-openidea-sticky {
+  background-color: var(--glass-ui-tint);
+  background-image: none;
+}
+:root[data-glass] .BackgroundImage__surface.BackgroundImage__glassClear, :root[data-glass] .BackgroundImage__glassClear {
+  background-color: transparent;
+  background-image: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@supports (background-image: -webkit-filter(none, opacity(0.5))) and (not (color: color-mix(in srgb, red 50%, blue))) {
+  .BackgroundImage__surface, .BackgroundImage__editor .cm-editor > .cm-scroller, .BackgroundImage__editor .cm-editor .cm-gutters, .BackgroundImage__editor .cm-editor .cm-openidea-stickyGutter, .BackgroundImage__editor .cm-editor .cm-openidea-sticky {
+    background-image: -webkit-filter(var(--workbench-background-image), opacity(var(--background-image-opacity, 0)));
+    background-size: var(--background-image-size, cover);
+    background-repeat: var(--background-image-repeat, no-repeat);
+    background-position: var(--background-image-position, center);
+    background-attachment: fixed;
+  }
+}
+.BackgroundImage__editor {
+  --background-image-surface: var(--bg-editor, var(--bg-island, var(--bg-app)));
+}
+.BackgroundImage__editor .cm-editor .cm-gutters, .BackgroundImage__editor .cm-editor .cm-openidea-stickyGutter {
+  --background-image-surface: var(--bg-editor-gutter, var(--bg-editor, var(--bg-island, var(--bg-app))));
+}
+.SourcePreview__preview {
+  --background-image-surface: var(--bg-editor, var(--bg-app));
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  overflow: auto;
+  background-color: var(--background-image-surface);
+  font-family: var(--openidea-editor-font, var(--font-mono));
+  font-weight: var(--fw-code);
+  font-size: var(--openidea-editor-font-size, var(--fs-code));
+  line-height: var(--openidea-editor-line-height, var(--lh-code));
+  color: var(--fg-editor, var(--fg));
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: default;
+}
+.SourcePreview__empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  --background-image-surface: var(--bg-app);
+  color: var(--fg-faint);
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+}
+.SourcePreview__pre {
+  margin: 0;
+  padding: 4px 0;
+  font: inherit;
+  min-width: max-content;
+  cursor: text;
+}
+.SourcePreview__codeLine {
+  display: flex;
+  white-space: pre;
+}
+.SourcePreview__currentLine {
+  background: var(--bg-current-line);
+}
+.SourcePreview__gutter {
+  --background-image-surface: var(--bg-editor-gutter, var(--bg-editor, var(--bg-app)));
+  flex: none;
+  position: sticky;
+  left: 0;
+  width: var(--source-preview-gutter-width, 48px);
+  padding-right: var(--space-3);
+  text-align: right;
+  color: var(--fg-line-number, var(--fg-gutter));
+  background-color: var(--background-image-surface);
+  -webkit-user-select: none;
+  user-select: none;
+}
+.SourcePreview__currentLine .SourcePreview__gutter {
+  color: var(--fg-line-number-current, var(--fg-muted));
+  background-color: var(--bg-current-line);
+  background-image: none;
+}
+.SourcePreview__code {
+  padding-right: 16px;
+}
+.SourcePreview__match {
+  background: var(--accent-soft);
+  color: inherit;
+  border-radius: 2px;
+}

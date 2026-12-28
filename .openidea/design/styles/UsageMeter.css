@@ -1,0 +1,315 @@
+/* src/features/agents/session/UsageMeter.module.css */
+.UsageMeter__meter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  height: var(--h-control);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-toolbar-button);
+  background: transparent;
+  color: var(--fg-secondary);
+  font: inherit;
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.UsageMeter__meter:hover, .UsageMeter__meter[data-shown~="hover"], .UsageMeter__meter[aria-expanded="true"] {
+  background: var(--bg-toolbar-hover);
+  color: var(--fg-strong);
+}
+.UsageMeter__meter:focus-visible, .UsageMeter__meter[data-shown~="focus-visible"] {
+  outline: 1px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+.UsageMeter__meterUrgent, .UsageMeter__meterUrgent:hover, .UsageMeter__meterUrgent[data-shown~="hover"], .UsageMeter__meterUrgent[aria-expanded="true"] {
+  background: var(--bg-feedback-warning);
+  box-shadow: inset 0 0 0 1px var(--border-feedback-warning);
+}
+.UsageMeter__part {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+.UsageMeter__partWarning {
+  color: var(--warning);
+}
+.UsageMeter__partDanger {
+  color: var(--danger);
+}
+.UsageMeter__miniBar {
+  position: relative;
+  flex: none;
+  width: 22px;
+  height: 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, currentColor 22%, transparent);
+  overflow: hidden;
+}
+.UsageMeter__miniFill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 3px;
+  background: var(--fg-muted);
+}
+.UsageMeter__partWarning .UsageMeter__miniFill {
+  background: var(--warning);
+}
+.UsageMeter__partDanger .UsageMeter__miniFill {
+  background: var(--danger);
+}
+.UsageMeter__panel {
+  display: flex;
+  flex-direction: column;
+  width: min(400px, 86vw);
+  color: var(--fg-secondary);
+  font-size: var(--fs-ui);
+  font-variant-numeric: tabular-nums;
+}
+.UsageMeter__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+.UsageMeter__section + .UsageMeter__section {
+  border-top: 1px solid var(--border);
+}
+.UsageMeter__sessionSection {
+  padding-bottom: var(--space-3);
+  background: var(--bg-elev);
+}
+.UsageMeter__sectionHead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.UsageMeter__sectionTitle {
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.UsageMeter__grow {
+  flex: 1;
+}
+.UsageMeter__muted {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.UsageMeter__big {
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+.UsageMeter__bigWarning {
+  color: var(--warning);
+}
+.UsageMeter__bigDanger {
+  color: var(--danger);
+}
+.UsageMeter__limit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.UsageMeter__limitName {
+  color: var(--fg-strong);
+  font-weight: 500;
+}
+.UsageMeter__track {
+  position: relative;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--bg-progress-track);
+}
+.UsageMeter__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 4px;
+  background: var(--fg-muted);
+}
+.UsageMeter__fillWarning {
+  background: var(--warning);
+}
+.UsageMeter__fillDanger {
+  background: var(--danger);
+}
+.UsageMeter__paceTick {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--fg-strong);
+  opacity: 0.7;
+}
+.UsageMeter__limitFoot {
+  display: flex;
+  gap: var(--space-2);
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.UsageMeter__ahead {
+  color: var(--warning);
+}
+.UsageMeter__warn {
+  padding: var(--space-2) 10px;
+  border-radius: var(--radius-small);
+  background: var(--bg-feedback-warning);
+  color: var(--fg-strong);
+  font-size: var(--fs-small);
+  line-height: 1.4;
+}
+.UsageMeter__stack {
+  position: relative;
+  display: flex;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--bg-progress-track);
+}
+.UsageMeter__stackClip {
+  display: flex;
+  width: 100%;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.UsageMeter__segment {
+  height: 100%;
+  box-shadow: inset -1px 0 0 var(--bg-popup);
+}
+.UsageMeter__compactTick {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--warning);
+}
+.UsageMeter__compactLabel {
+  position: relative;
+  height: 14px;
+  margin-top: calc(-1 * var(--space-1));
+  color: var(--warning);
+  font-size: var(--fs-tiny);
+}
+.UsageMeter__compactLabel > span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.UsageMeter__legend {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.UsageMeter__legendRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.UsageMeter__swatch {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+.UsageMeter__legendName {
+  flex: 1;
+  min-width: 0;
+  color: var(--fg-secondary);
+  text-align: left;
+}
+.UsageMeter__legendLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+.UsageMeter__legendLink:hover, .UsageMeter__legendLink[data-shown~="hover"] {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.UsageMeter__legendLink:focus-visible, .UsageMeter__legendLink[data-shown~="focus-visible"] {
+  outline: 1px solid var(--focus-ring);
+  border-radius: 2px;
+}
+.UsageMeter__tip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) 10px;
+  border-radius: var(--radius-small);
+  background: var(--bg-elev);
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  line-height: 1.4;
+}
+.UsageMeter__tipText {
+  flex: 1;
+  min-width: 0;
+}
+.UsageMeter__stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.UsageMeter__statValue {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.UsageMeter__turns {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 30px;
+}
+.UsageMeter__turnBar {
+  flex: 1;
+  min-height: 2px;
+  border-radius: 2px;
+  background: var(--border-strong);
+}
+.UsageMeter__turnBarTop {
+  background: var(--info);
+}
+.UsageMeter__foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.UsageMeter__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+.UsageMeter__link:hover, .UsageMeter__link[data-shown~="hover"] {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.UsageMeter__link:focus-visible, .UsageMeter__link[data-shown~="focus-visible"] {
+  outline: 1px solid var(--focus-ring);
+  border-radius: 2px;
+}
+.UsageMeter__branchMono, .UsageMeter__branchMono * {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}

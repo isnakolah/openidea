@@ -1,0 +1,54 @@
+/* src/features/factory/board/quit.module.css */
+.quit__quit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 4px 16px 8px;
+}
+.quit__quit b {
+  font-weight: 600;
+}
+.quit__quit p {
+  margin: 0;
+  color: var(--fg-secondary);
+}
+.quit__cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  margin-top: 4px;
+}
+.quit__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+}
+.quit__card[data-chosen] {
+  border-color: var(--accent);
+  outline: 1px solid var(--accent);
+}
+.quit__quit > .quit__error {
+  color: var(--danger);
+}
+.quit__notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 4px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border-content);
+  border-radius: 8px;
+  list-style: none;
+}
+.quit__notes > li {
+  display: grid;
+  grid-template-columns: 14px 1fr;
+  gap: var(--space-2);
+}
+.quit__once {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}

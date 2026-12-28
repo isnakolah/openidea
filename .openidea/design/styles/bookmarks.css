@@ -1,0 +1,39 @@
+/* src/features/debugger/breakpoints/bookmarks.module.css */
+.bookmarks__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+.bookmarks__icon {
+  flex: none;
+}
+.bookmarks__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bookmarks__inactive {
+  color: var(--fg-subtle);
+}
+.bookmarks__missing {
+  color: var(--fg-subtle);
+}
+.bookmarks__missing .bookmarks__icon {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+.bookmarks__srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+.bookmarks__lineNumber {
+  flex: none;
+  color: var(--fg-subtle);
+  font-variant-numeric: tabular-nums;
+}

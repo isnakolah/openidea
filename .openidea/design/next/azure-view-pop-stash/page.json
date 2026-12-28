@@ -1,0 +1,25 @@
+{
+  "title": "Stash, shelf, patches and more",
+  "group": "azure-popups",
+  "place": 360,
+  "ownStyles": true,
+  "rows": [
+    { "id": "project-version-control-reviews", "title": "Project, version control, reviews" }
+  ],
+  "frames": [
+    {
+      "id": "pop-stash",
+      "title": "Stash, shelf, patches and more",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "project-version-control-reviews",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1883,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1923 },
+        { "id": "map-directory", "title": "Map Directory", "height": 1923 }
+      ]
+    }
+  ]
+}

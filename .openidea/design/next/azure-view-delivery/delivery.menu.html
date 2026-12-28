@@ -1,0 +1,745 @@
+<div class="ide shell" style="min-height: 1148px;position:relative;inset:auto;box-sizing:border-box;width:1440px;height:1192px" data-theme="dark">
+  <div class="page">
+    <div class="bar">
+      <nav aria-label="Views">
+        <a class="view" aria-current="page" href="#">Board</a>
+        <button class="view">Standup</button>
+        <button class="view">Design</button>
+        <button class="view">Browser</button>
+        <button class="view">Factory</button>
+        <a class="view" href="#">Azure<i class="dot" aria-label="Nonprod is failing" role="img"></i></a>
+      </nav>
+    </div>
+    <header class="ticket">
+      <a class="mono" href="#" title="Back to its card">ORD-812</a>
+      <span class="clip" style="font-weight: 600; color: var(--fg-strong)" title="Rotate certificates before expiry">Rotate certificates before expiry</span>
+      <span class="sub" style="display: flex; align-items: center; gap: 6px"><span class="mk" aria-hidden="true" data-s="ok"></span>Done</span>
+      <nav class="ways" aria-label="Where it came from">
+        <a class="btn ghost sm" href="#" title="build-deploy-api">Run #51938</a>
+        <a class="btn ghost sm" href="#" title="Pipeline YAML of build-deploy-api">YAML</a>
+        <a class="btn ghost sm" href="#" title="Commit on main, the merge of PR 8841">4e1c9d0</a>
+        <a class="btn ghost sm" href="#" title="Merged 10:28, 2 approvals, 6 files, +412 −38, from feature/ORD-812-rotation">PR 8841</a>
+        <a class="btn ghost sm" href="#" title="ORD-812 on the board">Ticket</a>
+      </nav>
+    </header>
+    <div class="tabs">
+      <nav aria-label="Task views">
+        <button class="tab">Overview</button>
+        <button class="tab">Changes <span class="badge">6</span></button>
+        <button class="tab">Checks <span class="mk" aria-label="1 failing" data-s="bad" role="img" title="1 failing: flow step 3"></span></button>
+        <button class="tab">Flows <span class="badge">3</span></button>
+        <button class="tab" aria-current="page">Delivery <span class="mk" aria-label="Failing" data-s="bad" role="img"></span></button>
+        <button class="tab">Usage</button>
+      </nav>
+      <span style="flex: 1"></span>
+      <div class="time" aria-label="Time" data-past="false" role="group">
+        <button class="ib" aria-label="Pause" title="Pause">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M5.5 3.5v9M10.5 3.5v9"></path>
+          </svg>
+        </button>
+        <span class="mono">10:58:00</span>
+        <span>live</span>
+      </div>
+    </div>
+    <div class="body">
+      <header class="head">
+        <div class="state">
+          <span class="mk" aria-label="Failing" data-s="bad" role="img"></span>
+          <h1>It fails in nonprod</h1>
+          <span class="sub clip facts" title="3.1% of requests answer 500 since r-0f3a2 went live at 10:41 · 212 so far · fine in dev">
+            3.1% of requests answer 500 since r-0f3a2 went live at 10:41 · 212 so far · fine in dev
+          </span>
+          <button class="btn primary">Restore Issuer…</button>
+        </div>
+        <div class="lead1" aria-label="The Lead says">
+          <span class="face" aria-hidden="true">
+            <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+              <path d="M4 14.25V2.25"></path>
+              <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+            </svg>
+          </span>
+          <span class="clip" aria-live="polite" title="Fix first, then promote. The new mapper trims Certificates:Issuer, empty since 10:37 from PR 8837. I’m holding prod.">
+            Fix first, then promote. The new mapper trims Certificates:Issuer, empty since 10:37 from PR 8837. I’m holding prod.
+          </span>
+          <button class="btn sm">Let the Lead Fix It</button>
+          <div class="field tell" title="Quotes this page: Delivery of ORD-812, 10:58. ↩ sends">
+            <input aria-label="Tell the Lead" placeholder="Tell the Lead…" type="text">
+          </div>
+          <button class="ib" aria-label="Open the Lead’s window" aria-pressed="false" title="Open the Lead’s window">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <rect height="10" rx="1.5" width="12" x="2" y="3"></rect>
+              <path d="M10 3v10"></path>
+            </svg>
+          </button>
+        </div>
+      </header>
+      <section class="sec" style="gap: 12px" aria-label="Where it runs">
+        <div class="stages">
+          <button class="stage" aria-pressed="false" data-s="ok" title="Merged: Healthy, PR 8841 · 2026.12.26.4">
+            <span><span class="mk" aria-label="Healthy" data-s="ok" role="img"></span><b>Merged</b><span class="mono" style="margin-left: auto">10:28</span></span>
+            <span class="clip" style="display: block">PR 8841 · 2026.12.26.4</span>
+          </button>
+          <button class="stage" aria-pressed="false" data-s="ok" title="Dev: Healthy, r-4e1c9 · 0 errors"><span><span class="mk" aria-label="Healthy" data-s="ok" role="img"></span><b>Dev</b>Healthy<span class="mono" style="margin-left: auto">10:36</span></span><span class="clip" style="display: block">r-4e1c9 · 0 errors</span></button>
+          <button class="stage" aria-pressed="true" data-s="bad" title="Nonprod: Failing, r-0f3a2 · 3.1% answer 500"><span><span class="mk" aria-label="Failing" data-s="bad" role="img"></span><b>Nonprod</b>Failing<span class="mono" style="margin-left: auto">10:41</span></span><span class="clip" style="display: block">r-0f3a2 · 3.1% answer 500</span></button>
+          <button class="stage" aria-pressed="false" data-s="wait" title="Prod: Waits for you, Held by the Lead until nonprod is healthy"><span><span class="mk" aria-label="Waits for you" data-s="wait" role="img"></span><b>Prod</b>Waits for you<span class="mono" style="margin-left: auto"></span></span><span class="clip" style="display: block">Held by the Lead until nonprod is healthy</span></button>
+        </div>
+        <div class="two">
+          <dl class="kv" style="padding: 0 4px; align-content: start">
+            <dt>Revision</dt>
+            <dd class="clip" title="r-0f3a2 at 100%, r-8c1d4 kept at 0%">r-0f3a2 at 100%, r-8c1d4 kept at 0%</dd>
+            <dt>Image</dt>
+            <dd class="clip" title="sha256:9f2c…e01, promoted by digest to acrsharednpeus">sha256:9f2c…e01, promoted by digest to acrsharednpeus</dd>
+            <dt>Migration</dt>
+            <dd class="clip" title="20261226_AddRotation, applied 10:40">20261226_AddRotation, applied 10:40</dd>
+            <dt>Failing</dt>
+            <dd class="clip" title="212 requests since 10:41">212 requests since 10:41</dd>
+          </dl>
+          <div class="tbl" style="--cols: 12px minmax(0,1fr) 96px; border: 0" aria-label="Steps of the stage" role="table">
+            <div class="tr" role="row">
+              <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+              <a class="hit" href="#" title="Promote image by digest">Promote image by digest</a>
+              <span class="num">22 s</span>
+            </div>
+            <div class="tr" role="row">
+              <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+              <a class="hit" href="#" title="migrate-database: plan, review, apply">migrate-database: plan, review, apply</a>
+              <span class="num">10:38–10:40</span>
+            </div>
+            <div class="tr" role="row">
+              <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+              <a class="hit" href="#" title="Deploy r-0f3a2">Deploy r-0f3a2</a>
+              <span class="num">10:41</span>
+            </div>
+            <div class="tr" role="row">
+              <span class="mk" aria-label="Failing" data-s="bad" role="img" title="Failing"></span>
+              <a class="hit" href="#" title="Health after deploy">Health after deploy</a>
+              <span class="num">failing</span>
+            </div>
+          </div>
+        </div>
+      </section>
+      <div class="two">
+        <section class="sec" aria-label="Report card">
+          <div class="sh">
+            <h2 title="The version before, dashed, against everything since">What the release did</h2>
+            <span class="env" data-env="nonprod">nonprod</span>
+            <span class="n mono">r-0f3a2</span>
+          </div>
+          <div class="tbl" style="--cols: 12px minmax(0,1fr) 56px 72px 72px 52px" aria-label="What the release did" role="table">
+            <div class="tr th" role="row">
+              <span></span>
+              <span role="columnheader">Measure</span>
+              <span></span>
+              <span class="num" role="columnheader">Before</span>
+              <span class="num" role="columnheader">Since</span>
+              <span></span>
+            </div>
+            <div class="tr" role="row">
+              <span class="mk" aria-label="Failing" data-s="bad" role="img" title="Failing"></span>
+              <a class="hit" href="#" title="Failures: share of api requests that answer 5xx">Failures</a>
+              <svg aria-hidden="true" fill="none" height="18" stroke-width="1.5" viewBox="0 0 56 18" width="56">
+                <path style="stroke: var(--chart-before)" d="M2 14H28" stroke-dasharray="2 2"></path>
+                <path style="stroke: var(--danger)" d="M28 14L32 4H54"></path>
+              </svg>
+              <span class="num">0.1%</span>
+              <span class="num" style="color: var(--fg-strong)">3.1%</span>
+              <span class="acts">
+                <button class="ib" aria-label="Ask the Lead about Failures" title="Ask the Lead (⌘L)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for Failures" title="Actions for Failures">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <div class="tr" role="row">
+              <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
+              <a class="hit" href="#" title="Latency, p95: all api requests">Latency, p95</a>
+              <svg aria-hidden="true" fill="none" height="18" stroke-width="1.5" viewBox="0 0 56 18" width="56">
+                <path style="stroke: var(--chart-before)" d="M2 14H28" stroke-dasharray="2 2"></path>
+                <path style="stroke: var(--warning)" d="M28 14L32 4H54"></path>
+              </svg>
+              <span class="num">250 ms</span>
+              <span class="num" style="color: var(--fg-strong)">1.9 s</span>
+              <span class="acts">
+                <button class="ib" aria-label="Ask the Lead about Latency, p95" title="Ask the Lead (⌘L)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for Latency, p95" title="Actions for Latency, p95">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <div class="tr" role="row">
+              <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
+              <a class="hit" href="#" title="Certificates list, p95: the query, since its index was dropped">Certificates list, p95</a>
+              <svg aria-hidden="true" fill="none" height="18" stroke-width="1.5" viewBox="0 0 56 18" width="56">
+                <path style="stroke: var(--chart-before)" d="M2 14H28" stroke-dasharray="2 2"></path>
+                <path style="stroke: var(--warning)" d="M28 14L32 4H54"></path>
+              </svg>
+              <span class="num">40 ms</span>
+              <span class="num" style="color: var(--fg-strong)">1.6 s</span>
+              <span class="acts">
+                <button class="ib" aria-label="Ask the Lead about Certificates list, p95" title="Ask the Lead (⌘L)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for Certificates list, p95" title="Actions for Certificates list, p95">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <div class="tr" role="row">
+              <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
+              <a class="hit" href="#" title="Dead letters: on sbt-fulfilment">Dead letters</a>
+              <svg aria-hidden="true" fill="none" height="18" stroke-width="1.5" viewBox="0 0 56 18" width="56">
+                <path style="stroke: var(--chart-before)" d="M2 15H28" stroke-dasharray="2 2"></path>
+                <path style="stroke: var(--warning)" d="M28 15H42V7H54"></path>
+              </svg>
+              <span class="num">0</span>
+              <span class="num" style="color: var(--fg-strong)">2</span>
+              <span class="acts">
+                <button class="ib" aria-label="Ask the Lead about Dead letters" title="Ask the Lead (⌘L)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for Dead letters" title="Actions for Dead letters">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <div class="tr" role="row">
+              <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+              <a class="hit" href="#" title="Requests: as many as before">Requests</a>
+              <svg aria-hidden="true" fill="none" height="18" stroke-width="1.5" viewBox="0 0 56 18" width="56">
+                <path style="stroke: var(--chart-before)" d="M2 10H28" stroke-dasharray="2 2"></path>
+                <path style="stroke: var(--chart-1)" d="M28 10H54"></path>
+              </svg>
+              <span class="num">400/min</span>
+              <span class="num" style="color: var(--fg-strong)">400/min</span>
+              <span class="acts">
+                <button class="ib" aria-label="Ask the Lead about Requests" title="Ask the Lead (⌘L)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for Requests" title="Actions for Requests">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <div class="tr" role="row">
+              <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+              <a class="hit" href="#" title="Cost, in replicas: the same number and size">Cost, in replicas</a>
+              <svg aria-hidden="true" fill="none" height="18" stroke-width="1.5" viewBox="0 0 56 18" width="56">
+                <path style="stroke: var(--chart-before)" d="M2 10H28" stroke-dasharray="2 2"></path>
+                <path style="stroke: var(--chart-1)" d="M28 10H54"></path>
+              </svg>
+              <span class="num">2</span>
+              <span class="num" style="color: var(--fg-strong)">2</span>
+              <span class="acts">
+                <button class="ib" aria-label="Ask the Lead about Cost, in replicas" title="Ask the Lead (⌘L)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for Cost, in replicas" title="Actions for Cost, in replicas">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+          </div>
+        </section>
+        <section class="sec" aria-label="Suspects">
+          <div class="sh">
+            <h2 title="Changes that landed before the first failure, best match first">Suspects</h2>
+            <span class="n">3</span>
+          </div>
+          <div class="tbl" style="--cols: 12px minmax(0,1fr) 40px 56px 56px 64px 104px" aria-label="Suspects" role="table">
+            <div class="tr th" role="row">
+              <span></span>
+              <span role="columnheader">Change</span>
+              <span role="columnheader">At</span>
+              <span class="c" role="columnheader" title="It landed before the first failure">Before</span>
+              <span class="c" role="columnheader" title="The failing stack trace goes through it">In stack</span>
+              <span class="c" role="columnheader" title="Dev works, and dev does not have it">Not in dev</span>
+              <span></span>
+            </div>
+            <div class="tr" role="row">
+              <span class="kd" aria-label="Config change" data-k="config" role="img" title="Config change"></span>
+              <button class="hit" title="#51941 deploy-configuration, PR 8837. Shows the minute before">Certificates:Issuer emptied</button>
+              <span class="num">10:37</span>
+              <span class="c">
+                <span class="yes" aria-label="Yes" role="img">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="m3.5 8.5 3 3 6-7"></path>
+                  </svg>
+                </span>
+              </span>
+              <span class="c">
+                <span class="yes" aria-label="Yes" role="img">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="m3.5 8.5 3 3 6-7"></path>
+                  </svg>
+                </span>
+              </span>
+              <span class="c">
+                <span class="yes" aria-label="Yes" role="img">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="m3.5 8.5 3 3 6-7"></path>
+                  </svg>
+                </span>
+              </span>
+              <span class="acts on">
+                <button class="ib note" aria-label="The Lead’s note: Dev has a value here and no errors. Restoring it clears the 500s.">
+                  <span class="face" aria-hidden="true">
+                    <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                      <path d="M4 14.25V2.25"></path>
+                      <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+                    </svg>
+                  </span>
+                </button>
+                <a class="ib" aria-label="Show the diff of Certificates:Issuer emptied" href="#" title="Show Diff">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M5 2.5v7M1.5 6h7M7.5 13h7"></path>
+                  </svg>
+                </a>
+                <button class="ib" aria-label="Restore…" title="Restore…">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M5 3 2 6l3 3M2.5 6H10a3.5 3.5 0 0 1 0 7H6"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for Certificates:Issuer emptied" title="Actions for Certificates:Issuer emptied">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <div class="tr" role="row">
+              <span class="kd" aria-label="Release" data-k="deploy" role="img" title="Release"></span>
+              <button class="hit" title="#51938 build-deploy-api, ORD-812. Shows the minute before">api r-0f3a2</button>
+              <span class="num">10:41</span>
+              <span class="c">
+                <span class="yes" aria-label="Yes" role="img">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="m3.5 8.5 3 3 6-7"></path>
+                  </svg>
+                </span>
+              </span>
+              <span class="c">
+                <span class="yes" aria-label="Yes" role="img">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="m3.5 8.5 3 3 6-7"></path>
+                  </svg>
+                </span>
+              </span>
+              <span class="c"><span class="no" aria-label="No" role="img">–</span></span>
+              <span class="acts on">
+                <a class="ib" aria-label="Show the diff of api r-0f3a2" href="#" title="Show Diff">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M5 2.5v7M1.5 6h7M7.5 13h7"></path>
+                  </svg>
+                </a>
+                <button class="ib" aria-label="Move Traffic…" title="Move Traffic…">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M5 3 2 6l3 3M2.5 6H10a3.5 3.5 0 0 1 0 7H6"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for api r-0f3a2" title="Actions for api r-0f3a2">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <div class="tr" role="row">
+              <span class="kd" aria-label="Migration" data-k="database" role="img" title="Migration"></span>
+              <button class="hit" title="Slows the certificates list 40×, fails nothing. Shows the minute before">20261226_AddRotation</button>
+              <span class="num">10:40</span>
+              <span class="c">
+                <span class="yes" aria-label="Yes" role="img">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="m3.5 8.5 3 3 6-7"></path>
+                  </svg>
+                </span>
+              </span>
+              <span class="c"><span class="no" aria-label="No" role="img">–</span></span>
+              <span class="c"><span class="no" aria-label="No" role="img">–</span></span>
+              <span class="acts on">
+                <a class="ib" aria-label="Show the diff of 20261226_AddRotation" href="#" title="Show Diff">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M5 2.5v7M1.5 6h7M7.5 13h7"></path>
+                  </svg>
+                </a>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for 20261226_AddRotation" title="Actions for 20261226_AddRotation">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+          </div>
+        </section>
+      </div>
+      <div class="two">
+        <section class="sec" aria-label="Way back">
+          <div class="sh">
+            <h2 title="What can be undone if this release goes back, and what cannot">Way back</h2>
+          </div>
+          <div class="tbl" style="--cols: 12px 72px minmax(0,1fr) 112px 28px" aria-label="Way back" role="table">
+            <div class="tr" style="height: 28px" role="row">
+              <span class="mk" aria-label="Can go back" data-s="ok" role="img" title="Can go back"></span>
+              <a class="hit" href="#">Traffic</a>
+              <span title="r-8c1d4 is kept at 0%, ready">r-8c1d4 is kept at 0%, ready</span>
+              <span class="acts on">
+                <button class="btn sm">Move Traffic…</button>
+              </span>
+              <span class="acts">
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for Traffic" title="Actions for Traffic">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <div class="tr" style="height: 28px" role="row">
+              <span class="mk" aria-label="Can go back" data-s="ok" role="img" title="Can go back"></span>
+              <a class="hit" href="#">Config</a>
+              <span title="The Issuer from 10:36 is in the history">The Issuer from 10:36 is in the history</span>
+              <span class="acts on">
+                <button class="btn sm">Restore…</button>
+              </span>
+              <span class="acts">
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for Config" title="Actions for Config">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <div class="tr" style="height: 28px" role="row">
+              <span class="mk" aria-label="Stays" data-s="warn" role="img" title="Stays"></span>
+              <a class="hit" href="#">Database</a>
+              <span title="No undo: r-8c1d4 ignores the new column; the index stays dropped">No undo: r-8c1d4 ignores the new column; the index stays dropped</span>
+              <span class="acts on"></span>
+              <span class="acts">
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for Database" title="Actions for Database">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+          </div>
+        </section>
+        <section class="sec" aria-label="If it went to prod now">
+          <div class="sh">
+            <h2 title="What this ticket meets in prod, read from both environments">If it went to prod now</h2>
+          </div>
+          <div class="tbl" style="--cols: 12px minmax(0,1fr) 88px 88px 208px" aria-label="If it went to prod now" role="table">
+            <div class="tr th" role="row">
+              <span></span>
+              <span role="columnheader">It brings or reads</span>
+              <span role="columnheader">Nonprod</span>
+              <span role="columnheader">Prod</span>
+              <span role="columnheader">Then</span>
+            </div>
+            <div class="tr" role="row">
+              <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+              <a class="hit mono" href="#" title="Certificates:Issuer">Certificates:Issuer</a>
+              <span title="empty">empty</span>
+              <span title="set">set</span>
+              <span title="Set there, so the mapper has it">Set there, so the mapper has it</span>
+            </div>
+            <div class="tr" role="row">
+              <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
+              <a class="hit mono" href="#" title="20261226_AddRotation">20261226_AddRotation</a>
+              <span title="applied">applied</span>
+              <span title="not yet">not yet</span>
+              <span title="Drops the index there too">Drops the index there too</span>
+            </div>
+            <div class="tr" role="row">
+              <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+              <a class="hit mono" href="#" title="FeatureManagement:CertificateRotation">FeatureManagement:CertificateRotation</a>
+              <span title="on">on</span>
+              <span title="off">off</span>
+              <span title="Rotation stays off">Rotation stays off</span>
+            </div>
+            <div class="tr" role="row">
+              <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+              <a class="hit mono" href="#" title="Certificates:RotationDays">Certificates:RotationDays</a>
+              <span title="14">14</span>
+              <span title="30">30</span>
+              <span title="Its own value">Its own value</span>
+            </div>
+          </div>
+        </section>
+      </div>
+      <div class="two">
+        <section class="sec" aria-label="Gates">
+          <div class="sh">
+            <h2>Gates</h2>
+          </div>
+          <div class="tbl" style="--cols: 12px 176px minmax(0,1fr) 168px" aria-label="Gates" role="table">
+            <div class="tr" style="height: 28px" role="row">
+              <span class="mk" aria-label="Waits for you" data-s="wait" role="img" title="Waits for you"></span>
+              <a class="hit" href="#" title="approve-release">approve-release</a>
+              <span title="Asked 10:41. The Lead holds it">Asked 10:41. The Lead holds it</span>
+              <span class="acts on">
+                <button class="btn sm">Reject…</button>
+                <button class="btn sm">Approve…</button>
+              </span>
+            </div>
+            <div class="tr" style="height: 28px" role="row">
+              <span class="mk" aria-label="Failing" data-s="bad" role="img" title="Failing"></span>
+              <a class="hit" href="#" title="Healthy for 30 min">Healthy for 30 min</a>
+              <span title="Nonprod fails since 10:41">Nonprod fails since 10:41</span>
+              <span class="acts on"></span>
+            </div>
+            <div class="tr" style="height: 28px" role="row">
+              <span class="mk" aria-label="Passed" data-s="ok" role="img" title="Passed"></span>
+              <a class="hit" href="#" title="review-schema-change">review-schema-change</a>
+              <span title="By ‹reviewer› at 10:39">By ‹reviewer› at 10:39</span>
+              <span class="acts on"></span>
+            </div>
+            <div class="tr" style="height: 28px" role="row">
+              <span class="mk" aria-label="Not yet" data-s="none" role="img" title="Not yet"></span>
+              <a class="hit" href="#" title="check-release">check-release</a>
+              <span title="After the approval: version, digest, change window">After the approval: version, digest, change window</span>
+              <span class="acts on"></span>
+            </div>
+          </div>
+        </section>
+        <section class="sec" aria-label="Quality">
+          <div class="sh">
+            <h2>Quality</h2>
+            <span class="end"><a class="mono" href="#" title="The image all of this was checked on">sha256:9f2c…e01</a></span>
+          </div>
+          <div class="tbl" style="--cols: 12px 176px minmax(0,1fr)" aria-label="Quality" role="table">
+            <div class="tr" role="row">
+              <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
+              <a class="hit" href="#" title="Missing test">Missing test</a>
+              <span title="No test sets Certificates:Issuer to empty. The mapper is 64% covered">No test sets Certificates:Issuer to empty. The mapper is 64% covered</span>
+            </div>
+          </div>
+          <button class="fold" aria-expanded="false"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="m6 3.5 4.5 4.5L6 12.5"></path></svg>4 passed</button>
+        </section>
+      </div>
+      <section class="sec" aria-label="Runs">
+        <div class="sh">
+          <h2 title="Its own runs, and runs that touched what it uses">Runs</h2>
+          <span class="end"><a href="#">All</a></span>
+        </div>
+        <div class="tbl" style="--cols: 12px 56px 184px minmax(0,1fr) 264px 56px 48px 80px" aria-label="Runs" role="table">
+          <div class="tr th" role="row">
+            <span></span>
+            <span role="columnheader">Run</span>
+            <span role="columnheader">Pipeline</span>
+            <span role="columnheader">From</span>
+            <span role="columnheader">Stages</span>
+            <span class="num" role="columnheader">Took</span>
+            <span class="num" role="columnheader">At</span>
+            <span></span>
+          </div>
+          <div class="tr" role="row">
+            <span class="mk" aria-label="Failing" data-s="bad" role="img" title="Failing"></span>
+            <a class="hit mono" href="#">#51938</a>
+            <span title="build-deploy-api">build-deploy-api</span>
+            <span title="main @ 4e1c9d0 · PR 8841">main @ 4e1c9d0 · PR 8841</span>
+            <span data-keep=""><span class="seg" title="Built by 10:34"><span class="mk" aria-label="Healthy" data-s="ok" role="img"></span>Build</span><span class="seg" title="Live 10:36"><span class="mk" aria-label="Healthy" data-s="ok" role="img"></span>Dev</span><span class="seg" title="Live 10:41, failing after"><span class="mk" aria-label="Failing" data-s="bad" role="img"></span>Nonprod</span><span class="seg" title="Waits for approval, held by the Lead"><span class="mk" aria-label="Waits for you" data-s="wait" role="img"></span>Prod</span></span>
+            <span class="num">30 min</span>
+            <span class="num">10:28</span>
+            <span class="acts">
+              <a class="ib" aria-label="Pipeline YAML of build-deploy-api" href="#" title="Go to Pipeline YAML">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"></path>
+                </svg>
+              </a>
+              <button class="ib" aria-label="Ask the Lead about #51938" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for #51938" title="Actions for #51938">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="tr" role="row">
+            <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
+            <a class="hit mono" href="#">#51941</a>
+            <span title="deploy-configuration">deploy-configuration</span>
+            <span title="PR 8837 · its config change">PR 8837 · its config change</span>
+            <span data-keep=""><span class="seg" title="Applied 10:35, changed nothing"><span class="mk" aria-label="Healthy" data-s="ok" role="img"></span>Dev</span><span class="seg" title="Applied 10:37: emptied Certificates:Issuer"><span class="mk" aria-label="To watch" data-s="warn" role="img"></span>Nonprod</span><span class="seg" title="Applied 10:37, changed nothing"><span class="mk" aria-label="Healthy" data-s="ok" role="img"></span>Prod</span></span>
+            <span class="num">3 min</span>
+            <span class="num">10:35</span>
+            <span class="acts">
+              <a class="ib" aria-label="Pipeline YAML of deploy-configuration" href="#" title="Go to Pipeline YAML">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"></path>
+                </svg>
+              </a>
+              <button class="ib" aria-label="Ask the Lead about #51941" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for #51941" title="Actions for #51941">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="tr" role="row">
+            <span class="mk" aria-label="Passed" data-s="ok" role="img" title="Passed"></span>
+            <a class="hit mono" href="#">#51929</a>
+            <span title="validate-pull-request">validate-pull-request</span>
+            <span title="PR 8841">PR 8841</span>
+            <span data-keep=""><span class="seg" title="Passed"><span class="mk" aria-label="Healthy" data-s="ok" role="img"></span>Build</span><span class="seg" title="Passed"><span class="mk" aria-label="Healthy" data-s="ok" role="img"></span>Test</span><span class="seg" title="Gate passed"><span class="mk" aria-label="Healthy" data-s="ok" role="img"></span>Sonar</span></span>
+            <span class="num">7 min</span>
+            <span class="num">09:58</span>
+            <span class="acts">
+              <a class="ib" aria-label="Pipeline YAML of validate-pull-request" href="#" title="Go to Pipeline YAML">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"></path>
+                </svg>
+              </a>
+              <button class="ib" aria-label="Ask the Lead about #51929" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for #51929" title="Actions for #51929">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+        </div>
+        <button class="fold" aria-expanded="false"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="m6 3.5 4.5 4.5L6 12.5"></path></svg>13 events today</button>
+      </section>
+    </div>
+  </div>
+  <button class="scrim" aria-label="Close the menu"></button>
+  <div class="float menu" style="left: 748px; top: 472px" aria-label="Certificates:Issuer emptied" role="menu">
+    <a class="mi" id="float" href="#" role="menuitem">
+      <span class="ic">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M2.5 3.5h11v9h-11ZM2.5 6.5h11"></path>
+        </svg>
+      </span>
+      <span class="ml">Open</span>
+      <kbd>↩</kbd>
+    </a>
+    <div class="msep" role="separator"></div>
+    <div style="position: relative">
+      <button class="mi" aria-expanded="false" aria-haspopup="menu" role="menuitem">
+        <span class="ic">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"></path>
+          </svg>
+        </span>
+        <span class="ml">Go To</span>
+        <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+          <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+        </svg>
+      </button>
+    </div>
+    <div class="msep" role="separator"></div>
+    <button class="mi" id="mi2" aria-disabled="false" data-red="false" role="menuitem" title="">
+      <span class="ic">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M5.5 5.5h8v8h-8ZM10.5 3.5V2.5h-8v8h1"></path>
+        </svg>
+      </span>
+      <span class="ml">Copy Name</span>
+      <kbd>⌘C</kbd>
+    </button>
+    <button class="mi" id="mi3" aria-disabled="false" data-red="false" role="menuitem" title="">
+      <span class="ic">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M5.5 5.5h8v8h-8ZM10.5 3.5V2.5h-8v8h1"></path>
+        </svg>
+      </span>
+      <span class="ml">Copy az Command</span>
+      <kbd></kbd>
+    </button>
+    <button class="mi" id="mi4" aria-disabled="false" data-red="false" role="menuitem" title="">
+      <span class="ic">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M5.5 5.5h8v8h-8ZM10.5 3.5V2.5h-8v8h1"></path>
+        </svg>
+      </span>
+      <span class="ml">Copy Link</span>
+      <kbd></kbd>
+    </button>
+    <div class="msep" role="separator"></div>
+    <button class="mi" id="mi5" aria-disabled="false" data-red="false" role="menuitem" title="">
+      <span class="ic">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M5 3 2 6l3 3M2.5 6H10a3.5 3.5 0 0 1 0 7H6"></path>
+        </svg>
+      </span>
+      <span class="ml">Restore…</span>
+      <kbd></kbd>
+    </button>
+    <div class="msep" role="separator"></div>
+    <button class="mi" id="mi6" aria-disabled="false" data-red="false" role="menuitem" title="">
+      <span class="ic">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M5.5 2h5M6.5 2v4L4.5 9h7l-2-3V2M8 9v5"></path>
+        </svg>
+      </span>
+      <span class="ml">Pin to Band</span>
+      <kbd></kbd>
+    </button>
+    <button class="mi" id="mi7" aria-disabled="false" data-red="false" role="menuitem" title="">
+      <span class="ic">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M4 11V7a4 4 0 0 1 8 0v4l1 1H3ZM6.75 13.75h2.5"></path>
+        </svg>
+      </span>
+      <span class="ml">Alert Me When…</span>
+      <kbd></kbd>
+    </button>
+    <div class="mf">
+      <button class="mi" role="menuitem">
+        <span class="ic">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+          </svg>
+        </span>
+        <span class="ml">Ask the Lead about this</span>
+        <kbd>⌥⌘I</kbd>
+      </button>
+    </div>
+  </div>
+  <footer class="stat" aria-label="Status bar">
+    <span class="path clip">Factory <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">Delivery</span></span>
+    <span class="end"><span class="bi">main</span></span>
+  </footer>
+</div>

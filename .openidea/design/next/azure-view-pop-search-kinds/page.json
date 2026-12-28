@@ -1,0 +1,24 @@
+{
+  "title": "Search Everywhere, each kind",
+  "group": "azure-popups",
+  "place": 230,
+  "ownStyles": true,
+  "rows": [
+    { "id": "navigation-and-search", "title": "Navigation and search" }
+  ],
+  "frames": [
+    {
+      "id": "pop-search-kinds",
+      "title": "Search Everywhere, each kind",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "navigation-and-search",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1998,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 2038 }
+      ]
+    }
+  ]
+}

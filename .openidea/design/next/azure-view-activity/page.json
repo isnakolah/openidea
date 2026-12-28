@@ -1,0 +1,30 @@
+{
+  "title": "Activity: who changed what, and when",
+  "group": "azure-live-in-the-board",
+  "place": 50,
+  "ownStyles": true,
+  "rows": [
+    { "id": "the-system-live", "title": "The system, live" }
+  ],
+  "frames": [
+    {
+      "id": "activity",
+      "title": "Activity: who changed what, and when",
+      "caption": "The second round of the Azure view: one control for time, a menu on every live thing, and ten new screens.",
+      "row": "the-system-live",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1094,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1138 },
+        { "id": "menu", "title": "Menu", "height": 1138 },
+        { "id": "point", "title": "Point", "height": 1138 },
+        { "id": "confirm", "title": "Confirm", "height": 1138 },
+        { "id": "lead", "title": "Lead", "height": 1524 },
+        { "id": "past", "title": "Past", "height": 1138 },
+        { "id": "at-the-end", "title": "At the end", "height": 1138 }
+      ]
+    }
+  ]
+}

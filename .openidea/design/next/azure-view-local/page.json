@@ -1,0 +1,31 @@
+{
+  "title": "Your machine and nonprod",
+  "group": "azure-live-in-the-board",
+  "place": 230,
+  "ownStyles": true,
+  "rows": [
+    { "id": "access-cost-settings", "title": "Access, cost, settings" }
+  ],
+  "frames": [
+    {
+      "id": "local",
+      "title": "Your machine and nonprod",
+      "caption": "The second round of the Azure view: one control for time, a menu on every live thing, and ten new screens.",
+      "row": "access-cost-settings",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 822,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 866 },
+        { "id": "menu", "title": "Menu", "height": 866 },
+        { "id": "point", "title": "Point", "height": 866 },
+        { "id": "confirm", "title": "Confirm", "height": 866 },
+        { "id": "lead", "title": "Lead", "height": 1140 },
+        { "id": "past", "title": "Past", "height": 874 },
+        { "id": "on", "title": "On", "height": 866 },
+        { "id": "at-the-end", "title": "At the end", "height": 866 }
+      ]
+    }
+  ]
+}

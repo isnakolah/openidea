@@ -11,18 +11,68 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 body{margin:0}
-.map{--bg-island:#191a1c;--bg-elev:#212326;--border-content:#33353b;--border-error:#80383e;--border-warning:#694820;--fg-strong:#dfe1e5;--fg-secondary:#9fa2a8;--fg-muted:#8c8f95;--accent:#3871e1;--danger:#f57e84;--warning:#d59637;--success:#6db083;--mono:"JetBrains Mono",ui-monospace,monospace}
-.node{color:inherit;text-decoration:none}
-.node:hover{filter:brightness(1.18);text-decoration:none}
-.node:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ide{color-scheme:dark;
+--bg-frame:#26282c;--bg-island:#191a1c;--bg-elev:#212326;--bg-popup:#26282c;--bg-tooltip:#33353b;--bg-field:#191a1c;--bg-hover:#ffffff17;--bg-pressed:#ffffff29;--bg-selected:#2a4371;--bg-tab-selected:#233558;--bg-track:#40434a;--border-content:#33353b;--border-strong:#40434a;--border-popup:#40434a;--border-tab-selected:#2e4d89;--fg-strong:#dfe1e5;--fg:#d1d3d9;--fg-secondary:#9fa2a8;--fg-muted:#8c8f95;--fg-faint:#5f6269;
+--accent:#3871e1;--on-accent:#ffffff;--link:#71a1fe;--danger:#f57e84;--warning:#d59637;--success:#6db083;--info:#548af7;--bg-feedback-error:#56272b;--border-feedback-error:#80383e;--bg-feedback-warning:#44321d;--border-feedback-warning:#694820;--bg-feedback-success:#203b2a;--border-feedback-success:#29583c;--bg-feedback-info:#233558;--border-feedback-info:#2e4d89;
+--fg-editor:#bcbec4;--syn-keyword:#cf8e6d;--syn-string:#6aab73;--syn-number:#2aacb8;--syn-function:#56a8f5;--syn-property:#c77dbb;--syn-tag:#d5b778;--syn-comment:#7a7e85;--chart-1:#3871e1;--chart-2:#42c3d4;--chart-before:#8c8f95;--map-line:#4b5059;
+--env-dev-bg:#191a1c;--env-dev-fg:#dfe1e5;--env-dev-line:#5f6269;--env-nonprod-bg:#40434a;--env-nonprod-fg:#dfe1e5;--env-nonprod-line:#5f6269;--env-prod-bg:#dfe1e5;--env-prod-fg:#191a1c;--env-prod-line:#dfe1e5;--kind-deploy:#3871e1;--kind-config:#c77dbb;--kind-database:#2aa395;--kind-events:#b78cf2;--kind-infra:#9fa2a8;--role-lead:#b3ae60;--role-builder:#2aa395;--role-tester:#6db083;--role-reviewer:#c77dbb;--status-testing:#3bb0ba;--status-review:#b78cf2;
+--shadow-popup:0 6px 20px rgba(0,0,0,.45);--shadow-dialog:0 0 0 .5px rgba(0,0,0,.6),0 10px 24px rgba(0,0,0,.35),0 24px 72px rgba(0,0,0,.45);
+--mono:"JetBrains Mono",ui-monospace,Menlo,monospace;}
+.ide[data-theme="light"]{color-scheme:light;
+--bg-frame:#e9eaee;--bg-island:#ffffff;--bg-elev:#f7f8f9;--bg-popup:#ffffff;--bg-tooltip:#ffffff;--bg-field:#ffffff;--bg-hover:#00000012;--bg-pressed:#00000020;--bg-selected:#d0dffe;--bg-tab-selected:#e3ebfe;--bg-track:#dddfe4;--border-content:#dddfe4;--border-strong:#d1d3d9;--border-popup:#d1d3d9;--border-tab-selected:#a7c5ff;--fg-strong:#000000;--fg:#000000;--fg-secondary:#5f6269;--fg-muted:#6c707e;--fg-faint:#9fa2a8;
+--accent:#3871e1;--on-accent:#ffffff;--link:#2f5eb9;--danger:#c54e58;--warning:#a56906;--success:#338555;--info:#3871e1;--bg-feedback-error:#fff6f5;--border-feedback-error:#ffc4c5;--bg-feedback-warning:#fff6e9;--border-feedback-warning:#f4cd9a;--bg-feedback-success:#f5faf3;--border-feedback-success:#bbdbc2;--bg-feedback-info:#f7f8ff;--border-feedback-info:#bdd3ff;
+--fg-editor:#080808;--syn-keyword:#0033b3;--syn-string:#067d17;--syn-number:#1750eb;--syn-function:#00627a;--syn-property:#871094;--syn-tag:#0033b3;--syn-comment:#8c8c8c;--chart-1:#2f5eb9;--chart-2:#1f9483;--chart-before:#8b8e94;--map-line:#aeb3c2;
+--env-dev-bg:#ffffff;--env-dev-fg:#000000;--env-dev-line:#a8adbd;--env-nonprod-bg:#dddfe4;--env-nonprod-fg:#000000;--env-nonprod-line:#c3c5cb;--env-prod-bg:#27282e;--env-prod-fg:#ffffff;--env-prod-line:#27282e;--kind-deploy:#3871e1;--kind-config:#871094;--kind-database:#1f9483;--kind-events:#8250c4;--kind-infra:#6c707e;--role-lead:#9e880d;--role-builder:#1f9483;--role-tester:#338555;--role-reviewer:#871094;--status-testing:#0b7c88;--status-review:#8250c4;
+--shadow-popup:0 6px 20px rgba(0,0,0,.12);--shadow-dialog:0 0 0 .5px rgba(0,0,0,.1),0 10px 24px rgba(0,0,0,.1),0 24px 72px rgba(0,0,0,.2);}
+.map{font-family:Inter,system-ui,sans-serif;position:relative;width:1066px;height:320px;box-sizing:border-box;font-size:12px;line-height:16px;color:var(--fg-secondary);background:var(--bg-island)}
+.map *{box-sizing:border-box}
+.map svg{display:block}
+.map b{font-weight:600;font-size:13px;color:var(--fg-strong)}
+.map small{font-size:11px;color:var(--fg-secondary)}
+.map .id{font-family:var(--mono);font-size:11px;color:var(--fg-muted)}
+.map .mk{flex:none;display:inline-block;width:12px;height:12px}
+.map .mk[data-s="ok"]{background:var(--success);-webkit-mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M6%201A5%205%200%201%201%206%2011A5%205%200%200%201%206%201ZM3.041%206.745L5.314%209.018L9.057%204.859L7.943%203.855L5.257%206.839L4.102%205.684Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat;mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M6%201A5%205%200%201%201%206%2011A5%205%200%200%201%206%201ZM3.041%206.745L5.314%209.018L9.057%204.859L7.943%203.855L5.257%206.839L4.102%205.684Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat}
+.map .mk[data-s="warn"]{background:var(--warning);-webkit-mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M6%202L10.25%2010.25L1.75%2010.25ZM5.25%205h1.5v2h-1.5zM5.25%208h1.5v1.5h-1.5z%22%20fill%3D%22%23000%22%2F%3E%3Cpath%20d%3D%22M6%202L10.25%2010.25L1.75%2010.25Z%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat;mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M6%202L10.25%2010.25L1.75%2010.25ZM5.25%205h1.5v2h-1.5zM5.25%208h1.5v1.5h-1.5z%22%20fill%3D%22%23000%22%2F%3E%3Cpath%20d%3D%22M6%202L10.25%2010.25L1.75%2010.25Z%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat}
+.map .mk[data-s="bad"]{background:var(--danger);-webkit-mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M3.25%203.25L8.75%208.75M8.75%203.25L3.25%208.75%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat;mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M3.25%203.25L8.75%208.75M8.75%203.25L3.25%208.75%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat}
+.map .in{position:absolute;inset:0;container:map / inline-size}
+.map .side>*{overflow:hidden;text-overflow:ellipsis}
+@container map (max-width:900px){.map .wm,.map .node .sub{display:none}.map .node>a{gap:6px;padding:0 6px}.map .side{padding:2px 6px}}
+.map .line{position:absolute;pointer-events:none}
+.map .node{position:absolute;border:1px solid var(--border-content);border-radius:8px;background:var(--bg-elev)}
+.map .node[data-s="warn"]{border-color:var(--border-feedback-warning);background:color-mix(in srgb,var(--warning) 9%,var(--bg-island))}
+.map .node[data-s="bad"]{border-color:var(--danger);background:color-mix(in srgb,var(--danger) 12%,var(--bg-island))}
+.map .node[data-f="in"]{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 32%,transparent)}
+.map [data-f="out"]{opacity:.38}
+.map .node>a{display:flex;align-items:center;gap:8px;height:100%;padding:0 10px;border-radius:7px;color:inherit;text-decoration:none}
+.map .node>a:hover{background:var(--bg-hover)}
+.map .node>a>.tx{min-width:0}
+.map .node>a>.tx>span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.map .kb{position:absolute;top:2px;right:2px;display:flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:6px;background:none;color:var(--fg-muted);opacity:0}
+.map .node:hover .kb,.map .kb:focus-visible,.map .kb[aria-expanded="true"]{opacity:1}
+.map .kb:hover{background:var(--bg-pressed);color:var(--fg-strong)}
+.map a:focus-visible,.map button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.map .side{position:absolute;top:180px;height:88px;padding:2px 10px;display:flex;flex-direction:column;gap:3px;font-size:11px;line-height:15px;color:var(--fg-secondary);white-space:nowrap;overflow:hidden}
+.map .side b{font-size:11px}
+.map .env{display:inline-block;height:18px;padding:0 6px;border-radius:4px;font-size:11px;line-height:18px;font-weight:600;background:var(--env-nonprod-bg);color:var(--env-nonprod-fg);box-shadow:inset 0 0 0 1px var(--env-nonprod-line)}
+.map .env[data-env="dev"]{background:var(--env-dev-bg);color:var(--env-dev-fg);box-shadow:inset 0 0 0 1px var(--env-dev-line)}
+.map .env[data-env="prod"]{background:var(--env-prod-bg);color:var(--env-prod-fg);box-shadow:inset 0 0 0 1px var(--env-prod-line)}
+.map .tele{position:absolute;left:0;right:0;top:288px;height:28px;margin:0 16px;padding:0 10px;display:block;border-radius:6px;font-size:12px;line-height:26px;color:var(--fg-secondary);text-decoration:none;border:1px dashed var(--border-content);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.map .tele:hover{background:var(--bg-hover)}
+.map .out{display:none;position:absolute;right:5px;bottom:5px;color:var(--fg-muted)}
+.map .node>a:hover>.out,.map .node>a:focus-visible>.out{display:block}
+.map .mm{position:absolute;z-index:21;width:232px;padding:6px;border:1px solid var(--border-popup);border-radius:10px;background:var(--bg-popup);box-shadow:var(--shadow-popup);font-size:13px;color:var(--fg-strong)}
+.map .mm a,.map .mm button{display:flex;align-items:center;width:100%;height:24px;padding:0 8px;border:0;border-radius:4px;background:none;font:inherit;color:var(--fg-strong);text-decoration:none;text-align:left;white-space:nowrap}
+.map .mm a:hover,.map .mm button:hover,.map .mm a:focus-visible,.map .mm button:focus-visible{outline:none;background:var(--bg-selected)}
+.map .mm i{display:block;height:1px;margin:4px 8px;background:var(--border-content)}
+.map .mm kbd{margin-left:auto;font:12px system-ui,sans-serif;color:var(--fg-muted)}
 </style>
 </helmet>
-<div class="map" role="group" aria-label="{{mapLabel}}" style="position: relative; width: 1066px; height: 320px; font-family: Inter, system-ui, sans-serif; color: var(--fg-strong); font-size: 13px; background: var(--bg-island)">
-<div style="position: absolute; left: 16px; top: 284px; width: 1034px; height: 28px; box-sizing: border-box; border-radius: 8px; background: #26282c; border: 1px dashed #3a3d43"></div>
-<div style="position: absolute; left: 30px; top: 290px; width: 1000px; font-size: 12px; line-height: 16px; color: var(--fg-secondary)">Every service sends spans, logs and metrics to <b style="font-weight: 600; color: #dfe1e5">{{appi}}</b> · {{law}}</div>
+<div class="ide map" data-theme="{{theme}}" role="group" aria-label="{{mapLabel}}" style="height: 320px; max-width: {{maxW}}">
+<div class="in">
+<sc-for list="{{lines}}" as="l" hint-placeholder-count="11"><span class="line" aria-hidden="true" style="left: {{l.x}}; top: {{l.y}}; width: {{l.w}}; height: {{l.h}}; border-top: {{l.top}}; border-left: {{l.side}}"></span></sc-for>
 
 <sc-if value="{{animate}}" hint-placeholder-val="{{ true }}">
-<svg aria-hidden="true" width="1066" height="284" viewBox="0 0 1066 284" style="position: absolute; left: 0; top: 0; width: 1066px; height: 284px; pointer-events: none; overflow: visible">
+<svg aria-hidden="true" viewBox="0 0 1066 284" preserveAspectRatio="none" style="position: absolute; left: 0; top: 0; width: 100%; height: 284px; pointer-events: none; overflow: visible">
 <circle r="{{dotR}}" fill="{{dot1}}"><animateMotion dur="1.4s" begin="-0.2s" repeatCount="indefinite" path="{{p1}}"></animateMotion></circle>
 <circle r="{{dotR}}" fill="{{dot1}}"><animateMotion dur="1.4s" begin="-0.9s" repeatCount="indefinite" path="{{p1}}"></animateMotion></circle>
 <circle r="{{dotR}}" fill="{{dot2}}"><animateMotion dur="1.1s" begin="-0.4s" repeatCount="indefinite" path="{{p2}}"></animateMotion></circle>
@@ -32,161 +82,229 @@ body{margin:0}
 </svg>
 </sc-if>
 <sc-if value="{{still}}" hint-placeholder-val="{{ false }}">
-<svg aria-hidden="true" width="1066" height="284" viewBox="0 0 1066 284" style="position: absolute; left: 0; top: 0; width: 1066px; height: 284px; pointer-events: none; overflow: visible">
+<svg aria-hidden="true" viewBox="0 0 1066 284" preserveAspectRatio="none" style="position: absolute; left: 0; top: 0; width: 100%; height: 284px; pointer-events: none; overflow: visible">
 <circle cx="222" cy="138" r="{{dotR}}" fill="{{dot1}}"></circle><circle cx="520" cy="138" r="{{dotR}}" fill="{{dot2b}}"></circle><circle cx="840" cy="26" r="{{dotR}}" fill="{{dot3}}"></circle>
 </svg>
 </sc-if>
 
-<svg aria-hidden="true" width="8" height="42" viewBox="0 0 8 42" preserveAspectRatio="none" style="position: absolute; left: 87px; top: 64px; width: 8px; height: 42px; overflow: visible; fill: none; stroke: {{eFe}}; stroke-width: 1.5; stroke-linecap: round"><path d="M 4 42 L 4 0"></path></svg>
-<svg role="img" aria-label="From callers to the bff" width="113" height="8" viewBox="0 0 113 8" preserveAspectRatio="none" style="position: absolute; left: 166px; top: 134px; width: 113px; height: 8px; overflow: visible; fill: none; stroke: {{eMain}}; stroke-width: {{wMain}}; stroke-linecap: round"><path d="M 0 4 L 113 4"></path></svg>
-<svg role="img" aria-label="From the bff to the api" width="69" height="8" viewBox="0 0 69 8" preserveAspectRatio="none" style="position: absolute; left: 490px; top: 134px; width: 69px; height: 8px; overflow: visible; fill: none; stroke: {{eApi}}; stroke-width: {{wApi}}; stroke-linecap: round"><path d="M 0 4 L 69 4"></path></svg>
-<svg aria-hidden="true" width="46" height="8" viewBox="0 0 46 8" preserveAspectRatio="none" style="position: absolute; left: 770px; top: 134px; width: 46px; height: 8px; overflow: visible; fill: none; stroke: {{eOut}}; stroke-width: {{wOut}}; stroke-linecap: round"><path d="M 0 4 L 46 4"></path></svg>
-<svg aria-hidden="true" width="8" height="112" viewBox="0 0 8 112" preserveAspectRatio="none" style="position: absolute; left: 812px; top: 26px; width: 8px; height: 112px; overflow: visible; fill: none; stroke: {{eUp}}; stroke-width: {{wUp}}; stroke-linecap: round"><path d="M 4 0 L 4 112"></path></svg>
-<svg aria-hidden="true" width="8" height="112" viewBox="0 0 8 112" preserveAspectRatio="none" style="position: absolute; left: 812px; top: 138px; width: 8px; height: 112px; overflow: visible; fill: none; stroke: #4a4e56; stroke-width: 1.5; stroke-linecap: round"><path d="M 4 0 L 4 112"></path></svg>
-<svg role="img" aria-label="From the api to Postgres" width="47" height="8" viewBox="0 0 47 8" preserveAspectRatio="none" style="position: absolute; left: 816px; top: 22px; width: 47px; height: 8px; overflow: visible; fill: none; stroke: {{ePg}}; stroke-width: {{wPg}}; stroke-linecap: round"><path d="M 0 4 L 47 4"></path></svg>
-<svg role="img" aria-label="From the api to Redis" width="47" height="8" viewBox="0 0 47 8" preserveAspectRatio="none" style="position: absolute; left: 816px; top: 78px; width: 47px; height: 8px; overflow: visible; fill: none; stroke: #4a4e56; stroke-width: 1.5; stroke-linecap: round"><path d="M 0 4 L 47 4"></path></svg>
-<svg role="img" aria-label="Between the api and Service Bus, both ways, asynchronous" width="47" height="8" viewBox="0 0 47 8" preserveAspectRatio="none" style="position: absolute; left: 816px; top: 134px; width: 47px; height: 8px; overflow: visible; fill: none; stroke: {{eSb}}; stroke-width: 1.5; stroke-dasharray: 4 4; stroke-linecap: round"><path d="M 0 4 L 47 4"></path></svg>
-<svg role="img" aria-label="From the api to App Configuration" width="47" height="8" viewBox="0 0 47 8" preserveAspectRatio="none" style="position: absolute; left: 816px; top: 190px; width: 47px; height: 8px; overflow: visible; fill: none; stroke: {{eCfg}}; stroke-width: 1.5; stroke-linecap: round"><path d="M 0 4 L 47 4"></path></svg>
-<svg role="img" aria-label="From the api to Key Vault" width="47" height="8" viewBox="0 0 47 8" preserveAspectRatio="none" style="position: absolute; left: 816px; top: 246px; width: 47px; height: 8px; overflow: visible; fill: none; stroke: #4a4e56; stroke-width: 1.5; stroke-linecap: round"><path d="M 0 4 L 47 4"></path></svg>
+<div style="position: absolute; left: {{envX}}; top: 20px; white-space: nowrap"><span class="env" data-env="{{envId}}">{{chipLabel}}</span><br><small>{{chipSub}}</small></div>
 
-<div style="position: absolute; left: 230px; top: 16px; width: 230px; height: 48px; box-sizing: border-box; padding: 6px 12px; display: flex; align-items: center; gap: 10px; border-radius: 10px; background: var(--bg-elev)"><span style="line-height: 1.3"><span style="display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; padding: 1px 7px; border-radius: 5px; background: {{chipBg}}; color: {{chipFg}}; border: 1px solid {{chipBorder}}">{{chipLabel}}</span><br><span style="font-size: 12px; color: var(--fg-secondary)">{{chipSub}}</span></span></div>
+<sc-for list="{{nodes}}" as="n" hint-placeholder-count="10">
+<div class="node" data-s="{{n.s}}" data-f="{{n.f}}" style="left: {{n.x}}; top: {{n.y}}; width: {{n.w}}; height: {{n.h}}">
+<a href="{{n.href}}" aria-label="{{n.label}}" title="{{n.tip}}" onContextMenu="{{n.menu}}"><span class="mk" data-s="{{n.s}}"></span><span class="tx"><span><b>{{n.na}}<span class="wm">{{n.nz}}</span></b> <span class="{{n.subClass}}">{{n.sub}}</span></span><span style="font-size: 11px; color: {{n.mc}}"><span class="wm">{{n.a}}</span>{{n.b}}<span class="wm">{{n.z}}</span></span></span><span class="out" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h9.5M8.5 4l4 4-4 4"></path></svg></span></a>
+<button class="kb" aria-label="{{n.more}}" title="{{n.more}}" aria-haspopup="menu" aria-expanded="{{n.open}}" onClick="{{n.menu}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path></svg></button>
+</div>
+</sc-for>
 
-<svg aria-hidden="true" width="8" height="42" viewBox="0 0 8 42" preserveAspectRatio="none" style="position: absolute; left: 661px; top: 64px; width: 8px; height: 42px; overflow: visible; fill: none; stroke: #4a4e56; stroke-width: 1.5; stroke-dasharray: 2 3; stroke-linecap: round"><path d="M 4 0 L 4 42"></path></svg>
-<a class="node" href="Registry.dc.html" aria-label="{{reg.label}}" style="position: absolute; left: 560px; top: 16px; width: 210px; height: 48px; box-sizing: border-box; padding: 6px 10px; display: flex; align-items: center; gap: 9px; background: {{reg.bg}}; border: 1px solid {{reg.border}}; border-radius: 10px; box-shadow: {{reg.shadow}}; opacity: {{reg.opacity}}"><span style="flex: none; width: 12px; height: 12px; background: {{reg.color}}; -webkit-mask: {{reg.mask}}; mask: {{reg.mask}}"></span><span style="line-height: 1.3; white-space: nowrap"><b style="font-weight: 600">Registry</b> <span style="font-family: var(--mono); font-size: 11px; color: var(--fg-muted)">{{acr}}</span><br><span style="font-size: 11px; color: {{reg.mc}}">{{reg.m}}</span></span></a>
+<div class="side" data-f="{{f.callers}}" style="left: {{sideA}}; width: {{sideAw}}"><small>{{callTitle}}</small><sc-for list="{{callLines}}" as="cl" hint-placeholder-count="3"><span><b style="color: {{cl.c}}">{{cl.k}}</b> {{cl.t}}</span></sc-for></div>
+<div class="side" data-f="{{f.bff}}" style="left: {{sideB}}; width: {{sideBw}}"><small>{{panelTitle}}</small><sc-if value="{{chart}}" hint-placeholder-val="{{ true }}"><svg viewBox="0 0 190 30" preserveAspectRatio="none" role="img" aria-label="{{bffChartLabel}}" style="width: 100%; height: 30px"><polyline points="{{reqPts}}" fill="none" stroke-width="1.5" style="stroke: var(--chart-1)"></polyline><polyline points="{{bffErr}}" fill="none" stroke-width="1.5" style="stroke: var(--danger)"></polyline></svg></sc-if><sc-for list="{{bffLines}}" as="bl" hint-placeholder-count="1"><span style="color: {{bl.c}}">{{bl.t}}</span></sc-for></div>
+<div class="side" data-f="{{f.api}}" style="left: {{sideC}}; width: {{sideBw}}"><small>{{panelTitle}}</small><sc-if value="{{chart}}" hint-placeholder-val="{{ true }}"><svg viewBox="0 0 190 30" preserveAspectRatio="none" role="img" aria-label="{{apiChartLabel}}" style="width: 100%; height: 30px"><polyline points="{{apiReq}}" fill="none" stroke-width="1.5" style="stroke: var(--chart-1)"></polyline><polyline points="{{apiErr}}" fill="none" stroke-width="1.5" style="stroke: var(--danger)"></polyline></svg></sc-if><sc-for list="{{apiLines}}" as="al" hint-placeholder-count="1"><span style="color: {{al.c}}">{{al.t}}</span></sc-for></div>
 
-<a class="node" href="App.dc.html" aria-label="{{fe.label}}" style="position: absolute; left: 16px; top: 16px; width: 150px; height: 48px; box-sizing: border-box; padding: 6px 10px; display: flex; align-items: center; gap: 9px; background: {{fe.bg}}; border: 1px solid {{fe.border}}; border-radius: 10px; box-shadow: {{fe.shadow}}; opacity: {{fe.opacity}}"><span style="flex: none; width: 12px; height: 12px; background: {{fe.color}}; -webkit-mask: {{fe.mask}}; mask: {{fe.mask}}"></span><span style="line-height: 1.3; white-space: nowrap"><b style="font-weight: 600">fe</b> <span style="font-family: var(--mono); font-size: 11px; color: var(--fg-muted)">{{fe.rev}}</span><br><span style="font-size: 11px; color: {{fe.mc}}">{{fe.m}}</span></span></a>
+<a class="tele" href="Logs.dc.html" title="Every service sends its traces, logs and metrics here. Opens Logs">Logs <span class="id">{{appi}} · {{law}}</span></a>
+</div>
 
-<a class="node" href="Journey.dc.html" aria-label="{{callers.label}}" style="position: absolute; left: 16px; top: 106px; width: 150px; height: 64px; box-sizing: border-box; padding: 8px 10px; display: flex; align-items: center; gap: 9px; background: {{callers.bg}}; border: 1px solid {{callers.border}}; border-radius: 10px; box-shadow: {{callers.shadow}}; opacity: {{callers.opacity}}"><span style="flex: none; width: 12px; height: 12px; background: {{callers.color}}; -webkit-mask: {{callers.mask}}; mask: {{callers.mask}}"></span><span style="line-height: 1.3; white-space: nowrap"><span style="font-size: 11px; letter-spacing: 0.06em; color: var(--fg-muted)">WHO CALLS</span><br><b style="font-weight: 600">Tests, people</b><br><span style="font-size: 11px; color: {{callers.mc}}">{{callers.m}}</span></span></a>
-
-<a class="node" href="App.dc.html" aria-label="{{bff.label}}" style="position: absolute; left: 280px; top: 106px; width: 210px; height: 64px; box-sizing: border-box; padding: 8px 10px; display: flex; align-items: center; gap: 9px; background: {{bff.bg}}; border: 1px solid {{bff.border}}; border-radius: 10px; box-shadow: {{bff.shadow}}; opacity: {{bff.opacity}}"><span style="flex: none; width: 12px; height: 12px; background: {{bff.color}}; -webkit-mask: {{bff.mask}}; mask: {{bff.mask}}"></span><span style="line-height: 1.3; white-space: nowrap"><span style="font-size: 11px; letter-spacing: 0.06em; color: var(--fg-muted)">CONTAINER APP</span><br><b style="font-weight: 600">bff</b> <span style="font-family: var(--mono); font-size: 11px; color: var(--fg-muted)">{{bff.rev}}</span><br><span style="font-size: 11px; color: {{bff.mc}}">{{bff.m}}</span></span></a>
-
-<a class="node" href="App.dc.html" aria-label="{{api.label}}" style="position: absolute; left: 560px; top: 106px; width: 210px; height: 64px; box-sizing: border-box; padding: 8px 10px; display: flex; align-items: center; gap: 9px; background: {{api.bg}}; border: 1px solid {{api.border}}; border-radius: 10px; box-shadow: {{api.shadow}}; opacity: {{api.opacity}}"><span style="flex: none; width: 12px; height: 12px; background: {{api.color}}; -webkit-mask: {{api.mask}}; mask: {{api.mask}}"></span><span style="line-height: 1.3; white-space: nowrap"><span style="font-size: 11px; letter-spacing: 0.06em; color: var(--fg-muted)">CONTAINER APP</span><br><b style="font-weight: 600">api</b> <span style="font-family: var(--mono); font-size: 11px; color: var(--fg-muted)">{{api.rev}}</span><br><span style="font-size: 11px; color: {{api.mc}}">{{api.m}}</span></span></a>
-
-<div style="position: absolute; left: 16px; top: 180px; width: 150px; height: 92px; box-sizing: border-box; padding: 7px 10px; background: var(--bg-elev); border-radius: 8px; display: flex; flex-direction: column; gap: 3px; opacity: {{callers.opacity}}"><span style="font-size: 11px; letter-spacing: 0.06em; color: var(--fg-muted)">{{callTitle}}</span><sc-for list="{{callLines}}" as="cl" hint-placeholder-count="3"><span style="font-size: 11px; line-height: 15px; white-space: nowrap"><b style="font-weight: 600; color: {{cl.c}}">{{cl.k}}</b> <span style="color: var(--fg-secondary)">{{cl.t}}</span></span></sc-for></div>
-
-<div style="position: absolute; left: 280px; top: 180px; width: 210px; height: 92px; box-sizing: border-box; padding: 7px 10px; background: var(--bg-elev); border-radius: 8px; display: flex; flex-direction: column; gap: 3px; opacity: {{bff.opacity}}"><span style="font-size: 11px; letter-spacing: 0.06em; color: var(--fg-muted)">{{panelTitle}}</span><sc-if value="{{chart}}" hint-placeholder-val="{{ true }}"><svg width="190" height="30" viewBox="0 0 190 30" preserveAspectRatio="none" role="img" aria-label="{{bffChartLabel}}" style="width: 190px; height: 30px"><polyline points="{{reqPts}}" fill="none" stroke="#3871e1" stroke-width="1.4"></polyline><polyline points="{{bffErr}}" fill="none" stroke="#f57e84" stroke-width="1.4"></polyline></svg></sc-if><sc-for list="{{bffLines}}" as="bl" hint-placeholder-count="1"><span style="font-size: 11px; line-height: 15px; color: {{bl.c}}; white-space: nowrap">{{bl.t}}</span></sc-for></div>
-
-<div style="position: absolute; left: 560px; top: 180px; width: 210px; height: 92px; box-sizing: border-box; padding: 7px 10px; background: var(--bg-elev); border-radius: 8px; display: flex; flex-direction: column; gap: 3px; opacity: {{api.opacity}}"><span style="font-size: 11px; letter-spacing: 0.06em; color: var(--fg-muted)">{{panelTitle}}</span><sc-if value="{{chart}}" hint-placeholder-val="{{ true }}"><svg width="190" height="30" viewBox="0 0 190 30" preserveAspectRatio="none" role="img" aria-label="{{apiChartLabel}}" style="width: 190px; height: 30px"><polyline points="{{apiReq}}" fill="none" stroke="#3871e1" stroke-width="1.4"></polyline><polyline points="{{apiErr}}" fill="none" stroke="#f57e84" stroke-width="1.4"></polyline></svg></sc-if><sc-for list="{{apiLines}}" as="al" hint-placeholder-count="1"><span style="font-size: 11px; line-height: 15px; color: {{al.c}}; white-space: nowrap">{{al.t}}</span></sc-for></div>
-
-<a class="node" href="Postgres.dc.html" aria-label="{{pg.label}}" style="position: absolute; left: 864px; top: 4px; width: 186px; height: 44px; box-sizing: border-box; padding: 5px 10px; display: flex; align-items: center; gap: 9px; background: {{pg.bg}}; border: 1px solid {{pg.border}}; border-radius: 10px; box-shadow: {{pg.shadow}}; opacity: {{pg.opacity}}"><span style="flex: none; width: 12px; height: 12px; background: {{pg.color}}; -webkit-mask: {{pg.mask}}; mask: {{pg.mask}}"></span><span style="line-height: 1.3; white-space: nowrap"><b style="font-weight: 600">Postgres</b> <span style="font-size: 11px; color: var(--fg-muted)">certdb</span><br><span style="font-size: 11px; color: {{pg.mc}}">{{pg.m}}</span></span></a>
-
-<div role="group" aria-label="{{redis.label}}" style="position: absolute; left: 864px; top: 60px; width: 186px; height: 44px; box-sizing: border-box; padding: 5px 10px; display: flex; align-items: center; gap: 9px; background: {{redis.bg}}; border: 1px solid {{redis.border}}; border-radius: 10px; box-shadow: {{redis.shadow}}; opacity: {{redis.opacity}}"><span style="flex: none; width: 12px; height: 12px; background: {{redis.color}}; -webkit-mask: {{redis.mask}}; mask: {{redis.mask}}"></span><span style="line-height: 1.3; white-space: nowrap"><b style="font-weight: 600">Redis</b> <span style="font-size: 11px; color: var(--fg-muted)">sessions, cache</span><br><span style="font-size: 11px; color: {{redis.mc}}">{{redis.m}}</span></span></div>
-
-<a class="node" href="ServiceBus.dc.html" aria-label="{{sb.label}}" style="position: absolute; left: 864px; top: 116px; width: 186px; height: 44px; box-sizing: border-box; padding: 5px 10px; display: flex; align-items: center; gap: 9px; background: {{sb.bg}}; border: 1px solid {{sb.border}}; border-radius: 10px; box-shadow: {{sb.shadow}}; opacity: {{sb.opacity}}"><span style="flex: none; width: 12px; height: 12px; background: {{sb.color}}; -webkit-mask: {{sb.mask}}; mask: {{sb.mask}}"></span><span style="line-height: 1.3; white-space: nowrap"><b style="font-weight: 600">Service Bus</b> <span style="font-size: 11px; color: var(--fg-muted)">2 topics</span><br><span style="font-size: 11px; color: {{sb.mc}}">{{sb.m}}</span></span></a>
-
-<a class="node" href="Config.dc.html" aria-label="{{appcs.label}}" style="position: absolute; left: 864px; top: 172px; width: 186px; height: 44px; box-sizing: border-box; padding: 5px 10px; display: flex; align-items: center; gap: 9px; background: {{appcs.bg}}; border: 1px solid {{appcs.border}}; border-radius: 10px; box-shadow: {{appcs.shadow}}; opacity: {{appcs.opacity}}"><span style="flex: none; width: 12px; height: 12px; background: {{appcs.color}}; -webkit-mask: {{appcs.mask}}; mask: {{appcs.mask}}"></span><span style="line-height: 1.3; white-space: nowrap"><b style="font-weight: 600">App Configuration</b><br><span style="font-size: 11px; color: {{appcs.mc}}">{{appcs.m}}</span></span></a>
-
-<a class="node" href="Config.dc.html" aria-label="{{kv.label}}" style="position: absolute; left: 864px; top: 228px; width: 186px; height: 44px; box-sizing: border-box; padding: 5px 10px; display: flex; align-items: center; gap: 9px; background: {{kv.bg}}; border: 1px solid {{kv.border}}; border-radius: 10px; box-shadow: {{kv.shadow}}; opacity: {{kv.opacity}}"><span style="flex: none; width: 12px; height: 12px; background: {{kv.color}}; -webkit-mask: {{kv.mask}}; mask: {{kv.mask}}"></span><span style="line-height: 1.3; white-space: nowrap"><b style="font-weight: 600">Key Vault</b> <span style="font-size: 11px; color: var(--fg-muted)">references</span><br><span style="font-size: 11px; color: {{kv.mc}}">{{kv.m}}</span></span></a>
+<sc-if value="{{menu}}" hint-placeholder-val="{{ false }}">
+<div class="mm" role="menu" aria-label="{{menu.name}}" style="left: {{menu.x}}; right: {{menu.r}}; top: {{menu.y}}">
+<sc-for list="{{menu.items}}" as="i" hint-placeholder-count="8">
+<sc-if value="{{i.sep}}" hint-placeholder-val="{{ false }}"><i role="separator"></i></sc-if>
+<sc-if value="{{i.link}}" hint-placeholder-val="{{ true }}"><a role="menuitem" id="{{i.id}}" href="{{i.href}}" onKeyDown="{{keys}}">{{i.t}}<kbd>{{i.key}}</kbd></a></sc-if>
+<sc-if value="{{i.act}}" hint-placeholder-val="{{ false }}"><button role="menuitem" id="{{i.id}}" onClick="{{i.go}}" onKeyDown="{{keys}}">{{i.t}}<kbd>{{i.key}}</kbd></button></sc-if>
+</sc-for>
+</div>
+</sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"env":{"editor":"enum","options":["dev","nonprod","prod"],"default":"nonprod"},"mode":{"editor":"enum","options":["live","before","trace"],"default":"live"},"focus":{"editor":"text","default":""},"paused":{"editor":"enum","options":["false","true"],"default":"false"},"$preview":{"width":1066,"height":320}}'>
+<script type="text/x-dc" data-dc-script data-props='{"env":{"editor":"enum","options":["dev","nonprod","prod"],"default":"nonprod"},"mode":{"editor":"enum","options":["live","before","trace"],"default":"live"},"focus":{"editor":"text","default":""},"paused":{"editor":"enum","options":["false","true"],"default":"false"},"theme":{"editor":"enum","options":["Islands Dark","Islands Light"],"default":"Islands Dark"},"at":{"editor":"text","default":""},"fit":{"editor":"enum","options":["false","true"],"default":"false"},"open":{"editor":"text","default":""},"ask":{"editor":null},"plan":{"editor":null},"pin":{"editor":null},"done":{"editor":null},"$preview":{"width":1066,"height":320}}'>
 class Component extends DCLogic {
   componentDidMount() {
     if (typeof window === 'undefined' || !window.matchMedia) return;
+    // A press outside closes the menu and still does what it was meant for.
+    this.onPress = (ev) => {
+      const el = (ev.composedPath && ev.composedPath()[0]) || ev.target;
+      if (this.openMenu && el && el.closest && !el.closest('.mm') && !el.closest('.kb[aria-expanded="true"]')) { this.back = null; this.setState({ menu: '' }); }
+    };
+    document.addEventListener('pointerdown', this.onPress, true);
     this.mq = window.matchMedia('(prefers-reduced-motion: reduce)');
     this.onMq = () => this.setState({ reduced: this.mq.matches });
     this.onMq();
     if (this.mq.addEventListener) this.mq.addEventListener('change', this.onMq); else this.mq.addListener(this.onMq);
   }
   componentWillUnmount() {
+    if (this.onPress) document.removeEventListener('pointerdown', this.onPress, true);
     if (!this.mq) return;
     if (this.mq.removeEventListener) this.mq.removeEventListener('change', this.onMq); else this.mq.removeListener(this.onMq);
   }
+  open(id) {
+    this.back = typeof document === 'undefined' ? null : document.activeElement;
+    this.setState({ menu: id });
+    if (this.back) setTimeout(() => { const el = document.getElementById('map-menu'); if (el) el.focus(); }, 0);
+  }
+  close() {
+    const b = this.back;
+    this.back = null;
+    this.setState({ menu: '' });
+    if (b && b.focus) setTimeout(() => b.focus(), 0);
+  }
+  keys(ev) {
+    if (ev.key === 'Escape') { ev.preventDefault(); this.close(); return; }
+    if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return;
+    ev.preventDefault();
+    const xs = [...ev.currentTarget.closest('[role="menu"]').querySelectorAll('[role="menuitem"]')];
+    xs[(xs.indexOf(ev.currentTarget) + (ev.key === 'ArrowDown' ? 1 : xs.length - 1)) % xs.length].focus();
+  }
   renderVals() {
+    const theme = /light/i.test(this.props.theme ?? '') ? 'light' : 'dark';
     const env = this.props.env ?? 'nonprod';
     const mode = this.props.mode ?? 'live';
     const trace = mode === 'trace';
     const focus = (trace ? 'callers,bff,api,pg' : (this.props.focus ?? '')).split(',').map((s) => s.trim()).filter(Boolean);
     const key = env === 'nonprod' && mode === 'before' ? 'before' : env;
+    // at: "10:37" when the view is not at now. The facts below follow it.
+    const at = String(this.props.at ?? '');
+    const min = at ? Number(at.slice(0, 2)) * 60 + Number(at.slice(3, 5)) : 658;
     const D = {
-      dev: { chip: ['DEV', '#191a1c', '#dfe1e5', '#5a5e66'], sub: 'East US · live now', appi: 'appi-orders-d-eus', law: 'log-orders-dev-eus-001',
-        callers: ['ok', '', '6 test req / h'], fe: ['ok', 'r-4e1c9', 'static site · 1/1'], bff: ['ok', 'r-4e1c9', '52/min · 0% 5xx · 260 ms'], api: ['ok', 'r-4e1c9', '38/min · 0% 5xx · 210 ms'],
-        pg: ['ok', '', 'CPU 12% · p95 9 ms'], redis: ['ok', '', 'hit 96% · 40 sessions'], sb: ['ok', '', '0 dead letters'], appcs: ['ok', '', 'no change in 24 h'], kv: ['ok', '', '6 of 6 resolved'], acr: 'acrshareddeus', reg: ['ok', '', 'pulled 2026.12.26.4 at 10:36 · scan clean'] },
-      nonprod: { chip: ['NONPROD', '#3a3d44', '#dfe1e5', '#4a4e56'], sub: 'East US · live now', appi: 'appi-orders-np-eus', law: 'log-orders-nonprod-eus-001',
-        callers: ['ok', '', '42 test req / h'], fe: ['ok', 'r-9b210', 'static site · 2/2'], bff: ['warn', 'r-5d2c8', '610/min · 0.9% 5xx · 1.9 s'], api: ['bad', 'r-0f3a2', '400/min · 3.1% 5xx · p95 1.9 s'],
-        pg: ['warn', '', '1 query 40× slower'], redis: ['ok', '', 'hit 97% · 212 sessions'], sb: ['warn', '', '2 dead letters'], appcs: ['warn', '', 'Issuer empty since 10:37'], kv: ['ok', '', '6 of 6 · 1 denied write'], acr: 'acrsharednpeus', reg: ['ok', '', 'pulled 2026.12.26.4 at 10:41 · scan clean'] },
-      before: { chip: ['NONPROD', '#3a3d44', '#dfe1e5', '#4a4e56'], sub: '10:30 · before r-0f3a2', appi: 'appi-orders-np-eus', law: 'log-orders-nonprod-eus-001',
-        callers: ['ok', '', '38 test req / h'], fe: ['ok', 'r-9b210', 'static site · 2/2'], bff: ['ok', 'r-5d2c8', '590/min · 0.1% 5xx · 250 ms'], api: ['ok', 'r-8c1d4', '400/min · 0.1% 5xx · 220 ms'],
-        pg: ['ok', '', 'CPU 31% · p95 40 ms'], redis: ['ok', '', 'hit 97% · 205 sessions'], sb: ['ok', '', '0 dead letters'], appcs: ['ok', '', 'no change in 24 h'], kv: ['ok', '', '6 of 6 resolved'], acr: 'acrsharednpeus', reg: ['ok', '', '4 images · scans clean'] },
-      prod: { chip: ['PROD', '#e6e8ec', '#17181a', '#e6e8ec'], sub: 'East US · live now', appi: 'appi-orders-p-eus', law: 'log-orders-prod-eus-001',
-        callers: ['ok', '', 'people 2.4k/min'], fe: ['ok', 'r-77ad1', 'static site · 2/2'], bff: ['ok', 'r-77ad1', '2.4k/min · 0.1% 5xx · 390 ms'], api: ['ok', 'r-77ad1', '1.9k/min · 0.1% 5xx · 340 ms'],
-        pg: ['ok', '', 'CPU 34% · p95 11 ms'], redis: ['ok', '', 'hit 98% · 1.9k sessions'], sb: ['ok', '', '0 dead letters'], appcs: ['ok', '', 'no change in 7 days'], kv: ['ok', '', '6 of 6 resolved'], acr: 'acrsharednpeus', reg: ['ok', '', '2026.12.19.1 in use · scan clean'] }
+      dev: { chip: 'DEV', sub: 'East US · live now', appi: 'appi-orders-d-eus', law: 'log-orders-dev-eus-001',
+        callers: ['ok', '', '6 test req / h'], fe: ['ok', 'r-4e1c9', 'static site · 1/1'], bff: ['ok', 'r-3b7e0', '52/min · 0% 5xx · 260 ms'], api: ['ok', 'r-4e1c9', '38/min · 0% 5xx · 210 ms'],
+        pg: ['ok', '', 'CPU 12% · p95 9 ms'], redis: ['ok', '', 'hit 96% · 40 sessions'], sb: ['ok', '', '0 dead letters'], appcs: ['ok', '', 'no change in 24 h'], kv: ['ok', '', '6 of 6 resolved'], acr: 'acr-shared-d-eus', reg: ['ok', '', '2026.12.26.4 · scan clean'] },
+      nonprod: { chip: 'NONPROD', sub: 'East US · live now', appi: 'appi-orders-np-eus', law: 'log-orders-nonprod-eus-001',
+        callers: ['ok', '', '42 test req / h'], fe: ['ok', 'r-9b210', 'static site · 2/2'], bff: ['warn', 'r-5d2c8', '610/min · 0.9% 5xx · 1.9 s'], api: ['bad', 'r-0f3a2', '400/min · 3.1% 5xx · 1.9 s'],
+        pg: ['warn', '', '1 query 40× slower'], redis: ['ok', '', 'hit 97% · 212 sessions'], sb: ['warn', '', '2 dead letters'], appcs: ['warn', '', 'Issuer empty since 10:37'], kv: ['ok', '', '6 of 6 · 1 role refused'], acr: 'acrsharednpeus', reg: ['ok', '', '2026.12.26.4 · scan clean'] },
+      before: { chip: 'NONPROD', sub: '10:30 · before r-0f3a2', appi: 'appi-orders-np-eus', law: 'log-orders-nonprod-eus-001',
+        callers: ['ok', '', '38 test req / h'], fe: ['ok', 'r-9b210', 'static site · 2/2'], bff: ['ok', 'r-5d2c8', '590/min · 0.1% 5xx · 250 ms'], api: ['ok', 'r-8c1d4', '400/min · 0.1% 5xx · 250 ms'],
+        pg: ['ok', '', 'CPU 31% · p95 40 ms'], redis: ['ok', '', 'hit 97% · 205 sessions'], sb: ['ok', '', '0 dead letters'], appcs: ['ok', '', 'no change in 24 h'], kv: ['ok', '', '6 of 6 · 1 role refused'], acr: 'acrsharednpeus', reg: ['ok', '', '4 images · scans clean'] },
+      prod: { chip: 'PROD', sub: 'East US · live now', appi: 'appi-orders-p-eus', law: 'log-orders-prod-eus-001',
+        callers: ['ok', '', 'people 2.4k/min'], fe: ['ok', 'r-77ad1', 'static site · 2/2'], bff: ['ok', 'r-77ad1', '2.4k/min · 0.02% 5xx · 260 ms'], api: ['ok', 'r-77ad1', '2.4k/min · 0.02% 5xx · 240 ms'],
+        pg: ['ok', '', 'CPU 34% · p95 11 ms'], redis: ['ok', '', 'hit 98% · 1.9k sessions'], sb: ['ok', '', '0 dead letters'], appcs: ['ok', '', 'no change in 7 days'], kv: ['ok', '', '6 of 6 resolved'], acr: 'acrsharednpeus', reg: ['ok', '', '2026.12.19.1 · scan clean'] }
     };
-    const d = D[key] || D.nonprod;
-    const COL = { ok: 'var(--success)', warn: 'var(--warning)', bad: 'var(--danger)' };
+    const d = { ...(D[key] || D.nonprod) };
+    if (at) {
+      d.sub = 'as of ' + at;
+      if (key === 'before' && min >= 637) d.appcs = ['warn', '', 'Issuer empty since 10:37'];
+      if (key === 'nonprod' && min < 649) d.sb = ['ok', '', '0 dead letters'];
+      if (env === 'nonprod' && min < 598) d.kv = ['ok', '', '6 of 6 resolved'];
+      if (env === 'dev' && min < 636) { ['fe', 'api'].forEach((k) => { d[k] = [d[k][0], '', d[k][2]]; }); d.reg = ['ok', '', 'scan clean']; }
+    }
     const WORD = { ok: 'Healthy', warn: 'To watch', bad: 'Failing' };
-    const ENVNAME = { dev: 'dev', nonprod: 'nonprod', before: 'nonprod at 10:30', prod: 'prod' };
-    const NAME = { callers: ['Who calls: tests and people', 'Follow one request'], fe: ['fe Container App', 'Opens the Container App'], bff: ['bff Container App', 'Opens the Container App'], api: ['api Container App', 'Opens the Container App'], reg: ['Container registry', 'Opens the registry'], pg: ['Postgres certdb', 'Opens Postgres'], redis: ['Redis', 'Sessions and cache'], sb: ['Service Bus', 'Opens Service Bus'], appcs: ['App Configuration', 'Opens Config and secrets'], kv: ['Key Vault', 'Opens Config and secrets'] };
-    const svg = (inner) => "url('data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12" fill="none">' + inner + '</svg>') + "') center / contain no-repeat";
-    // The IDE's own status marks: done, stuck (to watch), failed.
-    const MARK = {
-      ok: svg('<path fill-rule="evenodd" d="M6 1A5 5 0 1 1 6 11A5 5 0 0 1 6 1ZM3.041 6.745L5.314 9.018L9.057 4.859L7.943 3.855L5.257 6.839L4.102 5.684Z" fill="#000"/>'),
-      warn: svg('<path fill-rule="evenodd" d="M6 2L10.25 10.25L1.75 10.25ZM5.25 5h1.5v2h-1.5zM5.25 8h1.5v1.5h-1.5z" fill="#000"/><path d="M6 2L10.25 10.25L1.75 10.25Z" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/>'),
-      bad: svg('<path d="M3.25 3.25L8.75 8.75M8.75 3.25L3.25 8.75" stroke="#000" stroke-width="2" stroke-linecap="round"/>')
+    const ENVNAME = { dev: 'dev', nonprod: 'nonprod', before: 'nonprod at ' + (at || '10:30'), prod: 'prod' };
+    const px = (n) => (n / 1066 * 100).toFixed(4) + '%';
+    const state = this.state || {};
+    const menuId = state.menu ?? (this.props.open || '');
+    // [name, second name, what it is, page, x, y, w, h]
+    const N = {
+      reg: ['Registry', d.acr, 'Container registry', 'Registry', 560, 16, 210, 48],
+      fe: ['fe', d.fe[1], 'Container App', 'App', 16, 16, 150, 48],
+      callers: ['Tests, people', '', 'Who calls', 'Journey', 16, 106, 150, 64],
+      bff: ['bff', d.bff[1], 'Container App', 'App', 280, 106, 210, 64],
+      api: ['api', d.api[1], 'Container App', 'App', 560, 106, 210, 64],
+      pg: ['Postgres', 'ordersdb', 'Postgres server', 'Postgres', 864, 4, 186, 44],
+      redis: ['Redis', 'sessions, cache', 'Redis', 'Redis', 864, 60, 186, 44],
+      sb: ['Service Bus', '2 topics', 'Service Bus namespace', 'ServiceBus', 864, 116, 186, 44],
+      appcs: ['App Configuration', '', 'App Configuration', 'Config', 864, 172, 186, 44],
+      kv: ['Key Vault', 'for bff', 'Key Vault', 'Config', 864, 228, 186, 44]
     };
-    const node = (id) => {
-      const [s, rev, m] = d[id];
-      const inF = focus.includes(id);
-      const lit = focus.length === 0 || inF;
+    // In a narrow map only the telling part of a line stays: [before, telling, after].
+    const TELL = /[\d.]+% 5xx|40× slower|Issuer empty|\d role refused|\d+ dead letters|hit \d+%|scan clean|scans clean|no change|\d+ test req|\d\/\d$|2\.4k\/min/;
+    const cut = (m) => { const x = TELL.exec(m), b = x ? x[0] : m.split(' · ')[0], i = m.indexOf(b); return [m.slice(0, i), b, m.slice(i + b.length)]; };
+    const NOTE = { kv: '\nThe 6 references are the bff’s. ' + (env === 'dev' ? 'The api may read secrets since 09:40' : env === 'prod' ? '' : at && min < 598 ? 'The api has no role yet' : 'The api’s role was refused at 09:58: its secrets still come with each deploy') };
+    const nodes = Object.keys(N).map((id) => {
+      const [name, sub, what, page, x, y, w, h] = N[id];
+      const [s, , m] = d[id];
       return {
-        rev, m,
-        color: COL[s],
-        mask: MARK[s],
-        bg: inF ? '#1c2742' : s === 'bad' ? '#2e1d21' : s === 'warn' ? '#2a2418' : '#232529',
-        border: inF ? 'var(--accent)' : s === 'bad' ? 'var(--border-error)' : s === 'warn' ? 'var(--border-warning)' : 'var(--border-content)',
-        shadow: inF ? '0 0 0 3px #2a3f6b' : '0 1px 2px rgba(0, 0, 0, 0.35)',
-        opacity: lit ? 1 : 0.38,
-        mc: s === 'bad' ? 'var(--danger)' : s === 'warn' ? 'var(--warning)' : 'var(--fg-secondary)',
-        label: NAME[id][0] + (rev ? ' ' + rev : '') + ', ' + ENVNAME[key] + ': ' + WORD[s] + (m ? ', ' + m : '') + '. ' + NAME[id][1]
+        name, sub, a: cut(m)[0], b: cut(m)[1], z: cut(m)[2], na: /^App C/.test(name) ? 'App Config' : name.split(',')[0], nz: /^App C/.test(name) ? 'uration' : name.slice(name.split(',')[0].length), s, href: page + '.dc.html', x: px(x), y: y + 'px', w: px(w), h: h + 'px',
+        subClass: /^(reg|fe|bff|api)$/.test(id) ? (id === 'reg' ? 'id wm' : 'id') : 'sub', f: focus.length === 0 ? '' : focus.includes(id) ? 'in' : 'out',
+        mc: s === 'ok' ? 'var(--fg-secondary)' : 'var(--fg-strong)',
+        label: what + ' ' + name + (sub ? ' ' + sub : '') + ', ' + ENVNAME[key] + ': ' + WORD[s] + ', ' + m,
+        tip: what + ' ' + name + (sub ? ' ' + sub : '') + '\n' + WORD[s] + ' · ' + m + (NOTE[id] || '') + '\nOpens ' + ({ Journey: 'Trace a Request' }[page] || name),
+        more: 'Actions for ' + name, open: menuId === id ? 'true' : 'false',
+        menu: (ev) => { if (ev && ev.preventDefault) ev.preventDefault(); if (menuId === id) this.close(); else this.open(id); }
       };
-    };
-    const G = '#6db083', R = '#f57e84', A = '#d59637', M = '#8c8f95', B = '#3871e1', K = '#9fa2a8';
+    });
+    const f = Object.fromEntries(['callers', 'bff', 'api'].map((id) => [id, focus.length === 0 || focus.includes(id) ? '' : 'out']));
+
+    // The menu of a node. An importer passes ask, plan and pin (functions) to take over "Ask the Lead", the changes and "Pin to Band".
+    let menu = null;
+    this.openMenu = !!N[menuId];
+    const done = (text) => () => { this.close(); if (typeof this.props.done === 'function') this.props.done(text); };
+    if (N[menuId]) {
+      const [name, , what, page, x, y, w] = N[menuId];
+      const [s, , m] = d[menuId];
+      const app = what === 'Container App';
+      const change = (t, id, href) => (typeof this.props.plan === 'function' ? [t, () => { this.setState({ menu: '' }); this.props.plan(id); }] : [t, href]);
+      const rows = [
+        ['Open', page + '.dc.html', '↩'],
+        app || menuId === 'callers' ? ['Open In Logs', 'Logs.dc.html'] : null,
+        menuId === 'callers' ? null : ['Go To Infra File', done('Opens the Infra File in the IDE')],
+        '-', ['Copy Name', done('Copied: Name'), '⌘C'], ['Copy az Command', done('Copied: az Command')],
+        ...(at ? ['-', ['Compare with Now', 'Compare.dc.html']] : menuId === 'api' && env === 'nonprod' ? ['-', change('Move Traffic…', 'rollback', 'App.dc.html'), change('Restart Revision…', 'restart', 'App.dc.html')] : []),
+        '-', ['Pin to Band', typeof this.props.pin === 'function' ? (ev) => { this.setState({ menu: '' }); this.props.pin(ev, { name, s, word: WORD[s], sub: m }); } : () => this.close()], typeof this.props.ask === 'function'
+          ? ['Ask the Lead', (ev) => { this.setState({ menu: '' }); this.props.ask(ev, { name, s, word: WORD[s], sub: m }); }, '⌘L']
+          : ['Ask the Lead', 'Ask.dc.html', '⌘L']
+      ].filter(Boolean);
+      const right = x + w + 240 <= 1066;
+      const tall = rows.length * 24 + 14;
+      menu = {
+        name, x: right ? 'min(' + px(x + w) + ' + 4px, 100% - 236px)' : 'auto', r: right ? 'auto' : 'min(' + px(1066 - x) + ' + 4px, 100% - 236px)',
+        y: Math.max(4, Math.min(y, 316 - tall)) + 'px',
+        items: rows.map((r, n) => ({
+          sep: r === '-', link: typeof r[1] === 'string' && r !== '-', act: typeof r[1] === 'function', id: n ? 'map-menu-' + n : 'map-menu',
+          t: r[0], href: typeof r[1] === 'string' ? r[1] : '', go: typeof r[1] === 'function' ? r[1] : () => {}, key: r === '-' ? '' : r[2] || ''
+        }))
+      };
+    }
+
+    const G = 'var(--success)', R = 'var(--danger)', A = 'var(--warning)', M = 'var(--fg-muted)', B = 'var(--link)', K = 'var(--fg-secondary)', S = 'var(--fg-strong)';
     const L = (rows) => rows.map(([k, c, t]) => ({ k, c, t }));
     const flat = '0,28 190,28';
     const reqOk = '0,18 24,16 48,17 72,14 96,15 120,13 144,14 168,12 190,13';
     const P = {
       dev: { call: L([['200', G, 'step 1 · 64 ms'], ['200', G, 'step 2 · 58 ms'], ['200', G, 'browser · 120 ms']]), bffErr: flat, apiReq: reqOk, apiErr: flat,
-        bff: [['1/1 replica · r-4e1c9 100%', K]], api: [['1/1 replica · r-4e1c9 100%', K]] },
+        bff: [['1/1 replica · r-3b7e0 100%', K]], api: [['1/1 replica · r-4e1c9 100%', K]] },
       nonprod: { call: L([['500', R, 'step 3 · 1.92 s'], ['200', G, 'step 4 · 310 ms'], ['500', R, 'browser · 1.88 s']]), bffErr: '0,28 150,28 158,22 174,23 190,22', apiReq: '0,18 24,16 48,17 72,14 96,15 120,13 144,14 160,8 190,7', apiErr: '0,28 150,28 158,9 174,11 190,10',
         bff: [['2/2 · r-5d2c8 100% · 5xx follow the api', K]], api: [['2/2 · r-0f3a2 100% · r-8c1d4 0%', K]] },
       before: { call: L([['200', G, 'step 3 · 0.22 s'], ['200', G, 'step 4 · 290 ms'], ['200', G, 'browser · 240 ms']]), bffErr: flat, apiReq: reqOk, apiErr: flat,
         bff: [['2/2 · r-5d2c8 100%', K]], api: [['2/2 · r-8c1d4 100%', K]] },
-      prod: { call: L([['2xx', G, '98.9% of requests'], ['4xx', A, '1.0%'], ['5xx', R, '0.1%']]), bffErr: flat, apiReq: reqOk, apiErr: flat,
+      prod: { call: L([['2xx', G, '98.98% of requests'], ['4xx', A, '1.0%'], ['5xx', R, '0.02%']]), bffErr: flat, apiReq: reqOk, apiErr: flat,
         bff: [['3/3 replicas · r-77ad1 100%', K]], api: [['3/3 replicas · r-77ad1 100%', K]] }
     };
     const p = P[key] || P.nonprod;
+    if (env === 'dev' && at && min < 636) { p.api = [['1/1 replica', K]]; }
+    if (env === 'prod' && min >= 657) p.api = [['4/4 replicas · r-77ad1 100%', K]];
     const lines = (rows) => rows.map(([t, c]) => ({ t, c }));
     const panels = trace ? {
-      callTitle: 'THIS REQUEST', callLines: L([['→', B, 'sent 10:46:12.101'], ['←', R, '500 after 1.92 s'], ['id', M, '4bf92f35…0e4736']]),
-      panelTitle: 'ON THIS HOP', chart: false,
-      bffLines: lines([['1.90 s here', '#dfe1e5'], ['Redis session 3 ms', K], ['passed the api’s 500 on', K]]),
-      apiLines: lines([['1.85 s here · answered 500', '#ff9aa0'], ['SQL 1.61 s, was 40 ms', '#e0aa55'], ['NullReferenceException at 1.76 s', '#ff9aa0']])
+      callTitle: 'This request', callLines: L([['→', B, 'sent 10:46:12.101'], ['←', R, '500 after 1.92 s'], ['id', M, '4bf92f35…0e4736']]),
+      panelTitle: 'On this hop', chart: false,
+      bffLines: lines([['1.90 s here', S], ['Redis session 3 ms', K], ['passed the api’s 500 on', K]]),
+      apiLines: lines([['1.85 s here · answered 500', S], ['SQL 1.61 s, was 40 ms', A], ['NullReferenceException at 1.76 s', R]])
     } : {
-      callTitle: key === 'prod' ? 'REAL TRAFFIC' : 'LAST TEST REQUESTS', callLines: p.call,
-      panelTitle: 'REQUESTS AND 5XX · 24 H', chart: true,
+      callTitle: key === 'prod' ? 'Real traffic' : 'Last test requests', callLines: p.call,
+      panelTitle: 'Requests and 5xx, 24 h', chart: true,
       bffLines: lines(p.bff), apiLines: lines(p.api)
     };
-    const base = '#4a4e56';
+    const base = 'var(--map-line)', T = 'var(--accent)', dim = 'var(--border-content)';
     const hot = key === 'nonprod' && !trace;
-    const T = '#3871e1';
-    const dim = '#33353b';
+    const slow = 'color-mix(in srgb, var(--warning) 75%, var(--bg-island))';
+    const h = (x, y, w, c, t = 1.5, kind = 'solid') => ({ x: px(x), y: (y - t / 2) + 'px', w: px(w), h: '0', top: t + 'px ' + kind + ' ' + c, side: '0' });
+    const v = (x, y, len, c, t = 1.5, kind = 'solid') => ({ x: px(x), y: y + 'px', w: '0', h: len + 'px', top: '0', side: t + 'px ' + kind + ' ' + c });
+    const wire = [
+      v(91, 64, 42, trace ? dim : base), h(166, 138, 114, trace ? T : base, trace ? 3 : 2),
+      h(490, 138, 70, trace ? T : hot ? R : base, trace ? 3 : 2), h(770, 138, 46, trace ? T : base, trace ? 3 : 1.5),
+      v(816, 26, 112, trace ? T : base, trace ? 3 : 1.5), v(816, 138, env === 'dev' ? 112 : 56, trace ? dim : base),
+      // The vault's references are the bff's: their line leaves the bff. The api has its role in dev only.
+      v(525, 138, 138, trace ? dim : base), h(525, 276, 291, trace ? dim : base), v(816, 250, 26, trace ? dim : base),
+      h(816, 26, 48, trace ? T : hot ? slow : base, trace ? 3 : 1.5), h(816, 82, 48, base),
+      h(816, 138, 48, trace ? dim : hot && d.sb[0] === 'warn' ? slow : base, 1.5, 'dashed'),
+      h(816, 194, 48, trace ? dim : d.appcs[0] === 'warn' ? slow : base), h(816, 250, 48, trace ? dim : base), v(665, 64, 42, base, 1.5, 'dotted')
+    ];
     const paused = this.props.paused === true || this.props.paused === 'true';
-    const still = paused || !!(this.state || {}).reduced;
+    const still = paused || !!state.reduced;
     return {
+      theme, nodes, f, menu, lines: wire, close: () => this.close(), keys: (ev) => this.keys(ev),
+      maxW: String(this.props.fit) === 'true' ? '100%' : 'none',
+      envX: px(280), sideA: px(16), sideAw: px(150), sideB: px(280), sideBw: px(210), sideC: px(560),
       ...panels, reqPts: reqOk, bffErr: p.bffErr, apiReq: p.apiReq, apiErr: p.apiErr,
       bffChartLabel: key === 'nonprod' ? 'bff requests steady, 5xx up a little since 10:41' : 'bff requests steady, no 5xx',
       apiChartLabel: key === 'nonprod' ? 'api requests up and 5xx jumped at 10:41' : 'api requests steady, no 5xx',
-      appi: d.appi, law: d.law,
-      chipLabel: d.chip[0], chipBg: d.chip[1], chipFg: d.chip[2], chipBorder: d.chip[3], chipSub: trace ? 'One request · 10:46:12' : d.sub,
-      callers: node('callers'), fe: node('fe'), bff: node('bff'), api: node('api'), reg: node('reg'), acr: d.acr, pg: node('pg'), redis: node('redis'), sb: node('sb'), appcs: node('appcs'), kv: node('kv'),
-      eFe: trace ? dim : base,
-      eMain: trace ? T : base, wMain: trace ? 3 : 2,
-      eApi: trace ? T : hot ? '#b5525d' : base, wApi: trace ? 3 : hot ? 2.5 : 2,
-      eOut: trace ? T : base, wOut: trace ? 3 : 1.5,
-      eUp: trace ? T : base, wUp: trace ? 3 : 1.5,
-      ePg: trace ? T : hot ? '#a8792e' : base, wPg: trace ? 3 : 1.5,
-      eSb: trace ? dim : hot ? '#a8792e' : base,
-      eCfg: trace ? dim : hot ? '#a8792e' : base,
+      appi: d.appi, law: d.law, envId: env, chipLabel: d.chip, chipSub: trace ? 'One request · 10:46:12' : d.sub,
       animate: !still, still,
       mapLabel: 'System map, ' + ENVNAME[key] + (still && paused ? ', paused' : ''),
       dotR: trace ? 5 : 3,
@@ -194,8 +312,8 @@ class Component extends DCLogic {
       p2: trace ? 'M166 138 L816 138 L816 26 L863 26' : 'M490 138 L559 138',
       p3: 'M770 138 L816 138 L816 26 L863 26',
       p4: 'M770 138 L863 138',
-      dot1: T, dot2: trace ? 'transparent' : T, dot2b: trace ? 'transparent' : hot ? '#f57e84' : T,
-      dot3: trace ? 'transparent' : hot ? '#d59637' : T, dot4: trace ? 'transparent' : '#a688e6'
+      dot1: T, dot2: trace ? 'transparent' : T, dot2b: trace ? 'transparent' : hot ? R : T,
+      dot3: trace ? 'transparent' : hot ? A : T, dot4: trace ? 'transparent' : 'var(--kind-events)'
     };
   }
 }

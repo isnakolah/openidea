@@ -1,0 +1,19 @@
+/* src/features/factory/task/HistoryWords.module.css */
+.HistoryWords__words b {
+  color: var(--fg);
+  font-weight: 400;
+}
+.HistoryWords__words code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--bg-elev);
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: var(--fs-tiny);
+}
+.HistoryWords__words [data-status] {
+  vertical-align: bottom;
+}
+.HistoryWords__now {
+  color: var(--fg);
+}

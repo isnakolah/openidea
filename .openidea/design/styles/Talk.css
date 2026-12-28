@@ -1,0 +1,47 @@
+/* src/features/agents/talk/Talk.module.css */
+.Talk__talk {
+  height: 100%;
+}
+.Talk__talk .Talk__stream {
+  flex: 0 1 auto;
+  margin-top: auto;
+  contain: layout paint style;
+  padding-right: var(--agent-chat-stream-padding);
+}
+.Talk__talk .Talk__streams {
+  min-height: 72px;
+  overflow: hidden;
+}
+.Talk__talk .Talk__area {
+  flex: none;
+  max-height: max(44%, 148px);
+}
+.Talk__talk .Talk__area:has([data-expanded]) {
+  max-height: 72%;
+}
+.Talk__talk .Talk__area .Talk__box.Talk__box {
+  flex: 0 1 auto;
+  min-height: 0;
+}
+.Talk__answered {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  color: var(--fg-secondary);
+  font-size: var(--agent-fs-small, var(--fs-small));
+  line-height: 1.5;
+}
+.Talk__answered > svg {
+  flex: none;
+  margin-top: 2px;
+}
+.Talk__answered b {
+  display: block;
+  color: var(--fg);
+  font-weight: 600;
+}
+.Talk__now {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

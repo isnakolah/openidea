@@ -1,0 +1,313 @@
+/* src/features/factory/azure/parts/parts.module.css */
+.parts-parts__spark {
+  flex: none;
+  overflow: visible;
+  --spark: var(--fg-muted);
+}
+.parts-parts__spark-warning {
+  --spark: var(--warning);
+}
+.parts-parts__spark-danger {
+  --spark: var(--danger);
+}
+.parts-parts__sparkLine {
+  fill: none;
+  stroke: var(--spark);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.parts-parts__sparkCursor {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+.parts-parts__sparkDot {
+  fill: var(--spark);
+  stroke: var(--bg-elev);
+  stroke-width: 1;
+}
+.parts-parts__kpi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-popup);
+  background: var(--bg-elev);
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+}
+.parts-parts__kpiButton:hover, .parts-parts__kpiButton[data-shown~="hover"] {
+  background: color-mix(in srgb, var(--bg-elev) 88%, var(--fg-strong));
+}
+.parts-parts__kpiButton:focus-visible, .parts-parts__kpiButton[data-shown~="focus-visible"], .parts-parts__envButton:focus-visible, .parts-parts__envButton[data-shown~="focus-visible"], .parts-parts__link:focus-visible, .parts-parts__link[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.parts-parts__kpiLabel, .parts-parts__kpiDetail {
+  overflow: hidden;
+  font-size: var(--fs-tiny);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.parts-parts__kpiLabel {
+  color: var(--fg-secondary);
+}
+.parts-parts__kpiDetail {
+  color: var(--fg-muted);
+}
+.parts-parts__kpiValue {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+.parts-parts__kpiNumber {
+  color: var(--fg-strong);
+  font-size: var(--fs-input-large);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.parts-parts__envChip {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: var(--radius-small);
+  font-size: var(--fs-tiny);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 16px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.parts-parts__env-local {
+  color: var(--fg-secondary);
+  outline: 1px dashed var(--border-strong);
+  outline-offset: -1px;
+}
+.parts-parts__env-first {
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  color: var(--fg-strong);
+}
+.parts-parts__env-middle {
+  background: var(--bg-toolbar-pressed);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  color: var(--fg-strong);
+}
+.parts-parts__env-prod {
+  background: var(--fg-strong);
+  color: var(--bg-island);
+}
+.parts-parts__envSwitch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+}
+.parts-parts__envButton {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-toolbar-button);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--border-content);
+  color: var(--fg-secondary);
+  font: inherit;
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.parts-parts__envButton:hover, .parts-parts__envButton[data-shown~="hover"] {
+  background: var(--bg-toolbar-hover);
+}
+.parts-parts__envButton[aria-pressed="true"] {
+  background: var(--bg-selected);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--fg-strong);
+}
+.parts-parts__envSummary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.parts-parts__lead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 10px 12px;
+  border-radius: var(--radius-popup);
+  background: var(--bg-elev);
+  box-shadow: inset 2px 0 0 var(--role-lead);
+}
+.parts-parts__leadHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.parts-parts__leadName {
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+.parts-parts__leadAbout {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.parts-parts__leadText {
+  color: var(--fg);
+  line-height: 1.5;
+}
+.parts-parts__leadText code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.parts-parts__leadActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+.parts-parts__link {
+  display: inline;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--link);
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+.parts-parts__link:hover, .parts-parts__link[data-shown~="hover"] {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.parts-parts__confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 4px 16px 8px;
+}
+.parts-parts__confirmText, .parts-parts__confirmProd {
+  margin: 0;
+  color: var(--fg-secondary);
+}
+.parts-parts__confirmProd {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: 6px 10px;
+  border-radius: var(--radius-control);
+  background: var(--bg-feedback-warning);
+  box-shadow: inset 0 0 0 1px var(--border-feedback-warning);
+  color: var(--fg);
+}
+.parts-parts__confirmProd > svg {
+  color: var(--warning);
+}
+.parts-parts__command {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding: 6px 4px 6px 10px;
+  border-radius: var(--radius-control);
+  background: var(--bg-input);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.parts-parts__commandText {
+  flex: 1;
+  min-width: 0;
+  padding-top: 2px;
+  color: var(--fg-strong);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  line-height: 18px;
+  overflow-wrap: anywhere;
+  user-select: text;
+  white-space: pre-wrap;
+}
+.parts-parts__gate {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: 8px 10px;
+  border-radius: var(--radius-popup);
+  background: var(--bg-feedback-warning);
+  box-shadow: inset 0 0 0 1px var(--border-feedback-warning);
+}
+.parts-parts__gate > :first-child {
+  margin-top: 3px;
+}
+.parts-parts__gateBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.parts-parts__gateName {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.parts-parts__gateMeta, .parts-parts__gateText {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  line-height: 1.4;
+}
+.parts-parts__gateActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+  margin-top: 2px;
+}
+.parts-parts__problem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2) var(--space-3);
+  padding: 10px 12px;
+  font-size: var(--fs-small);
+}
+.parts-parts__problemIcon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--warning);
+}
+.parts-parts__problemBody {
+  display: flex;
+  flex: 1 1 280px;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+.parts-parts__problemTitle {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.parts-parts__problemLine {
+  color: var(--fg-secondary);
+}
+.parts-parts__problemDetail {
+  margin-top: var(--space-1);
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-tiny);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.parts-parts__problemActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+.parts-parts__problemNote {
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+}

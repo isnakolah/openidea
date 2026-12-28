@@ -1,0 +1,965 @@
+<div class="ToolWindows__frame" style="--project-color:#e08855;--project-color-end:#e9806f;--project-gradient-x:28px;--project-tint:color-mix( in srgb, #e08855 22%, transparent );--project-fade-height:300px;--project-gradient:radial-gradient( 600px 300px at 28px 0, color-mix( in srgb, #e08855 22%, transparent ), transparent );box-sizing:border-box;width:1400px;height:828px">
+  <nav class="ToolWindows__stripe ToolWindows__stripeSideLeft" style="--stripe-button-w: 56px;overflow:hidden" aria-label="Tool windows" aria-orientation="vertical" role="toolbar">
+    <div class="ToolWindows__stripeGroup">
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-keyshortcuts="⌘1" aria-label="Project" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon">
+            <svg class="icons__icon icons__mono" data-icon="toolwindow-project@20" aria-hidden="true" height="20" width="20"></svg>
+          </span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-keyshortcuts="⌘0" aria-label="Commit" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon">
+            <svg class="icons__icon icons__mono" data-icon="toolwindow-commit@20" aria-hidden="true" height="20" width="20"></svg>
+          </span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot ToolWindows__stripeSlotEnd"></div>
+    </div>
+    <div class="ToolWindows__stripeSeparator" role="separator"></div>
+    <div class="ToolWindows__stripeGroup">
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-keyshortcuts="⌘7" aria-label="Structure" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon">
+            <svg class="icons__icon icons__mono" data-icon="toolwindow-structure@20" aria-hidden="true" height="20" width="20"></svg>
+          </span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot ToolWindows__stripeSlotEnd"></div>
+    </div>
+    <button class="ToolWindows__stripeButton ToolWindows__stripeMore" aria-expanded="false" aria-haspopup="menu" aria-label="More Tool Windows" type="button">
+      <svg class="icons__icon icons__mono" data-icon="more-horizontal@20" aria-hidden="true" height="20" width="20"></svg>
+    </button>
+    <div class="ToolWindows__stripeSpacer"></div>
+    <div class="ToolWindows__stripeGroup">
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-keyshortcuts="⌥F12" aria-label="Terminal" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon">
+            <svg class="icons__icon icons__mono" data-icon="toolwindow-terminal@20" aria-hidden="true" height="20" width="20"></svg>
+          </span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-keyshortcuts="⌘6" aria-label="Problems" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon">
+            <svg class="icons__icon icons__mono" data-icon="toolwindow-problems@20" aria-hidden="true" height="20" width="20"></svg>
+          </span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-label="API Runs" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon"><svg class="icons__icon icons__mono" data-icon="api-flow" aria-hidden="true" height="20" width="20"></svg></span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-keyshortcuts="⌘9" aria-label="Git" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon"><svg class="icons__icon icons__mono" data-icon="toolwindow-git@20" aria-hidden="true" height="20" width="20"></svg></span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot ToolWindows__stripeSlotEnd"></div>
+    </div>
+  </nav>
+  <div class="ToolWindows__stripeHandle" aria-label="Resize tool window bar" aria-orientation="vertical" role="separator" tabindex="0"></div>
+  <div class="ToolWindows__grid ToolWindows__widescreen" style="--tw-left: 0px; --gap-left: 0px; --tw-right: 400px; --gap-right: var(--island-gap); --tw-bottom: 0px; --gap-bottom: 0px;">
+    <div class="ToolWindows__island ToolWindows__editorIsland">
+      <div class="workbench-EditorArea__area BackgroundImage__surface BackgroundImage__glassClear" data-editor-area="">
+        <div class="view-EditorArea__area">
+          <div class="view-EditorArea__paneFrame view-EditorArea__paneFrameSingle">
+            <section class="view-EditorArea__pane" aria-label="Editor" data-focus-active="" data-focus-scope="">
+              <div class="src-ui-Tabs__strip src-ui-Tabs__editor view-EditorArea__tabs">
+                <div class="src-ui-Tabs__scroller" style="overflow:hidden" aria-label="Editor tabs" role="tablist">
+                  <div class="src-ui-Tabs__tab src-ui-Tabs__selected src-ui-Tabs__apart src-ui-Tabs__stuck" style="--tab-tint-strength: var(--file-tint-strength); --stuck-left: 0px;">
+                    <button class="src-ui-Tabs__tabButton" aria-selected="true" role="tab" tabindex="0" type="button">
+                      <svg class="icons__icon icons__mono src-ui-Tabs__tabIcon" data-icon="board-columns" aria-hidden="true" height="14" width="14"></svg>
+                      <span class="src-ui-Tabs__tabLabel">Work</span>
+                    </button>
+                  </div>
+                </div>
+                <div class="src-ui-Tabs__trailing"></div>
+              </div>
+              <div class="view-EditorArea__body">
+                <div class="view-EditorArea__content" role="tabpanel">
+                  <div class="view-EditorArea__kind view-EditorArea__kept" data-shown="focus focus-visible" tabindex="-1">
+                    <div class="AgentsFrame__frame">
+                      <div class="work__host">
+                        <div class="work__bar">
+                          <nav class="work__views" style="--all: 389px; --least: 118px;" aria-label="Views">
+                            <button class="work__view" type="button">Board</button>
+                            <button class="work__view" type="button">Standup</button>
+                            <button class="work__view" type="button">Design</button>
+                            <button class="work__view" type="button">Browser</button>
+                            <button class="work__view" type="button">Factory</button>
+                            <button class="work__view" aria-current="page" type="button"><span class="work__mark" aria-hidden="true"></span>Plan</button>
+                          </nav>
+                          <div class="work__own">
+                            <div class="shared-ui__row">
+                              <div class="shared-ui__rowLeft">
+                                <div class="board-plan__switch" aria-label="Plan" role="group">
+                                  <button aria-pressed="true" type="button">Plan</button>
+                                  <button aria-pressed="false" type="button">Retrospective</button>
+                                </div>
+                                <span class="board-plan__stamp">Changed by the Lead today 16:31</span>
+                              </div>
+                            </div>
+                          </div>
+                          <button class="Button__iconButton Button__is-normal" aria-expanded="false" aria-haspopup="menu" aria-label="More Pages" title="" type="button">
+                            <svg class="icons__icon icons__mono" data-icon="more" aria-hidden="true" height="16" width="16"></svg>
+                          </button>
+                        </div>
+                      </div>
+                      <div class="AgentsFrame__view">
+                        <div class="view-EditorArea__placeView view-EditorArea__placeViewHidden" aria-hidden="true">
+                          <div class="board__work">
+                            <div class="board__notes"></div>
+                            <div class="work__host">
+                              <div class="work__bar work__oneLine">
+                                <nav class="work__views" style="--all: 340px; --least: 128px;" aria-label="Views">
+                                  <button class="work__view" aria-current="page" type="button"><span class="work__mark" aria-hidden="true"></span>Board</button>
+                                  <button class="work__view" type="button">Standup</button>
+                                  <button class="work__view" type="button">Design</button>
+                                  <button class="work__view" type="button">Browser</button>
+                                  <button class="work__view" type="button">Factory</button>
+                                </nav>
+                                <div class="work__own"></div>
+                                <button class="Button__iconButton Button__is-normal" aria-expanded="false" aria-haspopup="menu" aria-label="More Pages" title="" type="button">
+                                  <svg class="icons__icon icons__mono" data-icon="more" aria-hidden="true" height="16" width="16"></svg>
+                                </button>
+                              </div>
+                            </div>
+                            <div class="board__shown">
+                              <div class="board__board">
+                                <div class="board__frame">
+                                  <nav class="board__away" aria-label="Columns out of view">
+                                    <span class="board__grow"></span>
+                                    <button aria-label="Show In review" type="button">In review<span class="board__count">0</span><svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg></button>
+                                  </nav>
+                                  <div class="board__lanes" style="overflow:hidden">
+                                    <section class="board__lane">
+                                      <header class="board__laneHead">
+                                        <span class="StatusMark__mark StatusMark__todo" data-status="todo">
+                                          <svg class="icons__icon icons__mono" data-icon="status-todo@14" aria-hidden="true" height="14" width="14"></svg>
+                                        </span>
+                                        <h2>Planned</h2>
+                                        <span class="board__count">
+                                          <span class="motion__count"><span class="motion__now">4</span></span>
+                                        </span>
+                                        <span class="board__laneNote">in the Lead's order</span>
+                                        <button class="Button__iconButton Button__is-small" aria-expanded="false" aria-haspopup="dialog" aria-label="New Task" title="" type="button">
+                                          <svg class="icons__icon icons__mono" data-icon="plus" aria-hidden="true" height="16" width="16"></svg>
+                                        </button>
+                                      </header>
+                                      <div class="board__cards" style="overflow:hidden">
+                                        <div class="board__slot">
+                                          <div class="card__card">
+                                            <div class="card__top">
+                                              <span class="card__ref">#52</span>
+                                              <span class="card__grow"></span>
+                                              <button class="Button__iconButton Button__is-small card__more" aria-haspopup="menu" aria-label="More actions for Staff view of the day, read only" title="" type="button">
+                                                <svg class="icons__icon icons__mono" data-icon="more-horizontal" aria-hidden="true" height="16" width="16"></svg>
+                                              </button>
+                                            </div>
+                                            <button class="card__open" aria-current="true" tabindex="0" type="button">Staff view of the day, read only</button>
+                                            <div class="card__body">
+                                              <span class="card__line">
+                                                Builders busy:
+                                                <span class="shared-ui__unit" data-keep=""><button class="shared-ui__link shared-ui__whole" aria-description="Authorise the card when the table is held" type="button">#50</button>,</span>
+                                                <span class="shared-ui__unit" data-keep=""><button class="shared-ui__link shared-ui__whole" aria-description="Email confirmation" type="button">#47</button>,</span>
+                                                <button class="shared-ui__link shared-ui__whole" aria-description="Menu photos load fast" type="button">#45</button>
+                                              </span>
+                                            </div>
+                                            <div class="card__foot">
+                                              <span class="card__tag">Next</span>
+                                              <span class="card__grow"></span>
+                                              <span class="card__checks" aria-label="3 checks" role="img">
+                                                <i style="--passed: 0%; --answered: 0%;"></i>
+                                                <span class="motion__count"><span class="motion__now">0/3</span></span>
+                                              </span>
+                                            </div>
+                                          </div>
+                                        </div>
+                                        <div class="board__slot">
+                                          <div class="card__card">
+                                            <div class="card__top">
+                                              <span class="card__ref">#53</span>
+                                              <span class="card__priority card__low" aria-label="Low priority" role="img">
+                                                <svg class="icons__icon icons__mono" data-icon="arrow-down" aria-hidden="true" height="12" width="12"></svg>
+                                              </span>
+                                              <span class="card__grow"></span>
+                                              <button class="Button__iconButton Button__is-small card__more" aria-haspopup="menu" aria-label="More actions for Opening hours editor" title="" type="button">
+                                                <svg class="icons__icon icons__mono" data-icon="more-horizontal" aria-hidden="true" height="16" width="16"></svg>
+                                              </button>
+                                            </div>
+                                            <button class="card__open" type="button">Opening hours editor</button>
+                                            <div class="card__body"><span class="card__line">Later, before polish.</span></div>
+                                            <div class="card__foot">
+                                              <span class="card__tag">Small</span>
+                                              <span class="card__grow"></span>
+                                              <span class="card__checks" aria-label="3 checks" role="img">
+                                                <i style="--passed: 0%; --answered: 0%;"></i>
+                                                <span class="motion__count"><span class="motion__now">0/3</span></span>
+                                              </span>
+                                            </div>
+                                          </div>
+                                        </div>
+                                        <div class="board__slot">
+                                          <div class="card__card">
+                                            <div class="card__top">
+                                              <span class="card__ref">#46</span>
+                                              <span class="card__priority card__low" aria-label="Low priority" role="img">
+                                                <svg class="icons__icon icons__mono" data-icon="arrow-down" aria-hidden="true" height="12" width="12"></svg>
+                                              </span>
+                                              <span class="card__grow"></span>
+                                              <button class="Button__iconButton Button__is-small card__more" aria-haspopup="menu" aria-label="More actions for Phone layout polish" title="" type="button">
+                                                <svg class="icons__icon icons__mono" data-icon="more-horizontal" aria-hidden="true" height="16" width="16"></svg>
+                                              </button>
+                                            </div>
+                                            <button class="card__open" type="button">Phone layout polish</button>
+                                            <div class="card__body"><span class="card__line">After #45.</span></div>
+                                            <div class="card__foot">
+                                              <span class="card__tag">Small</span>
+                                              <span class="card__grow"></span>
+                                              <span class="card__checks" aria-label="2 checks" role="img">
+                                                <i style="--passed: 0%; --answered: 0%;"></i>
+                                                <span class="motion__count"><span class="motion__now">0/2</span></span>
+                                              </span>
+                                            </div>
+                                          </div>
+                                        </div>
+                                        <div class="board__slot">
+                                          <div class="card__card">
+                                            <div class="card__top">
+                                              <span class="card__ref">#51</span>
+                                              <span class="card__grow"></span>
+                                              <button class="Button__iconButton Button__is-small card__more" aria-haspopup="menu" aria-label="More actions for Single-page checkout" title="" type="button">
+                                                <svg class="icons__icon icons__mono" data-icon="more-horizontal" aria-hidden="true" height="16" width="16"></svg>
+                                              </button>
+                                            </div>
+                                            <button class="card__open" type="button">Single-page checkout</button>
+                                            <div class="card__body"><span class="card__line">After the release.</span></div>
+                                            <div class="card__foot"><span class="card__tag">Large</span><span class="card__grow"></span></div>
+                                          </div>
+                                        </div>
+                                        <button class="board__below" aria-expanded="false" aria-haspopup="dialog" type="button"><span class="StatusMark__mark StatusMark__setAside" data-status="setAside"><svg class="icons__icon icons__mono" data-icon="status-set-aside@14" aria-hidden="true" height="14" width="14"></svg></span>Set aside 1</button>
+                                      </div>
+                                    </section>
+                                    <section class="board__lane">
+                                      <header class="board__laneHead">
+                                        <span class="StatusMark__mark StatusMark__progress" data-status="progress">
+                                          <svg class="icons__icon icons__mono" data-icon="status-progress@14" aria-hidden="true" height="14" width="14"></svg>
+                                        </span>
+                                        <h2>Building</h2>
+                                        <span class="board__count">
+                                          <span class="motion__count"><span class="motion__now">3</span></span>
+                                        </span>
+                                        <span class="board__laneNote"></span>
+                                      </header>
+                                      <div class="board__cards" style="overflow:hidden">
+                                        <div class="board__slot">
+                                          <div class="card__card">
+                                            <div class="card__top">
+                                              <span class="card__ref">#50</span>
+                                              <span class="card__priority card__high" aria-label="High priority" role="img">
+                                                <svg class="icons__icon icons__mono" data-icon="arrow-up" aria-hidden="true" height="12" width="12"></svg>
+                                              </span>
+                                              <span class="card__grow"></span>
+                                              <button class="Button__iconButton Button__is-small card__more" aria-haspopup="menu" aria-label="More actions for Authorise the card when the table is held" title="" type="button">
+                                                <svg class="icons__icon icons__mono" data-icon="more-horizontal" aria-hidden="true" height="16" width="16"></svg>
+                                              </button>
+                                            </div>
+                                            <button class="card__open" type="button">Authorise the card when the table is held</button>
+                                            <div class="card__body"></div>
+                                            <div class="card__foot">
+                                              <span class="RoleFace__face RoleFace__builder" style="width: 18px; height: 18px;" aria-label="Builder 2 · Sonnet 5.6" data-role="builder" role="img">
+                                                <svg class="icons__icon icons__mono" data-icon="role-builder" aria-hidden="true" height="13" width="13"></svg>
+                                              </span>
+                                              <span class="card__grow"></span>
+                                              <span class="card__age">42 min</span>
+                                              <span class="card__checks" aria-label="4 checks" role="img">
+                                                <i style="--passed: 0%; --answered: 0%;"></i>
+                                                <span class="motion__count"><span class="motion__now">0/4</span></span>
+                                              </span>
+                                            </div>
+                                          </div>
+                                        </div>
+                                        <div class="board__slot">
+                                          <div class="card__card">
+                                            <div class="card__top">
+                                              <span class="card__ref">#47</span>
+                                              <span class="card__grow"></span>
+                                              <button class="Button__iconButton Button__is-small card__more" aria-haspopup="menu" aria-label="More actions for Email confirmation" title="" type="button">
+                                                <svg class="icons__icon icons__mono" data-icon="more-horizontal" aria-hidden="true" height="16" width="16"></svg>
+                                              </button>
+                                            </div>
+                                            <button class="card__open" type="button">Email confirmation</button>
+                                            <div class="card__body"></div>
+                                            <div class="card__foot">
+                                              <span class="RoleFace__face RoleFace__builder" style="width: 18px; height: 18px;" aria-label="Builder 1 · Sonnet 5.6" data-role="builder" role="img">
+                                                <svg class="icons__icon icons__mono" data-icon="role-builder" aria-hidden="true" height="13" width="13"></svg>
+                                              </span>
+                                              <span class="card__grow"></span>
+                                              <span class="card__age">34 min</span>
+                                              <span class="card__checks" aria-label="4 checks" role="img">
+                                                <i style="--passed: 0%; --answered: 0%;"></i>
+                                                <span class="motion__count"><span class="motion__now">0/4</span></span>
+                                              </span>
+                                            </div>
+                                          </div>
+                                        </div>
+                                        <div class="board__slot">
+                                          <div class="card__card">
+                                            <div class="card__top">
+                                              <span class="card__ref">#45</span>
+                                              <span class="card__grow"></span>
+                                              <button class="Button__iconButton Button__is-small card__more" aria-haspopup="menu" aria-label="More actions for Menu photos load fast" title="" type="button">
+                                                <svg class="icons__icon icons__mono" data-icon="more-horizontal" aria-hidden="true" height="16" width="16"></svg>
+                                              </button>
+                                            </div>
+                                            <button class="card__open" type="button">Menu photos load fast</button>
+                                            <div class="card__body"></div>
+                                            <div class="card__foot">
+                                              <span class="RoleFace__face RoleFace__builder" style="width: 18px; height: 18px;" aria-label="Builder 3 · Sonnet 5.6" data-role="builder" role="img">
+                                                <svg class="icons__icon icons__mono" data-icon="role-builder" aria-hidden="true" height="13" width="13"></svg>
+                                              </span>
+                                              <span class="card__grow"></span>
+                                              <span class="card__age">22 min</span>
+                                              <span class="card__checks" aria-label="3 checks" role="img">
+                                                <i style="--passed: 0%; --answered: 0%;"></i>
+                                                <span class="motion__count"><span class="motion__now">0/3</span></span>
+                                              </span>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    </section>
+                                    <section class="board__lane">
+                                      <header class="board__laneHead">
+                                        <span class="StatusMark__mark StatusMark__testing" data-status="testing">
+                                          <svg class="icons__icon icons__mono" data-icon="status-testing@14" aria-hidden="true" height="14" width="14"></svg>
+                                        </span>
+                                        <h2>Testing</h2>
+                                        <span class="board__count">
+                                          <span class="motion__count"><span class="motion__now">2</span></span>
+                                        </span>
+                                        <span class="board__laneNote"></span>
+                                      </header>
+                                      <div class="board__cards" style="overflow:hidden">
+                                        <div class="board__slot">
+                                          <div class="card__card">
+                                            <div class="card__top">
+                                              <span class="card__ref">#43</span>
+                                              <span class="card__grow"></span>
+                                              <button class="Button__iconButton Button__is-small card__more" aria-haspopup="menu" aria-label="More actions for Table plan drag" title="" type="button">
+                                                <svg class="icons__icon icons__mono" data-icon="more-horizontal" aria-hidden="true" height="16" width="16"></svg>
+                                              </button>
+                                            </div>
+                                            <button class="card__open" type="button">Table plan drag</button>
+                                            <div class="card__body"></div>
+                                            <div class="card__foot">
+                                              <span class="RoleFace__face RoleFace__builder" style="width: 18px; height: 18px;" aria-label="Builder 3 · Sonnet 5.6" data-role="builder" role="img">
+                                                <svg class="icons__icon icons__mono" data-icon="role-builder" aria-hidden="true" height="13" width="13"></svg>
+                                              </span>
+                                              <span class="card__grow"></span>
+                                              <span class="card__age">30 min</span>
+                                              <span class="card__checks" aria-label="5 checks" role="img">
+                                                <i style="--passed: 0%; --answered: 0%;"></i>
+                                                <span class="motion__count"><span class="motion__now">0/5</span></span>
+                                              </span>
+                                            </div>
+                                          </div>
+                                        </div>
+                                        <div class="board__slot">
+                                          <div class="card__card">
+                                            <div class="card__top">
+                                              <span class="card__ref">#44</span>
+                                              <span class="card__priority card__high" aria-label="High priority" role="img">
+                                                <svg class="icons__icon icons__mono" data-icon="arrow-up" aria-hidden="true" height="12" width="12"></svg>
+                                              </span>
+                                              <span class="card__grow"></span>
+                                              <button class="Button__iconButton Button__is-small card__more" aria-haspopup="menu" aria-label="More actions for Payment recovery copy" title="" type="button">
+                                                <svg class="icons__icon icons__mono" data-icon="more-horizontal" aria-hidden="true" height="16" width="16"></svg>
+                                              </button>
+                                            </div>
+                                            <button class="card__open" type="button">Payment recovery copy</button>
+                                            <div class="card__body"></div>
+                                            <div class="card__foot">
+                                              <span class="RoleFace__face RoleFace__builder" style="width: 18px; height: 18px;" aria-label="Builder 2 · Sonnet 5.6" data-role="builder" role="img">
+                                                <svg class="icons__icon icons__mono" data-icon="role-builder" aria-hidden="true" height="13" width="13"></svg>
+                                              </span>
+                                              <span class="card__grow"></span>
+                                              <span class="card__age">20 min</span>
+                                              <span class="card__checks" aria-label="3 checks" role="img">
+                                                <i style="--passed: 0%; --answered: 0%;"></i>
+                                                <span class="motion__count"><span class="motion__now">0/3</span></span>
+                                              </span>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    </section>
+                                    <section class="board__lane">
+                                      <header class="board__laneHead">
+                                        <span class="StatusMark__mark StatusMark__review" data-status="review">
+                                          <svg class="icons__icon icons__mono" data-icon="status-review@14" aria-hidden="true" height="14" width="14"></svg>
+                                        </span>
+                                        <h2>In review</h2>
+                                        <span class="board__count">
+                                          <span class="motion__count"><span class="motion__now">0</span></span>
+                                        </span>
+                                        <span class="board__laneNote"></span>
+                                      </header>
+                                      <div class="board__cards" style="overflow:hidden"></div>
+                                    </section>
+                                    <button class="board__rail" aria-expanded="false" aria-label="Show Done, 4 tasks" type="button">
+                                      <svg class="icons__icon icons__mono" data-icon="chevron-left" aria-hidden="true" height="16" width="16"></svg>
+                                      <span class="board__count">4</span>
+                                      <span class="board__railName">Done</span>
+                                    </button>
+                                  </div>
+                                </div>
+                                <span class="board__said" role="status"></span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                        <div class="view-EditorArea__placeView">
+                          <div class="board-plan__plan">
+                            <div class="board-plan__scroll" style="overflow:hidden">
+                              <article class="board-plan__page">
+                                <h2 data-keep="">Outcome<button class="Button__iconButton Button__is-small board-plan__editPlan" aria-label="Edit the Plan" title="" type="button"><svg class="icons__icon icons__mono" data-icon="edit" aria-hidden="true" height="16" width="16"></svg></button></h2>
+                                <h1>Usable mobile checkout</h1>
+                                <p class="board-plan__quiet">A guest can book a table and pay the deposit on a phone, without help. Review with you on Friday 8 January.</p>
+                                <h2>What you will be able to do</h2>
+                                <ol class="board-plan__lines">
+                                  <li>Booking</li>
+                                  <li>Deposit</li>
+                                  <li>Confirmation</li>
+                                </ol>
+                                <h2>Stages</h2>
+                                <ol class="board-plan__stages">
+                                  <li><svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg><span>Idea</span></li>
+                                  <li>
+                                    <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
+                                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                                    <span>Plan</span>
+                                  </li>
+                                  <li>
+                                    <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
+                                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                                    <span>Prototype</span>
+                                  </li>
+                                  <li>
+                                    <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
+                                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                                    <span>First journey</span>
+                                  </li>
+                                  <li aria-current="step"><svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg><span>Build · now</span></li>
+                                  <li><svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg><span>Trial</span></li>
+                                  <li><svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg><span>Polish</span></li>
+                                  <li><svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg><span>Release</span></li>
+                                  <li><svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg><span>Live</span></li>
+                                </ol>
+                                <h2 data-keep="">Tasks, in order<small>4 done so far: <span class="shared-ui__unit" data-keep=""><button class="shared-ui__link shared-ui__whole" aria-description="Home page" type="button">#38</button>,</span> <span class="shared-ui__unit" data-keep=""><button class="shared-ui__link shared-ui__whole" aria-description="Menu page" type="button">#40</button>,</span> <span class="shared-ui__unit" data-keep=""><button class="shared-ui__link shared-ui__whole" aria-description="Booking form" type="button">#41</button>,</span> <button class="shared-ui__link shared-ui__whole" aria-description="Finish mobile checkout" type="button">#42</button></small></h2>
+                                <ol class="board-plan__rows">
+                                  <li>
+                                    <div class="board-plan__row">
+                                      <span class="board-plan__quiet">1</span>
+                                      <button class="board-plan__task" type="button"><span class="board-plan__quiet">#43</span><span>Table plan drag</span></button>
+                                      <span class="board-plan__priority"></span>
+                                      <span><span class="shared-ui__size shared-ui__large">Large</span></span>
+                                      <span class="board-plan__quiet">5 checks</span>
+                                      <button class="board-plan__place" type="button">
+                                        <span class="StatusMark__mark StatusMark__testing" data-status="testing">
+                                          <svg class="icons__icon icons__mono" data-icon="status-testing@12" aria-hidden="true" height="12" width="12"></svg>
+                                          <span class="StatusMark__word">Testing</span>
+                                        </span>
+                                      </button>
+                                      <span class="board-plan__tools">
+                                        <button class="Button__iconButton Button__is-small" aria-label="Edit #43" title="" type="button">
+                                          <svg class="icons__icon icons__mono" data-icon="edit" aria-hidden="true" height="16" width="16"></svg>
+                                        </button>
+                                      </span>
+                                    </div>
+                                  </li>
+                                  <li>
+                                    <div class="board-plan__row">
+                                      <span class="board-plan__quiet">2</span>
+                                      <button class="board-plan__task" type="button"><span class="board-plan__quiet">#44</span><span>Payment recovery copy</span></button>
+                                      <span class="board-plan__priority">
+                                        <span class="shared-ui__priority shared-ui__high">
+                                          <svg class="shared-ui__mark" aria-hidden="true" height="12" viewBox="0 0 16 16" width="12">
+                                            <path d="M4 8.5l4-4 4 4M4 12.5l4-4 4 4"></path>
+                                          </svg>
+                                          <span>High</span>
+                                        </span>
+                                      </span>
+                                      <span><span class="shared-ui__size shared-ui__medium">Medium</span></span>
+                                      <span class="board-plan__quiet">3 checks</span>
+                                      <button class="board-plan__place" type="button">
+                                        <span class="StatusMark__mark StatusMark__testing" data-status="testing">
+                                          <svg class="icons__icon icons__mono" data-icon="status-testing@12" aria-hidden="true" height="12" width="12"></svg>
+                                          <span class="StatusMark__word">Testing</span>
+                                        </span>
+                                      </button>
+                                      <span class="board-plan__tools">
+                                        <button class="Button__iconButton Button__is-small" aria-label="Edit #44" title="" type="button">
+                                          <svg class="icons__icon icons__mono" data-icon="edit" aria-hidden="true" height="16" width="16"></svg>
+                                        </button>
+                                      </span>
+                                    </div>
+                                  </li>
+                                  <li>
+                                    <div class="board-plan__row">
+                                      <span class="board-plan__quiet">3</span>
+                                      <button class="board-plan__task" type="button"><span class="board-plan__quiet">#50</span><span>Authorise the card when the table is held</span></button>
+                                      <span class="board-plan__priority">
+                                        <span class="shared-ui__priority shared-ui__high">
+                                          <svg class="shared-ui__mark" aria-hidden="true" height="12" viewBox="0 0 16 16" width="12">
+                                            <path d="M4 8.5l4-4 4 4M4 12.5l4-4 4 4"></path>
+                                          </svg>
+                                          <span>High</span>
+                                        </span>
+                                      </span>
+                                      <span><span class="shared-ui__size shared-ui__medium">Medium</span></span>
+                                      <span class="board-plan__quiet">4 checks</span>
+                                      <button class="board-plan__place" type="button">
+                                        <span class="StatusMark__mark StatusMark__progress" data-status="progress">
+                                          <svg class="icons__icon icons__mono" data-icon="status-progress@12" aria-hidden="true" height="12" width="12"></svg>
+                                          <span class="StatusMark__word">Building</span>
+                                        </span>
+                                      </button>
+                                      <span class="board-plan__tools">
+                                        <button class="Button__iconButton Button__is-small" aria-label="Edit #50" title="" type="button">
+                                          <svg class="icons__icon icons__mono" data-icon="edit" aria-hidden="true" height="16" width="16"></svg>
+                                        </button>
+                                      </span>
+                                    </div>
+                                  </li>
+                                  <li>
+                                    <div class="board-plan__row">
+                                      <span class="board-plan__quiet">4</span>
+                                      <button class="board-plan__task" type="button"><span class="board-plan__quiet">#47</span><span>Email confirmation</span></button>
+                                      <span class="board-plan__priority"></span>
+                                      <span><span class="shared-ui__size shared-ui__medium">Medium</span></span>
+                                      <span class="board-plan__quiet">4 checks</span>
+                                      <button class="board-plan__place" type="button">
+                                        <span class="StatusMark__mark StatusMark__progress" data-status="progress">
+                                          <svg class="icons__icon icons__mono" data-icon="status-progress@12" aria-hidden="true" height="12" width="12"></svg>
+                                          <span class="StatusMark__word">Building</span>
+                                        </span>
+                                      </button>
+                                      <span class="board-plan__tools">
+                                        <button class="Button__iconButton Button__is-small" aria-label="Edit #47" title="" type="button">
+                                          <svg class="icons__icon icons__mono" data-icon="edit" aria-hidden="true" height="16" width="16"></svg>
+                                        </button>
+                                      </span>
+                                    </div>
+                                  </li>
+                                  <li>
+                                    <div class="board-plan__row">
+                                      <span class="board-plan__quiet">5</span>
+                                      <button class="board-plan__task" type="button"><span class="board-plan__quiet">#45</span><span>Menu photos load fast</span></button>
+                                      <span class="board-plan__priority"></span>
+                                      <span><span class="shared-ui__size shared-ui__small">Small</span></span>
+                                      <span class="board-plan__quiet">3 checks</span>
+                                      <button class="board-plan__place" type="button">
+                                        <span class="StatusMark__mark StatusMark__progress" data-status="progress">
+                                          <svg class="icons__icon icons__mono" data-icon="status-progress@12" aria-hidden="true" height="12" width="12"></svg>
+                                          <span class="StatusMark__word">Building</span>
+                                        </span>
+                                      </button>
+                                      <span class="board-plan__tools">
+                                        <button class="Button__iconButton Button__is-small" aria-label="Edit #45" title="" type="button">
+                                          <svg class="icons__icon icons__mono" data-icon="edit" aria-hidden="true" height="16" width="16"></svg>
+                                        </button>
+                                      </span>
+                                    </div>
+                                  </li>
+                                  <li>
+                                    <div class="board-plan__row">
+                                      <span class="board-plan__quiet">6</span>
+                                      <button class="board-plan__task" type="button"><span class="board-plan__quiet">#52</span><span>Staff view of the day, read only</span></button>
+                                      <span class="board-plan__priority"></span>
+                                      <span><span class="shared-ui__size shared-ui__medium">Medium</span></span>
+                                      <span class="board-plan__quiet">3 checks</span>
+                                      <button class="board-plan__place" type="button">Next</button>
+                                      <span class="board-plan__tools">
+                                        <button class="Button__iconButton Button__is-small" aria-label="Move #52 Up" disabled="" title="" type="button">
+                                          <svg class="icons__icon icons__mono" data-icon="arrow-up" aria-hidden="true" height="16" width="16"></svg>
+                                        </button>
+                                        <button class="Button__iconButton Button__is-small" aria-label="Move #52 Down" title="" type="button">
+                                          <svg class="icons__icon icons__mono" data-icon="arrow-down" aria-hidden="true" height="16" width="16"></svg>
+                                        </button>
+                                        <button class="Button__iconButton Button__is-small" aria-label="Edit #52" title="" type="button">
+                                          <svg class="icons__icon icons__mono" data-icon="edit" aria-hidden="true" height="16" width="16"></svg>
+                                        </button>
+                                      </span>
+                                    </div>
+                                    <div class="board-plan__decided">
+                                      <div class="DecisionLine__row">
+                                        <span class="DecisionLine__sign">
+                                          <span class="RoleFace__face RoleFace__lead" style="width: 16px; height: 16px;" aria-label="Decided by the Lead" data-role="lead" role="img">
+                                            <svg class="icons__icon icons__mono" data-icon="role-lead" aria-hidden="true" height="11" width="11"></svg>
+                                          </span>
+                                        </span>
+                                        <span class="DecisionLine__act">
+                                          <span class="DecisionLine__words" data-keep=""><span class="HistoryWords__words" data-keep="">#52 is now a read-only list.</span></span>
+                                        </span>
+                                        <button class="Button__iconButton Button__is-normal DecisionLine__why" aria-expanded="false" aria-label="Show What Changed" title="" type="button">
+                                          <svg class="icons__icon" data-icon="info" aria-hidden="true" height="12" width="12"></svg>
+                                        </button>
+                                        <span class="DecisionLine__actions">
+                                          <button class="Button__iconButton Button__is-normal" aria-label="Reply or ask about it: #52 is now a read-only list." title="" type="button">
+                                            <svg class="icons__icon icons__mono" data-icon="comment-reply" aria-hidden="true" height="14" width="14"></svg>
+                                          </button>
+                                          <button class="Button__iconButton Button__is-normal" aria-busy="false" aria-label="Undo: #52 is now a read-only list." title="" type="button">
+                                            <svg class="icons__icon icons__mono" data-icon="undo" aria-hidden="true" height="14" width="14"></svg>
+                                          </button>
+                                        </span>
+                                        <time>16:31</time>
+                                      </div>
+                                    </div>
+                                  </li>
+                                  <li>
+                                    <div class="board-plan__row">
+                                      <span class="board-plan__quiet">7</span>
+                                      <button class="board-plan__task" type="button"><span class="board-plan__quiet">#53</span><span>Opening hours editor</span></button>
+                                      <span class="board-plan__priority">
+                                        <span class="shared-ui__priority">
+                                          <svg class="shared-ui__mark shared-ui__down" aria-hidden="true" height="12" viewBox="0 0 16 16" width="12">
+                                            <path d="M4 8.5l4-4 4 4M4 12.5l4-4 4 4"></path>
+                                          </svg>
+                                          <span>Low</span>
+                                        </span>
+                                      </span>
+                                      <span><span class="shared-ui__size shared-ui__small">Small</span></span>
+                                      <span class="board-plan__quiet">3 checks</span>
+                                      <button class="board-plan__place" type="button">
+                                        <span class="StatusMark__mark StatusMark__todo" data-status="todo">
+                                          <svg class="icons__icon icons__mono" data-icon="status-todo@12" aria-hidden="true" height="12" width="12"></svg>
+                                          <span class="StatusMark__word">Planned</span>
+                                        </span>
+                                      </button>
+                                      <span class="board-plan__tools">
+                                        <button class="Button__iconButton Button__is-small" aria-label="Move #53 Up" title="" type="button">
+                                          <svg class="icons__icon icons__mono" data-icon="arrow-up" aria-hidden="true" height="16" width="16"></svg>
+                                        </button>
+                                        <button class="Button__iconButton Button__is-small" aria-label="Move #53 Down" title="" type="button">
+                                          <svg class="icons__icon icons__mono" data-icon="arrow-down" aria-hidden="true" height="16" width="16"></svg>
+                                        </button>
+                                        <button class="Button__iconButton Button__is-small" aria-label="Edit #53" title="" type="button">
+                                          <svg class="icons__icon icons__mono" data-icon="edit" aria-hidden="true" height="16" width="16"></svg>
+                                        </button>
+                                      </span>
+                                    </div>
+                                  </li>
+                                  <li>
+                                    <div class="board-plan__row">
+                                      <span class="board-plan__quiet">8</span>
+                                      <button class="board-plan__task" type="button"><span class="board-plan__quiet">#46</span><span>Phone layout polish</span></button>
+                                      <span class="board-plan__priority">
+                                        <span class="shared-ui__priority">
+                                          <svg class="shared-ui__mark shared-ui__down" aria-hidden="true" height="12" viewBox="0 0 16 16" width="12">
+                                            <path d="M4 8.5l4-4 4 4M4 12.5l4-4 4 4"></path>
+                                          </svg>
+                                          <span>Low</span>
+                                        </span>
+                                      </span>
+                                      <span><span class="shared-ui__size shared-ui__small">Small</span></span>
+                                      <span class="board-plan__quiet">2 checks</span>
+                                      <button class="board-plan__place" type="button">
+                                        <span class="StatusMark__mark StatusMark__todo" data-status="todo">
+                                          <svg class="icons__icon icons__mono" data-icon="status-todo@12" aria-hidden="true" height="12" width="12"></svg>
+                                          <span class="StatusMark__word">Planned</span>
+                                        </span>
+                                      </button>
+                                      <span class="board-plan__tools">
+                                        <button class="Button__iconButton Button__is-small" aria-label="Move #46 Up" title="" type="button">
+                                          <svg class="icons__icon icons__mono" data-icon="arrow-up" aria-hidden="true" height="16" width="16"></svg>
+                                        </button>
+                                        <button class="Button__iconButton Button__is-small" aria-label="Move #46 Down" title="" type="button">
+                                          <svg class="icons__icon icons__mono" data-icon="arrow-down" aria-hidden="true" height="16" width="16"></svg>
+                                        </button>
+                                        <button class="Button__iconButton Button__is-small" aria-label="Edit #46" title="" type="button">
+                                          <svg class="icons__icon icons__mono" data-icon="edit" aria-hidden="true" height="16" width="16"></svg>
+                                        </button>
+                                      </span>
+                                    </div>
+                                  </li>
+                                  <li>
+                                    <div class="board-plan__row">
+                                      <span class="board-plan__quiet">9</span>
+                                      <button class="board-plan__task" type="button"><span class="board-plan__quiet">#51</span><span>Single-page checkout</span></button>
+                                      <span class="board-plan__priority"></span>
+                                      <span><span class="shared-ui__size shared-ui__large">Large</span></span>
+                                      <span class="board-plan__quiet">Not written</span>
+                                      <button class="board-plan__place" type="button">
+                                        <span class="StatusMark__mark StatusMark__todo" data-status="todo">
+                                          <svg class="icons__icon icons__mono" data-icon="status-todo@12" aria-hidden="true" height="12" width="12"></svg>
+                                          <span class="StatusMark__word">Planned</span>
+                                        </span>
+                                      </button>
+                                      <span class="board-plan__tools">
+                                        <button class="Button__iconButton Button__is-small" aria-label="Move #51 Up" title="" type="button">
+                                          <svg class="icons__icon icons__mono" data-icon="arrow-up" aria-hidden="true" height="16" width="16"></svg>
+                                        </button>
+                                        <button class="Button__iconButton Button__is-small" aria-label="Move #51 Down" disabled="" title="" type="button">
+                                          <svg class="icons__icon icons__mono" data-icon="arrow-down" aria-hidden="true" height="16" width="16"></svg>
+                                        </button>
+                                        <button class="Button__iconButton Button__is-small" aria-label="Edit #51" title="" type="button">
+                                          <svg class="icons__icon icons__mono" data-icon="edit" aria-hidden="true" height="16" width="16"></svg>
+                                        </button>
+                                      </span>
+                                    </div>
+                                  </li>
+                                </ol>
+                                <section>
+                                  <button class="board-plan__fold" aria-expanded="false" type="button"><svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>The agreement</button>
+                                </section>
+                                <h2>Checks</h2>
+                                <p>Every task has its checks written before work starts. Once you approve them, only you can change them.</p>
+                                <p>
+                                  Every check gets a test in the project. Somebody who did not build it makes sure the test shows what it should, and uses the result as you would. All tests run again before a version is made.
+                                </p>
+                              </article>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="ToolWindows__gap" aria-label="Resize right tool window" aria-orientation="vertical" data-gap="right" role="separator" tabindex="0"></div>
+    <div class="ToolWindows__side" data-anchor="right">
+      <div class="ToolWindows__island ToolWindows__anchor BackgroundImage__surface" style="flex-grow: 1;" data-slot="right">
+        <div class="ToolWindows__surface">
+          <div class="ToolWindows__surface">
+            <section class="ToolWindows__window" aria-label="Agents" data-focus-scope="" data-toolwindow="agents">
+              <div class="ToolWindows__body">
+                <div class="AgentsWindow__window">
+                  <header class="ToolWindows__header">
+                    <div class="ToolWindows__headerContent ToolWindows__headerContentOnly">
+                      <button class="AgentsWindow__windowTitle AgentsWindow__wholeTitle" aria-expanded="false" aria-haspopup="dialog" type="button">
+                        <span class="lead__who"><i aria-hidden="true" data-tone="good"></i><b>Lead</b><small>the whole board</small></span>
+                        <svg class="icons__icon AgentsWindow__chevron" data-icon="chevron-down" aria-hidden="true" height="12" width="12"></svg>
+                      </button>
+                    </div>
+                    <div class="ToolWindows__headerActions Toolbar__toolWindowActions ToolWindows__headerActionsShown">
+                      <div class="ToolWindows__headerContributedActions" style="overflow:hidden">
+                        <button class="Button__iconButton Button__is-normal" aria-label="Follow Lead" title="" type="button">
+                          <svg class="icons__icon icons__mono" data-icon="follow" aria-hidden="true" height="16" width="16"></svg>
+                        </button>
+                        <button class="Button__iconButton Button__is-normal" aria-label="Pause the Factory" title="" type="button">
+                          <svg class="icons__icon icons__mono" data-icon="pause" aria-hidden="true" height="16" width="16"></svg>
+                        </button>
+                      </div>
+                      <button class="Button__iconButton Button__is-small" aria-expanded="false" aria-haspopup="menu" aria-label="Options" title="" type="button">
+                        <svg class="icons__icon icons__mono" data-icon="more" aria-hidden="true" height="16" width="16"></svg>
+                      </button>
+                      <button class="Button__iconButton Button__is-small" aria-keyshortcuts="⇧⎋" aria-label="Hide" title="" type="button">
+                        <svg class="icons__icon icons__mono" data-icon="minus" aria-hidden="true" height="16" width="16"></svg>
+                      </button>
+                    </div>
+                  </header>
+                  <div class="AgentsWindow__lower">
+                    <section class="AgentsWindow__conversation" aria-label="Lead">
+                      <div class="AgentsWindow__body">
+                        <div class="lead__lead">
+                          <button class="lead__plan" aria-expanded="false" type="button">
+                            <small>Plan</small>
+                            <span>Usable mobile checkout</span>
+                            <small data-plan-stage="">stage 5 of 9</small>
+                            <svg class="icons__icon" data-icon="chevron-down" aria-hidden="true" height="12" width="12"></svg>
+                          </button>
+                          <div class="place__talk">
+                            <div class="place__talk">
+                              <div class="Session__session BackgroundImage__surface BackgroundImage__glassClear Talk__talk">
+                                <div class="Session__conversation">
+                                  <div class="Session__streamArea Talk__streams">
+                                    <div class="Session__stream Talk__stream" style="overflow:hidden" aria-label="Conversation" role="log" tabindex="0">
+                                      <div class="Session__conversationRow" data-line="p1">
+                                        <div>
+                                          <article class="Message__say" aria-label="You, 16:27" data-message="p1">
+                                            <header>
+                                              <span class="RoleFace__face RoleFace__you" style="width: 18px; height: 18px;" aria-label="You" data-role="person" role="img">
+                                                <svg class="icons__icon icons__mono" data-icon="role-person" aria-hidden="true" height="13" width="13"></svg>
+                                              </span>
+                                              <b>You</b>
+                                              <time>16:27</time>
+                                              <span class="Message__more">
+                                                <button class="Button__iconButton Button__is-small" aria-expanded="false" aria-haspopup="menu" aria-label="More for This Message" title="" type="button">
+                                                  <svg class="icons__icon icons__mono" data-icon="more-horizontal" aria-hidden="true" height="16" width="16"></svg>
+                                                </button>
+                                              </span>
+                                            </header>
+                                            <div class="Message__said">
+                                              <div class="Message__text">
+                                                <div class="MessageText__blocks">
+                                                  <p data-keep=""><button class="shared-ui__link shared-ui__whole" aria-description="Staff view of the day, read only" type="button">#52</button> looks big. What do the staff need first?</p>
+                                                </div>
+                                              </div>
+                                              <div></div>
+                                            </div>
+                                          </article>
+                                        </div>
+                                      </div>
+                                      <div class="Session__conversationRow" data-line="p2">
+                                        <div>
+                                          <article class="Message__say" aria-label="Lead, 16:28" data-message="p2">
+                                            <header>
+                                              <span class="RoleFace__face RoleFace__lead" style="width: 18px; height: 18px;" aria-label="Lead" data-role="lead" role="img">
+                                                <svg class="icons__icon icons__mono" data-icon="role-lead" aria-hidden="true" height="13" width="13"></svg>
+                                              </span>
+                                              <b>Lead</b>
+                                              <time>16:28</time>
+                                              <span class="Message__more">
+                                                <button class="Button__iconButton Button__is-small" aria-expanded="false" aria-haspopup="menu" aria-label="More for This Message" title="" type="button">
+                                                  <svg class="icons__icon icons__mono" data-icon="more-horizontal" aria-hidden="true" height="16" width="16"></svg>
+                                                </button>
+                                              </span>
+                                            </header>
+                                            <div class="Message__said">
+                                              <div class="Message__text">
+                                                <div class="MessageText__blocks">
+                                                  <p data-keep="">To see who is coming today. Moving tables can wait, and it is the only part that depends on <button class="shared-ui__link shared-ui__whole" aria-description="Table plan drag" type="button">#43</button><button class="Button__iconButton Button__is-normal shared-ui__follow" aria-label="Follow Table plan drag" data-keep="" title="" type="button"><svg class="icons__icon icons__mono" data-icon="follow" aria-hidden="true" height="12" width="12"></svg></button> Table plan drag, which is still in testing.</p>
+                                                </div>
+                                              </div>
+                                            </div>
+                                          </article>
+                                        </div>
+                                      </div>
+                                      <div class="Session__conversationRow" data-line="p3">
+                                        <div>
+                                          <article class="Message__say" aria-label="You, 16:30" data-message="p3">
+                                            <header>
+                                              <span class="RoleFace__face RoleFace__you" style="width: 18px; height: 18px;" aria-label="You" data-role="person" role="img">
+                                                <svg class="icons__icon icons__mono" data-icon="role-person" aria-hidden="true" height="13" width="13"></svg>
+                                              </span>
+                                              <b>You</b>
+                                              <time>16:30</time>
+                                              <span class="Message__more">
+                                                <button class="Button__iconButton Button__is-small" aria-expanded="false" aria-haspopup="menu" aria-label="More for This Message" title="" type="button">
+                                                  <svg class="icons__icon icons__mono" data-icon="more-horizontal" aria-hidden="true" height="16" width="16"></svg>
+                                                </button>
+                                              </span>
+                                            </header>
+                                            <div class="Message__said">
+                                              <div class="Message__text">
+                                                <div class="MessageText__blocks">
+                                                  <p data-keep="">Can we have just the first part sooner?</p>
+                                                </div>
+                                              </div>
+                                              <div></div>
+                                            </div>
+                                          </article>
+                                        </div>
+                                      </div>
+                                      <div class="Session__conversationRow" data-line="p4">
+                                        <div>
+                                          <article class="Message__say" aria-label="Lead, 16:31" data-message="p4">
+                                            <header>
+                                              <span class="RoleFace__face RoleFace__lead" style="width: 18px; height: 18px;" aria-label="Lead" data-role="lead" role="img">
+                                                <svg class="icons__icon icons__mono" data-icon="role-lead" aria-hidden="true" height="13" width="13"></svg>
+                                              </span>
+                                              <b>Lead</b>
+                                              <time>16:31</time>
+                                              <span class="Message__more">
+                                                <button class="Button__iconButton Button__is-small" aria-expanded="false" aria-haspopup="menu" aria-label="More for This Message" title="" type="button">
+                                                  <svg class="icons__icon icons__mono" data-icon="more-horizontal" aria-hidden="true" height="16" width="16"></svg>
+                                                </button>
+                                              </span>
+                                            </header>
+                                            <div class="Message__said">
+                                              <div class="Message__text">
+                                                <div class="MessageText__blocks">
+                                                  <p data-keep="">Yes, and I have changed the plan. As a read-only list, <button class="shared-ui__link shared-ui__whole" aria-description="Staff view of the day, read only" type="button">#52</button> goes from Large to Medium, 3 checks instead of 5, and a Builder can start it tonight. Moving tables comes back later as its own task.</p>
+                                                </div>
+                                              </div>
+                                            </div>
+                                          </article>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <div class="Session__composerArea Talk__area">
+                                    <div class="Session__messageFrame">
+                                      <div class="Composer__composer Session__framedComposer Talk__box">
+                                        <div class="Composer__fieldWrap">
+                                          <div class="Composer__field">
+                                            <div class="cm-editor cm__703463 cm__47f80b cm__26f191">
+                                              <div class="cm-scroller" style="overflow:hidden">
+                                                <div class="cm-content cm-lineWrapping" style="tab-size: 4;" aria-label="Message" aria-multiline="true" aria-placeholder="Message the Lead" data-keep="" role="textbox" tabindex="0" translate="no" writingsuggestions="false"><div class="cm-line" data-keep="" dir="auto"><img class="cm-widgetBuffer" aria-hidden="true" data-keep=""><span class="cm-placeholder" style="pointer-events: none;" aria-hidden="true" data-keep="">Message the Lead</span><br data-keep=""></div></div>
+                                              </div>
+                                            </div>
+                                          </div>
+                                        </div>
+                                        <div class="Composer__bar">
+                                          <div class="Composer__leading">
+                                            <button class="Button__iconButton Button__is-normal Composer__composerButton" aria-expanded="false" aria-haspopup="menu" aria-label="Add Context" title="" type="button">
+                                              <svg class="icons__icon icons__mono" data-icon="plus" aria-hidden="true" height="16" width="16"></svg>
+                                            </button>
+                                          </div>
+                                          <div class="Composer__toolbar"></div>
+                                          <div class="Composer__actions">
+                                            <button class="Button__button Button__primary Button__small SubmitButton__submit" aria-label="Send" disabled="" type="button">
+                                              <svg class="icons__icon icons__mono" data-icon="arrow-up" aria-hidden="true" height="14" width="14"></svg>
+                                            </button>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </section>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="ToolWindows__stageLine"></div>
+  </div>
+  <div class="ToolWindows__stripeHandle ToolWindows__stripeHandleRight" aria-label="Resize right tool window bar" aria-orientation="vertical" role="separator" tabindex="0">
+  </div>
+  <nav class="ToolWindows__stripe ToolWindows__stripeSideRight" style="--stripe-button-w: 56px;overflow:hidden" aria-label="Right tool windows" aria-orientation="vertical" role="toolbar">
+    <div class="ToolWindows__stripeGroup">
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-label="Notifications" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon"><svg class="icons__icon icons__mono" data-icon="bell@20" aria-hidden="true" height="20" width="20"></svg></span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton ToolWindows__stripeActive" aria-label="Agents" aria-pressed="true" type="button">
+          <span class="ToolWindows__stripeIcon">
+            <svg class="icons__icon icons__mono" data-icon="toolwindow-agents@20" aria-hidden="true" height="20" width="20"></svg>
+          </span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-label="Endpoints" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon">
+            <svg class="icons__icon icons__mono" data-icon="toolwindow-endpoints@20" aria-hidden="true" height="20" width="20"></svg>
+          </span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot ToolWindows__stripeSlotEnd"></div>
+    </div>
+    <div class="ToolWindows__stripeSpacer"></div>
+    <div class="ToolWindows__stripeGroup">
+      <div class="ToolWindows__stripeSlot ToolWindows__stripeSlotEnd"></div>
+    </div>
+  </nav>
+</div>

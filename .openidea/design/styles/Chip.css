@@ -1,0 +1,45 @@
+/* src/ui/Chip.module.css */
+.Chip__surface {
+  box-sizing: border-box;
+  height: 22px;
+  border-radius: var(--radius-toolbar-button);
+  background: transparent;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.Chip__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  min-width: 0;
+  padding: 0 6px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.Chip__icon {
+  flex: none;
+  color: var(--fg-muted);
+}
+.Chip__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.Chip__interactive {
+  border: none;
+  font-family: inherit;
+}
+.Chip__interactive:hover, .Chip__interactive[data-shown~="hover"] {
+  background: var(--bg-toolbar-hover);
+  color: var(--fg-strong);
+}
+.Chip__interactive:focus-visible, .Chip__interactive[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.Chip__selected, .Chip__selected:hover, .Chip__selected[data-shown~="hover"] {
+  background: var(--bg-tab-selected);
+  box-shadow: inset 0 0 0 1px var(--border-tab-selected);
+  color: var(--fg-strong);
+}

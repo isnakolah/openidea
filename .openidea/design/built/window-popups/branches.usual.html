@@ -1,0 +1,106 @@
+<div class="Popup__popup Popup__surface BranchWidget__popup" style="position: fixed; left: 129px; top: 39px; max-width: 1388px;position:relative;inset:auto;max-width:none;max-height:none;box-sizing:border-box;width:380px;height:357px" aria-label="Git Branches" data-popup="" data-positioned="true" role="dialog">
+  <div class="BranchWidget__search">
+    <div class="Input__searchField BranchWidget__searchGrow">
+      <svg class="icons__icon icons__mono Input__leading" data-icon="search" aria-hidden="true" height="14" width="14"></svg>
+      <input class="Input__searchInput" aria-label="Search branches and actions" data-shown="focus focus-visible" placeholder="Search branches and actions">
+    </div>
+    <button class="Button__iconButton Button__is-small" aria-label="Fetch" title="" type="button">
+      <svg class="icons__icon icons__mono" data-icon="git-fetch" aria-hidden="true" height="16" width="16"></svg>
+    </button>
+    <button class="Button__iconButton Button__is-small" aria-expanded="false" aria-haspopup="menu" aria-label="Options" title="" type="button">
+      <svg class="icons__icon icons__mono" data-icon="settings" aria-hidden="true" height="16" width="16"></svg>
+    </button>
+  </div>
+  <div class="BranchWidget__listWrap" style="height: 306px;">
+    <div class="ui-List__list BranchWidget__list" style="overflow:hidden" aria-label="Branches" role="listbox">
+      <div class="ui-List__sizer" style="height: 306px;">
+        <div class="ui-List__row ui-List__active" style="top: 0px; height: 24px;" aria-posinset="1" aria-selected="true" aria-setsize="12" data-lead="true" role="option">
+          <span class="BranchWidget__row">
+            <svg class="icons__icon icons__mono BranchWidget__rowIcon" data-icon="git-pull" aria-hidden="true" height="14" width="14"></svg>
+            <span class="BranchWidget__label">Update Project…</span>
+            <span class="BranchWidget__keys">⌘T</span>
+          </span>
+        </div>
+        <div class="ui-List__row" style="top: 24px; height: 24px;" aria-posinset="2" aria-selected="false" aria-setsize="12" role="option">
+          <span class="BranchWidget__row">
+            <svg class="icons__icon icons__mono BranchWidget__rowIcon" data-icon="commit" aria-hidden="true" height="14" width="14"></svg>
+            <span class="BranchWidget__label">Commit…</span>
+            <span class="BranchWidget__keys">⌘K</span>
+          </span>
+        </div>
+        <div class="ui-List__row" style="top: 48px; height: 24px;" aria-posinset="3" aria-selected="false" aria-setsize="12" role="option">
+          <span class="BranchWidget__row">
+            <svg class="icons__icon icons__mono BranchWidget__rowIcon" data-icon="git-push" aria-hidden="true" height="14" width="14"></svg>
+            <span class="BranchWidget__label">Push…</span>
+            <span class="BranchWidget__keys">⇧⌘K</span>
+          </span>
+        </div>
+        <div class="ui-List__row" style="top: 72px; height: 24px;" aria-posinset="4" aria-selected="false" aria-setsize="12" role="option">
+          <span class="BranchWidget__row">
+            <svg class="icons__icon icons__mono BranchWidget__rowIcon" data-icon="history" aria-hidden="true" height="14" width="14"></svg>
+            <span class="BranchWidget__label">Incoming and Outgoing Commits…</span>
+          </span>
+        </div>
+        <div class="ui-List__section" style="top: 96px; height: 9px;" role="presentation"><span class="BranchWidget__separator" role="separator"></span></div>
+        <div class="ui-List__row" style="top: 105px; height: 24px;" aria-posinset="5" aria-selected="false" aria-setsize="12" role="option">
+          <span class="BranchWidget__row">
+            <svg class="icons__icon icons__mono BranchWidget__rowIcon" data-icon="plus" aria-hidden="true" height="14" width="14"></svg>
+            <span class="BranchWidget__label">New Branch…</span>
+            <span class="BranchWidget__keys">⌥⌘N</span>
+          </span>
+        </div>
+        <div class="ui-List__row" style="top: 129px; height: 24px;" aria-posinset="6" aria-selected="false" aria-setsize="12" role="option">
+          <span class="BranchWidget__row">
+            <svg class="icons__icon icons__mono BranchWidget__rowIcon" data-icon="branch" aria-hidden="true" height="14" width="14"></svg>
+            <span class="BranchWidget__label">Checkout Tag or Revision…</span>
+          </span>
+        </div>
+        <div class="ui-List__section" style="top: 153px; height: 9px;" role="presentation"><span class="BranchWidget__separator" role="separator"></span></div>
+        <div class="ui-List__row" style="top: 162px; height: 24px;" aria-posinset="7" aria-selected="false" aria-setsize="12" role="option">
+          <span class="BranchWidget__row BranchWidget__groupRow" aria-expanded="true">
+            <svg class="icons__icon BranchWidget__rowIcon" data-icon="chevron-down" aria-hidden="true" height="12" width="12"></svg>
+            <span class="BranchWidget__label">Local</span>
+          </span>
+        </div>
+        <div class="ui-List__row" style="top: 186px; height: 24px;" aria-posinset="8" aria-selected="false" aria-setsize="12" role="option">
+          <span class="BranchWidget__row" style="padding-inline-start: min(16px, 7.5%);" title="main">
+            <svg class="icons__icon BranchWidget__rowIcon BranchWidget__treeIcon BranchWidget__currentIcon" data-icon="current-branch" aria-hidden="true" height="14" width="14">
+            </svg>
+            <span class="BranchWidget__label BranchWidget__branchName BranchWidget__current">main</span>
+            <span class="BranchWidget__tag">current</span>
+            <svg class="icons__icon BranchWidget__chevron" data-icon="chevron-right" aria-hidden="true" height="10" width="10"></svg>
+          </span>
+        </div>
+        <div class="ui-List__row" style="top: 210px; height: 24px;" aria-posinset="9" aria-selected="false" aria-setsize="12" role="option">
+          <span class="BranchWidget__row" style="padding-inline-start: min(16px, 7.5%);" aria-expanded="false">
+            <svg class="icons__icon BranchWidget__rowIcon BranchWidget__folderChevron" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
+            <svg class="icons__icon BranchWidget__rowIcon BranchWidget__treeIcon" data-icon="folder" aria-hidden="true" height="14" width="14"></svg>
+            <span class="BranchWidget__label">feature</span>
+          </span>
+        </div>
+        <div class="ui-List__row" style="top: 234px; height: 24px;" aria-posinset="10" aria-selected="false" aria-setsize="12" role="option">
+          <span class="BranchWidget__row" style="padding-inline-start: min(16px, 7.5%);" aria-expanded="false">
+            <svg class="icons__icon BranchWidget__rowIcon BranchWidget__folderChevron" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
+            <svg class="icons__icon BranchWidget__rowIcon BranchWidget__treeIcon" data-icon="folder" aria-hidden="true" height="14" width="14"></svg>
+            <span class="BranchWidget__label">fix</span>
+          </span>
+        </div>
+        <div class="ui-List__row" style="top: 258px; height: 24px;" aria-posinset="11" aria-selected="false" aria-setsize="12" role="option">
+          <span class="BranchWidget__row BranchWidget__groupRow" aria-expanded="false">
+            <svg class="icons__icon BranchWidget__rowIcon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
+            <span class="BranchWidget__label">Remote</span>
+          </span>
+        </div>
+        <div class="ui-List__row" style="top: 282px; height: 24px;" aria-posinset="12" aria-selected="false" aria-setsize="12" role="option">
+          <span class="BranchWidget__row BranchWidget__groupRow" aria-expanded="false">
+            <svg class="icons__icon BranchWidget__rowIcon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
+            <span class="BranchWidget__label">Tags</span>
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="Popup__resizeRight" aria-hidden="true"></div>
+  <div class="Popup__resizeBottom" aria-hidden="true"></div>
+  <div class="Popup__resizeCorner" aria-label="Resize" data-x="right" data-y="bottom" role="separator"></div>
+</div>

@@ -1,0 +1,158 @@
+/* src/features/agents/MemoryPage.module.css */
+.MemoryPage__filterSelect {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+.MemoryPage__policyStrip {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.MemoryPage__policyHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.MemoryPage__policyTitleGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+.MemoryPage__policyTitle {
+  font-weight: 600;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+}
+.MemoryPage__policyHint {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.MemoryPage__providerRows {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-control);
+  background: var(--bg-control);
+  box-shadow: inset 0 0 0 1px var(--border);
+  overflow: hidden;
+}
+.MemoryPage__providerRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: 5px 10px;
+}
+.MemoryPage__providerRow + .MemoryPage__providerRow {
+  border-top: 1px solid var(--border);
+}
+.MemoryPage__providerRowInfo {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+  min-width: 0;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+}
+.MemoryPage__providerMeta {
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+}
+.MemoryPage__providerRowControls {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  flex: none;
+}
+.MemoryPage__providerSelect {
+  width: 128px;
+}
+.MemoryPage__dialogBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 12px 16px;
+}
+.MemoryPage__fieldRow {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.MemoryPage__field {
+  flex: 1 1 180px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.MemoryPage__fieldLabel {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+.MemoryPage__textarea {
+  width: 100%;
+  min-height: 140px;
+  padding: 8px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--bg-input, var(--bg-app));
+  box-shadow: inset 0 0 0 1px var(--border-button);
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  line-height: 1.45;
+  resize: vertical;
+}
+.MemoryPage__textarea:focus, .MemoryPage__textarea[data-shown~="focus"] {
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 1px var(--accent);
+}
+.MemoryPage__errorBox {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1-5);
+  padding: 6px 8px;
+  border-radius: var(--radius-control);
+  background: var(--bg-feedback-error);
+  box-shadow: inset 0 0 0 1px var(--border-feedback-error);
+  color: var(--fg);
+  font-size: var(--fs-small);
+}
+.MemoryPage__errorBox > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--danger);
+}
+.MemoryPage__autoRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 6px 10px 7px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elev);
+}
+.MemoryPage__autoInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+.MemoryPage__autoTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: 600;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+}
+.MemoryPage__autoSub {
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+}

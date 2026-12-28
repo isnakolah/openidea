@@ -1,0 +1,21 @@
+/* src/features/settings/pages/DebuggerDataViews.module.css */
+.DebuggerDataViews__hover {
+  display: grid;
+  grid-template-columns: minmax(0, 320px) minmax(0, max-content);
+  column-gap: var(--space-4);
+  align-items: start;
+}
+.DebuggerDataViews__hover > :first-child {
+  padding-block-start: var(--space-2);
+}
+@container settings-content (max-width: 540px) {
+  .DebuggerDataViews__hover {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .DebuggerDataViews__hover > :first-child {
+    padding-block-start: 2px;
+  }
+  .DebuggerDataViews__hover > :last-child {
+    margin-inline-start: calc(16px + var(--space-2) - 6px);
+  }
+}

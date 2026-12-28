@@ -1,0 +1,52 @@
+/* src/ui/Scrollbar.module.css */
+.Scrollbar__track, .Scrollbar__horizontalTrack {
+  position: absolute;
+  z-index: 1;
+}
+.Scrollbar__track {
+  top: 0;
+  right: 0;
+  width: 10px;
+}
+.Scrollbar__horizontalTrack {
+  bottom: 0;
+  height: 10px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 125ms ease-out;
+}
+.Scrollbar__horizontalTrack[data-active] {
+  opacity: 1;
+  pointer-events: auto;
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .Scrollbar__horizontalTrack {
+    transition: none;
+  }
+}
+.Scrollbar__thumb, .Scrollbar__horizontalThumb {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background-clip: content-box;
+  background-color: var(--scrollbar-thumb);
+  will-change: transform;
+}
+.Scrollbar__thumb {
+  right: 0;
+}
+.Scrollbar__horizontalThumb {
+  bottom: 0;
+}
+.Scrollbar__thumb:hover, .Scrollbar__thumb[data-shown~="hover"], .Scrollbar__thumb[data-dragging], .Scrollbar__horizontalThumb:hover, .Scrollbar__horizontalThumb[data-shown~="hover"], .Scrollbar__horizontalThumb[data-dragging] {
+  background-color: var(--scrollbar-thumb-hover);
+}
+.Scrollbar__hideNative::-webkit-scrollbar:vertical {
+  width: 0;
+}
+.Scrollbar__hideNativeHorizontal::-webkit-scrollbar:horizontal {
+  height: 0;
+}

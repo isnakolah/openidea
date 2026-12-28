@@ -1,0 +1,444 @@
+<div class="Splitter__panel SettingsDialog__main" style="max-height: 100%; max-width: 100%; flex-grow: 1; overflow: auto; touch-action: pan-y;overflow:hidden;color:rgb(223, 225, 229);background-color:rgb(25, 26, 28);translate:none;box-sizing:border-box;width:758px;height:622px">
+  <div class="SettingsDialog__pageHeader">
+    <div class="SettingsDialog__crumbs" aria-label="Breadcrumb" title="Editor › File and Code Templates">
+      <span class="SettingsDialog__parentCrumbs">
+        <span class="SettingsDialog__crumb">
+          <button class="SettingsDialog__crumbLink" type="button"><span class="SettingsDialog__crumbLabel">Editor</span></button>
+          <svg class="icons__icon SettingsDialog__crumbSep" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
+        </span>
+      </span>
+      <span class="SettingsDialog__crumbLabel SettingsDialog__currentCrumb" aria-current="page">File and Code Templates</span>
+    </div>
+    <div class="SettingsDialog__headerSlot"></div>
+    <span class="SettingsDialog__history">
+      <button class="Button__iconButton Button__is-small" aria-label="Back" disabled="" title="" type="button">
+        <svg class="icons__icon icons__mono" data-icon="arrow-left" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+      <button class="Button__iconButton Button__is-small" aria-label="Forward" disabled="" title="" type="button">
+        <svg class="icons__icon icons__mono" data-icon="arrow-right" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+    </span>
+  </div>
+  <div class="SettingsDialog__pageBody" style="overflow:hidden">
+    <div class="templates-settings-Settings__page">
+      <div class="templates-settings-Settings__row FileTemplatesPage__scheme">
+        <span class="templates-settings-Settings__label">Scheme</span>
+        <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Scheme" type="button">
+          <span class="Select__value">Default</span>
+          <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+        </button>
+      </div>
+      <div class="src-ui-Tabs__strip src-ui-Tabs__compact">
+        <div class="src-ui-Tabs__scroller" style="overflow:hidden" aria-label="Template kinds" role="tablist">
+          <div class="src-ui-Tabs__tab src-ui-Tabs__selected">
+            <button class="src-ui-Tabs__tabButton" aria-selected="true" role="tab" tabindex="0" type="button"><span class="src-ui-Tabs__tabLabel">Files</span></button>
+          </div>
+          <div class="src-ui-Tabs__tab">
+            <button class="src-ui-Tabs__tabButton" aria-selected="false" role="tab" type="button"><span class="src-ui-Tabs__tabLabel">Includes</span></button>
+          </div>
+          <div class="src-ui-Tabs__tab">
+            <button class="src-ui-Tabs__tabButton" aria-selected="false" role="tab" type="button"><span class="src-ui-Tabs__tabLabel">Code</span></button>
+          </div>
+        </div>
+      </div>
+      <div class="FileTemplatesPage__tabPanel" role="tabpanel">
+        <div class="Splitter__group FileTemplatesPage__split" style="height: 100%; width: 100%; overflow: hidden; display: flex; flex-flow: row; touch-action: pan-y;" data-group="true">
+          <div style="min-height: 0px; max-height: 100%; height: auto; min-width: 0px; max-width: 100%; width: auto; border: 0px; padding: 0px; margin: 0px; display: flex; flex: 30 1 0px; overflow: visible;" data-panel="true">
+            <div class="Splitter__panel FileTemplatesPage__list" style="max-height: 100%; max-width: 100%; flex-grow: 1; overflow: auto; touch-action: pan-y;overflow:hidden">
+              <div class="templates-settings-Settings__toolbar">
+                <button class="Button__iconButton Button__is-small" aria-label="Add Template" title="" type="button">
+                  <svg class="icons__icon icons__mono" data-icon="plus" aria-hidden="true" height="16" width="16"></svg>
+                </button>
+                <button class="Button__iconButton Button__is-small" aria-label="Remove Template" title="" type="button">
+                  <svg class="icons__icon icons__mono" data-icon="minus" aria-hidden="true" height="16" width="16"></svg>
+                </button>
+              </div>
+              <div class="templates-settings-Settings__items" style="overflow:hidden" aria-label="File templates" role="listbox">
+                <div class="templates-settings-Settings__item FileTemplatesPage__item templates-settings-Settings__itemSelected" aria-selected="true" role="option">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="true" aria-label="Enable File" checked="" type="checkbox">
+                      <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                        <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                      </span>
+                    </span>
+                  </label>
+                  <svg class="icons__icon icons__mono FileTemplatesPage__itemIcon" data-icon="file" aria-hidden="true" height="14" width="14"></svg>
+                  <span class="FileTemplatesPage__itemName" title="File">File</span>
+                </div>
+                <div class="templates-settings-Settings__item FileTemplatesPage__item" aria-selected="false" role="option">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="true" aria-label="Enable Rust File" checked="" type="checkbox">
+                      <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                        <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                      </span>
+                    </span>
+                  </label>
+                  <svg class="icons__icon FileTemplatesPage__itemIcon" data-icon="file-rust" aria-hidden="true" height="14" width="14"></svg>
+                  <span class="FileTemplatesPage__itemName" title="Rust File">Rust File</span>
+                </div>
+                <div class="templates-settings-Settings__item FileTemplatesPage__item" aria-selected="false" role="option">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="true" aria-label="Enable TypeScript File" checked="" type="checkbox">
+                      <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                        <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                      </span>
+                    </span>
+                  </label>
+                  <svg class="icons__icon FileTemplatesPage__itemIcon" data-icon="file-ts" aria-hidden="true" height="14" width="14"></svg>
+                  <span class="FileTemplatesPage__itemName" title="TypeScript File">TypeScript File</span>
+                </div>
+                <div class="templates-settings-Settings__item FileTemplatesPage__item" aria-selected="false" role="option">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="true" aria-label="Enable React Component" checked="" type="checkbox">
+                      <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                        <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                      </span>
+                    </span>
+                  </label>
+                  <svg class="icons__icon FileTemplatesPage__itemIcon" data-icon="file-tsx" aria-hidden="true" height="14" width="14"></svg>
+                  <span class="FileTemplatesPage__itemName" title="React Component">React Component</span>
+                </div>
+                <div class="templates-settings-Settings__item FileTemplatesPage__item" aria-selected="false" role="option">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="true" aria-label="Enable Vue Component" checked="" type="checkbox">
+                      <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                        <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                      </span>
+                    </span>
+                  </label>
+                  <svg class="icons__icon FileTemplatesPage__itemIcon" data-icon="file-vue" aria-hidden="true" height="14" width="14"></svg>
+                  <span class="FileTemplatesPage__itemName" title="Vue Component">Vue Component</span>
+                </div>
+                <div class="templates-settings-Settings__item FileTemplatesPage__item" aria-selected="false" role="option">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="true" aria-label="Enable Svelte Component" checked="" type="checkbox">
+                      <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                        <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                      </span>
+                    </span>
+                  </label>
+                  <svg class="icons__icon FileTemplatesPage__itemIcon" data-icon="file-svelte" aria-hidden="true" height="14" width="14"></svg>
+                  <span class="FileTemplatesPage__itemName" title="Svelte Component">Svelte Component</span>
+                </div>
+                <div class="templates-settings-Settings__item FileTemplatesPage__item" aria-selected="false" role="option">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="true" aria-label="Enable JavaScript File" checked="" type="checkbox">
+                      <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                        <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                      </span>
+                    </span>
+                  </label>
+                  <svg class="icons__icon FileTemplatesPage__itemIcon" data-icon="file-js" aria-hidden="true" height="14" width="14"></svg>
+                  <span class="FileTemplatesPage__itemName" title="JavaScript File">JavaScript File</span>
+                </div>
+                <div class="templates-settings-Settings__item FileTemplatesPage__item" aria-selected="false" role="option">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="true" aria-label="Enable Python File" checked="" type="checkbox">
+                      <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                        <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                      </span>
+                    </span>
+                  </label>
+                  <svg class="icons__icon FileTemplatesPage__itemIcon" data-icon="file-python" aria-hidden="true" height="14" width="14"></svg>
+                  <span class="FileTemplatesPage__itemName" title="Python File">Python File</span>
+                </div>
+                <div class="templates-settings-Settings__item FileTemplatesPage__item" aria-selected="false" role="option">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="true" aria-label="Enable Jupyter Notebook" checked="" type="checkbox">
+                      <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                        <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                      </span>
+                    </span>
+                  </label>
+                  <svg class="icons__icon icons__mono FileTemplatesPage__itemIcon" data-icon="file-jupyter" aria-hidden="true" height="14" width="14"></svg>
+                  <span class="FileTemplatesPage__itemName" title="Jupyter Notebook">Jupyter Notebook</span>
+                </div>
+                <div class="templates-settings-Settings__item FileTemplatesPage__item" aria-selected="false" role="option">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="true" aria-label="Enable Go File" checked="" type="checkbox">
+                      <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                        <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                      </span>
+                    </span>
+                  </label>
+                  <svg class="icons__icon FileTemplatesPage__itemIcon" data-icon="file-go" aria-hidden="true" height="14" width="14"></svg>
+                  <span class="FileTemplatesPage__itemName" title="Go File">Go File</span>
+                </div>
+                <div class="templates-settings-Settings__item FileTemplatesPage__item" aria-selected="false" role="option">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="true" aria-label="Enable Go Module" checked="" type="checkbox">
+                      <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                        <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                      </span>
+                    </span>
+                  </label>
+                  <svg class="icons__icon FileTemplatesPage__itemIcon" data-icon="file-gomod" aria-hidden="true" height="14" width="14"></svg>
+                  <span class="FileTemplatesPage__itemName" title="Go Module">Go Module</span>
+                </div>
+                <div class="templates-settings-Settings__item FileTemplatesPage__item" aria-selected="false" role="option">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="true" aria-label="Enable C/C++ Source File" checked="" type="checkbox">
+                      <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                        <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                      </span>
+                    </span>
+                  </label>
+                  <svg class="icons__icon FileTemplatesPage__itemIcon" data-icon="file-cpp" aria-hidden="true" height="14" width="14"></svg>
+                  <span class="FileTemplatesPage__itemName" title="C/C++ Source File">C/C++ Source File</span>
+                </div>
+                <div class="templates-settings-Settings__item FileTemplatesPage__item" aria-selected="false" role="option">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="true" aria-label="Enable C/C++ Header File" checked="" type="checkbox">
+                      <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                        <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                      </span>
+                    </span>
+                  </label>
+                  <svg class="icons__icon FileTemplatesPage__itemIcon" data-icon="file-h" aria-hidden="true" height="14" width="14"></svg>
+                  <span class="FileTemplatesPage__itemName" title="C/C++ Header File">C/C++ Header File</span>
+                </div>
+                <div class="templates-settings-Settings__item FileTemplatesPage__item" aria-selected="false" role="option">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="true" aria-label="Enable Zig File" checked="" type="checkbox">
+                      <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                        <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                      </span>
+                    </span>
+                  </label>
+                  <svg class="icons__icon FileTemplatesPage__itemIcon" data-icon="file-zig" aria-hidden="true" height="14" width="14"></svg>
+                  <span class="FileTemplatesPage__itemName" title="Zig File">Zig File</span>
+                </div>
+                <div class="templates-settings-Settings__item FileTemplatesPage__item" aria-selected="false" role="option">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="true" aria-label="Enable PHP File" checked="" type="checkbox">
+                      <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                        <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                      </span>
+                    </span>
+                  </label>
+                  <svg class="icons__icon FileTemplatesPage__itemIcon" data-icon="file-php" aria-hidden="true" height="14" width="14"></svg>
+                  <span class="FileTemplatesPage__itemName" title="PHP File">PHP File</span>
+                </div>
+                <div class="templates-settings-Settings__item FileTemplatesPage__item" aria-selected="false" role="option">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="true" aria-label="Enable PHP Class" checked="" type="checkbox">
+                      <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                        <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                      </span>
+                    </span>
+                  </label>
+                  <svg class="icons__icon FileTemplatesPage__itemIcon" data-icon="class" aria-hidden="true" height="14" width="14"></svg>
+                  <span class="FileTemplatesPage__itemName" title="PHP Class">PHP Class</span>
+                </div>
+                <div class="templates-settings-Settings__item FileTemplatesPage__item" aria-selected="false" role="option">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="true" aria-label="Enable Java Class" checked="" type="checkbox">
+                      <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                        <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                      </span>
+                    </span>
+                  </label>
+                  <svg class="icons__icon FileTemplatesPage__itemIcon" data-icon="class" aria-hidden="true" height="14" width="14"></svg>
+                  <span class="FileTemplatesPage__itemName" title="Java Class">Java Class</span>
+                </div>
+                <div class="templates-settings-Settings__item FileTemplatesPage__item" aria-selected="false" role="option">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="true" aria-label="Enable C# Class" checked="" type="checkbox">
+                      <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                        <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                      </span>
+                    </span>
+                  </label>
+                  <svg class="icons__icon FileTemplatesPage__itemIcon" data-icon="class" aria-hidden="true" height="14" width="14"></svg>
+                  <span class="FileTemplatesPage__itemName" title="C# Class">C# Class</span>
+                </div>
+                <div class="templates-settings-Settings__item FileTemplatesPage__item" aria-selected="false" role="option">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="true" aria-label="Enable Kotlin Class/File" checked="" type="checkbox">
+                      <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                        <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                      </span>
+                    </span>
+                  </label>
+                  <svg class="icons__icon FileTemplatesPage__itemIcon" data-icon="class" aria-hidden="true" height="14" width="14"></svg>
+                  <span class="FileTemplatesPage__itemName" title="Kotlin Class/File">Kotlin Class/File</span>
+                </div>
+                <div class="templates-settings-Settings__item FileTemplatesPage__item" aria-selected="false" role="option">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="true" aria-label="Enable HTML File" checked="" type="checkbox">
+                      <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                        <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                      </span>
+                    </span>
+                  </label>
+                  <svg class="icons__icon FileTemplatesPage__itemIcon" data-icon="file-html" aria-hidden="true" height="14" width="14"></svg>
+                  <span class="FileTemplatesPage__itemName" title="HTML File">HTML File</span>
+                </div>
+                <div class="templates-settings-Settings__item FileTemplatesPage__item" aria-selected="false" role="option">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="true" aria-label="Enable Razor File" checked="" type="checkbox">
+                      <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                        <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                      </span>
+                    </span>
+                  </label>
+                  <svg class="icons__icon FileTemplatesPage__itemIcon" data-icon="file-razor" aria-hidden="true" height="14" width="14"></svg>
+                  <span class="FileTemplatesPage__itemName" title="Razor File">Razor File</span>
+                </div>
+                <div class="templates-settings-Settings__item FileTemplatesPage__item" aria-selected="false" role="option">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="true" aria-label="Enable Markdown File" checked="" type="checkbox">
+                      <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                        <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                      </span>
+                    </span>
+                  </label>
+                  <svg class="icons__icon FileTemplatesPage__itemIcon" data-icon="file-md" aria-hidden="true" height="14" width="14"></svg>
+                  <span class="FileTemplatesPage__itemName" title="Markdown File">Markdown File</span>
+                </div>
+                <div class="templates-settings-Settings__item FileTemplatesPage__item" aria-selected="false" role="option">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="true" aria-label="Enable Stylesheet" checked="" type="checkbox">
+                      <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                        <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                      </span>
+                    </span>
+                  </label>
+                  <svg class="icons__icon FileTemplatesPage__itemIcon" data-icon="file-css" aria-hidden="true" height="14" width="14"></svg>
+                  <span class="FileTemplatesPage__itemName" title="Stylesheet">Stylesheet</span>
+                </div>
+                <div class="templates-settings-Settings__item FileTemplatesPage__item" aria-selected="false" role="option">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="true" aria-label="Enable JSON File" checked="" type="checkbox">
+                      <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                        <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                      </span>
+                    </span>
+                  </label>
+                  <svg class="icons__icon FileTemplatesPage__itemIcon" data-icon="file-json" aria-hidden="true" height="14" width="14"></svg>
+                  <span class="FileTemplatesPage__itemName" title="JSON File">JSON File</span>
+                </div>
+                <div class="templates-settings-Settings__item FileTemplatesPage__item" aria-selected="false" role="option">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="true" aria-label="Enable Unity Assembly Definition" checked="" type="checkbox">
+                      <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                        <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                      </span>
+                    </span>
+                  </label>
+                  <svg class="icons__icon FileTemplatesPage__itemIcon" data-icon="file-json" aria-hidden="true" height="14" width="14"></svg>
+                  <span class="FileTemplatesPage__itemName" title="Unity Assembly Definition">Unity Assembly Definition</span>
+                </div>
+                <div class="templates-settings-Settings__item FileTemplatesPage__item" aria-selected="false" role="option">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="true" aria-label="Enable Unity Assembly Reference" checked="" type="checkbox">
+                      <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                        <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                      </span>
+                    </span>
+                  </label>
+                  <svg class="icons__icon FileTemplatesPage__itemIcon" data-icon="file-json" aria-hidden="true" height="14" width="14"></svg>
+                  <span class="FileTemplatesPage__itemName" title="Unity Assembly Reference">Unity Assembly Reference</span>
+                </div>
+                <div class="templates-settings-Settings__item FileTemplatesPage__item" aria-selected="false" role="option">
+                  <label class="Checkbox__row">
+                    <span class="Checkbox__boxWrap">
+                      <input class="Checkbox__native" aria-checked="true" aria-label="Enable YAML File" checked="" type="checkbox">
+                      <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                        <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                      </span>
+                    </span>
+                  </label>
+                  <svg class="icons__icon FileTemplatesPage__itemIcon" data-icon="file-yaml" aria-hidden="true" height="14" width="14"></svg>
+                  <span class="FileTemplatesPage__itemName" title="YAML File">YAML File</span>
+                </div>
+                <div style="flex:none;height:144px;list-style:none"></div>
+              </div>
+            </div>
+          </div>
+          <div class="Splitter__handle" style="flex: 0 0 auto; touch-action: none;" aria-label="Resize file template panes" aria-orientation="vertical" aria-valuemax="42" aria-valuemin="22" aria-valuenow="30" data-separator="inactive" role="separator" tabindex="0">
+          </div>
+          <div style="min-height: 0px; max-height: 100%; height: auto; min-width: 0px; max-width: 100%; width: auto; border: 0px; padding: 0px; margin: 0px; display: flex; flex: 70 1 0px; overflow: visible;" data-panel="true">
+            <div class="Splitter__panel templates-settings-Settings__editor FileTemplatesPage__editor" style="max-height: 100%; max-width: 100%; flex-grow: 1; overflow: auto; touch-action: pan-y;overflow:hidden">
+              <div class="FileTemplatesPage__identity">
+                <label class="FileTemplatesPage__field">
+                  <span class="templates-settings-Settings__label">Name</span>
+                  <input class="Input__input Input__framed templates-settings-Settings__grow" aria-label="Template name" value="File">
+                </label>
+                <label class="FileTemplatesPage__field FileTemplatesPage__extension">
+                  <span class="templates-settings-Settings__label">Extension</span>
+                  <input class="Input__input Input__framed Input__mono templates-settings-Settings__grow" aria-label="Extension" placeholder="none">
+                </label>
+              </div>
+              <div class="FileTemplatesPage__field">
+                <span class="templates-settings-Settings__label">File name</span>
+                <button class="Select__trigger Select__framed templates-settings-Settings__grow" aria-expanded="false" aria-haspopup="listbox" aria-label="File name style" type="button">
+                  <span class="Select__value">As typed</span>
+                  <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+                </button>
+              </div>
+              <div class="FileTemplatesPage__field">
+                <span class="templates-settings-Settings__label">Kinds</span>
+                <div class="templates-settings-Settings__tabs templates-settings-Settings__grow" aria-label="Kinds" role="tablist">
+                  <button class="templates-settings-Settings__tab FileTemplatesPage__kind templates-settings-Settings__tabActive" aria-selected="true" role="tab" title="File" type="button">
+                    File
+                  </button>
+                </div>
+                <button class="Button__iconButton Button__is-small" aria-label="Add Kind" title="" type="button">
+                  <svg class="icons__icon icons__mono" data-icon="plus" aria-hidden="true" height="16" width="16"></svg>
+                </button>
+                <button class="Button__iconButton Button__is-small" aria-label="Remove Kind" disabled="" title="" type="button">
+                  <svg class="icons__icon icons__mono" data-icon="minus" aria-hidden="true" height="16" width="16"></svg>
+                </button>
+              </div>
+              <label class="FileTemplatesPage__field">
+                <span class="templates-settings-Settings__label">Kind label</span>
+                <input class="Input__input Input__framed templates-settings-Settings__grow" aria-label="Kind label" value="File">
+              </label>
+              <label class="FileTemplatesPage__text">
+                <span>Template body</span>
+                <textarea class="templates-settings-Settings__body" data-keep="">$END$</textarea>
+              </label>
+              <label class="Checkbox__row">
+                <span class="Checkbox__boxWrap">
+                  <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
+                  <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                  </span>
+                </span>
+                <span class="Checkbox__label">Reformat according to style</span>
+              </label>
+              <div class="templates-settings-Settings__hint FileTemplatesPage__notes">Variables: <code>$NAME$</code> <code>$PACKAGE$</code> <code>$FILE_NAME$</code> <code>$PROJECT_NAME$</code> <code>$USER$</code> <code>$DATE$</code> <code>$TIME$</code> <code>$YEAR$</code> (or <code>${NAME}</code>…); <code>$END$</code> places the caret. A line with <code>$PACKAGE$</code> is omitted (with one following blank line) when there is no package. <code>#parse("File Header")</code> inserts a template from the Includes or Code tab.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,22 @@
+/* src/ui/Spinner.module.css */
+.Spinner__spinner {
+  flex: none;
+  color: var(--fg-muted);
+  animation: Spinner__spin 0.9s linear infinite;
+}
+[data-kept-hidden] .Spinner__spinner {
+  animation-play-state: paused;
+}
+.Spinner__spokes {
+  animation: none;
+}
+@keyframes Spinner__spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .Spinner__spinner {
+    animation-duration: 2.4s;
+  }
+}

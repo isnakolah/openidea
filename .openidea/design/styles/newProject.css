@@ -1,0 +1,261 @@
+/* src/features/app/newProject.module.css */
+.newProject__dialog {
+  height: min(620px, calc(100vh - 48px));
+}
+.newProject__dialog [data-dialog-body] {
+  overflow: hidden;
+}
+.newProject__dialog [data-dialog-footer] {
+  border-top: 1px solid var(--border);
+}
+.newProject__layout {
+  height: 100%;
+}
+.newProject__sidebar {
+  background: var(--bg-island);
+}
+.newProject__search {
+  flex: none;
+  margin: var(--space-2);
+}
+.newProject__none {
+  padding: var(--space-2);
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.newProject__list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 var(--space-1) var(--space-2);
+}
+.newProject__groupLabel {
+  padding: var(--space-2) var(--space-2) var(--space-1);
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.newProject__entry {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: var(--h-list-row);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control, 4px);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+}
+.newProject__appIcon {
+  flex: none;
+}
+.newProject__entry > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.newProject__entry:hover, .newProject__entry[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.newProject__entry[aria-selected="true"] {
+  background: var(--bg-list-selected);
+  color: var(--fg-strong);
+}
+.newProject__entry:focus-visible, .newProject__entry[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.newProject__forms {
+  flex: 1;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+.newProject__pane {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+}
+.newProject__pane[hidden] {
+  display: none;
+}
+.newProject__fieldControl {
+  flex: 1;
+  min-width: 0;
+}
+.newProject__fieldSelect {
+  max-width: 100%;
+}
+.newProject__hint, .newProject__fieldHint {
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+.newProject__fieldHint {
+  margin-top: 4px;
+}
+.newProject__error {
+  color: var(--danger);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.newProject__missing {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: 8px 10px;
+  border: 1px solid var(--border-feedback-warning);
+  border-radius: var(--radius-control, 4px);
+  background: var(--bg-feedback-warning);
+  overflow-wrap: anywhere;
+}
+.newProject__segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  border-radius: var(--radius-control, 4px);
+  box-shadow: inset 0 0 0 1px var(--border-button);
+}
+.newProject__segmented button {
+  min-height: var(--h-field, 28px);
+  min-width: 0;
+  max-width: 100%;
+  padding: var(--space-1) var(--space-3);
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+.newProject__segmented button[aria-pressed="true"] {
+  background: var(--bg-tab-selected);
+  box-shadow: inset 0 0 0 1px var(--border-tab-selected);
+  color: var(--fg-strong);
+}
+.newProject__segmented button:focus-visible, .newProject__segmented button[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.newProject__progress {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+  min-height: 0;
+  padding: 20px;
+}
+.newProject__steps {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--fg-subtle);
+}
+.newProject__steps li[aria-current="step"] {
+  color: var(--fg-strong);
+}
+.newProject__log {
+  overscroll-behavior-y: none;
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 8px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control, 4px);
+  background: var(--bg-editor);
+  color: var(--fg-editor);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.newProject__windowBody {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.newProject__chooser {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  font-size: var(--fs-ui);
+}
+.newProject__chooserBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-4) var(--space-4) var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+.newProject__chooserBar .newProject__segmented button[aria-selected="true"] {
+  background: var(--bg-tab-selected);
+  box-shadow: inset 0 0 0 1px var(--border-tab-selected);
+  color: var(--fg-strong);
+}
+.newProject__chooserFilter {
+  flex: 1 1 140px;
+  max-width: 240px;
+  margin-inline-start: auto;
+}
+.newProject__templates {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 var(--space-4) var(--space-3);
+}
+.newProject__sectionLabel {
+  padding: var(--space-3) 0 var(--space-2);
+  border-bottom: 1px solid var(--border);
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+.newProject__tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+}
+.newProject__tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3) var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control, 4px);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  text-align: center;
+}
+.newProject__tile > span {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.newProject__tile:hover, .newProject__tile[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.newProject__tile[aria-selected="true"] {
+  background: var(--bg-list-selected);
+  color: var(--fg-strong);
+}
+.newProject__tile:focus-visible, .newProject__tile[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.newProject__readonly {
+  color: var(--fg-subtle);
+}

@@ -1,0 +1,58 @@
+<section class="ToolWindows__window" style="--background-image-tint:color-mix( in srgb, #191a1c calc((1 - 0) * 100%), transparent );--background-image-surface:#191a1c;--project-color:#b08b14;--project-color-end:#bb7f19;--project-gradient-x:30px;--project-tint:color-mix( in srgb, #b08b14 22%, transparent );--project-fade-height:300px;--project-gradient:radial-gradient( 600px 300px at 30px 0, color-mix( in srgb, #b08b14 22%, transparent ), transparent );background-color:rgb(25, 26, 28);box-sizing:border-box;width:1074px;height:280px" aria-label="Terminal" data-focus-active="" data-focus-scope="" data-shown="focus-within" data-toolwindow="terminal">
+  <header class="ToolWindows__header ToolWindows__headerTabbed">
+    <span class="ToolWindows__title ToolWindows__titlePlain" title="Terminal">Terminal</span>
+    <div class="ToolWindows__headerContent">
+      <div class="Terminal__tabs">
+        <div class="src-ui-Tabs__strip src-ui-Tabs__compact src-ui-Tabs__fit Terminal__tabStrip">
+          <div class="src-ui-Tabs__scroller" style="overflow:hidden" aria-label="Terminal sessions" role="tablist">
+            <div class="src-ui-Tabs__tab src-ui-Tabs__selected src-ui-Tabs__closable">
+              <button class="src-ui-Tabs__tabButton" style="color: var(--fg-subtle);" aria-selected="true" role="tab" tabindex="0" type="button">
+                <span class="src-ui-Tabs__tabLabel src-ui-Tabs__italic">Local</span>
+                <span class="Feedback__dot Feedback__tone-danger" aria-label="Failed" role="status"></span>
+              </button>
+              <span class="src-ui-Tabs__closeSlot">
+                <button class="Button__iconButton Button__is-small Button__closeButton src-ui-Tabs__close" aria-label="Close Tab" title="" type="button">
+                  <svg class="icons__icon Button__closeIdle" data-icon="project-tab-close" aria-hidden="true" height="16" width="16"></svg>
+                  <svg class="icons__icon Button__closeHovered" data-icon="project-tab-close-hovered" aria-hidden="true" height="16" width="16"></svg>
+                </button>
+              </span>
+            </div>
+          </div>
+          <div class="src-ui-Tabs__trailing">
+            <div class="Terminal__tabActions">
+              <button class="Button__iconButton Button__is-small" aria-keyshortcuts="⌘T" aria-label="New Tab" title="" type="button">
+                <svg class="icons__icon icons__mono" data-icon="plus" aria-hidden="true" height="16" width="16"></svg>
+              </button>
+              <button class="Button__iconButton Button__is-small" aria-expanded="false" aria-haspopup="menu" aria-label="New Predefined Session" title="" type="button">
+                <svg class="icons__icon icons__mono" data-icon="toolbar-expand" aria-hidden="true" height="16" width="16"></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="ToolWindows__headerActions Toolbar__toolWindowActions">
+      <button class="Button__iconButton Button__is-small" aria-expanded="false" aria-haspopup="menu" aria-label="Options" title="" type="button">
+        <svg class="icons__icon icons__mono" data-icon="more" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+      <button class="Button__iconButton Button__is-small" aria-keyshortcuts="⇧⎋" aria-label="Hide" title="" type="button">
+        <svg class="icons__icon icons__mono" data-icon="minus" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+    </div>
+  </header>
+  <div class="ToolWindows__body">
+    <div class="Terminal__root">
+      <div class="Terminal__group">
+        <div class="Terminal__output">
+          <div class="Terminal__panels">
+            <div class="Terminal__panel" role="tabpanel">
+              <div class="Terminal__pane Terminal__exited">
+                <div class="openidea-terminal-host" style="width: 100%; height: 100%;" data-shown="focus"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

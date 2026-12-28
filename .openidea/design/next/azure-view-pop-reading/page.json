@@ -1,0 +1,25 @@
+{
+  "title": "Reading and writing",
+  "group": "azure-popups",
+  "place": 510,
+  "ownStyles": true,
+  "rows": [
+    { "id": "features", "title": "Features" }
+  ],
+  "frames": [
+    {
+      "id": "pop-reading",
+      "title": "Reading and writing",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "features",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1176,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1216 },
+        { "id": "zoom", "title": "Zoom", "height": 1216 }
+      ]
+    }
+  ]
+}

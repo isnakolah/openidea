@@ -1,0 +1,26 @@
+{
+  "title": "Debugging",
+  "group": "azure-popups",
+  "place": 80,
+  "ownStyles": true,
+  "rows": [
+    { "id": "code-everything-that-shows-code", "title": "Code: everything that shows code" }
+  ],
+  "frames": [
+    {
+      "id": "pop-debug",
+      "title": "Debugging",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "code-everything-that-shows-code",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1453,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1493 },
+        { "id": "force", "title": "Force", "height": 1493 },
+        { "id": "diagnose", "title": "Diagnose", "height": 1493 }
+      ]
+    }
+  ]
+}

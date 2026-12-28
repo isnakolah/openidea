@@ -1,0 +1,136 @@
+/* src/features/agents/session/Trail.module.css */
+.Trail__trail {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-1-5) var(--space-1-5) var(--space-2);
+}
+.Trail__empty {
+  padding: var(--space-3);
+  color: var(--fg-muted);
+}
+.Trail__turn {
+  padding: 10px var(--space-1-5) 2px;
+  color: var(--fg-secondary);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.Trail__phase {
+  padding: 10px var(--space-1-5) 2px;
+  font-size: var(--fs-tiny);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--fg-subtle);
+}
+.Trail__say {
+  padding: var(--space-1) var(--space-1-5) var(--space-1-5);
+  color: var(--fg);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+.Trail__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  width: 100%;
+  min-height: 24px;
+  padding: 0 var(--space-1-5);
+  border: 0;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+}
+.Trail__row:hover:not(:disabled), .Trail__row[data-shown~="hover"]:not(:disabled) {
+  background: var(--bg-hover);
+}
+.Trail__row:focus-visible, .Trail__row[data-shown~="focus-visible"] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.Trail__row:disabled, .Trail__static {
+  cursor: default;
+}
+.Trail__current {
+  background: var(--bg-hover);
+}
+.Trail__icon {
+  flex: none;
+  color: var(--agent-claude);
+}
+.Trail__own .Trail__icon {
+  color: var(--fg-subtle);
+}
+.Trail__title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.Trail__own .Trail__title {
+  color: var(--fg-secondary);
+}
+.Trail__outside {
+  display: inline-flex;
+  flex: none;
+  color: var(--warning);
+}
+.Trail__result {
+  flex: none;
+  margin-left: auto;
+  font-size: var(--fs-small);
+  color: var(--fg-subtle);
+}
+.Trail__running {
+  color: var(--fg-secondary);
+}
+.Trail__failed {
+  color: var(--danger);
+}
+.Trail__chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 var(--space-1-5);
+  border-radius: var(--radius-small);
+  background: var(--bg-hover);
+  font-size: var(--fs-tiny);
+  color: var(--fg-secondary);
+}
+.Trail__result + .Trail__chip {
+  margin-left: 0;
+}
+.Trail__title + .Trail__chip, .Trail__outside + .Trail__chip {
+  margin-left: auto;
+}
+.Trail__awaiting {
+  flex: none;
+  margin: 0 var(--space-2) var(--space-2);
+}
+.Trail__awaiting:empty {
+  display: none;
+}
+.Trail__shown {
+  background: color-mix(in srgb, var(--agent-claude) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--agent-claude) 40%, transparent);
+}
+.Trail__unread {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--agent-claude);
+}

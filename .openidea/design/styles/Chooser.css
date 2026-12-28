@@ -1,0 +1,128 @@
+/* src/features/templates/popup/Chooser.module.css */
+.Chooser__popup {
+  min-width: 260px;
+  max-width: 520px;
+  overflow: hidden;
+}
+.Chooser__body {
+  display: flex;
+  flex-direction: column;
+  outline: none;
+  padding-bottom: 4px;
+}
+.Chooser__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--h-row);
+  padding: 0 10px;
+  font-size: var(--fs-small);
+  color: var(--fg-subtle);
+  border-bottom: 1px solid var(--border-popup);
+  margin-bottom: 4px;
+}
+.Chooser__title {
+  flex: 1;
+}
+.Chooser__filter {
+  font-family: var(--font-mono);
+  color: var(--fg-strong);
+  background: var(--accent-soft);
+  border-radius: var(--radius-small);
+  padding: 0 4px;
+}
+.Chooser__list {
+  max-height: 320px;
+  height: auto;
+}
+.Chooser__row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  flex: 1;
+}
+.Chooser__label {
+  font-family: var(--font-mono);
+  font-size: var(--fs-code);
+  color: var(--fg-emphasis);
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 320px;
+  flex-shrink: 0;
+}
+.Chooser__active .Chooser__label {
+  color: var(--fg-strong);
+}
+.Chooser__detail {
+  margin-left: auto;
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.Chooser__empty {
+  padding: 6px 10px;
+  color: var(--fg-faint);
+  font-size: var(--fs-small);
+}
+.Chooser__section {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 100%;
+  padding: 0 10px;
+  font-size: var(--fs-small);
+  color: var(--fg-subtle);
+}
+.Chooser__section::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--border-popup);
+}
+.Chooser__actions {
+  display: flex;
+  flex-direction: column;
+  width: 320px;
+  min-width: 0;
+}
+.Chooser__actions .Chooser__body {
+  min-height: 0;
+}
+.Chooser__actions .Chooser__header {
+  flex: none;
+  padding-inline: 14px;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+.Chooser__actions .Chooser__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Chooser__actions .Chooser__list {
+  max-height: none;
+}
+.Chooser__actions .Chooser__row {
+  gap: var(--space-2);
+}
+.Chooser__actions .Chooser__label {
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: none;
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+}
+.Chooser__actions .Chooser__section {
+  width: 100%;
+  padding: 0;
+}
+.Chooser__mnemonic {
+  flex: 0 0 var(--space-4);
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}

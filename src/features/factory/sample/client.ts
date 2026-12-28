@@ -1479,7 +1479,10 @@ const own: FactoryClient = {
   hosts: async () => currentScene()?.hosts ?? [],
   projects: async () => currentScene()?.projects ?? [],
   design: async (known) => {
-    const book = currentScene()?.design ?? (await missing("design book"));
+    const scene = currentScene();
+    // Without a factory the host looks for the project's files, and says when there are none.
+    if (scene?.factory === null && !scene.design) return { stamp: "", book: null };
+    const book = scene?.design ?? (await missing("design book"));
     const stamp = stampOf(book);
     return { stamp, book: stamp === known ? null : book };
   },

@@ -1,0 +1,67 @@
+/* src/features/agents/session/Stream.module.css */
+.Stream__rowEnter {
+  animation: Stream__rowEnter 200ms ease-out;
+}
+@keyframes Stream__rowEnter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.Stream__cardEnter {
+  animation: Stream__cardEnter 200ms ease-out;
+}
+@keyframes Stream__cardEnter {
+  from {
+    opacity: 0;
+  }
+}
+.Stream__liveStep {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  min-height: var(--h-row);
+  padding: 0 calc(var(--space-2) / 2);
+  color: var(--fg);
+  font-size: var(--agent-fs-small, var(--fs-small));
+}
+.Stream__liveStep > svg {
+  flex: none;
+  color: var(--fg-muted);
+}
+.Stream__liveLabel {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Stream__liveFile {
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+.Stream__liveFile:hover, .Stream__liveFile[data-shown~="hover"] {
+  text-decoration: underline;
+}
+.Stream__liveFile:focus-visible, .Stream__liveFile[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.Stream__liveDetail {
+  color: var(--fg-muted);
+}
+.Stream__liveElapsed {
+  flex: none;
+  margin-left: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .Stream__rowEnter, .Stream__cardEnter {
+    animation: none;
+  }
+}

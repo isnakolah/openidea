@@ -1,0 +1,34 @@
+{
+  "title": "The title bar",
+  "group": "azure-popups",
+  "place": 260,
+  "ownStyles": true,
+  "rows": [
+    { "id": "the-window-s-chrome", "title": "The window's chrome" }
+  ],
+  "frames": [
+    {
+      "id": "pop-title",
+      "title": "The title bar",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "the-window-s-chrome",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1861,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1901 },
+        { "id": "nothing", "title": "Nothing", "height": 1901 },
+        { "id": "br-main", "title": "Br:main", "height": 1901 },
+        { "id": "order-tests", "title": "OrderTests", "height": 1901 },
+        { "id": "theme", "title": "Theme", "height": 1901 },
+        { "id": "keymap", "title": "Keymap", "height": 1901 },
+        { "id": "view-mode", "title": "View Mode", "height": 1901 },
+        { "id": "toolbar", "title": "Toolbar", "height": 1901 },
+        { "id": "new", "title": "New", "height": 1901 },
+        { "id": "open-recent", "title": "Open Recent", "height": 1901 },
+        { "id": "file-properties", "title": "File Properties", "height": 1901 }
+      ]
+    }
+  ]
+}

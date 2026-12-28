@@ -1,0 +1,26 @@
+{
+  "title": "The task’s page: what the agents did",
+  "group": "azure-agents-followed",
+  "place": 300,
+  "ownStyles": true,
+  "rows": [
+    { "id": "the-rest-of-the-ide", "title": "The rest of the IDE" }
+  ],
+  "frames": [
+    {
+      "id": "follow-task",
+      "title": "The task’s page: what the agents did",
+      "caption": "Follow for agents in Azure, the database, requests, the browser and the terminal.",
+      "row": "the-rest-of-the-ide",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1354,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1394 },
+        { "id": "the-team-works", "title": "The team works", "height": 1394 },
+        { "id": "afterwards", "title": "Afterwards", "height": 1394 }
+      ]
+    }
+  ]
+}

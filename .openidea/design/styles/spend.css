@@ -1,0 +1,62 @@
+/* src/features/factory/manage/health/spend.module.css */
+.spend__spend {
+  display: grid;
+  grid-template-columns: minmax(70px, auto) minmax(0, 1fr) minmax(60px, 2fr);
+  column-gap: var(--space-2);
+}
+.spend__spend > div {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+.spend__spend > div:focus-visible, .spend__spend > div[data-shown~="focus-visible"] {
+  border-radius: var(--radius-small);
+  outline: 2px solid var(--focus-ring);
+}
+.spend__spend > div > span {
+  min-width: 0;
+  padding-block: 3px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.spend__spend > div > span:nth-child(2) {
+  color: var(--fg-secondary);
+}
+.spend__spend > div:first-child > span {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.spend__spend [data-end] {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.spend__spend [data-end] > i {
+  flex: 1;
+  min-width: 0;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--bg-progress-track);
+}
+.spend__spend [data-end] > i > i {
+  display: block;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--info);
+}
+.spend__spend [data-end] > span {
+  flex: none;
+  min-width: 60px;
+  text-align: end;
+}
+@container factory-page (max-width: 480px) {
+  .spend__spend {
+    grid-template-columns: minmax(70px, auto) minmax(0, 1fr) auto;
+  }
+  .spend__spend [data-end] > i {
+    display: none;
+  }
+}

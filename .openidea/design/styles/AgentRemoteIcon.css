@@ -1,0 +1,32 @@
+/* src/features/agents/AgentRemoteIcon.module.css */
+.AgentRemoteIcon__iconBox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  margin-top: 1px;
+  border-radius: var(--radius-control);
+  background: var(--bg-elev);
+  box-shadow: inset 0 0 0 1px var(--border);
+  overflow: hidden;
+}
+.AgentRemoteIcon__img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  border-radius: var(--radius-small);
+}
+.AgentRemoteIcon__fallback {
+  color: var(--fg-muted);
+}
+.AgentRemoteIcon__dark {
+  display: none;
+}
+:root[data-theme^="dark"] .AgentRemoteIcon__light {
+  display: none;
+}
+:root[data-theme^="dark"] .AgentRemoteIcon__dark {
+  display: block;
+}

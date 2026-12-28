@@ -1,0 +1,232 @@
+/* src/features/python-packages/PythonPackages.module.css */
+.PythonPackages__listPane, .PythonPackages__detailsPane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--bg-editor);
+}
+.PythonPackages__detailsPane {
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  overflow: auto;
+}
+.PythonPackages__toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elev);
+}
+.PythonPackages__search {
+  flex: 1;
+  min-width: 0;
+}
+.PythonPackages__interpreter {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.PythonPackages__list {
+  flex: 1;
+  min-height: 0;
+}
+.PythonPackages__row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+  width: 100%;
+}
+.PythonPackages__name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.PythonPackages__version {
+  color: var(--fg-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.PythonPackages__upgradable {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--link);
+  font-variant-numeric: tabular-nums;
+}
+.PythonPackages__details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.PythonPackages__title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.PythonPackages__packageName {
+  font-size: var(--fs-input-large);
+  font-weight: 600;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.PythonPackages__summary {
+  color: var(--fg-secondary);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.PythonPackages__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+.PythonPackages__versions {
+  min-width: 140px;
+}
+.PythonPackages__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+.PythonPackages__links a, .PythonPackages__doc a {
+  color: var(--link);
+  text-decoration: none;
+  cursor: pointer;
+}
+.PythonPackages__links a:hover, .PythonPackages__links a[data-shown~="hover"], .PythonPackages__doc a:hover, .PythonPackages__doc a[data-shown~="hover"] {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.PythonPackages__doc, .PythonPackages__plainDoc {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.PythonPackages__plainDoc {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  white-space: pre-wrap;
+  color: var(--fg-secondary);
+}
+.PythonPackages__doc :is(h1, h2, h3, h4, h5, h6) {
+  margin: 1em 0 0.5em;
+  color: var(--fg-strong);
+  line-height: 1.25;
+}
+.PythonPackages__doc h1 {
+  font-size: 1.5em;
+}
+.PythonPackages__doc h2 {
+  font-size: 1.3em;
+}
+.PythonPackages__doc h3 {
+  font-size: 1.15em;
+}
+.PythonPackages__doc :is(h1, h2) {
+  padding-bottom: 0.25em;
+  border-bottom: 1px solid var(--border);
+}
+.PythonPackages__doc > :first-child {
+  margin-top: 0;
+}
+.PythonPackages__doc :is(p, ul, ol, blockquote, pre, table) {
+  margin: 0 0 0.9em;
+}
+.PythonPackages__doc code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  padding: 0.1em 0.35em;
+  border-radius: var(--radius-small);
+  background: var(--bg-elev);
+}
+.PythonPackages__doc pre {
+  padding: var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--bg-elev);
+  overflow: auto;
+}
+.PythonPackages__doc pre code {
+  padding: 0;
+  background: none;
+}
+.PythonPackages__doc blockquote {
+  padding: 0 1em;
+  border-left: 3px solid var(--border-strong);
+  color: var(--fg-secondary);
+}
+.PythonPackages__doc table {
+  border-collapse: collapse;
+}
+.PythonPackages__doc :is(th, td) {
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border-strong);
+}
+.PythonPackages__doc img {
+  max-width: 100%;
+}
+.PythonPackages__doc hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 1.2em 0;
+}
+.PythonPackages__note {
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+  line-height: 1.4;
+}
+.PythonPackages__listPane > .PythonPackages__note {
+  padding: var(--space-1) var(--space-2);
+  border-top: 1px solid var(--border);
+}
+.PythonPackages__status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  color: var(--fg-secondary);
+}
+.PythonPackages__error {
+  padding: var(--space-1) var(--space-2);
+  color: var(--danger);
+  white-space: pre-wrap;
+}
+.PythonPackages__log {
+  flex: 1;
+  min-height: 60px;
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--fg-secondary);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.PythonPackages__installFrom {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.PythonPackages__field {
+  display: flex;
+  gap: var(--space-1-5);
+}
+.PythonPackages__field > :first-child {
+  flex: 1;
+  min-width: 0;
+}

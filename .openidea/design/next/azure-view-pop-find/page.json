@@ -1,0 +1,26 @@
+{
+  "title": "Find and Replace in Files",
+  "group": "azure-popups",
+  "place": 100,
+  "ownStyles": true,
+  "rows": [
+    { "id": "code-everything-that-shows-code", "title": "Code: everything that shows code" }
+  ],
+  "frames": [
+    {
+      "id": "pop-find",
+      "title": "Find and Replace in Files",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "code-everything-that-shows-code",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 2001,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 2041 },
+        { "id": "masks", "title": "Masks", "height": 2041 },
+        { "id": "context", "title": "Context", "height": 2041 }
+      ]
+    }
+  ]
+}

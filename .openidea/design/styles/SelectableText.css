@@ -1,0 +1,6 @@
+/* src/ui/SelectableText.module.css */
+.SelectableText__selectable {
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: auto;
+}

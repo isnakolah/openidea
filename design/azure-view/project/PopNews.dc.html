@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>News that arrives</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.ide{color-scheme:dark;
+--bg-frame:#26282c;--bg-island:#191a1c;--bg-elev:#212326;--bg-popup:#26282c;--bg-tooltip:#33353b;--bg-field:#191a1c;--bg-hover:#ffffff17;--bg-pressed:#ffffff29;--bg-selected:#2a4371;--bg-tab-selected:#233558;--bg-track:#40434a;--border-content:#33353b;--border-strong:#40434a;--border-popup:#40434a;--border-tab-selected:#2e4d89;--fg-strong:#dfe1e5;--fg:#d1d3d9;--fg-secondary:#9fa2a8;--fg-muted:#8c8f95;--fg-faint:#5f6269;
+--accent:#3871e1;--on-accent:#ffffff;--link:#71a1fe;--scrollbar-thumb:#ffffff33;--scrollbar-thumb-hover:#ffffff59;--danger:#f57e84;--warning:#d59637;--success:#6db083;--info:#548af7;--bg-feedback-error:#56272b;--border-feedback-error:#80383e;--bg-feedback-warning:#44321d;--border-feedback-warning:#694820;--bg-feedback-success:#203b2a;--border-feedback-success:#29583c;--bg-feedback-info:#233558;--border-feedback-info:#2e4d89;
+--fg-editor:#bcbec4;--syn-keyword:#cf8e6d;--syn-string:#6aab73;--syn-number:#2aacb8;--syn-function:#56a8f5;--syn-property:#c77dbb;--syn-tag:#d5b778;--syn-comment:#7a7e85;--chart-1:#3871e1;--chart-2:#42c3d4;--chart-before:#8c8f95;--map-line:#4b5059;
+--env-dev-bg:#191a1c;--env-dev-fg:#dfe1e5;--env-dev-line:#5f6269;--env-nonprod-bg:#40434a;--env-nonprod-fg:#dfe1e5;--env-nonprod-line:#5f6269;--env-prod-bg:#dfe1e5;--env-prod-fg:#191a1c;--env-prod-line:#dfe1e5;--kind-deploy:#3871e1;--kind-config:#c77dbb;--kind-database:#2aa395;--kind-events:#b78cf2;--kind-infra:#9fa2a8;--role-lead:#b3ae60;--role-builder:#2aa395;--role-tester:#6db083;--role-reviewer:#c77dbb;--status-testing:#3bb0ba;--status-review:#b78cf2;
+--shadow-popup:0 6px 20px rgba(0,0,0,.45);--shadow-dialog:0 0 0 .5px rgba(0,0,0,.6),0 10px 24px rgba(0,0,0,.35),0 24px 72px rgba(0,0,0,.45);
+--mono:"JetBrains Mono",ui-monospace,Menlo,monospace;font-family:Inter,system-ui,sans-serif;font-size:13px;line-height:1.4;color:var(--fg)}
+.ide[data-theme="light"]{color-scheme:light;
+--bg-frame:#e9eaee;--bg-island:#ffffff;--bg-elev:#f7f8f9;--bg-popup:#ffffff;--bg-tooltip:#ffffff;--bg-field:#ffffff;--bg-hover:#00000012;--bg-pressed:#00000020;--bg-selected:#d0dffe;--bg-tab-selected:#e3ebfe;--bg-track:#dddfe4;--border-content:#dddfe4;--border-strong:#d1d3d9;--border-popup:#d1d3d9;--border-tab-selected:#a7c5ff;--fg-strong:#000000;--fg:#000000;--fg-secondary:#5f6269;--fg-muted:#6c707e;--fg-faint:#9fa2a8;
+--accent:#3871e1;--on-accent:#ffffff;--link:#2f5eb9;--scrollbar-thumb:#00000033;--scrollbar-thumb-hover:#00000080;--danger:#c54e58;--warning:#a56906;--success:#338555;--info:#3871e1;--bg-feedback-error:#fff6f5;--border-feedback-error:#ffc4c5;--bg-feedback-warning:#fff6e9;--border-feedback-warning:#f4cd9a;--bg-feedback-success:#f5faf3;--border-feedback-success:#bbdbc2;--bg-feedback-info:#f7f8ff;--border-feedback-info:#bdd3ff;
+--fg-editor:#080808;--syn-keyword:#0033b3;--syn-string:#067d17;--syn-number:#1750eb;--syn-function:#00627a;--syn-property:#871094;--syn-tag:#0033b3;--syn-comment:#8c8c8c;--chart-1:#2f5eb9;--chart-2:#1f9483;--chart-before:#8b8e94;--map-line:#aeb3c2;
+--env-dev-bg:#ffffff;--env-dev-fg:#000000;--env-dev-line:#a8adbd;--env-nonprod-bg:#dddfe4;--env-nonprod-fg:#000000;--env-nonprod-line:#c3c5cb;--env-prod-bg:#27282e;--env-prod-fg:#ffffff;--env-prod-line:#27282e;--kind-deploy:#3871e1;--kind-config:#871094;--kind-database:#1f9483;--kind-events:#8250c4;--kind-infra:#6c707e;--role-lead:#9e880d;--role-builder:#1f9483;--role-tester:#338555;--role-reviewer:#871094;--status-testing:#0b7c88;--status-review:#8250c4;
+--shadow-popup:0 6px 20px rgba(0,0,0,.12);--shadow-dialog:0 0 0 .5px rgba(0,0,0,.1),0 10px 24px rgba(0,0,0,.1),0 24px 72px rgba(0,0,0,.2);}
+:where(.ide) *{box-sizing:border-box}
+:where(.ide) button{font:inherit;color:inherit;cursor:default;border:0;background:none;padding:0;text-align:left}
+:where(.ide) a{color:var(--link);text-decoration:none}
+:where(.ide) a:hover{text-decoration:underline}
+:where(.ide) h1,:where(.ide) h2{margin:0;font-size:13px;font-weight:600;color:var(--fg-strong)}
+:where(.ide) h1{font-size:15px}
+.ide button:focus-visible,.ide a:focus-visible,.ide summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.ide svg{display:block;flex:none}
+.ide ::placeholder{color:var(--fg-muted)}
+.mono{font-family:var(--mono);font-size:12px}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.sub{font-size:12px;color:var(--fg-secondary)}
+.clip{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ide{--border-popup:#33353b;--border-tooltip:#33353b;--fg-icon:#ced0d6;--fg-bulb:#f2c55c;--bg-tree-selected-inactive:#33353b;--bg-list-match:#ba9752;--fg-list-match:#191a1c;--bg-current-line:#1f2024;--fg-line-number:#4b5059;--bg-editor-selection:#214283;--bg-identifier-under-caret:#373b39;--bg-inlay:#393b40;--fg-inlay:#868a91;--syn-annotation:#b3ae60;--wave-error:#fa6675;--wave-warning:#f2c55c;--shadow-tooltip:0 4px 12px rgba(0,0,0,.4);--shadow-balloon:0 8px 24px rgba(0,0,0,.45);--font-keys:-apple-system,BlinkMacSystemFont,"Segoe UI Symbol",system-ui,sans-serif}
+.ide[data-theme="light"]{--border-popup:#d1d3d9;--border-tooltip:#d1d3d9;--fg-icon:#6c707e;--fg-bulb:#ffaf0f;--bg-tree-selected-inactive:#e9eaee;--bg-list-match:#fee6b1;--fg-list-match:#000000;--bg-current-line:#f5f8fe;--fg-line-number:#aeb3c2;--bg-editor-selection:#a6d2ff;--bg-identifier-under-caret:#edebfc;--bg-inlay:#00000012;--fg-inlay:#73767c;--syn-annotation:#9e880d;--wave-error:#f50000;--wave-warning:#f2bf57;--shadow-tooltip:0 4px 12px rgba(0,0,0,.12);--shadow-balloon:0 8px 24px rgba(0,0,0,.14)}
+::-webkit-scrollbar{width:10px;height:10px;background:transparent}
+::-webkit-scrollbar-thumb{min-width:32px;min-height:32px;border:2px solid transparent;border-radius:6px;background-color:var(--scrollbar-thumb);background-clip:content-box}
+::-webkit-scrollbar-thumb:hover{background-color:var(--scrollbar-thumb-hover)}
+::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+.pp{position:relative;display:flex;flex-direction:column;border:1px solid var(--border-popup);border-radius:10px;background:var(--bg-popup);box-shadow:var(--shadow-popup);color:var(--fg-strong);font-size:13px;line-height:16px}
+.pp.at{position:absolute;z-index:5}
+.ph{flex:none;display:flex;align-items:center;gap:8px;height:32px;padding:0 6px 0 14px}
+.ph.hc{height:36px}
+.ph h3{flex:none;margin:0;font-size:13px;font-weight:600;white-space:nowrap}
+.ph .n{font-size:12px;color:var(--fg-secondary)}
+.ph .n.clip{flex:1}
+.ph .n:last-child:not(.clip){padding-right:8px}
+.ph .e{flex:none;margin-left:auto;display:flex;align-items:center;gap:2px}
+.pq{flex:none;padding:6px;border-bottom:1px solid var(--border-content)}
+.ph+.pq{padding-top:0}
+.fd{display:flex;align-items:center;gap:8px;height:28px;padding:0 8px;border-radius:4px;background:var(--bg-field);box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-muted)}
+.fd.area{height:auto;padding:6px 8px;align-items:flex-start}
+.fd:focus-within,.fd.on{box-shadow:inset 0 0 0 1px var(--accent),0 0 0 1px var(--accent)}
+.fd input,.fd textarea,.ask input{flex:1;min-width:0;padding:0;border:0;outline:0;background:none;font:inherit;color:var(--fg-strong);resize:none}
+.pb{flex:1;min-height:0;padding:6px 0}
+.pr{display:flex;align-items:center;gap:8px;width:calc(100% - 12px);height:24px;margin:0 6px;padding:0 8px;border-radius:4px;white-space:nowrap;--d:var(--fg-secondary);--k:var(--fg-muted);--i:var(--fg-icon)}
+:where(.ide) a.pr{color:var(--fg-strong);text-decoration:none}
+.pr:hover,.pr[data-on="true"],.ide .pr:focus-visible{outline:none;background:var(--bg-selected);--d:var(--fg-strong);--k:var(--fg-strong);--i:var(--fg-strong)}
+.pb:hover .pr[data-on="true"]:not(:hover):not([aria-expanded="true"]){background:none;--d:var(--fg-secondary);--k:var(--fg-muted);--i:var(--fg-icon)}
+.pr[data-red="true"]{color:var(--danger)}
+.pr[data-red="true"]:hover,.pr[data-red="true"][data-on="true"]{color:var(--fg-strong)}
+.pr[aria-disabled="true"]{color:var(--fg-faint);--d:var(--fg-muted)}
+.pr[aria-disabled="true"]:hover,.pr[aria-disabled="true"][data-on="true"]{background:var(--bg-hover)}
+.pi{flex:none;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;color:var(--i)}
+.pl{flex:none;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.pr>.pl{flex:0 1 auto;min-width:48px}
+.pd{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:var(--d)}
+.pv{flex:none;margin-left:auto;font-size:12px;color:var(--d);font-variant-numeric:tabular-nums}
+.pk{flex:none;margin-left:auto;font-family:var(--font-keys);font-size:12px;color:var(--k)}
+.pa{flex:none;margin-left:auto;margin-right:-4px;color:var(--k)}
+.hl{border-radius:2px;background:var(--bg-list-match);color:var(--fg-list-match);font-weight:400}
+.kd{flex:none;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--border-strong);font-family:var(--mono);font-size:11px;font-weight:500;line-height:16px;color:var(--fg-secondary)}
+.pr .kd{color:var(--d)}
+.px{height:1px;margin:4px 14px;background:var(--border-content)}
+.pg{display:flex;align-items:center;gap:8px;height:24px;padding:0 14px;font-size:12px;color:var(--fg-muted)}
+.psub{position:relative}
+.fly{left:calc(100% - 6px);top:-7px}
+.fly.lf{left:auto;right:calc(100% - 6px)}
+.pt{flex:none;display:flex;align-items:center;gap:2px;height:36px;padding:0 6px;border-top:1px solid var(--border-content);font-size:12px;color:var(--fg-secondary)}
+.pt .e{flex:none;margin-left:auto;display:flex;align-items:center;gap:2px}
+.kh{display:flex;align-items:center;gap:4px;padding:0 8px;white-space:nowrap}
+.kh kbd{font-family:var(--font-keys);font-size:12px;color:var(--fg-strong)}
+.ask{flex:1;min-width:0;display:flex;align-items:center;gap:8px;height:24px;padding:0 8px;border-radius:4px;font-size:12px;color:var(--fg-muted)}
+.ask:hover{background:var(--bg-hover)}
+.ask:focus-within,.ask.on{background:var(--bg-field);box-shadow:inset 0 0 0 1px var(--accent),0 0 0 1px var(--accent)}
+.ask .pk{color:var(--fg-muted)}
+.cs{padding:6px 14px}
+.cn{font-family:var(--mono);font-size:13px;white-space:nowrap}
+.sig{margin:0;font-family:var(--mono);font-size:12px;line-height:18px;white-space:pre;overflow-x:auto;color:var(--fg-editor)}
+.bad{display:grid;grid-template-columns:16px minmax(0,1fr);gap:2px 8px;align-items:center}
+.bad>svg{color:var(--danger)}
+.bad .s{grid-column:2;font-size:12px;color:var(--fg-secondary)}
+.doc{margin:0;line-height:18px;color:var(--fg)}
+.kvp{display:grid;grid-template-columns:72px minmax(0,1fr);gap:4px 12px;margin:0;font-size:12px}
+.kvp dt{color:var(--fg-muted)}
+.kvp dd{margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg-strong)}
+.dif{display:grid;grid-template-columns:minmax(100%,max-content);margin:0;padding:4px 0;overflow-x:auto;font-family:var(--mono);font-size:12px;line-height:20px;color:var(--fg-editor)}
+.dif>span{display:block;padding:0 14px;white-space:pre}
+.dif span span{display:inline;padding:0;overflow:visible}
+.dif [data-d="-"]{background:color-mix(in srgb,var(--danger) 16%,transparent)}
+.dif [data-d="+"]{background:color-mix(in srgb,var(--success) 16%,transparent)}
+.hr{height:1px;background:var(--border-content)}
+.lk{color:var(--link);white-space:nowrap}
+.lk:hover,.lk.on{text-decoration:underline}
+.tip{display:inline-flex;align-items:center;gap:8px;max-width:480px;padding:6px 10px;border:1px solid var(--border-tooltip);border-radius:6px;background:var(--bg-tooltip);box-shadow:var(--shadow-tooltip);font-size:13px;line-height:16px;color:var(--fg);white-space:nowrap}
+.tip.at{position:absolute;z-index:6}
+.tip kbd{font-family:var(--font-keys);font-size:12px;color:var(--fg-secondary)}
+.po{display:flex;flex-direction:column;gap:8px;padding:6px 14px 12px}
+.po label,.fl{display:grid;grid-template-columns:88px minmax(0,1fr);gap:12px;align-items:center;min-height:28px;color:var(--fg-strong)}
+.cf{display:flex;flex-direction:column;gap:8px;padding:16px}
+.cf h3{margin:0;font-size:13px;font-weight:600}
+.cf p{margin:0;line-height:18px;color:var(--fg)}
+.cf .code{margin:0;padding:8px 10px;border-radius:4px;background:var(--bg-elev);font-family:var(--mono);font-size:12px;line-height:18px;white-space:pre;overflow-x:auto;color:var(--fg-editor)}
+.cf footer{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:8px}
+.strip{display:inline-flex;align-items:center;gap:2px;padding:2px;border:1px solid var(--border-popup);border-radius:6px;background:var(--bg-popup);box-shadow:var(--shadow-tooltip);color:var(--fg-strong);font-size:12px}
+.strip.at,.drag.at{position:absolute;z-index:4}
+.strip .ib{border-radius:4px}
+.drag{display:inline-flex;align-items:center;gap:8px;height:24px;padding:0 8px;border:1px solid var(--border-popup);border-radius:4px;background:var(--bg-popup);box-shadow:var(--shadow-tooltip);color:var(--fg-strong);opacity:.85}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;height:28px;min-width:72px;padding:0 16px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-strong);white-space:nowrap}
+.btn:hover{background:var(--bg-hover)}
+.btn.primary{background:var(--accent);box-shadow:none;color:var(--on-accent)}
+.btn.primary:hover{background:color-mix(in srgb,var(--accent) 86%,var(--fg-strong))}
+.btn.sm{height:24px;min-width:0;padding:0 10px;font-size:12px}
+.ib{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:6px;color:var(--fg-muted)}
+.ib:hover{background:var(--bg-hover);color:var(--fg-strong)}
+.ib[aria-pressed="true"]{background:var(--bg-selected);color:var(--fg-strong)}
+.ib[aria-haspopup][aria-expanded="true"]{background:var(--bg-pressed);color:var(--fg-strong)}
+.ib[aria-disabled="true"]{background:none;color:var(--fg-faint)}
+.skel{display:block;height:8px;border-radius:4px;background:var(--bg-pressed);animation:skel 1.6s ease-in-out infinite}
+.busy{flex:none;width:12px;height:12px;border-radius:50%;border:2px solid var(--bg-pressed);border-top-color:var(--accent);animation:turn .8s linear infinite}
+@keyframes skel{50%{opacity:.4}}
+@keyframes turn{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.skel,.busy{animation:none}}
+.compact .pr,.compact .pg{height:22px}
+.compact .ph{height:28px}
+.compact .pt{height:32px}
+.compact .fd{height:24px}
+.board{padding:16px 24px 24px;background:var(--bg-frame);display:flex;flex-direction:column;gap:24px}
+.top{display:flex;align-items:baseline;gap:12px;height:24px}
+.top h1{white-space:nowrap}
+.band{display:flex;gap:16px;align-items:flex-start}
+.cell{flex:none;display:flex;flex-direction:column;gap:6px;min-width:0}
+.cap{display:flex;align-items:center;gap:8px;height:24px;font-size:12px;color:var(--fg-secondary);white-space:nowrap}
+.cap h2{color:var(--fg-strong)}
+.srf{position:relative;border-radius:10px;background:var(--bg-island)}
+.ed{padding:8px 0;font-family:var(--mono);font-size:13px;line-height:22px;color:var(--fg-editor)}
+.srf>.ed{max-height:100%;overflow:hidden;border-radius:10px}
+.el{display:flex;height:22px;overflow:hidden;white-space:pre}
+.el>i{flex:none;width:44px;padding-right:12px;text-align:right;font-style:normal;color:var(--fg-line-number)}
+.ec{flex:none;white-space:pre}
+.el.cur{background:var(--bg-current-line)}
+.wd{border-radius:2px;background:var(--bg-identifier-under-caret)}
+.er{text-decoration:underline wavy var(--wave-error);text-decoration-skip-ink:none;text-underline-offset:3px}
+.se{background:var(--bg-editor-selection)}
+.sk{color:var(--syn-keyword)}.ss{color:var(--syn-string)}.sn{color:var(--syn-number)}.sf{color:var(--syn-function)}.sp{color:var(--syn-property)}.sc{color:var(--syn-comment)}
+.tbs{display:flex;align-items:center;gap:4px;height:38px;padding:0 8px;border-bottom:1px solid var(--border-content)}
+.tb{display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;border-radius:6px;color:var(--fg-secondary);white-space:nowrap}
+.tb.on{background:var(--bg-tab-selected);box-shadow:inset 0 0 0 1px var(--border-tab-selected);color:var(--fg-strong)}
+.twh{display:flex;align-items:center;gap:2px;height:40px;padding:0 8px 0 14px;border-bottom:1px solid var(--border-content)}
+.twh h3{margin:0 auto 0 0;font-size:13px;font-weight:600;color:var(--fg-strong);white-space:nowrap}
+.tree{padding:4px 0}
+.nt{display:flex;overflow:hidden;align-items:center;gap:6px;height:24px;margin:0 6px;padding:0 8px;border-radius:4px;color:var(--fg-strong);white-space:nowrap}
+.nt.on{background:var(--bg-tree-selected-inactive)}
+.nt svg{color:var(--fg-icon)}
+.nt .pd{color:var(--fg-secondary)}
+.bar{display:flex;align-items:center;gap:4px;height:40px;padding:0 8px;color:var(--fg-strong)}
+.bi{display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;border-radius:6px;white-space:nowrap}
+.bi.on{background:var(--bg-hover)}
+.stb{display:flex;align-items:center;gap:2px;height:32px;padding:0 8px;font-size:12px;color:var(--fg-secondary);white-space:nowrap}
+.stb .bi{height:24px}
+.ide{--syn-type:#bcbec4;--syn-punct:#bcbec4;--syn-shell-command:#c57633}
+.ide[data-theme="light"]{--syn-type:#000000;--syn-punct:#080808;--syn-shell-command:#0073bf}
+.sy{color:var(--syn-type)}.sa{color:var(--syn-annotation)}.sx{color:var(--syn-shell-command)}
+.stb.nb{position:absolute;left:0;right:0;bottom:0;border-radius:0 0 10px 10px;background:var(--bg-frame);overflow:hidden}
+.stb.nb>.path{flex:0 1 auto;min-width:0;padding:0 8px}
+.stb.nb>.end{flex:none;margin-left:auto;display:flex;align-items:center;gap:2px}
+.pgs{flex:0 1 auto;display:flex;align-items:center;min-width:0;height:32px;margin:0 -8px 0 8px}
+.pgs .eg{flex:none;position:relative;width:14px;height:24px;margin-right:-6px;border:1px solid var(--border-strong);border-right:0;border-radius:6px 0 0 6px;background:var(--bg-island)}
+.pgs .eg i{position:absolute;left:3px;top:6px;width:2px;height:10px;border-radius:1px}
+.pgs .eg:hover{background:var(--bg-hover)}
+.pge{position:relative;flex:0 1 auto;width:480px;min-width:0;display:flex;align-items:center;height:24px;padding:0 4px 0 0;border:1px solid var(--border-strong);border-right:0;border-radius:6px 0 0 6px;background:var(--bg-island);color:var(--fg);font-size:12px;white-space:nowrap;overflow:hidden}
+.pge>*{flex:none}
+.pge>.nm{flex:1 1 0;display:flex;align-items:center;gap:6px;min-width:51px;height:22px;padding:0 8px 0 7px;overflow:hidden;color:var(--fg);text-align:left}
+.pge .nm>*{flex:none}
+.pge .nm b{flex:0 1 auto;min-width:40px;overflow:hidden;text-overflow:ellipsis;font-weight:600;color:var(--fg-strong)}
+.pge .nm .w{flex:0 1000 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--fg-secondary)}
+.pge>.at{padding:0 6px 0 0;font-family:var(--mono);color:var(--link)}
+.pge>.go,.pge>.st{height:18px;padding:0 6px;border-radius:4px;font-size:12px;font-variant-numeric:tabular-nums}
+.pge>.go{color:var(--link)}
+.pge>.st{color:var(--fg-muted)}
+.pge>.go:hover,.pge>.st:hover{background:var(--bg-hover)}
+.pge>.at:hover{text-decoration:underline}
+.pge>.ib{width:18px;height:18px;border-radius:4px;color:var(--fg-muted)}
+.win{display:flex;flex-direction:column;height:480px;overflow:hidden;border-radius:10px;background:var(--bg-frame);box-shadow:inset 0 0 0 1px var(--border-content);position:relative}
+.work{flex:1;min-height:0;display:flex;gap:6px;padding:0 0 32px 6px}
+.isl{min-width:0;border-radius:10px;background:var(--bg-island);overflow:hidden}
+.stripe{flex:none;display:flex;flex-direction:column;gap:4px;width:58px;padding:0 2px 6px;margin-left:-6px}
+.sb{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:44px;border-radius:6px;font-size:11px;line-height:1.2;color:var(--fg-secondary);text-align:center}
+.sb:hover{background:var(--bg-hover)}
+.ide .sb[aria-pressed="true"]{background:var(--bg-selected);color:var(--fg-strong)}
+.sb .n{position:absolute;top:2px;right:6px;min-width:16px;padding:0 4px;border-radius:8px;background:var(--bg-pressed);color:var(--fg-strong);line-height:16px}
+.tlh{display:flex;justify-content:space-between;align-items:baseline;padding:8px 16px;color:var(--fg-muted)}
+.tlh h4{margin:0;font-size:13px;font-weight:500}
+.tl{display:flex;flex-direction:column;gap:8px;height:332px;padding:0 8px 8px;overflow:auto}
+.tc{flex:none;display:grid;grid-template-columns:16px minmax(0,1fr) 24px;gap:4px 8px;align-items:start;padding:8px;border-radius:4px;color:var(--fg)}
+.tc:hover{background:var(--bg-hover)}
+.tc>svg{margin-top:2px}
+.tc .h{display:flex;align-items:baseline;gap:8px;min-height:20px}
+.tc .h b{flex:1;min-width:0;font-weight:600;color:var(--fg-strong)}
+.tc .h span{font-size:12px;color:var(--fg-muted);font-variant-numeric:tabular-nums}
+.tc p,.tc .do{grid-column:2 / -1;margin:0;color:var(--fg-secondary)}
+.tc>.ib{width:20px;height:20px}
+
+</style>
+</helmet>
+<div class="ide board" data-theme="{{theme}}" style="min-height: 1328px">
+<header class="top"><h1>News</h1><span class="sub">a card in the status bar; several lie behind it as pages</span></header>
+<div class="band"><section class="cell" style="width: 688px"><div class="cap"><h2>It can be undone</h2><span class="clip" title="stays 12 s">stays 12 s</span></div><div class="srf" style="height: 92px"><div class="ed" aria-label="Editor"><sc-for list="{{few}}" as="l" hint-placeholder-count="2"><div class="el {{l.c}}"><i>{{l.n}}</i><span class="ec"><sc-for list="{{l.p}}" as="t" hint-placeholder-count="4"><span class="{{t.c}}">{{t.t}}</span></sc-for></span></div></sc-for></div><div class="stb nb"><span class="path clip">Orders <span aria-hidden="true">›</span> Certificates <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">ExpiryRow.cs</span></span><span class="end"><span class="bi">17:24</span><span class="bi">UTF-8</span></span><sc-if value="{{A.on}}" hint-placeholder-val="{{ true }}"><div class="pgs"><sc-for list="{{A.edges}}" as="e" hint-placeholder-count="1"><button class="eg" aria-label="{{e.l}}" title="{{e.t}}" onClick="{{e.go}}"><i style="background: {{e.c}}"></i></button></sc-for><div class="pge" role="{{A.role}}"><button class="nm" title="{{A.tip}}" onClick="{{A.open}}"><sc-if value="{{A.busy}}" hint-placeholder-val="{{ false }}"><span class="busy" aria-hidden="true"></span></sc-if><sc-if value="{{A.still}}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: {{A.c}}"><path d="{{A.i}}"></path></svg></sc-if><b>{{A.t}}</b><span class="w">{{A.b}}</span></button><sc-if value="{{A.p}}" hint-placeholder-val="{{ false }}"><button class="at" title="{{A.pt}}">{{A.p}}</button></sc-if><sc-if value="{{A.a}}" hint-placeholder-val="{{ true }}"><button class="go" onClick="{{A.act}}">{{A.a}}</button></sc-if><sc-if value="{{A.many}}" hint-placeholder-val="{{ true }}"><button class="st" aria-label="{{A.sl}}" title="Show the next one. All of them are in Notifications" onClick="{{A.next}}">{{A.at}}</button></sc-if><button class="ib" aria-label="Dismiss" title="Dismiss" onClick="{{A.off}}"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"></path></svg></button></div></div></sc-if></div></div></section><section class="cell" style="width: 688px"><div class="cap"><h2>Something to know</h2><span class="clip" title="stays 8 s">stays 8 s</span></div><div class="srf" style="height: 92px"><div class="ed" aria-label="Editor"><sc-for list="{{few}}" as="l" hint-placeholder-count="2"><div class="el {{l.c}}"><i>{{l.n}}</i><span class="ec"><sc-for list="{{l.p}}" as="t" hint-placeholder-count="4"><span class="{{t.c}}">{{t.t}}</span></sc-for></span></div></sc-for></div><div class="stb nb"><span class="path clip">Orders <span aria-hidden="true">›</span> Certificates <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">ExpiryRow.cs</span></span><span class="end"><span class="bi">17:24</span><span class="bi">UTF-8</span></span><sc-if value="{{B.on}}" hint-placeholder-val="{{ true }}"><div class="pgs"><sc-for list="{{B.edges}}" as="e" hint-placeholder-count="1"><button class="eg" aria-label="{{e.l}}" title="{{e.t}}" onClick="{{e.go}}"><i style="background: {{e.c}}"></i></button></sc-for><div class="pge" role="{{B.role}}"><button class="nm" title="{{B.tip}}" onClick="{{B.open}}"><sc-if value="{{B.busy}}" hint-placeholder-val="{{ false }}"><span class="busy" aria-hidden="true"></span></sc-if><sc-if value="{{B.still}}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: {{B.c}}"><path d="{{B.i}}"></path></svg></sc-if><b>{{B.t}}</b><span class="w">{{B.b}}</span></button><sc-if value="{{B.p}}" hint-placeholder-val="{{ false }}"><button class="at" title="{{B.pt}}">{{B.p}}</button></sc-if><sc-if value="{{B.a}}" hint-placeholder-val="{{ true }}"><button class="go" onClick="{{B.act}}">{{B.a}}</button></sc-if><sc-if value="{{B.many}}" hint-placeholder-val="{{ true }}"><button class="st" aria-label="{{B.sl}}" title="Show the next one. All of them are in Notifications" onClick="{{B.next}}">{{B.at}}</button></sc-if><button class="ib" aria-label="Dismiss" title="Dismiss" onClick="{{B.off}}"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"></path></svg></button></div></div></sc-if></div></div></section></div>
+<div class="band"><section class="cell" style="width: 688px"><div class="cap"><h2>A warning</h2><span class="clip" title="stays until it is handled">stays until it is handled</span></div><div class="srf" style="height: 92px"><div class="ed" aria-label="Editor"><sc-for list="{{few}}" as="l" hint-placeholder-count="2"><div class="el {{l.c}}"><i>{{l.n}}</i><span class="ec"><sc-for list="{{l.p}}" as="t" hint-placeholder-count="4"><span class="{{t.c}}">{{t.t}}</span></sc-for></span></div></sc-for></div><div class="stb nb"><span class="path clip">Orders <span aria-hidden="true">›</span> Certificates <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">ExpiryRow.cs</span></span><span class="end"><span class="bi">17:24</span><span class="bi">UTF-8</span></span><sc-if value="{{C.on}}" hint-placeholder-val="{{ true }}"><div class="pgs"><sc-for list="{{C.edges}}" as="e" hint-placeholder-count="1"><button class="eg" aria-label="{{e.l}}" title="{{e.t}}" onClick="{{e.go}}"><i style="background: {{e.c}}"></i></button></sc-for><div class="pge" role="{{C.role}}"><button class="nm" title="{{C.tip}}" onClick="{{C.open}}"><sc-if value="{{C.busy}}" hint-placeholder-val="{{ false }}"><span class="busy" aria-hidden="true"></span></sc-if><sc-if value="{{C.still}}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: {{C.c}}"><path d="{{C.i}}"></path></svg></sc-if><b>{{C.t}}</b><span class="w">{{C.b}}</span></button><sc-if value="{{C.p}}" hint-placeholder-val="{{ false }}"><button class="at" title="{{C.pt}}">{{C.p}}</button></sc-if><sc-if value="{{C.a}}" hint-placeholder-val="{{ true }}"><button class="go" onClick="{{C.act}}">{{C.a}}</button></sc-if><sc-if value="{{C.many}}" hint-placeholder-val="{{ true }}"><button class="st" aria-label="{{C.sl}}" title="Show the next one. All of them are in Notifications" onClick="{{C.next}}">{{C.at}}</button></sc-if><button class="ib" aria-label="Dismiss" title="Dismiss" onClick="{{C.off}}"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"></path></svg></button></div></div></sc-if></div></div></section><section class="cell" style="width: 688px"><div class="cap"><h2>An error in the code</h2><span class="clip" title="its place opens the line">its place opens the line</span></div><div class="srf" style="height: 92px"><div class="ed" aria-label="Editor"><sc-for list="{{few}}" as="l" hint-placeholder-count="2"><div class="el {{l.c}}"><i>{{l.n}}</i><span class="ec"><sc-for list="{{l.p}}" as="t" hint-placeholder-count="4"><span class="{{t.c}}">{{t.t}}</span></sc-for></span></div></sc-for></div><div class="stb nb"><span class="path clip">Orders <span aria-hidden="true">›</span> Certificates <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">ExpiryRow.cs</span></span><span class="end"><span class="bi">17:24</span><span class="bi">UTF-8</span></span><sc-if value="{{D.on}}" hint-placeholder-val="{{ true }}"><div class="pgs"><sc-for list="{{D.edges}}" as="e" hint-placeholder-count="1"><button class="eg" aria-label="{{e.l}}" title="{{e.t}}" onClick="{{e.go}}"><i style="background: {{e.c}}"></i></button></sc-for><div class="pge" role="{{D.role}}"><button class="nm" title="{{D.tip}}" onClick="{{D.open}}"><sc-if value="{{D.busy}}" hint-placeholder-val="{{ false }}"><span class="busy" aria-hidden="true"></span></sc-if><sc-if value="{{D.still}}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: {{D.c}}"><path d="{{D.i}}"></path></svg></sc-if><b>{{D.t}}</b><span class="w">{{D.b}}</span></button><sc-if value="{{D.p}}" hint-placeholder-val="{{ false }}"><button class="at" title="{{D.pt}}">{{D.p}}</button></sc-if><sc-if value="{{D.a}}" hint-placeholder-val="{{ true }}"><button class="go" onClick="{{D.act}}">{{D.a}}</button></sc-if><sc-if value="{{D.many}}" hint-placeholder-val="{{ true }}"><button class="st" aria-label="{{D.sl}}" title="Show the next one. All of them are in Notifications" onClick="{{D.next}}">{{D.at}}</button></sc-if><button class="ib" aria-label="Dismiss" title="Dismiss" onClick="{{D.off}}"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"></path></svg></button></div></div></sc-if></div></div></section></div>
+<div class="band"><section class="cell" style="width: 688px"><div class="cap"><h2>Claude is fixing it</h2><span class="clip" title="the card stays and shows it">the card stays and shows it</span></div><div class="srf" style="height: 92px"><div class="ed" aria-label="Editor"><sc-for list="{{few}}" as="l" hint-placeholder-count="2"><div class="el {{l.c}}"><i>{{l.n}}</i><span class="ec"><sc-for list="{{l.p}}" as="t" hint-placeholder-count="4"><span class="{{t.c}}">{{t.t}}</span></sc-for></span></div></sc-for></div><div class="stb nb"><span class="path clip">Orders <span aria-hidden="true">›</span> Certificates <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">ExpiryRow.cs</span></span><span class="end"><span class="bi">17:24</span><span class="bi">UTF-8</span></span><sc-if value="{{E.on}}" hint-placeholder-val="{{ true }}"><div class="pgs"><sc-for list="{{E.edges}}" as="e" hint-placeholder-count="1"><button class="eg" aria-label="{{e.l}}" title="{{e.t}}" onClick="{{e.go}}"><i style="background: {{e.c}}"></i></button></sc-for><div class="pge" role="{{E.role}}"><button class="nm" title="{{E.tip}}" onClick="{{E.open}}"><sc-if value="{{E.busy}}" hint-placeholder-val="{{ false }}"><span class="busy" aria-hidden="true"></span></sc-if><sc-if value="{{E.still}}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: {{E.c}}"><path d="{{E.i}}"></path></svg></sc-if><b>{{E.t}}</b><span class="w">{{E.b}}</span></button><sc-if value="{{E.p}}" hint-placeholder-val="{{ false }}"><button class="at" title="{{E.pt}}">{{E.p}}</button></sc-if><sc-if value="{{E.a}}" hint-placeholder-val="{{ true }}"><button class="go" onClick="{{E.act}}">{{E.a}}</button></sc-if><sc-if value="{{E.many}}" hint-placeholder-val="{{ true }}"><button class="st" aria-label="{{E.sl}}" title="Show the next one. All of them are in Notifications" onClick="{{E.next}}">{{E.at}}</button></sc-if><button class="ib" aria-label="Dismiss" title="Dismiss" onClick="{{E.off}}"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"></path></svg></button></div></div></sc-if></div></div></section><section class="cell" style="width: 688px"><div class="cap"><h2>Fixed</h2><span class="clip" title="for a moment, then the next">for a moment, then the next</span></div><div class="srf" style="height: 92px"><div class="ed" aria-label="Editor"><sc-for list="{{few}}" as="l" hint-placeholder-count="2"><div class="el {{l.c}}"><i>{{l.n}}</i><span class="ec"><sc-for list="{{l.p}}" as="t" hint-placeholder-count="4"><span class="{{t.c}}">{{t.t}}</span></sc-for></span></div></sc-for></div><div class="stb nb"><span class="path clip">Orders <span aria-hidden="true">›</span> Certificates <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">ExpiryRow.cs</span></span><span class="end"><span class="bi">17:24</span><span class="bi">UTF-8</span></span><sc-if value="{{F.on}}" hint-placeholder-val="{{ true }}"><div class="pgs"><sc-for list="{{F.edges}}" as="e" hint-placeholder-count="1"><button class="eg" aria-label="{{e.l}}" title="{{e.t}}" onClick="{{e.go}}"><i style="background: {{e.c}}"></i></button></sc-for><div class="pge" role="{{F.role}}"><button class="nm" title="{{F.tip}}" onClick="{{F.open}}"><sc-if value="{{F.busy}}" hint-placeholder-val="{{ false }}"><span class="busy" aria-hidden="true"></span></sc-if><sc-if value="{{F.still}}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: {{F.c}}"><path d="{{F.i}}"></path></svg></sc-if><b>{{F.t}}</b><span class="w">{{F.b}}</span></button><sc-if value="{{F.p}}" hint-placeholder-val="{{ false }}"><button class="at" title="{{F.pt}}">{{F.p}}</button></sc-if><sc-if value="{{F.a}}" hint-placeholder-val="{{ true }}"><button class="go" onClick="{{F.act}}">{{F.a}}</button></sc-if><sc-if value="{{F.many}}" hint-placeholder-val="{{ true }}"><button class="st" aria-label="{{F.sl}}" title="Show the next one. All of them are in Notifications" onClick="{{F.next}}">{{F.at}}</button></sc-if><button class="ib" aria-label="Dismiss" title="Dismiss" onClick="{{F.off}}"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"></path></svg></button></div></div></sc-if></div></div></section></div>
+<div class="band"><section class="cell" style="width: 688px"><div class="cap"><h2>Two wait</h2><span class="clip" title="one edge behind the card">one edge behind the card</span></div><div class="srf" style="height: 92px"><div class="ed" aria-label="Editor"><sc-for list="{{few}}" as="l" hint-placeholder-count="2"><div class="el {{l.c}}"><i>{{l.n}}</i><span class="ec"><sc-for list="{{l.p}}" as="t" hint-placeholder-count="4"><span class="{{t.c}}">{{t.t}}</span></sc-for></span></div></sc-for></div><div class="stb nb"><span class="path clip">Orders <span aria-hidden="true">›</span> Certificates <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">ExpiryRow.cs</span></span><span class="end"><span class="bi">17:24</span><span class="bi">UTF-8</span></span><sc-if value="{{G.on}}" hint-placeholder-val="{{ true }}"><div class="pgs"><sc-for list="{{G.edges}}" as="e" hint-placeholder-count="1"><button class="eg" aria-label="{{e.l}}" title="{{e.t}}" onClick="{{e.go}}"><i style="background: {{e.c}}"></i></button></sc-for><div class="pge" role="{{G.role}}"><button class="nm" title="{{G.tip}}" onClick="{{G.open}}"><sc-if value="{{G.busy}}" hint-placeholder-val="{{ false }}"><span class="busy" aria-hidden="true"></span></sc-if><sc-if value="{{G.still}}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: {{G.c}}"><path d="{{G.i}}"></path></svg></sc-if><b>{{G.t}}</b><span class="w">{{G.b}}</span></button><sc-if value="{{G.p}}" hint-placeholder-val="{{ false }}"><button class="at" title="{{G.pt}}">{{G.p}}</button></sc-if><sc-if value="{{G.a}}" hint-placeholder-val="{{ true }}"><button class="go" onClick="{{G.act}}">{{G.a}}</button></sc-if><sc-if value="{{G.many}}" hint-placeholder-val="{{ true }}"><button class="st" aria-label="{{G.sl}}" title="Show the next one. All of them are in Notifications" onClick="{{G.next}}">{{G.at}}</button></sc-if><button class="ib" aria-label="Dismiss" title="Dismiss" onClick="{{G.off}}"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"></path></svg></button></div></div></sc-if></div></div></section><section class="cell" style="width: 688px"><div class="cap"><h2>Three wait</h2><span class="clip" title="two edges; click one, or the count">two edges; click one, or the count</span></div><div class="srf" style="height: 92px"><div class="ed" aria-label="Editor"><sc-for list="{{few}}" as="l" hint-placeholder-count="2"><div class="el {{l.c}}"><i>{{l.n}}</i><span class="ec"><sc-for list="{{l.p}}" as="t" hint-placeholder-count="4"><span class="{{t.c}}">{{t.t}}</span></sc-for></span></div></sc-for></div><div class="stb nb"><span class="path clip">Orders <span aria-hidden="true">›</span> Certificates <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">ExpiryRow.cs</span></span><span class="end"><span class="bi">17:24</span><span class="bi">UTF-8</span></span><sc-if value="{{H.on}}" hint-placeholder-val="{{ true }}"><div class="pgs"><sc-for list="{{H.edges}}" as="e" hint-placeholder-count="1"><button class="eg" aria-label="{{e.l}}" title="{{e.t}}" onClick="{{e.go}}"><i style="background: {{e.c}}"></i></button></sc-for><div class="pge" role="{{H.role}}"><button class="nm" title="{{H.tip}}" onClick="{{H.open}}"><sc-if value="{{H.busy}}" hint-placeholder-val="{{ false }}"><span class="busy" aria-hidden="true"></span></sc-if><sc-if value="{{H.still}}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: {{H.c}}"><path d="{{H.i}}"></path></svg></sc-if><b>{{H.t}}</b><span class="w">{{H.b}}</span></button><sc-if value="{{H.p}}" hint-placeholder-val="{{ false }}"><button class="at" title="{{H.pt}}">{{H.p}}</button></sc-if><sc-if value="{{H.a}}" hint-placeholder-val="{{ true }}"><button class="go" onClick="{{H.act}}">{{H.a}}</button></sc-if><sc-if value="{{H.many}}" hint-placeholder-val="{{ true }}"><button class="st" aria-label="{{H.sl}}" title="Show the next one. All of them are in Notifications" onClick="{{H.next}}">{{H.at}}</button></sc-if><button class="ib" aria-label="Dismiss" title="Dismiss" onClick="{{H.off}}"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"></path></svg></button></div></div></sc-if></div></div></section></div>
+<div class="band"><section class="cell" style="width: 688px"><div class="cap"><h2>Twelve wait</h2><span class="clip" title="five edges at most; the count says the rest">five edges at most; the count says the rest</span></div><div class="srf" style="height: 92px"><div class="ed" aria-label="Editor"><sc-for list="{{few}}" as="l" hint-placeholder-count="2"><div class="el {{l.c}}"><i>{{l.n}}</i><span class="ec"><sc-for list="{{l.p}}" as="t" hint-placeholder-count="4"><span class="{{t.c}}">{{t.t}}</span></sc-for></span></div></sc-for></div><div class="stb nb"><span class="path clip">Orders <span aria-hidden="true">›</span> Certificates <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">ExpiryRow.cs</span></span><span class="end"><span class="bi">17:24</span><span class="bi">UTF-8</span></span><sc-if value="{{I.on}}" hint-placeholder-val="{{ true }}"><div class="pgs"><sc-for list="{{I.edges}}" as="e" hint-placeholder-count="1"><button class="eg" aria-label="{{e.l}}" title="{{e.t}}" onClick="{{e.go}}"><i style="background: {{e.c}}"></i></button></sc-for><div class="pge" role="{{I.role}}"><button class="nm" title="{{I.tip}}" onClick="{{I.open}}"><sc-if value="{{I.busy}}" hint-placeholder-val="{{ false }}"><span class="busy" aria-hidden="true"></span></sc-if><sc-if value="{{I.still}}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: {{I.c}}"><path d="{{I.i}}"></path></svg></sc-if><b>{{I.t}}</b><span class="w">{{I.b}}</span></button><sc-if value="{{I.p}}" hint-placeholder-val="{{ false }}"><button class="at" title="{{I.pt}}">{{I.p}}</button></sc-if><sc-if value="{{I.a}}" hint-placeholder-val="{{ true }}"><button class="go" onClick="{{I.act}}">{{I.a}}</button></sc-if><sc-if value="{{I.many}}" hint-placeholder-val="{{ true }}"><button class="st" aria-label="{{I.sl}}" title="Show the next one. All of them are in Notifications" onClick="{{I.next}}">{{I.at}}</button></sc-if><button class="ib" aria-label="Dismiss" title="Dismiss" onClick="{{I.off}}"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"></path></svg></button></div></div></sc-if></div></div></section><section class="cell" style="width: 336px"><div class="cap"><h2>A narrow window</h2><span class="clip" title="the words give way">the words give way</span></div><div class="srf" style="height: 92px"><div class="ed" aria-label="Editor"><sc-for list="{{few}}" as="l" hint-placeholder-count="2"><div class="el {{l.c}}"><i>{{l.n}}</i><span class="ec"><sc-for list="{{l.p}}" as="t" hint-placeholder-count="4"><span class="{{t.c}}">{{t.t}}</span></sc-for></span></div></sc-for></div><div class="stb nb"><span class="end"></span><sc-if value="{{J.on}}" hint-placeholder-val="{{ true }}"><div class="pgs"><sc-for list="{{J.edges}}" as="e" hint-placeholder-count="1"><button class="eg" aria-label="{{e.l}}" title="{{e.t}}" onClick="{{e.go}}"><i style="background: {{e.c}}"></i></button></sc-for><div class="pge" role="{{J.role}}"><button class="nm" title="{{J.tip}}" onClick="{{J.open}}"><sc-if value="{{J.busy}}" hint-placeholder-val="{{ false }}"><span class="busy" aria-hidden="true"></span></sc-if><sc-if value="{{J.still}}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: {{J.c}}"><path d="{{J.i}}"></path></svg></sc-if><b>{{J.t}}</b><span class="w">{{J.b}}</span></button><sc-if value="{{J.p}}" hint-placeholder-val="{{ false }}"><button class="at" title="{{J.pt}}">{{J.p}}</button></sc-if><sc-if value="{{J.a}}" hint-placeholder-val="{{ true }}"><button class="go" onClick="{{J.act}}">{{J.a}}</button></sc-if><sc-if value="{{J.many}}" hint-placeholder-val="{{ true }}"><button class="st" aria-label="{{J.sl}}" title="Show the next one. All of them are in Notifications" onClick="{{J.next}}">{{J.at}}</button></sc-if><button class="ib" aria-label="Dismiss" title="Dismiss" onClick="{{J.off}}"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"></path></svg></button></div></div></sc-if></div></div></section><section class="cell" style="width: 336px"><div class="cap"><h2>Welcome</h2><span class="clip" title="the bar is there while news is">the bar is there while news is</span></div><div class="srf" style="height: 92px"><div class="tree"><div class="nt on"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4.5h4l1.5 1.5H14v7H2Z"></path></svg>orders<span class="pv">now</span></div><div class="nt"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4.5h4l1.5 1.5H14v7H2Z"></path></svg>messaging<span class="pv">yesterday</span></div></div><div class="stb nb"><span class="end"></span><sc-if value="{{K.on}}" hint-placeholder-val="{{ true }}"><div class="pgs"><sc-for list="{{K.edges}}" as="e" hint-placeholder-count="1"><button class="eg" aria-label="{{e.l}}" title="{{e.t}}" onClick="{{e.go}}"><i style="background: {{e.c}}"></i></button></sc-for><div class="pge" role="{{K.role}}"><button class="nm" title="{{K.tip}}" onClick="{{K.open}}"><sc-if value="{{K.busy}}" hint-placeholder-val="{{ false }}"><span class="busy" aria-hidden="true"></span></sc-if><sc-if value="{{K.still}}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: {{K.c}}"><path d="{{K.i}}"></path></svg></sc-if><b>{{K.t}}</b><span class="w">{{K.b}}</span></button><sc-if value="{{K.p}}" hint-placeholder-val="{{ false }}"><button class="at" title="{{K.pt}}">{{K.p}}</button></sc-if><sc-if value="{{K.a}}" hint-placeholder-val="{{ true }}"><button class="go" onClick="{{K.act}}">{{K.a}}</button></sc-if><sc-if value="{{K.many}}" hint-placeholder-val="{{ true }}"><button class="st" aria-label="{{K.sl}}" title="Show the next one. All of them are in Notifications" onClick="{{K.next}}">{{K.at}}</button></sc-if><button class="ib" aria-label="Dismiss" title="Dismiss" onClick="{{K.off}}"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"></path></svg></button></div></div></sc-if></div></div></section></div>
+<div class="band"><section class="cell" style="width: 1392px"><div class="cap"><h2>Past news</h2><span class="clip" title="in its own window, from the bell; the bar keeps what waits">in its own window, from the bell; the bar keeps what waits</span></div><div class="win"><div class="bar"><span class="bi">orders <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></span><span class="bi"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 5.5v5M4.5 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M4.5 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 5.5c0 2.5-3 3-7 3"></path></svg>main <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></span></div><div class="work"><div class="isl" style="flex: none; width: 250px"><div class="twh"><h3>Project</h3></div><div class="tree"><div class="nt"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"></path></svg><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4.5h4l1.5 1.5H14v7H2Z"></path></svg>Certificates</div><div class="nt" style="padding-left: 26px"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2h5l3 3v9H4ZM9 2v3h3"></path></svg>CertificateExpiryMapper.cs</div><div class="nt" style="padding-left: 26px"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2h5l3 3v9H4ZM9 2v3h3"></path></svg>ExpiryReport.cs</div><div class="nt on" style="padding-left: 26px"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2h5l3 3v9H4ZM9 2v3h3"></path></svg>ExpiryRow.cs</div></div></div><div class="isl" style="flex: 1"><div class="tbs"><span class="tb"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2h5l3 3v9H4ZM9 2v3h3"></path></svg>CertificateExpiryMapper.cs</span><span class="tb on"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2h5l3 3v9H4ZM9 2v3h3"></path></svg>ExpiryRow.cs</span></div><div class="ed" aria-label="Editor"><sc-for list="{{all}}" as="l" hint-placeholder-count="2"><div class="el {{l.c}}"><i>{{l.n}}</i><span class="ec"><sc-for list="{{l.p}}" as="t" hint-placeholder-count="4"><span class="{{t.c}}">{{t.t}}</span></sc-for></span></div></sc-for></div></div><sc-if value="{{past}}" hint-placeholder-val="{{ true }}"><section class="isl" style="flex: none; width: 360px" role="region" aria-label="Notifications"><div class="twh"><h3>Notifications</h3><button class="ib" aria-label="Hide" title="Hide" onClick="{{hide}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="minus"></path></svg></button></div><div class="tlh"><h4>Timeline</h4><button class="lk" onClick="{{clear}}">Clear All</button></div><div class="tl"><sc-if value="{{none}}" hint-placeholder-val="{{ false }}"><div style="padding: 24px; text-align: center; color: var(--fg-muted)">No notifications</div></sc-if><sc-for list="{{log}}" as="n" hint-placeholder-count="4"><div class="tc"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: {{n.c}}"><path d="{{n.i}}"></path></svg><div class="h"><b>{{n.t}}</b><span>{{n.v}}</span></div><button class="ib" aria-label="Dismiss" title="Dismiss" onClick="{{n.off}}"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"></path></svg></button><p>{{n.b}}</p><sc-if value="{{n.a}}" hint-placeholder-val="{{ true }}"><div class="do"><button class="lk">{{n.a}}</button></div></sc-if></div></sc-for></div></section></sc-if><div class="stripe" role="toolbar" aria-label="Tool windows, right" style="margin-left: 0; width: 76px"><button class="sb" aria-pressed="{{pressed}}" title="Notifications" onClick="{{toggle}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11V7a4 4 0 0 1 8 0v4l1 1.5H3ZM6.75 14.25h2.5"></path></svg><span>Notifications</span><sc-if value="{{fresh}}" hint-placeholder-val="{{ false }}"><span class="n">{{fresh}}</span></sc-if></button><button class="sb" aria-pressed="false" title="Database"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5h11v9h-11ZM2.5 6.5h11M6.5 3.5v9"></path></svg><span>Database</span></button></div></div><div class="stb nb"><span class="path clip">Orders <span aria-hidden="true">›</span> Certificates <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">ExpiryRow.cs</span></span><span class="end"><span class="bi">17:24</span><span class="bi">LF</span><span class="bi">UTF-8</span><span class="bi">4 spaces</span></span><sc-if value="{{N.on}}" hint-placeholder-val="{{ true }}"><div class="pgs"><sc-for list="{{N.edges}}" as="e" hint-placeholder-count="1"><button class="eg" aria-label="{{e.l}}" title="{{e.t}}" onClick="{{e.go}}"><i style="background: {{e.c}}"></i></button></sc-for><div class="pge" role="{{N.role}}"><button class="nm" title="{{N.tip}}" onClick="{{N.open}}"><sc-if value="{{N.busy}}" hint-placeholder-val="{{ false }}"><span class="busy" aria-hidden="true"></span></sc-if><sc-if value="{{N.still}}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: {{N.c}}"><path d="{{N.i}}"></path></svg></sc-if><b>{{N.t}}</b><span class="w">{{N.b}}</span></button><sc-if value="{{N.p}}" hint-placeholder-val="{{ false }}"><button class="at" title="{{N.pt}}">{{N.p}}</button></sc-if><sc-if value="{{N.a}}" hint-placeholder-val="{{ true }}"><button class="go" onClick="{{N.act}}">{{N.a}}</button></sc-if><sc-if value="{{N.many}}" hint-placeholder-val="{{ true }}"><button class="st" aria-label="{{N.sl}}" title="Show the next one. All of them are in Notifications" onClick="{{N.next}}">{{N.at}}</button></sc-if><button class="ib" aria-label="Dismiss" title="Dismiss" onClick="{{N.off}}"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"></path></svg></button></div></div></sc-if></div></div></section></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["Islands Dark","Islands Light"],"default":"Islands Dark"},"past":{"editor":"boolean","default":true},"$preview":{"width":1440,"height":1328}}'>
+class Component extends DCLogic {
+  // One row: [label, keys, options]. '-' is a separator, ['#', 'Text'] a section heading.
+  // options: d detail after the label · v value at the right · i icon path · m letter mark · sub rows of a submenu
+  //          off reason it is greyed · red it loses something · chk true/false · on selected at the start · hl letters that match
+  list(id, rows, role) {
+    const s = this.state || {}, first = rows.findIndex((r) => r[2] && r[2].on), cur = s.cur && s.cur[id] !== undefined ? s.cur[id] : first;
+    const lead = rows.some((r) => r[2] && (r[2].i || r[2].m || r[2].chk !== undefined));
+    let seen = false;
+    return rows.map((r, n) => {
+      const sep = r === '-', head = r[0] === '#', o = (!sep && !head && r[2]) || {}, sub = !!o.sub, open = sub && (s.sub === undefined ? this.props.sub : s.sub) === id + ':' + r[0];
+      const plain = !sep && !head, stop = plain && (cur >= 0 ? cur === n : !seen);
+      if (plain) seen = true;
+      const at = o.hl && plain ? r[0].toLowerCase().indexOf(o.hl.toLowerCase()) : -1;
+      return {
+        sep, head, item: plain && !sub, sub, open, label: sep ? '' : head ? r[1] : r[0], pre: at < 0 ? (plain ? r[0] : '') : r[0].slice(0, at), hit: at < 0 ? '' : r[0].slice(at, at + o.hl.length), post: at < 0 ? '' : r[0].slice(at + o.hl.length), hot: at >= 0,
+        keys: plain && r[1] ? r[1] : '', hasKeys: !!(plain && r[1]) && !o.off, d: o.off || o.d || '', hasD: !!(o.off || o.d), v: o.v || '', hasV: !!o.v,
+        lead: lead && plain, i: o.i || (o.chk ? 'm3.5 8.5 3 3 6-7' : ''), hasI: !!(o.i || o.chk), m: o.m || '', hasM: !!o.m,
+        on: cur === n || open ? 'true' : 'false', off: o.off ? 'true' : 'false', red: o.red ? 'true' : 'false', tab: stop ? '0' : '-1', exp: open ? 'true' : 'false',
+        role: role || (o.chk !== undefined ? 'menuitemcheckbox' : 'menuitem'), chk: o.chk ? 'true' : 'false',
+        items: open ? this.list(id + '>' + r[0], o.sub) : [],
+        over: () => { if (cur !== n) this.setState({ cur: { ...(s.cur || {}), [id]: n } }); },
+        go: sub ? () => this.setState({ sub: open ? '' : id + ':' + r[0] }) : o.go || (() => {}),
+        down: (ev) => this.keys(ev, sub ? id + ':' + r[0] : '', id.includes('>'))
+      };
+    });
+  }
+  // ↑ ↓ Home End move, → opens a submenu, ← and Esc close it. Focus is the selection.
+  keys(ev, sub, inside) {
+    const box = ev.currentTarget.closest('[data-list]'), xs = box ? [...box.querySelectorAll('[data-row]')].filter((x) => x.closest('[data-list]') === box) : [];
+    const i = xs.indexOf(ev.currentTarget), to = { ArrowDown: (i + 1) % xs.length, ArrowUp: (i + xs.length - 1) % xs.length, Home: 0, End: xs.length - 1 }[ev.key];
+    if (to !== undefined) { ev.preventDefault(); xs[to].focus(); return; }
+    if (ev.key === 'ArrowRight' && sub) { 
+      ev.preventDefault();
+      const host = ev.currentTarget.parentElement;
+      this.setState({ sub });
+      setTimeout(() => { const f = host.querySelector('[data-list] [data-row]'); if (f) f.focus(); }, 0);
+      return;
+    }
+    if ((ev.key === 'ArrowLeft' || ev.key === 'Escape') && (inside || (this.state || {}).sub)) {
+      ev.preventDefault();
+      const up = inside ? box.closest('.psub').querySelector('[data-row]') : null;
+      this.setState({ sub: '' });
+      if (up) up.focus();
+    }
+  }
+  // Colours a line of code: this.code('int DaysLeft(IClock clock)', 'cs') gives [{ c: class, t: text }].
+  // cs (also java, ts, rs) · sql · json · yaml · sh · kql. Any other language: one plain piece, never a guess.
+  code(text, lang) {
+    const src = String(text === undefined || text === null ? '' : text), C = {
+      cs: 'abstract as async await base bool break byte case catch char class const continue decimal default delegate do double else enum event explicit export extends false finally fixed float for foreach from function get goto if implements implicit import in init int interface internal is let lock long namespace new null object operator out override package params private protected public readonly record ref return sbyte sealed set short sizeof static string struct super switch this throw true try typeof uint ulong undefined unsafe using var virtual void volatile when where while with yield',
+      sql: 'add all alter and as asc between by case create cross delete desc distinct drop else end exists false from full group having in index inner insert interval into is join left like limit not null offset on or order outer primary right select set table then true union update using values view when where with bigint boolean char date integer jsonb numeric text timestamp timestamptz uuid varchar',
+      json: 'true false null', yaml: 'true false null yes no', sh: 'if then else fi for in do done while case esac export',
+      kql: 'and ago asc between bin by contains count datatable desc distinct extend has in join kind let limit make-series mv-expand not on or order parse project project-away render sort startswith summarize take top union where with'
+    }, L = { java: 'cs', ts: 'cs', js: 'cs', rs: 'cs' }[lang] || lang;
+    if (!C[L]) return [{ c: '', t: src }];
+    const words = new Set(C[L].split(' ')), out = [], put = (c, t) => { const p = out[out.length - 1]; if (p && p.c === c) p.t += t; else out.push({ c, t }); };
+    const note = { sql: '--[^\\n]*', sh: '#[^\\n]*', yaml: '#[^\\n]*', json: '\\/\\/[^\\n]*' }[L] || '\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?(?:\\*\\/|$)';
+    const re = new RegExp('(' + note + ')|([$@]*"(?:[^"\\\\\\n]|\\\\.)*"?|\'(?:[^\'\\\\\\n]|\\\\.)*\'?)|(\\d{4}-\\d\\d-\\d\\d(?: \\d\\d:\\d\\d(?::\\d\\d)?)?|[\\u2212]?\\d[\\d_]*(?:\\.\\d+)?(?:[a-zA-Z%]{1,2}\\b)?)|(@[A-Za-z]\\w*|\\[[A-Z]\\w*\\])|([A-Za-z_][\\w-]*[\\w]|[A-Za-z_])|([\\s\\S])', 'g');
+    const path = /^\s*(?:using|namespace|package|import)\s/.test(src);
+    let first = L === 'sh', m;
+    while ((m = re.exec(src))) {
+      const t = m[0], after = src.slice(re.lastIndex), before = src.slice(0, m.index);
+      if (m[1]) put('sc', t);
+      else if (m[2]) put((L === 'json' || L === 'yaml') && /^\s*:/.test(after) ? 'sp' : 'ss', t);
+      else if (m[3]) put('sn', t);
+      else if (m[4]) put(L === 'cs' && !/[\w\])]$/.test(before) ? 'sa' : '', t);
+      else if (m[5]) {
+        // A hyphen joins words only where the language has such names.
+        if (L !== 'sh' && L !== 'yaml' && L !== 'kql' && t.includes('-')) { const k = t.indexOf('-'); re.lastIndex = m.index + k; out.push(...this.code(t.slice(0, k), L).map((x) => ({ ...x, c: x.c || (/\.$/.test(before) && L === 'cs' ? 'sp' : '') }))); continue; }
+        if (first && !/-$/.test(before)) { put('sx', t); first = false; }
+        else if (words.has(L === 'sql' ? t.toLowerCase() : t) && !/\.$/.test(before)) put('sk', t);
+        else if (L === 'yaml') put(/^\s*:/.test(after) ? 'sp' : '', t);
+        else if (L === 'sh') put(/\$\{?$/.test(before) ? 'sp' : '', t);
+        else if (/^\s?(?:<[^<>()]*>)?\(/.test(after) && !/^\s\(/.test(L === 'cs' ? '' : after)) put('sf', t);
+        else if (L === 'cs' && path) put('', t);
+        else if (L === 'cs' && /[^.]\.$|^\.$/.test(before) && (!/^\.[A-Z]/.test(after) || /(?:^|[^\w.])[a-z_]\w*(?:\.\w+)*\.$|\)\.$/.test(before))) put('sp', t);
+        else put(L === 'cs' && /^[A-Z]/.test(t) ? 'sy' : '', t);
+      } else { put('', t); if (L === 'sh' && /[|;&]/.test(t)) first = true; if (L === 'sh' && t === '$' && /^\s/.test(after)) { const p = out.map((x) => x.t).join(''); out.length = 0; put('', p); first = true; } }
+    }
+    return out;
+  }
+  // The part of coloured pieces between two letters, for a label with a match in it.
+  cut(ps, a, z) {
+    let i = 0;
+    return ps.map((p) => { const n = i; i += p.t.length; return { c: p.c, t: p.t.slice(Math.max(0, a - n), Math.max(0, z - n)) }; }).filter((p) => p.t);
+  }
+  // Pages of news. key: where they are · all: [{ id, t, b, c, i, a, p }] worst first · front: the page at first.
+  pages(key, all, front = 0) {
+    const s = this.state || {}, me = s[key] || {}, left = all.filter((n) => !(me.off || []).includes(n.id)), n = left.length;
+    if (!n) return { on: false, edges: [] };
+    const had = left.findIndex((x) => x.id === me.id), at = had >= 0 ? had : Math.min(me.at === undefined ? front : me.at, n - 1), was = left[at], fix = was.p && me.fix === was.id, cur = fix ? { ...was, t: 'Claude is fixing', a: '', busy: true } : was;
+    const put = (o) => this.setState({ [key]: { ...me, ...o } }), show = (k) => () => put({ id: left[k % n].id, at: k % n });
+    const leave = () => put({ off: [...(me.off || []), cur.id], id: undefined, at });
+    const behind = Array.from({ length: Math.min(n - 1, 5) }, (_, k) => (at + k + 1) % n).reverse();
+    return { ...cur, on: true, busy: !!cur.busy, still: !cur.busy, p: cur.p || '', a: cur.a || '', pt: 'Open ' + cur.p, tip: cur.t + ': ' + cur.b, role: cur.c === 'var(--danger)' ? 'alert' : 'status', many: n > 1, at: (at + 1) + ' of ' + n, sl: (at + 1) + ' of ' + n + '. Show the next',
+      edges: behind.map((k) => ({ c: left[k].c, t: left[k].t, l: 'Show ' + left[k].t, go: show(k) })), next: show(at + 1), off: leave, act: cur.p ? () => put({ fix: cur.id }) : leave,
+      open: () => { if (!cur.p) this.setState({ past: true, [key]: { ...me, off: [...(me.off || []), cur.id], id: undefined, at } }); } };
+  }
+
+  renderVals() {
+    const theme = /dark/i.test(this.props.theme ?? '') ? 'dark' : 'light', s = this.state || {};
+    const M = {};
+    const role = {}, open = (s.sub === undefined ? this.props.sub : s.sub) || '', L = {}, z = {};
+    const E = { c: 'var(--danger)', i: "M8 1.75a6.25 6.25 0 1 0 0 12.5 6.25 6.25 0 0 0 0-12.5M8 4.75v4M8 11.2v.01" }, W = { c: 'var(--warning)', i: "M8 2.5 14.25 13.25H1.75ZM8 6.5v3M8 11.4v.01" }, O = { c: 'var(--success)', i: "m3.5 8.5 3 3 6-7" }, F = { c: 'var(--info)', i: "M8 1.75a6.25 6.25 0 1 0 0 12.5 6.25 6.25 0 0 0 0-12.5M8 7.5v4M8 4.8v.01" };
+    const cs = { ...E, id: 1, t: 'CS0029', b: 'cannot convert DateTimeOffset to string', p: 'ExpiryRow.cs:16', a: 'Fix with Claude', v: '10:58' }, moved = { ...O, id: 5, t: 'ExpiryRow.cs moved', b: 'to Certificates, 3 files updated', a: 'Undo', v: '10:57' };
+    const disk = { ...W, id: 4, t: '3 GB of disk left', b: 'the build cache holds 9 GB', a: 'Clean Up…', v: '10:52' }, sdk = { ...F, id: 9, t: 'SDK 10.0.101 is available', b: 'this project uses 10.0.100', a: 'Download', v: '10:40' };
+    const failed = { ...E, id: 2, t: 'OrderTests failed', b: '2 of 48 tests, in 12 s', a: 'Show Failures', v: '10:58' }, pull = { ...F, id: 8, t: 'main was updated', b: '4 commits by two teammates', a: 'Pull', v: '10:55' }, lost = { ...W, id: 3, t: 'Database lost', b: 'integration-tests does not answer', a: 'Show Log', v: '10:57' };
+    const twelve = [cs, failed, { ...E, id: 6, t: 'Push was refused', b: 'the remote has 2 newer commits', a: 'Pull', v: '10:51' }, lost, disk, { ...W, id: 7, t: 'Build has 2 warnings', b: 'Orders.Certificates', a: 'Show Warnings', v: '10:50' }, moved, pull, sdk, { ...O, id: 10, t: 'Indexing is done', b: '1,240 files in 38 s', a: '', v: '10:31' }, { ...F, id: 11, t: 'Two plugins were updated', b: 'they start with the next window', a: 'Restart', v: '10:30' }, { ...O, id: 12, t: 'Packages restored', b: '60 packages', a: '', v: '10:29' }];
+    const src = ['namespace Orders.Certificates;', '', '// Whole days, so today is 0', 'public sealed record ExpiryRow(string Name, int Days)', '{', '    public string Until(DateTimeOffset now) => now.AddDays(Days);', '', '    public bool Soon => Days < 30;', '', '    public override string ToString() => $"{Name}: {Days} days";', '}'].map((t, k) => ({ n: String(k + 11), c: k === 5 ? 'cur' : '', p: this.code(t, 'cs') }));
+    const past = s.past === undefined ? this.props.past !== false : s.past, gone = s.gone || [], log = twelve.filter((n) => !gone.includes(n.id)).sort((x, y) => (x.v < y.v ? 1 : -1));
+
+    for (const id of Object.keys(M)) { L[id] = this.list(id, M[id], role[id]); z[id] = open.startsWith(id + ':') ? '9' : '5'; }
+    const out = { theme, L, z };
+    Object.assign(out, { few: src.slice(4, 6), all: src, past, log: log.map((n) => ({ ...n, off: () => this.setState({ gone: [...gone, n.id] }) })), none: !log.length, clear: () => this.setState({ gone: twelve.map((n) => n.id) }),
+      pressed: past ? 'true' : 'false', fresh: past || !log.length ? '' : String(log.length), hide: () => this.setState({ past: false }), toggle: () => this.setState({ past: !past }),
+      A: this.pages('A', [moved]), B: this.pages('B', [sdk]), C: this.pages('C', [disk]), D: this.pages('D', [cs]),
+      E: this.pages('E', [{ ...cs, t: 'Claude is fixing', a: '', busy: true }]), F: this.pages('F', [{ ...cs, ...O, t: 'Fixed', a: '' }]),
+      G: this.pages('G', [lost, moved]), H: this.pages('H', [failed, lost, pull]), I: this.pages('I', twelve), J: this.pages('J', [failed, lost, pull]), K: this.pages('K', [{ ...F, id: 1, t: 'orders is open', b: 'in its own window', a: 'Show' }]), N: this.pages('N', [cs, failed, lost, moved]) });
+    return out;
+  }
+}
+</script>
+</body>
+</html>

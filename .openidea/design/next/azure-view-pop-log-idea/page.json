@@ -1,0 +1,25 @@
+{
+  "title": "A commit and its whole story",
+  "group": "azure-popups",
+  "place": 540,
+  "ownStyles": true,
+  "rows": [
+    { "id": "explorations", "title": "Explorations" }
+  ],
+  "frames": [
+    {
+      "id": "pop-log-idea",
+      "title": "A commit and its whole story",
+      "caption": "An idea nobody has chosen yet. The standard for every popup, and what each gains.",
+      "row": "explorations",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 645,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 685 },
+        { "id": "without-two", "title": "Without two", "height": 685 }
+      ]
+    }
+  ]
+}

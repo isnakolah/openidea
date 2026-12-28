@@ -1,0 +1,30 @@
+{
+  "title": "Pipelines, native in the IDE",
+  "group": "azure-live-in-the-board",
+  "place": 60,
+  "ownStyles": true,
+  "rows": [
+    { "id": "run-and-react", "title": "Run and react" }
+  ],
+  "frames": [
+    {
+      "id": "pipeline",
+      "title": "Pipelines, native in the IDE",
+      "caption": "The second round of the Azure view: one control for time, a menu on every live thing, and ten new screens.",
+      "row": "run-and-react",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 894,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 938 },
+        { "id": "menu", "title": "Menu", "height": 938 },
+        { "id": "point", "title": "Point", "height": 938 },
+        { "id": "confirm", "title": "Confirm", "height": 938 },
+        { "id": "lead", "title": "Lead", "height": 938 },
+        { "id": "past", "title": "Past", "height": 938 },
+        { "id": "at-the-end", "title": "At the end", "height": 938 }
+      ]
+    }
+  ]
+}

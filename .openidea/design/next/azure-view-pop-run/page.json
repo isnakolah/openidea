@@ -1,0 +1,31 @@
+{
+  "title": "Running and testing",
+  "group": "azure-popups",
+  "place": 420,
+  "ownStyles": true,
+  "rows": [
+    { "id": "agents-run-build", "title": "Agents, run, build" }
+  ],
+  "frames": [
+    {
+      "id": "pop-run",
+      "title": "Running and testing",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "agents-run-build",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1856,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1896 },
+        { "id": "more-run-debug", "title": "More Run/Debug", "height": 1896 },
+        { "id": "auto-test-delay", "title": "AutoTest Delay", "height": 1896 },
+        { "id": "test-runner", "title": "Test Runner", "height": 1896 },
+        { "id": "run-another-configuration", "title": "Run Another Configuration", "height": 1896 },
+        { "id": "run-external-tool", "title": "Run External Tool", "height": 1896 },
+        { "id": "show-tool-window", "title": "Show Tool Window", "height": 1896 },
+        { "id": "more", "title": "More", "height": 1896 }
+      ]
+    }
+  ]
+}

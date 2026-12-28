@@ -1,0 +1,72 @@
+<div class="ui-Dialog__dialog ui-Dialog__window" style="width: 560px;position:relative;inset:auto;translate:none;box-sizing:border-box;width:560px;height:385px" aria-label="New Worktree" aria-modal="true" data-platform="mac" role="dialog">
+  <div class="ui-Dialog__titleBar ui-Dialog__macTitleBar"><span class="ui-Dialog__title">New Worktree</span></div>
+  <div class="ui-Dialog__body" style="overflow:hidden" data-dialog-body="">
+    <div class="common__form">
+      <div class="common__worktreeFields">
+        <label class="common__worktreeLabel">Check out:</label>
+        <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Check out" type="button">
+          <svg class="icons__icon icons__mono" data-icon="branch" aria-hidden="true" height="14" width="14"></svg>
+          <span class="Select__value">main</span>
+          <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+        </button>
+        <label class="Checkbox__row common__worktreeLabel">
+          <span class="Checkbox__boxWrap">
+            <input class="Checkbox__native" aria-checked="true" checked="" data-shown="focus focus-visible" type="checkbox">
+            <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+              <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+            </span>
+          </span>
+          <span class="Checkbox__label">Create a new branch</span>
+        </label>
+        <input class="Input__input Input__framed Input__mono" aria-label="New branch name" value="main-wt">
+        <label class="common__worktreeLabel">Name:</label>
+        <input class="Input__input Input__framed" value="acme-api-main-wt">
+        <label class="common__worktreeLabel">Location:</label>
+        <div class="common__worktreeLocation">
+          <input class="Input__input Input__framed" value="/dev">
+          <button class="Button__iconButton Button__is-normal" aria-label="Browse" title="" type="button">
+            <svg class="icons__icon" data-icon="folder-open" aria-hidden="true" height="16" width="16"></svg>
+          </button>
+        </div>
+        <div class="common__worktreeTarget">Worktree location: /dev/acme-api-main-wt</div>
+        <div class="common__worktreeOptions">
+          <div class="common__worktreeCopyOptions">
+            <label class="Checkbox__row">
+              <span class="Checkbox__boxWrap">
+                <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
+                <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                  <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                </span>
+              </span>
+              <span class="Checkbox__label">Copy local files listed in .worktreeinclude</span>
+            </label>
+            <button class="Button__button Button__secondary" type="button">Edit .worktreeinclude…</button>
+          </div>
+          <label class="Checkbox__row">
+            <span class="Checkbox__boxWrap">
+              <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
+              <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+              </span>
+            </span>
+            <span class="Checkbox__label">Copy dependencies (node_modules) from the main checkout</span>
+          </label>
+          <label class="Checkbox__row">
+            <span class="Checkbox__boxWrap">
+              <input class="Checkbox__native" aria-checked="false" type="checkbox">
+              <span class="Checkbox__box" aria-hidden="true"></span>
+            </span>
+            <span class="Checkbox__label">Run setup script</span>
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="ui-Dialog__footer" data-dialog-footer="">
+    <div class="ui-Dialog__buttons">
+      <button class="Button__button Button__secondary" type="button">Cancel</button>
+      <button class="Button__button Button__secondary" type="button">Create</button>
+      <button class="Button__button Button__primary" data-dialog-default="" type="button">Create and Open</button>
+    </div>
+  </div>
+</div>

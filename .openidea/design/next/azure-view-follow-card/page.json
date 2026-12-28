@@ -1,0 +1,26 @@
+{
+  "title": "The board: who works where",
+  "group": "azure-agents-followed",
+  "place": 20,
+  "ownStyles": true,
+  "rows": [
+    { "id": "a-day-followed-from-start-to-end", "title": "A day followed, from start to end" }
+  ],
+  "frames": [
+    {
+      "id": "follow-card",
+      "title": "The board: who works where",
+      "caption": "Follow for agents in Azure, the database, requests, the browser and the terminal.",
+      "row": "a-day-followed-from-start-to-end",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 800,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 806 },
+        { "id": "agents-at-work", "title": "Agents at work", "height": 806 },
+        { "id": "a-finding", "title": "A finding", "height": 806 }
+      ]
+    }
+  ]
+}

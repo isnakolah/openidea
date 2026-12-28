@@ -1,0 +1,62 @@
+<div class="ui-Dialog__dialog ui-Dialog__window Overlays__attachDialog" style="width: 780px;position:relative;inset:auto;max-width:none;max-height:none;box-sizing:border-box;width:780px;height:520px" aria-label="Attach to process" aria-modal="true" data-platform="mac" role="dialog">
+  <div class="ui-Dialog__titleBar ui-Dialog__macTitleBar"><span class="ui-Dialog__title">Attach to Process</span></div>
+  <div class="ui-Dialog__body" style="overflow:hidden" data-dialog-body="">
+    <div class="Overlays__attachContent">
+      <input class="Input__input Input__framed" aria-label="Filter processes" data-shown="focus focus-visible focus-within" placeholder="Filter by name, PID or command line">
+      <div class="Overlays__attachGrid" aria-label="Processes" aria-rowcount="3" role="grid">
+        <div role="rowgroup">
+          <div class="Overlays__attachHeader" aria-rowindex="1" role="row">
+            <span role="columnheader">Executable</span>
+            <span class="Overlays__attachPid" role="columnheader">PID</span>
+            <span role="columnheader">Command line</span>
+          </div>
+        </div>
+        <div class="ui-List__list Overlays__attachList" style="overflow:hidden" role="rowgroup">
+          <div class="ui-List__sizer" style="height: 96px;">
+            <div class="ui-List__section" style="top: 0px; height: 24px;" role="presentation">
+              <div class="Overlays__exceptionAdapter">Java (JDWP) · 1</div>
+            </div>
+            <div class="ui-List__row ui-List__active" style="top: 24px; height: 24px;" aria-rowindex="2" aria-selected="true" data-lead="true" role="row">
+              <div class="Overlays__attachRow" role="presentation">
+                <span class="Overlays__attachCell" role="gridcell" title="java">java</span>
+                <span class="Overlays__attachPid" role="gridcell">4100</span>
+                <span class="Overlays__attachCommand" role="gridcell">
+                  <span class="Overlays__attachCell" title="java -jar /sample/orders.jar">java -jar /sample/orders.jar</span>
+                  <span class="Overlays__attachEndpoint" title="localhost:5005"><span class="Overlays__attachFullAddress">localhost:5005</span></span>
+                </span>
+              </div>
+            </div>
+            <div class="ui-List__section" style="top: 48px; height: 24px;" role="presentation">
+              <div class="Overlays__exceptionAdapter">Node.js · 1</div>
+            </div>
+            <div class="ui-List__row" style="top: 72px; height: 24px;" aria-rowindex="3" aria-selected="false" role="row">
+              <div class="Overlays__attachRow" role="presentation">
+                <span class="Overlays__attachCell" role="gridcell" title="node">node</span>
+                <span class="Overlays__attachPid" role="gridcell">4201</span>
+                <span class="Overlays__attachCommand" role="gridcell">
+                  <span class="Overlays__attachCell" title="node /sample/orders-worker.js --stage totals">node /sample/orders-worker.js --stage totals</span>
+                  <span class="Overlays__attachEndpoint" title="localhost:9230"><span class="Overlays__attachFullAddress">localhost:9230</span></span>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="ui-Dialog__footer" data-dialog-footer="">
+    <div class="ui-Dialog__buttons">
+      <button class="Button__button Button__secondary" type="button">Cancel</button>
+      <button class="Button__button Button__secondary" type="button">Refresh</button>
+      <button class="Button__button Button__primary" data-dialog-default="" type="button">Attach</button>
+    </div>
+  </div>
+  <div class="ui-Dialog__resizeEdge ui-Dialog__resizeN" aria-hidden="true"></div>
+  <div class="ui-Dialog__resizeEdge ui-Dialog__resizeS" aria-hidden="true"></div>
+  <div class="ui-Dialog__resizeEdge ui-Dialog__resizeW" aria-hidden="true"></div>
+  <div class="ui-Dialog__resizeEdge ui-Dialog__resizeE" aria-hidden="true"></div>
+  <div class="ui-Dialog__resizeEdge ui-Dialog__resizeNW" aria-hidden="true"></div>
+  <div class="ui-Dialog__resizeEdge ui-Dialog__resizeNE" aria-hidden="true"></div>
+  <div class="ui-Dialog__resizeEdge ui-Dialog__resizeSW" aria-hidden="true"></div>
+  <div class="ui-Dialog__resizeGrip" aria-label="Resize" aria-orientation="vertical" role="separator"></div>
+</div>

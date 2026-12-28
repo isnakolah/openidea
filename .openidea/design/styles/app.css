@@ -1,0 +1,197 @@
+/* src/features/app/app.module.css */
+.app__about {
+  display: flex;
+  gap: 20px;
+  padding: 24px 24px 12px;
+}
+.app__logo {
+  flex: none;
+  width: 64px;
+  height: 64px;
+}
+.app__aboutBody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  line-height: 1.55;
+}
+.app__productName {
+  margin-bottom: 4px;
+  color: var(--fg-strong);
+  font-size: var(--fs-input-large);
+  font-weight: 600;
+}
+.app__aboutLine, .app__tagline {
+  color: var(--fg);
+}
+.app__tagline {
+  margin-bottom: 10px;
+}
+.app__facts {
+  margin: 0 0 10px;
+  display: grid;
+  gap: 0;
+}
+.app__fact {
+  display: flex;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.app__fact dt {
+  flex: none;
+  color: var(--fg);
+}
+.app__fact dd {
+  margin: 0;
+  min-width: 0;
+  color: var(--fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.app__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+}
+.app__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+.app__link:hover, .app__link[data-shown~="hover"] {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.app__link:focus-visible, .app__link[data-shown~="focus-visible"] {
+  outline: 1px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-small);
+}
+.app__license {
+  margin-top: 10px;
+  color: var(--fg-subtle);
+}
+.app__disclaimer {
+  color: var(--fg-subtle);
+  font-size: var(--fs-tiny);
+}
+.app__keymap {
+  display: flex;
+  flex-direction: column;
+  max-height: 70vh;
+}
+.app__keymapBar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-popup);
+}
+.app__keymapSearch {
+  flex: 1;
+}
+.app__keymapMeta {
+  flex: none;
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+}
+.app__keymapBody {
+  overflow: auto;
+  padding: 4px 12px 12px;
+  columns: 2 300px;
+  column-gap: 24px;
+}
+.app__keymapEmpty {
+  padding: 24px 0;
+  color: var(--fg-muted);
+  text-align: center;
+}
+.app__keymapGroup {
+  break-inside: avoid;
+  padding-top: 8px;
+}
+.app__keymapHeading {
+  margin: 0;
+  height: var(--h-row);
+  line-height: var(--h-row);
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.app__keymapList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.app__keymapRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--h-row);
+  padding: 0 4px;
+  border-radius: var(--radius-row);
+}
+.app__keymapRow:hover, .app__keymapRow[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.app__keymapTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app__keymapKeys {
+  flex: none;
+  display: flex;
+  gap: var(--space-1);
+}
+.app__invalidateBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 14px;
+  color: var(--fg);
+  font-size: var(--fs-ui);
+}
+.app__invalidateText {
+  margin: 0;
+  line-height: 1.5;
+}
+.app__invalidateHeading {
+  color: var(--fg-muted);
+  margin-top: 4px;
+}
+.app__invalidateWarning {
+  margin: 4px 0 0;
+  color: var(--fg-weak-warning);
+}
+.app__importSummary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.app__importList {
+  margin: 0;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-0-5) var(--space-4);
+}
+.app__importList dt {
+  color: var(--fg-muted);
+}
+.app__importList dd {
+  margin: 0;
+  color: var(--fg-strong);
+  overflow-wrap: anywhere;
+}

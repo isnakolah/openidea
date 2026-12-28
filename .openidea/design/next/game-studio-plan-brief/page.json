@@ -1,0 +1,24 @@
+{
+  "title": "The brief: one page, every line can be asked about",
+  "group": "game-studio",
+  "place": 320,
+  "ownStyles": true,
+  "rows": [
+    { "id": "plan-the-map-of-your-game-a-place-the-brief-what-finished-means", "title": "Plan: the map of your game, a place, the brief, what finished means, release" }
+  ],
+  "frames": [
+    {
+      "id": "plan-brief",
+      "title": "The brief: one page, every line can be asked about",
+      "caption": "One round, never built. It is kept whole, because the screens are one loop.",
+      "row": "plan-the-map-of-your-game-a-place-the-brief-what-finished-means",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 900,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

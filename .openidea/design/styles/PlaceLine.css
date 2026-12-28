@@ -1,0 +1,21 @@
+/* src/features/vcs/PlaceLine.module.css */
+.PlaceLine__line {
+  flex: none;
+  min-width: 0;
+  font-size: var(--fs-small);
+}
+.PlaceLine__window {
+  padding: var(--space-1) 10px;
+  border-bottom: 1px solid var(--border);
+}
+.PlaceLine__folder {
+  overflow: hidden;
+  color: var(--fg-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.PlaceLine__note {
+  margin-top: var(--space-0-5);
+  color: var(--fg-secondary);
+  overflow-wrap: anywhere;
+}

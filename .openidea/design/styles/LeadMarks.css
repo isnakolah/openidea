@@ -1,0 +1,108 @@
+/* src/features/agents/sessions/LeadMarks.module.css */
+.LeadMarks__marks {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 72px;
+}
+.LeadMarks__marks > button {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: default;
+}
+.LeadMarks__marks > button {
+  height: var(--h-control);
+  border-radius: var(--radius-small);
+}
+.LeadMarks__marks > button:focus-visible, .LeadMarks__marks > button[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.LeadMarks__disc {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  font-size: var(--fs-tiny);
+  font-weight: 600;
+  line-height: 1;
+  transition: width 160ms ease-out, height 160ms ease-out;
+}
+.LeadMarks__agent .LeadMarks__disc {
+  background: color-mix(in srgb, var(--agent-claude) 14%, var(--bg-island));
+  color: var(--agent-claude);
+}
+.LeadMarks__you .LeadMarks__disc {
+  background: color-mix(in srgb, var(--accent) 14%, var(--bg-island));
+  color: var(--accent);
+}
+.LeadMarks__marks[data-leads="agent"] .LeadMarks__agent, .LeadMarks__marks[data-leads="you"] .LeadMarks__you {
+  z-index: 1;
+}
+.LeadMarks__marks[data-leads="agent"] .LeadMarks__agent .LeadMarks__disc, .LeadMarks__marks[data-leads="you"] .LeadMarks__you .LeadMarks__disc {
+  width: 24px;
+  height: 24px;
+}
+.LeadMarks__marks[data-leads="agent"] .LeadMarks__agent .LeadMarks__disc {
+  background: var(--agent-claude);
+  color: var(--fg-on-agent);
+}
+.LeadMarks__marks[data-leads="agent"] .LeadMarks__agent svg path {
+  fill: currentColor;
+}
+.LeadMarks__you svg :is(circle, path) {
+  stroke: currentColor;
+}
+.LeadMarks__marks[data-leads="you"] .LeadMarks__you .LeadMarks__disc {
+  background: var(--accent);
+  color: var(--fg-on-accent);
+}
+.LeadMarks__marks:not(.LeadMarks__apart) .LeadMarks__you {
+  margin-inline-start: -5px;
+}
+.LeadMarks__apart {
+  gap: var(--space-0-5);
+}
+.LeadMarks__apart .LeadMarks__you .LeadMarks__disc, .LeadMarks__marks[data-leads="nobody"] .LeadMarks__disc {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--border-popup);
+  color: var(--fg-muted);
+}
+.LeadMarks__ahead {
+  color: var(--fg-secondary);
+  font-size: var(--fs-tiny);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.LeadMarks__dot {
+  position: absolute;
+  top: 0;
+  inset-inline-end: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--warning);
+  box-shadow: 0 0 0 1.5px var(--bg-island);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .LeadMarks__disc {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .LeadMarks__disc {
+    border: 1px solid ButtonText;
+  }
+}

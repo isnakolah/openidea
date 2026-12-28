@@ -1,0 +1,1373 @@
+/* src/features/vcs/SortCommit.module.css */
+.common__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 14px;
+}
+.common__patchDestination {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.common__fieldLabel {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.common__inlinePrompt {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: start;
+  column-gap: var(--space-3);
+}
+.common__inlinePrompt > .common__fieldLabel {
+  align-self: center;
+  max-inline-size: 12em;
+  color: var(--fg);
+  font-size: var(--fs-ui);
+  overflow-wrap: anywhere;
+}
+.common__inlinePrompt > :not(.common__fieldLabel) {
+  grid-column: 2;
+  min-width: 0;
+}
+.common__inlinePromptOptions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+@media (max-width: 440px) {
+  .common__inlinePrompt {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .common__inlinePrompt > :not(.common__fieldLabel) {
+    grid-column: 1;
+  }
+  .common__inlinePrompt > .common__fieldLabel {
+    max-inline-size: none;
+  }
+}
+.common__error {
+  color: var(--danger);
+  font-size: var(--fs-small);
+}
+.common__hint {
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+  line-height: 1.5;
+}
+.common__cloneDirRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+.common__cloneDirInput {
+  flex: 1;
+  min-width: 0;
+}
+.common__section {
+  padding: 10px 14px 4px;
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+}
+.common__radioRow {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: 4px 0;
+  color: var(--fg);
+  cursor: default;
+}
+.common__radioRow input {
+  margin: 2px 0 0;
+  accent-color: var(--accent);
+}
+.common__radioText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+.common__updateForm {
+  min-width: 0;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  font-size: var(--fs-ui);
+  overflow-wrap: anywhere;
+}
+.common__updateOptions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--space-2) 0 0;
+  border: 0;
+  border-top: 1px solid var(--border-popup);
+}
+.common__updateOptions > legend {
+  padding: 0 var(--space-2) 0 0;
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.common__updateOptions .common__updateRadio {
+  align-items: flex-start;
+}
+.common__updateCommand {
+  color: var(--fg-subtle);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.common__updateActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+}
+.common__updateActions .common__updateReset {
+  max-width: 100%;
+  min-height: var(--h-button);
+  height: auto;
+  padding-block: var(--space-1);
+  line-height: 1.3;
+  white-space: normal;
+}
+.common__fileList {
+  max-height: 260px;
+  overflow: auto;
+  margin: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+}
+.common__fileRow {
+  height: var(--h-row);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: 0 8px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.common__fileRow:hover, .common__fileRow[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.common__gone > span:last-child {
+  color: var(--fg-muted);
+  text-decoration: line-through;
+}
+.common__fileName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.common__fileDir {
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.common__fileTree {
+  display: flex;
+  flex-direction: column;
+  height: 260px;
+  margin: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  overflow: hidden;
+}
+.common__fileTreeView {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+}
+.common__fileTreeRow {
+  flex: 1;
+  padding: 0;
+}
+.common__grow {
+  flex: 1;
+}
+.common__mono {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.common__commitRow {
+  height: var(--h-row);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 8px;
+  white-space: nowrap;
+}
+.common__commitHash {
+  flex-shrink: 0;
+  color: var(--fg-subtle);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.common__commitSubject {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg);
+}
+.common__commitMeta {
+  flex-shrink: 0;
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+}
+.common__empty {
+  padding: 12px;
+  color: var(--fg-faint);
+  text-align: center;
+}
+.common__commitListBody {
+  flex: 1;
+  min-height: 320px;
+  display: flex;
+  flex-direction: column;
+}
+.common__boxList {
+  flex: 1;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+}
+.common__pushDialog > [data-dialog-body], .common__listDialog > [data-dialog-body] {
+  display: flex;
+  flex-direction: column;
+}
+.common__pushOptions, .common__pushTagOptions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.common__pushOptions {
+  flex-wrap: wrap;
+  max-width: 100%;
+  font-size: var(--fs-ui);
+}
+.common__pushOptionWrap {
+  display: inline-flex;
+  align-items: center;
+}
+.common__pushTargetBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-2) var(--space-3) 0;
+}
+.common__pushTargetSource {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: var(--fg-secondary);
+}
+.common__pushTargetControls {
+  display: flex;
+  align-items: center;
+  flex: 1 1 240px;
+  min-width: 0;
+  gap: var(--space-1);
+}
+.common__pushTargetControls .common__targetInput {
+  flex: 0 1 330px;
+  min-width: 8ch;
+  width: auto;
+  margin: 0;
+}
+.common__pushTreeWrap {
+  flex: 1;
+  min-height: 220px;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  container: push-rows / inline-size;
+}
+@container push-rows (max-width: 320px) {
+  .common__pushRepoLabel + .common__pushSourceBranch, .common__pushRepoRow > .common__pushRepoColor {
+    display: none;
+  }
+}
+.common__pushListWrap {
+  flex: 1;
+  min-height: 180px;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+}
+.common__pushSplit {
+  flex: 1 1 min(450px, 65vh);
+  min-height: 0;
+}
+.common__pushSplit .common__pushSplitPanel {
+  height: auto;
+  align-self: stretch;
+}
+.common__pushSides {
+  flex: 1;
+  min-height: 0;
+}
+.common__pushDiff {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 14px 14px;
+}
+.common__pushDiffHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 24px;
+  padding-bottom: 6px;
+  color: var(--fg-subtle);
+}
+.common__pushDiffPath {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.common__pushDiffBody {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+.common__pushSplitPanel > .common__pushListWrap, .common__pushSplitPanel > .common__pushTreeWrap {
+  min-height: 0;
+}
+.common__pushRepoRow[data-idle], .common__pushRepoRow[data-idle] label {
+  color: var(--fg-subtle);
+}
+.common__pushChanges {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding-top: var(--space-2);
+}
+.common__pushChanges .common__comparison {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+  padding: 0 var(--space-3) var(--space-2);
+}
+.common__pushChangesTitle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-height: var(--h-control);
+  padding: 0 var(--space-3) var(--space-1);
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+}
+.common__pushGrouping {
+  margin-left: auto;
+}
+.common__pushDetailsSplit {
+  flex: 1;
+  min-height: 0;
+}
+.common__pushDetailsSplit .common__pushDetailsPanel {
+  height: auto;
+}
+.common__pushCommitDetails {
+  flex: 1;
+  min-height: 0;
+  margin: var(--space-1) var(--space-3);
+  padding: var(--space-1) var(--space-2);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  -webkit-user-select: text;
+  user-select: text;
+}
+.common__linkButton {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+.common__linkButton:hover, .common__linkButton[data-shown~="hover"] {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.common__banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-0-5) 10px;
+  min-height: 28px;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-banner-warning, color-mix(in srgb, var(--warning) 12%, transparent));
+  color: var(--fg);
+  font-size: var(--fs-small);
+}
+.common__bannerText {
+  flex: 1 0 auto;
+  max-width: calc(100% - 24px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.common__pushWarning {
+  gap: var(--space-1) var(--space-3);
+}
+.common__pushWarning [role="status"] {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.common__linkButton:disabled {
+  color: var(--fg-faint);
+  cursor: default;
+  text-decoration: none;
+}
+.common__textarea {
+  resize: vertical;
+  min-height: 48px;
+  padding: 4px 8px;
+  border: 1px solid var(--border-input, var(--border));
+  border-radius: var(--radius-small);
+  background: var(--bg-input);
+  color: var(--fg);
+  font: inherit;
+}
+.common__textarea:focus, .common__textarea[data-shown~="focus"] {
+  outline: none;
+  border-color: var(--focus-ring);
+}
+.common__rebaseTodo {
+  font-family: var(--font-mono);
+}
+.common__stashForm {
+  gap: var(--space-3);
+  padding: var(--space-4);
+  font-size: var(--fs-ui);
+}
+.common__stashRepo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--fg-secondary);
+}
+.common__stashRepo > button {
+  flex: 1;
+}
+.common__stashBranch {
+  color: var(--fg-secondary);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.common__stashMessage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+.common__stashMessage > label {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.common__stashMessage > textarea {
+  min-width: 0;
+  padding: var(--space-2);
+  line-height: 1.5;
+}
+.common__stashOptions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+.common__rebaseDialog {
+  height: min(550px, calc(100vh - 48px));
+}
+.common__rebasePage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  height: 100%;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+}
+.common__rebaseSplit {
+  flex: 1;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+}
+.common__rebaseToolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+.common__rebaseList {
+  --rebase-action-width: 112px;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-1);
+}
+.common__rebaseList[data-fixup-messages] {
+  --rebase-action-width: 144px;
+}
+.common__rebaseRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-0-5) var(--space-2);
+  border-radius: var(--radius-selection);
+}
+.common__rebaseRow:hover, .common__rebaseRow[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.common__rebaseRow[data-selected] {
+  background: var(--bg-selected);
+}
+.common__rebaseCommitCell {
+  flex: 1;
+  min-width: 0;
+}
+.common__rebaseRow[data-combined] .common__rebaseCommitCell {
+  border-inline-start: 1px solid var(--border-strong);
+  margin-inline-start: var(--space-2);
+  padding-inline-start: var(--space-2);
+}
+.common__rebaseCommit {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-0-5);
+  min-width: 0;
+  min-height: var(--h-row);
+  padding: var(--space-1) 0;
+  border-radius: var(--radius-small);
+  color: var(--fg-strong);
+  text-align: left;
+}
+.common__rebaseCommit:focus-visible, .common__rebaseCommit[data-shown~="focus-visible"] {
+  outline: 1px solid var(--focus-ring);
+}
+.common__rebaseSubject {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.common__rebaseSubject[data-dropped] {
+  text-decoration: line-through;
+}
+.common__rebaseAction {
+  width: var(--rebase-action-width);
+  flex: 0 1 var(--rebase-action-width);
+}
+.common__rebaseAction > button {
+  width: 100%;
+}
+.common__rebaseRefAction {
+  padding-inline: var(--space-2);
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+}
+.common__rebaseDetailsSplit {
+  flex: 1;
+  min-height: 0;
+}
+.common__rebaseChanges {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-1) var(--space-2) var(--space-2);
+}
+.common__rebaseChangesToolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block-end: var(--space-1);
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+}
+.common__rebaseChanges .common__comparison {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+}
+.common__rebaseDetails {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-3);
+}
+.common__rebaseMetadata {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-0-5) var(--space-2);
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+.common__rebaseExtraCommit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-2);
+}
+.common__rebasePreview {
+  color: var(--fg-strong);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.common__rebaseMessage {
+  flex: 1;
+  width: 100%;
+  min-height: calc(4 * var(--h-row));
+  resize: none;
+  line-height: 1.5;
+}
+.common__targetInput {
+  width: 220px;
+  margin-left: 6px;
+}
+.common__targetPopup {
+  --target-row-inset: calc(6px + 8px);
+  --target-row-leading: calc(14px + 6px);
+  min-width: 260px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.common__targetSizer {
+  width: max-content;
+  max-width: min(640px, 70vw);
+  box-sizing: border-box;
+  height: 0;
+  padding-inline: var(--target-row-inset);
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+}
+.common__targetSizer > span {
+  padding-left: var(--target-row-leading);
+  white-space: nowrap;
+}
+.common__targetListWrap {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 4px 0;
+  box-sizing: content-box;
+}
+.common__targetList {
+  flex: 1;
+}
+.common__prefixPopup {
+  padding-block: var(--space-1);
+}
+.common__prefixList {
+  height: 100%;
+}
+.common__targetRow {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+.common__targetIcon {
+  flex: none;
+  color: var(--fg-subtle);
+}
+.common__targetName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.common__targetRecent {
+  flex: none;
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+}
+.common__targetSizer .common__targetRecent {
+  margin-inline-start: var(--space-1-5);
+}
+.common__pushRepoRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: 1;
+  min-width: 0;
+}
+.common__pushRepoRow > .common__pushRepoColor {
+  margin: 0;
+}
+.common__pushRepoLabel, .common__pushSourceBranch {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.common__pushSourceBranch {
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+}
+.common__pushRepoRow > .common__pushRowTarget {
+  flex-shrink: 1000000;
+  min-width: min(18ch, 40%);
+}
+.common__pushRepoLabel + .common__pushSourceBranch {
+  max-width: 33%;
+  flex-shrink: 1000000000;
+}
+.common__pushRowTarget ~ .common__pushSourceBranch {
+  flex: none;
+}
+.common__pushRepoRow .common__pushRowTarget > button:not(:only-child) {
+  flex-shrink: 0;
+  max-width: min(18ch, calc(100% - 9ch));
+}
+.common__pushRowTarget {
+  --h-field: var(--h-control-small);
+  --h-control: var(--h-control-small);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  font-size: var(--fs-small);
+}
+.common__pushTargetControls > button, .common__pushRowTarget > button {
+  min-width: 0;
+  max-width: 18ch;
+  font-size: var(--fs-small);
+}
+.common__pushRowSeparator {
+  flex: none;
+  color: var(--fg-faint);
+}
+.common__pushRowInput {
+  min-width: 7ch;
+  font-size: var(--fs-small);
+}
+.common__pushRowInput[data-changed]:not(:focus-visible), .common__pushRowInput[data-changed]:not([data-shown~="focus-visible"]) {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.common__choicePopup {
+  width: 360px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.common__choiceForm {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.common__choiceForm > :first-child {
+  margin: var(--space-2);
+}
+.common__choiceList {
+  min-height: 0;
+  max-height: min(240px, 40vh);
+  overflow: auto;
+  padding: var(--space-1) 0;
+  border-block: 1px solid var(--border-popup);
+}
+.common__choiceEmpty {
+  padding: var(--space-1) var(--space-2);
+  color: var(--fg-faint);
+}
+.common__choiceCustom {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+}
+.common__choiceFooter {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: 0 var(--space-2) var(--space-2);
+}
+.common__fieldRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+.common__optionChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.common__optionChips > code {
+  padding: var(--space-0-5) var(--space-1-5);
+  border-radius: var(--radius-control);
+  background: var(--bg-field);
+  color: var(--fg-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.common__manageBar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+}
+.common__worktreeFields {
+  display: grid;
+  grid-template-columns: fit-content(44%) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.common__worktreeFields > :not(.common__worktreeLabel) {
+  grid-column: 2;
+  min-width: 0;
+}
+.common__worktreeLabel {
+  grid-column: 1;
+  min-width: 0;
+  font-size: var(--fs-ui);
+  overflow-wrap: anywhere;
+}
+.common__worktreeFields > .common__worktreeOptions {
+  display: flex;
+  flex-direction: column;
+  grid-column: 1 / -1;
+  gap: var(--space-2);
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-2);
+}
+.common__worktreeCopyOptions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+.common__worktreeLocation {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1);
+}
+.common__worktreeTarget {
+  color: var(--fg-muted);
+  overflow-wrap: anywhere;
+}
+.common__worktreeFields > .common__worktreeTarget {
+  font-size: var(--fs-small);
+}
+.common__comparisonDialog > [data-dialog-body] {
+  display: flex;
+  flex-direction: column;
+}
+.common__comparisonDialog .common__comparison {
+  flex: 1 1 auto;
+}
+.common__comparisonWindow {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--bg-dialog, var(--bg-elev));
+  color: var(--fg);
+}
+.common__comparisonWindowEdge {
+  position: relative;
+}
+.common__comparisonWindowEdge::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px var(--border-window);
+}
+.common__comparisonWindowLoading {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  color: var(--fg-muted);
+}
+.common__comparisonWindowBody {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.common__comparisonWindowBody[hidden] {
+  display: none;
+}
+.common__comparisonWindowBody > .common__comparisonWindow {
+  flex: 1;
+}
+.common__comparisonWindowBody > .common__comparison {
+  flex: 1 1 auto;
+}
+.common__comparisonWindowToolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding: var(--space-2) var(--space-3) var(--space-1);
+}
+.common__comparisonWindowToolbar > button {
+  font-size: var(--fs-small);
+}
+.common__comparisonWindowFooter {
+  display: flex;
+  justify-content: flex-end;
+  flex: none;
+  gap: var(--space-3);
+  padding: 12px 16px;
+}
+.common__comparison {
+  display: flex;
+  height: min(520px, 65vh);
+  min-height: 180px;
+  padding: 0 12px 12px;
+  gap: 10px;
+}
+.common__comparisonTree {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  align-self: stretch;
+  border: 1px solid var(--border);
+}
+.common__comparisonWithDiff .common__comparisonTree {
+  flex: 0 0 30%;
+}
+.common__comparisonDiff {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+.common__compareNotice {
+  padding: 6px 14px;
+  color: var(--fg-subtle);
+  overflow-wrap: anywhere;
+}
+.common__compareHeaderTabs {
+  min-width: 0;
+  border: 0;
+  background: none;
+}
+.common__compareToolActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+.common__compareToolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: 6px 14px;
+}
+.common__compareToolbar > input {
+  flex: 1;
+  min-width: 140px;
+}
+.common__compareAdded {
+  color: var(--vcs-added);
+  font-variant-numeric: tabular-nums;
+}
+.common__compareRemoved {
+  color: var(--vcs-deleted);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 760px) {
+  .common__comparisonWithDiff {
+    flex-direction: column;
+    height: 65vh;
+  }
+  .common__comparisonWithDiff .common__comparisonTree {
+    flex: 0 0 30%;
+    min-height: 90px;
+  }
+}
+.common__repoColor {
+  flex: none;
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin: 0 3px;
+  border-radius: 2px;
+}
+.SortCommit__start {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  padding: 8px 8px 2px;
+}
+.SortCommit__startRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+.SortCommit__sort {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--bg-button);
+  box-shadow: inset 0 0 0 1px var(--border-button);
+  color: var(--fg-strong);
+  font: inherit;
+  font-size: var(--fs-ui);
+  text-align: start;
+}
+.SortCommit__sort:not([aria-disabled]):hover, .SortCommit__sort:not([aria-disabled])[data-shown~="hover"] {
+  background: color-mix(in srgb, var(--bg-button) 94%, var(--fg-strong));
+}
+.SortCommit__sort[aria-disabled] {
+  color: var(--fg-muted);
+}
+.SortCommit__sortText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.SortCommit__waits {
+  flex: none;
+  color: var(--info);
+}
+.SortCommit__plan {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: var(--fs-ui);
+}
+.SortCommit__lists {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 6px 6px 10px;
+}
+.SortCommit__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 26px;
+  margin: 0;
+  padding: 0 8px;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+.SortCommit__head .SortCommit__count {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  font-weight: 400;
+}
+.SortCommit__commit + .SortCommit__commit {
+  margin-top: 6px;
+}
+.SortCommit__left {
+  margin-top: 6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+.SortCommit__note {
+  margin: 6px 0 0;
+  padding: 0 8px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+.SortCommit__message, .SortCommit__file {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--radius-tab);
+}
+.SortCommit__subject {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-strong);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.SortCommit__fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: 1px 8px 3px 26px;
+}
+.SortCommit__fields .SortCommit__field {
+  width: 100%;
+  height: 24px;
+  font-weight: 600;
+}
+.SortCommit__body {
+  width: 100%;
+  box-sizing: border-box;
+  font-size: var(--fs-small);
+}
+.SortCommit__file:hover, .SortCommit__file[data-shown~="hover"] {
+  background: var(--bg-tree-hover);
+}
+.SortCommit__file.SortCommit__selected {
+  background: var(--bg-tree-selected-inactive);
+}
+.SortCommit__plan:focus-within .SortCommit__file.SortCommit__selected, .SortCommit__plan[data-shown~="focus-within"] .SortCommit__file.SortCommit__selected {
+  background: var(--bg-tree-selected);
+}
+.SortCommit__file:focus-visible, .SortCommit__file[data-shown~="focus-visible"] {
+  outline: 1px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+.SortCommit__mark {
+  flex: none;
+  display: inline-flex;
+  width: 14px;
+}
+.SortCommit__dim {
+  flex: none;
+  color: var(--fg-muted);
+}
+.SortCommit__yours {
+  color: var(--link);
+}
+.SortCommit__secret {
+  color: var(--danger);
+}
+.SortCommit__name {
+  flex: 0 1 auto;
+  min-width: 40px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.SortCommit__why {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.SortCommit__lines {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.SortCommit__plan .SortCommit__onHover {
+  display: none;
+}
+.SortCommit__message:hover .SortCommit__onHover, .SortCommit__message[data-shown~="hover"] .SortCommit__onHover, .SortCommit__file:hover .SortCommit__onHover, .SortCommit__file[data-shown~="hover"] .SortCommit__onHover, .SortCommit__file:focus-visible .SortCommit__onHover, .SortCommit__file[data-shown~="focus-visible"] .SortCommit__onHover {
+  display: inline-flex;
+}
+.SortCommit__movable:hover .SortCommit__lines, .SortCommit__movable[data-shown~="hover"] .SortCommit__lines, .SortCommit__movable:focus-visible .SortCommit__lines, .SortCommit__movable[data-shown~="focus-visible"] .SortCommit__lines {
+  display: none;
+}
+.SortCommit__stale, .SortCommit__failure {
+  flex: none;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  color: var(--fg);
+  font-size: var(--fs-small);
+}
+.SortCommit__stale {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  background: var(--bg-banner-warning, color-mix(in srgb, var(--warning) 12%, transparent));
+}
+.SortCommit__stale.SortCommit__unsorted {
+  background: none;
+}
+.SortCommit__staleText {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+.SortCommit__failure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+.SortCommit__start .SortCommit__failure {
+  border: 0;
+  border-radius: var(--radius-control);
+}
+.SortCommit__failureHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.SortCommit__failureText {
+  overflow-wrap: anywhere;
+}
+.SortCommit__again {
+  align-self: flex-start;
+}
+.SortCommit__output {
+  max-height: 160px;
+  margin: 0;
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.SortCommit__output:focus-visible, .SortCommit__output[data-shown~="focus-visible"] {
+  outline: 1px solid var(--focus-ring);
+}
+.SortCommit__runs {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: 6px 10px 0;
+  border-top: 1px solid var(--border);
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.SortCommit__runs > p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding-top: 3px;
+  overflow-wrap: anywhere;
+}
+.SortCommit__foot {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: 8px 10px 10px;
+}
+.SortCommit__foot button {
+  height: 24px;
+}
+.SortCommit__create {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.SortCommit__create[aria-disabled] {
+  opacity: 0.5;
+}
+.SortCommit__pushed {
+  flex: 1 0 auto;
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.SortCommit__pushedText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.SortCommit__lineBox {
+  flex: none;
+  container-type: inline-size;
+  font-size: var(--fs-ui);
+}
+.SortCommit__line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  box-sizing: border-box;
+  padding: 5px 12px;
+  border-bottom: 1px solid var(--border-content);
+}
+.SortCommit__said {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.SortCommit__said > p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--fg-secondary);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.SortCommit__said strong {
+  margin-inline-end: 4px;
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.SortCommit__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+}
+@container (max-width: 720px) {
+  .SortCommit__line {
+    flex-wrap: wrap;
+  }
+  .SortCommit__said {
+    flex-basis: 100%;
+  }
+  .SortCommit__acts {
+    margin-inline-start: 22px;
+  }
+}

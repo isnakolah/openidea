@@ -1,0 +1,26 @@
+{
+  "title": "Following the Lead into ordersdb",
+  "group": "azure-agents-followed",
+  "place": 120,
+  "ownStyles": true,
+  "rows": [
+    { "id": "each-place-database-and-api-requests", "title": "Each place: database and API requests" }
+  ],
+  "frames": [
+    {
+      "id": "follow-database",
+      "title": "Following the Lead into ordersdb",
+      "caption": "Follow for agents in Azure, the database, requests, the browser and the terminal.",
+      "row": "each-place-database-and-api-requests",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 900,
+      "states": [
+        { "id": "usual", "title": "Usual" },
+        { "id": "not-following", "title": "Not following" },
+        { "id": "afterwards", "title": "Afterwards" }
+      ]
+    }
+  ]
+}

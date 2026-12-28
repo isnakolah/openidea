@@ -1,0 +1,33 @@
+/* src/features/mcp/ConfirmDialog.module.css */
+.ConfirmDialog__content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  overflow-wrap: anywhere;
+}
+.ConfirmDialog__detail {
+  margin: 0;
+  max-height: 240px;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  color: var(--fg-secondary);
+}
+.ConfirmDialog__background {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-small);
+  background: var(--bg-editor-banner);
+}
+.ConfirmDialog__backgroundName {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.ConfirmDialog__backgroundPath {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}

@@ -1,0 +1,176 @@
+/* src/features/agents/place/AgentsWindow.module.css */
+.AgentsWindow__window {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.AgentsWindow__windowTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 24px;
+  margin-inline-start: calc(-1 * var(--space-1));
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-toolbar-button);
+  background: none;
+  color: var(--fg-strong);
+  font: inherit;
+  font-weight: 600;
+}
+.AgentsWindow__wholeTitle {
+  max-width: 100%;
+  min-width: 0;
+  margin-inline-start: 0;
+  padding-inline: 6px var(--space-1);
+}
+.AgentsWindow__chevron {
+  flex: none;
+  color: var(--fg-muted);
+  opacity: 0;
+}
+.AgentsWindow__wholeTitle:is(:hover, :focus-visible, [aria-expanded="true"]) > .AgentsWindow__chevron, .AgentsWindow__wholeTitle:is([data-shown~="hover"], [data-shown~="focus-visible"], [aria-expanded="true"]) > .AgentsWindow__chevron, :root[data-touch] .AgentsWindow__chevron {
+  opacity: 1;
+}
+.AgentsWindow__windowTitle:hover, .AgentsWindow__windowTitle[data-shown~="hover"] {
+  background: var(--bg-toolbar-hover);
+}
+.AgentsWindow__windowTitle:focus-visible, .AgentsWindow__windowTitle[data-shown~="focus-visible"], .AgentsWindow__foldedRow:focus-visible, .AgentsWindow__foldedRow[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.AgentsWindow__search {
+  flex: none;
+  margin: 0 var(--space-2) var(--space-1-5);
+}
+.AgentsWindow__listArea {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  max-height: 45%;
+  min-height: 0;
+}
+.AgentsWindow__noMatch {
+  margin: 0;
+  padding: var(--space-1) var(--space-3) var(--space-3);
+  color: var(--fg-muted);
+}
+.AgentsWindow__folded {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-height: 45%;
+  padding: 0 6px var(--space-2);
+  overflow: auto;
+}
+.AgentsWindow__foldedRow {
+  flex: none;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-selection);
+  background: none;
+  color: var(--fg-strong);
+  font: inherit;
+  text-align: start;
+}
+.AgentsWindow__current {
+  background: var(--bg-tree-selected);
+}
+.AgentsWindow__asks {
+  background: var(--bg-feedback-warning);
+}
+.AgentsWindow__position {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.AgentsWindow__none {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 6px 8px;
+  color: var(--fg-muted);
+}
+.AgentsWindow__popup {
+  display: flex;
+  flex-direction: column;
+  max-height: min(480px, 70vh);
+  padding-top: 6px;
+}
+.AgentsWindow__wide {
+  width: min(360px, 90vw);
+}
+.AgentsWindow__popupTools {
+  flex: none;
+  display: flex;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2) var(--space-2);
+}
+.AgentsWindow__lower {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.AgentsWindow__divided {
+  border-top: 1px solid var(--border);
+}
+.AgentsWindow__conversation {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.AgentsWindow__behind, .AgentsWindow__body.AgentsWindow__behind {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  content-visibility: hidden;
+  visibility: hidden;
+}
+.AgentsWindow__title {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+}
+.AgentsWindow__title > [role="radiogroup"] {
+  flex: none;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.AgentsWindow__name {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font: inherit;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.AgentsWindow__tools {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-inline-start: auto;
+}
+.AgentsWindow__body {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}

@@ -1,0 +1,133 @@
+/* src/features/factory/azure/band/map.module.css */
+.map__map {
+  position: relative;
+  flex: none;
+}
+.map__lines {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.map__lines g {
+  transition: opacity var(--dur) var(--ease);
+}
+.map__edge {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-linecap: round;
+  pointer-events: stroke;
+  transition: stroke var(--dur-slow) var(--ease), stroke-width var(--dur-slow) var(--ease);
+}
+.map__edge[data-state="quiet"] {
+  stroke: var(--border-content);
+}
+.map__edge[data-state="watch"] {
+  stroke: var(--warning);
+}
+.map__edge[data-state="failing"] {
+  stroke: var(--danger);
+}
+.map__edge.map__mine {
+  stroke: var(--accent);
+}
+.map__async {
+  stroke-dasharray: 5 4;
+}
+.map__image {
+  stroke: var(--fg-faint);
+  stroke-dasharray: 1 4;
+}
+.map__edgeLabel {
+  fill: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-tiny);
+}
+.map__dot {
+  fill: var(--accent);
+}
+.map__dot[data-state="failing"] {
+  fill: var(--danger);
+}
+.map__dot[data-state="watch"] {
+  fill: var(--warning);
+}
+.map__faded {
+  opacity: 0.4;
+}
+.map__node {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--border-content);
+  border-radius: var(--radius-popup);
+  background: var(--bg-elev);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--fs-small);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-slow) var(--ease), border-color var(--dur-slow) var(--ease), opacity var(--dur) var(--ease);
+}
+.map__node:hover, .map__node[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.map__node:focus-visible, .map__node[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.map__node[data-state="failing"] {
+  border-color: var(--border-feedback-error);
+  background: var(--bg-feedback-error);
+}
+.map__node[data-state="watch"], .map__node[data-state="waits"] {
+  border-color: var(--border-feedback-warning);
+  background: var(--bg-feedback-warning);
+}
+.map__node.map__external {
+  border-style: dashed;
+}
+.map__node.map__mine {
+  border-color: var(--accent);
+}
+.map__node.map__still {
+  cursor: default;
+}
+.map__node.map__still:hover, .map__node.map__still[data-shown~="hover"] {
+  background: var(--bg-elev);
+}
+.map__mark {
+  flex: none;
+}
+.map__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+.map__name, .map__line {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.map__name {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.map__detail {
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-tiny);
+  font-weight: 400;
+}
+.map__line {
+  color: var(--fg-secondary);
+  font-size: var(--fs-tiny);
+}
+.map__node[data-state="failing"] .map__line {
+  color: var(--danger);
+}

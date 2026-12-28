@@ -1,0 +1,114 @@
+/* src/workbench/ProjectBadge.module.css */
+.ProjectBadge__badge {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-selection);
+  background: linear-gradient(135deg, var(--project-color), var(--project-color-end));
+  color: var(--fg-button-primary);
+  font-size: var(--fs-tiny);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.ProjectBadge__badge:has(> img) {
+  background: none;
+}
+.ProjectBadge__icon {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.ProjectBadge__remote {
+  position: relative;
+  overflow: visible;
+}
+.ProjectBadge__bridged:not(:has(> img)) {
+  padding-bottom: 5px;
+  font-size: calc(var(--fs-tiny) - 0.5px);
+}
+.ProjectBadge__remoteCorner {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 3.5px;
+  background: var(--accent);
+  color: var(--fg-on-accent);
+  --icon-color: currentColor;
+  border: 1.5px solid var(--remote-badge-ring, var(--bg-popup));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-style: normal;
+  pointer-events: none;
+}
+.ProjectBadge__hopChain {
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  padding: 1.5px;
+  border-radius: 5px;
+  background: var(--remote-badge-ring, var(--bg-popup));
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--fg-strong) 18%, transparent);
+  pointer-events: none;
+}
+.ProjectBadge__hopChip {
+  width: 12.5px;
+  height: 12.5px;
+  border-radius: 3.5px;
+  background: var(--accent);
+  color: var(--fg-on-accent);
+  --icon-color: currentColor;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-style: normal;
+  flex: none;
+}
+.ProjectBadge__hopArrow {
+  width: 6px;
+  height: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fg-secondary);
+  --icon-color: currentColor;
+  flex: none;
+}
+.ProjectBadge__remoteCornerP2p {
+  background: var(--bg-toggle-on);
+  color: var(--fg-toggle-on);
+}
+.ProjectBadge__kindTag {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: var(--radius-small);
+  background: color-mix(in srgb, var(--fg-muted) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg-muted) 26%, transparent);
+  color: var(--fg-secondary);
+  font-size: var(--fs-tiny);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.ProjectBadge__kindTagSsh {
+  background: color-mix(in srgb, var(--info) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--info) 28%, transparent);
+  color: var(--info);
+}
+.ProjectBadge__kindTagP2p {
+  background: color-mix(in srgb, var(--success) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--success) 32%, transparent);
+  color: var(--success);
+}

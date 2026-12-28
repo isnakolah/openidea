@@ -1,0 +1,200 @@
+/* src/features/code-insight/UsagesPopup.module.css */
+.UsagesPopup__popup {
+  width: var(--usages-width, max-content);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.UsagesPopup__popup:not([data-resized]) {
+  height: var(--usages-popup-height);
+}
+.UsagesPopup__header {
+  cursor: move;
+  touch-action: none;
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  min-height: var(--h-field);
+  gap: var(--space-0-5) var(--space-2);
+  padding: var(--space-0-5) 10px;
+  border-bottom: 1px solid var(--border-popup);
+  font-size: var(--fs-ui);
+  color: var(--fg-muted);
+}
+.UsagesPopup__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+  gap: var(--space-0-5) var(--space-2);
+  font-size: var(--fs-small);
+}
+.UsagesPopup__scope {
+  max-width: min(100%, 18em);
+}
+.UsagesPopup__searching {
+  flex: none;
+  display: flex;
+  align-items: center;
+}
+.UsagesPopup__title {
+  flex: 1 1 160px;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--fg-emphasis);
+}
+.UsagesPopup__titleLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.UsagesPopup__count {
+  flex: none;
+  white-space: nowrap;
+  font-size: var(--fs-small);
+  color: var(--fg-subtle);
+}
+.UsagesPopup__body {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  height: var(--usages-height);
+  min-height: 0;
+  padding: 2px 0;
+  box-sizing: content-box;
+}
+.UsagesPopup__popup[data-resized] .UsagesPopup__focus {
+  flex: 1 1 0;
+}
+.UsagesPopup__popup[data-resized] .UsagesPopup__body {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 0;
+}
+.UsagesPopup__body > * {
+  flex: 1;
+}
+.UsagesPopup__row {
+  display: grid;
+  --usages-code-reserve: max( 8em, min(var(--usages-code-width, 8em), calc(100% - var(--usages-line-width, 5ch) - 200px - 2 * var(--space-2))) );
+  grid-template-columns: minmax( 0, min( var(--usages-file-width, 176px), max(0px, calc(100% - var(--usages-line-width, 5ch) - var(--usages-code-reserve) - 2 * var(--space-2))) ) ) var(--usages-line-width, 5ch) minmax(8em, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  width: 100%;
+}
+.UsagesPopup__file {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.UsagesPopup__fileSizer {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: max-content;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+.UsagesPopup__fileMeasure {
+  flex: none;
+  width: max-content;
+  padding-left: calc(16px + var(--space-1));
+  white-space: nowrap;
+}
+.UsagesPopup__codeMeasure {
+  font-family: var(--font-mono);
+  font-size: var(--fs-code);
+}
+.UsagesPopup__icon {
+  flex: none;
+  color: var(--fg-icon);
+}
+.UsagesPopup__fileName, .UsagesPopup__directory {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.UsagesPopup__directory {
+  flex: 0 2 auto;
+  color: var(--fg-subtle);
+}
+.UsagesPopup__line {
+  overflow: hidden;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-small);
+  color: var(--fg-subtle);
+}
+.UsagesPopup__note {
+  flex: none;
+  padding: 3px 10px;
+  border-bottom: 1px solid var(--border-popup);
+  font-size: var(--fs-small);
+  font-style: italic;
+  color: var(--fg-subtle);
+}
+.UsagesPopup__focus {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  outline: none;
+}
+.UsagesPopup__filter {
+  max-width: 12ch;
+  font-family: var(--font-mono);
+  color: var(--fg-strong);
+  background: var(--accent-soft);
+  border-radius: var(--radius-small);
+  padding: 0 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.UsagesPopup__noMatch {
+  color: var(--danger);
+}
+.UsagesPopup__empty {
+  padding: 4px 10px;
+  color: var(--fg-faint);
+  font-size: var(--fs-small);
+}
+.UsagesPopup__split {
+  flex: 1 1 0;
+}
+.UsagesPopup__previewDivider {
+  background: var(--border-popup);
+}
+.UsagesPopup__preview {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.UsagesPopup__previewEditor {
+  height: 100%;
+}
+.UsagesPopup__previewEditor .cm-editor {
+  height: 100%;
+}
+.UsagesPopup__previewHidden {
+  visibility: hidden;
+}
+.UsagesPopup__previewLine {
+  background: var(--bg-current-line);
+}
+.UsagesPopup__previewMatch {
+  background: var(--bg-text-search-result);
+}
+@media (max-width: 600px) {
+  .UsagesPopup__title {
+    flex-basis: 100%;
+  }
+}

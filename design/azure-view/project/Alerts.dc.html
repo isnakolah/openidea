@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Alerts: what is firing, the rules, and who hears about it</title>
+<title>Alerts: what fires, and the rules behind it</title>
 <script src="./support.js"></script>
 </head>
 <body>
@@ -10,250 +10,738 @@
 <helmet>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-body{margin:0;background:#26282c;color-scheme:dark}
-.ide{--bg-island:#191a1c;--bg-elev:#212326;--bg-hover:#ffffff17;--bg-pressed:#ffffff29;--bg-selected:#2a4371;--border-content:#33353b;--border-strong:#40434a;--border-error:#80383e;--border-warning:#694820;--fg-strong:#dfe1e5;--fg:#d1d3d9;--fg-secondary:#9fa2a8;--fg-muted:#8c8f95;--accent:#3871e1;--link:#71a1fe;--danger:#f57e84;--warning:#d59637;--success:#6db083;--info:#548af7;--mono:"JetBrains Mono",ui-monospace,monospace;font-family:Inter,system-ui,sans-serif;font-size:13px;color:var(--fg)}
-:where(.ide) button{font:inherit;color:inherit;cursor:default}
+body{margin:0}
+.ide{color-scheme:dark;
+--bg-frame:#26282c;--bg-island:#191a1c;--bg-elev:#212326;--bg-popup:#26282c;--bg-tooltip:#33353b;--bg-field:#191a1c;--bg-hover:#ffffff17;--bg-pressed:#ffffff29;--bg-selected:#2a4371;--bg-tab-selected:#233558;--bg-track:#40434a;--border-content:#33353b;--border-strong:#40434a;--border-popup:#40434a;--border-tab-selected:#2e4d89;--fg-strong:#dfe1e5;--fg:#d1d3d9;--fg-secondary:#9fa2a8;--fg-muted:#8c8f95;--fg-faint:#5f6269;
+--accent:#3871e1;--on-accent:#ffffff;--link:#71a1fe;--danger:#f57e84;--warning:#d59637;--success:#6db083;--info:#548af7;--bg-feedback-error:#56272b;--border-feedback-error:#80383e;--bg-feedback-warning:#44321d;--border-feedback-warning:#694820;--bg-feedback-success:#203b2a;--border-feedback-success:#29583c;--bg-feedback-info:#233558;--border-feedback-info:#2e4d89;
+--fg-editor:#bcbec4;--syn-keyword:#cf8e6d;--syn-string:#6aab73;--syn-number:#2aacb8;--syn-function:#56a8f5;--syn-property:#c77dbb;--syn-tag:#d5b778;--syn-comment:#7a7e85;--chart-1:#3871e1;--chart-2:#42c3d4;--chart-before:#8c8f95;--map-line:#4b5059;
+--env-dev-bg:#191a1c;--env-dev-fg:#dfe1e5;--env-dev-line:#5f6269;--env-nonprod-bg:#40434a;--env-nonprod-fg:#dfe1e5;--env-nonprod-line:#5f6269;--env-prod-bg:#dfe1e5;--env-prod-fg:#191a1c;--env-prod-line:#dfe1e5;--kind-deploy:#3871e1;--kind-config:#c77dbb;--kind-database:#2aa395;--kind-events:#b78cf2;--kind-infra:#9fa2a8;--role-lead:#b3ae60;--role-builder:#2aa395;--role-tester:#6db083;--role-reviewer:#c77dbb;--status-testing:#3bb0ba;--status-review:#b78cf2;
+--shadow-popup:0 6px 20px rgba(0,0,0,.45);--shadow-dialog:0 0 0 .5px rgba(0,0,0,.6),0 10px 24px rgba(0,0,0,.35),0 24px 72px rgba(0,0,0,.45);
+--mono:"JetBrains Mono",ui-monospace,Menlo,monospace;font-family:Inter,system-ui,sans-serif;font-size:13px;line-height:1.4;color:var(--fg)}
+.ide[data-theme="light"]{color-scheme:light;
+--bg-frame:#e9eaee;--bg-island:#ffffff;--bg-elev:#f7f8f9;--bg-popup:#ffffff;--bg-tooltip:#ffffff;--bg-field:#ffffff;--bg-hover:#00000012;--bg-pressed:#00000020;--bg-selected:#d0dffe;--bg-tab-selected:#e3ebfe;--bg-track:#dddfe4;--border-content:#dddfe4;--border-strong:#d1d3d9;--border-popup:#d1d3d9;--border-tab-selected:#a7c5ff;--fg-strong:#000000;--fg:#000000;--fg-secondary:#5f6269;--fg-muted:#6c707e;--fg-faint:#9fa2a8;
+--accent:#3871e1;--on-accent:#ffffff;--link:#2f5eb9;--danger:#c54e58;--warning:#a56906;--success:#338555;--info:#3871e1;--bg-feedback-error:#fff6f5;--border-feedback-error:#ffc4c5;--bg-feedback-warning:#fff6e9;--border-feedback-warning:#f4cd9a;--bg-feedback-success:#f5faf3;--border-feedback-success:#bbdbc2;--bg-feedback-info:#f7f8ff;--border-feedback-info:#bdd3ff;
+--fg-editor:#080808;--syn-keyword:#0033b3;--syn-string:#067d17;--syn-number:#1750eb;--syn-function:#00627a;--syn-property:#871094;--syn-tag:#0033b3;--syn-comment:#8c8c8c;--chart-1:#2f5eb9;--chart-2:#1f9483;--chart-before:#8b8e94;--map-line:#aeb3c2;
+--env-dev-bg:#ffffff;--env-dev-fg:#000000;--env-dev-line:#a8adbd;--env-nonprod-bg:#dddfe4;--env-nonprod-fg:#000000;--env-nonprod-line:#c3c5cb;--env-prod-bg:#27282e;--env-prod-fg:#ffffff;--env-prod-line:#27282e;--kind-deploy:#3871e1;--kind-config:#871094;--kind-database:#1f9483;--kind-events:#8250c4;--kind-infra:#6c707e;--role-lead:#9e880d;--role-builder:#1f9483;--role-tester:#338555;--role-reviewer:#871094;--status-testing:#0b7c88;--status-review:#8250c4;
+--shadow-popup:0 6px 20px rgba(0,0,0,.12);--shadow-dialog:0 0 0 .5px rgba(0,0,0,.1),0 10px 24px rgba(0,0,0,.1),0 24px 72px rgba(0,0,0,.2);}
+:where(.ide) *{box-sizing:border-box}
+:where(.ide) button{font:inherit;color:inherit;cursor:default;border:0;background:none;padding:0;text-align:left}
 :where(.ide) a{color:var(--link);text-decoration:none}
 :where(.ide) a:hover{text-decoration:underline}
-.ide button:focus-visible,.ide a:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+:where(.ide) h1,:where(.ide) h2{margin:0;font-size:13px;font-weight:600;color:var(--fg-strong)}
+:where(.ide) h1{font-size:15px}
+.ide button:focus-visible,.ide a:focus-visible,.ide summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .ide svg{display:block;flex:none}
-.mk{flex:none;display:inline-block;width:12px;height:12px}
-.view{display:flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:0;border-radius:6px;background:none;color:var(--fg-secondary)}
-.view:hover{background:var(--bg-hover);text-decoration:none}
-.view[aria-current="page"]{color:var(--fg-strong);background:var(--bg-pressed)}
-.tab{display:flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:0;background:none;color:var(--fg-secondary)}
-.tab:hover{color:var(--fg-strong);text-decoration:none}
-.tab[aria-current="page"]{color:var(--fg-strong);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent)}
-.tab[aria-disabled="true"]{color:#6f737a}
-.badge{min-width:16px;height:16px;box-sizing:border-box;padding:0 4px;border-radius:4px;background:color-mix(in srgb,var(--info) 22%,transparent);color:var(--fg-strong);font-size:11px;line-height:16px;text-align:center;font-weight:400}
-.gbtn{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border:0;border-radius:4px;background:transparent;box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-strong);white-space:nowrap}
-.gbtn:hover{background:color-mix(in srgb,transparent 94%,#dfe1e5)}
-.switch{display:flex;align-items:center;gap:8px;height:28px;padding:0 6px;border:0;border-radius:6px;background:none;color:var(--fg)}
-.switch:hover{background:var(--bg-hover)}
-.ide{--bg-feedback-error:#56272b;--bg-feedback-warning:#44321d;--bg-feedback-success:#203b2a;--bg-feedback-info:#233558;--lead:#b3ae60}
 .ide ::placeholder{color:var(--fg-muted)}
-.ide input:focus-visible,.ide textarea:focus-visible,.ide summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.panel{border:1px solid var(--border-content);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;min-width:0}
-.panel h2{margin:0;font-size:13px;font-weight:600;color:var(--fg-strong)}
-.pbtn{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border:0;border-radius:4px;background:var(--accent);color:#ffffff;font-weight:500;white-space:nowrap}
-.pbtn:hover{background:#2f63c8}
-.dbtn{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border:0;border-radius:4px;background:transparent;box-shadow:inset 0 0 0 1px var(--border-error);color:var(--danger);white-space:nowrap}
-.dbtn:hover{background:color-mix(in srgb,var(--danger) 10%,transparent)}
-.gbtn[aria-checked="true"]{background:var(--bg-selected);box-shadow:inset 0 0 0 1px var(--accent)}
-.cmd{margin:0;background:var(--bg-island);border:1px solid var(--border-content);border-radius:6px;padding:8px 10px;font-family:var(--mono);font-size:11px;line-height:1.55;white-space:pre-wrap;word-break:break-all;color:var(--fg-strong)}
-.confirm{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid var(--border-strong);border-radius:8px;background:var(--bg-elev)}
-.face{flex:none;width:20px;height:20px;box-sizing:border-box;border-radius:4px;border:1px solid rgba(179,174,96,.4);background:rgba(179,174,96,.16);display:inline-flex;align-items:center;justify-content:center}
-.say{display:flex;flex-direction:column;gap:6px}
-.say header{display:flex;align-items:center;gap:6px;height:20px}
-.say header b{font-weight:600;color:var(--fg-strong)}
-.say header time,.say header small{font-size:12px;color:var(--fg-muted)}
-.jl{position:relative;display:inline;background:none;border:0;border-bottom:1px dotted #4d6fae;border-radius:0;padding:0;font:inherit;color:var(--link);text-align:left;cursor:pointer}
-.jl:hover{color:#8db4ff}
-.pop{display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:5;width:230px;background:#26282c;border:1px solid var(--border-strong);border-radius:8px;padding:8px 10px;box-shadow:0 8px 24px rgba(0,0,0,.45);font-family:Inter,system-ui,sans-serif;font-size:12px;font-weight:400;letter-spacing:0;color:var(--fg);line-height:1.45;white-space:normal;text-align:left;pointer-events:none}
-.pop b{display:block;color:var(--fg-strong);font-weight:600;margin-bottom:2px}
-.pop.up{top:auto;bottom:calc(100% + 6px)}
-aside .pop{left:auto;right:-8px}
-.jl:hover .pop,.jl:focus-visible .pop{display:block}
-.rule{display:grid;grid-template-columns:minmax(0,1fr) 84px 110px 70px 70px 70px 250px;gap:10px;align-items:center;width:100%;box-sizing:border-box;border:0;border-radius:6px;padding:7px 8px;text-align:left;font-size:12px;background:transparent}
-.rule:hover{background:var(--bg-hover)}
-.rule[aria-pressed="true"]{background:var(--bg-selected)}
-.ec{height:24px;padding:0 8px;border:0;border-radius:4px;background:transparent;color:var(--fg-secondary);font-size:12px}
-.ec:hover{background:var(--bg-hover);color:var(--fg-strong)}
-.ec[aria-pressed="true"]{background:var(--bg-pressed);color:var(--fg-strong)}
-.kick{font-size:11px;color:var(--fg-muted);margin-bottom:-6px}
-
+.mono{font-family:var(--mono);font-size:12px}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.sub{font-size:12px;color:var(--fg-secondary)}
+.clip{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mk{flex:none;display:inline-block;width:12px;height:12px}
+.mk[data-s="ok"]{background:var(--success);-webkit-mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M6%201A5%205%200%201%201%206%2011A5%205%200%200%201%206%201ZM3.041%206.745L5.314%209.018L9.057%204.859L7.943%203.855L5.257%206.839L4.102%205.684Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat;mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M6%201A5%205%200%201%201%206%2011A5%205%200%200%201%206%201ZM3.041%206.745L5.314%209.018L9.057%204.859L7.943%203.855L5.257%206.839L4.102%205.684Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat}
+.mk[data-s="bad"]{background:var(--danger);-webkit-mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M3.25%203.25L8.75%208.75M8.75%203.25L3.25%208.75%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat;mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M3.25%203.25L8.75%208.75M8.75%203.25L3.25%208.75%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat}
+.mk[data-s="wait"]{background:var(--warning);-webkit-mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M2%208.25L3.25%206.5V4.5A2.75%202.75%200%200%201%208.75%204.5V6.5L10%208.25Z%22%20fill%3D%22%23000%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M4.5%2010H7.5A1.5%201.5%200%200%201%204.5%2010Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat;mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M2%208.25L3.25%206.5V4.5A2.75%202.75%200%200%201%208.75%204.5V6.5L10%208.25Z%22%20fill%3D%22%23000%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M4.5%2010H7.5A1.5%201.5%200%200%201%204.5%2010Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat}
+.mk[data-s="warn"]{background:var(--warning);-webkit-mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M6%202L10.25%2010.25L1.75%2010.25ZM5.25%205h1.5v2h-1.5zM5.25%208h1.5v1.5h-1.5z%22%20fill%3D%22%23000%22%2F%3E%3Cpath%20d%3D%22M6%202L10.25%2010.25L1.75%2010.25Z%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat;mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M6%202L10.25%2010.25L1.75%2010.25ZM5.25%205h1.5v2h-1.5zM5.25%208h1.5v1.5h-1.5z%22%20fill%3D%22%23000%22%2F%3E%3Cpath%20d%3D%22M6%202L10.25%2010.25L1.75%2010.25Z%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat}
+.mk[data-s="run"]{background:var(--info);-webkit-mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Ccircle%20cx%3D%226%22%20cy%3D%226%22%20r%3D%224.25%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%2F%3E%3Cpath%20d%3D%22M6%201.75A4.25%204.25%200%200%201%206%2010.25Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat;mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Ccircle%20cx%3D%226%22%20cy%3D%226%22%20r%3D%224.25%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%2F%3E%3Cpath%20d%3D%22M6%201.75A4.25%204.25%200%200%201%206%2010.25Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat}
+.mk[data-s="none"]{background:var(--fg-muted);-webkit-mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Ccircle%20cx%3D%226%22%20cy%3D%226%22%20r%3D%224.25%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat;mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Ccircle%20cx%3D%226%22%20cy%3D%226%22%20r%3D%224.25%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat}
+.shell{position:relative;display:flex;gap:6px;padding:6px 6px 38px;background:var(--bg-frame)}
+.page{flex:1;min-width:0;display:flex;flex-direction:column;border-radius:10px;background:var(--bg-island);container:page / inline-size}
+.bar{flex:none;display:flex;align-items:center;gap:2px;height:40px;padding:0 8px;border-bottom:1px solid var(--border-content)}
+.bar nav,.tabs nav{display:flex;gap:2px}
+.view,.tab{display:flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:6px;color:var(--fg-secondary);white-space:nowrap}
+:where(.ide) a.view,:where(.ide) a.tab{color:var(--fg-secondary)}
+.view:hover,.tab:hover{background:var(--bg-hover);text-decoration:none}
+.ide .view[aria-current="page"]{background:var(--bg-pressed);color:var(--fg-strong)}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--warning)}
+.tabs{flex:none;display:flex;align-items:center;gap:4px;height:38px;padding:0 8px;border-bottom:1px solid var(--border-content)}
+.ide .tab[aria-current="page"]{background:var(--bg-tab-selected);box-shadow:inset 0 0 0 1px var(--border-tab-selected);color:var(--fg-strong)}
+.tab.more{display:none}
+@container page (max-width:1000px){.tab.late:not([aria-current]){display:none}.tab.more{display:flex}}
+.badge{min-width:16px;height:16px;padding:0 4px;border-radius:4px;background:var(--bg-pressed);color:var(--fg-strong);font-size:11px;line-height:16px;text-align:center;font-variant-numeric:tabular-nums}
+.time{display:flex;align-items:center;gap:4px;height:28px;padding:0 8px 0 2px;border-radius:6px;font-size:12px;color:var(--fg-secondary)}
+.time[data-past="true"]{padding-right:2px;background:var(--bg-feedback-info);box-shadow:inset 0 0 0 1px var(--border-feedback-info)}
+.time .mono{color:var(--fg-strong)}
+.vpn{display:flex;align-items:center;gap:4px;height:28px;padding:0 8px;border-radius:6px;font-size:12px}
+:where(.ide) a.vpn{color:var(--fg-secondary)}
+.vpn:hover{background:var(--bg-hover);text-decoration:none}
+.crumbs{display:flex;align-items:center;gap:4px;height:24px;font-size:12px;color:var(--fg-muted)}
+.crumbs [aria-current]{color:var(--fg-strong)}
+.body{flex:1;display:flex;flex-direction:column;gap:16px;padding:12px 16px 16px}
+.head{display:flex;flex-direction:column;gap:6px}
+.state{display:flex;align-items:center;gap:8px;min-height:28px}
+.state h1{flex:none;white-space:nowrap}
+.facts{flex:1}
+@container page (max-width:1250px){.state{flex-wrap:wrap}.state h1{margin-right:auto}.facts{order:9;flex:1 0 100%;padding-left:20px}}
+.lead1{display:flex;align-items:center;gap:8px;height:32px;padding:0 4px 0 8px;border-radius:6px;background:var(--bg-elev);font-size:12px}
+.lead1 .clip{flex:1;color:var(--fg)}
+.tell{flex:none;width:200px;height:24px}
+.lead1>.ib{margin-left:auto}
+.face{flex:none;width:20px;height:20px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;color:var(--role-lead);background:color-mix(in srgb,var(--role-lead) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--role-lead) 40%,transparent)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;height:28px;padding:0 16px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-strong);white-space:nowrap}
+:where(.ide) a.btn{color:var(--fg-strong)}
+.btn:hover{background:var(--bg-hover);text-decoration:none}
+.btn.primary{background:var(--accent);box-shadow:none;color:var(--on-accent)}
+.btn.primary:hover{background:color-mix(in srgb,var(--accent) 86%,var(--fg-strong))}
+.btn.ghost{padding:0 8px;box-shadow:none;color:var(--fg-secondary)}
+.btn.ghost:hover{color:var(--fg-strong)}
+.btn.sm{height:24px;padding:0 10px;font-size:12px}
+.btn.ghost.sm{padding:0 6px}
+.btn:disabled{background:none;box-shadow:inset 0 0 0 1px var(--border-content);color:var(--fg-faint)}
+.ib{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:6px;color:var(--fg-muted)}
+:where(.ide) a.ib{color:var(--fg-muted)}
+.ib:hover{background:var(--bg-hover);color:var(--fg-strong)}
+.ib[aria-pressed="true"],.ib[aria-expanded="true"]{background:var(--bg-selected);color:var(--fg-strong)}
+.chip,.env,.kind{flex:none;display:inline-flex;align-items:center;gap:4px;height:18px;padding:0 6px;border-radius:4px;font-size:11px;white-space:nowrap}
+.chip{box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-secondary)}
+.env{font-weight:600;text-transform:uppercase}
+.env[data-env="local"]{box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-secondary)}
+.env[data-env="dev"]{background:var(--env-dev-bg);color:var(--env-dev-fg);box-shadow:inset 0 0 0 1px var(--env-dev-line)}
+.env[data-env="nonprod"]{background:var(--env-nonprod-bg);color:var(--env-nonprod-fg);box-shadow:inset 0 0 0 1px var(--env-nonprod-line)}
+.env[data-env="prod"]{background:var(--env-prod-bg);color:var(--env-prod-fg);box-shadow:inset 0 0 0 1px var(--env-prod-line)}
+.kind{color:var(--fg-strong);background:color-mix(in srgb,var(--k,var(--kind-infra)) 24%,transparent)}
+.kd{flex:none;display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--k,var(--kind-infra))}
+[data-k="deploy"]{--k:var(--kind-deploy)}[data-k="config"]{--k:var(--kind-config)}[data-k="database"]{--k:var(--kind-database)}[data-k="events"]{--k:var(--kind-events)}[data-k="infra"]{--k:var(--kind-infra)}
+.kd[data-k="config"]{border-radius:2px}
+.pick{display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;border-radius:6px;font-size:12px;color:var(--fg-secondary);white-space:nowrap}
+.pick:hover{background:var(--bg-hover)}
+.pick[aria-pressed="true"]{background:var(--bg-selected);color:var(--fg-strong)}
+.sec{display:flex;flex-direction:column;gap:4px;min-width:0}
+.sh{display:flex;align-items:center;gap:8px;height:24px}
+.sh .end{margin-left:auto;display:flex;align-items:center;gap:4px;font-size:12px}
+.sh .n{color:var(--fg-muted);font-size:12px;font-variant-numeric:tabular-nums}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+@container page (max-width:1250px){.two{grid-template-columns:minmax(0,1fr)}}
+.tbl{font-size:12px;border-top:1px solid var(--border-content)}
+.tr{position:relative;display:grid;grid-template-columns:var(--cols);column-gap:8px;align-items:center;height:24px;padding:0 4px;border-radius:4px;color:var(--fg-secondary)}
+.tr>*{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr>.mk{overflow:visible}
+.tr.th{font-size:11px;color:var(--fg-muted)}
+.tr:not(.th):hover,.tr:focus-within{background:var(--bg-hover)}
+.tr .c{display:flex;justify-content:center}
+.ide .hit{color:var(--fg-strong)}
+.hit::after{content:"";position:absolute;inset:0;border-radius:4px}
+.hit:hover{text-decoration:none}
+.tr>.acts{position:relative;z-index:1;display:flex;justify-content:flex-end;gap:2px;overflow:visible;opacity:0}
+.tr>.acts:hover,.tr>.acts:focus-within{z-index:2}
+.tr:hover>.acts,.tr:focus-within>.acts,.tr>.acts.on{opacity:1}
+.fold{display:flex;align-items:center;gap:6px;height:24px;padding:0 4px;border-radius:4px;font-size:12px;color:var(--fg-secondary)}
+.fold:hover{background:var(--bg-hover);color:var(--fg-strong)}
+.fold[aria-expanded="true"]>svg{transform:rotate(90deg)}
+.field{display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;border-radius:4px;background:var(--bg-field);box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-muted)}
+.field:focus-within{box-shadow:inset 0 0 0 1px var(--accent),0 0 0 1px var(--accent)}
+.field input,.field textarea{flex:1;min-width:0;padding:0;border:0;outline:0;background:none;font:inherit;color:var(--fg-strong);resize:none}
+.kv{display:grid;grid-template-columns:120px minmax(0,1fr);gap:4px 12px;margin:0;font-size:12px}
+.kv dt{color:var(--fg-muted)}
+.kv dd{margin:0;color:var(--fg-strong)}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.kpi{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 8px;padding:6px 10px;border-radius:6px;background:var(--bg-elev);font-size:11px;color:var(--fg-secondary)}
+:where(.ide) a.kpi{color:var(--fg-secondary)}
+.kpi:hover{background:color-mix(in srgb,var(--fg-strong) 8%,var(--bg-elev));text-decoration:none}
+.kpi b{display:flex;align-items:center;gap:6px;font-size:15px;font-weight:600;color:var(--fg-strong);font-variant-numeric:tabular-nums;white-space:nowrap}
+.beat{width:96px;height:12px}
+.code{margin:0;padding:8px 10px;border-radius:6px;background:var(--bg-elev);font-family:var(--mono);font-size:12px;line-height:1.5;white-space:pre;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:var(--scrollbar-thumb) transparent;color:var(--fg-editor)}
+.lns{display:grid;grid-template-columns:minmax(100%,max-content);padding:8px 0}
+.lns>*{display:block;min-height:18px;margin:0;padding:0 10px}
+.ide{--syn-type:#bcbec4;--syn-annotation:#b3ae60;--syn-shell-command:#c57633;--scrollbar-thumb:#ffffff33;--fg-icon:#ced0d6}
+.ide[data-theme="light"]{--syn-type:#000000;--syn-annotation:#9e880d;--syn-shell-command:#0073bf;--scrollbar-thumb:#00000033;--fg-icon:#6c707e}
+.sy{color:var(--syn-type)}.sa{color:var(--syn-annotation)}.sx{color:var(--syn-shell-command)}
+.sk{color:var(--syn-keyword)}.ss{color:var(--syn-string)}.sn{color:var(--syn-number)}.sf{color:var(--syn-function)}.sp{color:var(--syn-property)}.st{color:var(--syn-tag)}.sc{color:var(--syn-comment)}
+.scrim{position:fixed;inset:0;z-index:20}
+.ide .scrim:focus-visible{outline:none}
+.float{position:absolute;z-index:21;border:1px solid var(--border-popup);border-radius:10px;background:var(--bg-popup);box-shadow:var(--shadow-popup);color:var(--fg-strong)}
+.menu{width:288px;padding:6px}
+.mi{display:flex;align-items:center;gap:8px;width:100%;height:24px;padding:0 8px;border-radius:4px;white-space:nowrap}
+:where(.ide) a.mi{color:var(--fg-strong)}
+.mi:hover,.ide .mi:focus-visible{outline:none;background:var(--bg-selected);text-decoration:none}
+.mi[aria-disabled="true"]{background:none;color:var(--fg-faint)}
+.mi .ic{flex:none;display:flex;width:16px;height:16px;color:var(--fg-icon)}
+.mi:hover .ic,.mi:focus-visible .ic{color:var(--fg-strong)}
+.mi[aria-disabled="true"] .ic{color:var(--fg-faint)}
+.mi .ml{flex:0 1 auto;min-width:48px;overflow:hidden;text-overflow:ellipsis}
+.mi .md{flex:0 1000 auto;min-width:0;margin-left:auto;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:var(--fg-muted)}
+.mi[data-red="true"]:not([aria-disabled="true"]):not(:hover):not(:focus-visible){color:var(--danger)}
+.mf{margin:6px -6px -6px;padding:6px;border-top:1px solid var(--border-content)}
+.mf .mi{font-size:12px;color:var(--fg-muted)}
+.mi kbd{margin-left:auto;font-family:system-ui,sans-serif;font-size:12px;color:var(--fg-muted)}
+.mi:hover kbd,.mi:focus-visible kbd{color:var(--fg-strong)}
+.mi svg:last-child:not(:first-child){margin-left:auto;color:var(--fg-muted)}
+.msep{height:1px;margin:4px 8px;background:var(--border-content)}
+.fly{left:calc(100% - 6px);top:-7px}
+.fly.left{left:auto;right:calc(100% - 6px)}
+.jl{position:relative;color:var(--link);border-bottom:1px dotted currentColor}
+.jl:hover{text-decoration:none;border-bottom-style:solid}
+.pop{display:none;position:absolute;z-index:22;left:0;top:calc(100% + 6px);width:240px;padding:6px 10px;border:1px solid var(--border-popup);border-radius:6px;background:var(--bg-tooltip);box-shadow:var(--shadow-popup);font:400 12px/1.4 Inter,system-ui,sans-serif;color:var(--fg);white-space:normal;pointer-events:none}
+.pop b{display:block;font-weight:600;color:var(--fg-strong)}
+.pop.r{left:auto;right:0}
+.jl:hover>.pop,.jl:focus-visible>.pop,.note:hover>.pop,.note:focus-visible>.pop{display:block}
+.note{position:relative}
+.say{width:320px;padding:8px;display:flex;flex-direction:column;gap:8px}
+.quote{display:flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:4px;background:var(--bg-hover);font-size:12px;color:var(--fg-secondary)}
+.quote b{flex:none;max-width:60%;font-weight:600;color:var(--fg-strong)}
+.dlgs{position:absolute;inset:0;z-index:30;display:flex;justify-content:center;align-items:flex-start;padding-top:160px}
+.dlg{position:relative;z-index:21;width:560px;max-width:calc(100% - 48px);padding:16px;display:flex;flex-direction:column;gap:12px;border-radius:10px;background:var(--bg-popup);box-shadow:inset 0 0 0 1px var(--border-popup),var(--shadow-dialog)}
+.dlg .code{background:var(--bg-elev);box-shadow:inset 0 0 0 1px var(--border-content)}
+.dlg .kv{grid-template-columns:72px minmax(0,1fr)}
+.dlg footer{display:flex;justify-content:flex-end;gap:8px}
+.dlg footer .btn{min-width:72px}
+.stat{flex:none;display:flex;align-items:center;gap:2px;height:32px;padding:0 8px;font-size:12px;color:var(--fg-secondary);white-space:nowrap}
+.stat>.path{display:block;flex:0 1 auto;min-width:0;padding:0 8px}
+.stat>.end{flex:none;margin-left:auto;display:flex;align-items:center;gap:2px}
+.stat .bi{display:flex;align-items:center;height:24px;padding:0 6px}
+.shell>.stat{position:absolute;left:0;right:0;bottom:0}
+.pgs{flex:0 1 auto;display:flex;align-items:center;min-width:0;height:32px;margin:0 -8px 0 8px}
+.pge{position:relative;flex:0 1 auto;width:480px;min-width:0;display:flex;align-items:center;height:24px;padding:0 4px 0 0;border:1px solid var(--border-strong);border-right:0;border-radius:6px 0 0 6px;background:var(--bg-island);color:var(--fg);font-size:12px;white-space:nowrap;overflow:hidden}
+.pge>*{flex:none}
+.pge>.nm{flex:1 1 0;display:flex;align-items:center;gap:6px;min-width:51px;height:22px;padding:0 8px 0 7px;overflow:hidden;color:var(--fg);text-align:left}
+.pge .nm>*{flex:none}
+.pge .nm b{flex:0 1 auto;min-width:40px;overflow:hidden;text-overflow:ellipsis;font-weight:600;color:var(--fg-strong)}
+.pge .nm .w{flex:0 1000 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--fg-secondary)}
+.pge>.go{color:var(--link)}
+.pge>.ib{width:18px;height:18px;border-radius:4px;color:var(--fg-muted)}
+.pge>.go{height:18px;padding:0 6px;border-radius:4px;font-size:12px;line-height:18px}
+.pge>.go:hover{background:var(--bg-hover)}
+.pge .mk{width:14px;height:14px}
+.problem{display:flex;align-items:flex-start;gap:8px;padding:8px 8px 8px 12px;border-radius:6px;background:var(--bg-feedback-warning);box-shadow:inset 0 0 0 1px var(--border-feedback-warning);font-size:12px;color:var(--fg-strong)}
+.problem>.mk{margin-top:6px}
+.problem>div{flex:1;min-width:0;padding-top:3px}
+.problem b{font-weight:600}
+.problem summary{width:max-content;margin-top:2px;border-radius:4px;color:var(--fg-secondary);cursor:default}
+.problem .code{margin-top:4px}
+.empty{display:flex;align-items:center;gap:8px;height:48px;padding:0 4px;font-size:12px;color:var(--fg-secondary)}
+.skel{display:block;height:8px;border-radius:4px;background:var(--bg-pressed);animation:skel 1.6s ease-in-out infinite}
+@keyframes skel{50%{opacity:.4}}
+@media (prefers-reduced-motion:reduce){.skel{animation:none}}
+.lead{flex:none;width:320px;display:flex;flex-direction:column;border-radius:10px;background:var(--bg-island)}
+@media (max-width:1240px){.lead{position:absolute;z-index:18;top:6px;right:6px;bottom:38px;border:1px solid var(--border-popup);box-shadow:var(--shadow-popup)}}
+.lead>header{flex:none;display:flex;align-items:center;gap:6px;height:40px;padding:0 8px 0 12px;border-bottom:1px solid var(--border-content)}
+.log{flex:1;display:flex;flex-direction:column;gap:12px;padding:12px}
+.log article{display:flex;flex-direction:column;gap:6px;color:var(--fg-strong)}
+.log article>header{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--fg-muted)}
+.log article>header b{font-size:13px;font-weight:600;color:var(--fg-strong)}
+.log ul{margin:0;padding:0 0 0 16px;font-size:12px;color:var(--fg)}
+.ask{flex:none;padding:8px;border-top:1px solid var(--border-content);display:flex;flex-direction:column;gap:6px}
+.ask .field{height:auto;padding:6px 8px;align-items:flex-end}
+.here{display:flex;align-items:center;gap:4px;font-size:12px}
+.here>a,.here>b{display:flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:6px;font-weight:400;box-shadow:inset 0 0 0 1px var(--border-content)}
+:where(.ide) .here>a{color:var(--fg)}
+.here>a:hover{background:var(--bg-hover);text-decoration:none}
+.here>b{font-weight:600;color:var(--fg-strong);background:var(--bg-tab-selected);box-shadow:inset 0 0 0 1px var(--accent)}
+.here i{width:12px;height:1px;background:var(--map-line)}
+.tr[data-on="true"]{background:var(--bg-selected);color:var(--fg-strong)}
+.cause{position:relative;display:flex;align-items:center;gap:8px;height:32px;padding:0 4px;border-top:1px solid var(--border-content);font-size:12px;color:var(--fg-secondary)}
+.cause b{font-weight:600;color:var(--fg-strong)}
+.cause>i{flex:none;width:16px;height:1px;background:var(--map-line)}
+.under{padding-left:18px}
+.split{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:16px;align-items:start}
+@container page (max-width:1250px){.split{grid-template-columns:minmax(0,1fr)}}
+.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.over{position:relative;height:6px;border-radius:2px;background:var(--bg-pressed);overflow:hidden}
+.over span{display:block;height:6px;background:var(--danger)}
+.tune{position:relative;height:56px;border-bottom:1px solid var(--border-content)}
+.tune svg{position:absolute;inset:0}
+.limit{display:block;width:100%;height:16px;margin:0;accent-color:var(--accent)}
+.limit:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.kv.rule{grid-template-columns:72px minmax(0,1fr)}
+.yes{color:var(--fg-strong)}.no{color:var(--fg-faint)}
 </style>
 </helmet>
-<div class="ide" style="box-sizing: border-box; min-height: 960px; padding: 6px; display: flex; flex-direction: column; background: #26282c">
-<div style="flex: 1; display: flex; flex-direction: column; background: var(--bg-island); border-radius: 10px; overflow: hidden">
-
-<div style="display: flex; align-items: center; gap: 2px; height: 40px; padding: 0 8px; border-bottom: 1px solid var(--border-content); flex: none">
-<nav aria-label="Views" style="display: flex; gap: 2px">
+<div class="ide shell" data-theme="{{theme}}" style="min-height: 854px">
+<div class="page">
+<div class="bar">
+<nav aria-label="Views">
 <a class="view" href="Main.dc.html">Board</a>
 <button class="view">Standup</button>
 <button class="view">Design</button>
 <button class="view">Browser</button>
 <button class="view">Factory</button>
-<a class="view" aria-current="page" href="Azure.dc.html">Azure<i role="img" aria-label="Nonprod: 1 failing" style="width: 6px; height: 6px; border-radius: 50%; background: var(--warning)"></i></a>
+<a class="view" aria-current="page" href="Azure.dc.html">Azure<i class="dot" role="img" aria-label="Nonprod is failing"></i></a>
 </nav>
-<div style="flex: 1"></div>
-<span style="font-size: 12px; color: var(--fg-muted); padding-right: 6px">3 subscriptions · signed in with az CLI</span>
 </div>
-
-<div style="display: flex; flex-direction: column; gap: 12px; padding: 0 16px 16px; flex: 1">
-<div style="display: flex; align-items: center; gap: 2px; border-bottom: 1px solid var(--border-content); margin: 0 -16px; padding: 0 12px">
-<nav aria-label="Azure views" style="display: flex; gap: 2px">
+<div class="tabs">
+<nav aria-label="Azure">
 <a class="tab" href="Azure.dc.html">System</a>
 <a class="tab" href="Environments.dc.html">Environments</a>
-<a class="tab" href="Pipeline.dc.html">Pipelines <span class="badge" title="2 runs wait for you">2</span></a>
-<a class="tab" aria-current="page" href="Alerts.dc.html">Alerts <span class="badge" title="4 alerts firing in nonprod">4</span></a>
-<a class="tab" href="Access.dc.html">Access</a>
-<a class="tab" href="Cost.dc.html">Cost</a>
+<a class="tab" href="Resources.dc.html">Resources</a>
+<a class="tab" href="Pipeline.dc.html">Pipelines <span class="badge" title="Runs that wait for you or failed">{{runs}}</span></a>
+<a class="tab" aria-current="page" href="Alerts.dc.html">Alerts <span class="badge" title="Alerts firing">{{fired}}</span></a>
+<a class="tab" href="Logs.dc.html">Logs</a>
+<a class="tab late" href="Access.dc.html">Access</a>
+<a class="tab late" href="Cost.dc.html">Cost</a>
+<button class="tab more" aria-haspopup="menu" title="Access, Cost" onClick="{{openMore}}">More <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></button>
 </nav>
-<div style="flex: 1"></div>
-<span style="font-size: 12px; color: var(--fg-muted); padding-right: 6px">infra/alerts · 7 rules × 3 environments</span>
-<a class="tab" href="Settings.dc.html" aria-label="Azure settings" title="Azure settings" style="padding: 0 6px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-<path fill-rule="evenodd" clip-rule="evenodd" d="M3.22655 4.36961C2.92233 4.76924 2.66735 5.20781 2.47037 5.67626L3.30992 7.0943C3.6406 7.65283 3.6406 8.34718 3.30992 8.9057L2.47037 10.3237C2.66736 10.7922 2.92233 11.2308 3.22656 11.6304L4.87261 11.6124C5.52165 11.6053 6.12297 11.9524 6.44133 12.5181L7.24899 13.953C7.49593 13.984 7.74792 14 8.00408 14C8.2602 14 8.51214 13.984 8.75904 13.9531L9.56671 12.5181C9.88507 11.9524 10.4864 11.6053 11.1354 11.6124L12.7816 11.6304C13.0858 11.2308 13.3408 10.7923 13.5377 10.3239L12.6981 8.9057C12.3674 8.34718 12.3674 7.65283 12.6981 7.0943L13.5377 5.67613C13.3408 5.20773 13.0858 4.76921 12.7816 4.36961L11.1354 4.38764C10.4864 4.39475 9.88507 4.04758 9.56671 3.48194L8.75904 2.04693C8.51214 2.01599 8.2602 2 8.00408 2C7.74792 2 7.49594 2.016 7.24899 2.04695L6.44133 3.48194C6.12297 4.04758 5.52165 4.39475 4.87261 4.38764L3.22655 4.36961ZM10.655 8.00001C10.655 9.46412 9.46811 10.651 8.004 10.651C6.5399 10.651 5.353 9.46412 5.353 8.00001C5.353 6.53591 6.5399 5.34902 8.004 5.34902C9.46811 5.34902 10.655 6.53591 10.655 8.00001ZM4.88356 3.3877C5.16752 3.39081 5.4306 3.23892 5.56988 2.99146L6.43817 1.44875C6.54914 1.25159 6.7401 1.1101 6.96387 1.07676C7.30327 1.0262 7.65062 1 8.00408 1C8.3575 1 8.7048 1.02619 9.04414 1.07674C9.26792 1.11007 9.45889 1.25157 9.56986 1.44873L10.4382 2.99146C10.5774 3.23892 10.8405 3.39081 11.1245 3.3877L12.8938 3.36832C13.1196 3.36585 13.3372 3.46012 13.4781 3.63661C13.9099 4.17766 14.2632 4.78416 14.5207 5.43884C14.6034 5.6491 14.5763 5.88489 14.4612 6.07931L13.5586 7.60376C13.4139 7.84811 13.4139 8.15189 13.5586 8.39625L14.4612 9.92069C14.5763 10.1151 14.6034 10.3509 14.5207 10.5612C14.2632 11.2158 13.9099 11.8223 13.4781 12.3634C13.3372 12.5399 13.1196 12.6342 12.8938 12.6317L11.1245 12.6123C10.8405 12.6092 10.5774 12.7611 10.4382 13.0085L9.56986 14.5513C9.45889 14.7484 9.26792 14.8899 9.04414 14.9233C8.7048 14.9738 8.3575 15 8.00408 15C7.65062 15 7.30327 14.9738 6.96387 14.9232C6.7401 14.8899 6.54914 14.7484 6.43817 14.5512L5.56988 13.0085C5.4306 12.7611 5.16752 12.6092 4.88356 12.6123L3.1144 12.6317C2.8886 12.6342 2.67096 12.5399 2.5301 12.3634C2.09822 11.8223 1.74489 11.2158 1.48738 10.561C1.40469 10.3508 1.43184 10.115 1.54695 9.92057L2.44942 8.39625C2.5941 8.15189 2.5941 7.84811 2.44942 7.60376L1.54695 6.07944C1.43184 5.88502 1.40469 5.64924 1.48738 5.43898C1.74489 4.78425 2.09822 4.1777 2.53009 3.63661C2.67096 3.46012 2.8886 3.36585 3.1144 3.36832L4.88356 3.3877ZM9.655 8.00001C9.655 8.91183 8.91582 9.65101 8.004 9.65101C7.09218 9.65101 6.353 8.91183 6.353 8.00001C6.353 7.08819 7.09218 6.34902 8.004 6.34902C8.91582 6.34902 9.655 7.08819 9.655 8.00001Z" fill="#CED0D6"/>
-</svg></a>
+<span style="flex: 1"></span>
+<button class="ib" aria-label="Search Azure" title="Search Everywhere, Azure tab (⇧⇧)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"></circle><path d="m10.5 10.5 3 3"></path></svg></button>
+<a class="vpn" href="Settings.dc.html" title="Connected. Private resources can be read"><span class="mk" data-s="ok" role="img" aria-label="Connected"></span>VPN</a>
+<div class="time" role="group" aria-label="Time" data-past="{{time.past}}">
+<button class="ib" onClick="{{time.toggle}}" aria-label="{{time.tip}}" title="{{time.tip}}"><sc-if value="{{time.moving}}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3.5v9M10.5 3.5v9"></path></svg></sc-if><sc-if value="{{time.still}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5v9L12.5 8Z"></path></svg></sc-if></button>
+<span class="mono">{{time.clock}}</span>
+<sc-if value="{{time.live}}" hint-placeholder-val="{{ true }}"><span>{{time.word}}</span></sc-if>
+<sc-if value="{{time.past}}" hint-placeholder-val="{{ false }}"><button class="btn ghost sm" onClick="{{time.speed}}" title="Playing speed">{{time.rate}}</button><button class="btn sm" onClick="{{time.now}}">Back to Now</button></sc-if>
 </div>
-
-<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: stretch">
-<div style="flex: 999 1 980px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
-
-<section class="panel" aria-label="Firing now" style="gap: 10px">
-<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px"><h1 style="margin: 0; font-size: 15px; font-weight: 600; color: var(--fg-strong)">Firing now: 4 in nonprod</h1><span style="font-size: 12px; color: var(--fg-secondary)">3 rules, 4 firings, one cause · prod and dev are quiet</span><div style="flex: 1"></div><button class="gbtn" onClick="{{silenceAll}}">Silence all 4 for 1 h…</button><a class="pbtn" href="Incident.dc.html" style="text-decoration: none" title="Opens incident mode for nonprod: one timeline, the Lead, who is on it">Start an incident</a></div>
-<article class="say" aria-label="Lead, 10:52" style="padding: 10px 12px; border-radius: 8px; background: var(--bg-elev)">
-<header><span class="face" role="img" aria-label="Lead"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 14.25V2.25" stroke="#beba80" stroke-width="1.5" stroke-linecap="round"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="#beba80" stroke="#beba80" stroke-linejoin="round"></path></svg></span><b>Lead</b><time>10:52</time><small>about the 4 firings</small></header>
-<span style="color: var(--fg-strong); line-height: 1.45">One cause for all four. They share one trace: the NullReferenceException at <button class="jl" type="button">CertificateExpiryMapper.cs:41<span class="pop"><b>Opens in the editor</b>The line, with the failing trace beside it</span></button>, since r-0f3a2 went live at 10:41. Nonprod has had no value for Certificates:Issuer since 10:37. Fix it or roll back once, and all four resolve.</span>
-<span style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 12px"><a href="Azure.dc.html">Open in the Lead’s window</a><a href="Journey.dc.html">Follow a failing request</a><a href="Config.dc.html">Certificates:Issuer history</a></span>
-</article>
-<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px">
-<sc-for list="{{firing}}" as="f" hint-placeholder-count="4">
-<div style="border: 1px solid var(--border-error); background: color-mix(in srgb, var(--danger) 7%, transparent); border-radius: 8px; padding: 9px 10px; display: flex; flex-direction: column; gap: 5px; min-width: 0">
-<span style="display: flex; align-items: center; gap: 7px"><span style="flex: none; width: 12px; height: 12px; background: var(--danger); -webkit-mask: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M3.25%203.25L8.75%208.75M8.75%203.25L3.25%208.75%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat; mask: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M3.25%203.25L8.75%208.75M8.75%203.25L3.25%208.75%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat"></span><b style="font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{f.rule}}</b><span style="margin-left: auto; flex: none; font-family: var(--mono); font-size: 11px; color: var(--fg-muted)">{{f.since}}</span></span>
-<span style="font-size: 12px; color: var(--fg-secondary)">{{f.dim}}</span>
-<svg width="100%" height="34" viewBox="0 0 200 34" preserveAspectRatio="none" role="img" aria-label="{{f.chartLabel}}"><line x1="0" y1="{{f.thY}}" x2="200" y2="{{f.thY}}" stroke="#8c8f95" stroke-width="1" stroke-dasharray="3 3"></line><polyline points="{{f.pts}}" fill="none" stroke="#f57e84" stroke-width="2" stroke-linejoin="round"></polyline></svg>
-<span style="font-size: 12px"><b style="font-weight: 600">{{f.value}}</b> <span style="color: var(--fg-secondary)">{{f.vs}}</span></span>
-<span style="display: flex; align-items: center; gap: 8px"><button class="gbtn" aria-label="{{f.ackLabel}}">Acknowledge</button><a href="{{f.href}}" style="font-size: 12px">{{f.link}}</a></span>
+<a class="ib" href="Settings.dc.html" aria-label="Azure settings" title="Azure settings"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2"></circle><path d="M8 1.75v2M8 12.25v2M1.75 8h2M12.25 8h2M3.6 3.6 5 5M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4"></path></svg></a>
 </div>
+<div class="body">
+<header class="head">
+<div class="state"><span class="mk" data-s="{{h.s}}" role="img" aria-label="{{h.word}}"></span><h1>{{h.title}}</h1><span class="sub clip facts" title="{{h.facts}}">{{h.facts}}</span>
+<sc-if value="{{canStart}}" hint-placeholder-val="{{ true }}"><a class="btn primary" href="Incident.dc.html" title="Opens it with these alerts, a timeline and the Lead">Start an Incident</a></sc-if></div>
+<div class="lead1" aria-label="The Lead says"><span class="face" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14.25V2.25"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path></svg></span><sc-if value="{{line.text}}" hint-placeholder-val="{{ true }}"><span class="clip" aria-live="polite" title="{{line.text}}">{{line.text}}</span></sc-if>
+<sc-if value="{{line.fix}}" hint-placeholder-val="{{ true }}"><button class="btn sm" onClick="{{restore}}">Restore Issuer…</button></sc-if>
+<div class="field tell" title="{{tellTip}}"><input type="text" aria-label="Tell the Lead" placeholder="Tell the Lead…" onKeyDown="{{tellPage}}"></div>
+<button class="ib" aria-label="Open the Lead’s window" title="Open the Lead’s window" aria-pressed="{{leadOn}}" onClick="{{openLead}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"></rect><path d="M10 3v10"></path></svg></button></div>
+</header>
+
+<sc-if value="{{anyFired}}" hint-placeholder-val="{{ true }}">
+<section class="sec" aria-label="Firing">
+<div class="sh"><h2>Firing</h2><span class="n">{{fired}}</span><span class="end"><button class="btn ghost sm" disabled="{{past}}" onClick="{{ackAll}}">Acknowledge…</button><button class="btn ghost sm" disabled="{{past}}" onClick="{{silenceAll}}">Silence…</button></span></div>
+<div class="cause" role="group" aria-label="The cause"><span class="kd" data-k="config" role="img" aria-label="Config change" title="Config change"></span><a href="Config.dc.html" style="flex: none"><b>Certificates:Issuer emptied</b></a><span class="num" style="flex: none">10:37</span><a href="Pipeline.dc.html" style="flex: none">#51941</a><i></i><span class="kd" data-k="deploy" role="img" aria-label="Release" title="Release"></span><a href="App.dc.html" class="mono" style="flex: none">r-0f3a2</a><span style="flex: none">trims it</span><span class="num" style="flex: none">10:41</span><i></i><span class="clip" title="{{firedText}}">{{firedText}}</span></div>
+<div class="under"><div class="tbl" role="table" aria-label="Alerts of this cause" style="--cols: 12px 148px minmax(0,1fr) 72px 72px 144px 56px 104px">
+<div class="tr th" role="row"><span></span><span role="columnheader">Alert</span><span role="columnheader">On</span><span class="num" role="columnheader">Now</span><span role="columnheader" title="How far past its limit. Full is ten times or more">Past limit</span><span role="columnheader">Fires at</span><span class="num" role="columnheader">Since</span><span></span></div>
+<sc-for list="{{firing}}" as="r" hint-placeholder-count="4"><div class="tr" role="row"><span class="mk" data-s="{{r.s}}" role="img" aria-label="{{r.word}}" title="{{r.word}}"></span><a class="hit" href="{{r.href}}" title="{{r.name}}" onContextMenu="{{r.menu}}">{{r.name}}</a><span title="{{r.on}}">{{r.on}}<sc-if value="{{r.seen}}" hint-placeholder-val="{{ false }}"> · acknowledged by you</sc-if></span><span class="num">{{r.v}}</span><span class="over" role="img" aria-label="{{r.overText}}" title="{{r.overText}}"><span style="width: {{r.over}}"></span></span><span title="{{r.limit}}">{{r.limit}}</span><span class="num">{{r.since}}</span><span class="acts"><button class="ib" aria-label="Acknowledge {{r.name}}" title="{{r.ackTip}}" onClick="{{r.ack}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"></path></svg></button><button class="ib" aria-label="Silence {{r.name}}" title="{{r.silenceTip}}" onClick="{{r.silence}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5V7A3.5 3.5 0 0 1 8 3.5 3.5 3.5 0 0 1 11.5 7v3.5L13 12H3Z"></path><path d="M6.75 14h2.5M2.5 2.5l11 11"></path></svg></button><button class="ib" aria-label="Ask the Lead about {{r.name}}" title="Ask the Lead (⌘L)" onClick="{{r.tell}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path></svg></button><button class="ib" aria-label="{{r.more}}" title="{{r.more}}" aria-haspopup="menu" onClick="{{r.menu}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path></svg></button></span></div></sc-for>
+</div></div>
+</section>
+</sc-if>
+<sc-if value="{{noneFired}}" hint-placeholder-val="{{ false }}"><div class="empty"><span class="mk" data-s="ok" role="img" aria-label="Healthy"></span>{{quietText}}</div></sc-if>
+
+<div class="split">
+<div class="col">
+<section class="sec" aria-label="Rules">
+<div class="sh"><h2>Rules</h2><span class="n" title="7 rules, each copied to 3 environments">7 × 3</span><span class="end" role="group" aria-label="Environment"><sc-for list="{{envs}}" as="e" hint-placeholder-count="3"><button class="pick" style="height: 24px" onClick="{{e.pick}}" aria-pressed="{{e.on}}" title="24 h and last firing in {{e.id}}"><span class="env" data-env="{{e.id}}">{{e.id}}</span></button></sc-for></span></div>
+<div class="tbl" role="table" aria-label="Rules" style="--cols: minmax(0,1fr) 148px 96px 40px 56px 40px 64px 88px 80px">
+<div class="tr th" role="row"><span role="columnheader">Rule</span><span role="columnheader">Fires at</span><span role="columnheader">24 h, {{env}}</span><span class="c" role="columnheader">Dev</span><span class="c" role="columnheader">Nonprod</span><span class="c" role="columnheader">Prod</span><span class="num" role="columnheader">Last</span><span role="columnheader" title="infra/alerts/">Declared</span><span></span></div>
+<sc-for list="{{rules}}" as="r" hint-placeholder-count="3"><div class="tr" role="row" data-on="{{r.sel}}"><button class="hit" title="{{r.name}}" aria-pressed="{{r.sel}}" onClick="{{r.pick}}" onContextMenu="{{r.menu}}">{{r.name}}</button><span title="{{r.limit}}">{{r.limit}}</span><svg class="beat" viewBox="0 0 96 12" fill="none" stroke-width="1.5" role="img" aria-label="{{r.beatText}}"><title>{{r.beatText}}</title><path d="{{r.beat.ok}}" style="stroke: var(--map-line)"></path><path d="{{r.beat.warn}}" style="stroke: var(--warning)"></path><path d="{{r.beat.bad}}" style="stroke: var(--danger)"></path></svg><sc-for list="{{r.cells}}" as="c" hint-placeholder-count="3"><span class="c"><span class="mk" data-s="{{c.s}}" role="img" aria-label="{{c.tip}}" title="{{c.tip}}"></span></span></sc-for><span class="num">{{r.last}}</span><button class="mono" style="position: relative; z-index: 1; color: var(--link)" title="Opens infra/alerts/{{r.file}} in the editor">{{r.file}}</button><span class="acts"><button class="ib" aria-label="Silence {{r.name}}" title="{{r.silenceTip}}" onClick="{{r.silence}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5V7A3.5 3.5 0 0 1 8 3.5 3.5 3.5 0 0 1 11.5 7v3.5L13 12H3Z"></path><path d="M6.75 14h2.5M2.5 2.5l11 11"></path></svg></button><button class="ib" aria-label="Ask the Lead about {{r.name}}" title="Ask the Lead (⌘L)" onClick="{{r.tell}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path></svg></button><button class="ib" aria-label="{{r.more}}" title="{{r.more}}" aria-haspopup="menu" onClick="{{r.menu}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path></svg></button></span></div></sc-for>
+</div>
+<button class="fold" aria-expanded="{{open}}" onClick="{{toggle}}"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5"></path></svg>{{rest}} quiet</button>
+</section>
+
+<sc-if value="{{anyFired}}" hint-placeholder-val="{{ true }}">
+<section class="sec" aria-label="Suspects">
+<div class="sh"><h2 title="Changes that landed before the first failure, best match first">Suspects</h2><span class="n">3</span></div>
+<div class="tbl" role="table" aria-label="Suspects" style="--cols: 12px minmax(0,1fr) 40px 56px 56px 64px 104px">
+<div class="tr th" role="row"><span></span><span role="columnheader">Change</span><span role="columnheader">At</span><span class="c" role="columnheader" title="It landed before the first failure">Before</span><span class="c" role="columnheader" title="The failing stack trace goes through it">In stack</span><span class="c" role="columnheader" title="Dev works, and dev does not have it">Not in dev</span><span></span></div>
+<sc-for list="{{suspects}}" as="r" hint-placeholder-count="3">
+<div class="tr" role="row"><span class="kd" data-k="{{r.k}}" role="img" aria-label="{{r.kind}}" title="{{r.kind}}"></span><button class="hit" title="{{r.tip}}" onClick="{{r.jump}}" onContextMenu="{{r.menu}}">{{r.name}}</button><span class="num">{{r.at}}</span><sc-for list="{{r.checks}}" as="c" hint-placeholder-count="3"><span class="c"><sc-if value="{{c.yes}}" hint-placeholder-val="{{ true }}"><span class="yes" role="img" aria-label="Yes"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"></path></svg></span></sc-if><sc-if value="{{c.no}}" hint-placeholder-val="{{ false }}"><span class="no" role="img" aria-label="No">–</span></sc-if></span></sc-for><span class="acts on"><sc-if value="{{r.note}}" hint-placeholder-val="{{ false }}"><button class="ib note" aria-label="The Lead’s note: {{r.note}}"><span class="face" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14.25V2.25"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path></svg></span><span class="pop r"><b>Lead</b>{{r.note}}</span></button></sc-if><a class="ib" href="{{r.href}}" aria-label="Show the diff of {{r.name}}" title="Show Diff"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.5v7M1.5 6h7M7.5 13h7"></path></svg></a><sc-if value="{{r.undo}}" hint-placeholder-val="{{ true }}"><button class="ib" onClick="{{r.undo}}" aria-label="{{r.undoTip}}" title="{{r.undoTip}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3 2 6l3 3M2.5 6H10a3.5 3.5 0 0 1 0 7H6"></path></svg></button></sc-if><button class="ib" aria-label="{{r.more}}" title="{{r.more}}" aria-haspopup="menu" onClick="{{r.menu}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path></svg></button></span></div>
 </sc-for>
 </div>
 </section>
+</sc-if>
 
-<section class="panel" aria-label="Rules" style="gap: 4px">
-<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-bottom: 4px"><h2>Rules</h2><span style="font-size: 12px; color: var(--fg-muted)">every 5 minutes on log-orders-*-eus-001 · severity 1 · the team’s mail group hears when a rule fires and when it resolves</span>
-<div style="flex: 1"></div><span style="font-size: 11px; color: var(--fg-muted)">30 days of</span>
-<div role="group" aria-label="History for" style="display: flex; gap: 4px"><sc-for list="{{envs}}" as="e" hint-placeholder-count="3"><button class="ec" onClick="{{e.pick}}" aria-pressed="{{e.on}}" style="background: {{e.bg}}; color: {{e.fg}}; border-color: {{e.bd}}">{{e.l}}</button></sc-for></div></div>
-<div style="display: grid; grid-template-columns: minmax(0,1fr) 84px 110px 70px 70px 70px 250px; gap: 10px; padding: 0 8px 4px; font-size: 11px; color: var(--fg-muted)"><span>Rule</span><span>Window</span><span>Fires at</span><span>Dev</span><span>Nonprod</span><span>Prod</span><span>Fired, last 30 days · {{histEnv}}</span></div>
-<sc-for list="{{rules}}" as="r" hint-placeholder-count="7">
-<button class="rule" onClick="{{r.pick}}" aria-pressed="{{r.on}}" style="background: {{r.bg}}; box-shadow: {{r.ring}}">
-<span style="display: flex; flex-direction: column; gap: 1px; min-width: 0"><span style="font-weight: 500">{{r.name}}</span><span style="font-size: 11px; color: var(--fg-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.what}}</span></span>
-<span style="color: var(--fg-secondary)">{{r.window}}</span><span style="color: var(--fg-secondary)">{{r.at}}</span>
-<sc-for list="{{r.envs}}" as="x" hint-placeholder-count="3"><span style="display: flex; align-items: center; gap: 5px; font-size: 12px; color: {{x.fg}}"><span style="flex: none; width: 12px; height: 12px; background: {{x.ic}}; -webkit-mask: {{x.clip}}; mask: {{x.clip}}"></span>{{x.t}}</span></sc-for>
-<span role="img" aria-label="{{r.histLabel}}" style="display: flex; gap: 2px"><sc-for list="{{r.days}}" as="d" hint-placeholder-count="30"><span style="width: 6px; height: 14px; border-radius: 1px; background: {{d.bg}}; box-shadow: {{d.ring}}"></span></sc-for></span>
-</button>
-</sc-for>
-<article class="say" aria-label="Lead, 10:53" style="margin-top: 6px; padding: 10px 12px; border: 1px dashed var(--border-strong); border-radius: 8px">
-<header><span class="face" role="img" aria-label="Lead"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 14.25V2.25" stroke="#beba80" stroke-width="1.5" stroke-linecap="round"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="#beba80" stroke="#beba80" stroke-linejoin="round"></path></svg></span><b>Lead</b><time>10:53</time><small>a gap in the rules</small></header>
-<span style="color: var(--fg-strong); line-height: 1.45">No rule noticed the slow list requests. p95 on GET /certificates went from 220 ms to 1.9 s after the migration dropped an index; the latency rule only fires above 5 s for a whole app.</span>
-<span style="display: flex; align-items: center; gap: 8px"><button class="gbtn" title="Adds a task for the Builder on ORD-812: a per-endpoint p95 rule in infra/alerts/main.tf">Ask the Builder to draft a rule…</button><a href="Azure.dc.html" style="font-size: 12px">Open in the Lead’s window</a></span>
-</article>
+<section class="sec" aria-label="No rule saw it">
+<div class="sh"><h2 title="What went wrong and set nothing off">No rule saw it</h2><span class="n">{{blindCount}}</span></div>
+<div class="tbl" role="table" aria-label="No rule saw it" style="--cols: 12px minmax(0,1fr) 176px 56px 116px 52px">
+<sc-for list="{{blind}}" as="r" hint-placeholder-count="2"><div class="tr" role="row" style="height: 28px"><span class="mk" data-s="{{r.s}}" role="img" aria-label="{{r.word}}" title="{{r.word}}"></span><a class="hit" href="{{r.href}}" title="{{r.name}}" onContextMenu="{{r.menu}}">{{r.name}}</a><span title="{{r.sub}}">{{r.sub}}</span><span class="num">{{r.since}}</span><button class="btn sm" style="position: relative; z-index: 1" disabled="{{past}}" onClick="{{r.make}}">Make an Alert…</button><span class="acts"><button class="ib" aria-label="Ask the Lead about {{r.name}}" title="Ask the Lead (⌘L)" onClick="{{r.tell}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path></svg></button><button class="ib" aria-label="{{r.more}}" title="{{r.more}}" aria-haspopup="menu" onClick="{{r.menu}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path></svg></button></span></div></sc-for>
+</div>
+<sc-if value="{{noBlind}}" hint-placeholder-val="{{ false }}"><div class="empty"><span class="mk" data-s="ok" role="img" aria-label="Healthy"></span>Nothing went wrong unseen</div></sc-if>
 </section>
+
+<sc-if value="{{hasSilence}}" hint-placeholder-val="{{ false }}">
+<section class="sec" aria-label="Silences">
+<div class="sh"><h2>Silences</h2><span class="n">{{silenceCount}}</span></div>
+<div class="tbl"><sc-for list="{{silences}}" as="x" hint-placeholder-count="1"><div class="tr" style="--cols: 12px minmax(0,1fr) 160px 24px"><span style="color: var(--fg-muted)"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5V7A3.5 3.5 0 0 1 8 3.5 3.5 3.5 0 0 1 11.5 7v3.5L13 12H3Z"></path><path d="M6.75 14h2.5M2.5 2.5l11 11"></path></svg></span><span title="{{x.t}}">{{x.t}}</span><span class="num">{{x.until}}</span><button class="ib" aria-label="Remove the silence of {{x.t}}" title="Remove the Silence…" onClick="{{x.remove}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"></path></svg></button></div></sc-for></div>
+</section>
+</sc-if>
 </div>
 
-<aside aria-label="Rule" class="panel" style="flex: 1 1 380px; min-width: 340px; padding: 14px; gap: 12px">
-<div style="display: flex; flex-direction: column; gap: 3px"><span style="font-size: 12px; color: var(--fg-muted)">Rule · nonprod</span><h2 style="font-size: 15px">{{d.name}}</h2><span style="font-family: var(--mono); font-size: 11px; color: var(--fg-secondary); word-break: break-all">{{d.id}}</span></div>
-<span style="font-size: 12px; line-height: 1.5; color: var(--fg)">{{d.desc}}</span>
-<span class="kick">Query, simplified</span>
-<pre class="cmd" aria-label="KQL query" style="word-break: normal; color: var(--fg)">{{d.kql}}</pre>
-<div style="display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 5px 8px; font-size: 12px; line-height: 1.4">
-<span style="color: var(--fg-muted)">Fires at</span><span>{{d.at}}</span>
-<span style="color: var(--fg-muted)">Split by</span><span>{{d.split}}</span>
-<span style="color: var(--fg-muted)">Notifies</span><span>ag-orders-nonprod · the team’s mail group</span>
-<span style="color: var(--fg-muted)">Defined in</span><span><button class="jl" type="button">{{d.file}}<span class="pop up"><b>Opens in the editor</b>The rule in infra/alerts; changes deploy with deploy-alerts</span></button> · deploys with deploy-alerts</span>
-<span style="color: var(--fg-muted)">Now</span><span style="color: {{d.nowFg}}">{{d.now}}</span>
-</div>
-<div style="display: flex; flex-direction: column; gap: 4px">
-<span style="font-size: 11px; color: var(--fg-muted)">Last firings</span>
-<sc-for list="{{d.last}}" as="l" hint-placeholder-count="3"><span style="display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; font-size: 12px"><span style="font-family: var(--mono); font-size: 11px; color: var(--fg-muted)">{{l.t}}</span><span>{{l.m}}</span></span></sc-for>
-</div>
-<sc-if value="{{confirm}}" hint-placeholder-val="{{ false }}">
-<div class="confirm" role="group" aria-label="Confirm">
-<b style="font-weight: 600">{{c.title}}</b>
-<span style="font-size: 12px; line-height: 1.45; color: var(--fg)">{{c.what}}</span>
-<pre class="cmd" aria-label="The command it runs">{{c.cmd}}</pre>
-<span style="font-size: 12px; color: var(--fg-secondary)">Undo: delete the processing rule. Needs Contributor on the nonprod group: <a href="Access.dc.html">active until 12:40</a>.</span>
-<span style="display: flex; gap: 6px"><button class="pbtn">Silence</button><button class="gbtn" onClick="{{closeConfirm}}">Cancel</button><span style="margin-left: auto; align-self: center; font-size: 11px; color: var(--fg-muted)">runs in the Terminal tool window</span></span>
+<section class="sec" aria-label="Rule" style="gap: 8px">
+<div class="sh"><span class="mk" data-s="{{d.s}}" role="img" aria-label="{{d.word}}" title="{{d.word}}"></span><h2 class="clip" title="{{d.name}}">{{d.name}}</h2><span class="env" data-env="{{env}}">{{env}}</span><span class="end"><button class="btn sm" disabled="{{past}}" onClick="{{d.silence}}">Silence…</button><button class="ib" aria-label="{{d.more}}" title="{{d.more}}" aria-haspopup="menu" onClick="{{d.menu}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path></svg></button></span></div>
+<pre class="code" aria-label="Query"><sc-for list="{{d.kps}}" as="k" hint-placeholder-count="4"><span class="{{k.c}}">{{k.t}}</span></sc-for></pre>
+<dl class="kv rule"><dt>Fires at</dt><dd class="clip" title="{{d.at}}">{{d.at}}</dd><dt>Tells</dt><dd class="clip" title="{{d.tells}}">{{d.tells}}</dd><dt>Declared</dt><dd class="clip"><button class="mono" style="color: var(--link)" title="Opens in the editor">infra/alerts/{{d.file}}</button></dd></dl>
+<sc-if value="{{d.tune}}" hint-placeholder-val="{{ true }}">
+<div class="sec" role="group" aria-label="Try another limit" style="gap: 4px">
+<div class="sh"><h2 title="Runs the rule over the last 30 days. Nothing changes until you hand it on">Try another limit</h2><span class="end"><span class="sub">looks every</span><sc-for list="{{d.every}}" as="e" hint-placeholder-count="3"><button class="pick" style="height: 24px; padding: 0 6px" aria-pressed="{{e.on}}" onClick="{{e.pick}}">{{e.t}}</button></sc-for></span></div>
+<div class="tune"><svg width="100%" height="55" viewBox="0 0 300 55" preserveAspectRatio="none" role="img" aria-label="{{d.chart}}"><path d="{{d.under}}" style="fill: var(--map-line)"></path><path d="{{d.overs}}" style="fill: var(--danger)"></path><path d="{{d.line}}" stroke-width="1" stroke-dasharray="4 3" vector-effect="non-scaling-stroke" style="stroke: var(--fg-strong)"></path></svg></div>
+<div style="display: flex; justify-content: space-between; font-size: 11px; color: var(--fg-muted)"><span>27 Nov</span><span>today</span></div>
+<input class="limit" type="range" min="{{d.min}}" max="{{d.max}}" step="{{d.step}}" value="{{d.limit}}" onInput="{{d.slide}}" onChange="{{d.slide}}" aria-label="Limit" aria-valuetext="{{d.limitText}}">
+<div style="display: flex; align-items: center; gap: 8px; min-height: 24px; font-size: 12px"><span style="flex: 1"><b style="font-weight: 600; color: var(--fg-strong)">{{d.limitText}}</b>: {{d.result}}</span><sc-if value="{{d.changed}}" hint-placeholder-val="{{ false }}"><button class="btn sm" title="A task to change infra/alerts/{{d.file}}" onClick="{{d.task}}">New Factory Task…</button></sc-if></div>
 </div>
 </sc-if>
-<sc-if value="{{d.firing}}" hint-placeholder-val="{{ true }}"><div style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--danger) 7%, transparent); font-size: 12px"><span style="flex: 1; color: var(--fg)">Firing with 3 others, one cause.</span><a href="Incident.dc.html">Start an incident</a></div></sc-if>
-<div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto">
-<button class="gbtn" onClick="{{silenceOne}}">Silence…</button><button class="gbtn">Send a test alert…</button><button class="gbtn" title="Opens the query in the Logs tool window, on nonprod">Run the query in Logs</button><button class="gbtn" title="Opens infra/alerts/main.tf at this rule">Edit the rule</button>
+<div class="tbl" role="table" aria-label="Last firings" style="--cols: 88px minmax(0,1fr)"><sc-for list="{{d.last}}" as="l" hint-placeholder-count="2"><div class="tr" role="row"><span>{{l.t}}</span><span title="{{l.m}}">{{l.m}}</span></div></sc-for></div>
+</section>
 </div>
+</div>
+</div>
+<sc-if value="{{lead}}" hint-placeholder-val="{{ false }}">
+<aside class="lead" aria-label="Lead">
+<header><span class="face" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14.25V2.25"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path></svg></span><h2 style="flex: 1">Lead</h2><button class="ib" aria-label="Close the Lead’s window" title="Close" onClick="{{closeLead}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"></path></svg></button></header>
+<div class="log" role="log" aria-label="Messages">
+<article aria-label="Lead, 10:52"><header><span class="face" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14.25V2.25"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path></svg></span><b>Lead</b><time>10:52</time><span>the 4 alerts</span></header><span>One cause for all four. They share one trace: the NullReferenceException at <button class="jl" type="button">CertificateExpiryMapper.cs:41<span class="pop"><b>Opens in the editor</b>The line, with the failing trace beside it</span></button>.</span><ul><li>bff passes on the api’s 500s</li><li>The <a href="ServiceBus.dc.html">2 dead letters</a> hit it in the listener</li></ul><span>Restore the Issuer once and all four resolve.</span><div style="display: flex; flex-wrap: wrap; gap: 6px"><button class="btn sm" disabled="{{past}}" onClick="{{restore}}">Restore Issuer…</button><a class="btn sm" href="Journey.dc.html">Trace a Request</a></div></article>
+<article aria-label="Lead, 10:53"><header><span class="face" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14.25V2.25"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path></svg></span><b>Lead</b><time>10:53</time><span>a gap</span></header><span>No rule noticed the slow certificates list: Slow responses looks at a whole app and fires above 5 s. <a href="Postgres.dc.html">The migration</a> dropped its index.</span></article>
+<sc-if value="{{said}}" hint-placeholder-val="{{ false }}"><article aria-label="You"><header><b>You</b><time>{{said.at}}</time></header><div class="quote"><span class="mk" data-s="{{said.s}}" role="img" aria-label="{{said.word}}"></span><b class="clip">{{said.name}}</b><span class="clip">{{said.sub}}</span></div><span>{{said.text}}</span></article><span class="sub" role="status">The Lead reads it…</span></sc-if>
+</div>
+<div class="ask"><div class="field"><textarea rows="2" aria-label="Message the Lead" placeholder="Message the Lead"></textarea><button class="ib" aria-label="Send" title="Send (⌘↩)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V3.5M4 7.5l4-4 4 4"></path></svg></button></div></div>
 </aside>
+</sc-if>
+<sc-if value="{{more}}" hint-placeholder-val="{{ false }}">
+<button class="scrim" tabindex="-1" aria-label="Close" onClick="{{close}}"></button>
+<div class="float menu" role="menu" aria-label="More" style="left: {{more.x}}; top: {{more.y}}">
+<a class="mi" id="float" role="menuitem" href="Access.dc.html" onKeyDown="{{keys}}">Access</a>
+<a class="mi" role="menuitem" href="Cost.dc.html" onKeyDown="{{keys}}">Cost</a>
 </div>
+</sc-if>
+<sc-if value="{{menu}}" hint-placeholder-val="{{ false }}">
+<button class="scrim" tabindex="-1" aria-label="Close the menu" onClick="{{close}}"></button>
+<div class="float menu" role="menu" aria-label="{{menu.name}}" style="left: {{menu.x}}; top: {{menu.y}}">
+<sc-for list="{{menu.items}}" as="i" hint-placeholder-count="8">
+<sc-if value="{{i.sep}}" hint-placeholder-val="{{ false }}"><div class="msep" role="separator"></div></sc-if>
+<sc-if value="{{i.link}}" hint-placeholder-val="{{ true }}"><a class="mi" id="{{i.id}}" role="menuitem" href="{{i.href}}" onKeyDown="{{keys}}"><sc-if value="{{i.icon}}" hint-placeholder-val="{{ true }}"><span class="ic"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.d}}"></path></svg></span></sc-if><span class="ml">{{i.t}}</span><kbd>{{i.key}}</kbd></a></sc-if>
+<sc-if value="{{i.act}}" hint-placeholder-val="{{ false }}"><button class="mi" id="{{i.id}}" role="menuitem" data-red="{{i.red}}" aria-disabled="{{i.off}}" title="{{i.why}}" onClick="{{i.go}}" onKeyDown="{{keys}}"><sc-if value="{{i.icon}}" hint-placeholder-val="{{ true }}"><span class="ic"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.d}}"></path></svg></span></sc-if><span class="ml">{{i.t}}</span><sc-if value="{{i.why}}" hint-placeholder-val="{{ false }}"><span class="md">{{i.why}}</span></sc-if><kbd>{{i.key}}</kbd></button></sc-if>
+<sc-if value="{{i.sub}}" hint-placeholder-val="{{ false }}"><div style="position: relative"><button class="mi" role="menuitem" aria-haspopup="menu" aria-expanded="{{i.open}}" onClick="{{i.go}}" onKeyDown="{{keys}}"><sc-if value="{{i.icon}}" hint-placeholder-val="{{ true }}"><span class="ic"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.d}}"></path></svg></span></sc-if><span class="ml">{{i.t}}</span><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5"></path></svg></button><sc-if value="{{i.open}}" hint-placeholder-val="{{ false }}"><div class="{{menu.fly}}" role="menu" aria-label="{{i.t}}"><sc-for list="{{i.items}}" as="j" hint-placeholder-count="3"><sc-if value="{{j.link}}" hint-placeholder-val="{{ true }}"><a class="mi" role="menuitem" href="{{j.href}}" onKeyDown="{{keys}}"><span class="ic"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{j.d}}"></path></svg></span><span class="ml">{{j.t}}</span></a></sc-if><sc-if value="{{j.act}}" hint-placeholder-val="{{ false }}"><button class="mi" role="menuitem" onClick="{{close}}" onKeyDown="{{keys}}"><span class="ic"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{j.d}}"></path></svg></span><span class="ml">{{j.t}}</span></button></sc-if></sc-for></div></sc-if></div></sc-if>
+</sc-for>
+<sc-if value="{{menu.ask}}" hint-placeholder-val="{{ true }}"><div class="mf"><button class="mi" role="menuitem" onClick="{{menu.ask}}" onKeyDown="{{keys}}"><span class="ic"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path></svg></span><span class="ml">{{menu.askT}}</span><kbd>⌥⌘I</kbd></button></div></sc-if>
 </div>
+</sc-if>
+<sc-if value="{{say}}" hint-placeholder-val="{{ false }}">
+<button class="scrim" tabindex="-1" aria-label="Close" onClick="{{close}}"></button>
+<div class="float say" role="group" aria-label="Tell the Lead" style="left: {{say.x}}; top: {{say.y}}">
+<div class="quote"><span class="mk" data-s="{{say.s}}" role="img" aria-label="{{say.word}}"></span><b class="clip" title="{{say.name}}">{{say.name}}</b><span class="clip" title="{{say.sub}}">{{say.sub}}</span></div>
+<div class="field" style="height: auto; padding: 6px 4px 6px 8px; align-items: flex-end"><textarea id="float" rows="2" aria-label="Say what you want" placeholder="Say what you want" onInput="{{typed}}" onKeyDown="{{keys}}"></textarea><button class="ib" aria-label="Send to the Lead" title="Send (⌘↩)" onClick="{{send}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V3.5M4 7.5l4-4 4 4"></path></svg></button></div>
+<div style="display: flex; gap: 6px"><sc-for list="{{say.quick}}" as="q" hint-placeholder-count="3"><button class="btn sm" onClick="{{q.go}}" onKeyDown="{{keys}}">{{q.t}}</button></sc-for></div>
 </div>
+</sc-if>
+<sc-if value="{{ask}}" hint-placeholder-val="{{ false }}">
+<div class="dlgs">
+<div class="scrim"></div>
+<section class="dlg" role="alertdialog" aria-modal="true" aria-label="{{ask.title}}">
+<div style="display: flex; align-items: center; gap: 8px"><h2 style="flex: 1">{{ask.title}}</h2><span class="env" data-env="{{ask.env}}">{{ask.env}}</span></div>
+<sc-if value="{{ask.hasOpts}}" hint-placeholder-val="{{ false }}"><div role="group" aria-label="{{ask.optLabel}}" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px"><span class="sub" style="width: 72px">{{ask.optLabel}}</span><sc-for list="{{ask.opts}}" as="o" hint-placeholder-count="3"><button class="pick" onClick="{{o.pick}}" onKeyDown="{{keys}}" aria-pressed="{{o.on}}">{{o.t}}</button></sc-for></div></sc-if>
+<pre class="code"><sc-for list="{{ask.ps}}" as="t" hint-placeholder-count="6"><span class="{{t.c}}">{{t.t}}</span></sc-for></pre>
+<dl class="kv"><sc-for list="{{ask.rows}}" as="r" hint-placeholder-count="3"><dt>{{r.k}}</dt><dd><sc-for list="{{r.ps}}" as="t" hint-placeholder-count="2"><span class="{{t.c}}">{{t.t}}</span></sc-for></dd></sc-for></dl>
+<sc-if value="{{ask.note}}" hint-placeholder-val="{{ false }}"><div class="field"><input type="text" id="float" aria-label="{{ask.note}}" placeholder="{{ask.note}}" onKeyDown="{{keys}}"></div></sc-if>
+<footer><button class="btn" id="{{ask.no}}" onClick="{{close}}" onKeyDown="{{keys}}">Cancel</button><button class="btn primary" id="{{ask.ok}}" onClick="{{ask.run}}" onKeyDown="{{keys}}">{{ask.yes}}</button></footer>
+</section>
+</div>
+</sc-if>
+<footer class="stat" aria-label="Status bar"><span class="path clip">Azure <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">Alerts</span></span><span class="end"><span class="bi">main</span></span><sc-if value="{{newsCard}}" hint-placeholder-val="{{ false }}"><div class="pgs"><div class="pge" role="{{newsCard.role}}"><button class="nm" title="{{newsCard.tip}}" onClick="{{dismiss}}"><span class="mk" data-s="{{newsCard.s}}" role="img" aria-label="{{newsCard.word}}"></span><b>{{newsCard.t}}</b><span class="w">{{newsCard.w}}</span></button><sc-if value="{{newsCard.run}}" hint-placeholder-val="{{ true }}"><a class="go" href="Tools.dc.html" title="Show it in Terminal">Show</a></sc-if><button class="ib" aria-label="Dismiss" title="Dismiss. It stays in Notifications" onClick="{{dismiss}}"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"></path></svg></button></div></div></sc-if></footer>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["Islands Dark","Islands Light"],"default":"Islands Dark"},"show":{"editor":"enum","options":["nothing","menu","point","confirm","lead","past"],"default":"nothing"},"$preview":{"width":1440,"height":854}}'>
 class Component extends DCLogic {
-  renderVals() {
-    // The IDE's own status marks (src/ui/openidea/status): done, failed, needs you, stuck, progress, to do, neutral.
-    const MKS = (i) => "url('data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12" fill="none">' + i + '</svg>') + "') center / contain no-repeat";
-    const MK = {
-      ok: MKS('<path fill-rule="evenodd" d="M6 1A5 5 0 1 1 6 11A5 5 0 0 1 6 1ZM3.041 6.745L5.314 9.018L9.057 4.859L7.943 3.855L5.257 6.839L4.102 5.684Z" fill="#000"/>'),
-      bad: MKS('<path d="M3.25 3.25L8.75 8.75M8.75 3.25L3.25 8.75" stroke="#000" stroke-width="2" stroke-linecap="round"/>'),
-      wait: MKS('<path d="M2 8.25L3.25 6.5V4.5A2.75 2.75 0 0 1 8.75 4.5V6.5L10 8.25Z" fill="#000" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/><path d="M4.5 10H7.5A1.5 1.5 0 0 1 4.5 10Z" fill="#000"/>'),
-      warn: MKS('<path fill-rule="evenodd" d="M6 2L10.25 10.25L1.75 10.25ZM5.25 5h1.5v2h-1.5zM5.25 8h1.5v1.5h-1.5z" fill="#000"/><path d="M6 2L10.25 10.25L1.75 10.25Z" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/>'),
-      run: MKS('<circle cx="6" cy="6" r="4.25" stroke="#000" stroke-width="1.5"/><path d="M6 1.75A4.25 4.25 0 0 1 6 10.25Z" fill="#000"/>'),
-      none: MKS('<circle cx="6" cy="6" r="4.25" stroke="#000" stroke-width="1.5"/>'),
-      info: MKS('<circle cx="6" cy="6" r="4.25" stroke="#000" stroke-width="1.5"/><circle cx="6" cy="6" r="1" fill="#000"/>')
+  // Time is one control for the whole view. state.t is a minute of the day, or null for now.
+  componentDidMount() {
+    if (typeof window === 'undefined') return;
+    this.iv = setInterval(() => {
+      const s = this.state || {};
+      if (s.t == null) { if (!s.paused) this.setState({ tick: (s.tick || 0) + 1 }); return; }
+      if (!s.playing) return;
+      const t = s.t + (s.rate || 300) / 60;
+      this.setState(t >= 658 ? { t: null, playing: false, paused: false } : { t });
+    }, 1000);
+  }
+  componentWillUnmount() { if (this.iv) clearInterval(this.iv); }
+  hm(m) { return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(Math.floor(m) % 60).padStart(2, '0'); }
+  clockOf() {
+    const s = this.state || {}, live = s.t == null, min = live ? 658 : s.t, sec = 39480 + (s.tick || 0);
+    const moving = live ? !s.paused : !!s.playing;
+    return {
+      min, live, past: !live, moving, still: !moving, hm: this.hm(min), word: s.paused ? 'paused' : 'live',
+      clock: live ? this.hm(sec / 60) + ':' + String(sec % 60).padStart(2, '0') : this.hm(min),
+      tip: moving ? 'Pause' : live ? 'Resume' : 'Play from ' + this.hm(min), rate: (s.rate || 300) + '×',
+      toggle: () => this.setState(live ? { paused: !s.paused } : { playing: !s.playing }),
+      speed: () => this.setState({ rate: { 300: 600, 600: 60, 60: 300 }[s.rate || 300] }),
+      now: () => this.setState({ t: null, playing: false, paused: false })
     };
-    const MKC = { ok: '#6db083', bad: '#f57e84', wait: '#d59637', warn: '#d59637', run: '#548af7', none: '#8c8f95', info: '#548af7' };
-    const s = this.state || {};
-    const pick = s.rule || 'http_5xx';
-    const env = s.env || 'nonprod';
-    const confirm = s.confirm || null;
-    const SH = {
-      firing: ['#f57e84', '0', 'polygon(50% 0, 100% 50%, 50% 100%, 0 50%)', 'none', '#f57e84', 'firing'],
-      quiet: ['#6db083', '50%', 'none', 'none', '#9fa2a8', 'quiet'],
-      off: ['transparent', '50%', 'none', 'inset 0 0 0 1.5px #40434a', '#8c8f95', 'off']
-    };
-    const AM = { firing: 'bad', quiet: 'ok', off: 'none' };
-    for (const k in SH) { SH[k][0] = MKC[AM[k]]; SH[k][2] = MK[AM[k]]; }
-    const R = [
-      ['app_silent', 'App silent', 'The API or the BFF sends no telemetry at all', '15 min', 'no telemetry', ['quiet', 'quiet', 'quiet'], { prod: [], nonprod: [], dev: [] }, 'role (api, bff)', 'main.tf:90'],
-      ['http_5xx', 'HTTP 5xx', 'One container answers requests with 5xx', '1 h', '10 or more', ['quiet', 'firing', 'quiet'], { nonprod: [14, 29], prod: [], dev: [] }, 'container (api, bff)', 'main.tf:142'],
-      ['app_errors', 'App errors', 'Our own code in the API or the BFF logs an error', '15 min', '1 or more', ['quiet', 'firing', 'quiet'], { nonprod: [3, 29], prod: [18], dev: [22] }, 'role (api, bff)', 'main.tf'],
-      ['event_failures', 'Event failures', 'The Service Bus listener logs a failure that needs a person', '15 min', '1 or more', ['quiet', 'firing', 'quiet'], { nonprod: [29], prod: [], dev: [] }, 'listener event id', 'main.tf:248'],
-      ['event_pipeline_silent', 'Event pipeline silent', 'No event from a watched topic for longer than its limit (prod only)', '6 h · 2 days', 'no event', ['off', 'off', 'quiet'], { prod: [28], nonprod: [], dev: [] }, 'topic', 'main.tf:195'],
-      ['app_configuration', 'Started without App Configuration', 'The API or the BFF starts without Azure App Configuration', '15 min', '1 or more', ['quiet', 'quiet', 'quiet'], { prod: [], nonprod: [9], dev: [] }, 'role (api, bff)', 'main.tf'],
-      ['latency', 'Slow responses', 'P95 response time of the API or the BFF is too long', '1 h', 'p95 over 5 s, 20+ requests', ['quiet', 'quiet', 'quiet'], { prod: [], nonprod: [], dev: [] }, 'role (api, bff)', 'main.tf']
+  }
+  // Menus, the composer and the confirm: one is open at a time, in state.float.
+  at(ev, w, h) {
+    const el = ev && ev.currentTarget, root = el && el.closest && el.closest('.shell');
+    if (ev && ev.preventDefault) ev.preventDefault();
+    if (!root) return { x: '480px', y: '240px', left: false };
+    const R = root.getBoundingClientRect(), b = el.getBoundingClientRect(), z = R.width / root.offsetWidth || 1;
+    const mouse = ev.type === 'contextmenu' && ev.clientX > 0;
+    const x = ((mouse ? ev.clientX : b.left) - R.left) / z, y = ((mouse ? ev.clientY : b.bottom + 2) - R.top) / z;
+    return { x: Math.max(8, Math.min(x, root.offsetWidth - w - 8)) + 'px', y: Math.max(8, Math.min(y, root.offsetHeight - h - 8)) + 'px', left: x + w * 2 > root.offsetWidth };
+  }
+  show(float) {
+    if (typeof document !== 'undefined') {
+      if (!(this.state || {}).float) this.back = document.activeElement;
+      setTimeout(() => { const el = document.getElementById('float'); if (el) el.focus(); }, 0);
+    }
+    this.setState({ float, fly: '' });
+  }
+  hide(more) {
+    const b = this.back;
+    this.back = null;
+    this.setState({ float: null, ...more });
+    if (b && b.focus) setTimeout(() => b.focus(), 0);
+  }
+  keys(ev) {
+    if (ev.key === 'Escape') { ev.preventDefault(); this.hide(); return; }
+    const menu = ev.currentTarget.closest('[role="menu"]');
+    if (!menu || (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp')) return;
+    ev.preventDefault();
+    const xs = [...menu.querySelectorAll('[role="menuitem"]')], i = xs.indexOf(ev.currentTarget);
+    xs[(i + (ev.key === 'ArrowDown' ? 1 : xs.length - 1)) % xs.length].focus();
+  }
+  // The one menu shape (INTEGRATION.md, 3.1). openIn and goTo are lists of [name, href]; changes are rows.
+  // In the past every thing gets Compare with Now; one with a history also gets restore, a row of its own.
+  shape({ href, openIn = [], goTo = [], secret, changes = [], incident, ask, past, restore }) {
+    const one = (t, xs) => (xs.length === 0 ? [] : xs.length === 1 ? [[t + ' ' + xs[0][0], xs[0][1] || (() => this.hide())]] : [[t, xs]]);
+    const none = () => this.hide();
+    return [
+      ['Open', href, '↩'], ...one('Open In', openIn), ...(goTo.length ? ['-', ...one('Go To', goTo)] : []),
+      '-', ['Copy Name', none, '⌘C'], ...(secret ? [] : [['Copy az Command', none]]), ['Copy Link', none],
+      ...(past ? ['-', ['Compare with Now', 'Compare.dc.html'], ...(restore ? [restore] : [])] : []),
+      ...(changes.length ? ['-', ...changes] : []),
+      '-', ['Pin to Band', none], ['Alert Me When…', none], ...(incident ? [['Add to Incident', none]] : []),
+      '-', ['Ask the Lead', ask, '⌘L']
     ];
-    const ENVS = ['dev', 'nonprod', 'prod'];
-    const rules = R.map(([id, name, what, window, at, st, hist]) => {
-      const on = id === pick;
-      const days = hist[env] || [];
+  }
+  // rows: '-' a separator · [text, href, key] a link · [text, fn, key] an action · [text, null, reason] disabled · [text, [['a', href], ['b']]] a submenu
+  items(rows) {
+    const s = this.state || {};
+    return rows.map((r, n) => {
+      const [t, to, key] = r === '-' ? [] : r;
+      const sub = Array.isArray(to), link = typeof to === 'string';
       return {
-        name, what, window, at, on: on ? 'true' : 'false', bg: on ? '#2a4371' : 'transparent', ring: on ? 'inset 0 0 0 1px #3871e1' : 'none',
-        envs: st.map((x) => ({ t: SH[x][5], ic: SH[x][0], rad: SH[x][1], clip: SH[x][2], hollow: SH[x][3], fg: SH[x][4] })),
-        days: Array.from({ length: 30 }, (_, i) => ({ bg: days.includes(i) ? '#f57e84' : 'transparent', ring: days.includes(i) ? 'none' : 'inset 0 0 0 1px #33353b' })),
-        histLabel: days.length ? 'Fired on ' + days.length + ' of the last 30 days in ' + env : 'Did not fire in the last 30 days in ' + env,
-        pick: () => this.setState({ rule: id, confirm: null })
+        t, sep: r === '-', link, sub, act: r !== '-' && !link && !sub, id: n === 0 ? 'float' : 'mi' + n,
+        href: link ? to : '', key: to === null ? '' : key || '', why: to === null ? key : '', off: to === null ? 'true' : 'false',
+        items: sub ? to.map(([x, href]) => ({ t: x, href: href || '', link: !!href, act: !href })) : [], open: sub && s.fly === t, go: sub ? () => this.setState({ fly: s.fly === t ? '' : t }) : to || (() => {})
       };
     });
-    const envs = ENVS.map((e) => ({ l: e, on: e === env ? 'true' : 'false', bg: e === env ? '#2a4371' : 'transparent', fg: e === env ? '#dfe1e5' : '#9fa2a8', bd: e === env ? '#3871e1' : '#40434a', pick: () => this.setState({ env: e }) }));
-    const P = (arr) => arr.map((y, i) => (i * 200 / (arr.length - 1)).toFixed(0) + ',' + y).join(' ');
-    const firing = [
-      { rule: 'HTTP 5xx', dim: 'container api · r-0f3a2', since: '10:44', value: '212', vs: 'since 10:41 · fires at 10 an hour', ackLabel: 'Acknowledge HTTP 5xx on api', pts: P([32, 32, 31, 32, 32, 22, 12, 6, 4, 3]), thY: 24, chartLabel: '5xx per hour rose above the threshold of 10 at 10:44', link: 'Follow a request', href: 'Journey.dc.html' },
-      { rule: 'HTTP 5xx', dim: 'container bff · follows the api', since: '10:44', value: '212', vs: 'each one passes on an api 5xx', ackLabel: 'Acknowledge HTTP 5xx on bff', pts: P([32, 32, 32, 32, 32, 22, 12, 6, 4, 3]), thY: 24, chartLabel: 'bff 5xx follow the api', link: 'Why both fire', href: 'Azure.dc.html' },
-      { rule: 'App errors', dim: 'role api · NullReferenceException', since: '10:44', value: '188', vs: 'in the last 15 min · fires at 1', ackLabel: 'Acknowledge App errors', pts: P([32, 32, 32, 32, 32, 30, 14, 5, 4, 4]), thY: 30, chartLabel: 'errors per 15 minutes rose from 0 at 10:44', link: 'Open the line', href: 'Journey.dc.html' },
-      { rule: 'Event failures', dim: 'listener · sbts-orders', since: '10:49', value: '2', vs: 'in the last 15 min · fires at 1', ackLabel: 'Acknowledge Event failures', pts: P([32, 32, 32, 32, 32, 32, 32, 26, 20, 20]), thY: 30, chartLabel: 'listener failures rose to 2 at 10:49', link: '2 dead letters', href: 'ServiceBus.dc.html' }
+  }
+  // 48 half hours, oldest first: '.' healthy, '!' to watch, 'x' failing, ' ' no data. Height says it too.
+  beat(s) {
+    const d = (c, h) => [...s].map((x, i) => (x === c ? 'M' + (i * 2 + 1) + ' 12v-' + h : '')).join('') || 'M0 0';
+    return { ok: d('.', 4), warn: d('!', 8), bad: d('x', 12) };
+  }
+  // Colours a line of code: this.code('int DaysLeft(IClock clock)', 'cs') gives [{ c: class, t: text }].
+  // cs (also java, ts, rs) · sql · json · yaml · sh · kql. Any other language: one plain piece, never a guess.
+  code(text, lang) {
+    const src = String(text === undefined || text === null ? '' : text), C = {
+      cs: 'abstract as async await base bool break byte case catch char class const continue decimal default delegate do double else enum event explicit export extends false finally fixed float for foreach from function get goto if implements implicit import in init int interface internal is let lock long namespace new null object operator out override package params private protected public readonly record ref return sbyte sealed set short sizeof static string struct super switch this throw true try typeof uint ulong undefined unsafe using var virtual void volatile when where while with yield',
+      sql: 'add all alter and as asc between by case create cross delete desc distinct drop else end exists false from full group having in index inner insert interval into is join left like limit not null offset on or order outer primary right select set table then true union update using values view when where with bigint boolean char date integer jsonb numeric text timestamp timestamptz uuid varchar',
+      json: 'true false null', yaml: 'true false null yes no', sh: 'if then else fi for in do done while case esac export',
+      kql: 'and ago asc between bin by contains count datatable desc distinct extend has in join kind let limit make-series mv-expand not on or order parse project project-away render sort startswith summarize take top union where with'
+    }, L = { java: 'cs', ts: 'cs', js: 'cs', rs: 'cs' }[lang] || lang;
+    if (!C[L]) return [{ c: '', t: src }];
+    const words = new Set(C[L].split(' ')), out = [], put = (c, t) => { const p = out[out.length - 1]; if (p && p.c === c) p.t += t; else out.push({ c, t }); };
+    const note = { sql: '--[^\\n]*', sh: '#[^\\n]*', yaml: '#[^\\n]*', json: '\\/\\/[^\\n]*' }[L] || '\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?(?:\\*\\/|$)';
+    const re = new RegExp('(' + note + ')|([$@]*"(?:[^"\\\\\\n]|\\\\.)*"?|\'(?:[^\'\\\\\\n]|\\\\.)*\'?)|(\\d{4}-\\d\\d-\\d\\d(?: \\d\\d:\\d\\d(?::\\d\\d)?)?|[\\u2212]?\\d[\\d_]*(?:\\.\\d+)?(?:[a-zA-Z%]{1,2}\\b)?)|(@[A-Za-z]\\w*|\\[[A-Z]\\w*\\])|([A-Za-z_][\\w-]*[\\w]|[A-Za-z_])|([\\s\\S])', 'g');
+    const path = /^\s*(?:using|namespace|package|import)\s/.test(src);
+    let first = L === 'sh', m;
+    while ((m = re.exec(src))) {
+      const t = m[0], after = src.slice(re.lastIndex), before = src.slice(0, m.index);
+      if (m[1]) put('sc', t);
+      else if (m[2]) put((L === 'json' || L === 'yaml') && /^\s*:/.test(after) ? 'sp' : 'ss', t);
+      else if (m[3]) put('sn', t);
+      else if (m[4]) put(L === 'cs' && !/[\w\])]$/.test(before) ? 'sa' : '', t);
+      else if (m[5]) {
+        // A hyphen joins words only where the language has such names.
+        if (L !== 'sh' && L !== 'yaml' && L !== 'kql' && t.includes('-')) { const k = t.indexOf('-'); re.lastIndex = m.index + k; out.push(...this.code(t.slice(0, k), L).map((x) => ({ ...x, c: x.c || (/\.$/.test(before) && L === 'cs' ? 'sp' : '') }))); continue; }
+        if (first && !/-$/.test(before)) { put('sx', t); first = false; }
+        else if (words.has(L === 'sql' ? t.toLowerCase() : t) && !/\.$/.test(before)) put('sk', t);
+        else if (L === 'yaml') put(/^\s*:/.test(after) ? 'sp' : '', t);
+        else if (L === 'sh') put(/\$\{?$/.test(before) ? 'sp' : '', t);
+        else if (/^\s?(?:<[^<>()]*>)?\(/.test(after) && !/^\s\(/.test(L === 'cs' ? '' : after)) put('sf', t);
+        else if (L === 'cs' && path) put('', t);
+        else if (L === 'cs' && /[^.]\.$|^\.$/.test(before) && (!/^\.[A-Z]/.test(after) || /(?:^|[^\w.])[a-z_]\w*(?:\.\w+)*\.$|\)\.$/.test(before))) put('sp', t);
+        else put(L === 'cs' && /^[A-Z]/.test(t) ? 'sy' : '', t);
+      } else { put('', t); if (L === 'sh' && /[|;&]/.test(t)) first = true; if (L === 'sh' && t === '$' && /^\s/.test(after)) { const p = out.map((x) => x.t).join(''); out.length = 0; put('', p); first = true; } }
+    }
+    return out;
+  }
+  // Which group of the menu a row belongs to, and its icon: one order and one icon for an action, on every page.
+  ROWS = [
+    [1, /^(Open$|Open the |Show Its|Filter by|Show It$|Read )/, 'M2.5 3.5h11v9h-11ZM2.5 6.5h11'], [7, /^(Set Exception|Show Bodies|Hide)/, 'M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8M8 6.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3'], [2, /^(Trace a Request)/, 'M3 8h9.5M8.5 4l4 4-4 4'], [2, /^(Go To|Go to|Find Usages)/, 'M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5'], [2, /^(Open In|Open in|Open .* in |Open Delivery|Open Pull|Show in Azure)/, 'M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3'],
+    [3, /^Copy|^Export/, 'M5.5 5.5h8v8h-8ZM10.5 3.5V2.5h-8v8h1'], [4, /^(Restore|Undo|Put Back|End )/, 'M5 3 2 6l3 3M2.5 6H10a3.5 3.5 0 0 1 0 7H6'], [4, /^(Move Traffic|Move |Shift)/, 'M2.5 5.5h10M10 3l2.5 2.5L10 8M13.5 10.5h-10M6 8l-2.5 2.5L6 13'],
+    [4, /^(Restart|Replay|Renew|Set Up Again|Sign In)/, 'M13 8a5 5 0 1 1-1.5-3.5M13 2v3h-3'], [4, /^(Activate|Extend|Deactivate|Grant)/, 'M4 7.5h8v6H4ZM5.5 7.5V5a2.5 2.5 0 0 1 5 0'], [4, /^(Silence|Acknowledge|Unsilence|Remove Silence)/, 'M4 11V7a4 4 0 0 1 8 0v4l1 1H3ZM6.75 13.75h2.5M3 3l10 10'], [4, /^(Let the Lead|New Factory|New Ticket|New Task|Start an Incident|Approve)/, 'M4 14.25V2.25M4 2.75h8.5L10.25 5.75l2.25 3H4'],
+    [4, /^(Set|Edit|Change|Update|Turn|Fix|Replace|Raise|Make Like|Swap|Check Out|Disable|Hold|Release|Reject|Scale|Resolve|Close|Add as|Rename|Clean)/, 'm3 13 .75-3L11 2.75 13.25 5 6 12.25ZM9.5 4.25l2.25 2.25'], [5, /^(Run|Retry|Deploy|Start|Debug|Test|Send|Explain|Follow )/, 'M5 3.5v9L12.5 8Z'], [5, /^(Open a Console|Console)/, 'M2 3.5h12v9H2ZM4.5 6l2 2-2 2M8.5 10h3'], [5, /^(Cancel|Stop|Disconnect)/, 'M4.5 4.5h7v7h-7Z'],
+    [6, /^(Compare)/, 'M5 2.5v7M1.5 6h7M7.5 13h7'], [6, /^(What |Same Request|Who |Show Around|Show History|See What|Analyze)/, 'M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11M8 5v3l2 1.5'], [7, /^(Pin|Unpin)/, 'M5.5 2h5M6.5 2v4L4.5 9h7l-2-3V2M8 9v5'], [7, /^(Alert|Make an Alert)/, 'M4 11V7a4 4 0 0 1 8 0v4l1 1H3ZM6.75 13.75h2.5'], [7, /^(Add to|Watch)/, 'M8 3v10M3 8h10'],
+    [8, /^(Delete|Discard|Remove|Purge|Drop)/, 'M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.5 9h6l.5-9M6.75 7v4M9.25 7v4'], [9, /^(Ask the Lead|Tell the Lead)/, 'M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z']
+  ];
+  // What a submenu leads to has the icon of its kind.
+  KINDS = [[/File|Source|YAML|Commit/, 'M4 2h5l3 3v9H4ZM9 2v3h3'], [/Pull|Branch/, 'M4.5 5.5v5M4.5 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M4.5 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 10.5V6L8.5 3'], [/Log|Output/, 'M2.5 4h11M2.5 8h11M2.5 12h7'], [/Terminal|Console/, 'M2 3.5h12v9H2ZM4.5 6l2 2-2 2M8.5 10h3'], [/Database|Postgres|Redis|Query|Storage/, 'M3 4c0-2 10-2 10 0s-10 2-10 0v8c0 2 10 2 10 0V4M3 8c0 2 10 2 10 0'], [/Run|Pipeline/, 'M5 3.5v9L12.5 8Z'], [/HTTP|Request|Endpoint|Portal|Browser/, 'M8 2.25a5.75 5.75 0 1 0 0 11.5 5.75 5.75 0 0 0 0-11.5M2.25 8h11.5M8 2.25c2.2 1.8 2.2 9.7 0 11.5M8 2.25c-2.2 1.8-2.2 9.7 0 11.5'], [/Ticket|Alert|Incident/, 'M2.5 4.5h11v7h-11ZM6 4.5v7'], [/./, 'M8 1.75 13.5 5v6L8 14.25 2.5 11V5ZM2.5 5 8 8.25 13.5 5M8 8.25v6']];
+  // The menu standard on ready rows: groups in order, an icon each, red last, the Lead in the foot.
+  menuStd(m) {
+    if (!m || !m.items) return m;
+    let g = 1;
+    const kind = (t) => this.KINDS.find((k) => k[0].test(t))[1], ask = m.items.find((r) => /^(Ask|Tell) the Lead/.test(r.t));
+    const rows = m.items.filter((r) => !r.sep && r !== ask).map((r, n) => { const k = this.ROWS.find((x) => x[1].test(r.t)); if (k) g = k[0]; return { ...r, key: r.off !== 'true' && /[a-z]{3}/.test(r.key || '') ? '' : r.key, g, n, known: !!k, d: k ? k[2] : kind(r.t), red: g === 8 && k ? 'true' : 'false', items: (r.items || []).map((j) => ({ ...j, d: kind(j.t) })) }; });
+    const icons = rows.some((r) => r.known);
+    rows.sort((a, b) => a.g - b.g || a.n - b.n);
+    const items = rows.flatMap((r, n) => [...(n && rows[n - 1].g !== r.g ? [{ sep: true, icon: false, link: false, act: false, sub: false, t: '', items: [], id: 'gap' + n }] : []), { ...r, icon: icons, id: n ? 'mi' + n : 'float' }]);
+    return { ...m, items, ask: ask ? ask.go : null, askT: 'Ask the Lead about ' + (m.name && m.name.length < 13 ? m.name : 'this') };
+  }
+  // The confirm standard: rows in one order, the command in colour, Cancel in focus only when something is lost.
+  askStd(a) {
+    if (!a) return a;
+    const ORDER = ['Does', 'Now', 'Costs', 'As', 'Stands', 'Watch', 'Undo'], typed = !!(a.field || a.note || a.reason), at = (k) => (ORDER.indexOf(k) < 0 ? 1.5 : ORDER.indexOf(k)), lose = /^(Delete|Discard|Remove|Clean|Purge|Reject|Cancel|Stop|Disable)/.test(a.title);
+    const words = (v) => { const m = /^((?:az|docker|brew|devtunnel) .*?)((?:, | with | again|$).*)$/.exec(String(v)); return m ? [...this.code(m[1], 'sh').map((x) => ({ c: x.c + ' mono', t: x.t })), { c: '', t: m[2] }] : [{ c: '', t: String(v) }]; };
+    // Each command starts a line of its own; the digits an id starts with are no number.
+    const sh = (t) => t.split(/\n(?=(?:az|docker) )/).flatMap((l, i) => [...(i ? [{ c: '', t: '\n' }] : []), ...this.code(l, 'sh')]).map((x, i, xs) => (x.c === 'sn' && xs[i + 1] && /^[A-Za-z]/.test(xs[i + 1].t) ? { ...x, c: '' } : x));
+    const cmd = String(a.cmd || ''), http = /^(POST|PUT|PATCH) (\S+)\n([\s\S]*)$/.exec(cmd);
+    return { ...a, ps: http ? [{ c: 'sk', t: http[1] }, { c: '', t: ' ' + http[2] + '\n' }, ...this.code(http[3], 'json')] : sh(cmd), rows: (a.rows || []).map((r) => ({ ...r, ps: words(r.v) })).sort((x, y) => at(x.k) - at(y.k)), no: lose && !typed ? 'float' : 'no', ok: lose || typed ? 'ok' : 'float' };
+  }
+  // News is a card in the status bar (NEWSBAR.md): what was done or runs by itself.
+  newsStd(r) {
+    if (!r) return null;
+    const text = String(r.text || r), run = / runs in Terminal$/.test(text), t = text.replace(/ runs in Terminal$/, '');
+    return { t, w: run ? 'runs in Terminal' : '', run, s: r.s || (run ? 'run' : 'ok'), word: r.word || (run ? 'Running' : 'Done'), tip: text, role: r.s === 'bad' ? 'alert' : 'status' };
+  }
+  std(v) { return { ...v, newsCard: this.newsStd(v.ran), ask: this.askStd(v.ask), menu: this.menuStd(v.menu) }; }
+  renderVals() { return this.std(this.vals()); }
+  vals() {
+    const theme = /light/i.test(this.props.theme ?? '') ? 'light' : 'dark';
+    if (this.props.show === 'past' && (this.state || {}).t === undefined) this.state = { ...this.state, t: 642 };
+    const s = this.state || {}, set = (o) => this.setState(o), time = this.clockOf(), min = time.min, past = time.past;
+    const from = (h, m) => min >= h * 60 + m;
+    const WORD = { ok: 'Healthy', bad: 'Failing', wait: 'Waits for you', warn: 'To watch', run: 'Deploying', none: 'Not yet' };
+    const RANK = { bad: 0, wait: 1, warn: 2, run: 3, none: 4, ok: 5 };
+    const word = (x) => ({ word: WORD[x.s], ...x });
+    const plan = (id) => { if (PLAN[id]) this.show({ kind: 'ask', id, opt: 0 }); };
+    // Any live thing: its menu and the composer that quotes it.
+    const live = (thing, opens, changes = []) => {
+      const t = word({ sub: '', ...thing });
+      const ask = (ev) => this.show({ kind: 'say', ...this.at(ev, 320, 140), thing: t });
+      const rows = this.shape({ ...opens, changes, ask, past, incident: t.s === 'bad' });
+      return { ...t, rows, more: 'Actions for ' + t.name, tell: ask, menu: (ev) => this.show({ kind: 'menu', thing: t, rows, ...this.at(ev, 288, rows.length * 24 + 38) }) };
+    };
+    const change = (t, id, why) => (why ? [t, null, why] : past ? [t, null, 'Back to Now first'] : [t, () => plan(id)]);
+    const env = s.env || 'nonprod', pick = s.rule || 'http', np = env === 'nonprod', acked = s.acked || {};
+    const RG = 'rg-orders-containers-nonprod-eus-001', n5 = Math.max(0, Math.round((min - 641) * 212 / 17)), nb = Math.max(0, Math.round((min - 641) * 93 / 17)), n15 = Math.max(0, Math.round(Math.min(15, min - 641) * 188 / 15));
+    const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+
+    // The rules. days: what 30 days looked like in nonprod, as [days ago, value, why]. now(t): today's value at a minute.
+    const flow = (t) => Math.max(0, t - 641) * 212 / 17;
+    const RULES = {
+      http: { name: 'HTTP 5xx', id: 'http-5xx', limit: '10 in 1 h, a container', file: 'main.tf:142', at: '10 or more in 1 hour, per container', kql: 'AppRequests\n| where AppRoleName in ("api", "bff")\n| where toint(ResultCode) >= 500\n| summarize failed = count() by AppRoleName', since: 644, n: 2, lim: 10, unit: ' an hour', range: [1, 60, 1], days: [[22, 4], [14, 46], [7, 7]], now: flow, last: { nonprod: '12 Dec' }, hist: [['12 Dec 14:02', 'api · Postgres failover, 20 min']], today: 'api and bff · r-0f3a2' },
+      app: { name: 'API errors', id: 'api-errors', limit: '1 in 15 min', file: 'main.tf', at: '1 or more in 15 minutes, per app', kql: 'AppExceptions\n| where AppRoleName in ("api", "bff")\n| summarize errors = count() by AppRoleName', since: 644, n: 1, lim: 1, unit: ' in 15 min', range: [1, 20, 1], days: [[27, 1]], now: flow, last: { nonprod: '29 Nov', prod: '15 Dec', dev: '19 Dec' }, hist: [['29 Nov 09:10', 'Timeout calling Redis, 1 error']], today: 'NullReferenceException at CertificateExpiryMapper.cs:41' },
+      events: { name: 'Order failures', id: 'order-failures', limit: '1 in 15 min', file: 'main.tf:248', at: '1 or more in 15 minutes. Planned retries do not count', kql: 'AppTraces\n| where AppRoleName == "api"\n| where EventId between (12000 .. 12099) and EventId != 12025\n| summarize failures = count() by EventId', since: 649, n: 1, lim: 1, unit: ' in 15 min', range: [1, 5, 1], days: [], now: (t) => (t >= 648.84 ? 2 : t >= 648.17 ? 1 : 0), last: {}, hist: [], today: '2 events, now 2 dead letters' },
+      silent: { name: 'API silent', id: 'api-silent', limit: 'No telemetry, 15 min', file: 'main.tf:90', at: 'No telemetry from an app in 15 minutes', kql: 'AppRequests\n| summarize seen = count() by AppRoleName', last: {}, hist: [] },
+      pipe: { name: 'Orders pipeline silent', id: 'orders-pipeline-silent', limit: 'No event, 6 h or 2 days', file: 'main.tf:195', at: 'sbt-customers 6 hours, sbt-fulfilment 2 days', kql: 'AppTraces\n| where AppRoleName == "api" and EventId == 12010\n| summarize last = max(TimeGenerated) by topic', prodOnly: true, last: { prod: '18 Dec' }, hist: [['18 Dec, prod', 'sbt-customers, resolved after 9 h']] },
+      start: { name: 'Started without App Configuration', id: 'app-configuration', limit: '1 in 15 min', file: 'main.tf', at: '1 or more in 15 minutes, per app', kql: 'AppTraces\n| where Message has "App Configuration unavailable"\n| summarize starts = count() by AppRoleName', last: { nonprod: '17 Dec' }, hist: [['17 Dec 08:30', 'bff · network rule change, 12 min']] },
+      slow: { name: 'Slow responses', id: 'latency', limit: 'p95 over 5 s in 1 h', file: 'main.tf', at: 'p95 over 5 s, 20 or more requests in 1 hour', kql: 'AppRequests\n| where AppRoleName in ("api", "bff")\n| summarize p95 = percentile(DurationMs, 95) by AppRoleName', lim: 5, unit: ' s p95', range: [0.5, 8, 0.5], days: [[14, 1.4]], now: (t) => (t >= 641 ? 1.9 : 0.2), last: {}, hist: [] }
+    };
+    const fires = (r) => !!r.since && min >= r.since;
+    const scope = (r, e = 'nonprod') => '/subscriptions/‹' + e + ' subscription›/resourceGroups/' + RG.replace('nonprod', e) + '/providers/Microsoft.Insights/scheduledQueryRules/alert-orders-' + r.id + '-' + e;
+    const silenced = past ? [] : s.silenced || [];
+    const holds = (r) => silenced.some((x) => x.ids.includes(r.id));
+    const tipOf = (r) => (past ? 'Back to Now first' : holds(r) ? 'It is silenced' : 'Silence…');
+    const infra = { goTo: [['Infra File'], ['Target', 'App.dc.html'], ['Request', 'Journey.dc.html']] };
+    const ruleOpens = { href: 'Alerts.dc.html', goTo: [['Infra File'], ['Target', 'App.dc.html']] };
+    const ask = (id, rule, more) => this.show({ kind: 'ask', id, rule, opt: 0, ...more });
+    const act = (t, id, rule, why, more) => (why ? [t, null, why] : past ? [t, null, 'Back to Now first'] : [t, () => ask(id, rule, more)]);
+
+    // What fires, all of one cause.
+    const F = [
+      ['f1', 'http', 'api · r-0f3a2', n5, '10 an hour', 10, 'Journey'], ['f2', 'http', 'bff · passes on the api’s 500s', nb, '10 an hour', 10, 'Journey'],
+      ['f3', 'app', 'api · NullReferenceException', n15, '1 in 15 min', 1, 'Logs'], ['f4', 'events', 'listener · sbts-orders', RULES.events.now(min), '1 in 15 min', 1, 'ServiceBus']
     ];
-    const D = {
-      http_5xx: { name: 'HTTP 5xx', id: 'alert-orders-http-5xx-nonprod', desc: 'One container answered at least 10 requests with 5xx in 1 hour. A BFF 5xx often follows an API 5xx, so both can fire for one fault.', kql: 'AppRequests\n| where AppRoleName in ("api", "bff")\n| where toint(ResultCode) >= 500\n| summarize failed = count() by role = AppRoleName', at: '10 or more in 1 hour, per container', split: 'container', file: 'infra/alerts/main.tf:142', now: 'firing for api and bff since 10:44', nowFg: '#f57e84', last: [{ t: 'Today 10:44', m: 'api and bff · r-0f3a2' }, { t: 'Dec 12 14:02', m: 'api · Postgres failover, 20 min' }] },
-      app_errors: { name: 'App errors', id: 'alert-orders-app-errors-nonprod', desc: 'Our own code in the API or the BFF logged an error in the last 15 minutes. Errors from libraries are not counted.', kql: 'AppExceptions\n| where AppRoleName in ("api", "bff")\n| summarize errors = count() by role = AppRoleName', at: '1 or more in 15 minutes', split: 'role', file: 'infra/alerts/main.tf', now: 'firing for api since 10:44', nowFg: '#f57e84', last: [{ t: 'Today 10:44', m: 'NullReferenceException at CertificateExpiryMapper.cs:41' }, { t: 'Nov 29 09:10', m: 'Timeout calling Redis, 1 error' }] },
-      event_failures: { name: 'Event failures', id: 'alert-orders-event-failures-nonprod', desc: 'The Service Bus listener in the API logged a warning or an error that needs a person. Planned retries (12025) are not counted.', kql: 'AppTraces\n| where AppRoleName == "api"\n| where EventId between (12000 .. 12099) and EventId != 12025\n| summarize failures = count() by EventId', at: '1 or more in 15 minutes', split: 'listener event id', file: 'infra/alerts/main.tf:248', now: 'firing since 10:49', nowFg: '#f57e84', last: [{ t: 'Today 10:49', m: '2 events hit the NullReference, now 2 dead letters' }] },
-      app_silent: { name: 'App silent', id: 'alert-orders-app-silent-nonprod', desc: 'No replica of the API or the BFF sent telemetry for 15 minutes. Every replica is down, or none can reach Application Insights.', kql: 'AppRequests\n| summarize seen = count() by role = AppRoleName', at: 'no telemetry at all in 15 minutes', split: 'role', file: 'infra/alerts/main.tf:90', now: 'quiet', nowFg: '#9fa2a8', last: [{ t: 'never', m: 'in the last 30 days' }] },
-      event_pipeline_silent: { name: 'Event pipeline silent', id: 'alert-orders-event-pipeline-silent-prod', desc: 'The API processed no event from a watched topic for longer than its limit: sbt-organizations 6 hours, sbt-fulfilment 2 days. Off in dev and nonprod, where weekends are quiet.', kql: 'AppTraces\n| where AppRoleName == "api" and EventId == 12010\n| summarize last = max(TimeGenerated) by topic', at: 'no event past the topic’s limit', split: 'topic', file: 'infra/alerts/main.tf:195', now: 'off here · quiet in prod', nowFg: '#9fa2a8', last: [{ t: 'Dec 25 (prod)', m: 'sbt-organizations, resolved after 9 h' }] },
-      app_configuration: { name: 'Started without App Configuration', id: 'alert-orders-app-configuration-nonprod', desc: 'The API or the BFF started without Azure App Configuration and runs on its built-in defaults.', kql: 'AppTraces\n| where Message has "App Configuration unavailable"\n| summarize starts = count() by role = AppRoleName', at: '1 or more in 15 minutes', split: 'role', file: 'infra/alerts/main.tf', now: 'quiet · the 10:41 start read it fine', nowFg: '#9fa2a8', last: [{ t: 'Dec 17 08:30', m: 'bff · network rule change, 12 min' }] },
-      latency: { name: 'Slow responses', id: 'alert-orders-latency-nonprod', desc: 'The P95 response time of the API or the BFF was longer than 5000 ms over 20 or more requests in 1 hour.', kql: 'AppRequests\n| where AppRoleName in ("api", "bff")\n| summarize p95 = percentile(DurationMs, 95), n = count() by role = AppRoleName', at: 'p95 over 5000 ms, 20 or more requests', split: 'role', file: 'infra/alerts/main.tf', now: 'quiet · api p95 is 1.9 s, below 5 s', nowFg: '#d59637', last: [{ t: 'never', m: 'in the last 30 days' }] }
+    const firing = F.filter((f) => fires(RULES[f[1]])).map(([id, k, on, v, limit, lim, href]) => {
+      const r = RULES[k], x = v / lim, seen = !past && !!acked[id];
+      const t = live({ s: 'bad', name: r.name, sub: on + ' · ' + v }, { href: href + '.dc.html', ...infra }, [...(past ? [] : [['Start an Incident', 'Incident.dc.html']]), act('Acknowledge…', 'ack', k, seen ? 'You already did' : ''), act('Silence…', 'silence', k, holds(r) ? 'It is silenced' : ''), act('Close…', 'close', k)]);
+      return { ...t, on: on + (holds(r) ? ' · silenced' : ''), seen, v: String(v), limit, over: Math.min(100, x * 10) + '%', overText: v + ', ' + (x >= 2 ? Math.round(x) + ' times its limit' : 'at its limit'), since: this.hm(r.since), href: href + '.dc.html', ackTip: past ? 'Back to Now first' : seen ? 'You acknowledged it' : 'Acknowledge…', silenceTip: tipOf(r), ack: () => (past || seen ? null : ask('ack', k, { only: id })), silence: () => (past || holds(r) ? null : ask('silence', k)) };
+    });
+    const fired = firing.length;
+
+    const mark = (st, tip) => ({ s: st, tip });
+    const all = Object.keys(RULES).map((k) => {
+      const r = RULES[k], on = fires(r), off = r.prodOnly && env !== 'prod', bad = on && np;
+      const cells = ['dev', 'nonprod', 'prod'].map((e) => (r.prodOnly && e !== 'prod' ? mark('none', 'Off in ' + e) : e === 'nonprod' && on ? mark('bad', 'Firing since ' + this.hm(r.since)) : mark('ok', 'Quiet in ' + e)));
+      return {
+        ...live({ s: 'ok', name: r.name, sub: on ? 'Firing since ' + this.hm(r.since) : 'Quiet' }, ruleOpens, [act('Silence…', 'silence', k, holds(r) ? 'It is silenced' : '', { env }), act('Make Like This for Another Environment…', 'copy', k, r.prodOnly ? '' : 'All 3 environments have it'), act('Turn Off Rule…', 'off', k)]),
+        k, on, limit: r.limit, file: r.file, cells, last: bad ? this.hm(r.since) : r.last[env] || '–', sel: k === pick ? 'true' : 'false', pick: () => set({ rule: k, lim: null, every: null }), silence: () => (past || holds(r) ? null : ask('silence', k, { env })),
+        silenceTip: tipOf(r), beat: this.beat(off ? ' '.repeat(48) : '.'.repeat(47) + (bad ? 'x' : '.')), beatText: off ? 'Off in ' + env : bad ? 'Quiet for 24 hours until ' + this.hm(r.since) : 'Quiet for 24 hours'
+      };
+    });
+    const loud = all.filter((r) => r.on), quiet = all.filter((r) => !r.on);
+    // The picked rule stays in sight when the quiet ones are folded.
+    const rules = s.open ? [...loud, ...quiet] : [...loud, ...quiet.filter((r) => r.k === pick && loud.length)].concat(loud.length ? [] : quiet);
+    const rest = all.length - rules.length;
+
+    // The rule in full, and what another limit would have done.
+    const D = RULES[pick], row = all.find((r) => r.k === pick);
+    const tune = !!D.range && np, limit = s.lim == null ? D.lim : s.lim, every = s.every || 5;
+    let tuned = { every: [], under: 'M0 0', overs: 'M0 0', line: 'M0 0', chart: '', result: '', min: '0', max: '1', step: '1', limit: '0', limitText: '' };
+    if (tune) {
+      const cap = D.range[1], today = D.now(min), v = Array.from({ length: 30 }, (_, i) => (i === 29 ? today : (D.days.find((x) => x[0] === 29 - i) || [0, 0])[1]));
+      const hgt = (x) => Math.min(54, x / cap * 50), bar = (x, i) => 'M' + (i * 10 + 1) + ' 55v-' + Math.max(1, hgt(x)).toFixed(1) + 'h8V55Z';
+            const seenAt = (step, l) => { for (let t = 644 - Math.floor(3 / step) * step; t <= min; t += step) if (t >= 641 && D.now(t) >= l) return t; return 0; };
+      const base = seenAt(5, D.lim), when = seenAt(every, limit), diff = base - when;
+      const over = v.map((x, i) => (i === 29 ? !!when : x > 0 && x >= limit)), count = over.filter(Boolean).length;
+      tuned = {
+        every: [1, 5, 15].map((m) => ({ t: m + ' min', on: m === every ? 'true' : 'false', pick: () => set({ every: m }) })),
+        under: v.map((x, i) => (over[i] ? '' : bar(x, i))).join('') || 'M0 0', overs: v.map((x, i) => (over[i] ? bar(x, i) : '')).join('') || 'M0 0', line: 'M0 ' + (55 - hgt(limit)).toFixed(1) + 'H300',
+        min: String(D.range[0]), max: String(cap), step: String(D.range[2]), limit: String(limit), limitText: limit + D.unit,
+        chart: 'Highest value on each of 30 days, limit ' + limit + D.unit + ': ' + plural(count, 'day') + ' over it',
+        result: 'fires on ' + plural(count, 'day') + ' of 30, today ' + (when ? 'at ' + this.hm(when) + (diff > 0 && base ? ', ' + diff + ' min sooner' : diff < 0 && base ? ', ' + -diff + ' min later' : '') : 'not')
+      };
+    }
+    const d = {
+      ...row, ...word({ s: D.prodOnly && env !== 'prod' ? 'none' : 'ok' }), ...tuned, tune, kps: this.code(D.kql, 'kql'), at: D.at, tells: 'ag-orders-' + env + ' · the team’s mail group', changed: tune && (limit !== D.lim || every !== 5),
+      slide: (ev) => set({ lim: Number(ev.target.value) }), last: [...(fires(D) && np ? [{ t: 'Today ' + this.hm(D.since), m: D.today }] : []), ...(np || pick === 'pipe' ? D.hist.map(([t, m]) => ({ t, m })) : D.last[env] ? [{ t: D.last[env], m: 'In ' + env }] : [])],
+      task: (ev) => this.show({ kind: 'say', ...this.at(ev, 320, 140), thing: { s: row.s, word: row.word, name: D.name + ' rule', sub: 'limit ' + limit + D.unit + ', every ' + every + ' min' } })
     };
-    const d = { ...D[pick], firing: ['http_5xx', 'app_errors', 'event_failures'].includes(pick) };
-    const RG = 'rg-orders-containers-nonprod-eus-001';
-    const scope = (rid) => '/subscriptions/‹nonprod subscription›/resourceGroups/' + RG + '/providers/Microsoft.Insights/scheduledQueryRules/' + rid;
-    const C = {
-      one: { title: 'Silence ' + d.name + ' in nonprod for 1 hour?', what: 'The rule keeps running and shows here; the team’s mail group hears nothing until 11:58.', cmd: 'az monitor alert-processing-rule create -n silence-' + pick.replace(/_/g, '-') + '-np -g ' + RG + ' \\\n  --rule-type RemoveAllActionGroups --scopes ' + scope(d.id) + ' \\\n  --schedule-start-datetime "2026-12-26 10:58:00" --schedule-end-datetime "2026-12-26 11:58:00"' },
-      all: { title: 'Silence all 4 firings in nonprod for 1 hour?', what: 'HTTP 5xx, App errors and Event failures keep running and show here; the team’s mail group hears nothing until 11:58.', cmd: 'az monitor alert-processing-rule create -n silence-ord-812-np -g ' + RG + ' \\\n  --rule-type RemoveAllActionGroups \\\n  --scopes ' + scope('alert-orders-http-5xx-nonprod') + ' ' + scope('alert-orders-app-errors-nonprod') + ' ' + scope('alert-orders-event-failures-nonprod') + ' \\\n  --schedule-start-datetime "2026-12-26 10:58:00" --schedule-end-datetime "2026-12-26 11:58:00"' }
+    if (!d.last.length) d.last = [{ t: '30 days', m: 'It has not fired' }];
+
+    // What went wrong and set nothing off.
+    const same = ['Restore to This Time…', null, 'It was the same at ' + time.hm + ' as it is now'];
+    const blind = [
+      from(10, 41) && ['slow', { s: 'warn', name: 'GET /certificates is slow', sub: 'p95 1.9 s, was 250 ms' }, '10:41', 'Postgres', 'makeSlow'],
+      from(10, 37) && ['empty', { s: 'warn', name: 'Certificates:Issuer lost its value', sub: from(10, 44) ? '7 min before the first alert' : from(10, 41) ? 'r-0f3a2 trips over it' : 'nothing reads it yet' }, '10:37', 'Config', 'makeEmpty']
+    ].filter(Boolean).map(([, t, since, href, p]) => ({ ...live(t, { href: href + '.dc.html', restore: href === 'Config' ? same : null }, [change('Make an Alert…', p)]), since, href: href + '.dc.html', make: () => plan(p) }));
+
+    // Suspects: same three, same order, same ticks as on System.
+    const suspects = [
+      ['config', 'Config change', { s: 'warn', name: 'Certificates:Issuer emptied', sub: '10:37 · #51941' }, 637, [1, 1, 1], 'Config', 'restore', 'Restore…', '#51941 deploy-configuration, PR 8837'],
+      ['deploy', 'Release', { s: 'bad', name: 'api r-0f3a2', sub: '10:41 · ORD-812' }, 641, [1, 1, 0], 'App', 'rollback', 'Move Traffic…', '#51938 build-deploy-api, ORD-812'],
+      ['database', 'Migration', { s: 'warn', name: '20261226_AddRotation', sub: '10:40 · ORD-812' }, 640, [1, 0, 0], 'Postgres', '', '', 'Slows the certificates list 40×, fails nothing']
+    ].map(([k, kind, t, m, checks, href, p, undoTip, tip]) => ({
+      ...live(t, { href: href + '.dc.html', goTo: [['Source'], ['Run', 'Pipeline.dc.html'], ['Pull Request'], ['Ticket', 'Main.dc.html']], restore: p ? same : null }, p ? [change(undoTip, p)] : []),
+      k, kind, tip: tip + '. Shows the minute before', note: '', at: this.hm(m), href: href + '.dc.html', jump: () => set({ t: m - 1, playing: false }), checks: checks.map((c) => ({ yes: !!c, no: !c })), undo: p && !past ? () => plan(p) : null, undoTip
+    }));
+
+    const asOf = past ? ' at ' + time.hm : '';
+    const h = word(fired ? { s: 'bad', title: 'Nonprod' + asOf + ': ' + plural(fired, 'alert') + ', one cause', facts: 'Certificates:Issuer is empty since 10:37 · dev and prod are quiet' }
+      : { s: 'ok', title: 'Alerts' + asOf + ': nothing fires', facts: '7 rules in 3 environments' });
+    const read = fired ? 'Restoring the Issuer clears all ' + fired + ': each one throws on the empty value.' : from(10, 41) ? 'r-0f3a2 fails already. The rules look every 5 minutes, so the first alert comes at 10:44.' : from(10, 37) ? 'The Issuer went empty at 10:37 and no rule watches for that.' : 'Quiet.';
+    const line = { text: s.told ? 'You: “' + s.told + '” I’m reading it.' : read, fix: fired > 0 && !past };
+
+    const spot = { x: '300px', y: '300px', left: false }, first = firing[0] || all[0];
+    const demo = { menu: { kind: 'menu', ...spot, thing: first, rows: first.rows }, point: { kind: 'say', ...spot, thing: first }, confirm: { kind: 'ask', id: 'silence', rule: 'all', opt: 0 } }[this.props.show ?? ''];
+    const fl = s.float === undefined ? demo : s.float, is = (kind) => !!fl && fl.kind === kind;
+    const opt = (fl && fl.opt) || 0;
+    const LONG = [['1 hour', '11:58', '11:58:00'], ['4 hours', '14:58', '14:58:00'], ['Until 18:00', '18:00', '18:00:00']], len = LONG[opt] || LONG[0];
+    const se = (fl && fl.env) || 'nonprod', every3 = (fl && fl.rule) === 'all', T = RULES[(fl && fl.rule) || pick] || D, group = every3 ? [RULES.http, RULES.app, RULES.events].filter(fires) : [T];
+    const what = every3 ? 'all ' + fired + ' alerts' : T.name, sname = every3 ? 'silence-ord-812-np' : 'silence-' + T.id + '-' + (se === 'nonprod' ? 'np' : se);
+    const ids = every3 ? ['f1', 'f2', 'f3', 'f4'] : [(fl && fl.only) || 'f1'];
+    const state = (to) => 'az rest --method post --url "https://management.azure.com/‹alert id›/changestate?api-version=2019-03-01&newState=' + to + '"' + (every3 ? '\n# once for each of the ' + fired + ' alerts' : '');
+    const rm = silenced[(fl && fl.nth) || 0], aid = 'az monitor scheduled-query ', thisEnv = np ? 'nonprod' : env;
+    const PLAN = {
+      silence: ['Silence ' + what + '?', se, 'az monitor alert-processing-rule create -n ' + sname + ' -g ' + RG.replace('nonprod', se) + ' --rule-type RemoveAllActionGroups --scopes ' + group.map((r) => scope(r, se)).join(' ') + ' --schedule-start-datetime "2026-12-26 10:58:00" --schedule-end-datetime "2026-12-26 ' + len[2] + '"', [['Does', 'The mail group hears nothing until ' + len[1] + '. ' + (group.length > 1 ? 'The rules keep running and show here.' : 'The rule keeps running and shows here.')], ...(se === 'prod' ? [['Watch', 'This changes prod.']] : []), ['Undo', 'Remove the Silence…']], 'Silence', 'Silence', { label: 'For', opts: LONG.map((x) => x[0]), then: () => ({ silenced: [...(s.silenced || []), { t: group.map((r) => r.name).join(', ') + ' in ' + se, ids: se === 'nonprod' ? group.map((r) => r.id) : [], until: len[1], name: sname }] }) }],
+      unsilence: ['Remove the silence?', 'nonprod', 'az monitor alert-processing-rule delete -n ' + (rm ? rm.name : '‹silence›') + ' -g ' + RG + ' --yes', [['Does', 'The mail group hears the next firing again.'], ['Undo', 'Silence…']], 'Remove', 'Remove silence', { then: () => ({ silenced: (s.silenced || []).filter((x) => x !== rm) }) }],
+      ack: ['Acknowledge ' + what + '?', 'nonprod', state('Acknowledged'), [['Does', 'Says you are on it. ' + (every3 ? 'They stay' : 'It stays') + ' here until the cause is gone.'], ['Undo', 'The same command with New']], 'Acknowledge', 'Acknowledge', { then: () => ({ acked: { ...acked, ...Object.fromEntries(ids.map((x) => [x, true])) } }) }],
+      close: ['Close ' + what + '?', 'nonprod', state('Closed'), [['Does', 'Takes it off this list. It fires again at the next look while the api fails.'], ['Undo', 'The same command with New']], 'Close', 'Close'],
+      copy: ['Make ' + T.name + ' for nonprod?', 'nonprod', 'az rest --method put --url "https://management.azure.com' + scope(T) + '?api-version=2023-03-15-preview" --body @alert-orders-' + T.id + '-nonprod.json', [['Does', 'The same query and limits on nonprod, telling ag-orders-nonprod.'], ['Watch', 'infra/alerts/main.tf turns it off there. The next apply-alerts run removes it.'], ['Undo', 'The same address with --method delete']], 'Make Rule', 'Make ' + T.name],
+      off: ['Turn off ' + T.name + '?', thisEnv, aid + 'update -n alert-orders-' + T.id + '-' + thisEnv + ' -g ' + RG.replace('nonprod', thisEnv) + ' --disabled true', [['Does', 'It stops looking. Nothing tells you when this happens again.'], ...(thisEnv === 'prod' ? [['Watch', 'This changes prod.']] : []), ['Watch', 'The next apply-alerts run turns it on again'], ['Undo', 'The same command with false']], 'Turn Off', 'Turn off ' + T.name],
+      makeSlow: ['Make an alert for GET /certificates?', 'nonprod', aid + 'create -n alert-orders-certificates-p95-nonprod -g ' + RG + ' --scopes ‹log-orders-np-eus-001› --condition "max p95 from \'q\' > 1000" --condition-query q="AppRequests | where Name == \'GET /certificates\' | summarize p95 = percentile(DurationMs, 95)" --evaluation-frequency 5m --window-size 15m --severity 2', [['Does', 'Fires when p95 of this one endpoint is over 1 s for 15 minutes. It fires at once: p95 is 1.9 s.'], ['Watch', 'Add it to infra/alerts/main.tf too, or the other environments lack it'], ['Undo', 'The same name with delete']], 'Make Alert', 'New alert'],
+      makeEmpty: ['Make an alert for emptied keys?', 'nonprod', aid + 'create -n alert-orders-key-emptied-nonprod -g ' + RG + ' --scopes ‹log-orders-np-eus-001› --condition "count \'q\' > 0" --condition-query q="AppTraces | where Message startswith \'Configuration value is empty\'" --evaluation-frequency 5m --window-size 5m --severity 2', [['Does', 'Fires when an app reads a key that has no value.'], ['Undo', 'The same name with delete']], 'Make Alert', 'New alert'],
+      restore: ['Restore Certificates:Issuer?', 'nonprod', 'az appconfig kv restore --name appcs-orders-np-eus-001 --key "Certificates:Issuer" --datetime "2026-12-26T10:36:00Z" --yes', [['Does', 'Puts back the value from 10:36. The api reads it on its next refresh.'], ['Now', '400 requests a minute, 12 of them fail'], ['As', 'you, Contributor until 12:40'], ['Watch', 'The next config run empties it again until PR 8837 is fixed'], ['Undo', 'The same command with 10:38']], 'Restore', 'Restore Issuer'],
+      rollback: ['Move nonprod traffic to r-8c1d4?', 'nonprod', 'az containerapp ingress traffic set -n ca-orders-np-eus-api -g ' + RG + ' --revision-weight ca-orders-np-eus-api--r-8c1d4=100 ca-orders-np-eus-api--r-0f3a2=0', [['Does', 'All api traffic goes to the last good revision. r-0f3a2 stays at 0%.'], ['Now', '400 requests a minute, 12 of them fail'], ['As', 'you, Contributor until 12:40'], ['Undo', 'The same command with the weights swapped']], 'Move Traffic', 'Move traffic']
     };
+    const p = is('ask') ? PLAN[fl.id] : null, more = (p && p[6]) || {};
+    const lead = s.lead === undefined ? this.props.show === 'lead' : s.lead;
+    const send = (text) => this.hide({ lead: true, said: { ...fl.thing, text, at: time.hm } });
     return {
-      rules, envs, firing, d, histEnv: env,
-      confirm: !!confirm, c: confirm ? C[confirm] : C.one,
-      silenceOne: () => this.setState({ confirm: 'one' }),
-      silenceAll: () => this.setState({ confirm: 'all' }),
-      closeConfirm: () => this.setState({ confirm: null })
+      theme, time, h, line, runs: String(1 + (min >= 598 ? 1 : 0)), fired: String(fired),
+      tellTip: 'Quotes this page: Alerts, ' + time.hm + '. ↩ sends',
+      tellPage: (ev) => { const t = ev.key === 'Enter' ? ev.target.value.trim() : ''; if (!t) return; ev.target.value = ''; set({ told: t, said: { s: h.s, word: h.word, name: 'Alerts', sub: time.hm, text: t, at: time.hm } }); },
+      more: is('more') ? fl : null, openMore: (ev) => this.show({ kind: 'more', ...this.at(ev, 288, 60) }),
+      menu: is('menu') ? { ...fl, ...fl.thing, items: this.items(fl.rows), fly: 'float menu fly' + (fl.left ? ' left' : '') } : null,
+      say: is('say') ? { ...fl, ...fl.thing, quick: ['Why?', 'Fix it', 'Watch it'].map((t) => ({ t, go: () => send(t) })) } : null,
+      typed: (ev) => { this.text = ev.target.value; }, send: () => { const t = (this.text || '').trim(); this.text = ''; if (t) send(t); },
+      ask: p ? {
+        title: p[0], env: p[1], cmd: p[2], rows: p[3].map(([k, v]) => ({ k, v })), yes: p[4], note: more.note || '',
+        hasOpts: !!more.opts, optLabel: more.label || '', opts: (more.opts || []).map((t, i) => ({ t, on: i === opt ? 'true' : 'false', pick: () => set({ float: { ...fl, opt: i } }) })),
+        run: () => this.hide({ ran: p[5], ...(more.then ? more.then() : {}) })
+      } : null,
+      ran: s.ran || '', dismiss: () => set({ ran: '' }), close: () => this.hide(), keys: (ev) => this.keys(ev),
+      lead, leadOn: lead ? 'true' : 'false', openLead: () => set({ lead: !lead }), closeLead: () => set({ lead: false }), said: s.said || null,
+      past, env, canStart: fired > 0 && !past, anyFired: fired > 0, noneFired: fired === 0, quietText: from(10, 41) ? 'Nothing fires yet' : 'Nothing fires', firedText: plural(fired, 'alert') + ', ' + plural(loud.length, 'rule'),
+      firing, rules, d, blind, blindCount: blind.length ? String(blind.length) : '', noBlind: blind.length === 0, suspects,
+      rest: String(rest || quiet.length), open: s.open || !loud.length ? 'true' : 'false', toggle: () => set({ open: !s.open }),
+      ackAll: () => ask('ack', 'all'), silenceAll: () => ask('silence', 'all'), restore: () => plan('restore'),
+      silences: silenced.map((x, nth) => ({ ...x, until: 'by you, until ' + x.until, remove: () => ask('unsilence', '', { nth }) })), hasSilence: silenced.length > 0, silenceCount: String(silenced.length),
+      envs: ['dev', 'nonprod', 'prod'].map((id) => ({ id, on: id === env ? 'true' : 'false', pick: () => set({ env: id }) }))
     };
   }
 }

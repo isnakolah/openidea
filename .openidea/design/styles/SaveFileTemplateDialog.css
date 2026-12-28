@@ -1,0 +1,52 @@
+/* src/features/templates/files/SaveFileTemplateDialog.module.css */
+.SaveFileTemplateDialog__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4) var(--space-4);
+}
+.SaveFileTemplateDialog__identity {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.SaveFileTemplateDialog__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-ui);
+}
+.SaveFileTemplateDialog__body {
+  width: 100%;
+  min-height: 160px;
+  max-height: 280px;
+  padding: 6px 8px;
+  appearance: none;
+  border: 0;
+  border-radius: var(--radius-control, 4px);
+  background: var(--bg-field, var(--bg-input));
+  box-shadow: inset 0 0 0 1px var(--border-button);
+  color: var(--fg-strong);
+  font-family: var(--font-mono);
+  font-size: var(--fs-ui);
+  line-height: 1.45;
+  resize: vertical;
+  outline: none;
+}
+.SaveFileTemplateDialog__body:focus, .SaveFileTemplateDialog__body[data-shown~="focus"] {
+  box-shadow: inset 0 0 0 1px var(--focus-ring), 0 0 0 1px var(--focus-ring);
+}
+.SaveFileTemplateDialog__error {
+  color: var(--danger);
+  font-size: var(--fs-small);
+}
+@media (forced-colors: active) {
+  .SaveFileTemplateDialog__body {
+    border: 1px solid FieldText;
+  }
+  .SaveFileTemplateDialog__body:focus, .SaveFileTemplateDialog__body[data-shown~="focus"] {
+    outline: 2px solid Highlight;
+  }
+}

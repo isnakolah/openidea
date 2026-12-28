@@ -758,6 +758,8 @@ export interface OpenOptions {
   /** Open as a pinned tab (e.g. dropped onto the pinned tabs row). */
   pinned?: boolean;
   focus?: boolean;
+  /** Adds the tab and leaves the one in front where it is, whatever else is being opened. */
+  background?: boolean;
   /** Open in the text editor even when a file editor provider claims the file (SVG as text). */
   asText?: boolean;
   /** False: leave files that go to another application unopened (autoscroll must not launch apps). */

@@ -1,0 +1,58 @@
+/* src/features/settings/components/SshFolderDialog.module.css */
+.SshFolderDialog__browser {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 12px 16px;
+}
+.SshFolderDialog__browserPath {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.SshFolderDialog__pathInput {
+  flex: 1;
+  min-width: 0;
+}
+.SshFolderDialog__browserList {
+  height: 260px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control, 4px);
+}
+.SshFolderDialog__browserRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  width: 100%;
+  height: var(--h-list-row);
+  padding: 0 8px;
+  border: none;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+.SshFolderDialog__browserRow:hover, .SshFolderDialog__browserRow[data-shown~="hover"] {
+  background: var(--bg-tree-hover);
+}
+.SshFolderDialog__browserRowSelected, .SshFolderDialog__browserRowSelected:hover, .SshFolderDialog__browserRowSelected[data-shown~="hover"] {
+  background: var(--bg-tree-selected);
+}
+.SshFolderDialog__browserStatus {
+  padding: 8px;
+  color: var(--fg-subtle);
+}
+.SshFolderDialog__browserError {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  padding: 8px;
+  color: var(--danger);
+}
+.SshFolderDialog__browserAuth {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}

@@ -1,0 +1,25 @@
+{
+  "title": "A trail of 400 steps",
+  "group": "azure-agents-followed",
+  "place": 260,
+  "ownStyles": true,
+  "rows": [
+    { "id": "looking-back-and-the-record", "title": "Looking back, and the record" }
+  ],
+  "frames": [
+    {
+      "id": "follow-trail",
+      "title": "A trail of 400 steps",
+      "caption": "Follow for agents in Azure, the database, requests, the browser and the terminal.",
+      "row": "looking-back-and-the-record",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 960,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 966 },
+        { "id": "found-by-typing", "title": "Found by typing", "height": 966 }
+      ]
+    }
+  ]
+}

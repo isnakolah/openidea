@@ -1,0 +1,487 @@
+/* src/phone/PhoneGate.module.css */
+.PhoneGate__gate {
+  --h-button: 38px;
+  --h-field: 38px;
+  --toolbar-icon-button-size: 36px;
+  --fs-ui: 14px;
+  --fs-small: 12.5px;
+  font-size: var(--fs-ui);
+}
+.PhoneGate__notice, .PhoneGate__recovery {
+  --h-button: 34px;
+  --fs-ui: var(--fs-input-large);
+  --fs-small: 13px;
+  font-size: var(--fs-ui);
+}
+.PhoneGate__gate {
+  position: fixed;
+  z-index: var(--z-panel);
+  inset: 0 0 auto;
+  height: var(--visible-height, 100%);
+  display: flex;
+  flex-direction: column;
+  padding: var(--safe-area-top) var(--safe-area-right) var(--safe-area-bottom, 0px) var(--safe-area-left);
+  background: var(--bg-frame);
+  color: var(--fg);
+}
+.PhoneGate__screen {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.PhoneGate__workbench {
+  height: 100%;
+}
+.PhoneGate__workbench[inert] {
+  visibility: hidden;
+}
+.PhoneGate__wordmark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1-5);
+  color: var(--fg-strong);
+  font-size: calc(var(--fs-input-large) + 2px);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.PhoneGate__brand {
+  height: calc(var(--phone-hit, 44px) + var(--space-3));
+  padding-inline-start: var(--space-3);
+}
+.PhoneGate__bar {
+  flex: none;
+  display: flex;
+  height: 48px;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-1);
+}
+.PhoneGate__barText {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+.PhoneGate__barText h1 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--fg-strong);
+}
+.PhoneGate__barText span, .PhoneGate__barText h1, .PhoneGate__widget strong, .PhoneGate__widget small {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.PhoneGate__barText span {
+  font-size: var(--fs-small);
+  color: var(--fg-secondary);
+}
+.PhoneGate__bar .PhoneGate__actions {
+  min-width: var(--phone-hit, 44px);
+}
+.PhoneGate__bar button {
+  width: var(--phone-hit, 44px);
+  height: var(--phone-hit, 44px);
+}
+.PhoneGate__panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin: 0 var(--island-gap) var(--island-gap);
+  border-radius: var(--island-radius);
+  background: var(--bg-island);
+  overflow: hidden;
+}
+.PhoneGate__codeEntry input::placeholder, .PhoneGate__manualEntry input::placeholder {
+  color: var(--fg-muted);
+}
+.PhoneGate__deleteBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  text-align: start;
+}
+.PhoneGate__deleteBody strong {
+  color: var(--fg-strong);
+}
+.PhoneGate__form, .PhoneGate__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-2);
+}
+.PhoneGate__form {
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.PhoneGate__form > * {
+  flex: none;
+}
+.PhoneGate__step, .PhoneGate__codeEntry, .PhoneGate__manualEntry, .PhoneGate__pairPrimary, .PhoneGate__bottom, .PhoneGate__codeEntry label, .PhoneGate__manualEntry label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+.PhoneGate__pairPrimary {
+  gap: var(--space-2);
+}
+.PhoneGate__scanButton, .PhoneGate__manualToggle {
+  width: 100%;
+  height: auto;
+  font-weight: 500;
+  border-radius: var(--radius-control);
+}
+.PhoneGate__scanButton {
+  min-height: var(--phone-hit, 44px);
+  padding-block: var(--space-2);
+  font-size: var(--fs-ui);
+}
+.PhoneGate__manualToggle {
+  min-height: 34px;
+  padding-block: var(--space-1);
+  font-size: var(--fs-small);
+  color: var(--link);
+  --icon-color: currentColor;
+}
+.PhoneGate__manualEntry {
+  padding-top: var(--space-1);
+}
+.PhoneGate__secondaryChoices {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--space-1);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+.PhoneGate__helpBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+.PhoneGate__helpSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.PhoneGate__helpSection + .PhoneGate__helpSection {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+.PhoneGate__helpSection h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--fg-strong);
+}
+.PhoneGate__helpBody p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--fg-secondary);
+}
+.PhoneGate__helpBody strong {
+  font-size: 13px;
+  font-weight: 530;
+  color: var(--fg-strong);
+}
+.PhoneGate__bottom {
+  padding: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+.PhoneGate__form h2, .PhoneGate__empty h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--fg-strong);
+}
+.PhoneGate__panel p, .PhoneGate__form .PhoneGate__choice > span > span, .PhoneGate__tip, .PhoneGate__empty {
+  font-size: 13px;
+  color: var(--fg-secondary);
+  line-height: 1.45;
+  margin: 0;
+}
+.PhoneGate__form .PhoneGate__choice > span > strong {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--fg-strong);
+}
+.PhoneGate__form .PhoneGate__choice > span > span {
+  font-size: 12.5px;
+  line-height: 17px;
+}
+.PhoneGate__panel .PhoneGate__error, .PhoneGate__notice {
+  color: var(--danger);
+}
+.PhoneGate__error, .PhoneGate__notice > span, .PhoneGate__choice, .PhoneGate__tip, .PhoneGate__endpoint, .PhoneGate__identity strong, .PhoneGate__directory {
+  overflow-wrap: anywhere;
+}
+.PhoneGate__form strong, .PhoneGate__codeEntry label, .PhoneGate__manualEntry label {
+  font-weight: 530;
+  color: var(--fg-strong);
+}
+.PhoneGate__codeEntry {
+  margin-top: auto;
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-4);
+}
+.PhoneGate__codeEntry label, .PhoneGate__manualEntry label {
+  font-size: 13px;
+}
+.PhoneGate__gate input {
+  min-width: 0;
+  font-size: 16px;
+}
+.PhoneGate__choice, .PhoneGate__command, .PhoneGate__directory, .PhoneGate__identity {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  text-align: start;
+  min-height: 50px;
+  padding: var(--space-2-5, 10px) var(--space-2);
+  gap: var(--space-2);
+  border-radius: var(--radius-popup);
+}
+.PhoneGate__choice > svg:last-child {
+  color: var(--fg-muted);
+}
+.PhoneGate__choice + .PhoneGate__choice {
+  border-top: 1px solid var(--border);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.PhoneGate__directory {
+  min-height: var(--phone-hit, 44px);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
+  gap: var(--space-1-5);
+  border-radius: var(--radius-selection);
+}
+.PhoneGate__choice > span {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+.PhoneGate__choice svg, .PhoneGate__tip svg, .PhoneGate__directory svg, .PhoneGate__notice button {
+  flex: none;
+}
+.PhoneGate__choice, .PhoneGate__directory {
+  transition: background-color var(--dur-fast) var(--ease);
+}
+.PhoneGate__choice:active, .PhoneGate__choice[data-shown~="active"], .PhoneGate__directory:active, .PhoneGate__directory[data-shown~="active"] {
+  background: var(--bg-hover);
+}
+.PhoneGate__selected {
+  background: var(--bg-tree-selected);
+  padding-inline-start: var(--space-2);
+}
+.PhoneGate__identity, .PhoneGate__command {
+  background: var(--bg-elev);
+}
+.PhoneGate__command {
+  padding: var(--space-2) var(--space-3);
+  justify-content: space-between;
+}
+.PhoneGate__command code, .PhoneGate__endpoint {
+  font: 400 var(--fs-code)/var(--lh-code) var(--font-mono);
+  user-select: text;
+}
+.PhoneGate__endpoint {
+  color: var(--fg-secondary);
+}
+.PhoneGate__tip {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  background: var(--bg-feedback-info);
+  border: 1px solid var(--border-feedback-info);
+  border-radius: var(--radius-control);
+  padding: var(--space-3);
+}
+.PhoneGate__pathBar, .PhoneGate__actions, .PhoneGate__recovery, .PhoneGate__disconnected, .PhoneGate__notice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+}
+.PhoneGate__actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.PhoneGate__form .PhoneGate__actions button {
+  flex: 1;
+  min-height: var(--phone-hit, 44px);
+  padding-inline: var(--space-3);
+  font-size: 14px;
+  font-weight: 500;
+  border-radius: var(--radius-control);
+}
+.PhoneGate__pathBar {
+  padding: var(--space-2) var(--space-1) var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  gap: var(--space-3);
+}
+.PhoneGate__pathBar > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.PhoneGate__sectionTitle {
+  margin: 0;
+  padding: var(--space-3) var(--space-3) var(--space-1-5);
+  color: var(--fg-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.PhoneGate__empty {
+  padding: var(--space-4);
+  margin: auto;
+  text-align: center;
+}
+.PhoneGate__notice, .PhoneGate__recovery, .PhoneGate__disconnected {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--fs-small);
+  color: var(--fg-secondary);
+  background: var(--bg-frame);
+}
+.PhoneGate__notice[role="alert"] {
+  background: var(--bg-feedback-error);
+  color: var(--fg-strong);
+  border: 1px solid var(--border-feedback-error);
+  border-radius: var(--radius-control);
+  margin: var(--space-1-5);
+  max-height: 40%;
+  overflow: auto;
+}
+.PhoneGate__notice > span {
+  flex: 1 1 160px;
+}
+.PhoneGate__notice > .PhoneGate__actions {
+  margin-left: auto;
+}
+.PhoneGate__notice button, .PhoneGate__recovery button {
+  position: relative;
+  min-height: 34px;
+}
+.PhoneGate__notice button::after, .PhoneGate__recovery button::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+}
+.PhoneGate__recovery > span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-end: auto;
+}
+.PhoneGate__widget {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  text-align: start;
+  min-height: var(--phone-hit, 44px);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-toolbar-button);
+  --remote-badge-ring: var(--bg-frame);
+}
+.PhoneGate__widgetBadge {
+  width: 30px;
+  height: 30px;
+  font-size: 12px;
+}
+.PhoneGate__widget > span:last-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.PhoneGate__widget strong {
+  font-size: var(--fs-input-large);
+  font-weight: 520;
+  display: flex;
+  align-items: center;
+}
+.PhoneGate__widget strong span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.PhoneGate__widget strong svg {
+  flex: none;
+  margin-inline-start: var(--space-1);
+  vertical-align: middle;
+}
+.PhoneGate__widget small {
+  contain: inline-size;
+  font-size: var(--fs-small);
+  color: var(--fg-secondary);
+}
+.PhoneGate__widget small.PhoneGate__relayed {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.PhoneGate__widget small.PhoneGate__relayed > span:last-child {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.PhoneGate__relayDot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--warning);
+}
+.PhoneGate__quickPopover {
+  --h-list-row: var(--phone-hit, 44px);
+  min-width: 240px;
+  max-width: min(320px, calc(100vw - 24px));
+  padding: var(--space-1);
+}
+.PhoneGate__quickMeta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: var(--space-2) var(--space-2);
+  font-size: var(--fs-small);
+  color: var(--fg-secondary);
+  border-bottom: 1px solid var(--border-popup);
+  margin-bottom: var(--space-1);
+}
+html[data-phone-scanning], html[data-phone-scanning] body, html[data-phone-scanning] .PhoneGate__panel, html[data-phone-scanning] .PhoneGate__gate {
+  background: transparent !important;
+}
+.PhoneGate__scanner {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+}
+.PhoneGate__viewfinder {
+  width: min(70vw, 280px);
+  aspect-ratio: 1;
+  border: 3px solid var(--fg-on-accent);
+  border-radius: var(--radius-dialog);
+}
+.PhoneGate__scannerHint {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-popup);
+  background: var(--bg-popup);
+  color: var(--fg);
+  text-align: center;
+}

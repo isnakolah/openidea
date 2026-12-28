@@ -1,0 +1,27 @@
+{
+  "title": "The Lead’s window: it answers by pointing",
+  "group": "azure-agents-followed",
+  "place": 290,
+  "ownStyles": true,
+  "rows": [
+    { "id": "the-rest-of-the-ide", "title": "The rest of the IDE" }
+  ],
+  "frames": [
+    {
+      "id": "follow-lead",
+      "title": "The Lead’s window: it answers by pointing",
+      "caption": "Follow for agents in Azure, the database, requests, the browser and the terminal.",
+      "row": "the-rest-of-the-ide",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 960,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 966 },
+        { "id": "sources", "title": "Sources", "height": 966 },
+        { "id": "it-points", "title": "It points", "height": 966 },
+        { "id": "a-change", "title": "A change", "height": 966 }
+      ]
+    }
+  ]
+}

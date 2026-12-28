@@ -1,0 +1,41 @@
+/* src/features/vcs/BlamePopup.module.css */
+.BlamePopup__popup {
+  width: max-content;
+  max-height: min(480px, 65vh);
+  overflow: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+  line-height: 1.5;
+}
+.BlamePopup__content {
+  max-inline-size: min(540px, 80vw);
+  padding: 10px var(--space-3);
+}
+.BlamePopup__header {
+  color: var(--fg);
+  line-height: 1.45;
+}
+.BlamePopup__hashLink {
+  max-inline-size: 100%;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.BlamePopup__hashLink:hover, .BlamePopup__hashLink[data-shown~="hover"] {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.BlamePopup__subject {
+  margin-block-start: var(--space-3);
+  color: var(--fg-strong);
+  font-weight: 600;
+  white-space: pre-wrap;
+}
+.BlamePopup__body {
+  margin-block-start: var(--space-2);
+  color: var(--fg);
+  white-space: pre-wrap;
+}

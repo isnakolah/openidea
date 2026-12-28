@@ -1,0 +1,134 @@
+/* src/features/agents/follow/StepLine.module.css */
+.StepLine__line {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  box-sizing: border-box;
+  height: 32px;
+  margin-top: var(--island-gap);
+  padding: 0 var(--space-3) 0 var(--space-2);
+  overflow: hidden;
+  container-type: inline-size;
+  border-radius: var(--island-radius);
+  background: var(--bg-island);
+  color: var(--fg);
+  font-size: var(--fs-ui);
+}
+.StepLine__inside {
+  flex: none;
+  margin-top: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
+}
+.StepLine__inside .StepLine__reading {
+  inset-inline: 0;
+}
+.StepLine__mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  color: var(--accent);
+}
+.StepLine__turns {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-1);
+}
+.StepLine__count {
+  flex: none;
+  box-sizing: border-box;
+  min-width: 64px;
+  height: var(--h-control);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg-muted);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+  white-space: nowrap;
+  cursor: default;
+}
+.StepLine__count:hover, .StepLine__count[data-shown~="hover"], .StepLine__count[aria-expanded="true"] {
+  background: var(--bg-hover);
+}
+.StepLine__count:focus-visible, .StepLine__count[data-shown~="focus-visible"] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.StepLine__caption {
+  display: flex;
+  flex: 1;
+  gap: var(--space-2);
+  align-items: baseline;
+  min-width: 0;
+  padding: 0 var(--space-2);
+}
+.StepLine__title, .StepLine__why {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.StepLine__title {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.StepLine__why {
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--fg-secondary);
+}
+.StepLine__progress {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  padding-inline-end: var(--space-1);
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.StepLine__skip {
+  flex: none;
+}
+.StepLine__main {
+  flex: none;
+  min-width: 116px;
+}
+.StepLine__reading {
+  position: absolute;
+  top: 0;
+  inset-inline: var(--island-radius);
+  height: 2px;
+  background: var(--agent-claude);
+  transform-origin: left;
+  animation: StepLine__runDown var(--left) linear both;
+}
+@keyframes StepLine__runDown {
+  from {
+    transform: scaleX(var(--from));
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+@container (max-width: 560px) {
+  .StepLine__turns, .StepLine__progress, .StepLine__skip {
+    display: none;
+  }
+  .StepLine__count, .StepLine__main {
+    min-width: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .StepLine__reading {
+    display: none;
+  }
+}

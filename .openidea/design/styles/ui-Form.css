@@ -1,0 +1,329 @@
+/* src/features/http-client/api/ui/Form.module.css */
+.ui-Form__source {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.ui-Form__form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  padding: 10px 12px;
+}
+.ui-Form__field {
+  display: grid;
+  grid-template-columns: var(--label, 72px) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 24px;
+}
+.ui-Form__wide .ui-Form__field {
+  grid-template-columns: max(96px, var(--label, 72px)) minmax(0, 1fr);
+}
+.ui-Form__label {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-Form__name {
+  display: flex;
+}
+.ui-Form__name > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-Form__mono {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.ui-Form__required {
+  margin-left: 4px;
+  color: var(--danger);
+}
+.ui-Form__control {
+  min-width: 0;
+  width: 100%;
+}
+.ui-Form__problem {
+  grid-column: 2;
+  margin-top: -2px;
+  color: var(--danger);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+.ui-Form__given {
+  grid-column: 2;
+  margin-top: -4px;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-Form__stands {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.ui-Form__small {
+  font-size: var(--fs-small);
+}
+.ui-Form__line {
+  min-width: 0;
+  min-height: 24px;
+  padding: 0 4px;
+  margin-left: -4px;
+  border: none;
+  border-radius: var(--radius-row);
+  background: none;
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-Form__line:hover, .ui-Form__line[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.ui-Form__text {
+  width: 100%;
+  min-height: 60px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}
+.ui-Form__bodyHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.ui-Form__withRemove {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.ui-Form__withRemove > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.ui-Form__nested {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+.ui-Form__nestedHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  min-height: 24px;
+}
+.ui-Form__nestedToggle {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  height: 24px;
+  padding: 0 4px 0 0;
+  margin-left: -4px;
+  border: none;
+  border-radius: var(--radius-row);
+  background: none;
+  color: var(--fg-muted);
+  font: inherit;
+  text-align: left;
+}
+.ui-Form__nestedToggle:hover:not(:disabled), .ui-Form__nestedToggle[data-shown~="hover"]:not(:disabled) {
+  background: var(--bg-hover);
+}
+.ui-Form__nestedToggle:disabled {
+  cursor: default;
+}
+.ui-Form__nestedToggle > .ui-Form__mono {
+  flex: none;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-Form__nestedToggle > .ui-Form__required {
+  margin-left: 0;
+}
+.ui-Form__nestedNote {
+  flex: 1;
+  min-width: 0;
+  margin-left: 4px;
+  overflow: hidden;
+  color: var(--fg);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-Form__nestedBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  padding-left: 11px;
+  margin-left: 4px;
+  border-left: 1px solid var(--border);
+}
+.ui-Form__nestedProblem {
+  margin-top: -4px;
+  color: var(--danger);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+.ui-Form__open {
+  grid-column: 1 / -1;
+}
+.ui-Form__checks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1-5);
+}
+.ui-Form__checkRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(84px, auto) minmax(0, 1fr) 24px;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+.ui-Form__empty {
+  color: var(--fg-muted);
+}
+.ui-Form__sendHint {
+  padding: 22px 12px;
+  color: var(--fg-subtle);
+  text-align: center;
+}
+.ui-Form__sending {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 12px;
+  color: var(--fg-muted);
+}
+.ui-Form__elapsed {
+  flex: 1;
+  font-variant-numeric: tabular-nums;
+}
+.ui-Form__tab {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--bg-editor);
+  container-type: inline-size;
+}
+.ui-Form__bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+}
+.ui-Form__url {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 80px;
+  height: 28px;
+  padding: 0 2px 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+}
+.ui-Form__url input {
+  flex: 1;
+  min-width: 0;
+}
+.ui-Form__url:focus-within, .ui-Form__url[data-shown~="focus-within"] {
+  border-color: var(--accent);
+}
+.ui-Form__body {
+  flex: 1;
+  min-height: 0;
+}
+.ui-Form__pane {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+}
+.ui-Form__pane > .ui-Form__source {
+  flex: 1 1 200px;
+  border-top: 1px solid var(--border);
+}
+.ui-Form__splitPane {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.ui-Form__splitPane > .ui-Form__pane {
+  flex: 3 1 0;
+  height: auto;
+}
+.ui-Form__splitPane > .ui-Form__source {
+  flex: 2 1 0;
+  border-top: 1px solid var(--border);
+}
+.ui-Form__sourceOnly > .ui-Form__source {
+  border-top: none;
+}
+.ui-Form__group {
+  padding: 8px 12px 4px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.ui-Form__stepRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 30px;
+  padding: 0 12px;
+  border: none;
+  border-top: 1px solid var(--border);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+}
+.ui-Form__stepRow:hover, .ui-Form__stepRow[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.ui-Form__stepOn {
+  background: var(--bg-selected);
+}
+@container (max-width: 560px) {
+  .ui-Form__bar {
+    flex-wrap: wrap;
+    padding: 8px 12px;
+  }
+  .ui-Form__url {
+    flex-basis: 70%;
+  }
+}
+.ui-Form__headersText {
+  display: block;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  background: transparent;
+  color: var(--fg);
+  line-height: 18px;
+  resize: vertical;
+}
+.ui-Form__trouble {
+  padding: 10px 12px 0;
+}

@@ -1,0 +1,45 @@
+<div style="width: 560px; padding: var(--space-3); background: var(--bg-island);translate:none;box-sizing:border-box;width:560px;height:224px" data-shown="hover">
+  <div class="DependencyPicker__dependencies">
+    <div class="DependencyPicker__chips">
+      <button class="DependencyPicker__chip" aria-label="Remove Web" type="button">Web<svg class="icons__icon icons__mono" data-icon="close" aria-hidden="true" height="12" width="12"></svg></button>
+    </div>
+    <input class="Input__input Input__framed" aria-label="Search" placeholder="Search">
+    <div class="DependencyPicker__depList" style="overflow:hidden">
+      <div>
+        <div class="DependencyPicker__groupLabel">Web</div>
+        <div class="DependencyPicker__depItem" title="Serves pages and an API.">
+          <label class="Checkbox__row">
+            <span class="Checkbox__boxWrap">
+              <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
+              <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+              </span>
+            </span>
+            <span class="Checkbox__label">Web</span>
+          </label>
+        </div>
+        <div class="DependencyPicker__depItem" title="Calls other services.">
+          <label class="Checkbox__row">
+            <span class="Checkbox__boxWrap">
+              <input class="Checkbox__native" aria-checked="false" type="checkbox">
+              <span class="Checkbox__box" aria-hidden="true"></span>
+            </span>
+            <span class="Checkbox__label">HTTP Client</span>
+          </label>
+        </div>
+      </div>
+      <div>
+        <div class="DependencyPicker__groupLabel">Data</div>
+        <div class="DependencyPicker__depItem" title="Reads and writes a database.">
+          <label class="Checkbox__row">
+            <span class="Checkbox__boxWrap">
+              <input class="Checkbox__native" aria-checked="false" type="checkbox">
+              <span class="Checkbox__box" aria-hidden="true"></span>
+            </span>
+            <span class="Checkbox__label">SQL</span>
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

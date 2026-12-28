@@ -1,0 +1,32 @@
+/* src/features/settings/pages/WebServer.module.css */
+.WebServer__status {
+  color: var(--fg-subtle);
+}
+.WebServer__error {
+  margin: 0;
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+.WebServer__buttons {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.WebServer__url {
+  flex: 1;
+  min-width: 0;
+}
+.WebServer__field {
+  width: 240px;
+  max-width: 100%;
+}
+.WebServer__port {
+  width: 96px;
+}
+.WebServer__note {
+  margin: 0;
+  color: var(--fg-subtle);
+  overflow-wrap: anywhere;
+}

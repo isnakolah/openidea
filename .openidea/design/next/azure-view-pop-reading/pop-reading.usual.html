@@ -1,0 +1,610 @@
+<div class="ide board" style="min-height: 1176px;box-sizing:border-box;width:1440px;height:1216px" data-theme="dark">
+  <header class="top">
+    <h1>Reading and writing</h1>
+  </header>
+  <div class="band">
+    <section class="cell" style="width: 336px">
+      <div class="cap">
+        <h2>Reading settings</h2>
+        <span class="clip"></span>
+      </div>
+      <div class="srf" style="height: 312px">
+        <div class="tbs">
+          <span style="flex: 1"></span>
+          <button class="ib" aria-label="Comment Mode" title="Comment Mode (C)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5ZM8 5.25v4M6 7.25h4"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-expanded="true" aria-haspopup="dialog" aria-label="Reading Settings" title="Reading Settings">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8M8 6.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="pp at" style="right: 8px; top: 35px; width: 320px" aria-label="Reading" role="dialog">
+          <div class="ph">
+            <h3>Reading</h3>
+            <span class="n">Markdown and ADRs</span>
+          </div>
+          <div class="po">
+            <div class="fl"><span>Typeface</span><span class="fd" style="justify-content: space-between; color: var(--fg-strong)">Inter<svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></span></div>
+            <div class="fl">
+              <span>Text size</span>
+              <span style="display: flex; align-items: center; gap: 4px">
+                <button class="ib" aria-label="Smaller" title="Smaller (⌘-)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M3 8h10"></path>
+                  </svg>
+                </button>
+                <span style="width: 44px; text-align: center; font-size: 12px">15 px</span>
+                <button class="ib" aria-label="Larger" title="Larger (⌘=)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3v10M3 8h10"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <div class="fl">
+              <span>Line spacing</span>
+              <span class="seg" aria-label="Line spacing" role="group">
+                <button aria-pressed="false">Tight</button>
+                <button aria-pressed="true">Normal</button>
+                <button aria-pressed="false">Loose</button>
+              </span>
+            </div>
+            <div class="fl">
+              <span>Page width</span>
+              <span class="seg" aria-label="Page width" role="group">
+                <button aria-pressed="false">Narrow</button>
+                <button aria-pressed="true">Medium</button>
+                <button aria-pressed="false">Wide</button>
+              </span>
+            </div>
+            <label>
+              Contents
+              <span>
+                <input style="margin: 0; accent-color: var(--accent)" checked="" type="checkbox">
+              </span>
+            </label>
+          </div>
+          <div class="pt">
+            <span class="e" style="margin-left: 0">
+              <button class="btn sm">Reset</button>
+            </span>
+            <span class="e">
+              <button class="ib" aria-label="All Reading Settings…" title="All Reading Settings…">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4M8 1.75v2M8 12.25v2M1.75 8h2M12.25 8h2M3.6 3.6 5 5M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 528px">
+      <div class="cap">
+        <h2>Writing in the page</h2>
+        <span class="clip">the style, or a link</span>
+      </div>
+      <div class="srf" style="height: 312px">
+        <div class="rtb" aria-label="Format" role="toolbar">
+          <button class="tw" style="width: 92px; justify-content: space-between" aria-expanded="true" aria-haspopup="menu">Heading 2<svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></button>
+          <span class="sp"></span>
+          <button class="ib" aria-label="Bold" title="Bold (⌘B)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M5 3h4a2.4 2.4 0 0 1 0 5H5ZM5 8h4.7a2.5 2.5 0 0 1 0 5H5Z"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-label="Italic" title="Italic (⌘I)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M6.5 3h5M4.5 13h5M9.5 3l-3 10"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-label="Strikethrough" title="Strikethrough (⇧⌘S)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M2.5 8h11M11 4.7C10.4 3.6 9.300 3 8 3 6.300 3 5 3.900 5 5.200M5 11c.6 1.300 1.700 2 3.200 2 1.700 0 3-.9 3-2.300"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-label="Inline Code" title="Inline Code (⇧⌘C)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-expanded="false" aria-haspopup="dialog" aria-label="Link…" title="Link… (⇧⌘U)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M6.5 9.5l3-3M7 5l1.5-1.5a2.6 2.6 0 0 1 4 4L11 9M9 11l-1.5 1.5a2.6 2.6 0 0 1-4-4L5 7"></path>
+            </svg>
+          </button>
+          <span class="sp"></span>
+          <button class="ib" aria-expanded="false" aria-haspopup="menu" aria-label="List" title="List">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M6 4h8M6 8h8M6 12h8M2.5 4v.01M2.5 8v.01M2.5 12v.01"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-expanded="false" aria-haspopup="menu" aria-label="Table" title="Table">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M2 3h12v10H2ZM2 6.5h12M7 3v10"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-expanded="false" aria-haspopup="menu" aria-label="More" title="More">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 3.5v.01M8 8v.01M8 12.5v.01"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="xdoc" style="padding-top: 16px">
+          <h4>When a certificate expires</h4>
+          <div class="xl">Certificates expire on a date, and the report counts whole</div>
+          <div class="xl">days until then. One that expires today has 0 days left.</div>
+        </div>
+        <div class="pp at" style="left: 8px; top: 34px; width: 180px; z-index: 6" aria-label="Text style" role="menu">
+          <div class="pb">
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemradio">
+              <span class="pi"></span>
+              <span class="pl" title="Paragraph">Paragraph</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemradio">
+              <span class="pi"></span>
+              <span class="pl" title="Heading 1">Heading 1</span>
+            </button>
+            <button class="pr" aria-checked="true" aria-disabled="false" data-on="true" data-red="false" role="menuitemradio">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="m3.5 8.5 3 3 6-7"></path>
+                </svg>
+              </span>
+              <span class="pl" title="Heading 2">Heading 2</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemradio">
+              <span class="pi"></span>
+              <span class="pl" title="Heading 3">Heading 3</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemradio">
+              <span class="pi"></span>
+              <span class="pl" title="Heading 4">Heading 4</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemradio">
+              <span class="pi"></span>
+              <span class="pl" title="Heading 5">Heading 5</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemradio">
+              <span class="pi"></span>
+              <span class="pl" title="Heading 6">Heading 6</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 496px">
+      <div class="cap">
+        <h2>A symbol named in a page</h2>
+        <span class="clip">the same card as in code</span>
+      </div>
+      <div class="srf" style="height: 312px">
+        <div class="xdoc">
+          <h4>How days are counted</h4>
+          <div class="xl"><span class="mono lk on">DaysLeft</span> counts whole days from now until the date.</div>
+        </div>
+        <div class="pp at" style="left: 10px; top: 68px; width: 480px" aria-label="DaysLeft, method" role="dialog">
+          <div class="ph hc">
+            <span class="kd" aria-hidden="true">m</span>
+            <span class="cn"><span class="sf">DaysLeft</span></span>
+            <span class="clip n" title="CertificateExpiryMapper.cs">CertificateExpiryMapper.cs</span>
+          </div>
+          <div class="hr"></div>
+          <div class="ed" aria-label="Editor">
+            <div class="el cur" data-keep=""><i data-keep="">20</i><span class="ec" data-keep=""><span class="sk" data-keep="">private</span> <span class="sk" data-keep="">int</span> <span class="sf" data-keep="">DaysLeft</span>(<span class="sy" data-keep="">DateTimeOffset</span> until)</span></div>
+            <div class="el" data-keep=""><i data-keep="">21</i>{</div>
+            <div class="el" data-keep=""><i data-keep="">22</i><span class="ec" data-keep="">    <span class="sk" data-keep="">return</span> (until - clock.<span class="sp" data-keep="">Now</span>).<span class="sp" data-keep="">Days</span>;</span></div>
+            <div class="el" data-keep=""><i data-keep="">23</i>}</div>
+          </div>
+          <div class="hr"></div>
+          <dl class="cs kvp">
+            <dt>In the page</dt>
+            <dd>line 14</dd>
+            <dt>In the code</dt>
+            <dd>line 20, moved 2 days ago</dd>
+          </dl>
+          <div class="pt">
+            <label class="ask">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+              </svg>
+              <input aria-label="Ask Claude about DaysLeft" placeholder="Ask Claude about DaysLeft" type="text">
+              <kbd class="pk">⌥⌘I</kbd>
+            </label>
+            <span class="e">
+              <button class="ib" aria-label="Jump to Source" title="Jump to Source (F4)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-label="Unpin" aria-pressed="true" title="Unpin (Esc)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M9.5 2 14 6.5l-2 .7-2.5 2.5.3 3-1.3 1.3L2 7.5l1.3-1.3 3 .3 2.5-2.5ZM5.5 10.5 2 14"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="band">
+    <section class="cell" style="width: 216px">
+      <div class="cap">
+        <h2>List</h2>
+        <span class="clip"></span>
+      </div>
+      <div class="pp" style="width: 216px" aria-label="List" role="menu">
+        <div class="pb">
+          <button class="pr" aria-checked="true" aria-disabled="false" data-on="true" data-red="false" role="menuitemradio">
+            <span class="pi">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="m3.5 8.5 3 3 6-7"></path>
+              </svg>
+            </span>
+            <span class="pl" title="Bullet List">Bullet List</span>
+          </button>
+          <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemradio">
+            <span class="pi"></span>
+            <span class="pl" title="Numbered List">Numbered List</span>
+          </button>
+          <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemradio">
+            <span class="pi"></span>
+            <span class="pl" title="Task List">Task List</span>
+          </button>
+        </div>
+      </div>
+      <div class="cap" style="margin-top: 6px">
+        <h2>Markdown view</h2>
+      </div>
+      <div class="pp" style="width: 216px" aria-label="Markdown view" role="menu">
+        <div class="pb">
+          <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemradio">
+            <span class="pi"></span>
+            <span class="pl" title="Editor Only">Editor Only</span>
+          </button>
+          <button class="pr" aria-checked="false" aria-disabled="false" data-on="true" data-red="false" role="menuitemradio">
+            <span class="pi"></span>
+            <span class="pl" title="Editor and Preview">Editor and Preview</span>
+          </button>
+          <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemradio">
+            <span class="pi"></span>
+            <span class="pl" title="Live Preview">Live Preview</span>
+          </button>
+          <button class="pr" aria-checked="true" aria-disabled="false" data-on="false" data-red="false" role="menuitemradio">
+            <span class="pi">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="m3.5 8.5 3 3 6-7"></path>
+              </svg>
+            </span>
+            <span class="pl" title="Preview Only">Preview Only</span>
+          </button>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 256px">
+      <div class="cap">
+        <h2>Table</h2>
+        <span class="clip">greyed says why</span>
+      </div>
+      <div class="pp" style="width: 256px" aria-label="Table" role="menu">
+        <div class="pb">
+          <button class="pr" aria-checked="true" aria-disabled="false" data-on="false" data-red="false" role="menuitemradio">
+            <span class="pi">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="m3.5 8.5 3 3 6-7"></path>
+              </svg>
+            </span>
+            <span class="pl" title="Align Left">Align Left</span>
+          </button>
+          <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemradio">
+            <span class="pi"></span>
+            <span class="pl" title="Align Center">Align Center</span>
+          </button>
+          <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemradio">
+            <span class="pi"></span>
+            <span class="pl" title="Align Right">Align Right</span>
+          </button>
+          <div class="px" role="separator"></div>
+          <button class="pr" aria-checked="false" aria-disabled="false" data-on="true" data-red="false" role="menuitem">
+            <span class="pi"></span>
+            <span class="pl" title="Insert Row">Insert Row</span>
+          </button>
+          <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+            <span class="pi"></span>
+            <span class="pl" title="Insert Column">Insert Column</span>
+          </button>
+          <div class="px" role="separator"></div>
+          <button class="pr" aria-checked="false" aria-disabled="true" data-on="false" data-red="false" role="menuitem">
+            <span class="pi">
+              <svg class="art" aria-hidden="true" height="14" viewBox="0 0 16 16" width="14">
+                <path class="gfc ge" d="M7 2H9C9.55 2 10 2.45 10 3H6C6 2.45 6.45 2 7 2ZM5 3C5 1.9 5.9 1 7 1H9C10.1 1 11 1.9 11 3H13C13.55 3 14 3.45 14 4V5V6H13V13C13 14.1 12.1 15 11 15H5C3.9 15 3 14.1 3 13V6H2V5V4C2 3.45 2.45 3 3 3H5ZM11 4H10H6H5H3V5H4H12H13V4H11ZM4 6H12V13C12 13.55 11.55 14 11 14H5C4.45 14 4 13.55 4 13V6ZM6.5 7C6.22 7 6 7.22 6 7.5V11.5C6 11.78 6.22 12 6.5 12C6.78 12 7 11.78 7 11.5V7.5C7 7.22 6.78 7 6.5 7ZM9 7.5C9 7.22 9.22 7 9.5 7C9.78 7 10 7.22 10 7.5V11.5C10 11.78 9.78 12 9.5 12C9.22 12 9 11.78 9 11.5V7.5Z">
+                </path>
+                <path d=""></path>
+                <path d=""></path>
+              </svg>
+            </span>
+            <span class="pl" title="Delete Row">Delete Row</span>
+            <span class="pd" title="Heading row">Heading row</span>
+          </button>
+          <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+            <span class="pi"></span>
+            <span class="pl" title="Delete Column">Delete Column</span>
+          </button>
+          <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+            <span class="pi"></span>
+            <span class="pl" title="Delete Table">Delete Table</span>
+          </button>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 232px">
+      <div class="cap">
+        <h2>More</h2>
+        <span class="clip"></span>
+      </div>
+      <div class="pp" style="width: 232px" aria-label="More" role="menu">
+        <div class="pb">
+          <button class="pr" aria-checked="false" aria-disabled="false" data-on="true" data-red="false" role="menuitemcheckbox">
+            <span class="pi"></span>
+            <span class="pl" title="Quote">Quote</span>
+          </button>
+          <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemcheckbox">
+            <span class="pi"></span>
+            <span class="pl" title="Code Block">Code Block</span>
+          </button>
+          <div class="px" role="separator"></div>
+          <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+            <span class="pi">
+              <svg class="art" aria-hidden="true" height="14" viewBox="0 0 16 16" width="14">
+                <path class="gsc" d="M3.5 3.5L12.5 3.5A1 1 0 0 1 13.5 4.5L13.5 11.5A1 1 0 0 1 12.5 12.5L3.5 12.5A1 1 0 0 1 2.5 11.5L2.5 4.5A1 1 0 0 1 3.5 3.5ZM2.5 6.5H13.5M6.5 6.5V12.5M9.5 6.5V12.5">
+                </path>
+                <path d=""></path>
+                <path d=""></path>
+              </svg>
+            </span>
+            <span class="pl" title="Table">Table</span>
+          </button>
+          <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+            <span class="pi"></span>
+            <span class="pl" title="Image…">Image…</span>
+          </button>
+          <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+            <span class="pi"></span>
+            <span class="pl" title="Horizontal Rule">Horizontal Rule</span>
+          </button>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 304px">
+      <div class="cap">
+        <h2>An image file</h2>
+        <span class="clip"></span>
+      </div>
+      <div class="pp" style="width: 304px" aria-label="layout.png" role="menu">
+        <div class="pb">
+          <button class="pr" aria-checked="false" aria-disabled="false" data-on="true" data-red="false" role="menuitem">
+            <span class="pi">
+              <svg class="art" aria-hidden="true" height="14" viewBox="0 0 16 16" width="14">
+                <path class="gsc" d="M4 3.5L10 3.5A1.5 1.5 0 0 1 11.5 5L11.5 12A1.5 1.5 0 0 1 10 13.5L4 13.5A1.5 1.5 0 0 1 2.5 12L2.5 5A1.5 1.5 0 0 1 4 3.5Z"></path>
+                <path class="gfc" d="M5.5 6L8.5 6A0.5 0.5 0 0 1 9 6.5L9 6.5A0.5 0.5 0 0 1 8.5 7L5.5 7A0.5 0.5 0 0 1 5 6.5L5 6.5A0.5 0.5 0 0 1 5.5 6ZM5.5 8L8.5 8A0.5 0.5 0 0 1 9 8.5L9 8.5A0.5 0.5 0 0 1 8.5 9L5.5 9A0.5 0.5 0 0 1 5 8.5L5 8.5A0.5 0.5 0 0 1 5.5 8ZM5.5 10L8.5 10A0.5 0.5 0 0 1 9 10.5L9 10.5A0.5 0.5 0 0 1 8.5 11L5.5 11A0.5 0.5 0 0 1 5 10.5L5 10.5A0.5 0.5 0 0 1 5.5 10Z">
+                </path>
+                <path class="gfc ge" d="M11 2H11.6C12.37 2 13 2.63 13 3.4V3.91C13 3.94 13 3.97 13 4V11.55C13.61 11.11 14 10.4 14 9.6V3.4C14 2.07 12.93 1 11.6 1H6.4C5.6 1 4.89 1.39 4.45 2H6.4H11Z">
+                </path>
+              </svg>
+            </span>
+            <span class="pl" title="Copy Image">Copy Image</span>
+            <kbd class="pk">⌘C</kbd>
+          </button>
+          <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+            <span class="pi">
+              <svg class="art" aria-hidden="true" height="14" viewBox="0 0 16 16" width="14">
+                <path class="gsc" d="M4 3.5L10 3.5A1.5 1.5 0 0 1 11.5 5L11.5 12A1.5 1.5 0 0 1 10 13.5L4 13.5A1.5 1.5 0 0 1 2.5 12L2.5 5A1.5 1.5 0 0 1 4 3.5Z"></path>
+                <path class="gfc" d="M5.5 6L8.5 6A0.5 0.5 0 0 1 9 6.5L9 6.5A0.5 0.5 0 0 1 8.5 7L5.5 7A0.5 0.5 0 0 1 5 6.5L5 6.5A0.5 0.5 0 0 1 5.5 6ZM5.5 8L8.5 8A0.5 0.5 0 0 1 9 8.5L9 8.5A0.5 0.5 0 0 1 8.5 9L5.5 9A0.5 0.5 0 0 1 5 8.5L5 8.5A0.5 0.5 0 0 1 5.5 8ZM5.5 10L8.5 10A0.5 0.5 0 0 1 9 10.5L9 10.5A0.5 0.5 0 0 1 8.5 11L5.5 11A0.5 0.5 0 0 1 5 10.5L5 10.5A0.5 0.5 0 0 1 5.5 10Z">
+                </path>
+                <path class="gfc ge" d="M11 2H11.6C12.37 2 13 2.63 13 3.4V3.91C13 3.94 13 3.97 13 4V11.55C13.61 11.11 14 10.4 14 9.6V3.4C14 2.07 12.93 1 11.6 1H6.4C5.6 1 4.89 1.39 4.45 2H6.4H11Z">
+                </path>
+              </svg>
+            </span>
+            <span class="pl" title="Copy Path/Reference…">Copy Path/Reference…</span>
+            <kbd class="pk">⇧⌘C</kbd>
+          </button>
+          <div class="px" role="separator"></div>
+          <div class="psub">
+            <button class="pr" aria-disabled="false" aria-expanded="false" aria-haspopup="menu" data-on="false" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="Zoom">Zoom</span>
+              <svg class="pa" aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+              </svg>
+            </button>
+          </div>
+          <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemcheckbox">
+            <span class="pi"></span>
+            <span class="pl" title="Show Chessboard">Show Chessboard</span>
+          </button>
+          <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemcheckbox">
+            <span class="pi"></span>
+            <span class="pl" title="Show Grid">Show Grid</span>
+          </button>
+          <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemcheckbox">
+            <span class="pi"></span>
+            <span class="pl" title="Show Color Picker">Show Color Picker</span>
+          </button>
+        </div>
+        <div class="pt">
+          <label class="ask">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+            </svg>
+            <input aria-label="Ask Claude about this image" placeholder="Ask Claude about this image" type="text">
+            <kbd class="pk">⌥⌘I</kbd>
+          </label>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 320px">
+      <div class="cap">
+        <h2>Insert an image</h2>
+        <span class="clip">the same form as a link</span>
+      </div>
+      <div class="pp" style="width: 320px" aria-label="Insert an image" role="dialog">
+        <div class="po" style="padding-top: 12px">
+          <label>
+            File
+            <span class="fd on">
+              <input aria-label="File" type="text" value="./report.png">
+              <button class="ib" style="margin-right: -6px" aria-label="Browse…" title="Browse…">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2 4.5h4l1.5 1.5H14v7H2Z"></path>
+                </svg>
+              </button>
+            </span>
+          </label>
+          <label>
+            Says
+            <span class="fd">
+              <input aria-label="Says" placeholder="What the picture shows" type="text">
+            </span>
+          </label>
+        </div>
+        <div class="pt">
+          <span class="kh">
+            <kbd>Esc</kbd>
+            Close
+          </span>
+          <span class="e">
+            <button class="btn primary sm">Insert</button>
+          </span>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="band">
+    <section class="cell" style="width: 1392px">
+      <div class="cap">
+        <h2>A diagram or an image, large</h2>
+        <span class="clip">← → goes through the pictures of the page; ⌘ and scroll zooms</span>
+      </div>
+      <div class="srf" style="height: 400px">
+        <div class="tbs">
+          <span class="tb on"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M4 2h5l3 3v9H4ZM9 2v3h3"></path></svg>certificate-expiry.md</span>
+          <span style="flex: 1"></span>
+          <button class="ib" aria-label="Comment Mode" title="Comment Mode (C)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5ZM8 5.25v4M6 7.25h4"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-label="Reading Settings" title="Reading Settings">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8M8 6.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="xdoc">
+          <h4>When a certificate expires</h4>
+          <div class="xl">Certificates expire on a date, and the report counts whole days until then.</div>
+          <div class="xl">A certificate that expires today has 0 days left. Yesterday is −1.</div>
+          <div class="xl gap"></div>
+          <div class="xl">The report is sent every morning at 7. It lists all that expire within 30 days,</div>
+          <div class="xl">the closest first, with the team that owns each one.</div>
+          <div class="xl gap"></div>
+          <div class="xl">When a certificate is renewed, its row leaves the report the same day.</div>
+          <div class="xl">A renewal that failed stays, with the reason.</div>
+          <div class="xl gap"></div>
+          <div class="xl">Nobody gets a second message about the same certificate in one day.</div>
+          <div class="xl gap"></div>
+          <div class="xl">The report itself is one page, and it prints on one sheet.</div>
+          <div class="xl">A team that owns nothing on it gets no message.</div>
+        </div>
+        <div class="pp at" style="left: 156px; top: 40px; width: 1080px" aria-label="Picture, large" role="dialog">
+          <div class="ph hc">
+            <h3>How the report runs</h3>
+            <span class="n clip">certificate-expiry.md</span>
+            <span class="e">
+              <span class="n">1 of 2</span>
+              <button class="ib" aria-label="Previous" title="Previous (←)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M10 3.5 5.5 8l4.5 4.5"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-label="Next" title="Next (→)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div style="position: relative; height: 246px; display: grid; place-items: center; overflow: hidden">
+            <svg class="dg" aria-label="Diagram: the clock starts the report, which reads certificates and sends mail" height="215" role="img" viewBox="0 0 600 150" width="860">
+              <rect height="52" rx="6" width="120" x="0" y="20"></rect>
+              <text x="60" y="43">Clock</text>
+              <text class="t2" x="60" y="60">7:00 UTC</text>
+              <rect height="52" rx="6" width="120" x="160" y="20"></rect>
+              <text x="220" y="43">Report</text>
+              <text class="t2" x="220" y="60">30 days</text>
+              <rect height="52" rx="6" width="120" x="320" y="20"></rect>
+              <text x="380" y="43">Certificates</text>
+              <text class="t2" x="380" y="60">SQL</text>
+              <rect height="52" rx="6" width="120" x="480" y="20"></rect>
+              <text x="540" y="43">Mail</text>
+              <text class="t2" x="540" y="60">one a day</text>
+              <path d="M120 46h38M280 46h38M440 46h38M153 42l5 4-5 4M313 42l5 4-5 4M473 42l5 4-5 4"></path>
+              <path class="hot" d="M220 72v40h320v-38M536 79l4-5 4 5"></path>
+              <text class="t2" x="380" y="130">only when something expires</text>
+            </svg>
+            <div class="strip at" style="left: 50%; transform: translateX(-50%); bottom: 10px" aria-label="Zoom" role="toolbar">
+              <button class="ib" aria-label="Zoom Out" title="Zoom Out (⌘-)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M3 8h10"></path>
+                </svg>
+              </button>
+              <span class="hn" style="width: 52px; text-align: center">143%</span>
+              <button class="ib" aria-label="Zoom In" title="Zoom In (⌘=)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3v10M3 8h10"></path>
+                </svg>
+              </button>
+              <span class="sp"></span>
+              <button class="ib" aria-label="Fit to Window" title="Fit to Window">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2 3h12v10H2ZM10 3v10"></path>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div class="pt">
+            <label class="ask">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+              </svg>
+              <input aria-label="Ask Claude about this picture" placeholder="Ask Claude about this picture" type="text">
+              <kbd class="pk">⌥⌘I</kbd>
+            </label>
+            <span class="e">
+              <button class="ib" aria-label="Comment…" title="Comment… (⌥⌘M)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5ZM8 5.25v4M6 7.25h4"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-label="Copy Image" title="Copy Image (⌘C)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M5.5 5.5h8v8h-8ZM10.5 3.5V2.5h-8v8h1"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-label="Save Image…" title="Save Image…">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 2.500v7M5 6.500l3 3 3-3M3 13h10"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>

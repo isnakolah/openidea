@@ -1,0 +1,486 @@
+<div class="ide shell fz" style="min-height: 1060px;position:relative;inset:auto;box-sizing:border-box;width:1440px;height:1066px" data-theme="dark">
+  <main class="page" aria-label="What the agents did in a day">
+    <div class="bar">
+      <nav aria-label="Views">
+        <a class="view" href="#">Board</a>
+        <button class="view">Standup</button>
+        <button class="view">Design</button>
+        <button class="view">Browser</button>
+        <button class="view" aria-current="page">Factory</button>
+        <a class="view" href="#">Azure</a>
+      </nav>
+    </div>
+    <div class="tabs">
+      <div style="display: flex; gap: 4px" aria-label="What the agents did, for" role="group">
+        <a class="pick" href="#">A Task</a>
+        <a class="pick" href="#">An Agent</a>
+        <button class="pick" aria-pressed="true">A Day</button>
+      </div>
+      <span style="width: 1px; height: 16px; margin: 0 4px; background: var(--border-content)" aria-hidden="true"></span>
+      <button class="ib" aria-label="The Day Before" title="The Day Before">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M10 3.5 5.5 8l4.5 4.5"></path>
+        </svg>
+      </button>
+      <span style="min-width: 96px; text-align: center; font-size: 12px; color: var(--fg-strong)">26 Dec, today</span>
+      <button class="ib" aria-label="The Day After" title="The Day After">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+        </svg>
+      </button>
+      <span style="flex: 1"></span>
+      <span class="field" style="width: 220px; height: 24px">
+        <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+          <circle cx="7" cy="7" r="4.5"></circle>
+          <path d="m10.5 10.5 3 3"></path>
+        </svg>
+        <input aria-label="Find in the record" placeholder="A command, a key, a place" type="search">
+      </span>
+    </div>
+    <div class="body">
+      <header class="state">
+        <h1>What the agents did</h1>
+        <span class="sub clip facts">08:00 to 14:05, 2 tasks</span>
+      </header>
+      <div class="hrs">
+        <div>
+          <div class="cht" aria-label="Reads by hour" role="group">
+            <button class="hr" aria-label="08:00, 0 reads" aria-pressed="false" title="08:00, 0 reads"><span class="n1">0</span></button>
+            <button class="hr" aria-label="09:00, 12 reads" aria-pressed="false" title="09:00, 12 reads">
+              <span class="n1">12</span>
+              <i style="height: 18px" data-r="lead"></i>
+            </button>
+            <button class="hr" aria-label="10:00, 57 reads" aria-pressed="false" title="10:00, 57 reads">
+              <span class="n1">57</span>
+              <i style="height: 19px" data-r="lead"></i>
+              <i style="height: 65px" data-r="builder"></i>
+            </button>
+            <button class="hr" aria-label="11:00, 45 reads" aria-pressed="false" title="11:00, 45 reads">
+              <span class="n1">45</span>
+              <i style="height: 46px" data-r="builder"></i>
+              <i style="height: 21px" data-r="tester"></i>
+            </button>
+            <button class="hr" aria-label="12:00, 0 reads" aria-pressed="false" title="12:00, 0 reads"><span class="n1">0</span></button>
+            <button class="hr" aria-label="13:00, 6 reads" aria-pressed="false" title="13:00, 6 reads">
+              <span class="n1">6</span>
+              <i style="height: 9px" data-r="lead"></i>
+            </button>
+            <button class="hr" aria-label="14:00, 0 reads" aria-pressed="false" title="14:00, 0 reads"><span class="n1">0</span></button>
+          </div>
+          <div class="hl"><span>08</span><span>09</span><span>10<span style="color: var(--warning)" aria-label="1 command stopped" role="img" title="1 command stopped"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><circle cx="8" cy="8" r="5.75"></circle><path d="m4 4 8 8"></path></svg></span></span><span>11<span style="color: var(--success)" aria-label="1 change" role="img" title="1 change"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="m3.5 8.5 3 3 6-7"></path></svg></span><span aria-label="1 change refused" role="img" title="1 change refused"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="m4 4 8 8M12 4l-8 8"></path></svg></span><span style="color: var(--warning)" aria-label="2 commands stopped" role="img" title="2 commands stopped"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><circle cx="8" cy="8" r="5.75"></circle><path d="m4 4 8 8"></path></svg></span></span><span>12<span style="color: var(--success)" aria-label="1 change" role="img" title="1 change"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="m3.5 8.5 3 3 6-7"></path></svg></span></span><span>13</span><span>14</span></div>
+        </div>
+        <div class="lgd" aria-label="Reads by agent" role="group">
+          <div><span></span><span>Reads</span><b>120</b></div>
+          <div>
+            <span class="fwf" aria-label="Lead" data-r="lead" role="img" title="Lead">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M4 14.25V2.25"></path>
+                <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+              </svg>
+            </span>
+            <span>Lead</span>
+            <b>31</b>
+          </div>
+          <div>
+            <span class="fwf" aria-label="Builder" data-r="builder" role="img" title="Builder">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M3.25 12.75L8.5 7.5" stroke-width="2"></path>
+                <path d="M7.5 2.75L13.25 8.5L10.75 11L5 5.25Z" fill="currentColor"></path>
+              </svg>
+            </span>
+            <span>Builder</span>
+            <b>75</b>
+          </div>
+          <div>
+            <span class="fwf" aria-label="Tester" data-r="tester" role="img" title="Tester">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M6 2H10M6.75 2V6.25L3.5 12.25C3 13.25 3.5 14 4.5 14H11.5C12.5 14 13 13.25 12.5 12.25L9.25 6.25V2"></path>
+                <path d="M5.25 10.25H10.75L12 12.75C12.2 13.2 12 13.5 11.5 13.5H4.5C4 13.5 3.8 13.2 4 12.75Z" fill="currentColor" stroke="none"></path>
+              </svg>
+            </span>
+            <span>Tester</span>
+            <b>14</b>
+          </div>
+        </div>
+      </div>
+      <section class="sec" aria-label="Changes">
+        <div class="sh">
+          <h2>Changes</h2>
+          <span class="n">2 done, 1 refused</span>
+        </div>
+        <div class="rec" style="--cols: 44px 18px 64px minmax(0,1fr) 24px">
+          <span class="tm">12:05</span>
+          <span class="fwf" aria-label="Committer" data-r="committer" role="img" title="Committer">
+            <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+              <path d="M1.5 8H4.5M11.5 8H14.5"></path>
+              <circle cx="8" cy="8" r="3"></circle>
+            </svg>
+          </span>
+          <span class="mono clip">ORD-812</span>
+          <span class="two2">
+            <span class="l1">
+              <svg style="color: var(--success)" aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                <path d="m3.5 8.5 3 3 6-7"></path>
+              </svg>
+              <a class="hit clip" href="#" title="Pushed and opened PR 8852">Pushed and opened PR 8852</a>
+              <span class="clip" style="flex: 1" title="you approved at 12:04">you approved at 12:04</span>
+            </span>
+            <span class="cl" data-keep="" title="git push --set-upstream origin ORD-812-empty-issuer"><span class="sx" data-keep="">git</span><span data-keep=""> push --set-upstream origin ORD-812-empty-issuer</span></span>
+          </span>
+          <span class="ac">
+            <a class="ib" aria-label="Open the Pull Request" href="#" title="Open the Pull Request">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"></path>
+              </svg>
+            </a>
+          </span>
+        </div>
+        <div class="rec" style="--cols: 44px 18px 64px minmax(0,1fr) 24px">
+          <span class="tm">11:06</span>
+          <span class="fwf" aria-label="Lead" data-r="lead" role="img" title="Lead">
+            <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+              <path d="M4 14.25V2.25"></path>
+              <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+            </svg>
+          </span>
+          <span class="mono clip">ORD-812</span>
+          <span class="two2">
+            <span class="l1">
+              <svg style="color: var(--fg-muted)" aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                <path d="m4 4 8 8M12 4l-8 8"></path>
+              </svg>
+              <a class="hit clip" href="#" title="Replay 2 dead letters">Replay 2 dead letters</a>
+              <span class="clip" style="flex: 1" title="you said Not Now: “after the fix is in”">you said Not Now: “after the fix is in”</span>
+            </span>
+            <span class="cl" data-keep="" title="az pipelines run --name bus-dead-letters --parameters environment=nonprod topic=sbt-fulfilment subscription=sbts-orders"><span class="sx" data-keep="">az</span><span data-keep=""> pipelines run --name bus-dead-letters --parameters environment=nonprod topic=sbt-fulfilment subscription=sbts-orders</span></span>
+          </span>
+          <span class="ac">
+            <a class="ib" aria-label="Open the Messages" href="#" title="Open the Messages">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"></path>
+              </svg>
+            </a>
+          </span>
+        </div>
+        <div class="rec" style="--cols: 44px 18px 64px minmax(0,1fr) 24px">
+          <span class="tm">11:01</span>
+          <span class="fwf" aria-label="Lead" data-r="lead" role="img" title="Lead">
+            <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+              <path d="M4 14.25V2.25"></path>
+              <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+            </svg>
+          </span>
+          <span class="mono clip">ORD-812</span>
+          <span class="two2">
+            <span class="l1">
+              <svg style="color: var(--success)" aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                <path d="m3.5 8.5 3 3 6-7"></path>
+              </svg>
+              <a class="hit clip" href="#" title="Restored Certificates:Issuer">Restored Certificates:Issuer</a>
+              <span class="clip" style="flex: 1" title="you ran it at 11:02">you ran it at 11:02</span>
+            </span>
+            <span class="cl" data-keep="" title="az appconfig kv restore --name appcs-orders-np-eus-001 --key &quot;Certificates:Issuer&quot; --datetime &quot;2026-12-26T10:36:00Z&quot; --yes"><span class="sx" data-keep="">az</span><span data-keep=""> appconfig kv restore --name appcs-orders-np-eus-001 --key </span><span class="ss" data-keep="">"Certificates:Issuer"</span><span data-keep=""> --datetime </span><span class="ss" data-keep="">"2026-12-26T10:36:00Z"</span><span data-keep=""> --yes</span></span>
+          </span>
+          <span class="ac">
+            <a class="ib" aria-label="Open the Key" href="#" title="Open the Key">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"></path>
+              </svg>
+            </a>
+          </span>
+        </div>
+      </section>
+      <section class="sec" aria-label="Stopped">
+        <div class="sh">
+          <h2>Stopped</h2>
+          <span class="n">3</span>
+        </div>
+        <div class="rec" style="--cols: 44px 18px 64px minmax(0,1fr) 24px">
+          <span class="tm">11:31</span>
+          <span class="fwf" aria-label="Builder" data-r="builder" role="img" title="Builder">
+            <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+              <path d="M3.25 12.75L8.5 7.5" stroke-width="2"></path>
+              <path d="M7.5 2.75L13.25 8.5L10.75 11L5 5.25Z" fill="currentColor"></path>
+            </svg>
+          </span>
+          <span class="mono clip">ORD-812</span>
+          <span class="two2">
+            <span class="l1">
+              <svg style="color: var(--warning)" aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                <path d="M13.75 8a5.75 5.75 0 1 1-11.5 0a5.75 5.75 0 1 1 11.5 0M4 4l8 8"></path>
+              </svg>
+              <a class="hit clip" href="#" title="Not run">Not run</a>
+              <span class="clip" style="flex: 1" title="sent from Endpoints instead, 200 in 41 ms">sent from Endpoints instead, 200 in 41 ms</span>
+            </span>
+            <span class="cl" data-keep="" title="curl -s &quot;http://localhost:5080/api/v1/certificates?expiringWithin=30&quot;"><span class="sx" data-keep="">curl</span><span data-keep=""> -s </span><span class="ss" data-keep="">"http://localhost:5080/api/v1/certificates?expiringWithin=30"</span></span>
+          </span>
+          <span class="ac">
+            <a class="ib" aria-label="Open the Request" href="#" title="Open the Request">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"></path>
+              </svg>
+            </a>
+          </span>
+        </div>
+        <div class="rec" style="--cols: 44px 18px 64px minmax(0,1fr) 24px">
+          <span class="tm">11:12</span>
+          <span class="fwf" aria-label="Builder" data-r="builder" role="img" title="Builder">
+            <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+              <path d="M3.25 12.75L8.5 7.5" stroke-width="2"></path>
+              <path d="M7.5 2.75L13.25 8.5L10.75 11L5 5.25Z" fill="currentColor"></path>
+            </svg>
+          </span>
+          <span class="mono clip">ORD-821</span>
+          <span class="two2">
+            <span class="l1">
+              <svg style="color: var(--warning)" aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                <path d="M13.75 8a5.75 5.75 0 1 1-11.5 0a5.75 5.75 0 1 1 11.5 0M4 4l8 8"></path>
+              </svg>
+              <a class="hit clip" href="#" title="Not run">Not run</a>
+              <span class="clip" style="flex: 1" title="asked ordersdb in the Database window instead">asked ordersdb in the Database window instead</span>
+            </span>
+            <span class="cl" data-keep="" title="psql -h psql-orders-np-eus -d ordersdb -c &quot;select count(*) from certificates&quot;"><span class="sx" data-keep="">psql</span><span data-keep=""> -h psql-orders-np-eus -d ordersdb -c </span><span class="ss" data-keep="">"select count(*) from certificates"</span></span>
+          </span>
+          <span class="ac">
+            <a class="ib" aria-label="Open the Query" href="#" title="Open the Query">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"></path>
+              </svg>
+            </a>
+          </span>
+        </div>
+        <div class="rec" style="--cols: 44px 18px 64px minmax(0,1fr) 24px">
+          <span class="tm">10:46</span>
+          <span class="fwf" aria-label="Lead" data-r="lead" role="img" title="Lead">
+            <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+              <path d="M4 14.25V2.25"></path>
+              <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+            </svg>
+          </span>
+          <span class="mono clip">ORD-812</span>
+          <span class="two2">
+            <span class="l1">
+              <svg style="color: var(--warning)" aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                <path d="M13.75 8a5.75 5.75 0 1 1-11.5 0a5.75 5.75 0 1 1 11.5 0M4 4l8 8"></path>
+              </svg>
+              <a class="hit clip" href="#" title="Not run">Not run</a>
+              <span class="clip" style="flex: 1" title="read Logs instead, 50 of 2,140 lines">read Logs instead, 50 of 2,140 lines</span>
+            </span>
+            <span class="cl" data-keep="" title="az containerapp logs show -n ca-orders-np-eus-api -g rg-orders-containers-nonprod-eus-001 --tail 200"><span class="sx" data-keep="">az</span><span data-keep=""> containerapp logs show -n ca-orders-np-eus-api -g rg-orders-containers-nonprod-eus-001 --tail </span><span class="sn" data-keep="">200</span></span>
+          </span>
+          <span class="ac">
+            <a class="ib" aria-label="Open Logs" href="#" title="Open Logs">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"></path>
+              </svg>
+            </a>
+          </span>
+        </div>
+      </section>
+      <section class="sec" aria-label="Read and written, by task">
+        <div class="sh">
+          <h2>Read and written, by task</h2>
+          <span class="n">3</span>
+        </div>
+        <div class="tk1">
+          <button class="ib" aria-expanded="true" aria-label="Hide the Steps" title="Hide the Steps">
+            <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+              <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+            </svg>
+          </button>
+          <span class="mono">ORD-812</span>
+          <button class="hit clip" title="Answer when the Issuer is empty">Answer when the Issuer is empty</button>
+          <span class="fcs">
+            <span class="fwf" aria-label="Lead" data-r="lead" role="img" title="Lead">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M4 14.25V2.25"></path>
+                <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+              </svg>
+            </span>
+            <span class="fwf" aria-label="Builder" data-r="builder" role="img" title="Builder">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M3.25 12.75L8.5 7.5" stroke-width="2"></path>
+                <path d="M7.5 2.75L13.25 8.5L10.75 11L5 5.25Z" fill="currentColor"></path>
+              </svg>
+            </span>
+            <span class="fwf" aria-label="Tester" data-r="tester" role="img" title="Tester">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M6 2H10M6.75 2V6.25L3.5 12.25C3 13.25 3.5 14 4.5 14H11.5C12.5 14 13 13.25 12.5 12.25L9.25 6.25V2"></path>
+                <path d="M5.25 10.25H10.75L12 12.75C12.2 13.2 12 13.5 11.5 13.5H4.5C4 13.5 3.8 13.2 4 12.75Z" fill="currentColor" stroke="none"></path>
+              </svg>
+            </span>
+          </span>
+          <span class="num">64 reads</span>
+          <span class="num">15 files changed</span>
+          <span class="num">10:45 to 13:41</span>
+          <a class="ib" aria-label="Open the Task’s Record" href="#" title="Open the Task’s Record">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"></path>
+            </svg>
+          </a>
+        </div>
+        <div class="kid">
+          <a class="rl" href="#" title="Read 6 times: Is nonprod right after run #51952?">
+            <span class="fwf" aria-label="Lead" data-r="lead" role="img" title="Lead">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M4 14.25V2.25"></path>
+                <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+              </svg>
+            </span>
+            <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+              <path d="M11.5 7a4.5 4.5 0 1 1-9 0a4.5 4.5 0 1 1 9 0M10.5 10.5l3 3"></path>
+            </svg>
+            <span class="clip"><span style="color: var(--fg-strong)">Read 6 times</span> Is nonprod right after run #51952?</span>
+            <time>13:41</time>
+          </a>
+          <a class="rl" href="#" title="Changed 15 files: in its worktree, try C">
+            <span class="fwf" aria-label="Builder" data-r="builder" role="img" title="Builder">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M3.25 12.75L8.5 7.5" stroke-width="2"></path>
+                <path d="M7.5 2.75L13.25 8.5L10.75 11L5 5.25Z" fill="currentColor"></path>
+              </svg>
+            </span>
+            <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+              <path d="m3 13 .75-3L11 2.75 13.25 5 6 12.25ZM9.5 4.25l2.25 2.25"></path>
+            </svg>
+            <span class="clip"><span style="color: var(--fg-strong)">Changed 15 files</span> in its worktree, try C</span>
+            <time>11:58</time>
+          </a>
+          <a class="rl" href="#" title="Changed 1 row: in the local container">
+            <span class="fwf" aria-label="Builder" data-r="builder" role="img" title="Builder">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M3.25 12.75L8.5 7.5" stroke-width="2"></path>
+                <path d="M7.5 2.75L13.25 8.5L10.75 11L5 5.25Z" fill="currentColor"></path>
+              </svg>
+            </span>
+            <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+              <path d="m3 13 .75-3L11 2.75 13.25 5 6 12.25ZM9.5 4.25l2.25 2.25"></path>
+            </svg>
+            <span class="clip"><span style="color: var(--fg-strong)">Changed 1 row</span> in the local container</span>
+            <time>11:52</time>
+          </a>
+          <a class="rl" href="#" title="Read 31 times: for your two points">
+            <span class="fwf" aria-label="Builder" data-r="builder" role="img" title="Builder">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M3.25 12.75L8.5 7.5" stroke-width="2"></path>
+                <path d="M7.5 2.75L13.25 8.5L10.75 11L5 5.25Z" fill="currentColor"></path>
+              </svg>
+            </span>
+            <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+              <path d="M11.5 7a4.5 4.5 0 1 1-9 0a4.5 4.5 0 1 1 9 0M10.5 10.5l3 3"></path>
+            </svg>
+            <span class="clip"><span style="color: var(--fg-strong)">Read 31 times</span> for your two points</span>
+            <time>11:52</time>
+          </a>
+          <a class="rl" href="#" title="Read 14 times: 6 checks, all passed">
+            <span class="fwf" aria-label="Tester" data-r="tester" role="img" title="Tester">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M6 2H10M6.75 2V6.25L3.5 12.25C3 13.25 3.5 14 4.5 14H11.5C12.5 14 13 13.25 12.5 12.25L9.25 6.25V2"></path>
+                <path d="M5.25 10.25H10.75L12 12.75C12.2 13.2 12 13.5 11.5 13.5H4.5C4 13.5 3.8 13.2 4 12.75Z" fill="currentColor" stroke="none"></path>
+              </svg>
+            </span>
+            <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+              <path d="M11.5 7a4.5 4.5 0 1 1-9 0a4.5 4.5 0 1 1 9 0M10.5 10.5l3 3"></path>
+            </svg>
+            <span class="clip"><span style="color: var(--fg-strong)">Read 14 times</span> 6 checks, all passed</span>
+            <time>11:41</time>
+          </a>
+          <a class="rl" href="#" title="Wrote why nonprod fails: from the 14 steps before it">
+            <span class="fwf" aria-label="Lead" data-r="lead" role="img" title="Lead">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M4 14.25V2.25"></path>
+                <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+              </svg>
+            </span>
+            <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+              <path d="m3 13 .75-3L11 2.75 13.25 5 6 12.25ZM9.5 4.25l2.25 2.25"></path>
+            </svg>
+            <span class="clip"><span style="color: var(--fg-strong)">Wrote why nonprod fails</span> from the 14 steps before it</span>
+            <time>10:52</time>
+          </a>
+          <a class="rl" href="#" title="Read 13 times: Why does nonprod fail?">
+            <span class="fwf" aria-label="Lead" data-r="lead" role="img" title="Lead">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M4 14.25V2.25"></path>
+                <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+              </svg>
+            </span>
+            <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+              <path d="M11.5 7a4.5 4.5 0 1 1-9 0a4.5 4.5 0 1 1 9 0M10.5 10.5l3 3"></path>
+            </svg>
+            <span class="clip"><span style="color: var(--fg-strong)">Read 13 times</span> Why does nonprod fail?</span>
+            <time>10:45</time>
+          </a>
+        </div>
+        <div class="tk1">
+          <button class="ib" aria-expanded="false" aria-label="Show the Steps" title="Show the Steps">
+            <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+              <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+            </svg>
+          </button>
+          <span class="mono">ORD-821</span>
+          <button class="hit clip" title="Show the expiry in days">Show the expiry in days</button>
+          <span class="fcs">
+            <span class="fwf" aria-label="Builder" data-r="builder" role="img" title="Builder">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M3.25 12.75L8.5 7.5" stroke-width="2"></path>
+                <path d="M7.5 2.75L13.25 8.5L10.75 11L5 5.25Z" fill="currentColor"></path>
+              </svg>
+            </span>
+          </span>
+          <span class="num">44 reads</span>
+          <span class="num">6 files changed</span>
+          <span class="num">10:12 to 11:19</span>
+          <a class="ib" aria-label="Open the Task’s Record" href="#" title="Open the Task’s Record">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"></path>
+            </svg>
+          </a>
+        </div>
+        <div class="tk1">
+          <button class="ib" aria-expanded="false" aria-label="Show the Steps" title="Show the Steps">
+            <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+              <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+            </svg>
+          </button>
+          <span class="mono">No task</span>
+          <button class="hit clip" title="The morning’s standup">The morning’s standup</button>
+          <span class="fcs">
+            <span class="fwf" aria-label="Lead" data-r="lead" role="img" title="Lead">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M4 14.25V2.25"></path>
+                <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+              </svg>
+            </span>
+          </span>
+          <span class="num">12 reads</span>
+          <span class="num"></span>
+          <span class="num">09:05</span>
+          <a class="ib" aria-label="Open the Task’s Record" href="#" title="Open the Task’s Record">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"></path>
+            </svg>
+          </a>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer class="stat">
+    <span class="fsw" aria-label="Follow" data-on="false" data-r="lead" role="group">
+      <a class="ib" aria-label="Follow" href="#" title="Follow (⌃⌥F)">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M2.5 5.5V3.5A1 1 0 0 1 3.5 2.5H5.5M10.5 2.5H12.5A1 1 0 0 1 13.5 3.5V5.5M13.5 10.5V12.5A1 1 0 0 1 12.5 13.5H10.5M5.5 13.5H3.5A1 1 0 0 1 2.5 12.5V10.5">
+          </path>
+          <circle cx="8" cy="8" fill="currentColor" r="2.25" stroke="none"></circle>
+        </svg>
+      </a>
+      <a class="ib whm" aria-label="Who to Follow" href="#" title="Who to Follow">
+        <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+          <path d="M3.5 6 8 10.5 12.5 6"></path>
+        </svg>
+      </a>
+    </span>
+    <span class="path clip">Factory <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">What the agents did</span></span>
+    <span class="end"><span class="bi">14:05</span></span>
+  </footer>
+</div>

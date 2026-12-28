@@ -1,0 +1,25 @@
+/* src/ui/RepositoryName.module.css */
+.RepositoryName__repository {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 100%;
+  white-space: pre;
+}
+.RepositoryName__icon {
+  flex: none;
+}
+.RepositoryName__name {
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
+}
+.RepositoryName__head {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.RepositoryName__tail {
+  flex: none;
+}

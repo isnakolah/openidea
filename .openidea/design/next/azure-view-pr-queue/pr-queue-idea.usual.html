@@ -1,0 +1,298 @@
+<div class="ide win" style="min-height: 920px;height:920px;position:relative;inset:auto;box-sizing:border-box;width:1440px;height:920px" data-theme="dark">
+  <style>
+    .qd {
+      flex: none;
+      padding: 8px 14px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-content);
+      background: var(--bg-elev);
+    }
+    .qd[data-on="true"] {
+      border-color: var(--accent);
+    }
+    .qd>header, .qd>footer {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 28px;
+      white-space: nowrap;
+    }
+    .qd>header>.lk {
+      flex: none;
+      font-size: 12px;
+    }
+    .qd>h2 {
+      margin: 2px 0 8px;
+      font-size: 15px;
+      line-height: 20px;
+      font-weight: 600;
+    }
+    .qd>h2>button {
+      color: var(--fg-strong);
+      font-weight: 600;
+      text-align: left;
+    }
+    .qd>footer {
+      margin-top: 8px;
+    }
+    .qd .say {
+      flex: 1;
+      font-size: 12px;
+      color: var(--fg-secondary);
+    }
+    .hk {
+      padding: 2px 0 4px;
+      border-radius: 6px;
+      overflow: hidden;
+      background: var(--bg-island);
+      box-shadow: inset 0 0 0 1px var(--border-content);
+    }
+    .hk>.lk {
+      display: block;
+      height: 24px;
+      padding: 0 12px;
+      font-size: 12px;
+    }
+    .cd1 {
+      display: flex;
+      height: 22px;
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 22px;
+      color: var(--fg-editor);
+      white-space: pre;
+    }
+    .cd1>i {
+      flex: none;
+      width: 36px;
+      padding-right: 12px;
+      text-align: right;
+      font-style: normal;
+      color: var(--fg-muted);
+    }
+    .cd1[data-d="+"] {
+      background: var(--diff-ins-wash);
+    }
+    .cd1[data-d="-"] {
+      background: var(--diff-del-wash);
+    }
+  </style>
+  <header class="hd">
+    <span class="lts" aria-hidden="true"><i></i><i></i><i></i></span>
+    <h1>What Waits</h1>
+    <span class="sub">4 waiting</span>
+    <span class="gr"></span>
+    <button class="ib" aria-label="Move to Main Window" title="Move to Main Window">
+      <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+        <path d="M2 3h12v10H2ZM2 6h12"></path>
+      </svg>
+    </button>
+    <button class="ib" aria-haspopup="menu" aria-label="More" title="More">
+      <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+        <path d="M8 3.5v.01M8 8v.01M8 12.5v.01"></path>
+      </svg>
+    </button>
+  </header>
+  <div class="wb" style="padding-bottom: 0">
+    <main class="isl" style="flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 16px 20px; overflow: auto;overflow:hidden" aria-label="What waits">
+      <section class="qd" aria-label="ORD-812" data-on="true">
+        <header>
+          <span class="mk" aria-label="Waits for you" data-s="wait" role="img" title="Waits for you"></span>
+          <button class="lk mono" title="Open the Review (↩)">ORD-812</button>
+          <span class="clip" title="Answer when the Issuer is empty">Answer when the Issuer is empty</span>
+          <span class="sub"></span>
+          <span class="gr"></span>
+          <span class="pm" data-keep=""><b>+164</b><i>−27</i></span>
+          <span class="sub">2 min</span>
+        </header>
+        <h2>
+          <button aria-expanded="true" title="Choose This One">Is orders-ca-01 the Issuer nonprod should keep?</button>
+        </h2>
+        <div class="hk">
+          <button class="lk mono" title="Read It in the Review">nonprod.json:7</button>
+          <div class="cd1" data-d="-" data-keep=""><i data-keep="">7</i><span class="clip" data-keep="" title="&quot;Certificates:Issuer&quot;: &quot;&quot;,"><span class="sp">"Certificates:Issuer"</span><span>: </span><span class="ss">""</span><span>,</span></span></div>
+          <div class="cd1" data-d="+" data-keep=""><i data-keep="">7</i><span class="clip" data-keep="" title="&quot;Certificates:Issuer&quot;: &quot;orders-ca-01&quot;,"><span class="sp">"Certificates:Issuer"</span><span>: </span><span class="ss">"orders-ca-01"</span><span>,</span></span></div>
+        </div>
+        <footer>
+          <span class="say clip" title="Pushes 3 commits and opens a pull request into main.">Pushes 3 commits and opens a pull request into main.</span>
+          <button class="btn sm">Ask for Changes</button>
+          <button class="btn sm primary" title="⌃⌘↩">Approve and Open Pull Request</button>
+        </footer>
+      </section>
+      <section class="qd" aria-label="ORD-821" data-on="false">
+        <header>
+          <span class="mk" aria-label="Waits for you" data-s="wait" role="img" title="Waits for you"></span>
+          <button class="lk mono" title="Open the Review (↩)">ORD-821</button>
+          <span class="clip" title="Show the expiry in days">Show the expiry in days</span>
+          <span class="sub"></span>
+          <span class="gr"></span>
+          <span class="pm" data-keep=""><b>+58</b><i>−9</i></span>
+          <span class="sub">25 min</span>
+        </header>
+        <h2>
+          <button aria-expanded="false" title="Choose This One">Does a certificate on its last day say 0 days?</button>
+        </h2>
+        <div class="hk">
+          <button class="lk mono" title="Read It in the Review">ExpiryRow.cs:21</button>
+          <div class="cd1" data-d="-" data-keep=""><i data-keep="">21</i><span class="clip" data-keep="" title="public string Left => ExpiresAt.ToString(&quot;d&quot;);"><span class="sk">public</span><span> </span><span class="sk">string</span><span> </span><span class="sy">Left</span><span> =&gt; </span><span class="sy">ExpiresAt</span><span>.</span><span class="sf">ToString</span><span>(</span><span class="ss">"d"</span><span>);</span></span></div>
+          <div class="cd1" data-d="+" data-keep=""><i data-keep="">21</i><span class="clip" data-keep="" title="public int Left => (int)Math.Floor(Days(_clock));"><span class="sk">public</span><span> </span><span class="sk">int</span><span> </span><span class="sy">Left</span><span> =&gt; (</span><span class="sk">int</span><span>)</span><span class="sy">Math</span><span>.</span><span class="sf">Floor</span><span>(</span><span class="sf">Days</span><span>(_clock));</span></span></div>
+        </div>
+        <footer>
+          <span class="say clip" title="Pushes 1 commit and opens a pull request into main.">Pushes 1 commit and opens a pull request into main.</span>
+          <button class="btn sm">Ask for Changes</button>
+          <button class="btn sm" title="Approve and Open Pull Request">Approve and Open Pull Request</button>
+        </footer>
+      </section>
+      <section class="qd" aria-label="PR 8849" data-on="false">
+        <header>
+          <span class="mk" aria-label="Waits for you" data-s="wait" role="img" title="Waits for you"></span>
+          <button class="lk mono" title="Open the Review (↩)">PR 8849</button>
+          <span class="clip" title="Cache the certificate list">Cache the certificate list</span>
+          <span class="sub">Noor Bakr</span>
+          <span class="gr"></span>
+          <span class="pm" data-keep=""><b>+88</b><i>−4</i></span>
+          <span class="sub">1 h</span>
+        </header>
+        <h2>
+          <button aria-expanded="false" title="Choose This One">Should every caller get the same list?</button>
+        </h2>
+        <div class="hk">
+          <button class="lk mono" title="Read It in the Review">CertificateListCache.cs:6</button>
+          <div class="cd1" data-d="+" data-keep=""><i data-keep="">6</i><span class="clip" data-keep="" title="private const string Key = &quot;certificates&quot;;"><span class="sk">private</span><span> </span><span class="sk">const</span><span> </span><span class="sk">string</span><span> </span><span class="sy">Key</span><span> = </span><span class="ss">"certificates"</span><span>;</span></span></div>
+        </div>
+        <footer>
+          <span class="say clip" title="Votes Approve on PR 8849, as you.">Votes Approve on PR 8849, as you.</span>
+          <button class="btn sm">Wait for the Author</button>
+          <button class="btn sm" title="Approve">Approve</button>
+        </footer>
+      </section>
+      <section class="qd" aria-label="orders-tools #214" data-on="false">
+        <header>
+          <span class="mk" aria-label="Waits for you" data-s="wait" role="img" title="Waits for you"></span>
+          <button class="lk mono" title="Open the Review (↩)">orders-tools #214</button>
+          <span class="clip" title="Send dead letters again in batches">Send dead letters again in batches</span>
+          <span class="sub">Ida Holm</span>
+          <span class="gr"></span>
+          <span class="pm" data-keep=""><b>+82</b><i>−9</i></span>
+          <span class="sub">yesterday</span>
+        </header>
+        <h2>
+          <button aria-expanded="false" title="Choose This One">May a message that does not fit be left out?</button>
+        </h2>
+        <div class="hk">
+          <button class="lk mono" title="Read It in the Review">BatchSender.cs:14</button>
+          <div class="cd1" data-d=" " data-keep=""><i data-keep="">13</i><span class="clip" data-keep="" title="foreach (var message in chunk)"><span class="sk">foreach</span><span> (</span><span class="sk">var</span><span> message </span><span class="sk">in</span><span> chunk)</span></span></div>
+          <div class="cd1" data-d="+" data-keep=""><i data-keep="">14</i><span class="clip" data-keep="" title="    batch.TryAddMessage(message);"><span>    batch.</span><span class="sf">TryAddMessage</span><span>(message);</span></span></div>
+        </div>
+        <footer>
+          <span class="say clip" title="Submits your review of #214 with Approve, as you.">Submits your review of #214 with Approve, as you.</span>
+          <button class="btn sm">Request Changes</button>
+          <button class="btn sm" title="Approve">Approve</button>
+        </footer>
+      </section>
+    </main>
+    <aside class="isl" style="flex: none; box-sizing: border-box; width: 420px; padding: 16px; overflow: auto; display: flex; flex-direction: column; gap: 16px;overflow:hidden" aria-label="Why it is safe, or not">
+      <section aria-label="What it is">
+        <div class="sh">
+          <h2 class="mono">ORD-812</h2>
+          <span class="n">14 files, 3 commits</span>
+        </div>
+        <p style="margin: 0; line-height: 18px">
+          <span style="color: var(--fg-muted)">Asked</span>
+          Stop the 500s on the certificate list, and keep the Issuer from being emptied again.
+        </p>
+      </section>
+      <section aria-label="Proof">
+        <div class="sh">
+          <h2>Proof</h2>
+        </div>
+        <ul class="ckl">
+          <li>
+            <button class="ck" title="6 of 6 checks passed">
+              <span class="mk" aria-label="Passed" data-s="ok" role="img" title="Passed"></span>
+              <span class="clip">6 of 6 checks passed</span>
+            </button>
+          </li>
+          <li>
+            <button class="ck" title="The list answers, 200 in 210 ms">
+              <span class="mk" aria-label="Passed" data-s="ok" role="img" title="Passed"></span>
+              <span class="clip">The list answers, 200 in 210 ms</span>
+            </button>
+          </li>
+          <li>
+            <button class="ck" title="No picture in the dark theme">
+              <span class="mk" aria-label="Missing" data-s="none" role="img" title="Missing"></span>
+              <span class="clip">No picture in the dark theme</span>
+            </button>
+          </li>
+        </ul>
+      </section>
+      <section aria-label="The change">
+        <div class="sh">
+          <h2>The change</h2>
+        </div>
+        <div class="ck">
+          <span class="no1">1</span>
+          <span class="clip" title="Keep the Issuer in nonprod">Keep the Issuer in nonprod</span>
+          <span class="gr"></span>
+          <span class="pm" data-keep=""><b>+1</b><i>−2</i></span>
+        </div>
+        <div class="ck">
+          <span class="no1">2</span>
+          <span class="clip" title="Answer without an issuer">Answer without an issuer</span>
+          <span class="gr"></span>
+          <span class="pm" data-keep=""><b>+115</b><i>−22</i></span>
+        </div>
+        <div class="ck">
+          <span class="no1">3</span>
+          <span class="clip" title="Refuse an empty key before it deploys">Refuse an empty key before it deploys</span>
+          <span class="gr"></span>
+          <span class="pm" data-keep=""><b>+48</b><i>−0</i></span>
+        </div>
+      </section>
+      <button class="btn" title="↩">Open the Review</button>
+      <span class="gr"></span>
+      <div class="wrb">
+        <textarea aria-label="Write to the Lead" data-keep="" placeholder="Write to the Lead about ORD-812" rows="1" value=""></textarea>
+        <div class="wtl">
+          <span class="hn clip" title="To the Lead">To the Lead</span>
+          <button class="ib" aria-label="Add Files" title="Add Files">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 3v10M3 8h10"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-label="Improve With Claude" title="Improve With Claude">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M6.5 2.5 7.4 5.1 10 6 7.4 6.9 6.5 9.5 5.6 6.9 3 6 5.6 5.1ZM11.5 9.5l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6Z"></path>
+            </svg>
+          </button>
+          <button class="snd" aria-disabled="true" aria-label="Send" title="Send (↩)">
+            <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+              <path d="M8 13.5V2.75M4 6.75l4-4 4 4"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </aside>
+  </div>
+  <div class="stb nb" aria-label="Status bar">
+    <div class="keys" aria-label="Keys">
+      <span class="kh">
+        <kbd>↓</kbd>
+        Next
+      </span>
+      <span class="kh">
+        <kbd>↩</kbd>
+        Open the review
+      </span>
+      <span class="kh">
+        <kbd>⌃⌘↩</kbd>
+        Approve
+      </span>
+      <span class="kh">
+        <kbd>C</kbd>
+        Comment
+      </span>
+    </div>
+  </div>
+</div>

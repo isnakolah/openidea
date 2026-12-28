@@ -1,0 +1,324 @@
+/* src/ui/Tree.module.css */
+.BackgroundImage__surface, .BackgroundImage__editor .cm-editor > .cm-scroller, .BackgroundImage__editor .cm-editor .cm-gutters, .BackgroundImage__editor .cm-editor .cm-openidea-stickyGutter, .BackgroundImage__editor .cm-editor .cm-openidea-sticky {
+  --background-image-tint: color-mix( in srgb, var(--background-image-surface) calc((1 - var(--background-image-opacity, 0)) * 100%), transparent );
+  background-image: linear-gradient(var(--background-image-tint), var(--background-image-tint)), var(--workbench-background-image);
+  background-size: auto, var(--background-image-size, cover);
+  background-repeat: no-repeat, var(--background-image-repeat, no-repeat);
+  background-position: center, var(--background-image-position, center);
+  background-attachment: scroll, fixed;
+}
+:root[data-glass] .BackgroundImage__surface:not([data-editor-area]) {
+  --background-image-surface: var(--glass-ui-tint);
+  background-color: var(--glass-ui-tint);
+  background-image: none;
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
+:root[data-glass] .BackgroundImage__editor .cm-editor, :root[data-glass] .BackgroundImage__editor .cm-editor > .cm-scroller, :root[data-glass] .BackgroundImage__editor .cm-editor .cm-gutters, :root[data-glass] .BackgroundImage__editor .cm-editor .cm-openidea-stickyGutter {
+  background-color: transparent;
+  background-image: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root[data-glass] .BackgroundImage__editor .cm-editor .cm-openidea-sticky {
+  background-color: var(--glass-ui-tint);
+  background-image: none;
+}
+:root[data-glass] .BackgroundImage__surface.BackgroundImage__glassClear, :root[data-glass] .BackgroundImage__glassClear {
+  background-color: transparent;
+  background-image: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@supports (background-image: -webkit-filter(none, opacity(0.5))) and (not (color: color-mix(in srgb, red 50%, blue))) {
+  .BackgroundImage__surface, .BackgroundImage__editor .cm-editor > .cm-scroller, .BackgroundImage__editor .cm-editor .cm-gutters, .BackgroundImage__editor .cm-editor .cm-openidea-stickyGutter, .BackgroundImage__editor .cm-editor .cm-openidea-sticky {
+    background-image: -webkit-filter(var(--workbench-background-image), opacity(var(--background-image-opacity, 0)));
+    background-size: var(--background-image-size, cover);
+    background-repeat: var(--background-image-repeat, no-repeat);
+    background-position: var(--background-image-position, center);
+    background-attachment: fixed;
+  }
+}
+.BackgroundImage__editor {
+  --background-image-surface: var(--bg-editor, var(--bg-island, var(--bg-app)));
+}
+.BackgroundImage__editor .cm-editor .cm-gutters, .BackgroundImage__editor .cm-editor .cm-openidea-stickyGutter {
+  --background-image-surface: var(--bg-editor-gutter, var(--bg-editor, var(--bg-island, var(--bg-app))));
+}
+.Tree__wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+.Tree__tree {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior-x: none;
+  outline: none;
+  --tree-inset-end: var(--tree-inset, 12px);
+  padding: 0 var(--tree-inset-end) 0 var(--tree-inset, 12px);
+}
+.Tree__wrap[data-row-flush] .Tree__tree {
+  clip-path: inset(0 2px 0 0);
+}
+.Tree__wrap[data-row-flush] .Tree__tree[data-scrollbar-shown] {
+  clip-path: inset(0 8px 0 0);
+}
+.Tree__tree[data-scrollbar-shown] {
+  --tree-inset-end: 8px;
+  clip-path: inset(0 8px 0 0);
+}
+.Tree__tree[data-scrollbar-shown] .Tree__label, .Tree__tree[data-scrollbar-shown] .Tree__detail {
+  margin-right: 12px;
+}
+.Tree__tree::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+.Tree__tree::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar-thumb);
+  border: 2px solid transparent;
+  border-radius: 5px;
+  background-clip: content-box;
+}
+.Tree__tree::-webkit-scrollbar-thumb:hover, .Tree__tree::-webkit-scrollbar-thumb[data-shown~="hover"] {
+  background-color: var(--scrollbar-thumb-hover);
+}
+.Tree__tree::-webkit-scrollbar-track, .Tree__tree::-webkit-scrollbar-corner {
+  background: transparent;
+}
+.Tree__emptyWrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fg-faint);
+}
+.Tree__sizer {
+  position: relative;
+  width: 100%;
+  isolation: isolate;
+}
+.Tree__row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding-right: 2px;
+  border-radius: var(--radius-selection);
+  color: var(--fg-strong);
+  white-space: nowrap;
+}
+.Tree__wideRow {
+  width: max-content;
+  min-width: 100%;
+}
+.Tree__wrap[data-row-flush] .Tree__row {
+  padding-right: var(--tree-inset-end, 12px);
+}
+.Tree__wrap[data-row-flush] .Tree__row:not(.Tree__popout) {
+  width: calc(100% + var(--tree-inset-end, 12px) - 2px);
+  border-radius: var(--radius-selection) 0 0 var(--radius-selection);
+}
+.Tree__wrap[data-row-flush] .Tree__wideRow:not(.Tree__popout) {
+  padding-right: var(--tree-inset, 12px);
+  width: max-content;
+  min-width: calc(100% + var(--tree-inset-end, 12px) - 2px);
+}
+.Tree__popout {
+  position: fixed;
+  z-index: var(--z-popup);
+  width: max-content;
+  min-width: 0;
+  border-radius: var(--radius-selection);
+  box-shadow: var(--shadow-popup);
+}
+.Tree__popout[popover] {
+  inset: auto;
+  margin: 0;
+  border: 0;
+  padding-block: 0;
+  overflow: visible;
+}
+.Tree__wrap[data-row-popout] {
+  z-index: var(--z-popup);
+}
+.Tree__wrap[data-row-popout] .Tree__tree, .Tree__wrap[data-row-flush] .Tree__tree[data-row-popout] {
+  clip-path: none;
+}
+.Tree__contentWidth {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 1px;
+  pointer-events: none;
+}
+.Tree__row:hover, .Tree__row[data-shown~="hover"] {
+  background: var(--bg-tree-hover, color-mix(in srgb, var(--fg-strong) 4%, transparent));
+}
+.Tree__popout, .Tree__popout:hover, .Tree__popout[data-shown~="hover"] {
+  background: color-mix(in srgb, var(--fg-strong) 4%, var(--bg-island));
+}
+.Tree__tinted::before {
+  content: "";
+  position: absolute;
+  inset: 0 calc(-1 * var(--tree-inset-end, var(--tree-inset, 12px))) 0 calc(-1 * var(--tree-inset, 12px));
+  z-index: -1;
+  background: color-mix(in srgb, var(--row-tint) var(--row-tint-strength, var(--file-tint-strength, 14%)), transparent);
+  pointer-events: none;
+}
+:root[data-background-image-scope] .Tree__tinted::before {
+  background: color-mix( in srgb, var(--row-tint) calc(var(--row-tint-strength, var(--file-tint-strength, 14%)) * (1 - var(--background-image-opacity, 0)) * 0.5), transparent );
+}
+.Tree__stickyHost {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 0;
+}
+.Tree__stickyStack {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: content-box;
+  width: calc( var(--tree-sticky-width, 100%) + var(--tree-inset, 12px) + var(--tree-inset-end, var(--tree-inset, 12px)) );
+  margin-inline: calc(-1 * var(--tree-inset, 12px)) calc(-1 * var(--tree-inset-end, var(--tree-inset, 12px)));
+  overflow: hidden;
+  isolation: isolate;
+  background-color: var(--background-image-surface, var(--bg-island));
+  border-bottom: 1px solid var(--border-gutter, var(--border));
+  box-shadow: 0 3px 6px -2px color-mix(in srgb, var(--fg-strong) 12%, transparent);
+}
+.Tree__stickyStack:empty {
+  display: none;
+}
+.Tree__stickySlot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  overflow: hidden;
+  padding-inline: var(--tree-inset, 12px) var(--tree-inset-end, var(--tree-inset, 12px));
+}
+.Tree__stickySlot > .Tree__row {
+  position: relative;
+}
+.Tree__stickyContent {
+  display: contents;
+  pointer-events: none;
+}
+.Tree__selected, .Tree__selected:hover, .Tree__selected[data-shown~="hover"] {
+  background: var(--bg-tree-selected-inactive);
+}
+.Tree__tree:focus .Tree__selected, .Tree__tree[data-shown~="focus"] .Tree__selected, .Tree__tree:focus-within .Tree__selected, .Tree__tree[data-shown~="focus-within"] .Tree__selected {
+  background: var(--bg-tree-selected);
+}
+.Tree__joinPrev {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.Tree__joinNext {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.Tree__tree:focus-visible .Tree__lead:not(.Tree__selected), .Tree__tree[data-shown~="focus-visible"] .Tree__lead:not(.Tree__selected) {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--focus-ring) 50%, transparent);
+}
+.Tree__loading {
+  color: var(--fg-faint);
+}
+.Tree__before::before, .Tree__after::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--focus-ring);
+  pointer-events: none;
+  z-index: 1;
+}
+.Tree__before::before {
+  top: 0;
+}
+.Tree__after::after {
+  bottom: 0;
+}
+.Tree__chevron {
+  flex: none;
+  width: 16px;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fg-muted);
+}
+.Tree__icon {
+  flex: none;
+  margin-right: 2px;
+  color: var(--fg-icon);
+}
+.Tree__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.Tree__detail {
+  flex-shrink: var(--tree-detail-flex-shrink, 1);
+  min-width: 0;
+  margin-left: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg-muted);
+}
+.Tree__speedSearch {
+  position: absolute;
+  top: 0;
+  left: 8px;
+  z-index: var(--z-panel);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 26px;
+  max-width: calc(100% - 16px);
+  padding: 0 10px 0 8px;
+  border-radius: var(--radius-control, 4px);
+  background: var(--bg-popup);
+  border: 1px solid var(--border-popup);
+  box-shadow: var(--shadow-popup);
+  color: var(--fg-muted);
+  font-size: var(--fs-ui);
+  pointer-events: none;
+}
+.Tree__speedAbove {
+  top: auto;
+  bottom: 100%;
+  left: var(--space-1);
+  height: var(--h-field);
+  max-width: calc(100% - 2 * var(--space-1));
+  padding-inline: var(--space-2);
+}
+.Tree__speedAbove .Tree__aboveCaret {
+  margin-inline: calc(-1 * var(--space-1)) 0;
+}
+.Tree__speedField {
+  top: auto;
+  bottom: calc(100% + 2px);
+  left: 6px;
+  gap: var(--space-1);
+  height: 28px;
+  min-width: 160px;
+  padding: 0 2px 0 8px;
+  box-shadow: none;
+  pointer-events: auto;
+}
+.Tree__fieldQuery {
+  margin-left: 2px;
+}
+.Tree__onlyMatches {
+  flex-shrink: 0;
+}

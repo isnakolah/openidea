@@ -1,0 +1,24 @@
+{
+  "title": "The team and its health",
+  "group": "azure-popups",
+  "place": 200,
+  "ownStyles": true,
+  "rows": [
+    { "id": "fields-news-questions-and-the-factory", "title": "Fields, news, questions, and the Factory" }
+  ],
+  "frames": [
+    {
+      "id": "pop-team",
+      "title": "The team and its health",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "fields-news-questions-and-the-factory",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1156,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1196 }
+      ]
+    }
+  ]
+}

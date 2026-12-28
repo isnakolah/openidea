@@ -1,0 +1,15 @@
+/* src/features/factory/task/MiddleCut.module.css */
+.MiddleCut__cut {
+  display: flex;
+  min-width: 0;
+}
+.MiddleCut__cut > :first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+.MiddleCut__cut > :last-child {
+  flex: none;
+  white-space: pre;
+}

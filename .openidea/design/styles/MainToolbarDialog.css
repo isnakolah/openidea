@@ -1,0 +1,108 @@
+/* src/workbench/MainToolbarDialog.module.css */
+.MainToolbarDialog__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+.MainToolbarDialog__toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-0-5);
+}
+.MainToolbarDialog__sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: var(--space-3);
+}
+.MainToolbarDialog__side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.MainToolbarDialog__heading {
+  margin: 0;
+  color: var(--fg);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+.MainToolbarDialog__list {
+  height: 200px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+@media (max-width: 510px) {
+  .MainToolbarDialog__list {
+    height: 124px;
+  }
+}
+.MainToolbarDialog__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  flex: 1;
+  padding: 0 6px;
+}
+.MainToolbarDialog__activeRow .MainToolbarDialog__rowLabel {
+  color: var(--fg-strong);
+}
+.MainToolbarDialog__rowIcon {
+  flex: none;
+  color: var(--fg-icon);
+}
+.MainToolbarDialog__rowLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.MainToolbarDialog__rowDetail {
+  margin-left: auto;
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.MainToolbarDialog__empty {
+  padding: 6px 8px;
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+}
+.MainToolbarDialog__picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+.MainToolbarDialog__iconPicker {
+  padding: var(--space-3) var(--space-4);
+}
+.MainToolbarDialog__pickerBar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+.MainToolbarDialog__pickerBar > :first-child {
+  flex: 1;
+}
+.MainToolbarDialog__separator {
+  height: 16px;
+  border-left: 1px solid var(--border);
+  margin: 0 var(--space-1);
+}
+.MainToolbarDialog__listSeparator {
+  flex: 1;
+  height: 1px;
+  margin: 0 4px;
+  background: var(--border);
+}
+.MainToolbarDialog__error {
+  color: var(--danger);
+  font-size: var(--fs-small);
+}
+.MainToolbarDialog__pickerList {
+  height: 180px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}

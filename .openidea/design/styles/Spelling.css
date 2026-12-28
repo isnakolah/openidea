@@ -1,0 +1,17 @@
+/* src/features/settings/pages/editor/Spelling.module.css */
+.Spelling__spelling .Spelling__list {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+}
+.Spelling__wordPanel:not([hidden]) {
+  display: grid;
+  gap: var(--space-1-5);
+  padding-top: var(--space-1);
+}
+.Spelling__note {
+  margin: 0;
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+  line-height: 1.4;
+}

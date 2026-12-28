@@ -1,0 +1,217 @@
+/* src/features/vcs/BranchWidget.module.css */
+.BranchWidget__widget {
+  display: inline-flex;
+  align-items: center;
+  max-width: 280px;
+  height: var(--h-toolbar-widget);
+  border-radius: var(--radius-toolbar-dropdown);
+}
+.BranchWidget__statusWidget {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 100ch;
+}
+.BranchWidget__icon {
+  flex: none;
+  color: var(--fg-icon);
+}
+.BranchWidget__widgetChevron {
+  flex: none;
+  margin-inline-start: calc(var(--toolbar-dropdown-chevron-gap) - var(--toolbar-dropdown-gap));
+  color: var(--fg-subtle);
+}
+.BranchWidget__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.BranchWidget__operation {
+  color: var(--warning);
+  font-size: var(--fs-tiny);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.BranchWidget__popup {
+  width: 380px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.BranchWidget__popup.BranchWidget__wide {
+  width: 440px;
+}
+.BranchWidget__search {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 6px 6px 6px 4px;
+  border-bottom: 1px solid var(--border-popup);
+}
+.BranchWidget__searchGrow {
+  flex: 1;
+}
+.BranchWidget__listWrap {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 4px 0;
+  box-sizing: content-box;
+}
+.BranchWidget__list {
+  flex: 1;
+}
+.BranchWidget__section {
+  padding: 0 10px;
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+}
+.BranchWidget__notice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 0 10px;
+  color: var(--warning);
+  font-size: var(--fs-small);
+}
+.BranchWidget__noticeLabel {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.BranchWidget__noticeDetail {
+  overflow: hidden;
+  color: var(--fg-subtle);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.BranchWidget__empty {
+  color: var(--fg-faint);
+}
+.BranchWidget__row {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.BranchWidget__disabledAction {
+  color: var(--fg-faint);
+  cursor: default;
+}
+.BranchWidget__rowIcon {
+  flex: none;
+  color: var(--fg-icon);
+}
+.BranchWidget__currentIcon {
+  color: var(--accent);
+}
+.BranchWidget__treeIcon {
+  margin: 0 1px;
+}
+.BranchWidget__folderChevron {
+  margin-inline: calc(-12px - var(--space-1)) calc(var(--space-1) - var(--space-2));
+}
+.BranchWidget__label {
+  flex: 0 1 auto;
+  min-width: 40px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.BranchWidget__branchName {
+  min-width: 0;
+}
+.BranchWidget__branchName, .BranchWidget__upstream, .BranchWidget__repoHead {
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+}
+.BranchWidget__current {
+  color: var(--fg-strong);
+}
+.BranchWidget__tag {
+  flex: none;
+  padding: 0 5px;
+  border-radius: var(--radius-small);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--fs-tiny);
+  line-height: 15px;
+}
+.BranchWidget__upstream, .BranchWidget__repoHead {
+  flex: 0 4 auto;
+  margin-left: auto;
+  min-width: min(3ch, 35%);
+  max-width: 35%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg-muted);
+}
+.BranchWidget__keys {
+  margin-left: auto;
+  color: var(--fg-subtle);
+  font-family: var(--font-keys);
+  font-size: var(--fs-small);
+}
+.BranchWidget__chevron {
+  flex: none;
+  margin-left: auto;
+  color: var(--fg-faint);
+}
+.BranchWidget__upstream + .BranchWidget__chevron {
+  margin-left: 0;
+}
+.BranchWidget__menuPopup {
+  padding: 4px 0;
+}
+.BranchWidget__star {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--fg-subtle);
+}
+.BranchWidget__star > * {
+  grid-area: 1 / 1;
+}
+.BranchWidget__star:not(.BranchWidget__starOn) .BranchWidget__starIcon {
+  visibility: hidden;
+}
+[role="option"]:hover .BranchWidget__star:not(.BranchWidget__starOn) .BranchWidget__starIcon, [role="option"][data-shown~="hover"] .BranchWidget__star:not(.BranchWidget__starOn) .BranchWidget__starIcon {
+  visibility: visible;
+}
+[role="option"]:hover .BranchWidget__star:not(.BranchWidget__starOn) .BranchWidget__branchIcon, [role="option"][data-shown~="hover"] .BranchWidget__star:not(.BranchWidget__starOn) .BranchWidget__branchIcon {
+  visibility: hidden;
+}
+.BranchWidget__separator {
+  flex: 1;
+  height: 1px;
+  margin: 0 4px;
+  background: var(--border-popup);
+}
+.BranchWidget__row > .BranchWidget__repoColor {
+  margin: 0 2px;
+}
+.BranchWidget__subChevron {
+  flex: none;
+  color: var(--fg-faint);
+}
+.BranchWidget__groupRow {
+  color: var(--fg-secondary);
+}
+:root[data-form-factor="phone"] .BranchWidget__keys, :root[data-form-factor="phone"] .BranchWidget__branchIcon {
+  display: none;
+}
+:root[data-form-factor="phone"] .BranchWidget__star {
+  width: var(--h-list-row);
+  height: var(--h-list-row);
+  margin-inline-start: calc(-1 * var(--space-2));
+}
+:root[data-form-factor="phone"] .BranchWidget__star .BranchWidget__starIcon {
+  visibility: visible;
+}

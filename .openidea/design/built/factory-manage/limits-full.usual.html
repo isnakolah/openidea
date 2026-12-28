@@ -1,0 +1,217 @@
+<div class="Popup__popup Popup__surface limits__popup" style="position: fixed; left: auto; top: 281px; right: 8px; max-width: 1388px;width:404px;overflow:hidden;position:relative;inset:auto;translate:none;box-sizing:border-box;width:404px;height:582px" aria-label="Limits" data-popup="" data-positioned="true" role="dialog">
+  <header>
+    <h2>Limits</h2>
+    <span class="limits__quiet" aria-description="For the whole project on atlas, read at 15:06" role="note" tabindex="0">enforced in every worktree</span>
+    <span class="limits__grow"></span>
+    <button class="Button__button Button__ghost Button__small" type="button">Change…</button>
+    <button class="Button__iconButton Button__is-normal Button__closeButton" aria-label="Close" title="" type="button">
+      <svg class="icons__icon Button__closeIdle" data-icon="project-tab-close" aria-hidden="true" height="16" width="16"></svg>
+      <svg class="icons__icon Button__closeHovered" data-icon="project-tab-close-hovered" aria-hidden="true" height="16" width="16"></svg>
+    </button>
+  </header>
+  <div class="limits__row">
+    <span class="limits__name">Processor</span>
+    <span class="limits__bar" aria-hidden="true" data-tone="ok">
+      <span class="limits__track"><i class="limits__reserved" style="--to: 90%;"></i><i class="limits__used" style="--to: 77.5%;"></i></span>
+      <span class="limits__marks"><i class="limits__mark" style="--to: 90%;"></i></span>
+    </span>
+    <button class="limits__value" aria-description="3.6 cores reserved · peak today 3.6 cores&#10;New starts on atlas wait at it&#10;Click to change the limit" aria-label="Processor: 3.1 of 4 cores. Change the limit" type="button">
+      <span class="motion__count"><span class="motion__now">3.1 of 4 cores</span></span>
+    </button>
+  </div>
+  <div class="limits__row">
+    <span class="limits__name">Memory</span>
+    <span class="limits__bar" aria-hidden="true" data-tone="full">
+      <span class="limits__track"><i class="limits__used" style="--to: 100%;"></i></span>
+      <span class="limits__marks"><i class="limits__mark" style="--to: 100%;"></i></span>
+    </span>
+    <button class="limits__value" aria-description="4 GB reserved · peak today 4 GB&#10;New starts on atlas wait at it&#10;Click to change the limit" aria-label="Memory: 4 of 4 GB. Change the limit" type="button">
+      <span class="motion__count"><span class="motion__now">4 of 4 GB</span></span>
+    </button>
+  </div>
+  <div class="limits__row">
+    <span class="limits__name">Disk</span>
+    <span class="limits__bar" aria-hidden="true" data-tone="ok">
+      <span class="limits__track"><i class="limits__used" style="--to: 9.5%;"></i></span>
+      <span class="limits__marks"><i class="limits__mark" style="--to: 9.5%;"></i></span>
+    </span>
+    <button class="limits__value" aria-description="3.8 GB reserved · peak today 3.8 GB&#10;New starts on atlas wait at it&#10;Click to change the limit" aria-label="Disk: 3.8 of 40 GB. Change the limit" type="button">
+      <span class="motion__count"><span class="motion__now">3.8 of 40 GB</span></span>
+    </button>
+  </div>
+  <div class="limits__legend">
+    <span><i class="limits__used" aria-hidden="true"></i>in use</span>
+    <span><i class="limits__reserved" aria-hidden="true"></i>reserved</span>
+    <span><i class="limits__mark" aria-hidden="true"></i>peak today</span>
+    <span class="limits__grow"></span>
+    <button class="Button__button Button__ghost Button__small limits__cleanUp" type="button">Clean Up…</button>
+  </div>
+  <div class="limits__wait">
+    <svg class="icons__icon icons__mono" data-icon="hourglass" aria-hidden="true" height="12" width="12"></svg>
+    <div>
+      <span role="status">
+        Memory is at its limit. 2 starts wait and go on by themselves:
+        <button class="shared-ui__link shared-ui__whole" aria-description="Staff view of the day" type="button">#53</button>
+        Staff view of the day and the tests of
+        <span class="shared-ui__unit" data-keep=""><button class="shared-ui__link shared-ui__whole" aria-description="Photo menu" type="button">ORD-741</button>.</span>
+      </span>
+    </div>
+  </div>
+  <hr>
+  <table class="limits__parts">
+    <thead>
+      <tr>
+        <th scope="col">What uses it</th>
+        <th scope="col">Cores</th>
+        <th scope="col">Memory</th>
+        <th scope="col">Disk</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr aria-description="OpenIDEA&#10;editor, servers" tabindex="0">
+        <th scope="row">
+          <span class="limits__part">
+            <span class="limits__face" aria-hidden="true"><svg class="icons__icon icons__mono" data-icon="window" aria-hidden="true" height="14" width="14"></svg></span>
+            <span>OpenIDEA</span>
+            <span class="limits__what">editor, servers</span>
+          </span>
+        </th>
+        <td>
+          <span class="motion__count"><span class="motion__now">0.3</span></span>
+        </td>
+        <td>
+          <span class="motion__count"><span class="motion__now">0.7 GB</span></span>
+        </td>
+        <td>
+          <span class="motion__count"><span class="motion__now">0.5 GB</span></span>
+        </td>
+      </tr>
+      <tr aria-description="ORD-733&#10;ORD-733 Refuse orders after closing&#10;Builder, building">
+        <th scope="row">
+          <span class="limits__part">
+            <span class="limits__face" aria-hidden="true">
+              <span class="RoleFace__face RoleFace__builder" style="width: 16px; height: 16px;" aria-label="Builder" data-role="builder" role="img">
+                <svg class="icons__icon icons__mono" data-icon="role-builder" aria-hidden="true" height="11" width="11"></svg>
+              </span>
+            </span>
+            <code>ORD-733</code>
+            <span class="limits__what">building</span>
+          </span>
+        </th>
+        <td>
+          <span class="motion__count"><span class="motion__now">1.4</span></span>
+        </td>
+        <td>
+          <span class="motion__count"><span class="motion__now">1.6 GB</span></span>
+        </td>
+        <td>
+          <span class="motion__count"><span class="motion__now">1.2 GB</span></span>
+        </td>
+      </tr>
+      <tr aria-description="task-49&#10;#49 Waiting list&#10;Builder, building">
+        <th scope="row">
+          <span class="limits__part">
+            <span class="limits__face" aria-hidden="true">
+              <span class="RoleFace__face RoleFace__builder" style="width: 16px; height: 16px;" aria-label="Builder" data-role="builder" role="img">
+                <svg class="icons__icon icons__mono" data-icon="role-builder" aria-hidden="true" height="11" width="11"></svg>
+              </span>
+            </span>
+            <code>task-49</code>
+            <span class="limits__what">building</span>
+          </span>
+        </th>
+        <td>
+          <span class="motion__count"><span class="motion__now">1.2</span></span>
+        </td>
+        <td>
+          <span class="motion__count"><span class="motion__now">1.1 GB</span></span>
+        </td>
+        <td>
+          <span class="motion__count"><span class="motion__now">0.9 GB</span></span>
+        </td>
+      </tr>
+      <tr aria-description="pr-8790&#10;Reviewer, review">
+        <th scope="row">
+          <span class="limits__part">
+            <span class="limits__face" aria-hidden="true">
+              <span class="RoleFace__face RoleFace__reviewer" style="width: 16px; height: 16px;" aria-label="Reviewer" data-role="reviewer" role="img">
+                <svg class="icons__icon icons__mono" data-icon="role-reviewer" aria-hidden="true" height="11" width="11"></svg>
+              </span>
+            </span>
+            <code>pr-8790</code>
+            <span class="limits__what">review</span>
+          </span>
+        </th>
+        <td>
+          <span class="motion__count"><span class="motion__now">0.2</span></span>
+        </td>
+        <td>
+          <span class="motion__count"><span class="motion__now">0.3 GB</span></span>
+        </td>
+        <td>
+          <span class="motion__count"><span class="motion__now">0.6 GB</span></span>
+        </td>
+      </tr>
+      <tr aria-description="orders, the main checkout&#10;You">
+        <th scope="row">
+          <span class="limits__part">
+            <span class="limits__face" aria-hidden="true">
+              <span class="RoleFace__face RoleFace__you" style="width: 16px; height: 16px;" aria-label="You" data-role="person" role="img">
+                <svg class="icons__icon icons__mono" data-icon="role-person" aria-hidden="true" height="11" width="11"></svg>
+              </span>
+            </span>
+            <code>main</code>
+            <span class="limits__what">you</span>
+          </span>
+        </th>
+        <td>
+          <span class="motion__count"><span class="motion__now">0</span></span>
+        </td>
+        <td>
+          <span class="motion__count"><span class="motion__now">0.3 GB</span></span>
+        </td>
+        <td>
+          <span class="motion__count"><span class="motion__now">0.6 GB</span></span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="limits__rule">
+    Everything the project needs is counted: the IDE with its language servers and index, and in every worktree the agents, runs, tests, builds and terminals. At a limit, new starts wait in line. Nothing that runs is stopped.
+  </p>
+  <hr>
+  <section aria-label="Plan">
+    <h3>Plan</h3>
+    <div class="limits__row" aria-description="38% used. An even pace would be at 79%&#10;Measured, not enforced: the agents report it, and nothing waits for it." aria-label="5 hours" role="group" tabindex="0"><span class="limits__name">5 hours</span><span class="limits__bar" aria-hidden="true" data-tone="ok"><span class="limits__track"><i class="limits__used" style="--to: 38%;"></i></span><span class="limits__marks"><i class="limits__mark" style="--to: 78.66666666666666%;" data-pace=""></i></span></span><span class="limits__plan"><b>38%</b>, resets 16:10</span></div>
+    <div class="limits__row" aria-description="61% used. An even pace would be at 18%&#10;Measured, not enforced: the agents report it, and nothing waits for it." aria-label="Week" role="group"><span class="limits__name">Week</span><span class="limits__bar" aria-hidden="true" data-tone="ok"><span class="limits__track"><i class="limits__used" style="--to: 61%;"></i></span><span class="limits__marks"><i class="limits__mark" style="--to: 17.91666666666667%;" data-pace=""></i></span></span><span class="limits__plan"><b>61%</b>, resets Mon 09:00</span></div>
+  </section>
+  <section aria-label="Spend">
+    <h3>Spend</h3>
+    <div class="limits__spend">
+      <div>
+        <span class="limits__today">
+          <strong>
+            <span class="motion__count"><span class="motion__now">$25.50</span></span>
+          </strong>
+          today,
+          <button class="limits__value" aria-description="$0 with what running tasks may still use&#10;No limit set&#10;Click to change the limit" aria-label="Spend: no limit is set. Change the limit" type="button">
+            <span class="motion__count"><span class="motion__now">no limit is set</span></span>
+          </button>
+        </span>
+        <small>At least: 3 tasks did not report their cost.</small>
+      </div>
+      <div class="limits__days" aria-description="16 Dec: $9.40&#10;17 Dec: $14.10&#10;18 Dec: $6.20&#10;19 Dec: $18.60&#10;20 Dec: $21.30&#10;21 Dec: $12.80&#10;22 Dec: $25.50" aria-label="Spend of the last seven days" role="img" tabindex="0">
+        <i style="height: 36.8627%;"></i>
+        <i style="height: 55.2941%;"></i>
+        <i style="height: 24.3137%;"></i>
+        <i style="height: 72.9412%;"></i>
+        <i style="height: 83.5294%;"></i>
+        <i style="height: 50.1961%;"></i>
+        <i style="height: 100%;"></i>
+      </div>
+    </div>
+    <div class="limits__more">
+      <button class="manage__link" type="button">By Day and Task</button>
+    </div>
+  </section>
+</div>

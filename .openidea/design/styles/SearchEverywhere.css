@@ -1,0 +1,500 @@
+/* src/features/search/everywhere/SearchEverywhere.module.css */
+.SearchEverywhere__dialog {
+  --se-bg-header: var(--bg-frame, var(--bg-app));
+  --se-max-height: 600px;
+  container-type: inline-size;
+  max-height: min(var(--se-max-height), 80vh);
+  margin-top: 9vh;
+  background: var(--bg-popup, var(--bg-elev));
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+}
+.SearchEverywhere__dialog > [data-dialog-body] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.SearchEverywhere__header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 44px;
+  padding: 0 8px 0 8px;
+  background: var(--se-bg-header);
+  border-bottom: 1px solid var(--border-popup);
+}
+.SearchEverywhere__tabs {
+  position: relative;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+}
+.SearchEverywhere__tab {
+  flex: none;
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  white-space: nowrap;
+}
+.SearchEverywhere__tab:hover, .SearchEverywhere__tab[data-shown~="hover"] {
+  background: var(--bg-toolbar-hover, var(--bg-hover));
+}
+.SearchEverywhere__tab:focus-visible, .SearchEverywhere__tab[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring, var(--accent));
+  outline-offset: -1px;
+}
+.SearchEverywhere__tabActive, .SearchEverywhere__tabActive:hover, .SearchEverywhere__tabActive[data-shown~="hover"] {
+  background: var(--bg-tab-selected, var(--accent-soft));
+  border-color: var(--border-tab-selected, var(--accent));
+  color: var(--fg-strong);
+}
+.SearchEverywhere__tools {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.SearchEverywhere__include {
+  flex: none;
+  color: var(--fg);
+}
+.SearchEverywhere__scope {
+  color: var(--fg);
+}
+.SearchEverywhere__headerButton {
+  flex: none;
+}
+.SearchEverywhere__queryRow {
+  flex: none;
+  margin-inline: var(--space-3);
+}
+.SearchEverywhere__field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 30px;
+  padding-inline: var(--space-0-5);
+  border-bottom: 1px solid var(--border-popup);
+}
+.SearchEverywhere__field:focus-within, .SearchEverywhere__field[data-shown~="focus-within"] {
+  border-bottom-color: var(--focus-ring, var(--accent));
+}
+.SearchEverywhere__magnifier {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  height: 22px;
+  padding: 0 2px;
+  border: none;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg-subtle);
+}
+.SearchEverywhere__magnifier:hover, .SearchEverywhere__magnifier[data-shown~="hover"] {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+.SearchEverywhere__magnifier:focus-visible, .SearchEverywhere__magnifier[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring, var(--accent));
+}
+.SearchEverywhere__query {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  background: none;
+  border: 0;
+  outline: none;
+  color: var(--fg-strong);
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+  caret-color: var(--fg-strong);
+}
+.SearchEverywhere__spinner {
+  flex: none;
+  color: var(--fg-subtle);
+}
+.SearchEverywhere__textOptions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+}
+.SearchEverywhere__hint {
+  flex: none;
+  color: var(--fg-faint);
+  white-space: nowrap;
+}
+.SearchEverywhere__content {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.SearchEverywhere__withPreview {
+  height: var(--se-max-height);
+}
+.SearchEverywhere__results {
+  flex: 1 1 auto;
+  height: var(--se-list-height, auto);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0 0 8px;
+}
+.SearchEverywhere__dialog[data-resized] {
+  max-height: calc(100vh - 24px);
+}
+.SearchEverywhere__dialog[data-resized] .SearchEverywhere__content {
+  flex: 1 1 0%;
+  min-height: 0;
+}
+.SearchEverywhere__dialog[data-resized] .SearchEverywhere__withPreview {
+  height: auto;
+}
+.SearchEverywhere__dialog[data-resized] .SearchEverywhere__results {
+  flex: 1 1 0%;
+  height: auto;
+}
+.SearchEverywhere__list {
+  flex: 1;
+  min-height: 0;
+}
+.SearchEverywhere__preview {
+  overflow: hidden;
+}
+.SearchEverywhere__section {
+  font-family: var(--font-ui);
+}
+.SearchEverywhere__empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 64px;
+  color: var(--fg-faint);
+}
+.SearchEverywhere__icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fg-icon);
+}
+.SearchEverywhere__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1-5);
+  overflow: hidden;
+}
+.SearchEverywhere__name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  white-space-collapse: preserve-spaces;
+  color: var(--fg-strong);
+}
+.SearchEverywhere__fileName {
+  flex-shrink: 0;
+  max-width: 100%;
+}
+.SearchEverywhere__code {
+  font-family: var(--font-ui);
+  color: var(--fg);
+  white-space: pre;
+  tab-size: 2;
+}
+.SearchEverywhere__repeat {
+  color: var(--fg-faint);
+}
+.SearchEverywhere__lineSuffix {
+  color: var(--fg-muted);
+}
+.SearchEverywhere__location {
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-subtle);
+}
+.SearchEverywhere__path {
+  display: inline-flex;
+}
+.SearchEverywhere__pathPart {
+  flex: none;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.SearchEverywhere__pathPrefix {
+  flex-shrink: 1;
+}
+.SearchEverywhere__shortcut {
+  flex: none;
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-subtle);
+  font-family: var(--font-keys);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+.SearchEverywhere__right {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-subtle);
+  text-align: right;
+}
+.SearchEverywhere__rightActive {
+  color: var(--fg-muted);
+}
+.SearchEverywhere__symbolMain {
+  flex: 0 1 auto;
+}
+.SearchEverywhere__symbolPath {
+  flex: 1 1 0;
+  display: inline-flex;
+  justify-content: flex-end;
+  margin-inline-start: auto;
+  overflow: visible;
+}
+.SearchEverywhere__symbolDir {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  justify-content: flex-end;
+  overflow: hidden;
+}
+.SearchEverywhere__symbolDir .SearchEverywhere__pathPart:last-child::after {
+  content: "/";
+}
+.SearchEverywhere__textLocation {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1);
+}
+.SearchEverywhere__textFile {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.SearchEverywhere__textLine {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.SearchEverywhere__actionRow {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+.SearchEverywhere__actionRow > .SearchEverywhere__right {
+  max-width: 30%;
+}
+.SearchEverywhere__disabled .SearchEverywhere__name, .SearchEverywhere__disabled .SearchEverywhere__location, .SearchEverywhere__disabled .SearchEverywhere__shortcut, .SearchEverywhere__disabled .SearchEverywhere__right {
+  color: var(--fg-faint);
+}
+.SearchEverywhere__more {
+  padding-left: 26px;
+  color: var(--fg-subtle);
+}
+.SearchEverywhere__footer {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 30px;
+  padding: 0 20px 0 12px;
+  background: var(--se-bg-header);
+  border-top: 1px solid var(--border-popup);
+  color: var(--fg-subtle);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.SearchEverywhere__footerInfo {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.SearchEverywhere__footerLink {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+.SearchEverywhere__footerLink:hover, .SearchEverywhere__footerLink[data-shown~="hover"] {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.SearchEverywhere__footerLink:focus-visible, .SearchEverywhere__footerLink[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring, var(--accent));
+}
+.SearchEverywhere__toggle {
+  flex: none;
+  display: flex;
+  align-items: center;
+}
+.SearchEverywhere__filterPopup {
+  min-width: 220px;
+  max-height: 60vh;
+  overflow: auto;
+  padding: 6px 0;
+}
+.SearchEverywhere__filterGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: 4px 12px 8px;
+}
+.SearchEverywhere__filterTitle {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.SearchEverywhere__checklistPopup {
+  display: flex;
+  flex-direction: column;
+  width: min(280px, calc(100vw - 12px));
+  max-height: min(460px, 70vh);
+  overflow: hidden;
+  font-size: var(--fs-ui);
+}
+.SearchEverywhere__checklistGroup {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.SearchEverywhere__checklistGroup + .SearchEverywhere__checklistGroup {
+  border-block-start: 1px solid var(--border-popup);
+}
+.SearchEverywhere__checklistTitle {
+  flex: none;
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.SearchEverywhere__checklistRows {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 0 var(--space-1) var(--space-1);
+}
+.SearchEverywhere__checklistRow {
+  flex: none;
+  min-height: var(--h-row);
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-selection);
+}
+.SearchEverywhere__checklistRow:hover, .SearchEverywhere__checklistRow[data-shown~="hover"] {
+  background: var(--bg-tree-hover);
+}
+.SearchEverywhere__checklistRow:focus-within, .SearchEverywhere__checklistRow[data-shown~="focus-within"] {
+  background: var(--bg-tree-selected);
+}
+.SearchEverywhere__checklistLabel {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+.SearchEverywhere__checklistName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.SearchEverywhere__checklistActions {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+  padding: var(--space-1-5) var(--space-2);
+  border-block-start: 1px solid var(--border-popup);
+}
+.SearchEverywhere__filterMasks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.SearchEverywhere__filterMask {
+  padding: 1px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-family: var(--font-mono);
+}
+.SearchEverywhere__filterMask:hover, .SearchEverywhere__filterMask[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+@container (max-width: 680px) {
+  .SearchEverywhere__header {
+    flex-wrap: wrap;
+    height: auto;
+    gap: var(--space-1-5);
+    padding: 6px 8px;
+  }
+  .SearchEverywhere__tabs {
+    flex-basis: 100%;
+  }
+  .SearchEverywhere__tools {
+    width: 100%;
+  }
+  .SearchEverywhere__include {
+    margin-right: auto;
+  }
+  .SearchEverywhere__hint {
+    display: none;
+  }
+}
+:root[data-form-factor="phone"] .SearchEverywhere__dialog > [data-dialog-body] {
+  flex: 1;
+  min-height: 0;
+}
+:root[data-form-factor="phone"] .SearchEverywhere__queryRow {
+  order: -1;
+  margin: var(--space-2) var(--space-3) var(--space-1);
+}
+:root[data-form-factor="phone"] .SearchEverywhere__header {
+  height: 40px;
+  padding: 0 var(--space-2);
+  background: none;
+  border-bottom: 1px solid var(--border);
+}
+:root[data-form-factor="phone"] .SearchEverywhere__field {
+  height: var(--h-field);
+}
+:root[data-form-factor="phone"] .SearchEverywhere__tab, :root[data-form-factor="phone"] .SearchEverywhere__magnifier {
+  min-width: var(--h-list-row);
+  height: var(--h-list-row);
+}
+:root[data-form-factor="phone"] .SearchEverywhere__content {
+  flex: 1;
+}

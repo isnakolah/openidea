@@ -1,0 +1,28 @@
+/* src/ui/PhoneStack.module.css */
+.phoneMotion__push:where([data-phone-detail], [data-entering]) {
+  animation: PhoneStack__phoneMotion__push 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes PhoneStack__phoneMotion__push {
+  from {
+    transform: translateX(100%);
+  }
+}
+.PhoneStack__stack {
+  position: relative;
+  overflow: clip;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+.PhoneStack__list, .PhoneStack__detail {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+.PhoneStack__detail {
+  background: var(--bg-island);
+}
+.PhoneStack__detail[data-swiping="x"] {
+  box-shadow: var(--shadow-popup);
+}

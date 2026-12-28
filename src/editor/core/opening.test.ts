@@ -65,6 +65,24 @@ it("opens a file whose group closed on the way beside the others", async () => {
   expect(findTab(useTabs.getState(), "file:/p/b.ts")?.paneId).toBe(first);
 });
 
+it("opens a tab in the background beside the one in front, also while another one opens", async () => {
+  const offBook = registerEditorKind({ kind: "book", component: () => null, title: () => "Book" });
+  await ctrl.openInput(board, { pinned: true });
+  await ctrl.openFile("/p/a.ts");
+  const book = { kind: "book", key: "book" };
+  await ctrl.openInput(book, { background: true, pinned: true, index: 1 });
+  const keys = () => useTabs.getState().panes[useTabs.getState().activePane]!.tabs.map((t) => t.input.key);
+  const front = () => ctrl.activeInput()?.key;
+  expect(keys()).toEqual(["board", "book", "file:/p/a.ts"]);
+  expect(front()).toBe("file:/p/a.ts");
+
+  const opening = ctrl.openFile("/p/b.ts");
+  await ctrl.openInput({ kind: "book", key: "other" }, { background: true });
+  await opening;
+  expect(front()).toBe("file:/p/b.ts");
+  offBook();
+});
+
 it("says why a file did not open", async () => {
   const session = await ctrl.prepareClose();
   await expect(ctrl.openFile("/p/a.ts")).rejects.toThrow("The project is closing");

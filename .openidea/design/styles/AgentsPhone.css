@@ -1,0 +1,358 @@
+/* src/features/agents/AgentsPhone.module.css */
+.AgentsPhone__page {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.AgentsPhone__picker {
+  height: min(62vh, 640px);
+  max-height: calc(var(--visible-height, 100vh) - var(--phone-hit, 44px) * 2);
+}
+.AgentsPhone__center {
+  margin: auto;
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--fg-muted);
+}
+.AgentsPhone__sheetMeta {
+  padding: var(--space-2) var(--space-3) 0;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+.AgentsPhone__title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-0-5);
+  max-width: 100%;
+  min-width: var(--phone-hit, 44px);
+  min-height: var(--phone-hit, 44px);
+  padding: 0;
+  font: inherit;
+  color: inherit;
+}
+.AgentsPhone__title > span, .AgentsPhone__rowTitle, .AgentsPhone__rowDetail, .AgentsPhone__branch, .AgentsPhone__state > span, .AgentsPhone__scope span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 100%;
+}
+.AgentsPhone__title small, .AgentsPhone__notice small {
+  display: block;
+  max-width: 100%;
+  color: var(--fg-secondary);
+  font-weight: 400;
+  font-size: var(--fs-small);
+}
+.AgentsPhone__title small, .AgentsPhone__title > span > span, .AgentsPhone__rowTitleText, .AgentsPhone__facts > span, .AgentsPhone__team strong, .AgentsPhone__changes button > span:first-of-type {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.AgentsPhone__toolbar, .AgentsPhone__listBar, .AgentsPhone__footer, .AgentsPhone__facts, .AgentsPhone__team, .AgentsPhone__changes button, .AgentsPhone__notice {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding-inline: var(--space-3);
+}
+.AgentsPhone__toolbar, .AgentsPhone__listBar {
+  border-bottom: 1px solid var(--border);
+}
+.AgentsPhone__listBar {
+  padding-inline-end: var(--space-1);
+}
+.AgentsPhone__toolbar {
+  min-height: 44px;
+  padding-block: var(--space-1);
+  padding-inline-end: var(--space-2);
+}
+.AgentsPhone__toolbar h2 {
+  margin: 0;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+.AgentsPhone__toolbar > span {
+  flex: 1;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.AgentsPhone__listBar {
+  padding-block: var(--space-2);
+}
+.AgentsPhone__picker .AgentsPhone__listBar {
+  padding-inline-end: var(--space-3);
+}
+.AgentsPhone__listBar .AgentsPhone__search {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+}
+.AgentsPhone__list {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: var(--space-1) var(--space-1) var(--space-4);
+}
+.AgentsPhone__sectionHead {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-height: var(--phone-hit, 44px);
+  margin: 0;
+  padding: 0 var(--space-2);
+  color: var(--fg-strong);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+}
+.AgentsPhone__count {
+  color: var(--fg-muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.AgentsPhone__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.AgentsPhone__line, .AgentsPhone__swipeContent, .AgentsPhone__row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  border-radius: var(--radius-selection);
+}
+.AgentsPhone__line {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.AgentsPhone__swipeContent {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  gap: var(--space-0-5);
+  background: var(--bg-island);
+  transition: translate 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.AgentsPhone__swiped .AgentsPhone__swipeContent {
+  translate: -76px 0;
+}
+.AgentsPhone__swipeArchive {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 76px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-0-5);
+  border-radius: var(--radius-selection);
+  background: var(--bg-toolbar-hover);
+  color: var(--fg-secondary);
+  --icon-color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  font-weight: 500;
+}
+.AgentsPhone__swipeArchive:active, .AgentsPhone__swipeArchive[data-shown~="active"] {
+  background: var(--bg-toolbar-pressed);
+  color: var(--fg-strong);
+  --icon-color: var(--fg-strong);
+}
+.AgentsPhone__row {
+  flex: 1;
+  min-height: var(--phone-hit, 44px);
+  padding: var(--space-2);
+  gap: var(--space-2);
+  color: var(--fg-strong);
+  font: inherit;
+  text-align: start;
+}
+.AgentsPhone__member {
+  padding-inline-start: var(--space-4);
+}
+.AgentsPhone__row:active, .AgentsPhone__row[data-shown~="active"], .AgentsPhone__sectionHead:active, .AgentsPhone__sectionHead[data-shown~="active"], .AgentsPhone__team:active, .AgentsPhone__team[data-shown~="active"] {
+  background: var(--bg-hover);
+}
+.AgentsPhone__selected {
+  background: var(--bg-tree-selected);
+}
+.AgentsPhone__rowText {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  line-height: 1.35;
+}
+.AgentsPhone__unread {
+  font-weight: 600;
+}
+.AgentsPhone__rowDetail, .AgentsPhone__state, .AgentsPhone__footer, .AgentsPhone__facts, .AgentsPhone__scope {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.AgentsPhone__rowDetail {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.AgentsPhone__state {
+  display: flex;
+  align-items: flex-end;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-width: 30%;
+  overflow-wrap: anywhere;
+}
+.AgentsPhone__state > span > svg, .AgentsPhone__notice > svg, .AgentsPhone__current {
+  color: var(--link);
+}
+.AgentsPhone__notice > button:not(.AgentsPhone__hit), .AgentsPhone__review > button.AgentsPhone__quietLink {
+  color: var(--link);
+}
+.AgentsPhone__footer {
+  min-height: var(--h-control);
+  padding-block: var(--space-1-5);
+  border-top: 1px solid var(--border);
+}
+.AgentsPhone__footer > span:last-child {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-inline-start: auto;
+}
+.AgentsPhone__environment {
+  flex: none;
+  max-height: 40%;
+  overflow-y: auto;
+  border-bottom: 1px solid var(--border);
+}
+.AgentsPhone__facts, .AgentsPhone__team {
+  width: 100%;
+  min-height: var(--phone-hit, 44px);
+}
+.AgentsPhone__facts > span:last-child {
+  margin-inline-start: auto;
+}
+.AgentsPhone__environment .AgentsPhone__row {
+  width: 100%;
+  padding-inline: var(--space-3);
+}
+.AgentsPhone__team {
+  color: inherit;
+  font: inherit;
+}
+.AgentsPhone__review, .AgentsPhone__coordinator {
+  min-height: 0;
+  flex: 0 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  padding: var(--space-1) var(--space-3);
+}
+.AgentsPhone__review {
+  overflow-y: auto;
+  max-height: 58%;
+}
+.AgentsPhone__review:has(form) {
+  max-height: 66%;
+}
+.AgentsPhone__review > * {
+  flex: none;
+}
+.AgentsPhone__scope {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.AgentsPhone__scope strong {
+  color: var(--fg-strong);
+}
+.AgentsPhone__scope code {
+  font-family: var(--font-mono);
+}
+.AgentsPhone__changes {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  overflow: hidden;
+}
+.AgentsPhone__changes button {
+  width: 100%;
+  font: inherit;
+  font-size: var(--fs-small);
+}
+.AgentsPhone__changes button > span:first-of-type {
+  margin-inline-end: auto;
+}
+.AgentsPhone__changes button > span:nth-of-type(2) {
+  color: var(--vcs-added);
+}
+.AgentsPhone__changes button > span:nth-of-type(3) {
+  color: var(--danger);
+}
+.AgentsPhone__notice {
+  margin-inline: var(--space-3);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border-feedback-warning);
+  border-radius: var(--radius-small);
+  background: var(--bg-feedback-warning);
+  font-size: var(--fs-ui);
+  color: var(--fg-strong);
+  line-height: 1.5;
+}
+.AgentsPhone__review .AgentsPhone__notice {
+  margin: 0;
+}
+.AgentsPhone__info {
+  background: var(--bg-feedback-info);
+  border-color: var(--border-feedback-info);
+}
+.AgentsPhone__info > svg {
+  color: var(--link);
+}
+.AgentsPhone__notice > div {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.AgentsPhone__done {
+  background: var(--bg-feedback-success);
+  border-color: var(--border-feedback-success);
+}
+.AgentsPhone__done > svg {
+  color: var(--success);
+}
+.AgentsPhone__review button, .AgentsPhone__notice button, .AgentsPhone__coordinator button, .AgentsPhone__toolbar button, .AgentsPhone__center button, .AgentsPhone__listBar button, button.AgentsPhone__hit {
+  position: relative;
+  min-height: 34px;
+  min-width: 34px;
+}
+.AgentsPhone__review button::after, .AgentsPhone__notice button::after, .AgentsPhone__coordinator button::after, .AgentsPhone__toolbar button::after, .AgentsPhone__center button::after, .AgentsPhone__listBar button::after, button.AgentsPhone__hit::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+}
+.AgentsPhone__review > button {
+  height: auto;
+  padding-block: var(--space-1-5);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.AgentsPhone__title:focus-visible, .AgentsPhone__title[data-shown~="focus-visible"], .AgentsPhone__page button:focus-visible, .AgentsPhone__page button[data-shown~="focus-visible"], .AgentsPhone__environment button:focus-visible, .AgentsPhone__environment button[data-shown~="focus-visible"], .AgentsPhone__review:focus-visible, .AgentsPhone__review[data-shown~="focus-visible"], .AgentsPhone__review button:focus-visible, .AgentsPhone__review button[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}

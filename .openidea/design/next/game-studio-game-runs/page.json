@@ -1,0 +1,24 @@
+{
+  "title": "The 24 runs as figures, where they got to",
+  "group": "game-studio",
+  "place": 180,
+  "ownStyles": true,
+  "rows": [
+    { "id": "game-more-ways-to-direct", "title": "Game: more ways to direct" }
+  ],
+  "frames": [
+    {
+      "id": "game-runs",
+      "title": "The 24 runs as figures, where they got to",
+      "caption": "One round, never built. It is kept whole, because the screens are one loop.",
+      "row": "game-more-ways-to-direct",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 900,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

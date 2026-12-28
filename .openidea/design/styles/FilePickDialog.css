@@ -1,0 +1,52 @@
+/* src/ui/FilePickDialog.module.css */
+.FilePickDialog__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 14px;
+}
+.FilePickDialog__label {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.FilePickDialog__list {
+  max-height: 220px;
+  margin: 0;
+  padding: 4px 8px;
+  overflow: auto;
+  border: 1px solid var(--border-content);
+  border-radius: var(--radius-small);
+  list-style: none;
+}
+.FilePickDialog__list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.FilePickDialog__list label {
+  min-width: 0;
+}
+.FilePickDialog__path {
+  overflow-wrap: anywhere;
+}
+.FilePickDialog__note {
+  flex: none;
+  margin-left: auto;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.FilePickDialog__message {
+  min-height: 48px;
+  padding: 4px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-small);
+  background: var(--bg-input);
+  color: var(--fg);
+  font: inherit;
+  resize: vertical;
+}
+.FilePickDialog__message:focus, .FilePickDialog__message[data-shown~="focus"] {
+  outline: none;
+  border-color: var(--focus-ring);
+}

@@ -18,6 +18,7 @@ pub use capture::{
     CaptureAsk, DesignCaptureJob, DesignCaptureWanted, DesignCaptured, DesignFailed, DesignRawFile, DesignRefused,
     PictureAsk, accept, asked, capture, claimed, ended, sent, split, when_running,
 };
+pub use drawings::Source;
 pub use gather::capture_command;
 pub(crate) use merge::is_comment;
 pub use sync::{filled, on_disk, put_back, start, sync, write_book};
@@ -130,20 +131,25 @@ fn request(action: FactoryAction) -> FactoryRequest {
 // ---------------------------------------------------------------------------------------------
 // Showing
 
-pub async fn read(factory: &Factory, paths: &FactoryPaths, known: Option<&str>) -> IdeResult<DesignRead> {
-    drawings::read(factory, paths, known).await
+/// The project has no book. A stamp that names none tells it from a book that is still the same.
+pub fn no_book() -> DesignRead {
+    DesignRead { stamp: String::new(), book: None }
 }
 
-pub async fn drawing(factory: &Factory, paths: &FactoryPaths, of: DesignDrawingOf) -> IdeResult<DesignDrawing> {
-    drawings::drawing(factory, paths, of).await
+pub async fn read(source: impl Into<Source>, paths: &FactoryPaths, known: Option<&str>) -> IdeResult<DesignRead> {
+    drawings::read(&source.into(), paths, known).await
 }
 
-pub async fn versions(factory: &Factory, spot: &str) -> IdeResult<Vec<DesignVersion>> {
-    drawings::versions(factory, spot).await
+pub async fn drawing(source: impl Into<Source>, paths: &FactoryPaths, of: DesignDrawingOf) -> IdeResult<DesignDrawing> {
+    drawings::drawing(&source.into(), paths, of).await
 }
 
-pub async fn difference(factory: &Factory, paths: &FactoryPaths, spot: &str) -> IdeResult<DesignDifferences> {
-    drawings::difference(factory, paths, spot).await
+pub async fn versions(source: impl Into<Source>, spot: &str) -> IdeResult<Vec<DesignVersion>> {
+    drawings::versions(&source.into(), spot).await
+}
+
+pub async fn difference(source: impl Into<Source>, paths: &FactoryPaths, spot: &str) -> IdeResult<DesignDifferences> {
+    drawings::difference(&source.into(), paths, spot).await
 }
 
 // ---------------------------------------------------------------------------------------------

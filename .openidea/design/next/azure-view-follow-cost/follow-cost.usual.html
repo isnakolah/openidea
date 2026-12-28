@@ -1,0 +1,226 @@
+<div class="ide shell fz" style="min-height: 900px;position:relative;inset:auto;box-sizing:border-box;width:1440px;height:944px" data-theme="dark">
+  <main class="page" aria-label="Usage of ORD-812">
+    <div class="bar">
+      <nav aria-label="Views">
+        <a class="view" href="#">Board</a>
+        <button class="view">Standup</button>
+        <button class="view">Design</button>
+        <button class="view">Browser</button>
+        <button class="view" aria-current="page">Factory</button>
+        <a class="view" href="#">Azure</a>
+      </nav>
+    </div>
+    <div class="tabs">
+      <h1>Usage</h1>
+      <a class="mono" href="#">ORD-812</a>
+      <span style="flex: 1"></span>
+      <a class="ib" aria-label="Show What the Agents Did" href="#" title="Show What the Agents Did">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="7" cy="7" r="4.5"></circle>
+          <path d="m10.5 10.5 3 3"></path>
+        </svg>
+      </a>
+    </div>
+    <div class="body">
+      <div class="ucols">
+        <div class="ul">
+          <dl class="til">
+            <div>
+              <dt>Tokens</dt>
+              <dd><b>2.2 M</b><span>as the agents report them</span></dd>
+            </div>
+            <div>
+              <dt>New</dt>
+              <dd><b>277 k</b><span>the rest from the cache</span></dd>
+            </div>
+            <div>
+              <dt>Came back from reads</dt>
+              <dd><b>42.9 k</b><span>about, from 64 reads</span></dd>
+            </div>
+          </dl>
+          <section class="sec" aria-label="By agent">
+            <div class="sh">
+              <h2>By agent</h2>
+              <span class="end ukey"><i data-of="new"></i>new<i data-of="cached"></i>from cache</span>
+            </div>
+            <div class="ur" title="Lead: 58 k new and 582 k cached tokens">
+              <span class="fwf" aria-label="Lead" data-r="lead" role="img" title="Lead">
+                <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                  <path d="M4 14.25V2.25"></path>
+                  <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+                </svg>
+              </span>
+              <span>Lead</span>
+              <span class="ub" aria-hidden="true"><i style="width: 4.9%" data-of="new"></i><i style="width: 48.9%" data-of="cached"></i></span>
+              <span class="num">640 k</span>
+            </div>
+            <div class="ur" title="Builder: 170 k new and 1020 k cached tokens">
+              <span class="fwf" aria-label="Builder" data-r="builder" role="img" title="Builder">
+                <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                  <path d="M3.25 12.75L8.5 7.5" stroke-width="2"></path>
+                  <path d="M7.5 2.75L13.25 8.5L10.75 11L5 5.25Z" fill="currentColor"></path>
+                </svg>
+              </span>
+              <span>Builder</span>
+              <span class="ub" aria-hidden="true"><i style="width: 14.3%" data-of="new"></i><i style="width: 85.7%" data-of="cached"></i></span>
+              <span class="num">1.2 M</span>
+            </div>
+            <div class="ur" title="Tester: 49 k new and 331 k cached tokens">
+              <span class="fwf" aria-label="Tester" data-r="tester" role="img" title="Tester">
+                <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                  <path d="M6 2H10M6.75 2V6.25L3.5 12.25C3 13.25 3.5 14 4.5 14H11.5C12.5 14 13 13.25 12.5 12.25L9.25 6.25V2"></path>
+                  <path d="M5.25 10.25H10.75L12 12.75C12.2 13.2 12 13.5 11.5 13.5H4.5C4 13.5 3.8 13.2 4 12.75Z" fill="currentColor" stroke="none"></path>
+                </svg>
+              </span>
+              <span>Tester</span>
+              <span class="ub" aria-hidden="true"><i style="width: 4.1%" data-of="new"></i><i style="width: 27.8%" data-of="cached"></i></span>
+              <span class="num">380 k</span>
+            </div>
+          </section>
+          <section class="sec" aria-label="By place">
+            <div class="sh">
+              <h2>By place</h2>
+              <span class="n">about</span>
+            </div>
+            <div class="tbl" style="--cols: minmax(0,1fr) 168px 104px 64px 88px" aria-label="By place" role="table">
+              <div class="tr th" role="row">
+                <span role="columnheader">Place</span>
+                <span role="columnheader">Its tools</span>
+                <span class="num" role="columnheader">Tokens to carry</span>
+                <span class="num" role="columnheader">Reads</span>
+                <span class="num" role="columnheader">Came back</span>
+              </div>
+              <div class="tr" role="row">
+                <span class="cel" role="cell">
+                  <button class="hit clip" aria-pressed="false" title="Files and code">Files and code</button>
+                </span>
+                <span class="cel" role="cell"><span class="clip" title="from the start">from the start</span></span>
+                <span class="cel num" role="cell">2,170</span>
+                <span class="cel num" role="cell">26</span>
+                <span class="cel num" role="cell">24,100</span>
+              </div>
+              <div class="tr" role="row">
+                <span class="cel" role="cell">
+                  <button class="hit clip" aria-pressed="true" title="Azure">Azure</button>
+                </span>
+                <span class="cel" role="cell"><span class="clip" title="8 of 13, on first use 10:45">8 of 13, on first use 10:45</span></span>
+                <span class="cel num" role="cell">710</span>
+                <span class="cel num" role="cell">14</span>
+                <span class="cel num" role="cell">5,700</span>
+              </div>
+              <div class="tr" role="row">
+                <span class="cel" role="cell">
+                  <button class="hit clip" aria-pressed="false" title="Database">Database</button>
+                </span>
+                <span class="cel" role="cell"><span class="clip" title="1 of 6, on first use 10:49">1 of 6, on first use 10:49</span></span>
+                <span class="cel num" role="cell">620</span>
+                <span class="cel num" role="cell">3</span>
+                <span class="cel num" role="cell">700</span>
+              </div>
+              <div class="tr" role="row">
+                <span class="cel" role="cell">
+                  <button class="hit clip" aria-pressed="false" title="API requests">API requests</button>
+                </span>
+                <span class="cel" role="cell"><span class="clip" title="2 of 9, on first use 10:50">2 of 9, on first use 10:50</span></span>
+                <span class="cel num" role="cell">520</span>
+                <span class="cel num" role="cell">12</span>
+                <span class="cel num" role="cell">4,200</span>
+              </div>
+              <div class="tr" role="row">
+                <span class="cel" role="cell">
+                  <button class="hit clip" aria-pressed="false" title="Browser">Browser</button>
+                </span>
+                <span class="cel" role="cell"><span class="clip" title="5 of 13, on first use 11:36">5 of 13, on first use 11:36</span></span>
+                <span class="cel num" role="cell">1,000</span>
+                <span class="cel num" role="cell">9</span>
+                <span class="cel num" role="cell">8,200</span>
+              </div>
+              <div class="tr" role="row">
+                <span class="cel" role="cell">
+                  <button class="hit clip" aria-pressed="false" title="Run, tests, terminal">Run, tests, terminal</button>
+                </span>
+                <span class="cel" role="cell"><span class="clip" title="from the start">from the start</span></span>
+                <span class="cel num" role="cell">5,270</span>
+                <span class="cel num" role="cell">0</span>
+                <span class="cel num" role="cell">–</span>
+              </div>
+              <div class="tr" role="row">
+                <span class="cel" role="cell">
+                  <button class="hit clip" aria-pressed="false" title="Git">Git</button>
+                </span>
+                <span class="cel" role="cell"><span class="clip" title="from the start">from the start</span></span>
+                <span class="cel num" role="cell">1,420</span>
+                <span class="cel num" role="cell">0</span>
+                <span class="cel num" role="cell">–</span>
+              </div>
+              <div class="tr" role="row">
+                <span class="cel" role="cell">
+                  <button class="hit clip" aria-pressed="false" title="Debug, game, containers">Debug, game, containers</button>
+                </span>
+                <span class="cel" role="cell"><span class="clip" title="not needed, not loaded">not needed, not loaded</span></span>
+                <span class="cel num" role="cell">0</span>
+                <span class="cel num" role="cell">0</span>
+                <span class="cel num" role="cell">–</span>
+              </div>
+            </div>
+          </section>
+        </div>
+        <section class="uc" aria-label="Certificates:Issuer">
+          <div class="sh">
+            <h2 class="clip" title="Certificates:Issuer">Certificates:Issuer</h2>
+            <span class="n">10:48</span>
+          </div>
+          <section class="sec" aria-label="The agent asked">
+            <div class="sh">
+              <h3>The agent asked</h3>
+            </div>
+            <pre class="code" style="overflow:hidden" data-keep=""><span class="sf" data-keep="">azure_read_config</span><span data-keep=""> </span><span data-keep="">{</span><span class="sp" data-keep="">"env"</span><span data-keep="">: </span><span class="ss" data-keep="">"nonprod"</span><span data-keep="">, </span><span class="sp" data-keep="">"key"</span><span data-keep="">: </span><span class="ss" data-keep="">"Certificates:Issuer"</span><span data-keep="">}</span></pre>
+          </section>
+          <section class="sec" aria-label="The agent got">
+            <div class="sh">
+              <h3>The agent got</h3>
+              <span class="n">about 15 tokens</span>
+            </div>
+            <div class="cbk" style="overflow:hidden" data-keep=""><div class="cin" data-keep=""><div class="cdl" data-keep=""><span class="tx" data-keep=""><span data-keep="">{</span></span></div><div class="cdl" data-keep=""><span class="tx" data-keep=""><span data-keep="">  </span><span class="sp" data-keep="">"value"</span><span data-keep="">: </span><span class="ss" data-keep="">""</span><span data-keep="">,</span></span></div><div class="cdl" data-keep=""><span class="tx" data-keep=""><span data-keep="">  </span><span class="sp" data-keep="">"changed"</span><span data-keep="">: </span><span class="ss" data-keep="">"10:37 by run #51941"</span></span></div><div class="cdl" data-keep=""><span class="tx" data-keep=""><span data-keep="">}</span></span></div></div></div>
+          </section>
+          <section class="sec" aria-label="The IDE keeps">
+            <div class="sh">
+              <h3>The IDE keeps with it</h3>
+              <span class="n">not sent to the agent</span>
+            </div>
+            <dl class="kv">
+              <dt>Where</dt>
+              <dd>config / nonprod / Certificates:Issuer / value</dd>
+              <dt>Read at</dt>
+              <dd>10:48:12</dd>
+              <dt>Step</dt>
+              <dd>8 of 15</dd>
+              <dt>Who</dt>
+              <dd>the Lead</dd>
+              <dt>Took</dt>
+              <dd>240 ms</dd>
+            </dl>
+          </section>
+        </section>
+      </div>
+    </div>
+  </main>
+  <footer class="stat">
+    <span class="fsw" aria-label="Follow" data-on="false" data-r="lead" role="group">
+      <a class="ib" aria-label="Follow" href="#" title="Follow (⌃⌥F)">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M2.5 5.5V3.5A1 1 0 0 1 3.5 2.5H5.5M10.5 2.5H12.5A1 1 0 0 1 13.5 3.5V5.5M13.5 10.5V12.5A1 1 0 0 1 12.5 13.5H10.5M5.5 13.5H3.5A1 1 0 0 1 2.5 12.5V10.5">
+          </path>
+          <circle cx="8" cy="8" fill="currentColor" r="2.25" stroke="none"></circle>
+        </svg>
+      </a>
+      <a class="ib whm" aria-label="Who to Follow" href="#" title="Who to Follow">
+        <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+          <path d="M3.5 6 8 10.5 12.5 6"></path>
+        </svg>
+      </a>
+    </span>
+    <span class="path clip">Factory <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">Usage of ORD-812</span></span>
+    <span class="end"><span class="bi">14:05</span></span>
+  </footer>
+</div>

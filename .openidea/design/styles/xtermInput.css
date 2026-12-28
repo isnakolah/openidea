@@ -1,0 +1,101 @@
+/* src/features/terminal/xtermInput.css */
+.xterm textarea.xterm-helper-textarea {
+  white-space: pre;
+}
+.xterm {
+  overflow: clip;
+}
+.xterm .composition-view[data-openidea-ime-anchor] {
+  max-width: none !important;
+}
+.xterm .xterm-rows .openidea-terminal-icon:not(.xterm-decoration-top) {
+  position: relative;
+  z-index: 1;
+}
+.xterm .xterm-rows .openidea-terminal-box {
+  display: inline-block;
+}
+.xterm .xterm-decoration.openidea-terminal-link {
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--link, var(--accent));
+  pointer-events: none;
+}
+.xterm.openidea-terminal-path-hover, .xterm.openidea-terminal-path-hover.enable-mouse-events {
+  cursor: pointer;
+}
+.terminal.xterm > .xterm-scrollable-element > .xterm-scrollbar > .xterm-slider {
+  box-sizing: border-box;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: var(--scrollbar-thumb) content-box;
+}
+.terminal.xterm > .xterm-scrollable-element > .xterm-scrollbar > .xterm-slider:hover, .terminal.xterm > .xterm-scrollable-element > .xterm-scrollbar > .xterm-slider[data-shown~="hover"], .terminal.xterm > .xterm-scrollable-element > .xterm-scrollbar > .xterm-slider.xterm-active {
+  background: var(--scrollbar-thumb-hover) content-box;
+}
+.xterm .xterm-decoration.openidea-terminal-block-separator {
+  box-sizing: border-box;
+  border-top: 1px solid var(--border);
+  pointer-events: none;
+}
+.xterm .xterm-decoration.openidea-terminal-block-bar {
+  overflow: visible;
+  pointer-events: none;
+}
+.xterm .xterm-decoration.openidea-terminal-block-bar::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -6px;
+  width: 3px;
+  background: var(--accent);
+}
+.xterm .xterm-decoration.openidea-terminal-block-bar.ok::before {
+  background: var(--success);
+}
+.xterm .xterm-decoration.openidea-terminal-block-bar.failed::before {
+  background: var(--danger);
+}
+.xterm .xterm-decoration.openidea-terminal-block-badge {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  pointer-events: auto;
+  font-size: 0.85em;
+  z-index: 3;
+}
+.xterm .openidea-terminal-block-badge button {
+  height: 100%;
+  max-height: 18px;
+  padding: 0 var(--space-1-5);
+  border: 0;
+  border-radius: var(--radius-control);
+  font: inherit;
+  white-space: nowrap;
+  background: transparent;
+  color: var(--link);
+}
+.xterm .openidea-terminal-block-badge button:first-child {
+  background: var(--bg-feedback-success);
+  color: var(--success);
+}
+.xterm .openidea-terminal-block-badge.failed button:first-child {
+  background: var(--bg-feedback-error);
+  color: var(--danger);
+}
+.xterm .openidea-terminal-block-badge button:hover, .xterm .openidea-terminal-block-badge button[data-shown~="hover"] {
+  text-decoration: underline;
+}
+.xterm .openidea-terminal-block-badge button:focus-visible, .xterm .openidea-terminal-block-badge button[data-shown~="focus-visible"] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.xterm .xterm-char-measure-element {
+  display: inline-block;
+  visibility: hidden;
+  position: absolute;
+  top: 0;
+  left: -9999em;
+  line-height: normal;
+}

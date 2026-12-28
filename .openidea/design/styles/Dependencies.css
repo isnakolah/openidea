@@ -1,0 +1,16 @@
+/* src/features/dependencies/Dependencies.module.css */
+.Dependencies__feature {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--openidea-gutter-icon-size, 14px);
+  height: var(--openidea-gutter-icon-size, 14px);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--fg-icon);
+}
+.Dependencies__feature:focus-visible, .Dependencies__feature[data-shown~="focus-visible"] {
+  outline: 1px solid var(--focus-ring);
+}

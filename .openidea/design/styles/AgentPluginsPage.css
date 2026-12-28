@@ -1,0 +1,162 @@
+/* src/features/agents/AgentPluginsPage.module.css */
+.AgentPluginsPage__filterSelect {
+  flex: 1 1 100px;
+  min-width: 0;
+}
+.AgentPluginsPage__includesList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.AgentPluginsPage__includeRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--fs-small);
+}
+.AgentPluginsPage__includeLeft {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  color: var(--fg);
+  min-width: 0;
+}
+.AgentPluginsPage__nativeHint {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.AgentPluginsPage__dialogBody {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 16px;
+}
+.AgentPluginsPage__fieldRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  flex-wrap: wrap;
+}
+.AgentPluginsPage__fieldGrow {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.AgentPluginsPage__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.AgentPluginsPage__fieldLabel {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+.AgentPluginsPage__hint {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  line-height: 1.45;
+}
+.AgentPluginsPage__capBox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  padding: 8px 10px;
+  border-radius: var(--radius-control);
+  background: var(--bg-control);
+  box-shadow: inset 0 0 0 1px var(--border);
+  font-size: var(--fs-small);
+}
+.AgentPluginsPage__codeLine {
+  font-family: var(--font-mono);
+  font-size: var(--fs-tiny);
+  color: var(--fg-secondary);
+  word-break: break-all;
+}
+.AgentPluginsPage__candidateList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-height: 280px;
+  overflow-y: auto;
+}
+.AgentPluginsPage__candidateRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 6px 8px;
+  border-radius: var(--radius-control);
+  background: var(--bg-control);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.AgentPluginsPage__candidateIcon {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+.AgentPluginsPage__candidateDetailTitle {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.AgentPluginsPage__marketplaceRowIcon {
+  width: 24px;
+  height: 24px;
+  margin-top: 0;
+}
+.AgentPluginsPage__marketplaceRowIcon img {
+  width: 20px;
+  height: 20px;
+}
+.AgentPluginsPage__candidateMain {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+  flex: 1;
+}
+.AgentPluginsPage__entryTitle {
+  font-weight: 600;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+}
+.AgentPluginsPage__controls {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-shrink: 0;
+}
+.AgentPluginsPage__marketplaceChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.AgentPluginsPage__errorBox {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1-5);
+  padding: 6px 8px;
+  border-radius: var(--radius-control);
+  background: var(--bg-feedback-error);
+  box-shadow: inset 0 0 0 1px var(--border-feedback-error);
+  color: var(--fg);
+  font-size: var(--fs-small);
+}
+.AgentPluginsPage__errorBox > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--danger);
+}
+.AgentPluginsPage__loadingState {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: 16px 12px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}

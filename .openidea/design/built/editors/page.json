@@ -1,0 +1,150 @@
+{
+  "title": "Editors",
+  "group": "editors",
+  "place": 10,
+  "frames": [
+    {
+      "id": "code",
+      "title": "Code",
+      "x": 0,
+      "y": 0,
+      "width": 1074,
+      "height": 822,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "empty",
+      "title": "Nothing open",
+      "x": 1154,
+      "y": 0,
+      "width": 1074,
+      "height": 822,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "diff",
+      "title": "Diff",
+      "x": 2308,
+      "y": 0,
+      "width": 1074,
+      "height": 822,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "directories",
+      "title": "Compare Directories",
+      "x": 3462,
+      "y": 0,
+      "width": 1074,
+      "height": 822,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "picture",
+      "title": "Picture",
+      "x": 4616,
+      "y": 0,
+      "width": 1074,
+      "height": 822,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "large-table-file",
+      "title": "A CSV file too large to edit",
+      "x": 5770,
+      "y": 0,
+      "width": 1074,
+      "height": 822,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "notebook",
+      "title": "Notebook",
+      "x": 6924,
+      "y": 0,
+      "width": 1074,
+      "height": 822,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "query-workspace",
+      "title": "Query Workspace",
+      "x": 8078,
+      "y": 0,
+      "width": 1074,
+      "height": 822,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "table",
+      "title": "Table of a database",
+      "x": 9232,
+      "y": 0,
+      "width": 1074,
+      "height": 822,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "table-empty",
+      "title": "An empty table of a database",
+      "x": 10386,
+      "y": 0,
+      "width": 1074,
+      "height": 822,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "local-history",
+      "title": "Local History",
+      "x": 11540,
+      "y": 0,
+      "width": 1074,
+      "height": 822,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "branch-comparison",
+      "title": "Compare Branches",
+      "x": 12694,
+      "y": 0,
+      "width": 1074,
+      "height": 822,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "staged",
+      "title": "Staged version",
+      "x": 13848,
+      "y": 0,
+      "width": 1074,
+      "height": 822,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

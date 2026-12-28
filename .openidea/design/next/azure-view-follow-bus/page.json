@@ -1,0 +1,26 @@
+{
+  "title": "Following the Lead to two dead letters",
+  "group": "azure-agents-followed",
+  "place": 110,
+  "ownStyles": true,
+  "rows": [
+    { "id": "each-place-azure", "title": "Each place: Azure" }
+  ],
+  "frames": [
+    {
+      "id": "follow-bus",
+      "title": "Following the Lead to two dead letters",
+      "caption": "Follow for agents in Azure, the database, requests, the browser and the terminal.",
+      "row": "each-place-azure",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 930,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 936 },
+        { "id": "not-following", "title": "Not following", "height": 936 },
+        { "id": "at-the-end", "title": "At the end", "height": 936 }
+      ]
+    }
+  ]
+}

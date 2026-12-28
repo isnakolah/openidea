@@ -1,0 +1,25 @@
+{
+  "title": "Repositories, setup, design",
+  "group": "azure-popups",
+  "place": 210,
+  "ownStyles": true,
+  "rows": [
+    { "id": "fields-news-questions-and-the-factory", "title": "Fields, news, questions, and the Factory" }
+  ],
+  "frames": [
+    {
+      "id": "pop-setup",
+      "title": "Repositories, setup, design",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "fields-news-questions-and-the-factory",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1832,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1872 },
+        { "id": "earlier-versions", "title": "Earlier Versions", "height": 1872 }
+      ]
+    }
+  ]
+}

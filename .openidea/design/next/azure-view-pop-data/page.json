@@ -1,0 +1,44 @@
+{
+  "title": "Database",
+  "group": "azure-popups",
+  "place": 440,
+  "ownStyles": true,
+  "rows": [
+    { "id": "data-and-the-other-tool-windows", "title": "Data and the other tool windows" }
+  ],
+  "frames": [
+    {
+      "id": "pop-data",
+      "title": "Database",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "data-and-the-other-tool-windows",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1990,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 2030 },
+        { "id": "new", "title": "New", "height": 2030 },
+        { "id": "move-to-folder", "title": "Move to Folder", "height": 2030 },
+        { "id": "sql-scripts", "title": "SQL Scripts", "height": 2030 },
+        { "id": "import-export", "title": "Import/Export", "height": 2030 },
+        { "id": "new-sma", "title": "New (sma)", "height": 2030 },
+        { "id": "diagrams", "title": "Diagrams", "height": 2030 },
+        { "id": "sql-scripts-sma", "title": "SQL Scripts (sma)", "height": 2030 },
+        { "id": "import-export-sma", "title": "Import/Export (sma)", "height": 2030 },
+        { "id": "new-tbl", "title": "New (tbl)", "height": 2030 },
+        { "id": "diagrams-tbl", "title": "Diagrams (tbl)", "height": 2030 },
+        { "id": "sql-scripts-tbl", "title": "SQL Scripts (tbl)", "height": 2030 },
+        { "id": "import-export-tbl", "title": "Import/Export (tbl)", "height": 2030 },
+        { "id": "new-col", "title": "New (col)", "height": 2030 },
+        { "id": "sql-scripts-col", "title": "SQL Scripts (col)", "height": 2030 },
+        { "id": "import-export-col", "title": "Import/Export (col)", "height": 2030 },
+        { "id": "move-to-folder-mul", "title": "Move to Folder (mul)", "height": 2030 },
+        { "id": "data-source", "title": "Data Source", "height": 2030 },
+        { "id": "loading", "title": "Loading", "height": 2030 },
+        { "id": "failed", "title": "Failed", "height": 2030 },
+        { "id": "ddl", "title": "Ddl", "height": 2030 }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "title": "Review: the task’s page",
+  "group": "azure-review",
+  "place": 270,
+  "ownStyles": true,
+  "rows": [
+    { "id": "in-the-rest-of-the-ide", "title": "In the rest of the IDE" }
+  ],
+  "frames": [
+    {
+      "id": "pr-task",
+      "title": "Review: the task’s page",
+      "caption": "One window to read a change and decide on it, for a finished task and for a pull request.",
+      "row": "in-the-rest-of-the-ide",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1684,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1724 },
+        { "id": "ready", "title": "Ready", "height": 1724 },
+        { "id": "a-round-under-way", "title": "A round under way", "height": 1724 },
+        { "id": "a-round-landed", "title": "A round landed", "height": 1724 },
+        { "id": "in-review", "title": "In review", "height": 1724 },
+        { "id": "merged", "title": "Merged", "height": 1724 }
+      ]
+    }
+  ]
+}

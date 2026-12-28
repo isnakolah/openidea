@@ -1,10 +1,12 @@
 /** Writes what a run saw as the folder `openidea-design take` reads. */
-import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { RawIcon, RawPicture, RawSheet } from "./inpage.ts";
 import { GROUPS, type Screen } from "./screens/screen.ts";
 import {
+  asBefore,
   askedTokens,
+  blocks,
   nameOf,
   scopeKeyframes,
   sourceOf,
@@ -182,6 +184,25 @@ export function bookSheets(
   ];
 }
 
+const BOOK_STYLES = ".openidea/design/styles";
+/** A rule without the names of its pictures and its blanks, which the book writes its own way. */
+const ruleKey = (rule: string) => rule.replace(/url\([^)]*\)/g, "url()").replace(/\s+/g, "");
+
+/** The sheets in the order the book has them, and so the rules of the editor's, which its parts write as they load. */
+export function inBookOrder(sheets: readonly Sheet[], styles: string): Sheet[] {
+  const read = (file: string) => {
+    const at = path.join(styles, file);
+    return existsSync(at) ? readFileSync(at, "utf8") : "";
+  };
+  const byName = new Map(sheets.map((sheet) => [sheet.name, sheet]));
+  const order = asBefore([...byName.keys()], read("order.txt").split("\n").filter(Boolean));
+  return order.map((name) => {
+    const sheet = byName.get(name)!;
+    if (name !== "editor") return sheet;
+    return { ...sheet, css: asBefore(blocks(sheet.css), blocks(read("editor.css")), ruleKey).join("") };
+  });
+}
+
 export interface DropOptions {
   root: string;
   folder: string;
@@ -218,11 +239,13 @@ export function writeDrop(taken: readonly Taken[], { root, folder, names, full }
   const drop: Drop = {
     ...outline(taken, full),
     capture: "pnpm design:capture --only {frames}",
-    sheets: bookSheets(seen, drawings, tokens, names, fonts).map(({ name, source, css }) => ({
-      name,
-      source,
-      file: put(`styles/${name}.css`, css),
-    })),
+    sheets: inBookOrder(bookSheets(seen, drawings, tokens, names, fonts), path.join(root, BOOK_STYLES)).map(
+      ({ name, source, css }) => ({
+        name,
+        source,
+        file: put(`styles/${name}.css`, css),
+      }),
+    ),
     icons: [...icons.values()]
       .sort((a, b) => (a.name < b.name ? -1 : 1))
       .map(({ name, svg }) => ({ name, file: put(`icons/${name}.svg`, `${svg}\n`) })),

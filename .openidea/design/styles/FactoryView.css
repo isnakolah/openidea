@@ -1,0 +1,236 @@
+/* src/features/factory/manage/FactoryView.module.css */
+.FactoryView__view {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  background: var(--bg-island);
+  color: var(--fg);
+  font-size: var(--fs-ui);
+  container: factory-view / inline-size;
+}
+.FactoryView__side {
+  display: flex;
+  flex: none;
+  min-height: 0;
+}
+.FactoryView__side > nav {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 212px;
+  padding: 8px 6px;
+  overflow-y: auto;
+  border-right: 1px solid var(--border-content);
+}
+.FactoryView__side button {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: start;
+  isolation: isolate;
+}
+.FactoryView__side button:hover, .FactoryView__side button[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.FactoryView__side button:focus-visible, .FactoryView__side button[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.FactoryView__side svg {
+  flex: none;
+  color: var(--fg-secondary);
+}
+.FactoryView__mark {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--bg-selected);
+}
+.FactoryView__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.FactoryView__count {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+.FactoryView__waits {
+  color: var(--warning);
+}
+.FactoryView__unsaved {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--fg-secondary);
+}
+@container factory-view (max-width: 700px) {
+  .FactoryView__side > nav {
+    width: 44px;
+  }
+  .FactoryView__side button {
+    justify-content: center;
+    padding: 0;
+  }
+  .FactoryView__name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+  .FactoryView__count {
+    --dot: var(--info);
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 6px;
+    height: 6px;
+    overflow: hidden;
+    border-radius: 50%;
+    background: var(--dot);
+    font-size: 0;
+  }
+  .FactoryView__waits {
+    --dot: var(--warning);
+  }
+  .FactoryView__unsaved {
+    position: absolute;
+    right: 2px;
+    bottom: 2px;
+    box-sizing: border-box;
+    width: 8px;
+    height: 8px;
+    border: 1.5px solid var(--fg-secondary);
+    background: none;
+  }
+}
+.FactoryView__content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.FactoryView__scroller {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+}
+.FactoryView__page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  max-width: 1040px;
+  padding: 8px 16px 16px;
+  container: factory-page / inline-size;
+}
+.FactoryView__foot {
+  flex: none;
+}
+.FactoryView__foot:empty {
+  display: none;
+}
+:where(.FactoryView__page) code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.FactoryView__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+}
+.FactoryView__head > h1 {
+  flex: none;
+  margin: 0;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.FactoryView__head > h1:focus, .FactoryView__head > h1[data-shown~="focus"] {
+  outline: none;
+}
+.FactoryView__head > h1:focus-visible, .FactoryView__head > h1[data-shown~="focus-visible"] {
+  border-radius: var(--radius-small);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.FactoryView__fact {
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  line-height: 16px;
+}
+.FactoryView__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  margin-inline-start: auto;
+}
+.FactoryView__actions:empty {
+  display: none;
+}
+.FactoryView__actions > button {
+  flex: none;
+}
+@container factory-page (max-width: 700px) {
+  .FactoryView__fact:has(+ .FactoryView__actions:not(:empty)) {
+    flex-basis: 100%;
+    order: 1;
+  }
+}
+.FactoryView__table {
+  display: flex;
+  flex-direction: column;
+}
+.FactoryView__table [role="row"] {
+  display: grid;
+  grid-template-columns: var(--columns, var(--own-columns));
+  align-items: center;
+  column-gap: var(--space-3);
+  min-height: 26px;
+  padding: 0 6px;
+  border-bottom: 1px solid var(--border-content);
+}
+.FactoryView__table [role="row"]:not(.FactoryView__tableHead):hover, .FactoryView__table [role="row"]:not(.FactoryView__tableHead)[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.FactoryView__table [role="row"]:focus-visible, .FactoryView__table [role="row"][data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.FactoryView__table > .FactoryView__tableHead {
+  height: 24px;
+  min-height: 24px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.FactoryView__table [role="cell"], .FactoryView__table [role="columnheader"] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.FactoryView__table [role="cell"][data-end], .FactoryView__table [role="columnheader"]:has(> [data-end]) {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}

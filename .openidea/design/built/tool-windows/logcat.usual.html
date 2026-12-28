@@ -1,0 +1,54 @@
+<section class="ToolWindows__window" style="--background-image-tint:color-mix( in srgb, #191a1c calc((1 - 0) * 100%), transparent );--background-image-surface:#191a1c;--project-color:#b08b14;--project-color-end:#bb7f19;--project-gradient-x:30px;--project-tint:color-mix( in srgb, #b08b14 22%, transparent );--project-fade-height:300px;--project-gradient:radial-gradient( 600px 300px at 30px 0, color-mix( in srgb, #b08b14 22%, transparent ), transparent );background-color:rgb(25, 26, 28);box-sizing:border-box;width:1074px;height:280px" aria-label="Logcat" data-focus-active="" data-focus-scope="" data-shown="focus-within" data-toolwindow="logcat">
+  <header class="ToolWindows__header">
+    <span class="ToolWindows__title ToolWindows__titlePlain" title="Logcat">Logcat</span>
+    <div class="ToolWindows__headerActions Toolbar__toolWindowActions">
+      <button class="Button__iconButton Button__is-small" aria-expanded="false" aria-haspopup="menu" aria-label="Options" title="" type="button">
+        <svg class="icons__icon icons__mono" data-icon="more" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+      <button class="Button__iconButton Button__is-small" aria-keyshortcuts="⇧⎋" aria-label="Hide" title="" type="button">
+        <svg class="icons__icon icons__mono" data-icon="minus" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+    </div>
+  </header>
+  <div class="ToolWindows__body">
+    <div class="Logcat__view">
+      <div class="Logcat__toolbar">
+        <button class="Select__trigger Select__framed Logcat__device" aria-expanded="false" aria-haspopup="listbox" aria-label="Device" type="button">
+          <span class="Select__value Select__placeholder">No devices</span>
+          <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+        </button>
+        <button class="Select__trigger Select__framed Logcat__level" aria-expanded="false" aria-haspopup="listbox" aria-label="Minimum level" type="button">
+          <span class="Select__value">Verbose</span>
+          <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+        </button>
+        <input class="Input__input Input__framed Logcat__search" aria-label="Filter log lines" data-shown="focus focus-visible focus-within" placeholder="Filter, e.g. tag:glide -message:bitmap level:error" title="tag: · package: · package:mine · process: · message: · pid: · level: · age:5m · is:crash · is:stacktrace · -term · a|b · (a|b) -c · message~:regex · ↑ for history">
+        <button class="Button__iconButton Button__is-small" aria-label="Show only the project's app (package:mine)" aria-pressed="false" disabled="" title="" type="button">
+          <svg class="icons__icon" data-icon="package" aria-hidden="true" height="16" width="16"></svg>
+        </button>
+        <button class="Button__iconButton Button__is-small" aria-label="Filter history" disabled="" title="" type="button">
+          <svg class="icons__icon icons__mono" data-icon="history" aria-hidden="true" height="16" width="16"></svg>
+        </button>
+        <button class="Button__iconButton Button__is-small" aria-label="Pause" aria-pressed="false" title="" type="button">
+          <svg class="icons__icon icons__mono" data-icon="pause" aria-hidden="true" height="16" width="16"></svg>
+        </button>
+        <button class="Button__iconButton Button__is-small" aria-label="Following the end (click to stop)" aria-pressed="true" title="" type="button">
+          <svg class="icons__icon icons__mono" data-icon="arrow-down" aria-hidden="true" height="16" width="16"></svg>
+        </button>
+        <button class="Button__iconButton Button__is-small" aria-label="Soft-Wrap" aria-pressed="false" title="" type="button">
+          <svg class="icons__icon icons__mono" data-icon="soft-wrap" aria-hidden="true" height="16" width="16"></svg>
+        </button>
+        <button class="Button__iconButton Button__is-small" aria-label="Clear" title="" type="button">
+          <svg class="icons__icon icons__mono" data-icon="trash" aria-hidden="true" height="16" width="16"></svg>
+        </button>
+        <button class="Button__iconButton Button__is-small" aria-label="Refresh devices" title="" type="button">
+          <svg class="icons__icon icons__mono" data-icon="refresh" aria-hidden="true" height="16" width="16"></svg>
+        </button>
+      </div>
+      <div class="Feedback__empty" style="overflow:hidden">
+        <div class="Feedback__emptyTitle">No Android devices</div>
+        <div class="Feedback__emptyBody"><span>Cannot read properties of undefined (reading 'invoke')</span></div>
+      </div>
+      <div class="Logcat__status"><span>Idle</span><span class="Logcat__count">0</span></div>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,561 @@
+<div class="ide shell" style="min-height: 898px;position:relative;inset:auto;box-sizing:border-box;width:1440px;height:942px" data-theme="dark">
+  <div class="page">
+    <div class="bar">
+      <nav aria-label="Views">
+        <a class="view" href="#">Board</a>
+        <button class="view">Standup</button>
+        <button class="view">Design</button>
+        <button class="view">Browser</button>
+        <button class="view">Factory</button>
+        <a class="view" aria-current="page" href="#">Azure<i class="dot" aria-label="Nonprod is failing" role="img"></i></a>
+      </nav>
+    </div>
+    <div class="tabs">
+      <nav aria-label="Azure">
+        <a class="tab" aria-current="page" href="#">System</a>
+        <a class="tab" href="#">Environments</a>
+        <a class="tab" href="#">Resources</a>
+        <a class="tab" href="#">Pipelines <span class="badge" title="Runs that wait for you or failed">2</span></a>
+        <a class="tab" href="#">Alerts <span class="badge" title="Alerts firing">4</span></a>
+        <a class="tab" href="#">Logs</a>
+        <a class="tab late" href="#">Access</a>
+        <a class="tab late" href="#">Cost</a>
+      </nav>
+      <span style="flex: 1"></span>
+      <button class="ib" aria-label="Search Azure" title="Search Everywhere, Azure tab (⇧⇧)">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="7" cy="7" r="4.5"></circle>
+          <path d="m10.5 10.5 3 3"></path>
+        </svg>
+      </button>
+      <a class="vpn" href="#" title="Connected. Private resources can be read"><span class="mk" aria-label="Connected" data-s="ok" role="img"></span>VPN</a>
+      <div class="time" aria-label="Time" data-past="false" role="group">
+        <button class="ib" aria-label="Pause" title="Pause">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M5.5 3.5v9M10.5 3.5v9"></path>
+          </svg>
+        </button>
+        <span class="mono">10:58:00</span>
+        <span>live</span>
+      </div>
+      <a class="ib" aria-label="Azure settings" href="#" title="Azure settings">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="8" cy="8" r="2"></circle>
+          <path d="M8 1.75v2M8 12.25v2M1.75 8h2M12.25 8h2M3.6 3.6 5 5M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4"></path>
+        </svg>
+      </a>
+    </div>
+    <div class="body">
+      <nav class="crumbs" aria-label="Breadcrumb">
+        <a href="#">System</a>
+        <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+          <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+        </svg>
+        <span>Trace a Request</span>
+        <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+          <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+        </svg>
+        <span class="mono" aria-current="page">4bf92f35…0e4736</span>
+      </nav>
+      <header class="head">
+        <div class="state">
+          <span class="mk" aria-label="Failing" data-s="bad" role="img"></span>
+          <h1>GET /api/v1/certificates answered 500</h1>
+          <span class="sub clip facts" title="1.92 s · nonprod · 10:46:12 · api r-0f3a2 · ORD-812">1.92 s · nonprod · 10:46:12 · api r-0f3a2 · ORD-812</span>
+          <button class="btn primary">Restore Issuer…</button>
+        </div>
+        <div class="lead1" aria-label="The Lead says">
+          <span class="face" aria-hidden="true">
+            <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+              <path d="M4 14.25V2.25"></path>
+              <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+            </svg>
+          </span>
+          <span class="clip" aria-live="polite" title="Line 41 trims Certificates:Issuer, empty since 10:37. The slow query is a second problem: the migration dropped its index.">
+            Line 41 trims Certificates:Issuer, empty since 10:37. The slow query is a second problem: the migration dropped its index.
+          </span>
+          <button class="btn sm">Let the Lead Fix It</button>
+          <div class="field tell" title="Quotes this page: Request 4bf92f35, 10:58. ↩ sends">
+            <input aria-label="Tell the Lead" placeholder="Tell the Lead…" type="text">
+          </div>
+          <button class="ib" aria-label="Open the Lead’s window" aria-pressed="false" title="Open the Lead’s window">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <rect height="10" rx="1.5" width="12" x="2" y="3"></rect>
+              <path d="M10 3v10"></path>
+            </svg>
+          </button>
+        </div>
+      </header>
+      <nav class="ways" aria-label="Do with this request">
+        <a class="btn sm" href="#" title="Go to Source (F4): the line that threw">
+          <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+            <path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"></path>
+          </svg>
+          <span class="mono">CertificateExpiryMapper.cs:41</span>
+        </a>
+        <button class="btn sm">Send Again from HTTP Client…</button>
+        <a class="btn sm" href="#" title="Runs the api here with nonprod’s configuration and sends it this request">Replay on My Machine</a>
+        <button class="btn sm">Debug on My Machine…</button>
+        <button class="btn sm" aria-haspopup="menu"><svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14"><path d="M5 2.5v7M1.5 6h7M7.5 13h7"></path></svg>Compare With…</button>
+        <button class="ib" aria-label="Copy as curl" title="Copy as curl">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <rect height="8" rx="1.5" width="8" x="5.5" y="5.5"></rect>
+            <path d="M10.5 3.5V3A1.5 1.5 0 0 0 9 1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5"></path>
+          </svg>
+        </button>
+        <button class="ib" aria-haspopup="menu" aria-label="Actions for GET /api/v1/certificates" title="Actions for GET /api/v1/certificates">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+          </svg>
+        </button>
+        <span style="flex: 1"></span>
+        <span class="sub" data-keep="">Sent by <a class="jl" href="#">the Tester</a>, <button class="jl" type="button">certificates.http step 3</button></span>
+      </nav>
+      <section class="sec" aria-label="Every step">
+        <div class="sh">
+          <h2>Every step</h2>
+          <button class="btn sm" title="Slowly, step by step, with its log lines"><svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14"><path d="M5 3.5v9L12.5 8Z"></path></svg>Play the Request</button>
+          <span class="mono" aria-live="off">1.92 s</span>
+          <span class="end"><span class="sub" style="display: flex; align-items: center; gap: 4px; margin-left: 8px"><i style="width: 8px; height: 8px; border-radius: 2px; background: var(--fg-muted)"></i>Test</span><span class="sub" style="display: flex; align-items: center; gap: 4px; margin-left: 8px"><i style="width: 8px; height: 8px; border-radius: 2px; background: var(--kind-deploy)"></i>Our code</span><span class="sub" style="display: flex; align-items: center; gap: 4px; margin-left: 8px"><i style="width: 8px; height: 8px; border-radius: 2px; background: var(--kind-database)"></i>Data store</span><span class="sub" style="display: flex; align-items: center; gap: 4px; margin-left: 8px"><i style="width: 8px; height: 8px; border-radius: 2px; background: var(--kind-config)"></i>Config</span><span class="sub" style="display: flex; align-items: center; gap: 4px; margin-left: 8px"><i style="width: 12px; height: 3px; background: var(--chart-before)"></i>r-8c1d4, 10:12</span></span>
+        </div>
+        <div class="tbl steps" aria-label="Every step" role="table">
+          <div class="tr th" role="row">
+            <span role="columnheader">Step</span>
+            <span class="lane" role="columnheader">
+              <span class="scale" aria-hidden="true">
+                <span style="left: 26.04%">0.5 s</span>
+                <span style="left: 52.08%">1 s</span>
+                <span style="left: 78.13%">1.5 s</span>
+              </span>
+              <input class="ph" aria-label="Moment of the request" aria-valuetext="1.92 s" max="1920" min="0" type="range" value="1920">
+            </span>
+            <span role="columnheader">What happened</span>
+            <span class="num" role="columnheader">Took</span>
+            <span class="num" role="columnheader">Last good</span>
+            <span></span>
+          </div>
+          <div class="tr" data-later="false" data-on="false" role="row">
+            <button class="hit" style="padding-left: 0px" aria-pressed="false" title="test Flow step 3 sends it: 1.92 s. Expected 200, got 500">
+              <span class="mono" style="color: var(--fg-secondary)">test</span>
+              Flow step 3 sends it
+            </button>
+            <span class="lane">
+              <i style="top: 6px; left: 0.00%; width: 100.00%; min-width: 3px; height: 8px; background: var(--fg-muted)"></i>
+              <i style="top: 17px; left: 0.00%; width: 11.46%; min-width: 3px; height: 3px; background: var(--chart-before)"></i>
+            </span>
+            <span title="Expected 200, got 500">Expected 200, got 500</span>
+            <span class="num" style="color: var(--fg-strong)"><span class="mk" style="margin-right: 4px; vertical-align: -2px" aria-label="Failing" data-s="bad" role="img" title="Failing"></span>1.92 s</span>
+            <span class="num">0.22 s</span>
+            <span class="acts">
+              <button class="ib" aria-label="Ask the Lead about Flow step 3 sends it" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for Flow step 3 sends it" title="Actions for Flow step 3 sends it">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="tr" data-later="false" data-on="false" role="row">
+            <button class="hit" style="padding-left: 12px" aria-pressed="false" title="bff GET /api/v1/certificates: 1.90 s. Passed the api’s 500 on">
+              <span class="mono" style="color: var(--fg-secondary)">bff</span>
+              GET /api/v1/certificates
+            </button>
+            <span class="lane">
+              <i style="top: 6px; left: 0.52%; width: 98.96%; min-width: 3px; height: 8px; background: var(--kind-deploy)"></i>
+              <i style="top: 17px; left: 0.26%; width: 10.94%; min-width: 3px; height: 3px; background: var(--chart-before)"></i>
+            </span>
+            <span title="Passed the api’s 500 on">Passed the api’s 500 on</span>
+            <span class="num" style="color: var(--fg-strong)"><span class="mk" style="margin-right: 4px; vertical-align: -2px" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>1.90 s</span>
+            <span class="num">0.21 s</span>
+            <span class="acts">
+              <button class="ib" aria-label="Ask the Lead about GET /api/v1/certificates" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for GET /api/v1/certificates" title="Actions for GET /api/v1/certificates">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="tr" data-later="false" data-on="false" role="row">
+            <button class="hit" style="padding-left: 24px" aria-pressed="false" title="bff Redis GET session: 3 ms. Session found">
+              <span class="mono" style="color: var(--fg-secondary)">bff</span>
+              Redis GET session
+            </button>
+            <span class="lane">
+              <i style="top: 6px; left: 1.04%; width: 0.16%; min-width: 3px; height: 8px; background: var(--kind-database)"></i>
+              <i style="top: 17px; left: 0.52%; width: 0.16%; min-width: 3px; height: 3px; background: var(--chart-before)"></i>
+            </span>
+            <span title="Session found">Session found</span>
+            <span class="num" style="color: var(--fg-strong)">3 ms</span>
+            <span class="num">3 ms</span>
+            <span class="acts">
+              <button class="ib" aria-label="Ask the Lead about Redis GET session" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for Redis GET session" title="Actions for Redis GET session">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="tr" data-later="false" data-on="false" role="row">
+            <button class="hit" style="padding-left: 24px" aria-pressed="false" title="api GET /certificates: 1.85 s. Answered 500">
+              <span class="mono" style="color: var(--fg-secondary)">api</span>
+              GET /certificates
+            </button>
+            <span class="lane">
+              <i style="top: 6px; left: 2.60%; width: 96.35%; min-width: 3px; height: 8px; background: var(--kind-deploy)"></i>
+              <i style="top: 17px; left: 1.56%; width: 8.85%; min-width: 3px; height: 3px; background: var(--chart-before)"></i>
+            </span>
+            <span title="Answered 500">Answered 500</span>
+            <span class="num" style="color: var(--fg-strong)"><span class="mk" style="margin-right: 4px; vertical-align: -2px" aria-label="Failing" data-s="bad" role="img" title="Failing"></span>1.85 s</span>
+            <span class="num">0.19 s</span>
+            <span class="acts">
+              <button class="ib" aria-label="Ask the Lead about GET /certificates" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for GET /certificates" title="Actions for GET /certificates">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="tr" data-later="false" data-on="false" role="row">
+            <button class="hit" style="padding-left: 36px" aria-pressed="false" title="api Options: Certificates: 38 ms. Certificates:Issuer came back empty">
+              <span class="mono" style="color: var(--fg-secondary)">api</span>
+              Options: Certificates
+            </button>
+            <span class="lane">
+              <i style="top: 6px; left: 3.13%; width: 1.98%; min-width: 3px; height: 8px; background: var(--kind-config)"></i>
+              <i style="top: 17px; left: 1.82%; width: 1.82%; min-width: 3px; height: 3px; background: var(--chart-before)"></i>
+            </span>
+            <span title="Certificates:Issuer came back empty">Certificates:Issuer came back empty</span>
+            <span class="num" style="color: var(--fg-strong)"><span class="mk" style="margin-right: 4px; vertical-align: -2px" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>38 ms</span>
+            <span class="num">35 ms</span>
+            <span class="acts">
+              <button class="ib" aria-label="Ask the Lead about Options: Certificates" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for Options: Certificates" title="Actions for Options: Certificates">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="tr" data-later="false" data-on="false" role="row">
+            <button class="hit" style="padding-left: 36px" aria-pressed="false" title="api SELECT certificates: 1.61 s. 40× slower: its index was dropped">
+              <span class="mono" style="color: var(--fg-secondary)">api</span>
+              SELECT certificates
+            </button>
+            <span class="lane">
+              <i style="top: 6px; left: 5.73%; width: 83.85%; min-width: 3px; height: 8px; background: var(--kind-database)"></i>
+              <i style="top: 17px; left: 3.91%; width: 2.08%; min-width: 3px; height: 3px; background: var(--chart-before)"></i>
+            </span>
+            <span title="40× slower: its index was dropped">40× slower: its index was dropped</span>
+            <span class="num" style="color: var(--fg-strong)"><span class="mk" style="margin-right: 4px; vertical-align: -2px" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>1.61 s</span>
+            <span class="num">40 ms</span>
+            <span class="acts">
+              <button class="ib" aria-label="Ask the Lead about SELECT certificates" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for SELECT certificates" title="Actions for SELECT certificates">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="tr" data-later="false" data-on="true" role="row">
+            <button class="hit" style="padding-left: 36px" aria-pressed="true" title="api NullReferenceException: 1.76 s. Trimmed the empty Issuer">
+              <span class="mono" style="color: var(--fg-secondary)">api</span>
+              NullReferenceException
+            </button>
+            <span class="lane"><i class="mk" style="top: 6px; left: calc(91.67% - 6px)" data-s="bad"></i></span>
+            <span title="Trimmed the empty Issuer">Trimmed the empty Issuer</span>
+            <span class="num" style="color: var(--fg-strong)"><span class="mk" style="margin-right: 4px; vertical-align: -2px" aria-label="Failing" data-s="bad" role="img" title="Failing"></span>1.76 s</span>
+            <span class="num">none</span>
+            <span class="acts">
+              <button class="ib" aria-label="Ask the Lead about NullReferenceException" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for NullReferenceException" title="Actions for NullReferenceException">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="tr" data-later="false" data-on="false" role="row">
+            <button class="hit" style="padding-left: 36px" aria-pressed="false" title="api Event to sbt-fulfilment: not sent. Never reached">
+              <span class="mono" style="color: var(--fg-secondary)">api</span>
+              Event to sbt-fulfilment
+            </button>
+            <span class="lane"><i style="top: 17px; left: 9.90%; width: 0.16%; min-width: 3px; height: 3px; background: var(--chart-before)"></i></span>
+            <span title="Never reached">Never reached</span>
+            <span class="num" style="color: var(--fg-strong)">not sent</span>
+            <span class="num">sent</span>
+            <span class="acts">
+              <button class="ib" aria-label="Ask the Lead about Event to sbt-fulfilment" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for Event to sbt-fulfilment" title="Actions for Event to sbt-fulfilment">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="over" aria-hidden="true">
+            <i style="top: 0; bottom: 0; left: 91.67%; border-left: 1px dashed var(--danger)"></i>
+            <i style="top: 108px; height: 48px; left: 5.1%; width: 85.6%; border: 1px solid var(--danger); border-width: 0 0 1px 1px"></i>
+            <span class="chip" style="top: 147px; left: 48%">empty Issuer, trimmed 1.66 s later</span>
+          </div>
+        </div>
+      </section>
+      <div class="two">
+        <section class="sec" aria-label="The selected step">
+          <div class="sh">
+            <span class="mk" aria-label="Failing" data-s="bad" role="img"></span>
+            <h2 style="white-space: nowrap">NullReferenceException</h2>
+            <span class="sub clip" title="on replica r-0f3a2-7d9c">on replica r-0f3a2-7d9c</span>
+            <span class="end"><a style="white-space: nowrap" href="#">Open api</a></span>
+          </div>
+          <div class="src" style="overflow:hidden" aria-label="source/Api/Certificates/CertificateExpiryMapper.cs · main @ 4e1c9d0" role="group">
+            <div style="display: flex; padding: 0 8px; font: 400 11px/20px Inter Variable, system-ui, sans-serif">
+              <a class="clip" href="#" title="source/Api/Certificates/CertificateExpiryMapper.cs · main @ 4e1c9d0. Go to Source (F4)">
+                source/Api/Certificates/CertificateExpiryMapper.cs · main @ 4e1c9d0
+              </a>
+            </div>
+            <div class="cl" data-s="">
+              <span></span>
+              <span class="n">38</span>
+              <span class="t" data-keep="" title="public CertificateExpiry Map(Certificate c)"><span class="sk" data-keep="">public</span><span data-keep=""> </span><span class="sy" data-keep="">CertificateExpiry</span><span data-keep=""> </span><span class="sf" data-keep="">Map</span><span data-keep="">(</span><span class="sy" data-keep="">Certificate</span><span data-keep=""> c)</span></span>
+            </div>
+            <div class="cl" data-s="">
+              <span></span>
+              <span class="n">39</span>
+              <span class="t" data-keep="" title="{"><span data-keep="">{</span></span>
+            </div>
+            <div class="cl" data-s="">
+              <span></span>
+              <span class="n">40</span>
+              <span class="t" data-keep="" title="    var days = _options.RotationDays;"><span data-keep="">    </span><span class="sk" data-keep="">var</span><span data-keep=""> days = _options.</span><span class="sp" data-keep="">RotationDays</span><span data-keep="">;</span></span>
+            </div>
+            <div class="cl" data-s="bad">
+              <span><span class="mk" style="display: block; margin: auto" data-s="bad"></span></span>
+              <span class="n">41</span>
+              <span class="t" data-keep="" title="    var issuer = _options.Issuer.Trim();"><span data-keep="">    </span><span class="sk" data-keep="">var</span><span data-keep=""> issuer = _options.</span><span class="sp" data-keep="">Issuer</span><span data-keep="">.</span><span class="sf" data-keep="">Trim</span><span data-keep="">();</span></span>
+              <span class="why">212 times since 10:41 · added by PR 8841</span>
+            </div>
+            <div class="cl" data-s="">
+              <span></span>
+              <span class="n">42</span>
+              <span class="t" data-keep="" title="    return new CertificateExpiry(c.Id, issuer, c.ExpiresAt.AddDays(-days));"><span data-keep="">    </span><span class="sk" data-keep="">return</span><span data-keep=""> </span><span class="sk" data-keep="">new</span><span data-keep=""> </span><span class="sf" data-keep="">CertificateExpiry</span><span data-keep="">(c.</span><span class="sp" data-keep="">Id</span><span data-keep="">, issuer, c.</span><span class="sp" data-keep="">ExpiresAt</span><span data-keep="">.</span><span class="sf" data-keep="">AddDays</span><span data-keep="">(-days));</span></span>
+            </div>
+            <div class="cl" data-s="">
+              <span></span>
+              <span class="n">43</span>
+              <span class="t" data-keep="" title="}"><span data-keep="">}</span></span>
+            </div>
+          </div>
+          <dl class="kv" style="margin-top: 4px">
+            <dt>Reads</dt>
+            <dd><a href="#" title="Opens Config at the key">Certificates:Issuer</a></dd>
+            <dt>In nonprod</dt>
+            <dd>empty since 10:37, by <a href="#" title="Opens the run">#51941</a> from PR 8837</dd>
+            <dt>In dev and prod</dt>
+            <dd>orders-ca-01</dd>
+          </dl>
+          <span class="sub" style="margin-top: 4px">Either fix alone stops the 500s: the value back, or a check before the trim.</span>
+        </section>
+        <section class="sec" aria-label="Logs of this request">
+          <div class="sh">
+            <h2>Logs</h2>
+            <span class="n">5</span>
+            <span class="end">
+              <button class="ib" aria-label="Copy traceparent" title="Copy traceparent">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <rect height="8" rx="1.5" width="8" x="5.5" y="5.5"></rect>
+                  <path d="M10.5 3.5V3A1.5 1.5 0 0 0 9 1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5"></path>
+                </svg>
+              </button>
+              <a href="#" title="Logs, filtered to this operation, with its KQL">Open In Logs</a>
+            </span>
+          </div>
+          <div class="tbl logs" aria-label="Logs of this request" role="table">
+            <div class="tr mono" role="row">
+              <span>10:46:12.104</span>
+              <span>bff</span>
+              <span></span>
+              <a class="hit" href="#" title="Proxying GET /api/v1/certificates to the api">Proxying GET /api/v1/certificates to the api</a>
+              <span class="acts">
+                <a class="ib" aria-label="Go to Source: CertificatesProxy.cs:31" href="#" title="Go to Source: CertificatesProxy.cs:31 (F4)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"></path>
+                  </svg>
+                </a>
+                <button class="ib" aria-label="Ask the Lead about this line" title="Ask the Lead (⌘L)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for this line" title="Actions for this line">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <div class="tr mono" role="row">
+              <span>10:46:12.151</span>
+              <span>api</span>
+              <span></span>
+              <a class="hit" href="#" title="Listing certificates expiring within 30 days for ‹customer›">Listing certificates expiring within 30 days for ‹customer›</a>
+              <span class="acts">
+                <a class="ib" aria-label="Go to Source: CertificatesEndpoints.cs:22" href="#" title="Go to Source: CertificatesEndpoints.cs:22 (F4)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"></path>
+                  </svg>
+                </a>
+                <button class="ib" aria-label="Ask the Lead about this line" title="Ask the Lead (⌘L)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for this line" title="Actions for this line">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <div class="tr mono" role="row">
+              <span>10:46:13.821</span>
+              <span>api</span>
+              <span><span class="mk" style="display: block" aria-label="Warning" data-s="warn" role="img" title="Warning"></span></span>
+              <a class="hit" href="#" title="Slow query 1 610 ms (limit 500 ms): certificates by expires_at">
+                Slow query 1 610 ms (limit 500 ms): certificates by expires_at
+              </a>
+              <span class="acts">
+                <a class="ib" aria-label="Go to Source: CertificateQueries.cs:88" href="#" title="Go to Source: CertificateQueries.cs:88 (F4)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"></path>
+                  </svg>
+                </a>
+                <button class="ib" aria-label="Ask the Lead about this line" title="Ask the Lead (⌘L)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for this line" title="Actions for this line">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <div class="tr mono" role="row">
+              <span>10:46:13.861</span>
+              <span>api</span>
+              <span><span class="mk" style="display: block" aria-label="Error" data-s="bad" role="img" title="Error"></span></span>
+              <a class="hit" href="#" title="NullReferenceException at CertificateExpiryMapper.Map (CertificateExpiryMapper.cs:41)">
+                NullReferenceException at CertificateExpiryMapper.Map (CertificateExpiryMapper.cs:41)
+              </a>
+              <span class="acts">
+                <a class="ib" aria-label="Go to Source: CertificateExpiryMapper.cs:41" href="#" title="Go to Source: CertificateExpiryMapper.cs:41 (F4)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"></path>
+                  </svg>
+                </a>
+                <button class="ib" aria-label="Ask the Lead about this line" title="Ask the Lead (⌘L)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for this line" title="Actions for this line">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <div class="tr mono" role="row">
+              <span>10:46:14.006</span>
+              <span>bff</span>
+              <span><span class="mk" style="display: block" aria-label="Error" data-s="bad" role="img" title="Error"></span></span>
+              <a class="hit" href="#" title="The api answered 500 for GET /certificates">The api answered 500 for GET /certificates</a>
+              <span class="acts">
+                <a class="ib" aria-label="Go to Source: CertificatesProxy.cs:31" href="#" title="Go to Source: CertificatesProxy.cs:31 (F4)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"></path>
+                  </svg>
+                </a>
+                <button class="ib" aria-label="Ask the Lead about this line" title="Ask the Lead (⌘L)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for this line" title="Actions for this line">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+          </div>
+          <a style="display: flex; align-items: center; gap: 8px; height: 24px; padding: 0 4px; font-size: 12px" href="#" title="All on r-0f3a2, none on r-8c1d4">
+            212 requests failed this way since 10:41
+          </a>
+        </section>
+      </div>
+    </div>
+  </div>
+  <button class="scrim" aria-label="Close"></button>
+  <div class="float say" style="left: 91.67%; top: 482px" aria-label="Tell the Lead" role="group">
+    <div class="quote">
+      <span class="mk" aria-label="Failing" data-s="bad" role="img"></span>
+      <b class="clip" title="NullReferenceException">NullReferenceException</b>
+      <span class="clip" title="Trimmed the empty Issuer">Trimmed the empty Issuer</span>
+    </div>
+    <div class="field" style="height: auto; padding: 6px 4px 6px 8px; align-items: flex-end">
+      <textarea id="float" aria-label="Say what you want" data-keep="" placeholder="Say what you want" rows="2"></textarea>
+      <button class="ib" aria-label="Send to the Lead" title="Send (⌘↩)">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M8 13V3.5M4 7.5l4-4 4 4"></path>
+        </svg>
+      </button>
+    </div>
+    <div style="display: flex; gap: 6px">
+      <button class="btn sm">Why?</button>
+      <button class="btn sm">Fix it</button>
+      <button class="btn sm">Watch it</button>
+    </div>
+  </div>
+  <footer class="stat" aria-label="Status bar">
+    <span class="path clip">Azure <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">A request</span></span>
+    <span class="end"><span class="bi">main</span></span>
+  </footer>
+</div>

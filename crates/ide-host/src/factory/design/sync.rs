@@ -151,6 +151,11 @@ fn marks(root: &Path) -> Marks {
     out
 }
 
+/// The state of every file of the book.
+pub(super) fn all_marks(root: &Path) -> String {
+    digest(format!("{:?}", marks(root)))
+}
+
 /// Whether there is anything in the record's book.
 pub(super) fn has_book(book: &DesignBook) -> bool {
     !(book.pages.is_empty()

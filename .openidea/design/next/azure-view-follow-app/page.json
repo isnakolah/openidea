@@ -1,0 +1,26 @@
+{
+  "title": "Following the Lead on one app",
+  "group": "azure-agents-followed",
+  "place": 70,
+  "ownStyles": true,
+  "rows": [
+    { "id": "each-place-azure", "title": "Each place: Azure" }
+  ],
+  "frames": [
+    {
+      "id": "follow-app",
+      "title": "Following the Lead on one app",
+      "caption": "Follow for agents in Azure, the database, requests, the browser and the terminal.",
+      "row": "each-place-azure",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1270,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1276 },
+        { "id": "not-following", "title": "Not following", "height": 1276 },
+        { "id": "at-the-end", "title": "At the end", "height": 1276 }
+      ]
+    }
+  ]
+}

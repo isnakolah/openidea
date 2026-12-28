@@ -6,7 +6,7 @@ import { copyText, type IconName, type StatusKind } from "@/ui";
 import { withNames } from "../shared/names";
 import type { Tone } from "../shared/ui";
 import { framesOn, isToChoose, lettersOf, screenOf } from "./model";
-import { capture, openPage, useDesign } from "./state";
+import { capture, onlyToRead, openPage, useDesign } from "./state";
 
 export interface Standing {
   text: string;
@@ -98,6 +98,8 @@ export const undrawn = (book: DesignBook, page: DesignPage) =>
 
 /** Why a page can't be approved now, in the factory's words and order (`design/task.rs`). */
 export function whyNot(book: DesignBook, page: DesignPage): string | undefined {
+  const reading = onlyToRead();
+  if (reading !== undefined) return reading;
   if (page.problem !== null) return tx("This page can't be read. Nothing on it was changed.");
   if (isToChoose(page)) return chooseFirst();
   const missing = framesOn(book, page).length ? undrawn(book, page) : page;

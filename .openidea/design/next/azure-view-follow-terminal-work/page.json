@@ -1,0 +1,25 @@
+{
+  "title": "Several terminals: yours, the agents’, a run",
+  "group": "azure-agents-followed",
+  "place": 180,
+  "ownStyles": true,
+  "rows": [
+    { "id": "each-place-browser-and-terminal", "title": "Each place: browser and terminal" }
+  ],
+  "frames": [
+    {
+      "id": "follow-terminal-work",
+      "title": "Several terminals: yours, the agents’, a run",
+      "caption": "Follow for agents in Azure, the database, requests, the browser and the terminal.",
+      "row": "each-place-browser-and-terminal",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 900,
+      "states": [
+        { "id": "usual", "title": "Usual" },
+        { "id": "ord-812", "title": "ORD-812" }
+      ]
+    }
+  ]
+}

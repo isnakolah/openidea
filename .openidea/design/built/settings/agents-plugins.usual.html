@@ -1,0 +1,88 @@
+<div class="Splitter__panel SettingsDialog__main" style="max-height: 100%; max-width: 100%; flex-grow: 1; overflow: auto; touch-action: pan-y;overflow:hidden;color:rgb(223, 225, 229);background-color:rgb(25, 26, 28);translate:none;box-sizing:border-box;width:758px;height:622px">
+  <div class="SettingsDialog__pageHeader">
+    <div class="SettingsDialog__crumbs" aria-label="Breadcrumb" title="Agents › Agent Plugins">
+      <span class="SettingsDialog__parentCrumbs">
+        <span class="SettingsDialog__crumb">
+          <button class="SettingsDialog__crumbLink" type="button"><span class="SettingsDialog__crumbLabel">Agents</span></button>
+          <svg class="icons__icon SettingsDialog__crumbSep" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
+        </span>
+      </span>
+      <span class="SettingsDialog__crumbLabel SettingsDialog__currentCrumb" aria-current="page">Agent Plugins</span>
+    </div>
+    <div class="SettingsDialog__headerSlot">
+      <div class="AgentMasterDetail__headerTabs">
+        <div class="src-ui-Tabs__strip src-ui-Tabs__compact">
+          <div class="src-ui-Tabs__scroller" style="overflow:hidden" aria-label="Agent plugin views" role="tablist">
+            <div class="src-ui-Tabs__tab src-ui-Tabs__selected">
+              <button class="src-ui-Tabs__tabButton" aria-selected="true" role="tab" tabindex="0" type="button">
+                <span class="src-ui-Tabs__tabLabel">Installed</span>
+                <span class="AgentMasterDetail__tabBadge">0</span>
+              </button>
+            </div>
+            <div class="src-ui-Tabs__tab">
+              <button class="src-ui-Tabs__tabButton" aria-selected="false" role="tab" type="button"><span class="src-ui-Tabs__tabLabel">Marketplace</span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="SettingsDialog__scope" aria-label="Settings scope" role="radiogroup">
+      <button class="SettingsDialog__scopeButton SettingsDialog__scopeOn" aria-checked="true" role="radio" type="button">Global</button>
+      <button class="SettingsDialog__scopeButton" aria-checked="false" role="radio" type="button">This project</button>
+    </div>
+    <span class="SettingsDialog__history">
+      <button class="Button__iconButton Button__is-small" aria-label="Back" disabled="" title="" type="button">
+        <svg class="icons__icon icons__mono" data-icon="arrow-left" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+      <button class="Button__iconButton Button__is-small" aria-label="Forward" disabled="" title="" type="button">
+        <svg class="icons__icon icons__mono" data-icon="arrow-right" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+    </span>
+  </div>
+  <div class="SettingsDialog__pageBody SettingsDialog__pageBodyBleed">
+    <div class="AgentMasterDetail__page">
+      <div class="AgentMasterDetail__splitWrap">
+        <div class="Splitter__group" style="height: 100%; width: 100%; overflow: hidden; display: flex; flex-flow: row; touch-action: pan-y;" data-group="true">
+          <div style="min-height: 0px; max-height: 100%; height: auto; min-width: 0px; max-width: 100%; width: auto; border: 0px; padding: 0px; margin: 0px; display: flex; flex: 40 1 0px; overflow: visible;" data-panel="true">
+            <div class="Splitter__panel" style="max-height: 100%; max-width: 100%; flex-grow: 1; overflow: auto; touch-action: pan-y;overflow:hidden">
+              <div class="AgentMasterDetail__listPane">
+                <div class="AgentMasterDetail__listToolbar">
+                  <div class="AgentMasterDetail__toolbarRow">
+                    <div class="Input__searchField Input__framed AgentMasterDetail__searchField">
+                      <svg class="icons__icon icons__mono Input__leading" data-icon="search" aria-hidden="true" height="14" width="14"></svg>
+                      <input class="Input__searchInput" aria-label="Search agent plugins" placeholder="Search installed plugins...">
+                    </div>
+                    <button class="Button__iconButton Button__is-normal" aria-label="Install Plugin…" title="" type="button">
+                      <svg class="icons__icon icons__mono" data-icon="plus" aria-hidden="true" height="16" width="16"></svg>
+                    </button>
+                    <button class="Button__iconButton Button__is-normal" aria-haspopup="menu" aria-label="Plugin options" title="" type="button">
+                      <svg class="icons__icon icons__mono" data-icon="settings" aria-hidden="true" height="16" width="16"></svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="AgentMasterDetail__listScroll" style="overflow:hidden">
+                  <div class="AgentMasterDetail__emptyList">No agent plugins found.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="Splitter__handle" style="flex: 0 0 auto; touch-action: none;" aria-label="agent-plugins-installed" aria-orientation="vertical" aria-valuemax="56" aria-valuemin="18.519" aria-valuenow="40" data-separator="inactive" role="separator" tabindex="0">
+          </div>
+          <div style="min-height: 0px; max-height: 100%; height: auto; min-width: 0px; max-width: 100%; width: auto; border: 0px; padding: 0px; margin: 0px; display: flex; flex: 60 1 0px; overflow: visible;" data-panel="true">
+            <div class="Splitter__panel" style="max-height: 100%; max-width: 100%; flex-grow: 1; overflow: auto; touch-action: pan-y;overflow:hidden">
+              <div class="AgentMasterDetail__detailPane" style="overflow:hidden">
+                <div class="Feedback__empty" style="overflow:hidden">
+                  <div class="Feedback__emptyTitle">No plugin selected</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="AgentMasterDetail__footerNote">
+        <svg class="icons__icon" data-icon="info" aria-hidden="true" height="12" width="12"></svg>
+        <span>Plugin changes apply immediately.</span>
+      </div>
+    </div>
+  </div>
+</div>

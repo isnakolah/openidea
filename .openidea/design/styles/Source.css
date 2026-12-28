@@ -1,0 +1,59 @@
+/* src/features/http-client/api/source/Source.module.css */
+.Source__anchor {
+  --openidea-message-offset: 20px;
+  display: inline-block;
+  position: relative;
+  width: 0;
+  height: var(--openidea-editor-line-height, var(--lh-code));
+  vertical-align: top;
+  user-select: none;
+}
+.Source__end {
+  position: absolute;
+  top: 0;
+  left: var(--openidea-message-offset);
+  height: 100%;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg-inlay);
+  font: inherit;
+  line-height: inherit;
+  white-space: pre;
+  cursor: pointer;
+}
+.Source__end[data-tone="good"] {
+  color: var(--success);
+}
+.Source__end[data-tone="bad"] {
+  color: var(--danger);
+}
+.Source__end[data-stale] {
+  color: var(--fg-inlay);
+  font-style: italic;
+}
+.Source__end:hover, .Source__end[data-shown~="hover"] {
+  text-decoration: underline;
+}
+.Source__problem {
+  text-decoration: underline wavy var(--warning);
+}
+.Source__problem[data-blocks] {
+  text-decoration-color: var(--danger);
+}
+.Source__hover {
+  max-width: 420px;
+  padding: 6px 10px;
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+  overflow-wrap: anywhere;
+}
+.Source__hover code {
+  font-family: var(--font-mono);
+}
+.Source__hover small {
+  display: block;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}

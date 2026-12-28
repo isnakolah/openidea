@@ -1,0 +1,120 @@
+<section class="ToolWindows__window" style="--background-image-tint:color-mix( in srgb, #191a1c calc((1 - 0) * 100%), transparent );--background-image-surface:#191a1c;--project-color:#b08b14;--project-color-end:#bb7f19;--project-gradient-x:30px;--project-tint:color-mix( in srgb, #b08b14 22%, transparent );--project-fade-height:300px;--project-gradient:radial-gradient( 600px 300px at 30px 0, color-mix( in srgb, #b08b14 22%, transparent ), transparent );background-color:rgb(25, 26, 28);box-sizing:border-box;width:240px;height:822px" aria-label="Commit" data-focus-active="" data-focus-scope="" data-shown="focus-within" data-toolwindow="commit">
+  <header class="ToolWindows__header ToolWindows__headerTabbed">
+    <div class="ToolWindows__headerContent ToolWindows__headerContentOnly">
+      <div class="src-ui-Tabs__strip src-ui-Tabs__compact CommitView__tabs">
+        <div class="src-ui-Tabs__scroller" style="overflow:hidden" aria-label="Commit" role="tablist">
+          <div class="src-ui-Tabs__tab src-ui-Tabs__selected">
+            <button class="src-ui-Tabs__tabButton" aria-selected="true" role="tab" tabindex="0" type="button"><span class="src-ui-Tabs__tabLabel">Commit</span></button>
+          </div>
+          <div class="src-ui-Tabs__tab">
+            <button class="src-ui-Tabs__tabButton" aria-selected="false" role="tab" type="button"><span class="src-ui-Tabs__tabLabel">Stash</span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="ToolWindows__headerActions Toolbar__toolWindowActions">
+      <button class="Button__iconButton Button__is-small" aria-expanded="false" aria-haspopup="menu" aria-label="Options" title="" type="button">
+        <svg class="icons__icon icons__mono" data-icon="more" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+      <button class="Button__iconButton Button__is-small" aria-keyshortcuts="⇧⎋" aria-label="Hide" title="" type="button">
+        <svg class="icons__icon icons__mono" data-icon="minus" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+    </div>
+  </header>
+  <div class="ToolWindows__body">
+    <div class="CommitView__root">
+      <div class="Splitter__group CommitView__split" style="height: 100%; width: 100%; overflow: hidden; display: flex; flex-flow: row; touch-action: pan-y;" data-group="true">
+        <div style="min-height: 0px; max-height: 100%; height: auto; min-width: 0px; max-width: 100%; width: auto; border: 0px; padding: 0px; margin: 0px; display: flex; flex: 100 1 0px; overflow: visible;" data-panel="true">
+          <div class="Splitter__panel" style="max-height: 100%; max-width: 100%; flex-grow: 1; overflow: auto; touch-action: pan-y;overflow:hidden">
+            <div class="Splitter__group CommitView__split" style="height: 100%; width: 100%; overflow: hidden; display: flex; flex-flow: column; touch-action: pan-x;" data-group="true">
+              <div style="min-height: 0px; max-height: 100%; height: auto; min-width: 0px; max-width: 100%; width: auto; border: 0px; padding: 0px; margin: 0px; display: flex; flex: 62 1 0px; overflow: visible;" data-panel="true">
+                <div class="Splitter__panel CommitView__changesPanel" style="max-height: 100%; max-width: 100%; flex-grow: 1; overflow: auto; touch-action: pan-x;">
+                  <div class="CommitView__changes">
+                    <div class="CommitView__toolbar CommitView__changesToolbar Toolbar__toolWindowActions" aria-label="Changes" role="toolbar">
+                      <div class="CommitView__changesTools">
+                        <button class="Button__iconButton Button__is-small" aria-label="Refresh" title="" type="button">
+                          <svg class="icons__icon icons__mono" data-icon="refresh" aria-hidden="true" height="16" width="16"></svg>
+                        </button>
+                        <button class="Button__iconButton Button__is-small" aria-keyshortcuts="⌥⌘Z" aria-label="Rollback…" title="" type="button">
+                          <svg class="icons__icon icons__mono" data-icon="undo" aria-hidden="true" height="16" width="16"></svg>
+                        </button>
+                        <button class="Button__iconButton Button__is-small" aria-keyshortcuts="⇧⌘H" aria-label="Shelve Silently" title="" type="button">
+                          <svg class="icons__icon icons__mono" data-icon="shelve" aria-hidden="true" height="16" width="16"></svg>
+                        </button>
+                        <button class="Button__iconButton Button__is-small" aria-keyshortcuts="⌘T" aria-label="Update Project…" title="" type="button">
+                          <svg class="icons__icon icons__mono" data-icon="git-pull" aria-hidden="true" height="16" width="16"></svg>
+                        </button>
+                        <button class="Button__iconButton Button__is-small" aria-haspopup="menu" aria-label="View Options" title="" type="button">
+                          <svg class="icons__icon icons__mono" data-icon="eye" aria-hidden="true" height="16" width="16"></svg>
+                        </button>
+                        <button class="Button__iconButton Button__is-small" aria-label="Preview Diff" aria-pressed="false" title="" type="button">
+                          <svg class="icons__icon icons__mono" data-icon="editor-preview" aria-hidden="true" height="16" width="16"></svg>
+                        </button>
+                      </div>
+                      <div class="CommitView__changesTools">
+                        <button class="Button__iconButton Button__is-small" aria-label="Select Opened File" title="" type="button">
+                          <svg class="icons__icon icons__mono" data-icon="locate" aria-hidden="true" height="16" width="16"></svg>
+                        </button>
+                        <button class="Button__iconButton Button__is-small" aria-label="Expand All" title="" type="button">
+                          <svg class="icons__icon icons__mono" data-icon="expand-all" aria-hidden="true" height="16" width="16"></svg>
+                        </button>
+                        <button class="Button__iconButton Button__is-small" aria-label="Collapse All" title="" type="button">
+                          <svg class="icons__icon icons__mono" data-icon="collapse-all" aria-hidden="true" height="16" width="16"></svg>
+                        </button>
+                      </div>
+                    </div>
+                    <div class="CommitView__treeWrap">
+                      <div class="Tree__tree Tree__emptyWrap" style="overflow:hidden"><span class="CommitView__empty">No local changes</span></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="Splitter__handle" style="flex: 0 0 auto; touch-action: none;" aria-orientation="horizontal" aria-valuemax="84.615" aria-valuemin="20" aria-valuenow="62" data-separator="focus" data-shown="focus focus-visible" role="separator" tabindex="0">
+              </div>
+              <div style="min-height: 0px; max-height: 100%; height: auto; min-width: 0px; max-width: 100%; width: auto; border: 0px; padding: 0px; margin: 0px; display: flex; flex: 38 1 0px; overflow: visible;" data-panel="true">
+                <div class="Splitter__panel" style="max-height: 100%; max-width: 100%; flex-grow: 1; overflow: auto; touch-action: pan-x;overflow:hidden">
+                  <div class="CommitView__commit">
+                    <div class="CommitView__commitBar Toolbar__toolWindowActions">
+                      <label class="Checkbox__row">
+                        <span class="Checkbox__boxWrap">
+                          <input class="Checkbox__native" aria-checked="false" type="checkbox">
+                          <span class="Checkbox__box" aria-hidden="true"></span>
+                        </span>
+                        <span class="Checkbox__label">Amend</span>
+                      </label>
+                      <button class="Button__iconButton Button__is-small" aria-expanded="false" aria-haspopup="menu" aria-label="Commit Message History" disabled="" title="" type="button">
+                        <svg class="icons__icon icons__mono" data-icon="history" aria-hidden="true" height="16" width="16"></svg>
+                      </button>
+                      <button class="Button__iconButton Button__is-small" aria-label="Generate Commit Message with Agent" title="" type="button">
+                        <svg class="icons__icon icons__mono" data-icon="toolwindow-agents" aria-hidden="true" height="16" width="16"></svg>
+                      </button>
+                      <span class="CommitView__grow"></span>
+                    </div>
+                    <div class="CommitView__message" style="--guide: 72ch; font-family: &quot;JetBrains Mono&quot;, &quot;JetBrains Mono Variable&quot;, var(--font-mono); font-size: 13px; font-weight: 400;">
+                      <div class="cm-editor cm__703463 cm__47f80b cm__e30bb6">
+                        <div class="cm-scroller" style="overflow:hidden">
+                          <div class="cm-content cm-lineWrapping" style="tab-size: 4;" aria-label="Commit message" aria-multiline="true" aria-placeholder="Commit Message" data-keep="" role="textbox" translate="no" writingsuggestions="false"><div class="cm-line" data-keep=""><img class="cm-widgetBuffer" aria-hidden="true" data-keep=""><span class="cm-placeholder" style="pointer-events: none;" aria-hidden="true" data-keep="">Commit Message</span><br data-keep=""></div></div>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="CommitView__messageFeedback" style="overflow:hidden"></div>
+                    <div class="CommitView__commitActions Toolbar__toolWindowActions">
+                      <button class="Button__button Button__primary" disabled="" title="⌘↵" type="button">Commit</button>
+                      <button class="Button__button Button__secondary CommitView__pushButton" disabled="" title="Commit and Push… (⌥⌘↵)" type="button">
+                        <span>Commit and Push…</span>
+                      </button>
+                      <span class="CommitView__grow"></span>
+                      <button class="Button__iconButton Button__is-small" aria-expanded="false" aria-haspopup="dialog" aria-label="Commit Options" title="" type="button">
+                        <svg class="icons__icon icons__mono" data-icon="settings" aria-hidden="true" height="16" width="16"></svg>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

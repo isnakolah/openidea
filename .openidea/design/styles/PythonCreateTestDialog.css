@@ -1,0 +1,95 @@
+/* src/editor/navigation/PythonCreateTestDialog.module.css */
+.PythonCreateTestDialog__dialog {
+  height: 540px;
+}
+.PythonCreateTestDialog__dialog > [data-dialog-body] {
+  display: flex;
+  flex-direction: column;
+}
+.PythonCreateTestDialog__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--fs-ui);
+  color: var(--fg);
+}
+.PythonCreateTestDialog__field {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.PythonCreateTestDialog__pair {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.PythonCreateTestDialog__memberTitle {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+.PythonCreateTestDialog__memberTitle::after {
+  content: "";
+  flex: 1;
+  border-bottom: 1px solid var(--border);
+}
+.PythonCreateTestDialog__table {
+  flex: 1;
+  min-height: calc(var(--h-list-row) * 3);
+  overflow: auto;
+  scrollbar-gutter: stable;
+  padding: var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+}
+.PythonCreateTestDialog__group, .PythonCreateTestDialog__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  min-height: var(--h-list-row);
+  border-radius: var(--radius-selection);
+}
+.PythonCreateTestDialog__group {
+  color: var(--fg-muted);
+}
+.PythonCreateTestDialog__row:hover, .PythonCreateTestDialog__row[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.PythonCreateTestDialog__member {
+  flex: 1;
+  min-width: 0;
+}
+.PythonCreateTestDialog__member > span:last-child {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+}
+.PythonCreateTestDialog__memberLabel {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.PythonCreateTestDialog__memberLabel > svg {
+  flex: none;
+}
+.PythonCreateTestDialog__label {
+  font-family: var(--font-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.PythonCreateTestDialog__error {
+  flex: none;
+  color: var(--danger);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}

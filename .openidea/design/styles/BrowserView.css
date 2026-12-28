@@ -1,0 +1,331 @@
+/* src/features/factory/board/BrowserView.module.css */
+.BrowserView__view {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  color: var(--fg);
+  container-type: inline-size;
+}
+.BrowserView__bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-0-5);
+  min-height: 40px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--border-content);
+}
+.BrowserView__grow {
+  flex: 1;
+}
+.BrowserView__separator {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  margin: 0 6px;
+  background: var(--border-strong);
+}
+.BrowserView__choice {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--h-control);
+  padding: 0 6px 0 8px;
+  border-radius: var(--radius-control);
+  background: var(--bg-button);
+  box-shadow: inset 0 0 0 1px var(--border-button);
+  color: var(--fg);
+  white-space: nowrap;
+}
+.BrowserView__choice:hover, .BrowserView__choice[data-shown~="hover"] {
+  background: color-mix(in srgb, var(--bg-button) 94%, var(--fg-strong));
+}
+.BrowserView__choice:focus-visible, .BrowserView__choice[data-shown~="focus-visible"], .BrowserView__app:focus-visible, .BrowserView__app[data-shown~="focus-visible"], .BrowserView__link:focus-visible, .BrowserView__link[data-shown~="focus-visible"], .BrowserView__proof:focus-visible, .BrowserView__proof[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.BrowserView__address {
+  display: flex;
+  flex: 1 100 420px;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 150px;
+  max-width: 420px;
+  height: 26px;
+  margin: 0 6px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--bg-input);
+  box-shadow: inset 0 0 0 1px var(--border-button);
+}
+.BrowserView__address:focus-within, .BrowserView__address[data-shown~="focus-within"] {
+  box-shadow: inset 0 0 0 2px var(--focus-ring);
+}
+.BrowserView__address:has([aria-invalid="true"]) {
+  box-shadow: inset 0 0 0 2px var(--danger);
+}
+.BrowserView__address > svg {
+  flex: none;
+  color: var(--fg-muted);
+}
+.BrowserView__address input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.BrowserView__driver {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: 0 6px;
+  white-space: nowrap;
+}
+.BrowserView__live::before, .BrowserView__now::before {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--info);
+  content: "";
+}
+.BrowserView__live::before {
+  animation: BrowserView__live 1.6s var(--ease) infinite alternate;
+}
+@keyframes BrowserView__live {
+  to {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .BrowserView__live::before {
+    animation: none;
+  }
+}
+.BrowserView__hand > :not(.BrowserView__handText) {
+  display: none;
+  pointer-events: none;
+}
+.BrowserView__body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.BrowserView__stage {
+  background: var(--bg-frame);
+}
+.BrowserView__device {
+  border-radius: 22px;
+  box-shadow: 0 0 0 1px var(--border-strong), 0 0 0 6px var(--bg-elev);
+}
+.BrowserView__beside {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 10px;
+  width: 317px;
+  padding: 10px 14px 14px;
+  overflow-y: auto;
+  border-left: 1px solid var(--border-content);
+}
+.BrowserView__head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  height: 24px;
+}
+.BrowserView__head h2 {
+  margin: 0;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+.BrowserView__steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.BrowserView__steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: 5px 0;
+  border-top: 1px solid var(--border-content);
+}
+.BrowserView__steps li > svg {
+  flex: none;
+  margin-top: 1px;
+}
+.BrowserView__now {
+  flex: none;
+  padding: 6px 5px;
+}
+.BrowserView__ok {
+  color: var(--success);
+}
+.BrowserView__failed {
+  color: var(--danger);
+}
+.BrowserView__text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: start;
+  text-wrap: pretty;
+}
+[data-state="now"] > .BrowserView__text {
+  color: var(--fg-strong);
+}
+.BrowserView__proof {
+  border-radius: var(--radius-small);
+}
+.BrowserView__proof:hover, .BrowserView__proof[data-shown~="hover"] {
+  color: var(--link);
+  text-decoration: underline;
+}
+.BrowserView__time {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+}
+.BrowserView__none {
+  margin: 0;
+  color: var(--fg-secondary);
+}
+.BrowserView__facts {
+  display: grid;
+  grid-template-columns: 86px minmax(0, 1fr);
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: 18px;
+}
+.BrowserView__facts dt {
+  color: var(--fg-muted);
+}
+.BrowserView__facts dd {
+  min-width: 0;
+  margin: 0;
+}
+.BrowserView__app {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: inherit;
+  font-size: inherit;
+}
+.BrowserView__app:hover, .BrowserView__app[data-shown~="hover"] {
+  text-decoration: underline;
+}
+.BrowserView__link {
+  padding: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--link);
+}
+.BrowserView__link:hover, .BrowserView__link[data-shown~="hover"] {
+  text-decoration: underline;
+}
+.BrowserView__mono {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.BrowserView__empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 24px;
+  text-align: center;
+}
+.BrowserView__emptyIcon {
+  color: var(--fg-faint);
+}
+.BrowserView__emptyTitle {
+  margin: 0;
+  outline: 0;
+  color: var(--fg-strong);
+}
+.BrowserView__emptyText {
+  max-width: 340px;
+  margin: 0;
+  color: var(--fg-secondary);
+  text-wrap: pretty;
+}
+.BrowserView__offers {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1-5);
+  margin-top: 4px;
+}
+@container (max-width: 760px) {
+  .BrowserView__beside {
+    width: 220px;
+  }
+}
+@container (max-width: 800px) {
+  .BrowserView__hand {
+    padding-inline: 5px;
+  }
+  .BrowserView__hand > :not(.BrowserView__handText) {
+    display: flex;
+  }
+  .BrowserView__handText, .BrowserView__size, .BrowserView__driverText {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@container (max-width: 640px) {
+  .BrowserView__body {
+    flex-direction: column;
+  }
+  .BrowserView__beside {
+    width: auto;
+    max-height: 40%;
+    border-top: 1px solid var(--border-content);
+    border-left: 0;
+  }
+}
+@container (max-width: 480px) {
+  .BrowserView__bar {
+    flex-wrap: wrap;
+    padding-block: 4px;
+  }
+  .BrowserView__address {
+    box-sizing: border-box;
+    flex: 1 0 100%;
+    order: 1;
+    max-width: none;
+    margin: 0;
+  }
+}
+@container (max-width: 240px) {
+  .BrowserView__address > svg {
+    display: none;
+  }
+}

@@ -1,0 +1,220 @@
+/* src/features/viewers/markdown/RenderedMarkdownDiff.module.css */
+.BackgroundImage__surface, .BackgroundImage__editor .cm-editor > .cm-scroller, .BackgroundImage__editor .cm-editor .cm-gutters, .BackgroundImage__editor .cm-editor .cm-openidea-stickyGutter, .BackgroundImage__editor .cm-editor .cm-openidea-sticky {
+  --background-image-tint: color-mix( in srgb, var(--background-image-surface) calc((1 - var(--background-image-opacity, 0)) * 100%), transparent );
+  background-image: linear-gradient(var(--background-image-tint), var(--background-image-tint)), var(--workbench-background-image);
+  background-size: auto, var(--background-image-size, cover);
+  background-repeat: no-repeat, var(--background-image-repeat, no-repeat);
+  background-position: center, var(--background-image-position, center);
+  background-attachment: scroll, fixed;
+}
+:root[data-glass] .BackgroundImage__surface:not([data-editor-area]) {
+  --background-image-surface: var(--glass-ui-tint);
+  background-color: var(--glass-ui-tint);
+  background-image: none;
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
+:root[data-glass] .BackgroundImage__editor .cm-editor, :root[data-glass] .BackgroundImage__editor .cm-editor > .cm-scroller, :root[data-glass] .BackgroundImage__editor .cm-editor .cm-gutters, :root[data-glass] .BackgroundImage__editor .cm-editor .cm-openidea-stickyGutter {
+  background-color: transparent;
+  background-image: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root[data-glass] .BackgroundImage__editor .cm-editor .cm-openidea-sticky {
+  background-color: var(--glass-ui-tint);
+  background-image: none;
+}
+:root[data-glass] .BackgroundImage__surface.BackgroundImage__glassClear, :root[data-glass] .BackgroundImage__glassClear {
+  background-color: transparent;
+  background-image: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@supports (background-image: -webkit-filter(none, opacity(0.5))) and (not (color: color-mix(in srgb, red 50%, blue))) {
+  .BackgroundImage__surface, .BackgroundImage__editor .cm-editor > .cm-scroller, .BackgroundImage__editor .cm-editor .cm-gutters, .BackgroundImage__editor .cm-editor .cm-openidea-stickyGutter, .BackgroundImage__editor .cm-editor .cm-openidea-sticky {
+    background-image: -webkit-filter(var(--workbench-background-image), opacity(var(--background-image-opacity, 0)));
+    background-size: var(--background-image-size, cover);
+    background-repeat: var(--background-image-repeat, no-repeat);
+    background-position: var(--background-image-position, center);
+    background-attachment: fixed;
+  }
+}
+.BackgroundImage__editor {
+  --background-image-surface: var(--bg-editor, var(--bg-island, var(--bg-app)));
+}
+.BackgroundImage__editor .cm-editor .cm-gutters, .BackgroundImage__editor .cm-editor .cm-openidea-stickyGutter {
+  --background-image-surface: var(--bg-editor-gutter, var(--bg-editor, var(--bg-island, var(--bg-app))));
+}
+.RenderedMarkdownDiff__view {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.RenderedMarkdownDiff__document {
+  contain: strict;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  overflow: hidden auto;
+  overflow-anchor: none;
+  padding: var(--space-4) 28px 40vh;
+  outline: none;
+  --background-image-surface: var(--bg-editor, var(--bg-app));
+  background-color: var(--background-image-surface);
+}
+.RenderedMarkdownDiff__document:focus-visible, .RenderedMarkdownDiff__document[data-shown~="focus-visible"] {
+  outline: 1px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+.RenderedMarkdownDiff__document > .RenderedMarkdownDiff__segment {
+  contain: none;
+  flex: none;
+  overflow: visible;
+  padding: 0;
+  background: none;
+}
+:root[data-glass] .RenderedMarkdownDiff__document > .RenderedMarkdownDiff__segment.RenderedMarkdownDiff__segment {
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.RenderedMarkdownDiff__segment:first-child > :first-child > :first-child, .RenderedMarkdownDiff__segment:first-child > .RenderedMarkdownDiff__fold:first-child > :nth-child(2) > :first-child {
+  margin-top: 0;
+}
+.RenderedMarkdownDiff__added, .RenderedMarkdownDiff__removed, .RenderedMarkdownDiff__unseen {
+  position: relative;
+  margin-inline-start: calc(-1 * var(--space-3));
+  padding-inline-start: calc(var(--space-3) - 3px);
+  border-inline-start: 3px solid;
+  border-radius: var(--radius-small);
+}
+.RenderedMarkdownDiff__added {
+  border-color: var(--diff-inserted-stripe);
+  background: color-mix(in srgb, var(--diff-inserted) 70%, transparent);
+}
+.RenderedMarkdownDiff__removed {
+  border-color: var(--diff-deleted-stripe);
+  background: color-mix(in srgb, var(--diff-deleted) 70%, transparent);
+  color: var(--fg-muted);
+  text-decoration: line-through;
+}
+.RenderedMarkdownDiff__segment > .RenderedMarkdownDiff__unseen {
+  margin-bottom: var(--space-3);
+  border-color: var(--diff-modified-stripe);
+  background: color-mix(in srgb, var(--diff-modified) 70%, transparent);
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.RenderedMarkdownDiff__added + .RenderedMarkdownDiff__added, .RenderedMarkdownDiff__removed + .RenderedMarkdownDiff__removed, .RenderedMarkdownDiff__removed + .RenderedMarkdownDiff__added {
+  margin-top: calc(-1 * var(--space-1));
+}
+.RenderedMarkdownDiff__added > :last-child, .RenderedMarkdownDiff__removed > :last-child {
+  margin-bottom: var(--space-2);
+}
+.RenderedMarkdownDiff__document:not(.RenderedMarkdownDiff__plain) :is(.RenderedMarkdownDiff__added, .RenderedMarkdownDiff__removed, .RenderedMarkdownDiff__unseen)[data-current] {
+  border-color: var(--accent);
+}
+.RenderedMarkdownDiff__parts {
+  isolation: isolate;
+}
+.RenderedMarkdownDiff__removedPart {
+  color: var(--fg-muted);
+  text-decoration: line-through;
+}
+li.RenderedMarkdownDiff__addedPart, li.RenderedMarkdownDiff__removedPart {
+  position: relative;
+}
+li.RenderedMarkdownDiff__addedPart::before, li.RenderedMarkdownDiff__removedPart::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-block: 0;
+  inset-inline: calc(-40px - var(--space-3)) 0;
+  border-inline-start: 3px solid var(--diff-inserted-stripe);
+  border-radius: var(--radius-small);
+  background: color-mix(in srgb, var(--diff-inserted) 70%, transparent);
+}
+li.RenderedMarkdownDiff__removedPart::before {
+  border-color: var(--diff-deleted-stripe);
+  background: color-mix(in srgb, var(--diff-deleted) 70%, transparent);
+}
+tr.RenderedMarkdownDiff__addedPart {
+  background: color-mix(in srgb, var(--diff-inserted) 70%, transparent);
+}
+tr.RenderedMarkdownDiff__removedPart {
+  background: color-mix(in srgb, var(--diff-deleted) 70%, transparent);
+}
+tr.RenderedMarkdownDiff__addedPart > :first-child {
+  box-shadow: inset 3px 0 0 var(--diff-inserted-stripe);
+}
+tr.RenderedMarkdownDiff__removedPart > :first-child {
+  box-shadow: inset 3px 0 0 var(--diff-deleted-stripe);
+}
+.RenderedMarkdownDiff__document:not(.RenderedMarkdownDiff__plain) li[data-current]::before {
+  border-color: var(--accent);
+}
+.RenderedMarkdownDiff__document:not(.RenderedMarkdownDiff__plain) tr[data-current] > :first-child {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.RenderedMarkdownDiff__segment > .RenderedMarkdownDiff__fold {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.RenderedMarkdownDiff__segment > .RenderedMarkdownDiff__fold > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 27px;
+  margin: 0 -28px var(--space-2);
+  padding: 0 var(--space-3);
+  color: var(--fg-secondary);
+  font-size: var(--fs-ui);
+  font-weight: 400;
+  line-height: 1.4;
+  list-style: none;
+  user-select: none;
+}
+.RenderedMarkdownDiff__segment > .RenderedMarkdownDiff__fold > summary::-webkit-details-marker {
+  display: none;
+}
+.RenderedMarkdownDiff__segment > .RenderedMarkdownDiff__fold > summary:hover, .RenderedMarkdownDiff__segment > .RenderedMarkdownDiff__fold > summary[data-shown~="hover"], .RenderedMarkdownDiff__segment > .RenderedMarkdownDiff__fold > summary:focus-visible, .RenderedMarkdownDiff__segment > .RenderedMarkdownDiff__fold > summary[data-shown~="focus-visible"] {
+  background: var(--bg-hover);
+  color: var(--fg-strong);
+}
+.RenderedMarkdownDiff__segment > .RenderedMarkdownDiff__fold > summary:focus-visible, .RenderedMarkdownDiff__segment > .RenderedMarkdownDiff__fold > summary[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.RenderedMarkdownDiff__segment > .RenderedMarkdownDiff__fold > summary::after {
+  content: "";
+  flex: 1;
+  height: var(--space-1);
+  margin-inline-start: var(--space-2);
+  background: repeating-linear-gradient(-45deg, var(--diff-separator-wave) 0 1px, transparent 1px 5px);
+}
+.RenderedMarkdownDiff__segment > .RenderedMarkdownDiff__fold[open] > summary {
+  display: none;
+}
+.RenderedMarkdownDiff__inlay {
+  margin: calc(-1 * var(--space-1)) 0 var(--space-3);
+}
+.RenderedMarkdownDiff__plain :is(.RenderedMarkdownDiff__added, .RenderedMarkdownDiff__unseen) {
+  border-color: transparent;
+  background: none;
+}
+.RenderedMarkdownDiff__plain :is(.RenderedMarkdownDiff__removed, .RenderedMarkdownDiff__removedPart) {
+  display: none;
+}
+.RenderedMarkdownDiff__plain .RenderedMarkdownDiff__addedPart, .RenderedMarkdownDiff__plain .RenderedMarkdownDiff__addedPart::before {
+  border-color: transparent;
+  background: none;
+}
+.RenderedMarkdownDiff__plain tr.RenderedMarkdownDiff__addedPart > :first-child {
+  box-shadow: none;
+}

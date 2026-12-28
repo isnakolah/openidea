@@ -1,0 +1,58 @@
+/* src/features/factory/place/place.module.css */
+.place__talk {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.place__after {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.place__paused {
+  display: flex;
+  flex: none;
+  padding: 4px 12px 0;
+}
+.place__waiting {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+}
+.place__picture {
+  align-self: flex-start;
+  max-width: 260px;
+  margin-top: 6px;
+}
+.place__picture img {
+  max-height: 180px;
+}
+.place__ready {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+  margin-top: 6px;
+}
+.place__about {
+  font-size: var(--fs-small);
+}
+.place__quote {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  max-width: 100%;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  line-height: 17px;
+}
+.place__quote > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.place__quote > svg {
+  flex: none;
+}
