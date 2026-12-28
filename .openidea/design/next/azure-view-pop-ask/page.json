@@ -1,0 +1,46 @@
+{
+  "title": "Questions",
+  "group": "azure-popups",
+  "place": 170,
+  "ownStyles": true,
+  "rows": [
+    { "id": "fields-news-questions-and-the-factory", "title": "Fields, news, questions, and the Factory" },
+    { "id": "explorations", "title": "Explorations" }
+  ],
+  "frames": [
+    {
+      "id": "pop-ask",
+      "title": "Questions",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "fields-news-questions-and-the-factory",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1220,
+      "option": "A",
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1278 }
+      ]
+    },
+    {
+      "id": "pop-news-idea",
+      "title": "Undo instead of asking",
+      "row": "explorations",
+      "x": 0,
+      "y": 1438,
+      "width": 1440,
+      "height": 702,
+      "option": "B",
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 742 }
+      ]
+    }
+  ],
+  "choice": {
+    "question": "What happens before something is lost or reaches others?",
+    "options": [
+      { "letter": "A", "title": "A question", "tradeoff": "Nothing happens before you agree. It stops you each time." },
+      { "letter": "B", "title": "Undo", "tradeoff": "It is done, and you have time to take it back. A question stays only where time cannot help." }
+    ]
+  }
+}

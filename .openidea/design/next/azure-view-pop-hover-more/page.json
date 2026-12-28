@@ -1,0 +1,25 @@
+{
+  "title": "Hovering code, the other cards",
+  "group": "azure-popups",
+  "place": 20,
+  "ownStyles": true,
+  "rows": [
+    { "id": "code-everything-that-shows-code", "title": "Code: everything that shows code" }
+  ],
+  "frames": [
+    {
+      "id": "pop-hover-more",
+      "title": "Hovering code, the other cards",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "code-everything-that-shows-code",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1551,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1591 },
+        { "id": "more-from-coverage", "title": "More from Coverage", "height": 1591 }
+      ]
+    }
+  ]
+}

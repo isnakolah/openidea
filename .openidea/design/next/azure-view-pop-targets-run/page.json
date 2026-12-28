@@ -1,0 +1,29 @@
+{
+  "title": "Where it runs, what it speaks",
+  "group": "azure-popups",
+  "place": 270,
+  "ownStyles": true,
+  "rows": [
+    { "id": "the-window-s-chrome", "title": "The window's chrome" }
+  ],
+  "frames": [
+    {
+      "id": "pop-targets-run",
+      "title": "Where it runs, what it speaks",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "the-window-s-chrome",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1601,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1641 },
+        { "id": "nothing", "title": "Nothing", "height": 1641 },
+        { "id": "av-orders-ui", "title": "Av:orders-ui", "height": 1641 },
+        { "id": "av-shared-time", "title": "Av:shared-time", "height": 1641 },
+        { "id": "all-modules", "title": "All Modules", "height": 1641 },
+        { "id": "capture", "title": "Capture", "height": 1641 }
+      ]
+    }
+  ]
+}

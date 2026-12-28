@@ -1,0 +1,27 @@
+{
+  "title": "Sessions: menus",
+  "group": "azure-popups",
+  "place": 400,
+  "ownStyles": true,
+  "rows": [
+    { "id": "agents-run-build", "title": "Agents, run, build" }
+  ],
+  "frames": [
+    {
+      "id": "pop-session",
+      "title": "Sessions: menus",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "agents-run-build",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1277,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1317 },
+        { "id": "switch-model", "title": "Switch Model", "height": 1317 },
+        { "id": "switch-agent", "title": "Switch Agent", "height": 1317 },
+        { "id": "move-to-another-machine", "title": "Move to Another Machine", "height": 1317 }
+      ]
+    }
+  ]
+}

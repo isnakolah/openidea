@@ -1,0 +1,24 @@
+{
+  "title": "One strip for whatever is selected",
+  "group": "azure-popups",
+  "place": 550,
+  "ownStyles": true,
+  "rows": [
+    { "id": "explorations", "title": "Explorations" }
+  ],
+  "frames": [
+    {
+      "id": "pop-reading-idea",
+      "title": "One strip for whatever is selected",
+      "caption": "An idea nobody has chosen yet. The standard for every popup, and what each gains.",
+      "row": "explorations",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1000,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1040 }
+      ]
+    }
+  ]
+}

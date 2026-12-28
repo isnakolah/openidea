@@ -1,0 +1,26 @@
+{
+  "title": "The message box",
+  "group": "azure-popups",
+  "place": 390,
+  "ownStyles": true,
+  "rows": [
+    { "id": "agents-run-build", "title": "Agents, run, build" }
+  ],
+  "frames": [
+    {
+      "id": "pop-composer",
+      "title": "The message box",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "agents-run-build",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1767,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1807 },
+        { "id": "loading", "title": "Loading", "height": 1807 },
+        { "id": "failed", "title": "Failed", "height": 1807 }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "title": "The popup system",
+  "group": "azure-popups",
+  "place": 130,
+  "ownStyles": true,
+  "rows": [
+    { "id": "the-popup-system", "title": "The popup system" }
+  ],
+  "frames": [
+    {
+      "id": "pop-system",
+      "title": "The popup system",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "the-popup-system",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1857,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1897 },
+        { "id": "go-to", "title": "Go To", "height": 1897 },
+        { "id": "submenu", "title": "Submenu", "height": 1897 }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "title": "A task’s page",
+  "group": "azure-popups",
+  "place": 190,
+  "ownStyles": true,
+  "rows": [
+    { "id": "fields-news-questions-and-the-factory", "title": "Fields, news, questions, and the Factory" }
+  ],
+  "frames": [
+    {
+      "id": "pop-task",
+      "title": "A task’s page",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "fields-news-questions-and-the-factory",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1995,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 2035 },
+        { "id": "go-to", "title": "Go To", "height": 2035 },
+        { "id": "open-in", "title": "Open In", "height": 2035 },
+        { "id": "priority", "title": "Priority", "height": 2035 },
+        { "id": "size", "title": "Size", "height": 2035 }
+      ]
+    }
+  ]
+}

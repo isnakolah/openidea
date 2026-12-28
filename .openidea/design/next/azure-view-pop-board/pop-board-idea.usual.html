@@ -1,0 +1,815 @@
+<div class="ide board" style="min-height: 1116px;box-sizing:border-box;width:1440px;height:1156px" data-theme="dark">
+  <style>
+    .pl {
+      flex: none;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .pr>.pl {
+      flex: 0 1 auto;
+      min-width: 48px;
+    }
+    .pd {
+      flex: 1 1 0;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 12px;
+      color: var(--d);
+    }
+    .pk {
+      flex: none;
+      margin-left: auto;
+      font-family: var(--font-keys);
+      font-size: 12px;
+      color: var(--k);
+    }
+    .hl {
+      border-radius: 2px;
+      background: var(--bg-list-match);
+      color: var(--fg-list-match);
+      font-weight: 400;
+    }
+    .px {
+      height: 1px;
+      margin: 4px 14px;
+      background: var(--border-content);
+    }
+    .pt {
+      flex: none;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      height: 36px;
+      padding: 0 6px;
+      border-top: 1px solid var(--border-content);
+      font-size: 12px;
+      color: var(--fg-secondary);
+    }
+    .kh {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 0 8px;
+      white-space: nowrap;
+    }
+    .kh kbd {
+      font-family: var(--font-keys);
+      font-size: 12px;
+      color: var(--fg-strong);
+    }
+    .lk {
+      color: var(--link);
+      white-space: nowrap;
+    }
+    .ib {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      color: var(--fg-muted);
+    }
+    .board {
+      padding: 16px 24px 24px;
+      background: var(--bg-frame);
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+    .top {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      height: 24px;
+    }
+    .top h1 {
+      white-space: nowrap;
+    }
+    .band {
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+    }
+    .cell {
+      flex: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+    .cap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 24px;
+      font-size: 12px;
+      color: var(--fg-secondary);
+      white-space: nowrap;
+    }
+    .cap h2 {
+      color: var(--fg-strong);
+    }
+    .srf {
+      position: relative;
+      border-radius: 10px;
+      background: var(--bg-island);
+    }
+    .nt {
+      display: flex;
+      overflow: hidden;
+      align-items: center;
+      gap: 6px;
+      height: 24px;
+      margin: 0 6px;
+      padding: 0 8px;
+      border-radius: 4px;
+      color: var(--fg-strong);
+      white-space: nowrap;
+    }
+    .bi {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      height: 28px;
+      padding: 0 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+    .stb {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      height: 32px;
+      padding: 0 8px;
+      font-size: 12px;
+      color: var(--fg-secondary);
+      white-space: nowrap;
+    }
+    .stb .bi {
+      height: 24px;
+    }
+    .lanes {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      gap: 8px;
+      padding: 8px;
+      overflow: hidden;
+    }
+    .lane {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .lane h4 {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 28px;
+      margin: 0;
+      padding: 0 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--fg-strong);
+    }
+    .kc {
+      display: grid;
+      gap: 2px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: var(--bg-elev);
+      box-shadow: inset 0 0 0 1px var(--border-content);
+      line-height: 16px;
+      color: var(--fg-strong);
+    }
+    .kc.on {
+      box-shadow: inset 0 0 0 1px var(--accent),0 0 0 1px var(--accent);
+    }
+    .kc .sub {
+      display: flex;
+      gap: 6px;
+      line-height: 16px;
+      white-space: nowrap;
+    }
+    .nw {
+      position: relative;
+      flex: 0 1 auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      height: 22px;
+      padding: 0 0 0 7px;
+      border-radius: 6px;
+      background: var(--bg-island);
+      box-shadow: inset 0 0 0 1px var(--border-content);
+      color: var(--fg);
+      font-size: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    .nw>* {
+      flex: none;
+    }
+    .nw .nm {
+      flex: 0 1 auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .nw b {
+      flex: 0 1 auto;
+      min-width: 40px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-weight: 600;
+      color: var(--fg-strong);
+    }
+    .nw .w {
+      color: var(--fg-secondary);
+    }
+    .nw .lk {
+      padding: 0 4px;
+    }
+    .nw .ib {
+      width: 20px;
+      height: 20px;
+      border-radius: 4px;
+    }
+    .stb.nb {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: var(--bg-frame);
+    }
+    .stb.nb>.end {
+      flex: none;
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+  </style>
+  <header class="top">
+    <h1>Say what should happen</h1>
+    <span class="sub">the card menu as one line</span>
+  </header>
+  <div class="band">
+    <section class="cell" style="width: 688px">
+      <div class="cap">
+        <h2>A right-click, and nothing typed</h2>
+        <span class="clip" title="what you most likely came for">what you most likely came for</span>
+      </div>
+      <div class="srf" style="height: 340px">
+        <div class="lanes">
+          <div class="lane">
+            <h4>Planned <span class="sub">4</span></h4>
+            <div class="kc on">
+              <span class="sub"><span class="mono">ORD-820</span></span>
+              <span class="clip">Warn 30 days before</span>
+              <span class="sub">Medium, no one yet</span>
+            </div>
+            <div class="kc">
+              <span class="sub"><span class="mono">ORD-821</span></span>
+              <span class="clip">Retry the bus for longer</span>
+              <span class="sub">Small</span>
+            </div>
+            <div class="kc">
+              <span class="sub"><span class="mono">ORD-823</span></span>
+              <span class="clip">Show the issuer</span>
+              <span class="sub">Small</span>
+            </div>
+            <div class="kc">
+              <span class="sub"><span class="mono">ORD-824</span></span>
+              <span class="clip">Mail before it ends</span>
+              <span class="sub">Large</span>
+            </div>
+          </div>
+          <div class="lane">
+            <h4>In Progress <span class="sub">1</span></h4>
+            <div class="kc">
+              <span class="sub"><span class="mono">ORD-812</span></span>
+              <span class="clip">Expiry in days</span>
+              <span class="sub">Builder, 12 min</span>
+            </div>
+          </div>
+          <div class="lane">
+            <h4>Done <span class="sub">2</span></h4>
+            <div class="kc">
+              <span class="sub"><span class="mono">ORD-799</span></span>
+              <span class="clip">Read the issuer</span>
+              <span class="sub">merged</span>
+            </div>
+            <div class="kc">
+              <span class="sub"><span class="mono">ORD-807</span></span>
+              <span class="clip">Own identity for the api</span>
+              <span class="sub">merged</span>
+            </div>
+          </div>
+        </div>
+        <div class="pp at" style="left: 100px; top: 84px; width: 480px" aria-label="ORD-820" role="dialog">
+          <div class="ph">
+            <h3>ORD-820</h3>
+          </div>
+          <div class="pq">
+            <div class="fd on">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+              </svg>
+              <input aria-expanded="true" aria-label="Say what should happen" placeholder="Say what should happen" role="combobox" type="text">
+            </div>
+          </div>
+          <div class="pb" aria-label="What it can mean" role="listbox">
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="true" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+                </svg>
+              </span>
+              <span class="pl" title="Open">Open</span>
+              <kbd class="pk">↩</kbd>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+                </svg>
+              </span>
+              <span class="pl" title="Do First">Do First</span>
+              <span class="pd" title="top of Planned">top of Planned</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+                </svg>
+              </span>
+              <span class="pl" title="Set Aside">Set Aside</span>
+              <span class="pd" title="off the board, kept">off the board, kept</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+                </svg>
+              </span>
+              <span class="pl" title="Wait for ORD-812">Wait for ORD-812</span>
+              <span class="pd" title="Expiry in days">Expiry in days</span>
+            </button>
+          </div>
+          <div class="pt">
+            <span class="kh">
+              <kbd>↩</kbd>
+              Do It
+            </span>
+            <span class="kh">
+              <kbd>⇧↩</kbd>
+              And Stay
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 688px">
+      <div class="cap">
+        <h2>Two letters</h2>
+        <span class="clip" title="actions, values and other cards in one list">actions, values and other cards in one list</span>
+      </div>
+      <div class="srf" style="height: 340px">
+        <div class="lanes">
+          <div class="lane">
+            <h4>Planned <span class="sub">4</span></h4>
+            <div class="kc on">
+              <span class="sub"><span class="mono">ORD-820</span></span>
+              <span class="clip">Warn 30 days before</span>
+              <span class="sub">Medium, no one yet</span>
+            </div>
+            <div class="kc">
+              <span class="sub"><span class="mono">ORD-821</span></span>
+              <span class="clip">Retry the bus for longer</span>
+              <span class="sub">Small</span>
+            </div>
+            <div class="kc">
+              <span class="sub"><span class="mono">ORD-823</span></span>
+              <span class="clip">Show the issuer</span>
+              <span class="sub">Small</span>
+            </div>
+            <div class="kc">
+              <span class="sub"><span class="mono">ORD-824</span></span>
+              <span class="clip">Mail before it ends</span>
+              <span class="sub">Large</span>
+            </div>
+          </div>
+          <div class="lane">
+            <h4>In Progress <span class="sub">1</span></h4>
+            <div class="kc">
+              <span class="sub"><span class="mono">ORD-812</span></span>
+              <span class="clip">Expiry in days</span>
+              <span class="sub">Builder, 12 min</span>
+            </div>
+          </div>
+          <div class="lane">
+            <h4>Done <span class="sub">2</span></h4>
+            <div class="kc">
+              <span class="sub"><span class="mono">ORD-799</span></span>
+              <span class="clip">Read the issuer</span>
+              <span class="sub">merged</span>
+            </div>
+            <div class="kc">
+              <span class="sub"><span class="mono">ORD-807</span></span>
+              <span class="clip">Own identity for the api</span>
+              <span class="sub">merged</span>
+            </div>
+          </div>
+        </div>
+        <div class="pp at" style="left: 100px; top: 84px; width: 480px" aria-label="ORD-820" role="dialog">
+          <div class="ph">
+            <h3>ORD-820</h3>
+          </div>
+          <div class="pq">
+            <div class="fd on">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+              </svg>
+              <input aria-expanded="true" aria-label="Say what should happen" placeholder="Say what should happen" role="combobox" type="text" value="af">
+            </div>
+          </div>
+          <div class="pb" aria-label="What it can mean" role="listbox">
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="true" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+                </svg>
+              </span>
+              <span class="pl" title="Wait for ORD-812">Wait for ORD-812</span>
+              <span class="pd" title="Expiry in days">Expiry in days</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+                </svg>
+              </span>
+              <span class="pl" title="Wait for ORD-821">Wait for ORD-821</span>
+              <span class="pd" title="Retry the bus for longer">Retry the bus for longer</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+                </svg>
+              </span>
+              <span class="pl" title="Move Down">Move Down</span>
+              <kbd class="pk">⌥↓</kbd>
+            </button>
+            <div class="px" role="separator"></div>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </span>
+              <span class="pl" title="Tell the Lead">Tell the Lead</span>
+              <span class="pd" title="‘af’">‘af’</span>
+              <kbd class="pk">⌥⌘I</kbd>
+            </button>
+          </div>
+          <div class="pt">
+            <span class="kh">
+              <kbd>↩</kbd>
+              Do It
+            </span>
+            <span class="kh">
+              <kbd>⇧↩</kbd>
+              And Stay
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="band">
+    <section class="cell" style="width: 688px">
+      <div class="cap">
+        <h2>Several cards</h2>
+        <span class="clip" title="what works on all of them">what works on all of them</span>
+      </div>
+      <div class="srf" style="height: 400px">
+        <div class="lanes">
+          <div class="lane">
+            <h4>Planned <span class="sub">4</span></h4>
+            <div class="kc">
+              <span class="sub"><span class="mono">ORD-820</span></span>
+              <span class="clip">Warn 30 days before</span>
+              <span class="sub">Medium, no one yet</span>
+            </div>
+            <div class="kc on">
+              <span class="sub"><span class="mono">ORD-821</span></span>
+              <span class="clip">Retry the bus for longer</span>
+              <span class="sub">Small</span>
+            </div>
+            <div class="kc on">
+              <span class="sub"><span class="mono">ORD-823</span></span>
+              <span class="clip">Show the issuer</span>
+              <span class="sub">Small</span>
+            </div>
+            <div class="kc">
+              <span class="sub"><span class="mono">ORD-824</span></span>
+              <span class="clip">Mail before it ends</span>
+              <span class="sub">Large</span>
+            </div>
+          </div>
+          <div class="lane">
+            <h4>In Progress <span class="sub">1</span></h4>
+            <div class="kc">
+              <span class="sub"><span class="mono">ORD-812</span></span>
+              <span class="clip">Expiry in days</span>
+              <span class="sub">Builder, 12 min</span>
+            </div>
+          </div>
+          <div class="lane">
+            <h4>Done <span class="sub">2</span></h4>
+            <div class="kc">
+              <span class="sub"><span class="mono">ORD-799</span></span>
+              <span class="clip">Read the issuer</span>
+              <span class="sub">merged</span>
+            </div>
+            <div class="kc">
+              <span class="sub"><span class="mono">ORD-807</span></span>
+              <span class="clip">Own identity for the api</span>
+              <span class="sub">merged</span>
+            </div>
+          </div>
+        </div>
+        <div class="pp at" style="left: 100px; top: 150px; width: 480px" aria-label="2 Cards" role="dialog">
+          <div class="ph">
+            <h3>2 Cards</h3>
+          </div>
+          <div class="pq">
+            <div class="fd on">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+              </svg>
+              <input aria-expanded="true" aria-label="Say what should happen" placeholder="Say what should happen" role="combobox" type="text" value="small">
+            </div>
+          </div>
+          <div class="pb" aria-label="What it can mean" role="listbox">
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="true" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+                </svg>
+              </span>
+              <span class="pl" title="Size: Small">Size: <b class="hl">Small</b></span>
+              <span class="pd" title="now Medium">now Medium</span>
+            </button>
+            <div class="px" role="separator"></div>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </span>
+              <span class="pl" title="Tell the Lead">Tell the Lead</span>
+              <span class="pd" title="‘small’">‘small’</span>
+              <kbd class="pk">⌥⌘I</kbd>
+            </button>
+          </div>
+          <div class="pt">
+            <span class="kh">
+              <kbd>↩</kbd>
+              Do It
+            </span>
+            <span class="kh">
+              <kbd>⇧↩</kbd>
+              And Stay
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 688px">
+      <div class="cap">
+        <h2>Your own words</h2>
+        <span class="clip" title="no action fits, so the Lead reads it">no action fits, so the Lead reads it</span>
+      </div>
+      <div class="srf" style="height: 400px">
+        <div class="lanes">
+          <div class="lane">
+            <h4>Planned <span class="sub">4</span></h4>
+            <div class="kc">
+              <span class="sub"><span class="mono">ORD-820</span></span>
+              <span class="clip">Warn 30 days before</span>
+              <span class="sub">Medium, no one yet</span>
+            </div>
+            <div class="kc">
+              <span class="sub"><span class="mono">ORD-821</span></span>
+              <span class="clip">Retry the bus for longer</span>
+              <span class="sub">Small</span>
+            </div>
+            <div class="kc">
+              <span class="sub"><span class="mono">ORD-823</span></span>
+              <span class="clip">Show the issuer</span>
+              <span class="sub">Small</span>
+            </div>
+            <div class="kc on">
+              <span class="sub"><span class="mono">ORD-824</span></span>
+              <span class="clip">Mail before it ends</span>
+              <span class="sub">Large</span>
+            </div>
+          </div>
+          <div class="lane">
+            <h4>In Progress <span class="sub">1</span></h4>
+            <div class="kc">
+              <span class="sub"><span class="mono">ORD-812</span></span>
+              <span class="clip">Expiry in days</span>
+              <span class="sub">Builder, 12 min</span>
+            </div>
+          </div>
+          <div class="lane">
+            <h4>Done <span class="sub">2</span></h4>
+            <div class="kc">
+              <span class="sub"><span class="mono">ORD-799</span></span>
+              <span class="clip">Read the issuer</span>
+              <span class="sub">merged</span>
+            </div>
+            <div class="kc">
+              <span class="sub"><span class="mono">ORD-807</span></span>
+              <span class="clip">Own identity for the api</span>
+              <span class="sub">merged</span>
+            </div>
+          </div>
+        </div>
+        <div class="pp at" style="left: 100px; top: 84px; width: 480px" aria-label="ORD-824" role="dialog">
+          <div class="ph">
+            <h3>ORD-824</h3>
+          </div>
+          <div class="pq">
+            <div class="fd on">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+              </svg>
+              <input aria-expanded="true" aria-label="Say what should happen" placeholder="Say what should happen" role="combobox" type="text" value="split this, the mail can wait">
+            </div>
+          </div>
+          <div class="pb" aria-label="What it can mean" role="listbox">
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="true" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </span>
+              <span class="pl" title="Tell the Lead">Tell the Lead</span>
+              <span class="pd" title="‘split this, the mail can wait’">‘split this, the mail can wait’</span>
+              <kbd class="pk">⌥⌘I</kbd>
+            </button>
+          </div>
+          <div class="pt">
+            <span class="kh">
+              <kbd>↩</kbd>
+              Do It
+            </span>
+            <span class="kh">
+              <kbd>⇧↩</kbd>
+              And Stay
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="band">
+    <section class="cell" style="width: 453px">
+      <div class="cap">
+        <h2>It says what it did</h2>
+        <span class="clip" title="and offers Undo">and offers Undo</span>
+      </div>
+      <div class="srf" style="height: 150px">
+        <div class="lanes">
+          <div class="lane">
+            <h4>Planned <span class="sub">4</span></h4>
+            <div class="kc on">
+              <span class="sub"><span class="mono">ORD-820</span></span>
+              <span class="clip">Warn 30 days before</span>
+              <span class="sub">Medium, no one yet</span>
+            </div>
+            <div class="kc">
+              <span class="sub"><span class="mono">ORD-821</span></span>
+              <span class="clip">Retry the bus for longer</span>
+              <span class="sub">Small</span>
+            </div>
+            <div class="kc">
+              <span class="sub"><span class="mono">ORD-823</span></span>
+              <span class="clip">Show the issuer</span>
+              <span class="sub">Small</span>
+            </div>
+            <div class="kc">
+              <span class="sub"><span class="mono">ORD-824</span></span>
+              <span class="clip">Mail before it ends</span>
+              <span class="sub">Large</span>
+            </div>
+          </div>
+          <div class="lane">
+            <h4>In Progress <span class="sub">1</span></h4>
+            <div class="kc">
+              <span class="sub"><span class="mono">ORD-812</span></span>
+              <span class="clip">Expiry in days</span>
+              <span class="sub">Builder, 12 min</span>
+            </div>
+          </div>
+          <div class="lane">
+            <h4>Done <span class="sub">2</span></h4>
+            <div class="kc">
+              <span class="sub"><span class="mono">ORD-799</span></span>
+              <span class="clip">Read the issuer</span>
+              <span class="sub">merged</span>
+            </div>
+            <div class="kc">
+              <span class="sub"><span class="mono">ORD-807</span></span>
+              <span class="clip">Own identity for the api</span>
+              <span class="sub">merged</span>
+            </div>
+          </div>
+        </div>
+        <div class="stb nb" style="border-radius: 0 0 10px 10px">
+          <div class="nw" role="status">
+            <button class="nm" title="Open Notifications">
+              <svg style="color: var(--success)" aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                <path d="m3.5 8.5 3 3 6-7"></path>
+              </svg>
+              <b>ORD-820 waits for ORD-812</b>
+              <span class="w clip">moved below it</span>
+            </button>
+            <button class="lk">Undo</button>
+            <button class="ib" aria-label="Dismiss" title="Dismiss">
+              <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                <path d="m4 4 8 8M12 4l-8 8"></path>
+              </svg>
+            </button>
+          </div>
+          <span class="end">
+            <button class="bi" aria-label="Notifications: 1 new" title="Notifications: 1 new"><svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14"><path d="M4 11V7a4 4 0 0 1 8 0v4l1 1.5H3ZM6.75 14.25h2.5"></path></svg>1</button>
+          </span>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 453px">
+      <div class="cap">
+        <h2>The Lead answers in place</h2>
+        <span class="clip" title="on the card, not in a window">on the card, not in a window</span>
+      </div>
+      <div class="srf" style="height: 150px">
+        <div class="lanes">
+          <div class="lane">
+            <h4>Planned <span class="sub">1</span></h4>
+            <div class="kc on">
+              <span class="sub"><span class="mono">ORD-824</span></span>
+              <span class="clip">Mail before it ends</span>
+              <span class="sub">
+                <span style="color: var(--accent)">
+                  <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                    <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                  </svg>
+                </span>
+                Lead: split in two, mail waits
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 454px">
+      <div class="cap">
+        <h2>The keys</h2>
+      </div>
+      <div class="srf" style="height: 150px">
+        <div style="padding: 10px 0">
+          <div class="nt">
+            Say what should happen
+            <kbd class="pk">⌥⌘I</kbd>
+          </div>
+          <div class="nt">
+            Do it
+            <kbd class="pk">↩</kbd>
+          </div>
+          <div class="nt">
+            Do it, and say more
+            <kbd class="pk">⇧↩</kbd>
+          </div>
+          <div class="nt">
+            Go through the offers
+            <kbd class="pk">↓</kbd>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>

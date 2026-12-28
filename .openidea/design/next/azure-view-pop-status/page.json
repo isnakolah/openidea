@@ -1,0 +1,50 @@
+{
+  "title": "The status bar",
+  "group": "azure-popups",
+  "place": 280,
+  "ownStyles": true,
+  "rows": [
+    { "id": "the-window-s-chrome", "title": "The window's chrome" },
+    { "id": "explorations", "title": "Explorations" }
+  ],
+  "frames": [
+    {
+      "id": "pop-status",
+      "title": "The status bar",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "the-window-s-chrome",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1719,
+      "option": "A",
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1759 },
+        { "id": "nothing", "title": "Nothing", "height": 1759 },
+        { "id": "line-separator", "title": "Line Separator", "height": 1759 }
+      ]
+    },
+    {
+      "id": "pop-status-idea",
+      "title": "One status item for the whole window",
+      "row": "explorations",
+      "x": 0,
+      "y": 1919,
+      "width": 1440,
+      "height": 959,
+      "option": "B",
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 999 },
+        { "id": "quiet", "title": "Quiet", "height": 999 },
+        { "id": "busy", "title": "Busy", "height": 999 }
+      ]
+    }
+  ],
+  "choice": {
+    "question": "What does the status bar show?",
+    "options": [
+      { "letter": "A", "title": "An item for each thing", "tradeoff": "Each fact has its place and its own popup. The bar is full." },
+      { "letter": "B", "title": "One item", "tradeoff": "It says the worst thing first, with everything else behind it. Every other fact is one click away." }
+    ]
+  }
+}

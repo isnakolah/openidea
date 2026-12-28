@@ -1,0 +1,35 @@
+{
+  "title": "Database",
+  "group": "azure-popups",
+  "place": 440,
+  "ownStyles": true,
+  "rows": [
+    { "id": "data-and-the-other-tool-windows", "title": "Data and the other tool windows" }
+  ],
+  "frames": [
+    {
+      "id": "pop-data",
+      "title": "Database",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "data-and-the-other-tool-windows",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1990,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 2030 },
+        { "id": "new", "title": "New", "height": 2030 },
+        { "id": "move-to-folder", "title": "Move to Folder", "height": 2030 },
+        { "id": "sql-scripts", "title": "SQL Scripts", "height": 2030 },
+        { "id": "import-export", "title": "Import/Export", "height": 2030 },
+        { "id": "new-sma", "title": "New (sma)", "height": 2030 },
+        { "id": "diagrams", "title": "Diagrams", "height": 2030 },
+        { "id": "sql-scripts-sma", "title": "SQL Scripts (sma)", "height": 2030 },
+        { "id": "import-export-sma", "title": "Import/Export (sma)", "height": 2030 },
+        { "id": "loading", "title": "Loading", "height": 2030 },
+        { "id": "failed", "title": "Failed", "height": 2030 },
+        { "id": "ddl", "title": "Ddl", "height": 2030 }
+      ]
+    }
+  ]
+}

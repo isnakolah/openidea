@@ -1,0 +1,584 @@
+<div class="ide board" style="min-height: 1220px;box-sizing:border-box;width:1440px;height:1278px" data-theme="dark">
+  <style>
+    .btn.fc {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+    .btn[aria-disabled="true"] {
+      background: var(--bg-elev);
+      box-shadow: inset 0 0 0 1px var(--border-strong);
+      color: var(--fg-faint);
+    }
+    .lose {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .lose li {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 24px;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .lose svg {
+      color: var(--fg-icon);
+    }
+    .lose .v {
+      margin-left: auto;
+      color: var(--fg-secondary);
+    }
+    .ckl {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-right: auto;
+      font-size: 12px;
+      color: var(--fg-strong);
+    }
+    .ckl input {
+      margin: 0;
+      width: 14px;
+      height: 14px;
+      accent-color: var(--accent);
+    }
+    .lft {
+      margin-right: auto;
+      font-size: 12px;
+      color: var(--fg-secondary);
+    }
+    .cw {
+      position: relative;
+    }
+    .cw .code {
+      padding-right: 40px;
+    }
+    .cw .ib {
+      position: absolute;
+      right: 4px;
+      top: 4px;
+    }
+    .fg {
+      display: grid;
+      gap: 4px;
+    }
+    .fg>label {
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--fg-secondary);
+    }
+    .no {
+      box-shadow: inset 0 0 0 1px var(--danger)!important;
+    }
+    .er1 {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 16px;
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--danger);
+    }
+    .er1 .lk {
+      margin-left: auto;
+    }
+    .fx {
+      display: grid;
+      grid-template-columns: 72px minmax(0,1fr);
+      gap: 4px 12px;
+      margin: 0;
+      font-size: 12px;
+      line-height: 16px;
+    }
+    .fx dt {
+      color: var(--fg-muted);
+    }
+    .fx dd {
+      margin: 0;
+      color: var(--fg-strong);
+    }
+    .ide {
+      --syn-type: #bcbec4;
+      --syn-punct: #bcbec4;
+      --syn-shell-command: #c57633;
+    }
+    .sy {
+      color: var(--syn-type);
+    }
+    .sx {
+      color: var(--syn-shell-command);
+    }
+  </style>
+  <header class="top">
+    <h1>Questions</h1>
+    <span class="sub">only before something is lost or reaches others</span>
+  </header>
+  <div class="band">
+    <section class="cell" style="width: 453px">
+      <div class="cap">
+        <h2>It reaches others</h2>
+        <span class="clip" title="the verb has the focus: ↩ does it">the verb has the focus: ↩ does it</span>
+      </div>
+      <div class="srf" style="height: 230px">
+        <div class="ed" aria-label="Editor">
+          <div class="el" data-keep=""><i data-keep="">12</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">sealed</span> <span class="sk" data-keep="">class</span> <span class="sf" data-keep="">CertificateExpiryMapper</span>(<span class="sy" data-keep="">IClock</span> clock)</div>
+          <div class="el" data-keep=""><i data-keep="">13</i>{</div>
+          <div class="el" data-keep=""><i data-keep="">14</i>    <span class="sk" data-keep="">public</span> <span class="sy" data-keep="">ExpiryRow</span> <span class="sf" data-keep="">Map</span>(<span class="sy" data-keep="">Certificate</span> c)</div>
+          <div class="el" data-keep=""><i data-keep="">15</i>    {</div>
+          <div class="el" data-keep=""><i data-keep="">16</i>        <span class="sk" data-keep="">var</span> days = <span class="sf" data-keep="">DaysLeft</span>(c.<span class="sp" data-keep="">NotAfter</span>);</div>
+          <div class="el" data-keep=""><i data-keep="">17</i>        <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(c.<span class="sp" data-keep="">Name</span>, days);</div>
+          <div class="el" data-keep=""><i data-keep="">18</i>    }</div>
+          <div class="el" data-keep=""><i data-keep="">19</i></div>
+          <div class="el" data-keep=""><i data-keep="">20</i>    <span class="sk" data-keep="">private</span> <span class="sk" data-keep="">int</span> <span class="sf" data-keep="">DaysLeft</span>(<span class="sy" data-keep="">DateTimeOffset</span> until)</div>
+          <div class="el" data-keep=""><i data-keep="">21</i>    {</div>
+          <div class="el" data-keep=""><i data-keep="">22</i>        <span class="sk" data-keep="">return</span> (until - clock.<span class="sp" data-keep="">Now</span>).<span class="sp" data-keep="">Days</span>;</div>
+          <div class="el" data-keep=""><i data-keep="">23</i>    }</div>
+          <div class="el" data-keep=""><i data-keep="">24</i>}</div>
+        </div>
+        <div class="pp at" style="left: 0; right: 0; margin: 0 auto; top: 24px; width: 420px; box-shadow: var(--shadow-dialog)" aria-label="Push 3 commits to origin/main?" aria-modal="true" role="alertdialog">
+          <div class="cf">
+            <h3>Push 3 commits to origin/main?</h3>
+            <p>2 teammates work on this branch.</p>
+            <footer>
+              <button class="btn">Cancel</button>
+              <button class="btn primary fc">Push</button>
+            </footer>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 453px">
+      <div class="cap">
+        <h2>Something is lost</h2>
+        <span class="clip" title="Cancel has the focus; what goes can be opened">Cancel has the focus; what goes can be opened</span>
+      </div>
+      <div class="srf" style="height: 230px">
+        <div class="ed" aria-label="Editor">
+          <div class="el" data-keep=""><i data-keep="">12</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">sealed</span> <span class="sk" data-keep="">class</span> <span class="sf" data-keep="">CertificateExpiryMapper</span>(<span class="sy" data-keep="">IClock</span> clock)</div>
+          <div class="el" data-keep=""><i data-keep="">13</i>{</div>
+          <div class="el" data-keep=""><i data-keep="">14</i>    <span class="sk" data-keep="">public</span> <span class="sy" data-keep="">ExpiryRow</span> <span class="sf" data-keep="">Map</span>(<span class="sy" data-keep="">Certificate</span> c)</div>
+          <div class="el" data-keep=""><i data-keep="">15</i>    {</div>
+          <div class="el" data-keep=""><i data-keep="">16</i>        <span class="sk" data-keep="">var</span> days = <span class="sf" data-keep="">DaysLeft</span>(c.<span class="sp" data-keep="">NotAfter</span>);</div>
+          <div class="el" data-keep=""><i data-keep="">17</i>        <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(c.<span class="sp" data-keep="">Name</span>, days);</div>
+          <div class="el" data-keep=""><i data-keep="">18</i>    }</div>
+          <div class="el" data-keep=""><i data-keep="">19</i></div>
+          <div class="el" data-keep=""><i data-keep="">20</i>    <span class="sk" data-keep="">private</span> <span class="sk" data-keep="">int</span> <span class="sf" data-keep="">DaysLeft</span>(<span class="sy" data-keep="">DateTimeOffset</span> until)</div>
+          <div class="el" data-keep=""><i data-keep="">21</i>    {</div>
+          <div class="el" data-keep=""><i data-keep="">22</i>        <span class="sk" data-keep="">return</span> (until - clock.<span class="sp" data-keep="">Now</span>).<span class="sp" data-keep="">Days</span>;</div>
+          <div class="el" data-keep=""><i data-keep="">23</i>    }</div>
+          <div class="el" data-keep=""><i data-keep="">24</i>}</div>
+        </div>
+        <div class="pp at" style="left: 0; right: 0; margin: 0 auto; top: 24px; width: 420px; box-shadow: var(--shadow-dialog)" aria-label="Delete branch certificate-expiry?" aria-modal="true" role="alertdialog">
+          <div class="cf">
+            <h3>Delete branch certificate-expiry?</h3>
+            <p>These commits are in no other branch:</p>
+            <ul class="lose">
+              <li>
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M4.5 5.5v5M4.5 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M4.5 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 5.5c0 2.5-3 3-7 3">
+                  </path>
+                </svg>
+                <span class="clip">Count whole days</span>
+                <span class="v">2 days ago</span>
+                <button class="ib" aria-label="Show Diff" title="Show Diff (⌘D)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M5 2.5v7M1.5 6h7M7.5 13h7"></path>
+                  </svg>
+                </button>
+              </li>
+              <li>
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M4.5 5.5v5M4.5 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M4.5 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 5.5c0 2.5-3 3-7 3">
+                  </path>
+                </svg>
+                <span class="clip">Test the last day</span>
+                <span class="v">2 days ago</span>
+                <button class="ib" aria-label="Show Diff" title="Show Diff (⌘D)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M5 2.5v7M1.5 6h7M7.5 13h7"></path>
+                  </svg>
+                </button>
+              </li>
+            </ul>
+            <footer>
+              <button class="btn fc">Cancel</button>
+              <button class="btn primary">Delete</button>
+            </footer>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 454px">
+      <div class="cap">
+        <h2>With a check</h2>
+        <span class="clip" title="at the left of the foot">at the left of the foot</span>
+      </div>
+      <div class="srf" style="height: 230px">
+        <div class="ed" aria-label="Editor">
+          <div class="el" data-keep=""><i data-keep="">12</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">sealed</span> <span class="sk" data-keep="">class</span> <span class="sf" data-keep="">CertificateExpiryMapper</span>(<span class="sy" data-keep="">IClock</span> clock)</div>
+          <div class="el" data-keep=""><i data-keep="">13</i>{</div>
+          <div class="el" data-keep=""><i data-keep="">14</i>    <span class="sk" data-keep="">public</span> <span class="sy" data-keep="">ExpiryRow</span> <span class="sf" data-keep="">Map</span>(<span class="sy" data-keep="">Certificate</span> c)</div>
+          <div class="el" data-keep=""><i data-keep="">15</i>    {</div>
+          <div class="el" data-keep=""><i data-keep="">16</i>        <span class="sk" data-keep="">var</span> days = <span class="sf" data-keep="">DaysLeft</span>(c.<span class="sp" data-keep="">NotAfter</span>);</div>
+          <div class="el" data-keep=""><i data-keep="">17</i>        <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(c.<span class="sp" data-keep="">Name</span>, days);</div>
+          <div class="el" data-keep=""><i data-keep="">18</i>    }</div>
+          <div class="el" data-keep=""><i data-keep="">19</i></div>
+          <div class="el" data-keep=""><i data-keep="">20</i>    <span class="sk" data-keep="">private</span> <span class="sk" data-keep="">int</span> <span class="sf" data-keep="">DaysLeft</span>(<span class="sy" data-keep="">DateTimeOffset</span> until)</div>
+          <div class="el" data-keep=""><i data-keep="">21</i>    {</div>
+          <div class="el" data-keep=""><i data-keep="">22</i>        <span class="sk" data-keep="">return</span> (until - clock.<span class="sp" data-keep="">Now</span>).<span class="sp" data-keep="">Days</span>;</div>
+          <div class="el" data-keep=""><i data-keep="">23</i>    }</div>
+          <div class="el" data-keep=""><i data-keep="">24</i>}</div>
+        </div>
+        <div class="pp at" style="left: 0; right: 0; margin: 0 auto; top: 24px; width: 420px; box-shadow: var(--shadow-dialog)" aria-label="Close orders while tests run?" aria-modal="true" role="alertdialog">
+          <div class="cf">
+            <h3>Close orders while tests run?</h3>
+            <p>OrderTests has been running for 12 s. It stops.</p>
+            <footer>
+              <label class="ckl">
+                <input type="checkbox">
+                Don’t ask again
+              </label>
+              <button class="btn">Cancel</button>
+              <button class="btn primary fc">Close</button>
+            </footer>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="band">
+    <section class="cell" style="width: 688px">
+      <div class="cap">
+        <h2>With a command</h2>
+        <span class="clip" title="what runs is what you read">what runs is what you read</span>
+      </div>
+      <div class="srf" style="height: 260px">
+        <div class="ed" aria-label="Editor">
+          <div class="el" data-keep=""><i data-keep="">12</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">sealed</span> <span class="sk" data-keep="">class</span> <span class="sf" data-keep="">CertificateExpiryMapper</span>(<span class="sy" data-keep="">IClock</span> clock)</div>
+          <div class="el" data-keep=""><i data-keep="">13</i>{</div>
+          <div class="el" data-keep=""><i data-keep="">14</i>    <span class="sk" data-keep="">public</span> <span class="sy" data-keep="">ExpiryRow</span> <span class="sf" data-keep="">Map</span>(<span class="sy" data-keep="">Certificate</span> c)</div>
+          <div class="el" data-keep=""><i data-keep="">15</i>    {</div>
+          <div class="el" data-keep=""><i data-keep="">16</i>        <span class="sk" data-keep="">var</span> days = <span class="sf" data-keep="">DaysLeft</span>(c.<span class="sp" data-keep="">NotAfter</span>);</div>
+          <div class="el" data-keep=""><i data-keep="">17</i>        <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(c.<span class="sp" data-keep="">Name</span>, days);</div>
+          <div class="el" data-keep=""><i data-keep="">18</i>    }</div>
+          <div class="el" data-keep=""><i data-keep="">19</i></div>
+          <div class="el" data-keep=""><i data-keep="">20</i>    <span class="sk" data-keep="">private</span> <span class="sk" data-keep="">int</span> <span class="sf" data-keep="">DaysLeft</span>(<span class="sy" data-keep="">DateTimeOffset</span> until)</div>
+          <div class="el" data-keep=""><i data-keep="">21</i>    {</div>
+          <div class="el" data-keep=""><i data-keep="">22</i>        <span class="sk" data-keep="">return</span> (until - clock.<span class="sp" data-keep="">Now</span>).<span class="sp" data-keep="">Days</span>;</div>
+          <div class="el" data-keep=""><i data-keep="">23</i>    }</div>
+          <div class="el" data-keep=""><i data-keep="">24</i>}</div>
+        </div>
+        <div class="pp at" style="left: 0; right: 0; margin: 0 auto; top: 24px; width: 560px; box-shadow: var(--shadow-dialog)" aria-label="Restart api in nonprod?" aria-modal="true" role="alertdialog">
+          <div class="cf">
+            <h3>Restart api in nonprod?</h3>
+            <dl class="fx">
+              <dt>What stops</dt>
+              <dd>1 of 2 replicas at a time, about 40 s each</dd>
+              <dt>As</dt>
+              <dd>You, Contributor until 12:40</dd>
+            </dl>
+            <div class="cw">
+              <pre class="code" style="overflow:hidden" data-keep=""><span class="sx" data-keep="">az</span> containerapp revision restart \
+  --name ca-orders-api --revision r-0f3a2</pre>
+              <button class="ib" aria-label="Copy Command" title="Copy Command">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M5.5 5.5h8v8h-8ZM10.5 3.5V2.5h-8v8h1"></path>
+                </svg>
+              </button>
+            </div>
+            <footer>
+              <button class="btn">Cancel</button>
+              <button class="btn primary fc">Restart</button>
+            </footer>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 688px">
+      <div class="cap">
+        <h2>An agent asks</h2>
+        <span class="clip" title="Deny has the focus; one question at a time">Deny has the focus; one question at a time</span>
+      </div>
+      <div class="srf" style="height: 260px">
+        <div class="ed" aria-label="Editor">
+          <div class="el" data-keep=""><i data-keep="">12</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">sealed</span> <span class="sk" data-keep="">class</span> <span class="sf" data-keep="">CertificateExpiryMapper</span>(<span class="sy" data-keep="">IClock</span> clock)</div>
+          <div class="el" data-keep=""><i data-keep="">13</i>{</div>
+          <div class="el" data-keep=""><i data-keep="">14</i>    <span class="sk" data-keep="">public</span> <span class="sy" data-keep="">ExpiryRow</span> <span class="sf" data-keep="">Map</span>(<span class="sy" data-keep="">Certificate</span> c)</div>
+          <div class="el" data-keep=""><i data-keep="">15</i>    {</div>
+          <div class="el" data-keep=""><i data-keep="">16</i>        <span class="sk" data-keep="">var</span> days = <span class="sf" data-keep="">DaysLeft</span>(c.<span class="sp" data-keep="">NotAfter</span>);</div>
+          <div class="el" data-keep=""><i data-keep="">17</i>        <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(c.<span class="sp" data-keep="">Name</span>, days);</div>
+          <div class="el" data-keep=""><i data-keep="">18</i>    }</div>
+          <div class="el" data-keep=""><i data-keep="">19</i></div>
+          <div class="el" data-keep=""><i data-keep="">20</i>    <span class="sk" data-keep="">private</span> <span class="sk" data-keep="">int</span> <span class="sf" data-keep="">DaysLeft</span>(<span class="sy" data-keep="">DateTimeOffset</span> until)</div>
+          <div class="el" data-keep=""><i data-keep="">21</i>    {</div>
+          <div class="el" data-keep=""><i data-keep="">22</i>        <span class="sk" data-keep="">return</span> (until - clock.<span class="sp" data-keep="">Now</span>).<span class="sp" data-keep="">Days</span>;</div>
+          <div class="el" data-keep=""><i data-keep="">23</i>    }</div>
+          <div class="el" data-keep=""><i data-keep="">24</i>}</div>
+        </div>
+        <div class="pp at" style="left: 0; right: 0; margin: 0 auto; top: 24px; width: 560px; box-shadow: var(--shadow-dialog)" aria-label="An agent wants to run a command" aria-modal="true" role="alertdialog">
+          <div class="cf">
+            <h3>An agent wants to run a command</h3>
+            <dl class="fx">
+              <dt>Who</dt>
+              <dd>docs-agent, over MCP</dd>
+              <dt>Project</dt>
+              <dd>orders</dd>
+              <dt>Tool</dt>
+              <dd>execute_terminal_command</dd>
+            </dl>
+            <div class="cw">
+              <pre class="code" style="overflow:hidden" data-keep=""><span class="sx" data-keep="">dotnet</span> ef database update --project src/Orders</pre>
+              <button class="ib" aria-label="Copy Command" title="Copy Command">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M5.5 5.5h8v8h-8ZM10.5 3.5V2.5h-8v8h1"></path>
+                </svg>
+              </button>
+            </div>
+            <footer>
+              <span class="lft">2 more waiting</span>
+              <button class="btn fc">Deny</button>
+              <button class="btn">Allow</button>
+            </footer>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="band">
+    <section class="cell" style="width: 453px">
+      <div class="cap">
+        <h2>One text</h2>
+        <span class="clip" title="with its label, and the verb">with its label, and the verb</span>
+      </div>
+      <div class="srf" style="height: 230px">
+        <div class="ed" aria-label="Editor">
+          <div class="el" data-keep=""><i data-keep="">12</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">sealed</span> <span class="sk" data-keep="">class</span> <span class="sf" data-keep="">CertificateExpiryMapper</span>(<span class="sy" data-keep="">IClock</span> clock)</div>
+          <div class="el" data-keep=""><i data-keep="">13</i>{</div>
+          <div class="el" data-keep=""><i data-keep="">14</i>    <span class="sk" data-keep="">public</span> <span class="sy" data-keep="">ExpiryRow</span> <span class="sf" data-keep="">Map</span>(<span class="sy" data-keep="">Certificate</span> c)</div>
+          <div class="el" data-keep=""><i data-keep="">15</i>    {</div>
+          <div class="el" data-keep=""><i data-keep="">16</i>        <span class="sk" data-keep="">var</span> days = <span class="sf" data-keep="">DaysLeft</span>(c.<span class="sp" data-keep="">NotAfter</span>);</div>
+          <div class="el" data-keep=""><i data-keep="">17</i>        <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(c.<span class="sp" data-keep="">Name</span>, days);</div>
+          <div class="el" data-keep=""><i data-keep="">18</i>    }</div>
+          <div class="el" data-keep=""><i data-keep="">19</i></div>
+          <div class="el" data-keep=""><i data-keep="">20</i>    <span class="sk" data-keep="">private</span> <span class="sk" data-keep="">int</span> <span class="sf" data-keep="">DaysLeft</span>(<span class="sy" data-keep="">DateTimeOffset</span> until)</div>
+          <div class="el" data-keep=""><i data-keep="">21</i>    {</div>
+          <div class="el" data-keep=""><i data-keep="">22</i>        <span class="sk" data-keep="">return</span> (until - clock.<span class="sp" data-keep="">Now</span>).<span class="sp" data-keep="">Days</span>;</div>
+          <div class="el" data-keep=""><i data-keep="">23</i>    }</div>
+          <div class="el" data-keep=""><i data-keep="">24</i>}</div>
+        </div>
+        <div class="pp at" style="left: 0; right: 0; margin: 0 auto; top: 24px; width: 420px; box-shadow: var(--shadow-dialog)" aria-label="Rename connection" aria-modal="true" role="alertdialog">
+          <div class="cf">
+            <h3>Rename connection</h3>
+            <div class="fg">
+              <label for="rn">Name</label>
+              <div class="fd on">
+                <input id="rn" type="text" value="orders on localhost">
+              </div>
+            </div>
+            <footer>
+              <button class="btn">Cancel</button>
+              <button class="btn primary">Rename</button>
+            </footer>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 453px">
+      <div class="cap">
+        <h2>A text that is wrong</h2>
+        <span class="clip" title="it says why and offers what is right">it says why and offers what is right</span>
+      </div>
+      <div class="srf" style="height: 230px">
+        <div class="ed" aria-label="Editor">
+          <div class="el" data-keep=""><i data-keep="">12</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">sealed</span> <span class="sk" data-keep="">class</span> <span class="sf" data-keep="">CertificateExpiryMapper</span>(<span class="sy" data-keep="">IClock</span> clock)</div>
+          <div class="el" data-keep=""><i data-keep="">13</i>{</div>
+          <div class="el" data-keep=""><i data-keep="">14</i>    <span class="sk" data-keep="">public</span> <span class="sy" data-keep="">ExpiryRow</span> <span class="sf" data-keep="">Map</span>(<span class="sy" data-keep="">Certificate</span> c)</div>
+          <div class="el" data-keep=""><i data-keep="">15</i>    {</div>
+          <div class="el" data-keep=""><i data-keep="">16</i>        <span class="sk" data-keep="">var</span> days = <span class="sf" data-keep="">DaysLeft</span>(c.<span class="sp" data-keep="">NotAfter</span>);</div>
+          <div class="el" data-keep=""><i data-keep="">17</i>        <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(c.<span class="sp" data-keep="">Name</span>, days);</div>
+          <div class="el" data-keep=""><i data-keep="">18</i>    }</div>
+          <div class="el" data-keep=""><i data-keep="">19</i></div>
+          <div class="el" data-keep=""><i data-keep="">20</i>    <span class="sk" data-keep="">private</span> <span class="sk" data-keep="">int</span> <span class="sf" data-keep="">DaysLeft</span>(<span class="sy" data-keep="">DateTimeOffset</span> until)</div>
+          <div class="el" data-keep=""><i data-keep="">21</i>    {</div>
+          <div class="el" data-keep=""><i data-keep="">22</i>        <span class="sk" data-keep="">return</span> (until - clock.<span class="sp" data-keep="">Now</span>).<span class="sp" data-keep="">Days</span>;</div>
+          <div class="el" data-keep=""><i data-keep="">23</i>    }</div>
+          <div class="el" data-keep=""><i data-keep="">24</i>}</div>
+        </div>
+        <div class="pp at" style="left: 0; right: 0; margin: 0 auto; top: 24px; width: 420px; box-shadow: var(--shadow-dialog)" aria-label="New branch from main" aria-modal="true" role="alertdialog">
+          <div class="cf">
+            <h3>New branch from main</h3>
+            <div class="fg">
+              <label for="nb">Name</label>
+              <div class="fd on no">
+                <input id="nb" aria-describedby="nbe" type="text" value="release 2">
+              </div>
+              <div class="er1" id="nbe" aria-live="polite">
+                <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                  <path d="M8 1.75a6.25 6.25 0 1 0 0 12.5 6.25 6.25 0 0 0 0-12.5M8 4.75v4M8 11.2v.01"></path>
+                </svg>
+                <span>No spaces in a branch name</span>
+                <button class="lk">Use ‘release-2’</button>
+              </div>
+            </div>
+            <footer>
+              <button class="btn">Cancel</button>
+              <button class="btn primary" aria-disabled="true">Create</button>
+            </footer>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 454px">
+      <div class="cap">
+        <h2>What cannot come back</h2>
+        <span class="clip" title="the name is typed, then Drop wakes">the name is typed, then Drop wakes</span>
+      </div>
+      <div class="srf" style="height: 230px">
+        <div class="ed" aria-label="Editor">
+          <div class="el" data-keep=""><i data-keep="">12</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">sealed</span> <span class="sk" data-keep="">class</span> <span class="sf" data-keep="">CertificateExpiryMapper</span>(<span class="sy" data-keep="">IClock</span> clock)</div>
+          <div class="el" data-keep=""><i data-keep="">13</i>{</div>
+          <div class="el" data-keep=""><i data-keep="">14</i>    <span class="sk" data-keep="">public</span> <span class="sy" data-keep="">ExpiryRow</span> <span class="sf" data-keep="">Map</span>(<span class="sy" data-keep="">Certificate</span> c)</div>
+          <div class="el" data-keep=""><i data-keep="">15</i>    {</div>
+          <div class="el" data-keep=""><i data-keep="">16</i>        <span class="sk" data-keep="">var</span> days = <span class="sf" data-keep="">DaysLeft</span>(c.<span class="sp" data-keep="">NotAfter</span>);</div>
+          <div class="el" data-keep=""><i data-keep="">17</i>        <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(c.<span class="sp" data-keep="">Name</span>, days);</div>
+          <div class="el" data-keep=""><i data-keep="">18</i>    }</div>
+          <div class="el" data-keep=""><i data-keep="">19</i></div>
+          <div class="el" data-keep=""><i data-keep="">20</i>    <span class="sk" data-keep="">private</span> <span class="sk" data-keep="">int</span> <span class="sf" data-keep="">DaysLeft</span>(<span class="sy" data-keep="">DateTimeOffset</span> until)</div>
+          <div class="el" data-keep=""><i data-keep="">21</i>    {</div>
+          <div class="el" data-keep=""><i data-keep="">22</i>        <span class="sk" data-keep="">return</span> (until - clock.<span class="sp" data-keep="">Now</span>).<span class="sp" data-keep="">Days</span>;</div>
+          <div class="el" data-keep=""><i data-keep="">23</i>    }</div>
+          <div class="el" data-keep=""><i data-keep="">24</i>}</div>
+        </div>
+        <div class="pp at" style="left: 0; right: 0; margin: 0 auto; top: 24px; width: 420px; box-shadow: var(--shadow-dialog)" aria-label="Drop database orders_dev?" aria-modal="true" role="alertdialog">
+          <div class="cf">
+            <h3>Drop database orders_dev?</h3>
+            <p>1,204 rows in 9 tables go with it. There is no backup.</p>
+            <div class="fg">
+              <label for="db">Type orders_dev to go on</label>
+              <div class="fd on">
+                <input id="db" type="text">
+              </div>
+            </div>
+            <footer>
+              <button class="btn">Cancel</button>
+              <button class="btn primary" aria-disabled="true">Drop</button>
+            </footer>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="band">
+    <section class="cell" style="width: 453px">
+      <div class="cap">
+        <h2>It failed and you must know</h2>
+        <span class="clip" title="only when work cannot go on">only when work cannot go on</span>
+      </div>
+      <div class="srf" style="height: 220px">
+        <div class="ed" aria-label="Editor">
+          <div class="el" data-keep=""><i data-keep="">12</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">sealed</span> <span class="sk" data-keep="">class</span> <span class="sf" data-keep="">CertificateExpiryMapper</span>(<span class="sy" data-keep="">IClock</span> clock)</div>
+          <div class="el" data-keep=""><i data-keep="">13</i>{</div>
+          <div class="el" data-keep=""><i data-keep="">14</i>    <span class="sk" data-keep="">public</span> <span class="sy" data-keep="">ExpiryRow</span> <span class="sf" data-keep="">Map</span>(<span class="sy" data-keep="">Certificate</span> c)</div>
+          <div class="el" data-keep=""><i data-keep="">15</i>    {</div>
+          <div class="el" data-keep=""><i data-keep="">16</i>        <span class="sk" data-keep="">var</span> days = <span class="sf" data-keep="">DaysLeft</span>(c.<span class="sp" data-keep="">NotAfter</span>);</div>
+          <div class="el" data-keep=""><i data-keep="">17</i>        <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(c.<span class="sp" data-keep="">Name</span>, days);</div>
+          <div class="el" data-keep=""><i data-keep="">18</i>    }</div>
+          <div class="el" data-keep=""><i data-keep="">19</i></div>
+          <div class="el" data-keep=""><i data-keep="">20</i>    <span class="sk" data-keep="">private</span> <span class="sk" data-keep="">int</span> <span class="sf" data-keep="">DaysLeft</span>(<span class="sy" data-keep="">DateTimeOffset</span> until)</div>
+          <div class="el" data-keep=""><i data-keep="">21</i>    {</div>
+          <div class="el" data-keep=""><i data-keep="">22</i>        <span class="sk" data-keep="">return</span> (until - clock.<span class="sp" data-keep="">Now</span>).<span class="sp" data-keep="">Days</span>;</div>
+          <div class="el" data-keep=""><i data-keep="">23</i>    }</div>
+          <div class="el" data-keep=""><i data-keep="">24</i>}</div>
+        </div>
+        <div class="pp at" style="left: 0; right: 0; margin: 0 auto; top: 24px; width: 420px; box-shadow: var(--shadow-dialog)" aria-label="Cannot open orders.sln" aria-modal="true" role="alertdialog">
+          <div class="cf">
+            <h3 data-keep=""><svg style="display: inline-block; vertical-align: -3px; margin-right: 8px; color: var(--danger)" aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M8 1.75a6.25 6.25 0 1 0 0 12.5 6.25 6.25 0 0 0 0-12.5M8 4.75v4M8 11.2v.01"></path></svg>Cannot open orders.sln</h3>
+            <p>Line 14 names a project that is not there:</p>
+            <pre class="code" style="overflow:hidden" data-keep="">src/Orders.Legacy/Orders.Legacy.csproj</pre>
+            <footer>
+              <span style="margin-right: auto; margin-left: -4px">
+                <button class="ib" aria-label="Copy Message" title="Copy Message">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M5.5 5.5h8v8h-8ZM10.5 3.5V2.5h-8v8h1"></path>
+                  </svg>
+                </button>
+              </span>
+              <button class="btn primary fc">OK</button>
+            </footer>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 453px">
+      <div class="cap">
+        <h2>Another program asks</h2>
+        <span class="clip" title="Cancel has the focus">Cancel has the focus</span>
+      </div>
+      <div class="srf" style="height: 220px">
+        <div class="ed" aria-label="Editor">
+          <div class="el" data-keep=""><i data-keep="">12</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">sealed</span> <span class="sk" data-keep="">class</span> <span class="sf" data-keep="">CertificateExpiryMapper</span>(<span class="sy" data-keep="">IClock</span> clock)</div>
+          <div class="el" data-keep=""><i data-keep="">13</i>{</div>
+          <div class="el" data-keep=""><i data-keep="">14</i>    <span class="sk" data-keep="">public</span> <span class="sy" data-keep="">ExpiryRow</span> <span class="sf" data-keep="">Map</span>(<span class="sy" data-keep="">Certificate</span> c)</div>
+          <div class="el" data-keep=""><i data-keep="">15</i>    {</div>
+          <div class="el" data-keep=""><i data-keep="">16</i>        <span class="sk" data-keep="">var</span> days = <span class="sf" data-keep="">DaysLeft</span>(c.<span class="sp" data-keep="">NotAfter</span>);</div>
+          <div class="el" data-keep=""><i data-keep="">17</i>        <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(c.<span class="sp" data-keep="">Name</span>, days);</div>
+          <div class="el" data-keep=""><i data-keep="">18</i>    }</div>
+          <div class="el" data-keep=""><i data-keep="">19</i></div>
+          <div class="el" data-keep=""><i data-keep="">20</i>    <span class="sk" data-keep="">private</span> <span class="sk" data-keep="">int</span> <span class="sf" data-keep="">DaysLeft</span>(<span class="sy" data-keep="">DateTimeOffset</span> until)</div>
+          <div class="el" data-keep=""><i data-keep="">21</i>    {</div>
+          <div class="el" data-keep=""><i data-keep="">22</i>        <span class="sk" data-keep="">return</span> (until - clock.<span class="sp" data-keep="">Now</span>).<span class="sp" data-keep="">Days</span>;</div>
+          <div class="el" data-keep=""><i data-keep="">23</i>    }</div>
+          <div class="el" data-keep=""><i data-keep="">24</i>}</div>
+        </div>
+        <div class="pp at" style="left: 0; right: 0; margin: 0 auto; top: 24px; width: 420px; box-shadow: var(--shadow-dialog)" aria-label="Open a file for localhost:4200?" aria-modal="true" role="alertdialog">
+          <div class="cf">
+            <h3>Open a file for localhost:4200?</h3>
+            <p>A page in your browser asks for it.</p>
+            <pre class="code" style="overflow:hidden" data-keep="">src/Orders/ExpiryRow.cs:14</pre>
+            <footer>
+              <button class="btn fc">Cancel</button>
+              <button class="btn primary">Open</button>
+            </footer>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 454px">
+      <div class="cap">
+        <h2>A third way</h2>
+        <span class="clip" title="at the left, away from the verb">at the left, away from the verb</span>
+      </div>
+      <div class="srf" style="height: 220px">
+        <div class="ed" aria-label="Editor">
+          <div class="el" data-keep=""><i data-keep="">12</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">sealed</span> <span class="sk" data-keep="">class</span> <span class="sf" data-keep="">CertificateExpiryMapper</span>(<span class="sy" data-keep="">IClock</span> clock)</div>
+          <div class="el" data-keep=""><i data-keep="">13</i>{</div>
+          <div class="el" data-keep=""><i data-keep="">14</i>    <span class="sk" data-keep="">public</span> <span class="sy" data-keep="">ExpiryRow</span> <span class="sf" data-keep="">Map</span>(<span class="sy" data-keep="">Certificate</span> c)</div>
+          <div class="el" data-keep=""><i data-keep="">15</i>    {</div>
+          <div class="el" data-keep=""><i data-keep="">16</i>        <span class="sk" data-keep="">var</span> days = <span class="sf" data-keep="">DaysLeft</span>(c.<span class="sp" data-keep="">NotAfter</span>);</div>
+          <div class="el" data-keep=""><i data-keep="">17</i>        <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(c.<span class="sp" data-keep="">Name</span>, days);</div>
+          <div class="el" data-keep=""><i data-keep="">18</i>    }</div>
+          <div class="el" data-keep=""><i data-keep="">19</i></div>
+          <div class="el" data-keep=""><i data-keep="">20</i>    <span class="sk" data-keep="">private</span> <span class="sk" data-keep="">int</span> <span class="sf" data-keep="">DaysLeft</span>(<span class="sy" data-keep="">DateTimeOffset</span> until)</div>
+          <div class="el" data-keep=""><i data-keep="">21</i>    {</div>
+          <div class="el" data-keep=""><i data-keep="">22</i>        <span class="sk" data-keep="">return</span> (until - clock.<span class="sp" data-keep="">Now</span>).<span class="sp" data-keep="">Days</span>;</div>
+          <div class="el" data-keep=""><i data-keep="">23</i>    }</div>
+          <div class="el" data-keep=""><i data-keep="">24</i>}</div>
+        </div>
+        <div class="pp at" style="left: 0; right: 0; margin: 0 auto; top: 24px; width: 420px; box-shadow: var(--shadow-dialog)" aria-label="Send your review of PR 8841?" aria-modal="true" role="alertdialog">
+          <div class="cf">
+            <h3>Send your review of PR 8841?</h3>
+            <p>4 comments and your vote reach the author.</p>
+            <footer>
+              <span style="margin-right: auto">
+                <button class="btn">Discard…</button>
+              </span>
+              <button class="btn">Cancel</button>
+              <button class="btn primary fc">Send</button>
+            </footer>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>

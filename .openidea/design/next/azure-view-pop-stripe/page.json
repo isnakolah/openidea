@@ -1,0 +1,30 @@
+{
+  "title": "Tool windows, bars and what is dragged",
+  "group": "azure-popups",
+  "place": 300,
+  "ownStyles": true,
+  "rows": [
+    { "id": "the-window-s-chrome", "title": "The window's chrome" }
+  ],
+  "frames": [
+    {
+      "id": "pop-stripe",
+      "title": "Tool windows, bars and what is dragged",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "the-window-s-chrome",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1185,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1225 },
+        { "id": "nothing", "title": "Nothing", "height": 1225 },
+        { "id": "sort-by", "title": "Sort By", "height": 1225 },
+        { "id": "view-mode", "title": "View Mode", "height": 1225 },
+        { "id": "resize", "title": "Resize", "height": 1225 },
+        { "id": "move-to", "title": "Move To", "height": 1225 },
+        { "id": "open-in", "title": "Open In", "height": 1225 }
+      ]
+    }
+  ]
+}

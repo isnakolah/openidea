@@ -1,0 +1,29 @@
+{
+  "title": "Popups over Settings",
+  "group": "azure-popups",
+  "place": 480,
+  "ownStyles": true,
+  "rows": [
+    { "id": "features", "title": "Features" }
+  ],
+  "frames": [
+    {
+      "id": "pop-settings",
+      "title": "Popups over Settings",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "features",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 2090,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 2130 },
+        { "id": "framework", "title": "Framework", "height": 2130 },
+        { "id": "more-from-disk", "title": "More from Disk", "height": 2130 },
+        { "id": "add", "title": "Add", "height": 2130 },
+        { "id": "settings", "title": "Settings", "height": 2130 },
+        { "id": "workbench", "title": "Workbench", "height": 2130 }
+      ]
+    }
+  ]
+}

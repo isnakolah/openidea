@@ -1,0 +1,25 @@
+{
+  "title": "Fields, selects, tooltips",
+  "group": "azure-popups",
+  "place": 150,
+  "ownStyles": true,
+  "rows": [
+    { "id": "fields-news-questions-and-the-factory", "title": "Fields, news, questions, and the Factory" }
+  ],
+  "frames": [
+    {
+      "id": "pop-fields",
+      "title": "Fields, selects, tooltips",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "fields-news-questions-and-the-factory",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1747,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1787 },
+        { "id": "without-select", "title": "Without select", "height": 1787 }
+      ]
+    }
+  ]
+}

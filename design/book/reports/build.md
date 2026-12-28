@@ -207,3 +207,5 @@ before and now have their diff: `factory-commit/commit-left`, `factory-commit/co
 - `FollowMode` and `FollowCost` are sorted in. `acr-shared-d-eus` is a sample.
 - Azure: Agents, followed, again from the renamed boards: 41 pages, 114 states, 3.2 MB, 25 s; `FollowMode` and `FollowCost` are in. 6 looked at. None of the old sample names is left in it.
 - Azure: Live in the board: 33 pages, 35 frames, 242 states, 8.5 MB, 37 s, two choices open; `Network` is in. 13 looked at.
+- Azure: Popups: 55 pages, 60 frames, 233 states, 15.6 MB, 44 s, five choices open; 12 looked at. Over 12 states a board stops: PopTabs, PopProject, PopCommit and PopData have opened submenus left out.
+- In boards whose code line `.el` is `display: flex`, blanks between two coloured words do not show ("publicsealedclass"). It is so in the board too; the text itself has them.

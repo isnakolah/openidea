@@ -1,0 +1,50 @@
+{
+  "title": "Fixes and refactorings",
+  "group": "azure-popups",
+  "place": 40,
+  "ownStyles": true,
+  "rows": [
+    { "id": "code-everything-that-shows-code", "title": "Code: everything that shows code" }
+  ],
+  "frames": [
+    {
+      "id": "pop-fixes",
+      "title": "Fixes and refactorings",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "code-everything-that-shows-code",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1388,
+      "option": "A",
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1428 },
+        { "id": "nothing", "title": "Nothing", "height": 1428 },
+        { "id": "suppress-ca1822", "title": "Suppress CA1822", "height": 1428 }
+      ]
+    },
+    {
+      "id": "pop-fixes-idea",
+      "title": "Fixes, in the text",
+      "row": "code-everything-that-shows-code",
+      "x": 1520,
+      "y": 0,
+      "width": 1440,
+      "height": 798,
+      "option": "B",
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 838 },
+        { "id": "2", "title": "2", "height": 838 },
+        { "id": "3", "title": "3", "height": 838 },
+        { "id": "4", "title": "4", "height": 838 }
+      ]
+    }
+  ],
+  "choice": {
+    "question": "How are fixes offered?",
+    "options": [
+      { "letter": "A", "title": "A list", "tradeoff": "Every fix has a name to pick from. The change is seen beside the list." },
+      { "letter": "B", "title": "In the text", "tradeoff": "You step through the changes themselves, in the code. There is no list to see them all at once." }
+    ]
+  }
+}

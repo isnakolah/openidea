@@ -1,0 +1,33 @@
+{
+  "title": "Lists in tool windows",
+  "group": "azure-popups",
+  "place": 470,
+  "ownStyles": true,
+  "rows": [
+    { "id": "data-and-the-other-tool-windows", "title": "Data and the other tool windows" }
+  ],
+  "frames": [
+    {
+      "id": "pop-lists",
+      "title": "Lists in tool windows",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "data-and-the-other-tool-windows",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1964,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 2004 },
+        { "id": "change-severity", "title": "Change Severity", "height": 2004 },
+        { "id": "suppressed-rules", "title": "Suppressed Rules", "height": 2004 },
+        { "id": "change-severity-ins", "title": "Change Severity (ins)", "height": 2004 },
+        { "id": "suppressed-rules-ins", "title": "Suppressed Rules (ins)", "height": 2004 },
+        { "id": "move-to-another-list", "title": "Move to Another List", "height": 2004 },
+        { "id": "svc1-open-in", "title": "Svc1:Open In", "height": 2004 },
+        { "id": "svc1-terminal", "title": "Svc1:Terminal", "height": 2004 },
+        { "id": "svc1-move", "title": "Svc1:Move", "height": 2004 },
+        { "id": "by-keyword", "title": "By Keyword", "height": 2004 }
+      ]
+    }
+  ]
+}

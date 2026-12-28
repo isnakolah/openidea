@@ -1,0 +1,31 @@
+{
+  "title": "Git log",
+  "group": "azure-popups",
+  "place": 340,
+  "ownStyles": true,
+  "rows": [
+    { "id": "project-version-control-reviews", "title": "Project, version control, reviews" }
+  ],
+  "frames": [
+    {
+      "id": "pop-log",
+      "title": "Git log",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "project-version-control-reviews",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 2006,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 2046 },
+        { "id": "branch-certificate-expiry", "title": "Branch ‘certificate-expiry’", "height": 2046 },
+        { "id": "checkout", "title": "Checkout", "height": 2046 },
+        { "id": "more-changes", "title": "More Changes", "height": 2046 },
+        { "id": "compare-with", "title": "Compare With", "height": 2046 },
+        { "id": "tracked-branch-origin-main", "title": "Tracked Branch ‘origin/main’", "height": 2046 },
+        { "id": "more-changes-loc", "title": "More Changes (loc)", "height": 2046 },
+        { "id": "sel2-show-file-differences", "title": "Sel2:Show File Differences", "height": 2046 }
+      ]
+    }
+  ]
+}

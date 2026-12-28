@@ -1,0 +1,25 @@
+{
+  "title": "Popups of the Welcome window",
+  "group": "azure-popups",
+  "place": 530,
+  "ownStyles": true,
+  "rows": [
+    { "id": "features", "title": "Features" }
+  ],
+  "frames": [
+    {
+      "id": "pop-welcome",
+      "title": "Popups of the Welcome window",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "features",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 880,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 920 },
+        { "id": "move-to-group", "title": "Move to Group", "height": 920 }
+      ]
+    }
+  ]
+}

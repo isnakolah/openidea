@@ -1,0 +1,24 @@
+{
+  "title": "Pull requests: comments, choices and accounts",
+  "group": "azure-popups",
+  "place": 380,
+  "ownStyles": true,
+  "rows": [
+    { "id": "project-version-control-reviews", "title": "Project, version control, reviews" }
+  ],
+  "frames": [
+    {
+      "id": "pop-review-more",
+      "title": "Pull requests: comments, choices and accounts",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "project-version-control-reviews",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1249,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1289 }
+      ]
+    }
+  ]
+}

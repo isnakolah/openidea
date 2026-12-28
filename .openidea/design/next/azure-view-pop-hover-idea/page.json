@@ -1,0 +1,24 @@
+{
+  "title": "Hover, in the margin",
+  "group": "azure-popups",
+  "place": 110,
+  "ownStyles": true,
+  "rows": [
+    { "id": "code-everything-that-shows-code", "title": "Code: everything that shows code" }
+  ],
+  "frames": [
+    {
+      "id": "pop-hover-idea",
+      "title": "Hover, in the margin",
+      "caption": "An idea nobody has chosen yet. The standard for every popup, and what each gains.",
+      "row": "code-everything-that-shows-code",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1119,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1159 }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "title": "Editor tools",
+  "group": "azure-popups",
+  "place": 70,
+  "ownStyles": true,
+  "rows": [
+    { "id": "code-everything-that-shows-code", "title": "Code: everything that shows code" }
+  ],
+  "frames": [
+    {
+      "id": "pop-editor-tools",
+      "title": "Editor tools",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "code-everything-that-shows-code",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1176,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1216 }
+      ]
+    }
+  ]
+}

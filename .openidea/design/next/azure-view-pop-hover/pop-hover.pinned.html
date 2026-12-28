@@ -1,0 +1,471 @@
+<div class="ide board" style="min-height: 1303px;box-sizing:border-box;width:1440px;height:1343px" data-theme="dark">
+  <header class="top">
+    <h1>Hovering code</h1>
+  </header>
+  <div class="band">
+    <section class="cell" style="width: 688px">
+      <div class="cap">
+        <h2>A symbol</h2>
+        <span class="clip">what it is, what is known, what you can ask</span>
+      </div>
+      <div class="srf" style="height: 490px; overflow: clip">
+        <div class="ed" aria-label="Editor">
+          <div class="el" data-keep=""><i data-keep="">12</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">sealed</span> <span class="sk" data-keep="">class</span> <span class="sf" data-keep="">CertificateExpiryMapper</span>(<span class="sy" data-keep="">IClock</span> clock)</div>
+          <div class="el" data-keep=""><i data-keep="">13</i>{</div>
+          <div class="el" data-keep=""><i data-keep="">14</i>    <span class="sk" data-keep="">public</span> <span class="sy" data-keep="">ExpiryRow</span> <span class="sf" data-keep="">Map</span>(<span class="sy" data-keep="">Certificate</span> certificate)</div>
+          <div class="el" data-keep=""><i data-keep="">15</i>    {</div>
+          <div class="el cur" data-keep=""><i data-keep="">16</i>        <span class="sk" data-keep="">var</span> days = <span class="wd" data-keep=""><span class="sf" data-keep="">DaysLeft</span></span>(certificate.<span class="sp" data-keep="">NotAfter</span>);</div>
+          <div class="el" data-keep=""><i data-keep="">17</i>        <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(certificate.<span class="sp" data-keep="">Name</span>, days);</div>
+          <div class="el" data-keep=""><i data-keep="">18</i>    }</div>
+          <div class="el" data-keep=""><i data-keep="">19</i></div>
+          <div class="el" data-keep=""><i data-keep="">20</i>    <span class="sk" data-keep="">private</span> <span class="sk" data-keep="">int</span> <span class="sf" data-keep="">DaysLeft</span>(<span class="sy" data-keep=""><span class="sy" data-keep="">DateTimeOffset</span></span> until)</div>
+          <div class="el" data-keep=""><i data-keep="">21</i>    {</div>
+          <div class="el" data-keep=""><i data-keep="">22</i>        <span class="sk" data-keep="">return</span> (until - clock.<span class="sp" data-keep="">Now</span>).<span class="sp" data-keep="">Days</span>;</div>
+          <div class="el" data-keep=""><i data-keep="">23</i>    }</div>
+          <div class="el" data-keep=""><i data-keep="">24</i>}</div>
+        </div>
+        <section class="pp at" style="left: 177px; top: 122px; width: 480px" aria-label="DaysLeft, method" role="dialog">
+          <div class="ph hc">
+            <span class="kd" aria-hidden="true">m</span>
+            <span class="cn"><span class="sf">DaysLeft</span></span>
+            <span class="clip n" title="CertificateExpiryMapper">CertificateExpiryMapper</span>
+            <span class="n">Pinned</span>
+          </div>
+          <pre class="cs sig" style="padding-top: 0;overflow:hidden" data-keep=""><span class="sk" data-keep="">private int</span> <span class="sf" data-keep="">DaysLeft</span>(<button class="lk"><span class="sy">DateTimeOffset</span></button> until, <button class="lk"><span class="sy">MidpointRounding</span></button> rounding = <span class="sy" data-keep="">MidpointRounding</span>.<span class="sp" data-keep="">ToZero</span>)</pre>
+          <div class="hr"></div>
+          <p class="cs doc">Whole days from now until the date. Negative once it has passed.</p>
+          <dl class="cs kvp">
+            <dt>Usages</dt>
+            <dd>
+              <button class="lk">3 in 2 files</button>
+            </dd>
+            <dt>Tests</dt>
+            <dd>
+              <button class="lk">CertificateExpiryMapperTests</button>
+              4 passed
+            </dd>
+            <dt>Changed</dt>
+            <dd>
+              2 days ago,
+              <button class="lk">Count whole days</button>
+            </dd>
+          </dl>
+          <div style="height: 6px"></div>
+          <div class="pt">
+            <label class="ask">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+              </svg>
+              <input aria-label="Ask Claude about DaysLeft" placeholder="Ask Claude about DaysLeft" type="text">
+              <kbd class="pk">⌥⌘I</kbd>
+            </label>
+            <span class="e">
+              <button class="ib" aria-label="Jump to Source" title="Jump to Source (F4)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-label="Show in Documentation Tool Window" title="Show in Documentation Tool Window">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v9h-11ZM2.5 10h11"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-label="Pin" aria-pressed="true" title="Pin (⌘↓)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M9.5 2 14 6.5l-2 .7-2.5 2.5.3 3-1.3 1.3L2 7.5l1.3-1.3 3 .3 2.5-2.5ZM5.5 10.5 2 14"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+        </section>
+        <svg style="position: absolute; z-index: 8; pointer-events: none; left: 222px; top: 110px" aria-hidden="true" height="16" viewBox="0 0 16 16" width="16">
+          <path d="M3 1.5v11l3-2.7 1.8 4 1.9-.9-1.8-3.9H12Z" fill="var(--fg-strong)" stroke="var(--bg-island)"></path>
+        </svg>
+      </div>
+    </section>
+    <section class="cell" style="width: 688px">
+      <div class="cap">
+        <h2>An error</h2>
+        <span class="clip">the fix shows its change before you take it</span>
+      </div>
+      <div class="srf" style="height: 490px; overflow: clip">
+        <div class="ed" aria-label="Editor">
+          <div class="el" data-keep=""><i data-keep="">12</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">sealed</span> <span class="sk" data-keep="">class</span> <span class="sf" data-keep="">CertificateExpiryMapper</span>(<span class="sy" data-keep="">IClock</span> clock)</div>
+          <div class="el" data-keep=""><i data-keep="">13</i>{</div>
+          <div class="el" data-keep=""><i data-keep="">14</i>    <span class="sk" data-keep="">public</span> <span class="sy" data-keep="">ExpiryRow</span> <span class="sf" data-keep="">Map</span>(<span class="sy" data-keep="">Certificate</span> certificate)</div>
+          <div class="el" data-keep=""><i data-keep="">15</i>    {</div>
+          <div class="el cur" data-keep=""><i data-keep="">16</i>        <span class="sk" data-keep="">string</span> issued = certificate.<span class="er" data-keep=""><span class="sp" data-keep="">NotBefore</span></span>;</div>
+          <div class="el" data-keep=""><i data-keep="">17</i>        <span class="sk" data-keep="">var</span> days = <span class="sf" data-keep="">DaysLeft</span>(certificate.<span class="sp" data-keep="">NotAfter</span>);</div>
+          <div class="el" data-keep=""><i data-keep="">18</i>        <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(certificate.<span class="sp" data-keep="">Name</span>, days);</div>
+          <div class="el" data-keep=""><i data-keep="">19</i>    }</div>
+          <div class="el" data-keep=""><i data-keep="">20</i>}</div>
+        </div>
+        <section class="pp at" style="left: 196px; top: 122px; width: 480px" aria-label="NotBefore, property, one problem" role="dialog">
+          <div class="ph hc">
+            <span class="kd" aria-hidden="true">p</span>
+            <span class="cn"><span class="sp">NotBefore</span></span>
+            <span class="clip n" title="Certificate">Certificate</span>
+          </div>
+          <div class="cs bad" style="padding-top: 0; padding-bottom: 8px" aria-label="Problem" role="group">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 1.75a6.25 6.25 0 1 0 0 12.5 6.25 6.25 0 0 0 0-12.5M8 4.75v4M8 11.2v.01"></path>
+            </svg>
+            <span>
+              Cannot convert
+              <span class="mono"><span class="sy">DateTimeOffset</span></span>
+              to
+              <span class="mono"><span class="sk">string</span></span>
+            </span>
+            <span class="s">
+              C# compiler,
+              <button class="lk">CS0029</button>
+            </span>
+          </div>
+          <div class="hr"></div>
+          <pre class="cs sig" style="padding-top: 8px;overflow:hidden" data-keep=""><span class="sk" data-keep="">public</span> <button class="lk"><span class="sy">DateTimeOffset</span></button> <span class="sp" data-keep="">NotBefore</span> { <span class="sk" data-keep="">get</span>; }</pre>
+          <div class="hr"></div>
+          <dl class="cs kvp" style="padding-top: 8px; padding-bottom: 8px">
+            <dt>Usages</dt>
+            <dd>
+              <button class="lk">5 in 3 files</button>
+            </dd>
+          </dl>
+          <div class="hr"></div>
+          <div class="pb" aria-label="Fixes" role="menu">
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="true" data-red="false" role="menuitem">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M5.5 10.5C4.5 9.6 4 8.5 4 7a4 4 0 0 1 8 0c0 1.5-.5 2.6-1.5 3.5v1h-5ZM6.5 14h3"></path>
+                </svg>
+              </span>
+              <span class="pl" title="Call ToString(“O”)">Call ToString(“O”)</span>
+              <kbd class="pk">⌥⇧↩</kbd>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M5.5 10.5C4.5 9.6 4 8.5 4 7a4 4 0 0 1 8 0c0 1.5-.5 2.6-1.5 3.5v1h-5ZM6.5 14h3"></path>
+                </svg>
+              </span>
+              <span class="pl" title="Change the Type of ‘issued’">Change the Type of ‘issued’</span>
+              <span class="pd" title="DateTimeOffset">DateTimeOffset</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01"></path>
+                </svg>
+              </span>
+              <span class="pl" title="Show Context Actions">Show Context Actions</span>
+              <kbd class="pk">⌥↩</kbd>
+            </button>
+          </div>
+          <pre class="dif" style="margin-bottom: 6px;overflow:hidden" aria-label="Preview of the fix" data-keep=""><span data-d="-" data-keep=""><span class="sk" data-keep="">string</span><span data-keep=""> issued = certificate.</span><span class="sp" data-keep="">NotBefore</span><span data-keep="">;</span></span><span data-d="+" data-keep=""><span class="sk" data-keep="">string</span><span data-keep=""> issued = certificate.</span><span class="sp" data-keep="">NotBefore</span><span data-keep="">.</span><span class="sf" data-keep="">ToString</span><span data-keep="">(</span><span class="ss" data-keep="">"O"</span><span data-keep="">, </span><span class="sy" data-keep="">CultureInfo</span><span data-keep="">.</span><span class="sp" data-keep="">InvariantCulture</span><span data-keep="">);</span></span></pre>
+          <div class="pt">
+            <label class="ask">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+              </svg>
+              <input aria-label="Ask Claude about this error" placeholder="Ask Claude about this error" type="text">
+              <kbd class="pk">⌥⌘I</kbd>
+            </label>
+            <span class="e">
+              <button class="ib" aria-label="Jump to Source" title="Jump to Source (F4)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-label="Show in Documentation Tool Window" title="Show in Documentation Tool Window">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v9h-11ZM2.5 10h11"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-label="Pin" title="Pin (⌘↓)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M9.5 2 14 6.5l-2 .7-2.5 2.5.3 3-1.3 1.3L2 7.5l1.3-1.3 3 .3 2.5-2.5ZM5.5 10.5 2 14"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+        </section>
+        <svg style="position: absolute; z-index: 8; pointer-events: none; left: 382px; top: 110px" aria-hidden="true" height="16" viewBox="0 0 16 16" width="16">
+          <path d="M3 1.5v11l3-2.7 1.8 4 1.9-.9-1.8-3.9H12Z" fill="var(--fg-strong)" stroke="var(--bg-island)"></path>
+        </svg>
+      </div>
+    </section>
+  </div>
+  <div class="band">
+    <section class="cell" style="width: 688px">
+      <div class="cap">
+        <h2>Inside a card</h2>
+        <span class="clip">follow a link; Back returns, ⇧↩ opens it beside</span>
+      </div>
+      <div class="srf" style="height: 427px; overflow: clip">
+        <div class="ed" aria-label="Editor">
+          <div class="el" data-keep=""><i data-keep="">12</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">sealed</span> <span class="sk" data-keep="">class</span> <span class="sf" data-keep="">CertificateExpiryMapper</span>(<span class="sy" data-keep="">IClock</span> clock)</div>
+          <div class="el" data-keep=""><i data-keep="">13</i>{</div>
+          <div class="el" data-keep=""><i data-keep="">14</i>    <span class="sk" data-keep="">public</span> <span class="sy" data-keep="">ExpiryRow</span> <span class="sf" data-keep="">Map</span>(<span class="sy" data-keep="">Certificate</span> certificate)</div>
+          <div class="el" data-keep=""><i data-keep="">15</i>    {</div>
+          <div class="el cur" data-keep=""><i data-keep="">16</i>        <span class="sk" data-keep="">var</span> days = <span class="wd" data-keep=""><span class="sf" data-keep="">DaysLeft</span></span>(certificate.<span class="sp" data-keep="">NotAfter</span>);</div>
+          <div class="el" data-keep=""><i data-keep="">17</i>        <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(certificate.<span class="sp" data-keep="">Name</span>, days);</div>
+          <div class="el" data-keep=""><i data-keep="">18</i>    }</div>
+          <div class="el" data-keep=""><i data-keep="">19</i>}</div>
+        </div>
+        <section class="pp at" style="left: 177px; top: 122px; width: 480px" aria-label="IClock, interface, from DaysLeft" role="dialog">
+          <div class="ph hc">
+            <button class="ib" style="margin-left: -8px" aria-label="Back to DaysLeft" title="Back to DaysLeft (⌘[)">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M10 3.5 5.5 8l4.5 4.5"></path>
+              </svg>
+            </button>
+            <span class="kd" aria-hidden="true">I</span>
+            <span class="cn">IClock</span>
+            <span class="clip n" title="Orders.Shared.Time">Orders.Shared.Time</span>
+            <span class="e">
+              <button class="ib" aria-label="Open Beside This Card" title="Open Beside This Card (⇧↩)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2 3h12v10H2ZM10 3v10"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <pre class="cs sig" style="padding-top: 0;overflow:hidden" data-keep=""><span class="sk" data-keep="">public interface</span> <span class="sy" data-keep="">IClock</span></pre>
+          <div class="hr"></div>
+          <p class="cs doc">The time, so that tests can set it.</p>
+          <div class="hr"></div>
+          <div class="pb" aria-label="Members and implementations" role="menu">
+            <div class="pg" role="presentation">Members</div>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="true" data-red="false" role="menuitem">
+              <span class="pi"><span class="kd" aria-hidden="true">p</span></span>
+              <span class="pl" title="Now">Now</span>
+              <span class="pv">DateTimeOffset</span>
+            </button>
+            <div class="px" role="separator"></div>
+            <div class="pg" role="presentation">Implementations</div>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi"><span class="kd" aria-hidden="true">C</span></span>
+              <span class="pl" title="SystemClock">SystemClock</span>
+              <span class="pd" title="Orders.Shared.Time">Orders.Shared.Time</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+              <span class="pi"><span class="kd" aria-hidden="true">C</span></span>
+              <span class="pl" title="FakeClock">FakeClock</span>
+              <span class="pd" title="Orders.Tests">Orders.Tests</span>
+            </button>
+          </div>
+          <div class="pt">
+            <label class="ask">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+              </svg>
+              <input aria-label="Ask Claude about IClock" placeholder="Ask Claude about IClock" type="text">
+              <kbd class="pk">⌥⌘I</kbd>
+            </label>
+            <span class="e">
+              <button class="ib" aria-label="Jump to Source" title="Jump to Source (F4)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-label="Show in Documentation Tool Window" title="Show in Documentation Tool Window">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v9h-11ZM2.5 10h11"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-label="Pin" title="Pin (⌘↓)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M9.5 2 14 6.5l-2 .7-2.5 2.5.3 3-1.3 1.3L2 7.5l1.3-1.3 3 .3 2.5-2.5ZM5.5 10.5 2 14"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+        </section>
+        <svg style="position: absolute; z-index: 8; pointer-events: none; left: 330px; top: 252px" aria-hidden="true" height="16" viewBox="0 0 16 16" width="16">
+          <path d="M3 1.5v11l3-2.7 1.8 4 1.9-.9-1.8-3.9H12Z" fill="var(--fg-strong)" stroke="var(--bg-island)"></path>
+        </svg>
+      </div>
+    </section>
+    <section class="cell" style="width: 688px">
+      <div class="cap">
+        <h2>Pinned</h2>
+        <span class="clip">cards stack at the edge and follow your edits</span>
+      </div>
+      <div class="srf" style="height: 427px; overflow: clip">
+        <div class="ed" aria-label="Editor">
+          <div class="el" data-keep=""><i data-keep="">8</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">class</span> <span class="sf" data-keep="">ExpiryReport</span>(<span class="sy" data-keep="">Mapper</span> map)</div>
+          <div class="el" data-keep=""><i data-keep="">9</i>{</div>
+          <div class="el" data-keep=""><i data-keep="">10</i>    <span class="sk" data-keep="">public</span> <span class="sy" data-keep="">Rows</span> <span class="sf" data-keep="">Build</span>(<span class="sy" data-keep="">Certificates</span> all)</div>
+          <div class="el" data-keep=""><i data-keep="">11</i>    {</div>
+          <div class="el" data-keep=""><i data-keep="">12</i>        <span class="sk" data-keep="">return</span> all</div>
+          <div class="el" data-keep=""><i data-keep="">13</i>            .<span class="sf" data-keep="">Select</span>(map.<span class="sp" data-keep="">Map</span>)</div>
+          <div class="el cur" data-keep=""><i data-keep="">14</i>            .<span class="sf" data-keep="">OrderBy</span>(row =&gt; row.</div>
+          <div class="el" data-keep=""><i data-keep="">15</i>    }</div>
+          <div class="el" data-keep=""><i data-keep="">16</i>}</div>
+        </div>
+        <div class="stack" aria-label="Pinned cards" role="group">
+          <section class="pp" aria-label="ExpiryRow, pinned" role="dialog">
+            <div class="ph hc">
+              <span class="kd" aria-hidden="true">R</span>
+              <span class="cn">ExpiryRow</span>
+              <span class="clip n" title="Orders.Certificates">Orders.Certificates</span>
+              <span class="e">
+                <button class="ib" aria-expanded="true" aria-label="Fold" title="Fold">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M3.5 10 8 5.5 12.5 10"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-expanded="false" aria-haspopup="menu" aria-label="More Actions" title="More Actions">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-label="Unpin" aria-pressed="true" title="Unpin (Esc)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M9.5 2 14 6.5l-2 .7-2.5 2.5.3 3-1.3 1.3L2 7.5l1.3-1.3 3 .3 2.5-2.5ZM5.5 10.5 2 14"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <pre class="cs sig" style="padding-top: 0; padding-bottom: 8px;overflow:hidden" data-keep=""><span class="sk" data-keep="">public record</span> <span class="sf" data-keep="">ExpiryRow</span>(
+  <span class="sk" data-keep="">string</span> <span class="sp" data-keep="">Name</span>,
+  <span class="sk" data-keep="">int</span> <span class="sp" data-keep="">DaysLeft</span>)</pre>
+            <div class="hr"></div>
+            <dl class="cs kvp" style="padding-top: 8px; padding-bottom: 8px">
+              <dt>Changed</dt>
+              <dd>just now, <span class="mono">DaysLeft</span> added</dd>
+            </dl>
+          </section>
+          <section class="pp" aria-label="Map, pinned" role="dialog">
+            <div class="ph hc">
+              <span class="kd" aria-hidden="true">m</span>
+              <span class="cn"><span class="sf">Map</span></span>
+              <span class="clip n" title="CertificateExpiryMapper">CertificateExpiryMapper</span>
+              <span class="e">
+                <button class="ib" aria-expanded="true" aria-label="Fold" title="Fold">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M3.5 10 8 5.5 12.5 10"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-label="Unpin" aria-pressed="true" title="Unpin (Esc)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M9.5 2 14 6.5l-2 .7-2.5 2.5.3 3-1.3 1.3L2 7.5l1.3-1.3 3 .3 2.5-2.5ZM5.5 10.5 2 14"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <pre class="cs sig" style="padding-top: 0; padding-bottom: 8px;overflow:hidden" data-keep=""><span class="sk" data-keep="">public</span> <span class="sy" data-keep="">ExpiryRow</span> <span class="sf" data-keep="">Map</span>(<span class="sy" data-keep="">Certificate</span> certificate)</pre>
+            <div class="hr"></div>
+            <div class="pt" style="border: 0">
+              <label class="ask">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+                <input aria-label="Ask Claude about both cards" placeholder="Ask Claude about both cards" type="text">
+                <kbd class="pk">⌥⌘I</kbd>
+              </label>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="band">
+    <section class="cell" style="width: 336px">
+      <div class="cap">
+        <h2>Tooltip</h2>
+        <span class="clip">a name and a key, never a fact</span>
+      </div>
+      <div class="srf" style="height: 160px; overflow: clip">
+        <div class="tbs">
+          <span class="tb on"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M4 2h5l3 3v9H4ZM9 2v3h3"></path></svg>ExpiryReport.cs</span>
+          <span style="flex: 1"></span>
+          <button class="ib" aria-label="Optimize Imports" title="Optimize Imports (⌃⌥O)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 2.5v7M5 6.5l3 3 3-3M3 13h10"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-label="Options" title="Options">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 3.5v.01M8 8v.01M8 12.5v.01"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="tip at" style="right: 8px; top: 37px" role="tooltip">
+          Optimize Imports
+          <kbd>⌃⌥O</kbd>
+        </div>
+        <div class="ed" style="margin-top: 36px">
+          <div class="el" data-keep=""><i data-keep="">8</i><span class="sk" data-keep="">var</span> rows = report.<span class="sf" data-keep="">Build</span>(all);</div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 688px">
+      <div class="cap">
+        <h2>Not ready yet</h2>
+        <span class="clip">the head shows at once</span>
+      </div>
+      <div class="srf" style="height: 160px; overflow: clip">
+        <section class="pp at" style="left: 16px; top: 16px; width: 320px" aria-label="Loading" role="dialog">
+          <div class="ph hc">
+            <span class="kd" aria-hidden="true">m</span>
+            <span class="cn"><span class="sf">Build</span></span>
+            <span class="clip n" title="ExpiryReport">ExpiryReport</span>
+          </div>
+          <div class="cs" style="padding-bottom: 14px; display: flex; flex-direction: column; gap: 10px" aria-label="Reading the documentation" role="status">
+            <span class="skel" style="width: 84%"></span>
+            <span class="skel" style="width: 60%"></span>
+          </div>
+        </section>
+        <section class="pp at" style="left: 352px; top: 16px; width: 320px" aria-label="No server" role="dialog">
+          <div class="ph hc"><span class="kd" aria-hidden="true">m</span><span class="cn">Build</span><span class="clip n" title="ExpiryReport">ExpiryReport</span></div>
+          <div class="cs bad" style="padding-bottom: 12px">
+            <span style="color: var(--warning)">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M8 2.5 14.25 13.25H1.75ZM8 6.5v3M8 11.4v.01"></path>
+              </svg>
+            </span>
+            <span>C# server is starting</span>
+            <span class="s">
+              <button class="lk">Show Language Servers</button>
+            </span>
+          </div>
+        </section>
+      </div>
+    </section>
+    <section class="cell" style="width: 336px">
+      <div class="cap">
+        <h2>Delays</h2>
+        <span class="clip"></span>
+      </div>
+      <div class="srf" style="height: 160px; overflow: clip">
+        <div style="padding: 12px 14px; display: grid; gap: 4px">
+          <div class="dly">
+            <span>Tooltip</span>
+            <span class="trk"><i style="width: 100%"></i></span>
+            <span class="sub">600 ms, then 400</span>
+          </div>
+          <div class="dly">
+            <span>Card in code</span>
+            <span class="trk"><i style="width: 83%"></i></span>
+            <span class="sub">500 ms, yours to set</span>
+          </div>
+          <div class="dly">
+            <span>Card in a list</span>
+            <span class="trk"><i style="width: 100%"></i></span>
+            <span class="sub">600 ms</span>
+          </div>
+          <div class="dly">
+            <span>To the next word</span>
+            <span class="trk"><i style="width: 4%"></i></span>
+            <span class="sub">at once, card to card</span>
+          </div>
+          <div class="dly">
+            <span>Leaving</span>
+            <span class="trk"><i style="width: 33%"></i></span>
+            <span class="sub">200 ms to come back</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>

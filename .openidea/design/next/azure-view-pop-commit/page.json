@@ -1,0 +1,35 @@
+{
+  "title": "Commit",
+  "group": "azure-popups",
+  "place": 320,
+  "ownStyles": true,
+  "rows": [
+    { "id": "project-version-control-reviews", "title": "Project, version control, reviews" }
+  ],
+  "frames": [
+    {
+      "id": "pop-commit",
+      "title": "Commit",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "project-version-control-reviews",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1429,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1469 },
+        { "id": "open-in", "title": "Open In", "height": 1469 },
+        { "id": "compare-with", "title": "Compare With", "height": 1469 },
+        { "id": "local-history", "title": "Local History", "height": 1469 },
+        { "id": "git", "title": "Git", "height": 1469 },
+        { "id": "open-in-stg", "title": "Open In (stg)", "height": 1469 },
+        { "id": "compare-with-stg", "title": "Compare With (stg)", "height": 1469 },
+        { "id": "local-history-stg", "title": "Local History (stg)", "height": 1469 },
+        { "id": "git-stg", "title": "Git (stg)", "height": 1469 },
+        { "id": "open-in-unv", "title": "Open In (unv)", "height": 1469 },
+        { "id": "ignore-in", "title": "Ignore In", "height": 1469 },
+        { "id": "local-history-unv", "title": "Local History (unv)", "height": 1469 }
+      ]
+    }
+  ]
+}

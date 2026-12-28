@@ -1,0 +1,803 @@
+<div class="ide board" style="min-height: 1338px;box-sizing:border-box;width:1440px;height:1378px" data-theme="dark">
+  <header class="top">
+    <h1>The comment thread</h1>
+  </header>
+  <div class="band">
+    <section class="cell" style="width: 688px">
+      <div class="cap">
+        <h2>The thread</h2>
+        <span class="clip">a conversation set into the page</span>
+      </div>
+      <div class="srf" style="height: 400px; overflow: auto;overflow:hidden">
+        <div class="tbs">
+          <span class="tb on"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M4 2h5l3 3v9H4ZM9 2v3h3"></path></svg>certificate-expiry.md</span>
+          <span style="flex: 1"></span>
+          <button class="ib" aria-label="Comment Mode" title="Comment Mode (C)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5ZM8 5.25v4M6 7.25h4"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-label="Reading Settings" title="Reading Settings">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8M8 6.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="xdoc">
+          <h4>When a certificate expires</h4>
+          <div class="xl">Certificates expire on a date, and the <span class="xm on">report counts whole days</span> until then.</div>
+          <div class="thw">
+            <div class="th" aria-label="Comment on ‘report counts whole days’" role="group">
+              <div class="thh">
+                <button class="tmn" aria-expanded="true" aria-label="Minimize" title="Minimize (Esc)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M3.5 6 8 10.5 12.5 6"></path>
+                  </svg>
+                  <span>10:41</span>
+                </button>
+                <span style="padding: 0 6px">2 of 5</span>
+                <button class="ib" aria-label="Previous Comment" title="Previous Comment (⌥⌘↑)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M3.5 10 8 5.5 12.5 10"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-label="Next Comment" title="Next Comment (⌥⌘↓)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M3.5 6 8 10.5 12.5 6"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="More" title="More">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01"></path>
+                  </svg>
+                </button>
+              </div>
+              <div class="tc">
+                <p>Is that the server’s day or the customer’s?</p>
+                <div class="cl" aria-label="Claude" role="group">
+                  <p>The server’s, in UTC. I wrote that down and added a test for midnight.</p>
+                  <pre class="cd" style="overflow:hidden" data-keep=""><span class="sk" data-keep="">var</span> today = clock.<span class="sp" data-keep="">UtcNow</span>.<span class="sp" data-keep="">Date</span>;
+<span class="sk" data-keep="">return</span> (until.<span class="sp" data-keep="">UtcDateTime</span>.<span class="sp" data-keep="">Date</span> - today).<span class="sp" data-keep="">Days</span>;</pre>
+                  <div class="cg">
+                    <span><span style="color: var(--success)">+6</span> <span style="color: var(--danger)">−1</span></span>
+                    <button class="lk">Show Diff</button>
+                    <button class="lk">Undo</button>
+                  </div>
+                </div>
+              </div>
+              <div class="rp on">
+                <textarea aria-label="Reply" data-keep="" placeholder="Reply to Claude" rows="1" value=""></textarea>
+                <button class="ib" aria-label="Claude Answers" aria-pressed="true" title="Claude Answers">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 2v12M2.8 5l10.4 6M13.2 5 2.8 11"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="xl">A certificate that expires today has 0 days left. Yesterday is −1.</div>
+          <div class="xl gap"></div>
+          <div class="xl">The report is sent every morning at 7. It lists all that expire within 30 days,</div>
+          <div class="xl">the closest first, with the team that owns each one.</div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 688px">
+      <div class="cap">
+        <h2>Minimized</h2>
+        <span class="clip">one line in its place; click it, press ↩, or just type</span>
+      </div>
+      <div class="srf" style="height: 400px; overflow: auto;overflow:hidden">
+        <div class="tbs">
+          <span class="tb on"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M4 2h5l3 3v9H4ZM9 2v3h3"></path></svg>certificate-expiry.md</span>
+          <span style="flex: 1"></span>
+          <button class="ib" aria-label="Comment Mode" title="Comment Mode (C)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5ZM8 5.25v4M6 7.25h4"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-label="Reading Settings" title="Reading Settings">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8M8 6.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="xdoc">
+          <h4>When a certificate expires</h4>
+          <div class="xl">A certificate that expires today has <span class="xm">0 days left</span>.</div>
+          <div class="thw">
+            <div class="th" aria-label="Comment on ‘0 days left’" role="group">
+              <div class="thh">
+                <button class="tmn" aria-expanded="true" aria-label="Minimize" title="Minimize (Esc)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M3.5 6 8 10.5 12.5 6"></path>
+                  </svg>
+                  <span>11:20</span>
+                </button>
+                <span style="padding: 0 6px">1 of 5</span>
+                <button class="ib" aria-label="Previous Comment" title="Previous Comment (⌥⌘↑)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M3.5 10 8 5.5 12.5 10"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-label="Next Comment" title="Next Comment (⌥⌘↓)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M3.5 6 8 10.5 12.5 6"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="More" title="More">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01"></path>
+                  </svg>
+                </button>
+              </div>
+              <div class="tc">
+                <p>Should it say “today” instead?</p>
+                <div class="cl" aria-label="Claude" role="group">
+                  <p>It should. “0 days left” reads as if it were over. I changed the page and the mail.</p>
+                  <div class="cg">
+                    <span><span style="color: var(--success)">+3</span> <span style="color: var(--danger)">−3</span></span>
+                    <button class="lk">Show Diff</button>
+                    <button class="lk">Undo</button>
+                  </div>
+                </div>
+              </div>
+              <div class="rp">
+                <textarea aria-label="Reply" data-keep="" placeholder="Reply to Claude" rows="1" value=""></textarea>
+                <button class="ib" aria-label="Claude Answers" aria-pressed="true" title="Claude Answers">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 2v12M2.8 5l10.4 6M13.2 5 2.8 11"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="xl gap"></div>
+          <div class="xl">The report is sent <span class="xm">every morning at 7</span>, the closest first.</div>
+          <div class="thw">
+            <div class="th" aria-label="Comment on ‘every morning at 7’" role="group">
+              <div class="thh">
+                <button class="tmn" aria-expanded="true" aria-label="Minimize" title="Minimize (Esc)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M3.5 6 8 10.5 12.5 6"></path>
+                  </svg>
+                  <span>11:32</span>
+                </button>
+                <span style="padding: 0 6px">2 of 5</span>
+                <button class="ib" aria-label="Previous Comment" title="Previous Comment (⌥⌘↑)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M3.5 10 8 5.5 12.5 10"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-label="Next Comment" title="Next Comment (⌥⌘↓)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M3.5 6 8 10.5 12.5 6"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="More" title="More">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01"></path>
+                  </svg>
+                </button>
+              </div>
+              <div class="tc">
+                <p>Which time zone is that?</p>
+                <div class="cl" role="status"><span class="sub">Reading the section…</span></div>
+              </div>
+              <div class="rp">
+                <textarea aria-label="Reply" data-keep="" placeholder="Reply to Claude" rows="1" value=""></textarea>
+                <button class="ib" aria-label="Claude Answers" aria-pressed="true" title="Claude Answers">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 2v12M2.8 5l10.4 6M13.2 5 2.8 11"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="xl gap"></div>
+          <div class="xl">A renewal that <span class="xm">failed</span> stays, with the reason.</div>
+          <div class="thw">
+            <div class="th" aria-label="Comment on ‘failed’" role="group">
+              <div class="thh">
+                <button class="tmn" aria-expanded="true" aria-label="Minimize" title="Minimize (Esc)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M3.5 6 8 10.5 12.5 6"></path>
+                  </svg>
+                  <span>yesterday</span>
+                </button>
+                <span style="padding: 0 6px">3 of 5</span>
+                <button class="ib" aria-label="Previous Comment" title="Previous Comment (⌥⌘↑)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M3.5 10 8 5.5 12.5 10"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-label="Next Comment" title="Next Comment (⌥⌘↓)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M3.5 6 8 10.5 12.5 6"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="More" title="More">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01"></path>
+                  </svg>
+                </button>
+              </div>
+              <div class="tc">
+                <p>Where does the reason come from?</p>
+                <div class="cl" aria-label="Claude" role="group">
+                  <p>From the issuer’s answer. It is kept for 30 days.</p>
+                </div>
+                <p>Good. Link the runbook here later.</p>
+              </div>
+              <div class="rp">
+                <textarea aria-label="Reply" data-keep="" placeholder="Reply to Claude" rows="1" value=""></textarea>
+                <button class="ib" aria-label="Claude Answers" aria-pressed="true" title="Claude Answers">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 2v12M2.8 5l10.4 6M13.2 5 2.8 11"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+          <div style="flex:none;height:188px;list-style:none"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="band">
+    <section class="cell" style="width: 453px">
+      <div class="cap">
+        <h2>Say something</h2>
+        <span class="clip">select words, or + beside a paragraph</span>
+      </div>
+      <div class="srf" style="height: 392px; overflow: auto;overflow:hidden">
+        <div class="tbs">
+          <span class="tb on"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M4 2h5l3 3v9H4ZM9 2v3h3"></path></svg>certificate-expiry.md</span>
+          <span style="flex: 1"></span>
+          <button class="ib" aria-label="Comment Mode" title="Comment Mode (C)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5ZM8 5.25v4M6 7.25h4"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-label="Reading Settings" title="Reading Settings">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8M8 6.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="xdoc">
+          <h4>When a certificate expires</h4>
+          <div class="xl">Certificates expire on a date, and the report counts whole</div>
+          <div class="xl">days until then.</div>
+          <div class="xl gap"></div>
+          <div class="xl">The report is sent <span class="xm new">every morning at 7</span>. It lists all that</div>
+          <div class="thw">
+            <div class="th new" aria-label="Comment on ‘every morning at 7’" role="group">
+              <div class="rp on">
+                <textarea aria-label="Comment on ‘every morning at 7’" data-keep="" placeholder="Ask Claude, or leave a note" rows="1" value="Which time zone?">Which time zone?</textarea>
+                <button class="ib" aria-label="Send" title="Send (↩)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M2.5 3 14 8 2.5 13l1.5-5ZM4 8h5"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-label="Claude Answers" aria-pressed="true" title="Claude Answers">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 2v12M2.8 5l10.4 6M13.2 5 2.8 11"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="xl">expire within 30 days, the closest first.</div>
+          <div class="xl gap"></div>
+          <div class="xl">When a certificate is renewed, its row leaves the</div>
+          <div class="xl">report the same day.</div>
+        </div>
+        <div class="strip at" style="left: 16px; top: 241px" aria-label="Comment" role="toolbar">
+          <button class="ib" aria-label="Comment on This Paragraph" title="Comment on This Paragraph (⌥⌘M)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 3v10M3 8h10"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 453px">
+      <div class="cap">
+        <h2>A long one</h2>
+        <span class="clip">six lines, then Show More</span>
+      </div>
+      <div class="srf" style="height: 392px; overflow: auto;overflow:hidden">
+        <div class="tbs">
+          <span class="tb on"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M4 2h5l3 3v9H4ZM9 2v3h3"></path></svg>certificate-expiry.md</span>
+          <span style="flex: 1"></span>
+          <button class="ib" aria-label="Comment Mode" title="Comment Mode (C)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5ZM8 5.25v4M6 7.25h4"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-label="Reading Settings" title="Reading Settings">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8M8 6.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="xdoc">
+          <div class="xl">Certificates expire on a date, and the report counts</div>
+          <div class="xl"><span class="xm on">whole days</span> until then.</div>
+          <div class="thw">
+            <div class="th" aria-label="Comment on ‘whole days’" role="group">
+              <div class="thh">
+                <button class="tmn" aria-expanded="true" aria-label="Minimize" title="Minimize (Esc)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M3.5 6 8 10.5 12.5 6"></path>
+                  </svg>
+                  <span>Monday</span>
+                </button>
+                <span style="padding: 0 6px">3 of 5</span>
+                <button class="ib" aria-label="Previous Comment" title="Previous Comment (⌥⌘↑)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M3.5 10 8 5.5 12.5 10"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-label="Next Comment" title="Next Comment (⌥⌘↓)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M3.5 6 8 10.5 12.5 6"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="More" title="More">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01"></path>
+                  </svg>
+                </button>
+              </div>
+              <div class="tc">
+                <button class="lk">3 earlier</button>
+                <p>How exactly is a day counted?</p>
+                <div class="cl" aria-label="Claude" role="group">
+                  <div class="six" style="max-height: 108px">
+                    <p>It counts from midnight to midnight, in UTC, so the hour at which the report runs makes no difference.</p>
+                    <p>A certificate that expires at 23:59 today has 0 days left, and one that expired a minute ago has −1. That is why the mail says “today” and not “0 days”.</p>
+                    <p>For a customer in Auckland the date can differ by one. The page says which clock is used, and the mail gives the exact time beside the date.</p>
+                  </div>
+                  <button class="lk">Show More</button>
+                </div>
+              </div>
+              <div class="rp">
+                <textarea aria-label="Reply" data-keep="" placeholder="Reply to Claude" rows="1" value=""></textarea>
+                <button class="ib" aria-label="Claude Answers" aria-pressed="true" title="Claude Answers">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 2v12M2.8 5l10.4 6M13.2 5 2.8 11"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="xl">A certificate that expires today has 0 days left.</div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 454px">
+      <div class="cap">
+        <h2>In code, on a pull request</h2>
+        <span class="clip">the same thread, with the host’s status</span>
+      </div>
+      <div class="srf" style="height: 392px; overflow: auto;overflow:hidden">
+        <div class="tbs"><span class="tb on"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M4 2h5l3 3v9H4ZM9 2v3h3"></path></svg>CertificateExpiryMapper.cs</span></div>
+        <div class="ed" aria-label="Editor">
+          <div class="el" data-keep=""><i data-keep="">20</i><span class="sk" data-keep="">private</span> <span class="sk" data-keep="">int</span> <span class="sf" data-keep="">DaysLeft</span>(<span class="sy" data-keep="">DateTimeOffset</span> until)</div>
+          <div class="el" data-keep=""><i data-keep="">21</i>{</div>
+          <div class="el cur" data-keep=""><i data-keep="">22</i>    <span class="sk" data-keep="">return</span> (until - clock.<span class="sp" data-keep="">Now</span>).<span class="sp" data-keep="">Days</span>;</div>
+          <div class="thw">
+            <div class="th" aria-label="Comment on ‘DaysLeft’" role="group">
+              <div class="thh">
+                <button class="tmn" aria-expanded="true" aria-label="Minimize" title="Minimize (Esc)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M3.5 6 8 10.5 12.5 6"></path>
+                  </svg>
+                  <span>10:12</span>
+                </button>
+                <span style="padding: 0 6px">Active</span>
+                <span style="padding: 0 6px">1 of 3</span>
+                <button class="ib" aria-label="Previous Comment" title="Previous Comment (⌥⌘↑)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M3.5 10 8 5.5 12.5 10"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-label="Next Comment" title="Next Comment (⌥⌘↓)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M3.5 6 8 10.5 12.5 6"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="More" title="More">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01"></path>
+                  </svg>
+                </button>
+              </div>
+              <div class="tc">
+                <p><span class="who">A teammate</span>What if the clock is not UTC?</p>
+                <div class="cl" aria-label="Claude" role="group">
+                  <p>Then a day is lost at midnight. <span class="mono sp">UtcNow</span> fixes it:</p>
+                  <pre class="cd" style="overflow:hidden" data-keep=""><span class="sk" data-keep="">return</span> (until - clock.<span class="sp" data-keep="">UtcNow</span>).<span class="sp" data-keep="">Days</span>;</pre>
+                  <div class="cg">
+                    <span><span style="color: var(--success)">+1</span> <span style="color: var(--danger)">−1</span></span>
+                    <button class="lk">Show Diff</button>
+                    <button class="lk">Undo</button>
+                  </div>
+                </div>
+              </div>
+              <div class="rp">
+                <textarea aria-label="Reply" data-keep="" placeholder="Reply to Claude" rows="1" value=""></textarea>
+                <button class="ib" aria-label="Claude Answers" aria-pressed="true" title="Claude Answers">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 2v12M2.8 5l10.4 6M13.2 5 2.8 11"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="el" data-keep=""><i data-keep="">23</i>}</div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="band">
+    <section class="cell" style="width: 440px">
+      <div class="cap">
+        <h2>Comment Mode</h2>
+        <span class="clip">on a picture the thread stands beside its pin</span>
+      </div>
+      <div class="srf" style="height: 320px">
+        <div class="tbs">
+          <span class="tb on"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M4 2h5l3 3v9H4ZM9 2v3h3"></path></svg>certificate-expiry.md</span>
+          <span style="flex: 1"></span>
+          <button class="ib" aria-label="Comment Mode" title="Comment Mode (C)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5ZM8 5.25v4M6 7.25h4"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-label="Reading Settings" title="Reading Settings">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8M8 6.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="xdoc"></div>
+        <div class="fig" style="left: 18px; top: 92px; width: 405px; height: 126px; padding: 16px 12px">
+          <svg class="dg" aria-label="Diagram: the clock starts the report, which sends mail" height="94" role="img" viewBox="0 0 380 94" width="380">
+            <rect height="44" rx="6" width="100" x="0" y="16"></rect>
+            <text x="50" y="35">Clock</text>
+            <text class="t2" x="50" y="51">7:00 UTC</text>
+            <rect height="44" rx="6" width="100" x="140" y="16"></rect>
+            <text x="190" y="35">Report</text>
+            <text class="t2" x="190" y="51">30 days</text>
+            <rect height="44" rx="6" width="100" x="280" y="16"></rect>
+            <text x="330" y="35">Mail</text>
+            <text class="t2" x="330" y="51">one a day</text>
+            <path d="M100 38h38M240 38h38M133 34l5 4-5 4M273 34l5 4-5 4"></path>
+          </svg>
+        </div>
+        <button class="pin" style="left: 194px; top: 100px" aria-expanded="false" aria-label="Open Comment 1" title="Open Comment 1">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5ZM8 5.25v4M6 7.25h4"></path>
+          </svg>
+        </button>
+        <span class="mark" style="left: 304px; top: 118px; width: 112px; height: 56px"></span>
+        <div>
+          <div class="pp at" style="left: 96px; top: 178px; width: 320px" aria-label="Comment on an area of the diagram" role="dialog">
+            <div class="thw">
+              <div class="th" aria-label="Comment on ‘an area of the diagram’" role="group">
+                <div class="thh">
+                  <button class="tmn" aria-expanded="true" aria-label="Minimize" title="Minimize (Esc)">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M3.5 6 8 10.5 12.5 6"></path>
+                    </svg>
+                    <span>10:50</span>
+                  </button>
+                  <span style="padding: 0 6px">2 of 2</span>
+                  <button class="ib" aria-label="Previous Comment" title="Previous Comment (⌥⌘↑)">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M3.5 10 8 5.5 12.5 10"></path>
+                    </svg>
+                  </button>
+                  <button class="ib" aria-label="Next Comment" title="Next Comment (⌥⌘↓)">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M3.5 6 8 10.5 12.5 6"></path>
+                    </svg>
+                  </button>
+                  <button class="ib" aria-haspopup="menu" aria-label="More" title="More">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M8 3.5v.01M8 8v.01M8 12.5v.01"></path>
+                    </svg>
+                  </button>
+                </div>
+                <div class="tc">
+                  <p>Only one a day?</p>
+                  <div class="cl" aria-label="Claude" role="group">
+                    <p>One for each team.</p>
+                  </div>
+                </div>
+                <div class="rp">
+                  <textarea aria-label="Reply" data-keep="" placeholder="Reply to Claude" rows="1" value=""></textarea>
+                  <button class="ib" aria-label="Claude Answers" aria-pressed="true" title="Claude Answers">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M8 2v12M2.8 5l10.4 6M13.2 5 2.8 11"></path>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="strip at" style="left: 50%; transform: translateX(-50%); top: 46px" aria-label="Comment mode" role="toolbar">
+          <button class="ib" aria-label="Words" aria-pressed="false" title="Words: select them">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M2.500 4h4M5 8h5M8.500 12h5"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-label="Pin" aria-pressed="true" title="Pin: click a spot">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M9.5 2 14 6.5l-2 .7-2.5 2.5.3 3-1.3 1.3L2 7.5l1.3-1.3 3 .3 2.5-2.5ZM5.5 10.5 2 14"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-label="Area" aria-pressed="false" title="Area: drag over it">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M2.5 5V2.5H5M11 2.5h2.5V5M13.5 11v2.5H11M5 13.5H2.5V11"></path>
+            </svg>
+          </button>
+          <span class="sp"></span>
+          <span class="hn" style="width: 144px">Click a spot</span>
+          <span class="kh">
+            <kbd>Esc</kbd>
+            Done
+          </span>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 340px">
+      <div class="cap">
+        <h2>The Comments window</h2>
+        <span class="clip">unread first, then the newest</span>
+      </div>
+      <div class="srf" style="height: 320px">
+        <div class="twh">
+          <h3>Comments</h3>
+          <button class="ib" aria-label="Expand All" title="Expand All">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 6.500V2M5.500 4.500 8 2l2.500 2.500M8 9.500V14M5.500 11.500 8 14l2.500-2.500M3 8h10"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-label="Minimize All" title="Minimize All">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 2v4M5.500 4 8 6.500 10.500 4M8 14v-4M5.500 12 8 9.500l2.500 2.500M3 8h10"></path>
+            </svg>
+          </button>
+          <button class="ib" aria-label="Filter" title="Filter">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path>
+            </svg>
+          </button>
+        </div>
+        <div style="padding: 4px 0">
+          <div class="pg">Unread</div>
+          <button class="trw">
+            <span class="ag">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M8 2v12M2.8 5l10.4 6M13.2 5 2.8 11"></path>
+              </svg>
+            </span>
+            <span class="tx">
+              <span class="clip" style="color: var(--fg-strong)">It should. “0 days left” reads as if it were over.</span>
+              <span class="clip sub">certificate-expiry.md:3, 11:20</span>
+            </span>
+            <span class="sub">2</span>
+            <span class="un" aria-label="Unread" role="img"></span>
+          </button>
+          <button class="trw">
+            <span class="ag">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M8 2v12M2.8 5l10.4 6M13.2 5 2.8 11"></path>
+              </svg>
+            </span>
+            <span class="tx">
+              <span class="clip" style="color: var(--fg-strong)">Then a day is lost at midnight.</span>
+              <span class="clip sub">CertificateExpiryMapper.cs:22, 10:12</span>
+            </span>
+            <span class="sub">2</span>
+            <span class="un" aria-label="Unread" role="img"></span>
+          </button>
+          <div class="px"></div>
+          <button class="trw">
+            <span class="yo"><span class="busy" aria-label="Working" role="status"></span></span>
+            <span class="tx"><span class="clip">Reading the section…</span><span class="clip sub">certificate-expiry.md:5, now</span></span>
+            <span class="sub">1</span>
+          </button>
+          <button class="trw">
+            <span class="ag">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M8 2v12M2.8 5l10.4 6M13.2 5 2.8 11"></path>
+              </svg>
+            </span>
+            <span class="tx"><span class="clip">The server’s, in UTC. I wrote that down and</span><span class="clip sub">certificate-expiry.md:1, 10:42</span></span>
+            <span class="sub">2</span>
+          </button>
+          <button class="trw">
+            <span class="yo">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5ZM8 5.25v4M6 7.25h4"></path>
+              </svg>
+            </span>
+            <span class="tx"><span class="clip">Good. Link the runbook here later.</span><span class="clip sub">certificate-expiry.md:8, yesterday</span></span>
+            <span class="sub">3</span>
+          </button>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 284px">
+      <div class="cap">
+        <h2>The page</h2>
+        <span class="clip">right-click with nothing selected</span>
+      </div>
+      <div class="pp" style="width: 284px" aria-label="certificate-expiry.md" role="menu">
+        <div class="pb">
+          <button class="pr" aria-checked="false" aria-disabled="false" data-on="true" data-red="false" role="menuitem">
+            <span class="pi">
+              <svg class="art" aria-hidden="true" height="14" viewBox="0 0 16 16" width="14">
+                <path class="gsc" d="M2.5 13.5V8a5.5 5.5 0 1 1 5.5 5.5zM8 5.5v5M5.5 8h5"></path>
+                <path d=""></path>
+                <path d=""></path>
+              </svg>
+            </span>
+            <span class="pl" title="Comment…">Comment…</span>
+            <kbd class="pk">⌥⌘M</kbd>
+          </button>
+          <div class="px" role="separator"></div>
+          <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+            <span class="pi"></span>
+            <span class="pl" title="Next Comment">Next Comment</span>
+            <kbd class="pk">⌥⌘↓</kbd>
+          </button>
+          <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+            <span class="pi"></span>
+            <span class="pl" title="Previous Comment">Previous Comment</span>
+            <kbd class="pk">⌥⌘↑</kbd>
+          </button>
+          <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+            <span class="pi">
+              <svg class="art" aria-hidden="true" height="14" viewBox="0 0 16 16" width="14">
+                <path class="gsc" d="M2.5 3.5C2.5 2.95 2.95 2.5 3.5 2.5H12.5C13.05 2.5 13.5 2.95 13.5 3.5V10.5C13.5 11.05 13.05 11.5 12.5 11.5H7L4 14V11.5H3.5C2.95 11.5 2.5 11.05 2.5 10.5V3.5ZM5 5.5H11M5 8H9">
+                </path>
+                <path d=""></path>
+                <path d=""></path>
+              </svg>
+            </span>
+            <span class="pl" title="Show All Comments">Show All Comments</span>
+          </button>
+          <div class="px" role="separator"></div>
+          <button class="pr" aria-checked="false" aria-disabled="true" data-on="false" data-red="false" role="menuitem">
+            <span class="pi">
+              <svg class="art" aria-hidden="true" height="14" viewBox="0 0 16 16" width="14">
+                <path class="gsc" d="M4 3.5L10 3.5A1.5 1.5 0 0 1 11.5 5L11.5 12A1.5 1.5 0 0 1 10 13.5L4 13.5A1.5 1.5 0 0 1 2.5 12L2.5 5A1.5 1.5 0 0 1 4 3.5Z"></path>
+                <path class="gfc" d="M5.5 6L8.5 6A0.5 0.5 0 0 1 9 6.5L9 6.5A0.5 0.5 0 0 1 8.5 7L5.5 7A0.5 0.5 0 0 1 5 6.5L5 6.5A0.5 0.5 0 0 1 5.5 6ZM5.5 8L8.5 8A0.5 0.5 0 0 1 9 8.5L9 8.5A0.5 0.5 0 0 1 8.5 9L5.5 9A0.5 0.5 0 0 1 5 8.5L5 8.5A0.5 0.5 0 0 1 5.5 8ZM5.5 10L8.5 10A0.5 0.5 0 0 1 9 10.5L9 10.5A0.5 0.5 0 0 1 8.5 11L5.5 11A0.5 0.5 0 0 1 5 10.5L5 10.5A0.5 0.5 0 0 1 5.5 10Z">
+                </path>
+                <path class="gfc ge" d="M11 2H11.6C12.37 2 13 2.63 13 3.4V3.91C13 3.94 13 3.97 13 4V11.55C13.61 11.11 14 10.4 14 9.6V3.4C14 2.07 12.93 1 11.6 1H6.4C5.6 1 4.89 1.39 4.45 2H6.4H11Z">
+                </path>
+              </svg>
+            </span>
+            <span class="pl" title="Copy">Copy</span>
+            <span class="pd" title="Nothing selected">Nothing selected</span>
+          </button>
+          <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+            <span class="pi">
+              <svg class="art" aria-hidden="true" height="14" viewBox="0 0 16 16" width="14">
+                <path class="gsc" d="M4 3.5L10 3.5A1.5 1.5 0 0 1 11.5 5L11.5 12A1.5 1.5 0 0 1 10 13.5L4 13.5A1.5 1.5 0 0 1 2.5 12L2.5 5A1.5 1.5 0 0 1 4 3.5Z"></path>
+                <path class="gfc" d="M5.5 6L8.5 6A0.5 0.5 0 0 1 9 6.5L9 6.5A0.5 0.5 0 0 1 8.5 7L5.5 7A0.5 0.5 0 0 1 5 6.5L5 6.5A0.5 0.5 0 0 1 5.5 6ZM5.5 8L8.5 8A0.5 0.5 0 0 1 9 8.5L9 8.5A0.5 0.5 0 0 1 8.5 9L5.5 9A0.5 0.5 0 0 1 5 8.5L5 8.5A0.5 0.5 0 0 1 5.5 8ZM5.5 10L8.5 10A0.5 0.5 0 0 1 9 10.5L9 10.5A0.5 0.5 0 0 1 8.5 11L5.5 11A0.5 0.5 0 0 1 5 10.5L5 10.5A0.5 0.5 0 0 1 5.5 10Z">
+                </path>
+                <path class="gfc ge" d="M11 2H11.6C12.37 2 13 2.63 13 3.4V3.91C13 3.94 13 3.97 13 4V11.55C13.61 11.11 14 10.4 14 9.6V3.4C14 2.07 12.93 1 11.6 1H6.4C5.6 1 4.89 1.39 4.45 2H6.4H11Z">
+                </path>
+              </svg>
+            </span>
+            <span class="pl" title="Copy Path/Reference…">Copy Path/Reference…</span>
+            <kbd class="pk">⇧⌘C</kbd>
+          </button>
+          <div class="px" role="separator"></div>
+          <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+            <span class="pi"></span>
+            <span class="pl" title="Minimize All">Minimize All</span>
+          </button>
+          <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+            <span class="pi">
+              <svg class="art" aria-hidden="true" height="14" viewBox="0 0 16 16" width="14">
+                <path class="gsc" d="M4.5 5.5L8 2L11.5 5.5M4.5 10.5L8 14L11.5 10.5"></path>
+                <path d=""></path>
+                <path d=""></path>
+              </svg>
+            </span>
+            <span class="pl" title="Expand All">Expand All</span>
+          </button>
+        </div>
+        <div class="pt">
+          <label class="ask">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+            </svg>
+            <input aria-label="Ask Claude about this page" placeholder="Ask Claude about this page" type="text">
+            <kbd class="pk">⌥⌘I</kbd>
+          </label>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 280px">
+      <div class="cap">
+        <h2>A thread’s ⋯</h2>
+        <span class="clip">Status: only on a code host</span>
+      </div>
+      <div class="pp" style="width: 280px" aria-label="Thread" role="menu">
+        <div class="pb">
+          <button class="pr" aria-checked="false" aria-disabled="false" data-on="true" data-red="false" role="menuitem">
+            <span class="pi"></span>
+            <span class="pl" title="Minimize">Minimize</span>
+            <kbd class="pk">Esc</kbd>
+          </button>
+          <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+            <span class="pi">
+              <svg class="art" aria-hidden="true" height="14" viewBox="0 0 16 16" width="14">
+                <path class="gsc" d="M1.5 8A6.5 6.5 0 1 1 14.5 8A6.5 6.5 0 1 1 1.5 8ZM5.25 8A2.75 6.5 0 1 1 10.75 8A2.75 6.5 0 1 1 5.25 8ZM1.5 8H14.5M2.6 4.75H13.4M2.6 11.25H13.4">
+                </path>
+                <path d=""></path>
+                <path d=""></path>
+              </svg>
+            </span>
+            <span class="pl" title="Open in Browser">Open in Browser</span>
+          </button>
+          <div class="px" role="separator"></div>
+          <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+            <span class="pi"></span>
+            <span class="pl" title="Copy Text">Copy Text</span>
+            <kbd class="pk">⌘C</kbd>
+          </button>
+          <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+            <span class="pi"></span>
+            <span class="pl" title="Copy Link">Copy Link</span>
+          </button>
+          <div class="px" role="separator"></div>
+          <div class="psub">
+            <button class="pr" aria-disabled="false" aria-expanded="false" aria-haspopup="menu" data-on="false" data-red="false" role="menuitem">
+              <span class="pi"></span>
+              <span class="pl" title="Status">Status</span>
+              <span class="pv">Active</span>
+              <svg class="pa" aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+              </svg>
+            </button>
+          </div>
+          <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+            <span class="pi"></span>
+            <span class="pl" title="Mark as Unread">Mark as Unread</span>
+          </button>
+          <div class="px" role="separator"></div>
+          <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+            <span class="pi"></span>
+            <span class="pl" title="Minimize All">Minimize All</span>
+          </button>
+          <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitem">
+            <span class="pi">
+              <svg class="art" aria-hidden="true" height="14" viewBox="0 0 16 16" width="14">
+                <path class="gsc" d="M4.5 5.5L8 2L11.5 5.5M4.5 10.5L8 14L11.5 10.5"></path>
+                <path d=""></path>
+                <path d=""></path>
+              </svg>
+            </span>
+            <span class="pl" title="Expand All">Expand All</span>
+          </button>
+          <div class="px" role="separator"></div>
+          <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="true" role="menuitem">
+            <span class="pi"></span>
+            <span class="pl" title="Delete Thread…">Delete Thread…</span>
+          </button>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>

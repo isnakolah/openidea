@@ -1,0 +1,495 @@
+<div class="ide board" style="min-height: 1434px;box-sizing:border-box;width:1440px;height:1474px" data-theme="dark">
+  <header class="top">
+    <h1>Completing code</h1>
+  </header>
+  <div class="band">
+    <section class="cell" style="width: 920px">
+      <div class="cap">
+        <h2>While you type</h2>
+        <span class="clip">the line shows what ↩ will write; documentation stays beside the list</span>
+      </div>
+      <div class="srf" style="height: 352px">
+        <div class="ed" aria-label="Editor">
+          <div class="el" data-keep=""><i data-keep="">10</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">sealed</span> <span class="sk" data-keep="">class</span> <span class="sf" data-keep="">ExpiryReport</span>(<span class="sy" data-keep="">Mapper</span> map)</div>
+          <div class="el" data-keep=""><i data-keep="">11</i>{</div>
+          <div class="el" data-keep=""><i data-keep="">12</i>    <span class="sk" data-keep="">public</span> <span class="sy" data-keep="">Rows</span> <span class="sf" data-keep="">Build</span>(<span class="sy" data-keep="">Certificates</span> all)</div>
+          <div class="el" data-keep=""><i data-keep="">13</i>    {</div>
+          <div class="el" data-keep=""><i data-keep="">14</i>        <span class="sk" data-keep="">return</span> all</div>
+          <div class="el cur" data-keep=""><i data-keep="">15</i>            .<span class="sf" data-keep="">Where</span>(c =&gt; c.<span class="sp" data-keep="">Days</span><span class="gh" data-keep="">Left(clock)</span>)</div>
+          <div class="el" data-keep=""><i data-keep="">16</i>    }</div>
+          <div class="el" data-keep=""><i data-keep="">17</i>}</div>
+        </div>
+        <div class="pp at" style="left: 208px; top: 144px; width: 680px" aria-label="Completions" role="dialog">
+          <div class="two">
+            <div style="width: 380px">
+              <div class="pb" aria-label="Completions" role="listbox">
+                <button class="pr" aria-checked="false" aria-disabled="false" aria-selected="true" data-on="true" data-red="false" role="option"><span class="pi"><span class="kd" aria-hidden="true">m</span></span><span class="pl" title="DaysLeft"><b class="hl">Days</b>Left</span><span class="pd" data-keep="" title="(IClock clock)"><span>(</span><span class="sy">IClock</span><span> clock)</span></span><span class="pv"><span class="sk">int</span></span></button>
+                <button class="pr" aria-checked="false" aria-disabled="false" aria-selected="false" data-on="false" data-red="false" role="option"><span class="pi"><span class="kd" aria-hidden="true">p</span></span><span class="pl" title="DaysValid"><b class="hl">Days</b>Valid</span><span class="pv"><span class="sk">int</span></span></button>
+                <button class="pr" aria-checked="false" aria-disabled="false" aria-selected="false" data-on="false" data-red="false" role="option"><span class="pi"><span class="kd" aria-hidden="true">p</span></span><span class="pl" title="DaysToRenew"><b class="hl">Days</b>ToRenew</span><span class="pv" data-keep=""><span class="sk">int</span><span>?</span></span></button>
+                <button class="pr" aria-checked="false" aria-disabled="false" aria-selected="false" data-on="false" data-red="false" role="option"><span class="pi"><span class="kd" aria-hidden="true">m</span></span><span class="pl" title="ExpiresInDays">ExpiresIn<b class="hl">Days</b></span><span class="pd" data-keep="" title="(int days)"><span>(</span><span class="sk">int</span><span> days)</span></span><span class="pv"><span class="sk">bool</span></span></button>
+                <button class="pr" aria-checked="false" aria-disabled="false" aria-selected="false" data-on="false" data-red="false" role="option"><span class="pi"><span class="kd" aria-hidden="true">f</span></span><span class="pl" title="GraceDays">Grace<b class="hl">Days</b></span><span class="pd" title="Certificate"><span class="sy">Certificate</span></span><span class="pv" data-keep=""><span class="sk">const</span><span> </span><span class="sk">int</span></span></button>
+                <button class="pr" aria-checked="false" aria-disabled="false" aria-selected="false" data-on="false" data-red="false" role="option">
+                  <span class="pi"><span class="kd" aria-hidden="true">m</span></span>
+                  <span class="pl" title="Deconstruct">Deconstruct</span>
+                  <span class="pd" data-keep="" title="(out string name, …)"><span>(</span><span class="sk">out</span><span> </span><span class="sk">string</span><span> name, …)</span></span>
+                  <span class="pv"><span class="sk">void</span></span>
+                </button>
+              </div>
+            </div>
+            <div class="prev">
+              <div class="ph hc"><span class="cn">DaysLeft</span><span class="clip n" title="Certificate">Certificate</span></div>
+              <pre class="cs sig" style="padding-top: 0;overflow:hidden" data-keep=""><span class="sk" data-keep="">int</span><span data-keep=""> </span><span class="sf" data-keep="">DaysLeft</span><span data-keep="">(</span><span class="sy" data-keep="">IClock</span><span data-keep=""> clock)</span></pre>
+              <div class="hr"></div>
+              <p class="cs doc">Whole days until it expires. Negative once it has passed.</p>
+            </div>
+          </div>
+          <div class="pt">
+            <span class="kh">
+              <kbd>↩</kbd>
+              Insert
+            </span>
+            <span class="kh">
+              <kbd>⇥</kbd>
+              Replace
+            </span>
+            <span class="kh">
+              <kbd>⌃Space</kbd>
+              More Names
+            </span>
+            <span class="e">
+              <button class="ib" aria-label="Sort by Name" aria-pressed="false" title="Sort by Name">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M4.5 3v10M2 10.5 4.5 13 7 10.5M9 4h5M9 8h4M9 12h2.5"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-label="Documentation" aria-pressed="true" title="Documentation (F1)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v9h-11ZM2.5 10h11"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 456px">
+      <div class="cap">
+        <h2>Parameter Info</h2>
+        <span class="clip">the argument you are at is the strong one</span>
+      </div>
+      <div class="srf" style="height: 352px">
+        <div class="ed" aria-label="Editor">
+          <div class="el" data-keep=""><i data-keep="">16</i><span class="sk" data-keep="">var</span> row = <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(</div>
+          <div class="el" data-keep=""><i data-keep="">17</i>    certificate.<span class="sp" data-keep="">Name</span>,</div>
+          <div class="el cur" data-keep=""><i data-keep="">18</i>    );</div>
+        </div>
+        <div class="pp at" style="left: 60px; top: 78px; width: 390px" aria-label="Parameters of ExpiryRow" role="dialog">
+          <div class="ph hc">
+            <span class="kd" aria-hidden="true">R</span>
+            <span class="cn">ExpiryRow</span>
+            <span class="clip n" title="Orders.Certificates">Orders.Certificates</span>
+            <span class="n">2 of 3</span>
+          </div>
+          <pre class="cs sig" style="padding-top: 0;overflow:hidden" data-keep="">(<span class="sk" data-keep="">string</span> name, <b class="now" data-keep=""><span class="sk" data-keep="">int</span> daysLeft</b>)</pre>
+          <p class="cs doc">Whole days until it expires. Negative once it has passed.</p>
+          <div class="hr"></div>
+          <div class="pb" aria-label="Other overloads" role="listbox">
+            <button class="pr" aria-checked="false" aria-disabled="false" aria-selected="false" data-on="false" data-red="false" role="option">
+              <span class="pl" data-keep="" title="(string name)"><span>(</span><span class="sk">string</span><span> name)</span></span>
+              <span class="pv">1 of 3</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" aria-selected="false" data-on="false" data-red="false" role="option">
+              <span class="pl" data-keep="" title="(string name, int daysLeft, Level level)"><span>(</span><span class="sk">string</span><span> name, </span><span class="sk">int</span><span> daysLeft, </span><span class="sy">Level</span><span> level)</span></span>
+              <span class="pv">3 of 3</span>
+            </button>
+          </div>
+          <div class="pt">
+            <span class="kh">
+              <kbd>↑↓</kbd>
+              Overload
+            </span>
+            <span class="kh">
+              <kbd>⇥</kbd>
+              Next Argument
+            </span>
+            <span class="kh">
+              <kbd>Esc</kbd>
+              Close
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="band">
+    <section class="cell" style="width: 688px">
+      <div class="cap">
+        <h2>Both at once</h2>
+        <span class="clip">parameters above the line, names under it, the ones that fit first</span>
+      </div>
+      <div class="srf" style="height: 328px">
+        <div class="ed" aria-label="Editor">
+          <div class="el" data-keep=""><i data-keep="">14</i><span class="sk" data-keep="">public</span> <span class="sy" data-keep="">ExpiryRow</span> <span class="sf" data-keep="">Map</span>(<span class="sy" data-keep="">Certificate</span> c)</div>
+          <div class="el" data-keep=""><i data-keep="">15</i>{</div>
+          <div class="el" data-keep=""><i data-keep="">16</i>    <span class="sk" data-keep="">var</span> daysLeft = <span class="sf" data-keep="">DaysLeft</span>(c.<span class="sp" data-keep="">NotAfter</span>);</div>
+          <div class="el" data-keep=""><i data-keep="">17</i>    <span class="sk" data-keep="">if</span> (daysLeft &lt; <span class="sn" data-keep="">0</span>) <span class="sk" data-keep="">return</span> <span class="sf" data-keep="">Expired</span>(c);</div>
+          <div class="el" data-keep=""><i data-keep="">18</i></div>
+          <div class="el cur" data-keep=""><i data-keep="">19</i>    <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(c.<span class="sp" data-keep="">Name</span>, da);</div>
+          <div class="el" data-keep=""><i data-keep="">20</i>}</div>
+        </div>
+        <div class="pp at" style="left: 146px; top: 52px; width: 390px" aria-label="Parameters of ExpiryRow" role="dialog">
+          <div class="ph hc">
+            <span class="kd" aria-hidden="true">R</span>
+            <span class="cn">ExpiryRow</span>
+            <span class="clip n" title="Orders.Certificates">Orders.Certificates</span>
+            <span class="n">2 of 3</span>
+          </div>
+          <pre class="cs sig" style="padding-top: 0;overflow:hidden" data-keep="">(<span class="sk" data-keep="">string</span> name, <b class="now" data-keep=""><span class="sk" data-keep="">int</span> daysLeft</b>)</pre>
+        </div>
+        <div class="pp at" style="left: 262px; top: 144px; width: 340px" aria-label="Completions for daysLeft" role="dialog">
+          <div class="pb" aria-label="Completions" role="listbox">
+            <div class="pg" role="presentation">Fits int</div>
+            <button class="pr" aria-checked="false" aria-disabled="false" aria-selected="true" data-on="true" data-red="false" role="option"><span class="pi"><span class="kd" aria-hidden="true">v</span></span><span class="pl" title="daysLeft"><b class="hl">da</b>ysLeft</span><span class="pd" title="local"><span>local</span></span><span class="pv"><span class="sk">int</span></span></button>
+            <button class="pr" aria-checked="false" aria-disabled="false" aria-selected="false" data-on="false" data-red="false" role="option"><span class="pi"><span class="kd" aria-hidden="true">m</span></span><span class="pl" title="DaysLeft"><b class="hl">Da</b>ysLeft</span><span class="pd" title="(until)"><span>(until)</span></span><span class="pv"><span class="sk">int</span></span></button>
+            <div class="pg" role="presentation">Other types</div>
+            <button class="pr" aria-checked="false" aria-disabled="false" aria-selected="false" data-on="false" data-red="false" role="option"><span class="pi"><span class="kd" aria-hidden="true">S</span></span><span class="pl" title="DateTimeOffset"><b class="hl">Da</b>teTimeOffset</span><span class="pd" title="System"><span class="sy">System</span></span></button>
+          </div>
+          <div class="pt">
+            <span class="kh">
+              <kbd>↩</kbd>
+              Insert
+            </span>
+            <span class="kh">
+              <kbd>⇥</kbd>
+              Replace
+            </span>
+            <span class="kh">
+              <kbd>⌘P</kbd>
+              Parameters
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 688px">
+      <div class="cap">
+        <h2>Rename</h2>
+        <span class="clip">type in the text; every place follows</span>
+      </div>
+      <div class="srf" style="height: 328px">
+        <div class="ed" aria-label="Editor">
+          <div class="el" data-keep=""><i data-keep="">14</i><span class="sk" data-keep="">public</span> <span class="sy" data-keep="">ExpiryRow</span> <span class="sf" data-keep="">Map</span>(<span class="sy" data-keep="">Certificate</span> certificate)</div>
+          <div class="el" data-keep=""><i data-keep="">15</i>{</div>
+          <div class="el cur" data-keep=""><i data-keep="">16</i>    <span class="sk" data-keep="">var</span> <span class="box" data-keep="">remaining</span> = <span class="sf" data-keep="">DaysLeft</span>(certificate.<span class="sp" data-keep="">NotAfter</span>);</div>
+          <div class="el" data-keep=""><i data-keep="">17</i>    <span class="sk" data-keep="">if</span> (<span class="wd" data-keep="">remaining</span> &lt; <span class="sn" data-keep="">0</span>) <span class="sk" data-keep="">return</span> <span class="sf" data-keep="">Expired</span>(certificate);</div>
+          <div class="el" data-keep=""><i data-keep="">18</i>    <span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(certificate.<span class="sp" data-keep="">Name</span>, <span class="wd" data-keep="">remaining</span>);</div>
+          <div class="el" data-keep=""><i data-keep="">19</i>}</div>
+        </div>
+        <div class="pp at" style="left: 67px; top: 78px; width: 360px" aria-label="Names for the variable" role="dialog">
+          <div class="pb" aria-label="Suggested names" role="listbox">
+            <button class="pr" aria-checked="false" aria-disabled="false" aria-selected="true" data-on="true" data-red="false" role="option">
+              <span class="pi"><span class="kd" aria-hidden="true">v</span></span>
+              <span class="pl" title="remaining">remaining</span>
+              <span class="pd" title="typed">typed</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" aria-selected="false" data-on="false" data-red="false" role="option">
+              <span class="pi"><span class="kd" aria-hidden="true">v</span></span>
+              <span class="pl" title="daysLeft">daysLeft</span>
+              <span class="pd" title="from the method">from the method</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" aria-selected="false" data-on="false" data-red="false" role="option">
+              <span class="pi"><span class="kd" aria-hidden="true">v</span></span>
+              <span class="pl" title="days">days</span>
+              <span class="pd" title="from the type">from the type</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" aria-selected="false" data-on="false" data-red="false" role="option">
+              <span class="pi"><span class="kd" aria-hidden="true">v</span></span>
+              <span class="pl" title="left">left</span>
+            </button>
+          </div>
+          <div class="pt">
+            <span class="kh">
+              <kbd>↩</kbd>
+              Rename 3 in 1 file
+            </span>
+            <span class="kh">
+              <kbd>⇧F6</kbd>
+              More Options…
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="band">
+    <section class="cell" style="width: 453px">
+      <div class="cap">
+        <h2>While it loads</h2>
+        <span class="clip">what is known comes first, the rest joins below</span>
+      </div>
+      <div class="srf" style="height: 216px">
+        <div class="ed" aria-label="Editor">
+          <div class="el" data-keep=""><i data-keep="">15</i><span class="sk" data-keep="">var</span> soon = all</div>
+          <div class="el cur" data-keep=""><i data-keep="">16</i>    .<span class="sf" data-keep="">Where</span>(c =&gt; c.<span class="sp" data-keep="">Is</span>)</div>
+        </div>
+        <div class="pp at" style="left: 114px; top: 56px; width: 334px" aria-label="Completions, loading" role="dialog">
+          <div class="pb" aria-label="Completions" role="listbox">
+            <button class="pr" aria-checked="false" aria-disabled="false" aria-selected="true" data-on="true" data-red="false" role="option"><span class="pi"><span class="kd" aria-hidden="true">p</span></span><span class="pl" title="IsExpired"><b class="hl">Is</b>Expired</span><span class="pv"><span class="sk">bool</span></span></button>
+            <button class="pr" aria-checked="false" aria-disabled="false" aria-selected="false" data-on="false" data-red="false" role="option"><span class="pi"><span class="kd" aria-hidden="true">p</span></span><span class="pl" title="IsRevoked"><b class="hl">Is</b>Revoked</span><span class="pv"><span class="sk">bool</span></span></button>
+          </div>
+          <div style="display: grid; gap: 16px; padding: 2px 14px 14px" aria-label="Loading" role="status">
+            <span class="skel" style="width: 58%"></span>
+            <span class="skel" style="width: 44%"></span>
+          </div>
+          <div class="pt">
+            <span class="kh">
+              <kbd>↩</kbd>
+              Insert
+            </span>
+            <span class="kh">
+              <kbd>⇥</kbd>
+              Replace
+            </span>
+            <span class="e"><span class="busy" style="margin-right: 8px"></span></span>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 453px">
+      <div class="cap">
+        <h2>Nothing found</h2>
+        <span class="clip">says so, and offers the nearest name</span>
+      </div>
+      <div class="srf" style="height: 216px">
+        <div class="ed" aria-label="Editor">
+          <div class="el" data-keep=""><i data-keep="">15</i><span class="sk" data-keep="">var</span> soon = all</div>
+          <div class="el cur" data-keep=""><i data-keep="">16</i>    .<span class="sf" data-keep="">Where</span>(c =&gt; c.<span class="sp" data-keep="">Expred</span>)</div>
+        </div>
+        <div class="pp at" style="left: 114px; top: 56px; width: 334px" aria-label="No completions" role="dialog">
+          <div class="cs" style="padding-top: 10px; color: var(--fg-secondary)">No name like ‘Expred’ in Certificate</div>
+          <div class="pb" aria-label="What to do instead" role="listbox">
+            <button class="pr" aria-checked="false" aria-disabled="false" aria-selected="true" data-on="true" data-red="false" role="option">
+              <span class="pi"><span class="kd" aria-hidden="true">p</span></span>
+              <span class="pl" title="Expires">Expires</span>
+              <span class="pd" title="nearest">nearest</span>
+              <span class="pv">DateTimeOffset</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" aria-selected="false" data-on="false" data-red="false" role="option">
+              <span class="pi"><span class="kd" aria-hidden="true">+</span></span>
+              <span class="pl" title="Create Property ‘Expred’">Create Property ‘Expred’</span>
+            </button>
+          </div>
+          <div class="pt">
+            <span class="kh">
+              <kbd>↩</kbd>
+              Take
+            </span>
+            <span class="kh">
+              <kbd>Esc</kbd>
+              Close
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 454px">
+      <div class="cap">
+        <h2>In the workspace file</h2>
+        <span class="clip">keys and values the file allows</span>
+      </div>
+      <div class="srf" style="height: 216px">
+        <div class="ed" aria-label="Editor">
+          <div class="el" data-keep=""><i data-keep="">4</i><span class="sp" data-keep="">"schemas"</span>: {</div>
+          <div class="el" data-keep=""><i data-keep="">5</i>    <span class="sp" data-keep="">"orders"</span>: <span class="ss" data-keep="">"write"</span>,</div>
+          <div class="el cur" data-keep=""><i data-keep="">6</i>    <span class="ss" data-keep="">"aud"</span></div>
+        </div>
+        <div class="pp at" style="left: 6px; top: 78px; width: 400px" aria-label="Keys and values" role="dialog">
+          <div class="pb" aria-label="Keys and values" role="listbox">
+            <button class="pr" aria-checked="false" aria-disabled="false" aria-selected="true" data-on="true" data-red="false" role="option">
+              <span class="pi"><span class="kd" aria-hidden="true">s</span></span>
+              <span class="pl" data-keep="" title="audit"><b class="hl">aud</b><span>it</span></span>
+              <span class="pd" title="schema">schema</span>
+              <span class="pv">41 tables</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" aria-selected="false" data-on="false" data-red="false" role="option">
+              <span class="pi"><span class="kd" aria-hidden="true">s</span></span>
+              <span class="pl" data-keep="" title="audit_archive"><b class="hl">aud</b><span>it_archive</span></span>
+              <span class="pd" title="schema">schema</span>
+              <span class="pv">6 tables</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" aria-selected="false" data-on="false" data-red="false" role="option">
+              <span class="pi"><span class="kd" aria-hidden="true">v</span></span>
+              <span class="pl" data-keep="" title="&quot;read&quot; | &quot;write&quot; | &quot;hidden&quot;"><span class="ss">"read"</span><span> | </span><span class="ss">"write"</span><span> | </span><span class="ss">"hidden"</span></span>
+              <span class="pd" title="value">value</span>
+            </button>
+          </div>
+          <div class="pt">
+            <span class="kh">
+              <kbd>↩</kbd>
+              Insert
+            </span>
+            <span class="kh">
+              <kbd>⇥</kbd>
+              Replace
+            </span>
+            <span class="kh">
+              <kbd>Esc</kbd>
+              Close
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="band">
+    <section class="cell" style="width: 453px">
+      <div class="cap">
+        <h2>Extract Variable</h2>
+        <span class="clip">one field; the names under it are ready to take</span>
+      </div>
+      <div class="srf" style="height: 258px">
+        <div class="ed" aria-label="Editor">
+          <div class="el" data-keep=""><i data-keep="">17</i><span class="sk" data-keep="">return</span> <span class="sk" data-keep="">new</span> <span class="sf" data-keep="">ExpiryRow</span>(</div>
+          <div class="el cur" data-keep=""><i data-keep="">18</i>    c.<span class="sp" data-keep="">Name</span>, <span class="se" data-keep=""><span class="sf" data-keep="">DaysLeft</span>(c.<span class="sp" data-keep="">NotAfter</span>)</span>);</div>
+        </div>
+        <div class="pp at" style="left: 123px; top: 56px; width: 320px" aria-label="Extract Variable" role="dialog">
+          <div class="ph">
+            <h3>Variable</h3>
+          </div>
+          <div class="pq" style="padding-top: 0; border: 0">
+            <div class="fd on">
+              <input aria-label="Name of the variable" type="text" value="daysLeft">
+            </div>
+          </div>
+          <div class="pb" aria-label="Suggested names" role="listbox">
+            <button class="pr" aria-checked="false" aria-disabled="false" aria-selected="true" data-on="true" data-red="false" role="option">
+              <span class="pi"><span class="kd" aria-hidden="true">v</span></span>
+              <span class="pl" title="daysLeft">daysLeft</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" aria-selected="false" data-on="false" data-red="false" role="option">
+              <span class="pi"><span class="kd" aria-hidden="true">v</span></span>
+              <span class="pl" title="days">days</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" aria-selected="false" data-on="false" data-red="false" role="option">
+              <span class="pi"><span class="kd" aria-hidden="true">v</span></span>
+              <span class="pl" title="left">left</span>
+            </button>
+          </div>
+          <div class="pt">
+            <span class="kh">
+              <kbd>↩</kbd>
+              Extract
+            </span>
+            <span class="kh">
+              <kbd>⇧F6</kbd>
+              More Options…
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 453px">
+      <div class="cap">
+        <h2>Move to Package</h2>
+        <span class="clip">the rows complete what you type</span>
+      </div>
+      <div class="srf" style="height: 258px">
+        <div class="ed" aria-label="Editor">
+          <div class="el cur" data-keep=""><i data-keep="">1</i><span class="sk" data-keep="">package</span> com.example.<span class="wd" data-keep="">orders</span>;</div>
+          <div class="el" data-keep=""><i data-keep="">2</i></div>
+          <div class="el" data-keep=""><i data-keep="">3</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">record</span> <span class="sf" data-keep="">ExpiryRow</span>(<span class="sy" data-keep="">String</span> name) {}</div>
+        </div>
+        <div class="pp at" style="left: 46px; top: 34px; width: 400px" aria-label="Move ExpiryRow to Package" role="dialog">
+          <div class="ph">
+            <h3>Move ‘ExpiryRow’ to Package</h3>
+          </div>
+          <div class="pq" style="padding-top: 0; border: 0">
+            <div class="fd on">
+              <input aria-label="Package" type="text" value="com.example.cert">
+            </div>
+          </div>
+          <div class="pb" aria-label="Packages" role="listbox">
+            <button class="pr" aria-checked="false" aria-disabled="false" aria-selected="true" data-on="true" data-red="false" role="option"><span class="pi"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M2 4.5h4l1.5 1.5H14v7H2Z"></path></svg></span><span class="pl" title="com.example.certificates"><b class="hl">com.example.cert</b>ificates</span><span class="pd" title="6 classes">6 classes</span></button>
+            <button class="pr" aria-checked="false" aria-disabled="false" aria-selected="false" data-on="false" data-red="false" role="option"><span class="pi"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M2 4.5h4l1.5 1.5H14v7H2Z"></path></svg></span><span class="pl" title="com.example.certificates.api"><b class="hl">com.example.cert</b>ificates.api</span><span class="pd" title="2 classes">2 classes</span></button>
+            <button class="pr" aria-checked="false" aria-disabled="false" aria-selected="false" data-on="false" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3v10M3 8h10"></path>
+                </svg>
+              </span>
+              <span class="pl" title="Create ‘com.example.cert’">Create ‘com.example.cert’</span>
+            </button>
+          </div>
+          <div class="pt">
+            <span class="kh">
+              <kbd>↩</kbd>
+              Move
+            </span>
+            <span class="kh">
+              <kbd>⇧F6</kbd>
+              More Options…
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 454px">
+      <div class="cap">
+        <h2>Move to a New File</h2>
+        <span class="clip">an error stands under its field</span>
+      </div>
+      <div class="srf" style="height: 258px">
+        <div class="ed" aria-label="Editor">
+          <div class="el" data-keep=""><i data-keep="">21</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">record</span> <span class="sf" data-keep="">ExpiryRow</span>(<span class="sk" data-keep="">string</span> <span class="sy" data-keep="">Name</span>);</div>
+          <div class="el cur" data-keep=""><i data-keep="">22</i><span class="sk" data-keep="">public</span> <span class="sk" data-keep="">enum</span> <span class="wd" data-keep=""><span class="sy" data-keep="">Level</span></span> { <span class="sy" data-keep="">Fine</span>, <span class="sy" data-keep="">Soon</span>, <span class="sy" data-keep="">Late</span> }</div>
+        </div>
+        <div class="pp at" style="left: 123px; top: 56px; width: 320px" aria-label="Move Level to a new file" role="dialog">
+          <div class="ph">
+            <h3>Move ‘Level’ to a New File</h3>
+          </div>
+          <div class="pq" style="padding-top: 0; border: 0">
+            <div class="fd on">
+              <input aria-label="File name" type="text" value="ExpiryRow.cs">
+            </div>
+          </div>
+          <div class="cs bad" style="padding-top: 0">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 1.75a6.25 6.25 0 1 0 0 12.5 6.25 6.25 0 0 0 0-12.5M8 4.75v4M8 11.2v.01"></path>
+            </svg>
+            <span>ExpiryRow.cs exists</span>
+          </div>
+          <div class="pb" aria-label="File names" role="listbox">
+            <button class="pr" aria-checked="false" aria-disabled="false" aria-selected="true" data-on="true" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M4 2h5l3 3v9H4ZM9 2v3h3"></path>
+                </svg>
+              </span>
+              <span class="pl" title="Level.cs">Level.cs</span>
+              <span class="pd" title="Certificates">Certificates</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" aria-selected="false" data-on="false" data-red="false" role="option">
+              <span class="pi">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M4 2h5l3 3v9H4ZM9 2v3h3"></path>
+                </svg>
+              </span>
+              <span class="pl" title="Move into ExpiryRow.cs">Move into ExpiryRow.cs</span>
+              <span class="pd" title="3 types">3 types</span>
+            </button>
+          </div>
+          <div class="pt">
+            <span class="kh">
+              <kbd>↩</kbd>
+              Move
+            </span>
+            <span class="kh">
+              <kbd>⇧F6</kbd>
+              More Options…
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>

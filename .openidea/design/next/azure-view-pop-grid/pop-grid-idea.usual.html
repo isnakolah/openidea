@@ -1,0 +1,892 @@
+<div class="ide board" style="min-height: 1152px;box-sizing:border-box;width:1440px;height:1192px" data-theme="dark">
+  <style>
+    .pl {
+      flex: none;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .pr>.pl {
+      flex: 0 1 auto;
+      min-width: 48px;
+    }
+    .pv {
+      flex: none;
+      margin-left: auto;
+      font-size: 12px;
+      color: var(--d);
+      font-variant-numeric: tabular-nums;
+    }
+    .pt {
+      flex: none;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      height: 36px;
+      padding: 0 6px;
+      border-top: 1px solid var(--border-content);
+      font-size: 12px;
+      color: var(--fg-secondary);
+    }
+    .pt .e {
+      flex: none;
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+    .kh {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 0 8px;
+      white-space: nowrap;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      flex: none;
+      height: 28px;
+      min-width: 72px;
+      padding: 0 16px;
+      border-radius: 4px;
+      box-shadow: inset 0 0 0 1px var(--border-strong);
+      color: var(--fg-strong);
+      white-space: nowrap;
+    }
+    .btn.sm {
+      height: 24px;
+      min-width: 0;
+      padding: 0 10px;
+      font-size: 12px;
+    }
+    .ib {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      color: var(--fg-muted);
+    }
+    .ib[aria-pressed="true"] {
+      background: var(--bg-selected);
+      color: var(--fg-strong);
+    }
+    .board {
+      padding: 16px 24px 24px;
+      background: var(--bg-frame);
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+    .top {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      height: 24px;
+    }
+    .top h1 {
+      white-space: nowrap;
+    }
+    .band {
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+    }
+    .cell {
+      flex: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+    .cap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 24px;
+      font-size: 12px;
+      color: var(--fg-secondary);
+      white-space: nowrap;
+    }
+    .cap h2 {
+      color: var(--fg-strong);
+    }
+    .srf {
+      position: relative;
+      border-radius: 10px;
+      background: var(--bg-island);
+    }
+    .sk {
+      color: var(--syn-keyword);
+    }
+    .ss {
+      color: var(--syn-string);
+    }
+    .sn {
+      color: var(--syn-number);
+    }
+    .sp {
+      color: var(--syn-property);
+    }
+    .tbs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      height: 38px;
+      padding: 0 8px;
+      border-bottom: 1px solid var(--border-content);
+    }
+    .tb {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      height: 28px;
+      padding: 0 8px;
+      border-radius: 6px;
+      color: var(--fg-secondary);
+      white-space: nowrap;
+    }
+    .tb.on {
+      background: var(--bg-tab-selected);
+      box-shadow: inset 0 0 0 1px var(--border-tab-selected);
+      color: var(--fg-strong);
+    }
+    .gw {
+      position: relative;
+      overflow: hidden;
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--fg-editor);
+    }
+    .gl {
+      display: grid;
+      height: 24px;
+    }
+    .gl>* {
+      min-width: 0;
+      height: 24px;
+      padding: 0 6px;
+      border-right: 1px solid var(--border-content);
+      border-bottom: 1px solid var(--border-content);
+      line-height: 23px;
+      white-space: pre;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .gl>.hd {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--bg-island);
+      color: var(--fg-strong);
+    }
+    .gl>i {
+      font-style: normal;
+      text-align: right;
+      color: var(--fg-line-number);
+    }
+    .gl>.rt {
+      text-align: right;
+    }
+    .gl>.nu {
+      font-style: italic;
+      color: var(--fg-muted);
+    }
+    .wh {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 30px;
+      padding: 0 12px;
+      border-bottom: 1px solid var(--border-content);
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--fg-editor);
+      white-space: nowrap;
+    }
+    .wh .q {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow: hidden;
+    }
+    .hb {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      height: 24px;
+      padding: 0 8px;
+      border-right: 1px solid var(--border-content);
+      border-bottom: 1px solid var(--border-content);
+      background: var(--bg-island);
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--fg-strong);
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    .hb[aria-expanded="true"] {
+      background: var(--bg-tab-selected);
+    }
+    .hb .m {
+      flex: none;
+      margin-left: auto;
+      display: flex;
+      gap: 4px;
+      color: var(--accent);
+    }
+    .hist {
+      display: flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 72px;
+      margin: 6px 14px 0;
+      border-bottom: 1px solid var(--border-strong);
+    }
+    .hist button {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      height: 72px;
+      padding: 0;
+    }
+    .hist i {
+      display: block;
+      border-radius: 4px 4px 0 0;
+      background: var(--bg-track);
+    }
+    .hist .in i {
+      background: var(--accent);
+    }
+    .ends {
+      display: flex;
+      justify-content: space-between;
+      padding: 4px 14px 6px;
+      font-size: 12px;
+      color: var(--fg-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+    .ends b {
+      font-weight: 400;
+      color: var(--fg-strong);
+    }
+    .ide {
+      --syn-type: #bcbec4;
+      --syn-punct: #bcbec4;
+      --syn-shell-command: #c57633;
+    }
+  </style>
+  <header class="top">
+    <h1>The column head answers</h1>
+  </header>
+  <div class="band">
+    <section class="cell" style="width: 1392px">
+      <div class="cap">
+        <h2>Click a column head</h2>
+        <span class="clip" title="sort it, see its shape, filter by it; the query says what you did">
+          sort it, see its shape, filter by it; the query says what you did
+        </span>
+      </div>
+      <div class="srf" style="height: 668px">
+        <div class="tbs">
+          <span class="tb on"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M2.5 3h11v10h-11ZM2.5 6.5h11M6.5 6.5V13"></path></svg>orders</span>
+          <span class="tb"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M2.5 3h11v10h-11ZM5 6l2 2-2 2M8.5 10h2.5"></path></svg>console</span>
+          <span style="flex: 1"></span>
+          <button class="btn sm">Show All Columns</button>
+          <button class="ib" aria-expanded="false" aria-haspopup="menu" aria-label="Export" title="Export">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 10V2.5M5 5.5l3-3 3 3M3 9.5V13h10V9.5"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="wh">
+          <span class="q">
+            <span class="sk">WHERE</span>
+            <span class="clip" aria-live="polite" data-keep="" title="total >= 100 and total < 250"><span>total &gt;= </span><span class="sn">100</span><span> </span><span class="sk">and</span><span> total &lt; </span><span class="sn">250</span></span>
+          </span>
+          <span class="sub" style="font-family: Inter Variable, system-ui, sans-serif">9 of 24 rows</span>
+        </div>
+        <div class="gw" style="border-radius: 0 0 10px 10px">
+          <div class="gl" style="grid-template-columns: 40px 120px 140px 150px 140px 220px 300px 282px">
+            <span class="hd" data-keep=""></span>
+            <button class="hb" aria-label="order_no" title="order_no"><span class="clip">order_no</span><span class="m"></span></button>
+            <button class="hb" aria-expanded="false" aria-haspopup="dialog" aria-label="customer_id" title="customer_id">
+              <span class="clip">customer_id</span>
+              <span class="m"></span>
+            </button>
+            <button class="hb" aria-expanded="false" aria-haspopup="dialog" aria-label="status" title="status">
+              <span class="clip">status</span>
+              <span class="m"></span>
+            </button>
+            <button class="hb" aria-expanded="true" aria-haspopup="dialog" aria-label="total" title="total">
+              <span class="clip">total</span>
+              <span class="m">
+                <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                  <path d="M2.5 3.5h11L9.5 8.5v4.5l-3-1.5v-3Z"></path>
+                </svg>
+              </span>
+            </button>
+            <button class="hb" aria-expanded="false" aria-haspopup="dialog" aria-label="placed_at" title="placed_at">
+              <span class="clip">placed_at</span>
+              <span class="m">
+                <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                  <path d="M8 3v10M4 9l4 4 4-4"></path>
+                </svg>
+              </span>
+            </button>
+            <button class="hb" aria-expanded="false" aria-haspopup="dialog" aria-label="note" title="note"><span class="clip">note</span><span class="m"></span></button>
+            <button class="hb" aria-expanded="false" aria-haspopup="dialog" aria-label="payload" title="payload">
+              <span class="clip">payload</span>
+              <span class="m"></span>
+            </button>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 120px 140px 150px 140px 220px 300px 282px">
+            <i data-keep="">1</i>
+            <span class="tx" data-keep="" title="ORD-812"><span data-keep="">ORD-812</span></span>
+            <span class="rt" data-keep="" title="4107"><span data-keep="">4107</span></span>
+            <span class="tx" data-keep="" title="paid"><span data-keep="">paid</span></span>
+            <span class="rt" data-keep="" title="248.50"><span data-keep="">248.50</span></span>
+            <span class="tx" data-keep="" title="2026-12-26 09:12:44"><span data-keep="">2026-12-26 09:12:44</span></span>
+            <span class="tx" data-keep="" title="Side door, ring twice, then leave it with the neighbour at 14"><span data-keep="">Side door, ring twice, then leave it with the neighbour at 14</span></span>
+            <span class="tx" data-keep="" title="{&quot;gift&quot;:true,&quot;lines&quot;:3,&quot;coupon&quot;:&quot;XMAS&quot;}"><span data-keep="">{</span><span class="sp" data-keep="">"gift"</span><span data-keep="">:</span><span class="sk" data-keep="">true</span><span data-keep="">,</span><span class="sp" data-keep="">"lines"</span><span data-keep="">:</span><span class="sn" data-keep="">3</span><span data-keep="">,</span><span class="sp" data-keep="">"coupon"</span><span data-keep="">:</span><span class="ss" data-keep="">"XMAS"</span><span data-keep="">}</span></span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 120px 140px 150px 140px 220px 300px 282px">
+            <i data-keep="">2</i>
+            <span class="tx" data-keep="" title="ORD-805"><span data-keep="">ORD-805</span></span>
+            <span class="rt" data-keep="" title="3866"><span data-keep="">3866</span></span>
+            <span class="tx" data-keep="" title="shipped"><span data-keep="">shipped</span></span>
+            <span class="rt" data-keep="" title="142.75"><span data-keep="">142.75</span></span>
+            <span class="tx" data-keep="" title="2026-12-25 16:08:12"><span data-keep="">2026-12-25 16:08:12</span></span>
+            <span class="nu" data-keep="" title="NULL"><span data-keep="">NULL</span></span>
+            <span class="tx" data-keep="" title="{&quot;lines&quot;:2}"><span data-keep="">{</span><span class="sp" data-keep="">"lines"</span><span data-keep="">:</span><span class="sn" data-keep="">2</span><span data-keep="">}</span></span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 120px 140px 150px 140px 220px 300px 282px">
+            <i data-keep="">3</i>
+            <span class="tx" data-keep="" title="ORD-803"><span data-keep="">ORD-803</span></span>
+            <span class="rt" data-keep="" title="4090"><span data-keep="">4090</span></span>
+            <span class="tx" data-keep="" title="shipped"><span data-keep="">shipped</span></span>
+            <span class="rt" data-keep="" title="233.10"><span data-keep="">233.10</span></span>
+            <span class="tx" data-keep="" title="2026-12-24 20:19:31"><span data-keep="">2026-12-24 20:19:31</span></span>
+            <span class="nu" data-keep="" title="NULL"><span data-keep="">NULL</span></span>
+            <span class="tx" data-keep="" title="{&quot;lines&quot;:5,&quot;gift&quot;:false}"><span data-keep="">{</span><span class="sp" data-keep="">"lines"</span><span data-keep="">:</span><span class="sn" data-keep="">5</span><span data-keep="">,</span><span class="sp" data-keep="">"gift"</span><span data-keep="">:</span><span class="sk" data-keep="">false</span><span data-keep="">}</span></span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 120px 140px 150px 140px 220px 300px 282px">
+            <i data-keep="">4</i>
+            <span class="tx" data-keep="" title="ORD-799"><span data-keep="">ORD-799</span></span>
+            <span class="rt" data-keep="" title="4107"><span data-keep="">4107</span></span>
+            <span class="tx" data-keep="" title="paid"><span data-keep="">paid</span></span>
+            <span class="rt" data-keep="" title="128.80"><span data-keep="">128.80</span></span>
+            <span class="tx" data-keep="" title="2026-12-23 15:11:42"><span data-keep="">2026-12-23 15:11:42</span></span>
+            <span class="tx" data-keep="" title="Call before 9"><span data-keep="">Call before 9</span></span>
+            <span class="tx" data-keep="" title="{&quot;lines&quot;:2}"><span data-keep="">{</span><span class="sp" data-keep="">"lines"</span><span data-keep="">:</span><span class="sn" data-keep="">2</span><span data-keep="">}</span></span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 120px 140px 150px 140px 220px 300px 282px">
+            <i data-keep="">5</i>
+            <span class="tx" data-keep="" title="ORD-798"><span data-keep="">ORD-798</span></span>
+            <span class="rt" data-keep="" title="3911"><span data-keep="">3911</span></span>
+            <span class="tx" data-keep="" title="shipped"><span data-keep="">shipped</span></span>
+            <span class="rt" data-keep="" title="164.00"><span data-keep="">164.00</span></span>
+            <span class="tx" data-keep="" title="2026-12-23 10:02:30"><span data-keep="">2026-12-23 10:02:30</span></span>
+            <span class="tx" data-keep="" title=""></span>
+            <span class="tx" data-keep="" title="{&quot;lines&quot;:2}"><span data-keep="">{</span><span class="sp" data-keep="">"lines"</span><span data-keep="">:</span><span class="sn" data-keep="">2</span><span data-keep="">}</span></span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 120px 140px 150px 140px 220px 300px 282px">
+            <i data-keep="">6</i>
+            <span class="tx" data-keep="" title="ORD-796"><span data-keep="">ORD-796</span></span>
+            <span class="rt" data-keep="" title="4107"><span data-keep="">4107</span></span>
+            <span class="tx" data-keep="" title="paid"><span data-keep="">paid</span></span>
+            <span class="rt" data-keep="" title="118.60"><span data-keep="">118.60</span></span>
+            <span class="tx" data-keep="" title="2026-12-22 14:20:05"><span data-keep="">2026-12-22 14:20:05</span></span>
+            <span class="nu" data-keep="" title="NULL"><span data-keep="">NULL</span></span>
+            <span class="tx" data-keep="" title="{&quot;lines&quot;:2,&quot;coupon&quot;:&quot;XMAS&quot;}"><span data-keep="">{</span><span class="sp" data-keep="">"lines"</span><span data-keep="">:</span><span class="sn" data-keep="">2</span><span data-keep="">,</span><span class="sp" data-keep="">"coupon"</span><span data-keep="">:</span><span class="ss" data-keep="">"XMAS"</span><span data-keep="">}</span></span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 120px 140px 150px 140px 220px 300px 282px">
+            <i data-keep="">7</i>
+            <span class="tx" data-keep="" title="ORD-794"><span data-keep="">ORD-794</span></span>
+            <span class="rt" data-keep="" title="4021"><span data-keep="">4021</span></span>
+            <span class="tx" data-keep="" title="shipped"><span data-keep="">shipped</span></span>
+            <span class="rt" data-keep="" title="205.45"><span data-keep="">205.45</span></span>
+            <span class="tx" data-keep="" title="2026-12-21 18:37:59"><span data-keep="">2026-12-21 18:37:59</span></span>
+            <span class="nu" data-keep="" title="NULL"><span data-keep="">NULL</span></span>
+            <span class="tx" data-keep="" title="{&quot;lines&quot;:3}"><span data-keep="">{</span><span class="sp" data-keep="">"lines"</span><span data-keep="">:</span><span class="sn" data-keep="">3</span><span data-keep="">}</span></span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 120px 140px 150px 140px 220px 300px 282px">
+            <i data-keep="">8</i>
+            <span class="tx" data-keep="" title="ORD-792"><span data-keep="">ORD-792</span></span>
+            <span class="rt" data-keep="" title="3980"><span data-keep="">3980</span></span>
+            <span class="tx" data-keep="" title="cancelled"><span data-keep="">cancelled</span></span>
+            <span class="rt" data-keep="" title="134.90"><span data-keep="">134.90</span></span>
+            <span class="tx" data-keep="" title="2026-12-21 08:26:40"><span data-keep="">2026-12-21 08:26:40</span></span>
+            <span class="nu" data-keep="" title="NULL"><span data-keep="">NULL</span></span>
+            <span class="tx" data-keep="" title="{&quot;lines&quot;:2,&quot;by&quot;:&quot;customer&quot;}"><span data-keep="">{</span><span class="sp" data-keep="">"lines"</span><span data-keep="">:</span><span class="sn" data-keep="">2</span><span data-keep="">,</span><span class="sp" data-keep="">"by"</span><span data-keep="">:</span><span class="ss" data-keep="">"customer"</span><span data-keep="">}</span></span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 120px 140px 150px 140px 220px 300px 282px">
+            <i data-keep="">9</i>
+            <span class="tx" data-keep="" title="ORD-790"><span data-keep="">ORD-790</span></span>
+            <span class="rt" data-keep="" title="4107"><span data-keep="">4107</span></span>
+            <span class="tx" data-keep="" title="shipped"><span data-keep="">shipped</span></span>
+            <span class="rt" data-keep="" title="187.35"><span data-keep="">187.35</span></span>
+            <span class="tx" data-keep="" title="2026-12-20 13:09:27"><span data-keep="">2026-12-20 13:09:27</span></span>
+            <span class="tx" data-keep="" title="Zoë: ring first"><span data-keep="">Zoë: ring first</span></span>
+            <span class="tx" data-keep="" title="{&quot;lines&quot;:4,&quot;gift&quot;:true}"><span data-keep="">{</span><span class="sp" data-keep="">"lines"</span><span data-keep="">:</span><span class="sn" data-keep="">4</span><span data-keep="">,</span><span class="sp" data-keep="">"gift"</span><span data-keep="">:</span><span class="sk" data-keep="">true</span><span data-keep="">}</span></span>
+          </div>
+        </div>
+        <div class="pp at" style="left: 450px; top: 96px; width: 320px" aria-label="total" role="dialog">
+          <div class="ph">
+            <h3 class="mono" style="font-size: 13px; font-weight: 500">total</h3>
+            <span class="n"><span class="sk">numeric</span>(<span class="sn">12</span>,<span class="sn">2</span>)</span>
+            <span class="e">
+              <button class="ib" aria-label="Sort Ascending" aria-pressed="false" title="Sort Ascending">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 13V3M4 7l4-4 4 4"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-label="Sort Descending" aria-pressed="false" title="Sort Descending">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3v10M4 9l4 4 4-4"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-label="Hide Column" title="Hide Column">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8M8 6.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="hist" aria-label="total, rows in each range" role="group">
+            <button class="out" aria-label="below 0: 1 row" aria-pressed="false" title="below 0: 1 row"><i style="height: 13px"></i></button>
+            <button class="out" aria-label="0 to 50: 5 rows" aria-pressed="false" title="0 to 50: 5 rows"><i style="height: 64px"></i></button>
+            <button class="out" aria-label="50 to 100: 5 rows" aria-pressed="false" title="50 to 100: 5 rows"><i style="height: 64px"></i></button>
+            <button class="in" aria-label="100 to 150: 4 rows" aria-pressed="true" title="100 to 150: 4 rows"><i style="height: 51px"></i></button>
+            <button class="in" aria-label="150 to 200: 2 rows" aria-pressed="true" title="150 to 200: 2 rows"><i style="height: 26px"></i></button>
+            <button class="in" aria-label="200 to 250: 3 rows" aria-pressed="true" title="200 to 250: 3 rows"><i style="height: 38px"></i></button>
+            <button class="out" aria-label="250 to 300: 0 rows" aria-pressed="false" title="250 to 300: 0 rows"><i style="height: 0px"></i></button>
+            <button class="out" aria-label="300 to 350: 1 row" aria-pressed="false" title="300 to 350: 1 row"><i style="height: 13px"></i></button>
+            <button class="out" aria-label="350 to 400: 1 row" aria-pressed="false" title="350 to 400: 1 row"><i style="height: 13px"></i></button>
+            <button class="out" aria-label="400 and over: 2 rows" aria-pressed="false" title="400 and over: 2 rows"><i style="height: 26px"></i></button>
+          </div>
+          <div class="ends"><span>below 0</span><b aria-live="polite">100 to 250</b><span>over 400</span></div>
+          <div class="pt">
+            <span class="kh">9 of 24 rows</span>
+            <span class="e">
+              <button class="btn sm">Clear</button>
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="band">
+    <section class="cell" style="width: 336px">
+      <div class="cap">
+        <h2>Few values</h2>
+        <span class="clip" title="each with its count">each with its count</span>
+      </div>
+      <div class="srf" style="height: 312px">
+        <div class="gw" style="border-radius: 10px">
+          <div class="gl" style="grid-template-columns: 40px 296px">
+            <span class="hd" data-keep=""></span>
+            <span class="hb" style="background: var(--bg-tab-selected)">status</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 296px"><i data-keep="">1</i><span class="tx" data-keep="" title="paid">paid</span></div>
+          <div class="gl" style="grid-template-columns: 40px 296px"><i data-keep="">2</i><span class="tx" data-keep="" title="held">held</span></div>
+          <div class="gl" style="grid-template-columns: 40px 296px"><i data-keep="">3</i><span class="tx" data-keep="" title="shipped">shipped</span></div>
+          <div class="gl" style="grid-template-columns: 40px 296px"><i data-keep="">4</i><span class="tx" data-keep="" title="shipped">shipped</span></div>
+          <div class="gl" style="grid-template-columns: 40px 296px"><i data-keep="">5</i><span class="tx" data-keep="" title="refunded">refunded</span></div>
+          <div class="gl" style="grid-template-columns: 40px 296px"><i data-keep="">6</i><span class="tx" data-keep="" title="paid">paid</span></div>
+          <div class="gl" style="grid-template-columns: 40px 296px"><i data-keep="">7</i><span class="nu" data-keep="" title="NULL">NULL</span></div>
+          <div class="gl" style="grid-template-columns: 40px 296px"><i data-keep="">8</i><span class="tx" data-keep="" title="shipped">shipped</span></div>
+          <div class="gl" style="grid-template-columns: 40px 296px"><i data-keep="">9</i><span class="tx" data-keep="" title="cancelled">cancelled</span></div>
+          <div class="gl" style="grid-template-columns: 40px 296px"><i data-keep="">10</i><span class="tx" data-keep="" title="shipped">shipped</span></div>
+          <div class="gl" style="grid-template-columns: 40px 296px"><i data-keep="">11</i><span class="tx" data-keep="" title="paid">paid</span></div>
+          <div class="gl" style="grid-template-columns: 40px 296px"><i data-keep="">12</i><span class="tx" data-keep="" title="shipped">shipped</span></div>
+        </div>
+        <div class="pp at" style="left: 8px; top: 28px; width: 320px" aria-label="status" role="dialog">
+          <div class="ph">
+            <h3 class="mono" style="font-size: 13px; font-weight: 500">status</h3>
+            <span class="n">text</span>
+            <span class="e">
+              <button class="ib" aria-label="Sort Ascending" aria-pressed="false" title="Sort Ascending">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 13V3M4 7l4-4 4 4"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-label="Sort Descending" aria-pressed="false" title="Sort Descending">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3v10M4 9l4 4 4-4"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-label="Hide Column" title="Hide Column">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8M8 6.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="pq">
+            <div class="fd">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9M10.5 10.5l3 3"></path>
+              </svg>
+              <input aria-label="Values of status" placeholder="Values of status" type="text">
+            </div>
+          </div>
+          <div class="pb" aria-label="status" role="group">
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemcheckbox">
+              <span class="pi"></span>
+              <span class="pl" title="shipped">shipped</span>
+              <span class="pv">5</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemcheckbox">
+              <span class="pi"></span>
+              <span class="pl" title="paid">paid</span>
+              <span class="pv">3</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemcheckbox">
+              <span class="pi"></span>
+              <span class="pl" title="cancelled">cancelled</span>
+              <span class="pv">1</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemcheckbox">
+              <span class="pi"></span>
+              <span class="pl" title="held">held</span>
+              <span class="pv">0</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemcheckbox">
+              <span class="pi"></span>
+              <span class="pl" title="refunded">refunded</span>
+              <span class="pv">0</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemcheckbox">
+              <span class="pi"></span>
+              <span class="pl" title="NULL">NULL</span>
+              <span class="pv">0</span>
+            </button>
+          </div>
+          <div class="pt">
+            <span class="kh">9 of 24 rows</span>
+            <span class="e">
+              <button class="btn sm">Clear</button>
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 336px">
+      <div class="cap">
+        <h2>Dates</h2>
+        <span class="clip" title="a bar a day; click two for a span">a bar a day; click two for a span</span>
+      </div>
+      <div class="srf" style="height: 312px">
+        <div class="gw" style="border-radius: 10px">
+          <div class="gl" style="grid-template-columns: 40px 296px">
+            <span class="hd" data-keep=""></span>
+            <span class="hb" style="background: var(--bg-tab-selected)">placed_at</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 296px">
+            <i data-keep="">1</i>
+            <span class="tx" data-keep="" title="2026-12-26 09:12:44">2026-12-26 09:12:44</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 296px">
+            <i data-keep="">2</i>
+            <span class="tx" data-keep="" title="2026-12-26 08:57:03">2026-12-26 08:57:03</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 296px">
+            <i data-keep="">3</i>
+            <span class="tx" data-keep="" title="2026-12-26 07:40:18">2026-12-26 07:40:18</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 296px">
+            <i data-keep="">4</i>
+            <span class="tx" data-keep="" title="2026-12-25 22:14:09">2026-12-25 22:14:09</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 296px">
+            <i data-keep="">5</i>
+            <span class="tx" data-keep="" title="2026-12-25 21:02:55">2026-12-25 21:02:55</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 296px">
+            <i data-keep="">6</i>
+            <span class="tx" data-keep="" title="2026-12-25 19:33:20">2026-12-25 19:33:20</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 296px">
+            <i data-keep="">7</i>
+            <span class="tx" data-keep="" title="2026-12-25 18:21:37">2026-12-25 18:21:37</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 296px">
+            <i data-keep="">8</i>
+            <span class="tx" data-keep="" title="2026-12-25 16:08:12">2026-12-25 16:08:12</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 296px">
+            <i data-keep="">9</i>
+            <span class="tx" data-keep="" title="2026-12-25 11:47:50">2026-12-25 11:47:50</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 296px">
+            <i data-keep="">10</i>
+            <span class="tx" data-keep="" title="2026-12-24 20:19:31">2026-12-24 20:19:31</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 296px">
+            <i data-keep="">11</i>
+            <span class="tx" data-keep="" title="2026-12-24 17:55:06">2026-12-24 17:55:06</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 296px">
+            <i data-keep="">12</i>
+            <span class="tx" data-keep="" title="2026-12-24 12:30:00">2026-12-24 12:30:00</span>
+          </div>
+        </div>
+        <div class="pp at" style="left: 8px; top: 28px; width: 320px" aria-label="placed_at" role="dialog">
+          <div class="ph">
+            <h3 class="mono" style="font-size: 13px; font-weight: 500">placed_at</h3>
+            <span class="n">timestamptz</span>
+            <span class="e">
+              <button class="ib" aria-label="Sort Ascending" aria-pressed="false" title="Sort Ascending">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 13V3M4 7l4-4 4 4"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-label="Sort Descending" aria-pressed="true" title="Sort Descending">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3v10M4 9l4 4 4-4"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-label="Hide Column" title="Hide Column">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8M8 6.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="hist" aria-label="placed_at, rows in each range" role="group">
+            <button class="in" aria-label="20 Dec: 1 row" aria-pressed="false" title="20 Dec: 1 row"><i style="height: 32px"></i></button>
+            <button class="in" aria-label="21 Dec: 2 rows" aria-pressed="false" title="21 Dec: 2 rows"><i style="height: 64px"></i></button>
+            <button class="in" aria-label="22 Dec: 1 row" aria-pressed="false" title="22 Dec: 1 row"><i style="height: 32px"></i></button>
+            <button class="in" aria-label="23 Dec: 2 rows" aria-pressed="false" title="23 Dec: 2 rows"><i style="height: 64px"></i></button>
+            <button class="in" aria-label="24 Dec: 1 row" aria-pressed="false" title="24 Dec: 1 row"><i style="height: 32px"></i></button>
+            <button class="in" aria-label="25 Dec: 1 row" aria-pressed="false" title="25 Dec: 1 row"><i style="height: 32px"></i></button>
+            <button class="in" aria-label="26 Dec: 1 row" aria-pressed="false" title="26 Dec: 1 row"><i style="height: 32px"></i></button>
+          </div>
+          <div class="ends"><span>20 Dec</span><b aria-live="polite">all</b><span>26 Dec</span></div>
+          <div class="pt">
+            <span class="kh">9 of 24 rows</span>
+            <span class="e">
+              <button class="btn sm">Clear</button>
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 336px">
+      <div class="cap">
+        <h2>Text</h2>
+        <span class="clip" title="missing, empty and long are not the same">missing, empty and long are not the same</span>
+      </div>
+      <div class="srf" style="height: 312px">
+        <div class="gw" style="border-radius: 10px">
+          <div class="gl" style="grid-template-columns: 40px 296px">
+            <span class="hd" data-keep=""></span>
+            <span class="hb" style="background: var(--bg-tab-selected)">note</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 296px">
+            <i data-keep="">1</i>
+            <span class="tx" data-keep="" title="Side door, ring twice, then leave it with the neighbour at 14">Side door, ring twice, then leave it with the neighbour at 14</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 296px">
+            <i data-keep="">2</i>
+            <span class="tx" data-keep="" title="Zoë: “crème” ×2, no nuts">Zoë: “crème” ×2, no nuts</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 296px"><i data-keep="">3</i><span class="nu" data-keep="" title="NULL">NULL</span></div>
+          <div class="gl" style="grid-template-columns: 40px 296px"><i data-keep="">4</i><span class="tx" data-keep="" title=""></span></div>
+          <div class="gl" style="grid-template-columns: 40px 296px">
+            <i data-keep="">5</i>
+            <span class="tx" data-keep="" title="Arrived broken ↵ photo attached">Arrived broken ↵ photo attached</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 296px"><i data-keep="">6</i><span class="nu" data-keep="" title="NULL">NULL</span></div>
+          <div class="gl" style="grid-template-columns: 40px 296px">
+            <i data-keep="">7</i>
+            <span class="tx" data-keep="" title="imported without a status">imported without a status</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 296px"><i data-keep="">8</i><span class="nu" data-keep="" title="NULL">NULL</span></div>
+          <div class="gl" style="grid-template-columns: 40px 296px"><i data-keep="">9</i><span class="tx" data-keep="" title="Ordered twice">Ordered twice</span></div>
+          <div class="gl" style="grid-template-columns: 40px 296px"><i data-keep="">10</i><span class="nu" data-keep="" title="NULL">NULL</span></div>
+          <div class="gl" style="grid-template-columns: 40px 296px"><i data-keep="">11</i><span class="nu" data-keep="" title="NULL">NULL</span></div>
+          <div class="gl" style="grid-template-columns: 40px 296px"><i data-keep="">12</i><span class="tx" data-keep="" title="PO 4500 117">PO 4500 117</span></div>
+        </div>
+        <div class="pp at" style="left: 8px; top: 28px; width: 320px" aria-label="note" role="dialog">
+          <div class="ph">
+            <h3 class="mono" style="font-size: 13px; font-weight: 500">note</h3>
+            <span class="n">text</span>
+            <span class="e">
+              <button class="ib" aria-label="Sort Ascending" aria-pressed="false" title="Sort Ascending">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 13V3M4 7l4-4 4 4"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-label="Sort Descending" aria-pressed="false" title="Sort Descending">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3v10M4 9l4 4 4-4"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-label="Hide Column" title="Hide Column">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8M8 6.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="pq">
+            <div class="fd">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9M10.5 10.5l3 3"></path>
+              </svg>
+              <input aria-label="Kinds of note" placeholder="Kinds of note" type="text">
+            </div>
+          </div>
+          <div class="pb" aria-label="note" role="group">
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemcheckbox">
+              <span class="pi"></span>
+              <span class="pl" title="Has Text">Has Text</span>
+              <span class="pv">3</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemcheckbox">
+              <span class="pi"></span>
+              <span class="pl" title="Empty">Empty</span>
+              <span class="pv">1</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemcheckbox">
+              <span class="pi"></span>
+              <span class="pl" title="Over 40 Letters">Over 40 Letters</span>
+              <span class="pv">1</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemcheckbox">
+              <span class="pi"></span>
+              <span class="pl" title="NULL">NULL</span>
+              <span class="pv">5</span>
+            </button>
+          </div>
+          <div class="pt">
+            <span class="kh">9 of 24 rows</span>
+            <span class="e">
+              <button class="btn sm">Clear</button>
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="cell" style="width: 336px">
+      <div class="cap">
+        <h2>JSON</h2>
+        <span class="clip" title="its keys are the values">its keys are the values</span>
+      </div>
+      <div class="srf" style="height: 312px">
+        <div class="gw" style="border-radius: 10px">
+          <div class="gl" style="grid-template-columns: 40px 296px">
+            <span class="hd" data-keep=""></span>
+            <span class="hb" style="background: var(--bg-tab-selected)">payload</span>
+          </div>
+          <div class="gl" style="grid-template-columns: 40px 296px"><i data-keep="">1</i><span class="tx" data-keep="" title="{&quot;gift&quot;:true,&quot;lines&quot;:3,&quot;coupon&quot;:&quot;XMAS&quot;}">{<span class="sp" data-keep="">"gift"</span>:<span class="sk" data-keep="">true</span>,<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">3</span>,<span class="sp" data-keep="">"coupon"</span>:<span class="ss" data-keep="">"XMAS"</span>}</span></div>
+          <div class="gl" style="grid-template-columns: 40px 296px"><i data-keep="">2</i><span class="tx" data-keep="" title="{&quot;lines&quot;:12,&quot;reason&quot;:&quot;credit&quot;}">{<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">12</span>,<span class="sp" data-keep="">"reason"</span>:<span class="ss" data-keep="">"credit"</span>}</span></div>
+          <div class="gl" style="grid-template-columns: 40px 296px"><i data-keep="">3</i><span class="tx" data-keep="" title="{&quot;lines&quot;:1}">{<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">1</span>}</span></div>
+          <div class="gl" style="grid-template-columns: 40px 296px"><i data-keep="">4</i><span class="tx" data-keep="" title="{&quot;lines&quot;:1,&quot;replacement&quot;:&quot;ORD-774&quot;}">{<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">1</span>,<span class="sp" data-keep="">"replacement"</span>:<span class="ss" data-keep="">"ORD-774"</span>}</span></div>
+          <div class="gl" style="grid-template-columns: 40px 296px"><i data-keep="">5</i><span class="tx" data-keep="" title="{&quot;lines&quot;:2,&quot;photos&quot;:[&quot;a.jpg&quot;,&quot;b.jpg&quot;]}">{<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">2</span>,<span class="sp" data-keep="">"photos"</span>:[<span class="ss" data-keep="">"a.jpg"</span>,<span class="ss" data-keep="">"b.jpg"</span>]}</span></div>
+          <div class="gl" style="grid-template-columns: 40px 296px"><i data-keep="">6</i><span class="tx" data-keep="" title="{&quot;gift&quot;:true,&quot;lines&quot;:4}">{<span class="sp" data-keep="">"gift"</span>:<span class="sk" data-keep="">true</span>,<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">4</span>}</span></div>
+          <div class="gl" style="grid-template-columns: 40px 296px"><i data-keep="">7</i><span class="nu" data-keep="" title="NULL">NULL</span></div>
+          <div class="gl" style="grid-template-columns: 40px 296px"><i data-keep="">8</i><span class="tx" data-keep="" title="{&quot;lines&quot;:2}">{<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">2</span>}</span></div>
+          <div class="gl" style="grid-template-columns: 40px 296px"><i data-keep="">9</i><span class="tx" data-keep="" title="{&quot;lines&quot;:1,&quot;by&quot;:&quot;customer&quot;}">{<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">1</span>,<span class="sp" data-keep="">"by"</span>:<span class="ss" data-keep="">"customer"</span>}</span></div>
+          <div class="gl" style="grid-template-columns: 40px 296px"><i data-keep="">10</i><span class="tx" data-keep="" title="{&quot;lines&quot;:5,&quot;gift&quot;:false}">{<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">5</span>,<span class="sp" data-keep="">"gift"</span>:<span class="sk" data-keep="">false</span>}</span></div>
+          <div class="gl" style="grid-template-columns: 40px 296px"><i data-keep="">11</i><span class="tx" data-keep="" title="{&quot;lines&quot;:2}">{<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">2</span>}</span></div>
+          <div class="gl" style="grid-template-columns: 40px 296px"><i data-keep="">12</i><span class="tx" data-keep="" title="{&quot;lines&quot;:3,&quot;po&quot;:&quot;4500 117&quot;}">{<span class="sp" data-keep="">"lines"</span>:<span class="sn" data-keep="">3</span>,<span class="sp" data-keep="">"po"</span>:<span class="ss" data-keep="">"4500 117"</span>}</span></div>
+        </div>
+        <div class="pp at" style="left: 8px; top: 28px; width: 320px" aria-label="payload" role="dialog">
+          <div class="ph">
+            <h3 class="mono" style="font-size: 13px; font-weight: 500">payload</h3>
+            <span class="n">jsonb</span>
+            <span class="e">
+              <button class="ib" aria-label="Sort Ascending" aria-pressed="false" title="Sort Ascending">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 13V3M4 7l4-4 4 4"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-label="Sort Descending" aria-pressed="false" title="Sort Descending">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3v10M4 9l4 4 4-4"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-label="Hide Column" title="Hide Column">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8M8 6.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="pq">
+            <div class="fd">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9M10.5 10.5l3 3"></path>
+              </svg>
+              <input aria-label="Keys of payload" placeholder="Keys of payload" type="text">
+            </div>
+          </div>
+          <div class="pb" style="max-height: 168px; overflow: auto;overflow:hidden" aria-label="payload" role="group">
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemcheckbox">
+              <span class="pi"></span>
+              <span class="pl" title="lines">lines</span>
+              <span class="pv">9</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemcheckbox">
+              <span class="pi"></span>
+              <span class="pl" title="gift">gift</span>
+              <span class="pv">3</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemcheckbox">
+              <span class="pi"></span>
+              <span class="pl" title="coupon">coupon</span>
+              <span class="pv">2</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemcheckbox">
+              <span class="pi"></span>
+              <span class="pl" title="by">by</span>
+              <span class="pv">1</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemcheckbox">
+              <span class="pi"></span>
+              <span class="pl" title="photos">photos</span>
+              <span class="pv">0</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemcheckbox">
+              <span class="pi"></span>
+              <span class="pl" title="po">po</span>
+              <span class="pv">0</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemcheckbox">
+              <span class="pi"></span>
+              <span class="pl" title="reason">reason</span>
+              <span class="pv">0</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemcheckbox">
+              <span class="pi"></span>
+              <span class="pl" title="replacement">replacement</span>
+              <span class="pv">0</span>
+            </button>
+            <button class="pr" aria-checked="false" aria-disabled="false" data-on="false" data-red="false" role="menuitemcheckbox">
+              <span class="pi"></span>
+              <span class="pl" title="NULL">NULL</span>
+              <span class="pv">0</span>
+            </button>
+          </div>
+          <div class="pt">
+            <span class="kh">9 of 24 rows</span>
+            <span class="e">
+              <button class="btn sm">Clear</button>
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>

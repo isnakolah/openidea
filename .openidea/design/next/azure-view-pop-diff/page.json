@@ -1,0 +1,29 @@
+{
+  "title": "Diff, merge and comparison",
+  "group": "azure-popups",
+  "place": 90,
+  "ownStyles": true,
+  "rows": [
+    { "id": "code-everything-that-shows-code", "title": "Code: everything that shows code" }
+  ],
+  "frames": [
+    {
+      "id": "pop-diff",
+      "title": "Diff, merge and comparison",
+      "caption": "The standard for every popup, and what each gains.",
+      "row": "code-everything-that-shows-code",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 2027,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 2067 },
+        { "id": "ignore", "title": "Ignore", "height": 2067 },
+        { "id": "highlight", "title": "Highlight", "height": 2067 },
+        { "id": "appearance", "title": "Appearance", "height": 2067 },
+        { "id": "on-synchronize", "title": "On Synchronize", "height": 2067 },
+        { "id": "move-to", "title": "Move To", "height": 2067 }
+      ]
+    }
+  ]
+}
