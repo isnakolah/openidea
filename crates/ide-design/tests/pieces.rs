@@ -452,6 +452,36 @@ fn a_page_is_arranged() {
 }
 
 #[test]
+fn a_group_has_a_story_and_its_pages_stand_in_parts() {
+    let dir = project(&[]);
+    let arrange = |json: &str| {
+        let input: PageInput = serde_json::from_str(json).unwrap();
+        draw::arrange(dir.path(), &book(dir.path()), &input).map(|a| a.apply(dir.path()).unwrap())
+    };
+    arrange(
+        r#"{"page": "add-from-ticket", "group": "Tickets", "story": " As a planner,\n I want tickets on the board. ",
+            "part": "From the bar"}"#,
+    )
+    .unwrap();
+    let after = book(dir.path());
+    let page = |book: &DesignBook| book.pages.iter().find(|p| p.id == "add-from-ticket").unwrap().clone();
+    let group = |book: &DesignBook| book.groups.iter().find(|g| g.id == "tickets").unwrap().clone();
+    assert_eq!(group(&after).story.as_deref(), Some("As a planner, I want tickets on the board."));
+    assert_eq!(group(&after).parts, [DesignRow { id: "from-the-bar".into(), title: "From the bar".into() }]);
+    assert_eq!(page(&after).part.as_deref(), Some("from-the-bar"));
+
+    // The same title is the same part, and an empty story takes it away.
+    arrange(r#"{"page": "add-from-ticket", "part": "from the BAR", "story": ""}"#).unwrap();
+    assert_eq!((group(&book(dir.path())).parts.len(), group(&book(dir.path())).story), (1, None));
+
+    // A part belongs to its group.
+    arrange(r#"{"page": "add-from-ticket", "group": "Orders"}"#).unwrap();
+    assert_eq!(page(&book(dir.path())).part, None);
+    arrange(r#"{"page": "add-from-ticket", "group": ""}"#).unwrap();
+    assert!(arrange(r#"{"page": "add-from-ticket", "story": "x"}"#).unwrap_err().message.contains("no group"));
+}
+
+#[test]
 fn an_agent_reads_in_parts() {
     let dir = project(&[]);
     let (book, shared) = (book(dir.path()), Shared::read(dir.path()).unwrap());

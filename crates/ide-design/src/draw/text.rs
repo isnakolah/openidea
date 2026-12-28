@@ -164,6 +164,7 @@ fn stands(page: &DesignPage) -> String {
         DesignStanding::Chosen => {
             format!("{} is chosen", page.choice.as_ref().and_then(|c| c.chosen.as_deref()).unwrap_or("one"))
         }
+        DesignStanding::Task if page.approval.as_ref().is_some_and(|a| a.kept) => "approved".into(),
         DesignStanding::Task if number.is_none() => "a task of another copy".into(),
         DesignStanding::Task => format!("task{of}"),
         DesignStanding::Building => format!("being built by{of}"),
@@ -254,6 +255,16 @@ pub fn page_text(root: &Path, book: &DesignBook, page: &str) -> IdeResult<String
         DesignShelf::Built => format!("{} \"{}\", built\n", page.id, page.title),
         DesignShelf::Next => format!("{} \"{}\", coming next: {}\n", page.id, page.title, stands(page)),
     };
+    let group = book.groups.iter().find(|g| Some(&g.id) == page.group.as_ref());
+    if let Some(group) = group.filter(|_| page.shelf == DesignShelf::Next) {
+        let part = group.parts.iter().find(|p| Some(&p.id) == page.part.as_ref());
+        if let Some(part) = part {
+            out.push_str(&format!("In {}, part \"{}\"\n", group.title, part.title));
+        }
+        if let Some(story) = &group.story {
+            out.push_str(&format!("Story of {}: {story}\n", group.title));
+        }
+    }
     let mut row = None;
     for f in book.frames.iter().filter(|f| f.page == page.id) {
         if f.row != row {
