@@ -1,0 +1,498 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Following the Tester in the browser</title><script src="./support.js"></script></head><body><x-dc>
+<helmet><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet"><style>
+body{margin:0}
+.ide{color-scheme:dark;
+--bg-frame:#26282c;--bg-island:#191a1c;--bg-elev:#212326;--bg-popup:#26282c;--bg-tooltip:#33353b;--bg-field:#191a1c;--bg-hover:#ffffff17;--bg-pressed:#ffffff29;--bg-selected:#2a4371;--bg-tab-selected:#233558;--bg-track:#40434a;--border-content:#33353b;--border-strong:#40434a;--border-popup:#40434a;--border-tab-selected:#2e4d89;--fg-strong:#dfe1e5;--fg:#d1d3d9;--fg-secondary:#9fa2a8;--fg-muted:#8c8f95;--fg-faint:#5f6269;
+--accent:#3871e1;--on-accent:#ffffff;--link:#71a1fe;--danger:#f57e84;--warning:#d59637;--success:#6db083;--info:#548af7;--bg-feedback-error:#56272b;--border-feedback-error:#80383e;--bg-feedback-warning:#44321d;--border-feedback-warning:#694820;--bg-feedback-success:#203b2a;--border-feedback-success:#29583c;--bg-feedback-info:#233558;--border-feedback-info:#2e4d89;
+--fg-editor:#bcbec4;--syn-keyword:#cf8e6d;--syn-string:#6aab73;--syn-number:#2aacb8;--syn-function:#56a8f5;--syn-property:#c77dbb;--syn-tag:#d5b778;--syn-comment:#7a7e85;--chart-1:#3871e1;--chart-2:#42c3d4;--chart-before:#8c8f95;--map-line:#4b5059;
+--env-dev-bg:#191a1c;--env-dev-fg:#dfe1e5;--env-dev-line:#5f6269;--env-nonprod-bg:#40434a;--env-nonprod-fg:#dfe1e5;--env-nonprod-line:#5f6269;--env-prod-bg:#dfe1e5;--env-prod-fg:#191a1c;--env-prod-line:#dfe1e5;--kind-deploy:#3871e1;--kind-config:#c77dbb;--kind-database:#2aa395;--kind-events:#b78cf2;--kind-infra:#9fa2a8;--role-lead:#b3ae60;--role-builder:#2aa395;--role-tester:#6db083;--role-reviewer:#c77dbb;--status-testing:#3bb0ba;--status-review:#b78cf2;
+--shadow-popup:0 6px 20px rgba(0,0,0,.45);--shadow-dialog:0 0 0 .5px rgba(0,0,0,.6),0 10px 24px rgba(0,0,0,.35),0 24px 72px rgba(0,0,0,.45);
+--mono:"JetBrains Mono",ui-monospace,Menlo,monospace;font-family:Inter,system-ui,sans-serif;font-size:13px;line-height:1.4;color:var(--fg)}
+.ide[data-theme="light"]{color-scheme:light;
+--bg-frame:#e9eaee;--bg-island:#ffffff;--bg-elev:#f7f8f9;--bg-popup:#ffffff;--bg-tooltip:#ffffff;--bg-field:#ffffff;--bg-hover:#00000012;--bg-pressed:#00000020;--bg-selected:#d0dffe;--bg-tab-selected:#e3ebfe;--bg-track:#dddfe4;--border-content:#dddfe4;--border-strong:#d1d3d9;--border-popup:#d1d3d9;--border-tab-selected:#a7c5ff;--fg-strong:#000000;--fg:#000000;--fg-secondary:#5f6269;--fg-muted:#6c707e;--fg-faint:#9fa2a8;
+--accent:#3871e1;--on-accent:#ffffff;--link:#2f5eb9;--danger:#c54e58;--warning:#a56906;--success:#338555;--info:#3871e1;--bg-feedback-error:#fff6f5;--border-feedback-error:#ffc4c5;--bg-feedback-warning:#fff6e9;--border-feedback-warning:#f4cd9a;--bg-feedback-success:#f5faf3;--border-feedback-success:#bbdbc2;--bg-feedback-info:#f7f8ff;--border-feedback-info:#bdd3ff;
+--fg-editor:#080808;--syn-keyword:#0033b3;--syn-string:#067d17;--syn-number:#1750eb;--syn-function:#00627a;--syn-property:#871094;--syn-tag:#0033b3;--syn-comment:#8c8c8c;--chart-1:#2f5eb9;--chart-2:#1f9483;--chart-before:#8b8e94;--map-line:#aeb3c2;
+--env-dev-bg:#ffffff;--env-dev-fg:#000000;--env-dev-line:#a8adbd;--env-nonprod-bg:#dddfe4;--env-nonprod-fg:#000000;--env-nonprod-line:#c3c5cb;--env-prod-bg:#27282e;--env-prod-fg:#ffffff;--env-prod-line:#27282e;--kind-deploy:#3871e1;--kind-config:#871094;--kind-database:#1f9483;--kind-events:#8250c4;--kind-infra:#6c707e;--role-lead:#9e880d;--role-builder:#1f9483;--role-tester:#338555;--role-reviewer:#871094;--status-testing:#0b7c88;--status-review:#8250c4;
+--shadow-popup:0 6px 20px rgba(0,0,0,.12);--shadow-dialog:0 0 0 .5px rgba(0,0,0,.1),0 10px 24px rgba(0,0,0,.1),0 24px 72px rgba(0,0,0,.2);}
+:where(.ide) *{box-sizing:border-box}
+:where(.ide) button{font:inherit;color:inherit;cursor:default;border:0;background:none;padding:0;text-align:left}
+:where(.ide) a{color:var(--link);text-decoration:none}
+:where(.ide) a:hover{text-decoration:underline}
+:where(.ide) h1,:where(.ide) h2{margin:0;font-size:13px;font-weight:600;color:var(--fg-strong)}
+:where(.ide) h1{font-size:15px}
+.ide button:focus-visible,.ide a:focus-visible,.ide summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.ide svg{display:block;flex:none}
+.ide ::placeholder{color:var(--fg-muted)}
+.mono{font-family:var(--mono);font-size:12px}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.sub{font-size:12px;color:var(--fg-secondary)}
+.clip{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mk{flex:none;display:inline-block;width:12px;height:12px}
+.mk[data-s="ok"]{background:var(--success);-webkit-mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M6%201A5%205%200%201%201%206%2011A5%205%200%200%201%206%201ZM3.041%206.745L5.314%209.018L9.057%204.859L7.943%203.855L5.257%206.839L4.102%205.684Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat;mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M6%201A5%205%200%201%201%206%2011A5%205%200%200%201%206%201ZM3.041%206.745L5.314%209.018L9.057%204.859L7.943%203.855L5.257%206.839L4.102%205.684Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat}
+.mk[data-s="bad"]{background:var(--danger);-webkit-mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M3.25%203.25L8.75%208.75M8.75%203.25L3.25%208.75%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat;mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M3.25%203.25L8.75%208.75M8.75%203.25L3.25%208.75%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat}
+.mk[data-s="wait"]{background:var(--warning);-webkit-mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M2%208.25L3.25%206.5V4.5A2.75%202.75%200%200%201%208.75%204.5V6.5L10%208.25Z%22%20fill%3D%22%23000%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M4.5%2010H7.5A1.5%201.5%200%200%201%204.5%2010Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat;mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M2%208.25L3.25%206.5V4.5A2.75%202.75%200%200%201%208.75%204.5V6.5L10%208.25Z%22%20fill%3D%22%23000%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M4.5%2010H7.5A1.5%201.5%200%200%201%204.5%2010Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat}
+.mk[data-s="warn"]{background:var(--warning);-webkit-mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M6%202L10.25%2010.25L1.75%2010.25ZM5.25%205h1.5v2h-1.5zM5.25%208h1.5v1.5h-1.5z%22%20fill%3D%22%23000%22%2F%3E%3Cpath%20d%3D%22M6%202L10.25%2010.25L1.75%2010.25Z%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat;mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M6%202L10.25%2010.25L1.75%2010.25ZM5.25%205h1.5v2h-1.5zM5.25%208h1.5v1.5h-1.5z%22%20fill%3D%22%23000%22%2F%3E%3Cpath%20d%3D%22M6%202L10.25%2010.25L1.75%2010.25Z%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat}
+.mk[data-s="run"]{background:var(--info);-webkit-mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Ccircle%20cx%3D%226%22%20cy%3D%226%22%20r%3D%224.25%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%2F%3E%3Cpath%20d%3D%22M6%201.75A4.25%204.25%200%200%201%206%2010.25Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat;mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Ccircle%20cx%3D%226%22%20cy%3D%226%22%20r%3D%224.25%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%2F%3E%3Cpath%20d%3D%22M6%201.75A4.25%204.25%200%200%201%206%2010.25Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat}
+.mk[data-s="none"]{background:var(--fg-muted);-webkit-mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Ccircle%20cx%3D%226%22%20cy%3D%226%22%20r%3D%224.25%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat;mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Ccircle%20cx%3D%226%22%20cy%3D%226%22%20r%3D%224.25%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat}
+.shell{position:relative;display:flex;gap:6px;padding:6px;background:var(--bg-frame)}
+.page{flex:1;min-width:0;display:flex;flex-direction:column;border-radius:10px;background:var(--bg-island);container:page / inline-size}
+.bar{flex:none;display:flex;align-items:center;gap:2px;height:40px;padding:0 8px;border-bottom:1px solid var(--border-content)}
+.bar nav,.tabs nav{display:flex;gap:2px}
+.view,.tab{display:flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:6px;color:var(--fg-secondary);white-space:nowrap}
+:where(.ide) a.view,:where(.ide) a.tab{color:var(--fg-secondary)}
+.view:hover,.tab:hover{background:var(--bg-hover);text-decoration:none}
+.ide .view[aria-current="page"]{background:var(--bg-pressed);color:var(--fg-strong)}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--warning)}
+.tabs{flex:none;display:flex;align-items:center;gap:4px;height:38px;padding:0 8px;border-bottom:1px solid var(--border-content)}
+.ide .tab[aria-current="page"]{background:var(--bg-tab-selected);box-shadow:inset 0 0 0 1px var(--border-tab-selected);color:var(--fg-strong)}
+.tab.more{display:none}
+@container page (max-width:1000px){.tab.late:not([aria-current]){display:none}.tab.more{display:flex}}
+.badge{min-width:16px;height:16px;padding:0 4px;border-radius:4px;background:var(--bg-pressed);color:var(--fg-strong);font-size:11px;line-height:16px;text-align:center;font-variant-numeric:tabular-nums}
+.time{display:flex;align-items:center;gap:4px;height:28px;padding:0 8px 0 2px;border-radius:6px;font-size:12px;color:var(--fg-secondary)}
+.time[data-past="true"]{padding-right:2px;background:var(--bg-feedback-info);box-shadow:inset 0 0 0 1px var(--border-feedback-info)}
+.time .mono{color:var(--fg-strong)}
+.vpn{display:flex;align-items:center;gap:4px;height:28px;padding:0 8px;border-radius:6px;font-size:12px}
+:where(.ide) a.vpn{color:var(--fg-secondary)}
+.vpn:hover{background:var(--bg-hover);text-decoration:none}
+.crumbs{display:flex;align-items:center;gap:4px;height:24px;font-size:12px;color:var(--fg-muted)}
+.crumbs [aria-current]{color:var(--fg-strong)}
+.body{flex:1;display:flex;flex-direction:column;gap:16px;padding:12px 16px 16px}
+.head{display:flex;flex-direction:column;gap:6px}
+.state{display:flex;align-items:center;gap:8px;min-height:28px}
+.state h1{flex:none;white-space:nowrap}
+.facts{flex:1}
+@container page (max-width:1250px){.state{flex-wrap:wrap}.state h1{margin-right:auto}.facts{order:9;flex:1 0 100%;padding-left:20px}}
+.lead1{display:flex;align-items:center;gap:8px;height:32px;padding:0 4px 0 8px;border-radius:6px;background:var(--bg-elev);font-size:12px}
+.lead1 .clip{flex:1;color:var(--fg)}
+.tell{flex:none;width:200px;height:24px}
+.lead1>.ib{margin-left:auto}
+.face{flex:none;width:20px;height:20px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;color:var(--role-lead);background:color-mix(in srgb,var(--role-lead) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--role-lead) 40%,transparent)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;height:28px;padding:0 16px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-strong);white-space:nowrap}
+:where(.ide) a.btn{color:var(--fg-strong)}
+.btn:hover{background:var(--bg-hover);text-decoration:none}
+.btn.primary{background:var(--accent);box-shadow:none;color:var(--on-accent)}
+.btn.primary:hover{background:color-mix(in srgb,var(--accent) 86%,var(--fg-strong))}
+.btn.ghost{padding:0 8px;box-shadow:none;color:var(--fg-secondary)}
+.btn.ghost:hover{color:var(--fg-strong)}
+.btn.sm{height:24px;padding:0 10px;font-size:12px}
+.btn.ghost.sm{padding:0 6px}
+.btn:disabled{background:none;box-shadow:inset 0 0 0 1px var(--border-content);color:var(--fg-faint)}
+.ib{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:6px;color:var(--fg-muted)}
+:where(.ide) a.ib{color:var(--fg-muted)}
+.ib:hover{background:var(--bg-hover);color:var(--fg-strong)}
+.ib[aria-pressed="true"],.ib[aria-expanded="true"]{background:var(--bg-selected);color:var(--fg-strong)}
+.chip,.env,.kind{flex:none;display:inline-flex;align-items:center;gap:4px;height:18px;padding:0 6px;border-radius:4px;font-size:11px;white-space:nowrap}
+.chip{box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-secondary)}
+.env{font-weight:600;text-transform:uppercase}
+.env[data-env="local"]{box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-secondary)}
+.env[data-env="dev"]{background:var(--env-dev-bg);color:var(--env-dev-fg);box-shadow:inset 0 0 0 1px var(--env-dev-line)}
+.env[data-env="nonprod"]{background:var(--env-nonprod-bg);color:var(--env-nonprod-fg);box-shadow:inset 0 0 0 1px var(--env-nonprod-line)}
+.env[data-env="prod"]{background:var(--env-prod-bg);color:var(--env-prod-fg);box-shadow:inset 0 0 0 1px var(--env-prod-line)}
+.kind{color:var(--fg-strong);background:color-mix(in srgb,var(--k,var(--kind-infra)) 24%,transparent)}
+.kd{flex:none;display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--k,var(--kind-infra))}
+[data-k="deploy"]{--k:var(--kind-deploy)}[data-k="config"]{--k:var(--kind-config)}[data-k="database"]{--k:var(--kind-database)}[data-k="events"]{--k:var(--kind-events)}[data-k="infra"]{--k:var(--kind-infra)}
+.kd[data-k="config"]{border-radius:2px}
+.pick{display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;border-radius:6px;font-size:12px;color:var(--fg-secondary);white-space:nowrap}
+.pick:hover{background:var(--bg-hover)}
+.pick[aria-pressed="true"]{background:var(--bg-selected);color:var(--fg-strong)}
+.sec{display:flex;flex-direction:column;gap:4px;min-width:0}
+.sh{display:flex;align-items:center;gap:8px;height:24px}
+.sh .end{margin-left:auto;display:flex;align-items:center;gap:4px;font-size:12px}
+.sh .n{color:var(--fg-muted);font-size:12px;font-variant-numeric:tabular-nums}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+@container page (max-width:1250px){.two{grid-template-columns:minmax(0,1fr)}}
+.tbl{font-size:12px;border-top:1px solid var(--border-content)}
+.tr{position:relative;display:grid;grid-template-columns:var(--cols);column-gap:8px;align-items:center;height:24px;padding:0 4px;border-radius:4px;color:var(--fg-secondary)}
+.tr>*{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr>.mk{overflow:visible}
+.tr.th{font-size:11px;color:var(--fg-muted)}
+.tr:not(.th):hover,.tr:focus-within{background:var(--bg-hover)}
+.tr .c{display:flex;justify-content:center}
+.ide .hit{color:var(--fg-strong)}
+.hit::after{content:"";position:absolute;inset:0;border-radius:4px}
+.hit:hover{text-decoration:none}
+.tr>.acts{position:relative;z-index:1;display:flex;justify-content:flex-end;gap:2px;overflow:visible;opacity:0}
+.tr>.acts:hover,.tr>.acts:focus-within{z-index:2}
+.tr:hover>.acts,.tr:focus-within>.acts,.tr>.acts.on{opacity:1}
+.fold{display:flex;align-items:center;gap:6px;height:24px;padding:0 4px;border-radius:4px;font-size:12px;color:var(--fg-secondary)}
+.fold:hover{background:var(--bg-hover);color:var(--fg-strong)}
+.fold[aria-expanded="true"]>svg{transform:rotate(90deg)}
+.field{display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;border-radius:4px;background:var(--bg-field);box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-muted)}
+.field:focus-within{box-shadow:inset 0 0 0 1px var(--accent),0 0 0 1px var(--accent)}
+.field input,.field textarea{flex:1;min-width:0;padding:0;border:0;outline:0;background:none;font:inherit;color:var(--fg-strong);resize:none}
+.kv{display:grid;grid-template-columns:120px minmax(0,1fr);gap:4px 12px;margin:0;font-size:12px}
+.kv dt{color:var(--fg-muted)}
+.kv dd{margin:0;color:var(--fg-strong)}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.kpi{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 8px;padding:6px 10px;border-radius:6px;background:var(--bg-elev);font-size:11px;color:var(--fg-secondary)}
+:where(.ide) a.kpi{color:var(--fg-secondary)}
+.kpi:hover{background:color-mix(in srgb,var(--fg-strong) 8%,var(--bg-elev));text-decoration:none}
+.kpi b{display:flex;align-items:center;gap:6px;font-size:15px;font-weight:600;color:var(--fg-strong);font-variant-numeric:tabular-nums;white-space:nowrap}
+.beat{width:96px;height:12px}
+.out{display:none;margin-left:4px;vertical-align:-1px;color:var(--fg-muted)}
+.out svg{display:inline-block;vertical-align:-1px}
+a:hover>.out,a:focus-visible>.out{display:inline-block}
+.code{margin:0;padding:8px 10px;border-radius:6px;background:var(--bg-elev);font-family:var(--mono);font-size:12px;line-height:1.5;white-space:pre;overflow-x:auto;color:var(--fg-editor)}
+.sk{color:var(--syn-keyword)}.ss{color:var(--syn-string)}.sn{color:var(--syn-number)}.sf{color:var(--syn-function)}.sp{color:var(--syn-property)}.st{color:var(--syn-tag)}.sc{color:var(--syn-comment)}
+.scrim{position:fixed;inset:0;z-index:20}
+.ide .scrim:focus-visible{outline:none}
+.float{position:absolute;z-index:21;border:1px solid var(--border-popup);border-radius:10px;background:var(--bg-popup);box-shadow:var(--shadow-popup);color:var(--fg-strong)}
+.menu{width:248px;padding:6px}
+.mi{display:flex;align-items:center;gap:8px;width:100%;height:24px;padding:0 8px;border-radius:4px;white-space:nowrap}
+:where(.ide) a.mi{color:var(--fg-strong)}
+.mi:hover,.ide .mi:focus-visible{outline:none;background:var(--bg-selected);text-decoration:none}
+.mi[aria-disabled="true"]{background:none;color:var(--fg-faint)}
+.mi kbd{margin-left:auto;font-family:system-ui,sans-serif;font-size:12px;color:var(--fg-muted)}
+.mi:hover kbd,.mi:focus-visible kbd{color:var(--fg-strong)}
+.mi svg:last-child:not(:first-child){margin-left:auto;color:var(--fg-muted)}
+.mt{display:flex;align-items:center;gap:6px;height:24px;padding:0 8px;font-weight:600}
+.msep{height:1px;margin:4px 8px;background:var(--border-content)}
+.fly{left:calc(100% - 4px);top:-7px}
+.fly.left{left:auto;right:calc(100% - 4px)}
+.jl{position:relative;color:var(--link);border-bottom:1px dotted currentColor}
+.jl:hover{text-decoration:none;border-bottom-style:solid}
+.pop{display:none;position:absolute;z-index:22;left:0;top:calc(100% + 6px);width:240px;padding:6px 10px;border:1px solid var(--border-popup);border-radius:6px;background:var(--bg-tooltip);box-shadow:var(--shadow-popup);font:400 12px/1.4 Inter,system-ui,sans-serif;color:var(--fg);white-space:normal;pointer-events:none}
+.pop b{display:block;font-weight:600;color:var(--fg-strong)}
+.pop.r{left:auto;right:0}
+.jl:hover>.pop,.jl:focus-visible>.pop,.note:hover>.pop,.note:focus-visible>.pop{display:block}
+.note{position:relative}
+.say{width:320px;padding:8px;display:flex;flex-direction:column;gap:8px}
+.quote{display:flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:4px;background:var(--bg-hover);font-size:12px;color:var(--fg-secondary)}
+.quote b{flex:none;max-width:60%;font-weight:600;color:var(--fg-strong)}
+.dlgs{position:absolute;inset:0;z-index:30;display:flex;justify-content:center;align-items:flex-start;padding-top:160px}
+.dlg{position:relative;z-index:21;width:560px;max-width:calc(100% - 48px);padding:16px;display:flex;flex-direction:column;gap:12px;border-radius:10px;background:var(--bg-popup);box-shadow:inset 0 0 0 1px var(--border-popup),var(--shadow-dialog)}
+.dlg .code{background:var(--bg-elev);box-shadow:inset 0 0 0 1px var(--border-content)}
+.dlg .kv{grid-template-columns:72px minmax(0,1fr)}
+.dlg footer{display:flex;justify-content:flex-end;gap:8px}
+.balloon{position:absolute;z-index:19;right:18px;bottom:18px;display:flex;align-items:center;gap:8px;padding:8px 8px 8px 12px;border:1px solid var(--border-popup);border-radius:8px;background:var(--bg-popup);box-shadow:var(--shadow-popup);font-size:12px;color:var(--fg-strong)}
+.problem{display:flex;align-items:flex-start;gap:8px;padding:8px 8px 8px 12px;border-radius:6px;background:var(--bg-feedback-warning);box-shadow:inset 0 0 0 1px var(--border-feedback-warning);font-size:12px;color:var(--fg-strong)}
+.problem>.mk{margin-top:6px}
+.problem>div{flex:1;min-width:0;padding-top:3px}
+.problem b{font-weight:600}
+.problem summary{width:max-content;margin-top:2px;border-radius:4px;color:var(--fg-secondary);cursor:default}
+.problem .code{margin-top:4px}
+.empty{display:flex;align-items:center;gap:8px;height:48px;padding:0 4px;font-size:12px;color:var(--fg-secondary)}
+.skel{display:block;height:8px;border-radius:4px;background:var(--bg-pressed);animation:skel 1.6s ease-in-out infinite}
+@keyframes skel{50%{opacity:.4}}
+@media (prefers-reduced-motion:reduce){.skel{animation:none}}
+.lead{flex:none;width:320px;display:flex;flex-direction:column;border-radius:10px;background:var(--bg-island)}
+@media (max-width:1240px){.lead{position:absolute;z-index:18;top:6px;right:6px;bottom:6px;border:1px solid var(--border-popup);box-shadow:var(--shadow-popup)}}
+.lead>header{flex:none;display:flex;align-items:center;gap:6px;height:40px;padding:0 8px 0 12px;border-bottom:1px solid var(--border-content)}
+.log{flex:1;display:flex;flex-direction:column;gap:12px;padding:12px}
+.log article{display:flex;flex-direction:column;gap:6px;color:var(--fg-strong)}
+.log article>header{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--fg-muted)}
+.log article>header b{font-size:13px;font-weight:600;color:var(--fg-strong)}
+.log ul{margin:0;padding:0 0 0 16px;font-size:12px;color:var(--fg)}
+.ask{flex:none;padding:8px;border-top:1px solid var(--border-content);display:flex;flex-direction:column;gap:6px}
+.ask .field{height:auto;padding:6px 8px;align-items:flex-end}
+.here{display:flex;align-items:center;gap:4px;font-size:12px}
+.here>a,.here>b{display:flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:6px;font-weight:400;box-shadow:inset 0 0 0 1px var(--border-content)}
+:where(.ide) .here>a{color:var(--fg)}
+.here>a:hover{background:var(--bg-hover);text-decoration:none}
+.here>b{font-weight:600;color:var(--fg-strong);background:var(--bg-tab-selected);box-shadow:inset 0 0 0 1px var(--accent)}
+.here i{width:12px;height:1px;background:var(--map-line)}
+@container page (max-width:1000px){.time .wd,.vpn .wd,.sum,.tr .lo{display:none}.tell{width:140px}.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.tr{grid-template-columns:var(--cols-m,var(--cols))}}
+@container page (max-width:880px){.tab.late2:not([aria-current]),.tabs>.gear,.tr .lo2{display:none}.tell{width:120px}.tr{grid-template-columns:var(--cols-s,var(--cols-m,var(--cols)))}}
+.tbar{flex:none;display:flex;align-items:center;gap:10px;height:40px;padding:0 8px 0 14px;color:var(--fg-strong)}
+.lights{display:flex;gap:8px;width:64px}
+.lights i{width:12px;height:12px;border-radius:50%;background:var(--border-strong)}
+.grp{display:flex;align-items:center;height:28px;border-radius:8px;background:color-mix(in srgb,var(--fg-strong) 6%,transparent)}
+.gb{display:flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:8px;font-weight:500;white-space:nowrap}
+:where(.ide) a.gb{color:var(--fg-strong)}
+.gb.sq{padding:0 6px;color:var(--fg-secondary)}
+.gb:hover{background:var(--bg-hover);text-decoration:none}
+.stripe{flex:none;display:flex;flex-direction:column;gap:4px;width:58px;padding:0 2px 6px}
+.sb{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:44px;border-radius:6px;font-size:11px;line-height:1.2;color:var(--fg-secondary);text-align:center}
+:where(.ide) a.sb{color:var(--fg-secondary)}
+.sb:hover{background:var(--bg-hover);text-decoration:none}
+.ide .sb[aria-pressed="true"]{background:var(--bg-selected);color:var(--fg-strong)}
+.sb .badge{position:absolute;top:2px;right:6px}
+.isl{position:relative;display:flex;flex-direction:column;min-width:0;border-radius:10px;background:var(--bg-island)}
+.twh{flex:none;display:flex;align-items:center;gap:6px;height:40px;padding:0 8px 0 12px;border-bottom:1px solid var(--border-content)}
+.twh h3{margin:0 6px 0 0;font-size:13px;font-weight:600;color:var(--fg-strong);white-space:nowrap}
+.stat{flex:none;display:flex;align-items:center;gap:2px;height:32px;padding:0 8px;font-size:12px;color:var(--fg-secondary);white-space:nowrap}
+.si{flex:none;display:flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:6px;font-variant-numeric:tabular-nums}
+:where(.ide) a.si{color:var(--fg-secondary)}
+.si:hover{background:var(--bg-hover);text-decoration:none}
+.si[aria-expanded="true"]{background:var(--bg-pressed);color:var(--fg-strong)}
+.pgs{flex:0 1 auto;display:flex;align-items:center;min-width:0;height:32px;margin:0 -8px 0 8px}
+.pgs .eg{flex:none;position:relative;width:14px;height:24px;margin-right:-6px;border:1px solid var(--border-strong);border-right:0;border-radius:6px 0 0 6px;background:var(--bg-island)}
+.pgs .eg i{position:absolute;left:3px;top:6px;width:2px;height:10px;border-radius:1px}
+.pgs .eg:hover{background:var(--bg-hover)}
+.pge{position:relative;flex:0 1 auto;width:480px;min-width:0;display:flex;align-items:center;height:24px;padding:0 4px 0 0;border:1px solid var(--border-strong);border-right:0;border-radius:6px 0 0 6px;background:var(--bg-island);color:var(--fg);font-size:12px;white-space:nowrap;overflow:hidden}
+.pge>*{flex:none}
+.pge>.nm{flex:1 1 0;display:flex;align-items:center;gap:6px;min-width:51px;height:22px;padding:0 8px 0 7px;overflow:hidden;color:var(--fg);text-align:left}
+.pge .nm>*{flex:none}
+.pge .nm b{flex:0 1 auto;min-width:40px;overflow:hidden;text-overflow:ellipsis;font-weight:600;color:var(--fg-strong)}
+.pge .nm .w{flex:0 1000 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--fg-secondary)}
+.pge>.at{padding:0 6px 0 0;font-family:var(--mono);color:var(--link)}
+.pge>.go,.pge>.st{height:18px;padding:0 6px;border-radius:4px;font-size:12px;font-variant-numeric:tabular-nums}
+.pge>.go{color:var(--link)}
+.pge>.st{color:var(--fg-muted)}
+.pge>.go:hover,.pge>.st:hover{background:var(--bg-hover)}
+.pge>.at:hover{text-decoration:underline}
+.pge>.ib{width:18px;height:18px;border-radius:4px;color:var(--fg-muted)}
+.ide{--syn-annotation:#b3ae60;--syn-type:#bcbec4;--syn-punct:#bcbec4;--syn-shell-command:#c57633;--fg-on-agent:#191a1c;--agent-claude:#d97757;--scrollbar-thumb:#ffffff33;--r:var(--role-lead)}
+.ide[data-theme="light"]{--syn-annotation:#9e880d;--syn-type:#000000;--syn-punct:#080808;--syn-shell-command:#0073bf;--fg-on-agent:#ffffff;--agent-claude:#c15f3c;--scrollbar-thumb:#00000033}
+.sy{color:var(--syn-type)}.sa{color:var(--syn-annotation)}.sx{color:var(--syn-shell-command)}
+[data-r="lead"]{--r:var(--role-lead)}[data-r="builder"]{--r:var(--role-builder)}[data-r="tester"]{--r:var(--role-tester)}[data-r="reviewer"]{--r:var(--role-reviewer)}[data-r="committer"]{--r:color-mix(in srgb,var(--danger) 55%,var(--warning))}[data-r="you"]{--r:var(--accent)}
+.fwf{--z:18px;flex:none;display:inline-flex;align-items:center;justify-content:center;width:var(--z);height:var(--z);border:1px solid color-mix(in srgb,var(--r) 40%,transparent);border-radius:4px;background:color-mix(in srgb,var(--r) 16%,var(--bg-island));color:color-mix(in srgb,var(--r) 76%,var(--fg-strong))}
+.fwf>svg{width:calc(var(--z) - 5px);height:calc(var(--z) - 5px)}
+.fwf.lg{--z:24px}
+.qm{flex:none;display:inline-flex;align-items:center;font-size:11px;color:var(--fg-secondary);font-variant-numeric:tabular-nums}
+.qm>.fwf{--z:14px;border-radius:3px}
+.qm>.fwf+.fwf{margin-left:-3px}
+.qm>.n{margin-left:3px}
+.lit{position:relative;background:color-mix(in srgb,var(--r) 14%,transparent);box-shadow:inset 3px 0 0 var(--r)}
+.lit.box{border-radius:4px;box-shadow:inset 0 0 0 1px var(--r)}
+.flg{position:absolute;z-index:3;right:0;bottom:100%;padding:0 4px;border-radius:4px 4px 0 4px;background:var(--r);color:var(--fg-on-agent);font:600 11px/1.3 Inter,system-ui,sans-serif;white-space:nowrap;pointer-events:none}
+.tr>.flg{overflow:visible}
+.held{position:relative}
+.held::after{content:"";position:absolute;inset:0;z-index:5;border:2px solid var(--r);border-radius:10px;pointer-events:none}
+.sln{position:relative;flex:none;display:flex;align-items:center;gap:4px;height:32px;padding:0 12px 0 8px;border-radius:10px;background:var(--bg-island);font-size:13px;white-space:nowrap}
+.sln>.rd{position:absolute;top:0;left:10px;height:2px;border-radius:1px;background:var(--r)}
+.sln>.who{flex:none;display:flex;align-items:center;width:72px}
+.sln .you{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;margin-left:-5px;border-radius:50%;background:color-mix(in srgb,var(--accent) 14%,var(--bg-island));color:var(--accent)}
+.sln .cnt{min-width:92px;height:24px;padding:0 6px;border-radius:4px;color:var(--fg-muted);font-variant-numeric:tabular-nums;text-align:center}
+.sln>.cap{flex:1;display:flex;gap:8px;min-width:0}
+.sln>.cap>b{flex:0 1 auto;font-weight:600;color:var(--fg-strong)}
+.sln>.cap>span{flex:0 1000 auto;color:var(--fg-secondary)}
+.sln .prog{font-size:12px;color:var(--fg-muted)}
+.sln .btn{height:24px;font-size:12px}
+.sln .go1{min-width:116px}
+.tln{flex:none;display:flex;align-items:center;gap:8px;height:32px;padding:0 4px 0 12px;border-radius:10px;background:var(--bg-island);font-size:13px;white-space:nowrap}
+.tln .op{display:flex;align-items:center;gap:6px;height:24px;padding:0 6px;border-radius:4px;color:var(--fg)}
+.tln .op>i{font-style:normal;color:var(--fg-muted)}
+.rl{position:relative;display:flex;align-items:center;gap:8px;width:100%;height:26px;padding:0 8px;border-radius:4px;font-size:12px;color:var(--fg-secondary);white-space:nowrap}
+:where(.ide) a.rl{color:var(--fg-secondary)}
+.rl:hover{background:var(--bg-hover);text-decoration:none}
+.rl[aria-current="step"]{background:var(--bg-selected);color:var(--fg-strong)}
+.rl .clip{flex:1}
+.rl time{flex:none;font-size:11px;color:var(--fg-muted);font-variant-numeric:tabular-nums}
+.rl[aria-current="step"] time{color:var(--fg-strong)}
+.rl .nw{flex:none;width:6px;height:6px;border-radius:50%;background:var(--link)}
+.rl .no{flex:none;font-size:11px;color:var(--fg-muted)}
+.rmh{display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;font-size:12px;font-weight:600;color:var(--fg-strong)}
+.fot{flex:none;display:flex;align-items:center;gap:8px;height:36px;padding:0 8px;border-radius:10px;background:var(--bg-island);font-size:12px;color:var(--fg-muted);white-space:nowrap}
+.tks{display:flex;align-items:center;min-width:0;overflow:hidden}
+.tk{flex:none;display:flex;align-items:center;justify-content:center;width:12px;height:24px}
+.tk::after{content:"";width:10px;height:6px;border-radius:2px;background:var(--border-strong)}
+.tk[data-s="ahead"]::after{background:var(--link)}.tk[data-s="stop"]::after{background:var(--warning)}.tk[data-s="fail"]::after{background:var(--danger)}
+.tk[aria-current="step"]::after{height:12px;background:var(--accent)}
+.stood{display:flex;align-items:center;gap:6px}
+.stood::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--success)}
+.cit{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;margin:0 1px;padding:0 4px;border-radius:4px;background:var(--bg-pressed);color:var(--link);font-size:11px;line-height:1;vertical-align:1px;font-variant-numeric:tabular-nums}
+:where(.ide) a.cit{color:var(--link)}
+.cit:hover,.cit[aria-pressed="true"]{background:var(--bg-selected);color:var(--fg-strong);text-decoration:none}
+.nos{display:inline-flex;align-items:center;gap:4px;height:16px;padding:0 4px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-secondary);font-size:11px;vertical-align:1px;white-space:nowrap}
+.read{margin:0;font-size:13px;line-height:20px;color:var(--fg)}
+.gap{display:flex;align-items:center;gap:8px;height:26px;padding:0 4px 0 8px;border-radius:4px;font-size:12px;color:var(--fg-secondary);white-space:nowrap}
+.gap:hover{background:var(--bg-hover)}
+.gap .clip{flex:1}
+.chg{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:6px;background:var(--bg-elev);box-shadow:inset 0 0 0 1px var(--border-strong);font-size:12px}
+.chg>header,.chg>footer{display:flex;align-items:center;gap:8px;min-height:24px;white-space:nowrap}
+.chg>header b{font-size:13px;font-weight:600;color:var(--fg-strong)}
+.chg .code{padding:6px 10px;background:var(--bg-island);box-shadow:inset 0 0 0 1px var(--border-content)}
+.chg .kv{grid-template-columns:48px minmax(0,1fr)}
+.chg .btn{height:24px;padding:0 12px;font-size:12px}
+.stp{display:flex;align-items:center;gap:8px;min-height:28px;padding:0 8px;border-radius:6px;background:var(--bg-elev);font-size:12px;color:var(--fg-secondary);white-space:nowrap}
+.stp>svg{color:var(--warning)}
+.stp .cl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-family:var(--mono)}
+.cl{font-family:var(--mono);font-size:12px;color:var(--fg-editor);white-space:pre}
+.asr{display:inline-flex;align-items:center;gap:4px;height:18px;padding:0 6px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--border-strong);font-size:11px;color:var(--fg-secondary);white-space:nowrap}
+.sayb{flex:none;display:flex;align-items:center;gap:8px;height:40px;padding:0 8px;background:var(--bg-elev);font-size:12px;color:var(--fg-muted)}
+.sayb .field{flex:1;min-width:0}
+.plt{position:relative;height:56px;border-radius:4px;background:var(--bg-elev)}
+.plt>svg{position:absolute;inset:0;width:100%;height:100%}
+.plt>.span{position:absolute;top:0;bottom:0}
+.trl{flex:none;width:320px;display:flex;flex-direction:column;border-radius:10px;background:var(--bg-island)}
+.trl>header{flex:none;display:flex;align-items:center;gap:6px;height:40px;padding:0 8px 0 12px;border-bottom:1px solid var(--border-content)}
+.trl>.read{padding:10px 12px 6px}
+.trl>.lst{padding:0 4px}
+.trl>.sayb{margin-top:auto;border-radius:0 0 10px 10px}
+.cel{display:flex;align-items:center;gap:6px}
+.tr>.cel{overflow:visible}
+.cel.num{justify-content:flex-end}
+.code,.cbk{white-space:pre;overflow-wrap:normal;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:var(--scrollbar-thumb) transparent}
+.cbk{border-radius:6px;background:var(--bg-elev);font-family:var(--mono);font-size:12px;color:var(--fg-editor)}
+.cbk>.cin{position:relative;width:max-content;min-width:100%;padding:6px 0}
+.cdl{display:flex;align-items:center;height:20px}
+.cdl>.no{flex:none;width:32px;padding-right:10px;text-align:right;color:var(--fg-muted)}
+.cdl>.tx{flex:none;padding:0 10px}
+.cdl>.no+.tx{padding-left:0}
+.cdl>.qm{position:sticky;right:6px;margin-left:auto}
+.cdl>.flg{position:sticky;right:0;bottom:auto;margin-left:auto;border-radius:4px 0 0 4px}
+.stat{padding:0 8px}
+.stat>.path{flex:0 1 auto;min-width:0;padding:0 8px}
+.stat>.end{flex:none;margin-left:auto;display:flex;align-items:center;gap:2px}
+.stat .bi{display:flex;align-items:center;height:24px;padding:0 6px}
+.shell.fz{flex-direction:column;padding:6px 6px 0}
+.fz>.mid{flex:1;display:flex;gap:6px;min-height:0}
+.fz>.stat{margin:0 -6px}
+.fsp{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+.plt{height:88px}
+.plx{display:flex;justify-content:space-between;font-size:11px;color:var(--fg-muted);font-variant-numeric:tabular-nums}
+.body{gap:12px}
+.lead1 .fo{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:4px;color:var(--fg-strong);white-space:nowrap}
+.lead1 .fo:hover{background:var(--bg-hover)}
+.lit>.clip,.lit .hit{color:var(--fg-strong)}
+.win{position:relative;display:flex;flex-direction:column;background:var(--bg-frame)}
+.win>.mid{flex:1;display:flex;min-height:0}
+.wk{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.win .trl{margin-left:6px}
+.win>.sln,.win>.fot,.win>.strp{margin:6px 58px 0}
+.win .stripe{gap:4px}
+.etabs{flex:none;display:flex;align-items:center;gap:4px;height:38px;padding:0 8px;border-bottom:1px solid var(--border-content)}
+.isl.held::after{z-index:6}
+.sln .btn{padding:0 12px}
+.sln .btn.ghost{padding:0 8px}
+.gr6{display:flex;align-items:center;gap:8px;width:100%;height:26px;padding:0 8px;border-radius:4px;font-size:12px;color:var(--fg);white-space:nowrap}
+.gr6:hover{background:var(--bg-hover)}
+.gr6 .clip{flex:1}
+.gr6 .n{font-size:11px;color:var(--fg-muted);font-variant-numeric:tabular-nums}
+.kid{padding-left:20px}
+.btb{flex:none;display:flex;align-items:center;gap:4px;height:37px;padding:0 8px;border-bottom:1px solid var(--border-content)}
+.btb.drv{background:color-mix(in srgb,var(--r) 10%,var(--bg-island));border-bottom-color:color-mix(in srgb,var(--r) 30%,var(--border-content))}
+.btabs{flex:1;min-width:0;display:flex;align-items:center;gap:2px}
+.adr{flex:0 1 460px;min-width:200px;display:flex;align-items:center;gap:8px;height:28px;padding:0 4px 0 10px;border-radius:4px;background:var(--bg-field);box-shadow:inset 0 0 0 1px var(--border-tab-selected);font-size:12px;color:var(--fg)}
+.drv .adr{background:color-mix(in srgb,var(--r) 8%,var(--bg-field));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--r) 40%,var(--border-strong))}
+.adr>.clip{flex:1}
+.wch{flex:none;display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 6px 0 4px;border-radius:4px;background:color-mix(in srgb,var(--r) 18%,var(--bg-field));color:var(--fg-strong);font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.wch>.fwf{--z:14px;border-radius:3px}
+.yrs{flex:none;padding:0 6px;border-radius:4px;background:color-mix(in srgb,var(--accent) 16%,var(--bg-field));color:var(--fg-strong);font-size:11px;line-height:18px}
+.otb{flex:0 1 180px;min-width:72px;display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;border-radius:4px;font-size:12px;color:var(--fg-secondary);white-space:nowrap}
+.otb:hover{background:var(--bg-hover)}
+.bst{flex:none;display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:176px;font-size:12px;color:var(--fg-muted);white-space:nowrap}
+.stg{flex:1;position:relative;min-height:0;overflow:hidden;background:var(--bg-elev);border-radius:0 0 10px 10px}
+.app{display:flex;flex-direction:column;font-size:13px;color:var(--fg)}
+.app>header{display:flex;align-items:center;gap:20px;height:48px;padding:0 32px;border-bottom:1px solid var(--border-strong);color:var(--fg-secondary)}
+.app>header b{font-size:15px;font-weight:600;color:var(--fg-strong)}
+.app>header i{font-style:normal}
+.app>header i.on{color:var(--fg-strong);box-shadow:0 2px 0 var(--success)}
+.apb{width:100%;max-width:920px;margin:0 auto;padding:28px 32px;display:flex;flex-direction:column;gap:16px}
+.aph{display:flex;align-items:center;gap:12px}
+.aph h1{margin-right:auto}
+.apt{border:1px solid var(--border-strong);border-radius:8px;background:var(--bg-island)}
+.apr{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 160px 120px 88px;column-gap:16px;align-items:center;height:40px;padding:0 16px}
+.apr+.apr{border-top:1px solid var(--border-content)}
+.apr.h{height:36px;font-size:12px;color:var(--fg-muted)}
+.apr>*{min-width:0}
+.apc{position:relative;display:inline-flex;align-items:center;height:24px;margin:0 -8px;padding:0 8px;white-space:nowrap}
+.asel{position:relative;display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 10px;border-radius:6px;box-shadow:inset 0 0 0 1px var(--border-strong);white-space:nowrap}
+.asel.lit.box,.apt.lit.box{border-radius:8px}
+.nset{color:var(--warning)}
+.ptr{position:absolute;z-index:4;left:62%;top:60%;color:var(--r);pointer-events:none}
+.adl{display:grid;grid-template-columns:140px minmax(0,1fr);row-gap:8px;align-items:center;margin:0;padding:16px;border:1px solid var(--border-strong);border-radius:8px;background:var(--bg-island)}
+.adl dt{color:var(--fg-muted)}.adl dd{margin:0}
+.fsw{flex:none;display:inline-flex;align-items:center;height:24px;margin-right:2px;border-radius:6px}
+.fsw .ib{margin:0}
+.fsw .whm{width:16px;border-radius:4px}
+.fsw>.fwf{margin:0 1px 0 2px}
+.fsw[data-on="true"]{background:color-mix(in srgb,var(--r) 18%,transparent);box-shadow:inset 0 0 0 1px var(--r)}
+.fsw[data-on="true"]>.ib{background:none;color:var(--fg-strong)}
+</style></helmet>
+<div class="ide win" data-theme="{{theme}}" style="min-height: 900px">
+<header class="tbar" aria-label="Title bar"><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span><div class="grp"><button class="gb" title="Project">orders<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></button><button class="gb" title="Branch"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="4.5" cy="4" r="1.75"></circle><circle cx="11" cy="6" r="1.75"></circle><path d="M4.5 5.75V14M11 7.75c0 2.25-1.5 3.25-6.5 3.25"></path></svg>main<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></button></div><a class="gb" href="Main.dc.html" title="Work (⌘1)">Work<i class="dot" role="img" aria-label="Azure needs you"></i></a><span style="flex: 1"></span><div class="grp"><button class="gb" title="Run configuration">Orders.AppHost<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></button><button class="gb sq" aria-label="Run" title="Run (⌃R)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5v9L12.5 8Z"></path></svg></button><button class="gb sq" aria-label="Debug" title="Debug (⌃D)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6.5a3 3 0 0 1 6 0V10a3 3 0 0 1-6 0ZM6 4a2 2 0 0 1 4 0M5 8.5H2M14 8.5h-3M5 6.5 2.75 5M11 6.5 13.25 5M5 11l-2.25 1.5M11 11l2.25 1.5"></path></svg></button><button class="gb sq" aria-label="Stop" title="Stop (⌘F2)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1"></rect></svg></button></div><a class="gb sq" href="Everywhere.dc.html" aria-label="Search Everywhere" title="Search Everywhere (⇧⇧)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"></circle><path d="m10.5 10.5 3 3"></path></svg></a><button class="gb sq" aria-label="Settings" title="Settings (⌘,)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2"></circle><path d="M8 1.75v2M8 12.25v2M1.75 8h2M12.25 8h2M3.6 3.6 5 5M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4"></path></svg></button></header><div class="mid"><div class="stripe" role="toolbar" aria-label="Tool windows, left"><button class="sb"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4.5A1 1 0 0 1 3 3.5h3.2l1.5 1.7H13a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1Z"></path></svg><span>Project</span></button><a class="sb" href="Tools.dc.html"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2.5"></circle><path d="M1.5 8h4M10.5 8h4"></path></svg><span>Commit</span></a><a class="sb" href="Tools.dc.html"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="4" cy="3.5" r="1.5"></circle><circle cx="4" cy="12.5" r="1.5"></circle><circle cx="12" cy="12.5" r="1.5"></circle><path d="M4 5v6M12 11V6.5a2 2 0 0 0-2-2H8M9.5 2.5l-2 2 2 2"></path></svg><span>Pulls</span></a><button class="sb"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h4M3 3v9.5h4M3 8h4M9.5 3H13M9.5 8H13M9.5 12.5H13"></path></svg><span>Structure</span></button><span style="flex: 1"></span><a class="sb" href="Tools.dc.html"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5"></rect><path d="m4.5 6 2 2-2 2M8.5 10h3"></path></svg><span>Terminal</span></a><a class="sb" href="Tools.dc.html"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6.5a3 3 0 0 1 6 0V10a3 3 0 0 1-6 0ZM6 4a2 2 0 0 1 4 0M5 8.5H2M14 8.5h-3M5 6.5 2.75 5M11 6.5 13.25 5M5 11l-2.25 1.5M11 11l2.25 1.5"></path></svg><span>Debug</span></a><button class="sb"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.75"></circle><path d="M8 5v3.5M8 11v.01"></path></svg><span>Problems</span><span class="badge">1</span></button><button class="sb"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="4.5" cy="4" r="1.75"></circle><circle cx="11" cy="6" r="1.75"></circle><path d="M4.5 5.75V14M11 7.75c0 2.25-1.5 3.25-6.5 3.25"></path></svg><span>Git</span></button><button class="sb"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3.5v9L13 8ZM2.5 3.5v9"></path></svg><span>Services</span></button></div><div class="wk"><section class="{{islCls}}" data-r="tester" aria-label="Browser" style="flex: 1">
+<div class="etabs"><a class="tab" href="Editor.dc.html"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.75h5l3.5 3.5v9H4ZM9 1.75v3.5h3.5"></path></svg>CertificateExpiryMapper.cs</a><button class="tab" aria-current="page"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.75"></circle><path d="M2.25 8h11.5M8 2.25c2.2 1.8 2.2 9.7 0 11.5M8 2.25c-2.2 1.8-2.2 9.7 0 11.5"></path></svg>Browser<sc-if value="{{live}}" hint-placeholder-val="{{ false }}"><span class="qm"><span class="fwf" data-r="tester" role="img" aria-label="The Tester works here" title="The Tester works here"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2H10M6.75 2V6.25L3.5 12.25C3 13.25 3.5 14 4.5 14H11.5C12.5 14 13 13.25 12.5 12.25L9.25 6.25V2"></path><path d="M5.25 10.25H10.75L12 12.75C12.2 13.2 12 13.5 11.5 13.5H4.5C4 13.5 3.8 13.2 4 12.75Z" fill="currentColor" stroke="none"></path></svg></span></span></sc-if></button></div>
+<div class="{{barCls}}" role="toolbar" aria-label="Browser"><button class="ib" aria-label="Back" title="Back"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 8H3M7 4 3 8l4 4"></path></svg></button><button class="ib" aria-label="Forward" title="Forward"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"></path></svg></button><button class="ib" aria-label="Reload" title="Reload (⌘R)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.55M13 2.5v3h-3"></path></svg></button><div class="btabs">
+<sc-if value="{{mine}}" hint-placeholder-val="{{ false }}"><div class="adr" aria-current="page"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.75"></circle><path d="M2.25 8h11.5M8 2.25c2.2 1.8 2.2 9.7 0 11.5M8 2.25c-2.2 1.8-2.2 9.7 0 11.5"></path></svg><span class="clip" title="orders.example.com/orders">orders.example.com/orders</span><button class="ib" aria-label="Pin tab" title="Pin tab"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2.5h4l-.5 4 2 2.5h-7l2-2.5ZM8 9v4.5"></path></svg></button><button class="ib" aria-label="Close Tab" title="Close Tab (⌘W)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"></path></svg></button></div><button class="otb" title="Certificates. The Tester works in this tab" onClick="{{see}}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.75"></circle><path d="M2.25 8h11.5M8 2.25c2.2 1.8 2.2 9.7 0 11.5M8 2.25c-2.2 1.8-2.2 9.7 0 11.5"></path></svg><span class="clip" style="flex: 1">Certificates</span><span class="qm"><span class="fwf" data-r="tester" role="img" aria-label="The Tester works here" title="The Tester works here"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2H10M6.75 2V6.25L3.5 12.25C3 13.25 3.5 14 4.5 14H11.5C12.5 14 13 13.25 12.5 12.25L9.25 6.25V2"></path><path d="M5.25 10.25H10.75L12 12.75C12.2 13.2 12 13.5 11.5 13.5H4.5C4 13.5 3.8 13.2 4 12.75Z" fill="currentColor" stroke="none"></path></svg></span></span></button></sc-if>
+<sc-if value="{{theirs}}" hint-placeholder-val="{{ false }}"><button class="otb" title="orders.example.com/orders" onClick="{{own}}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.75"></circle><path d="M2.25 8h11.5M8 2.25c2.2 1.8 2.2 9.7 0 11.5M8 2.25c-2.2 1.8-2.2 9.7 0 11.5"></path></svg><span class="clip" style="flex: 1">Orders</span></button><div class="adr" aria-current="page"><sc-if value="{{live}}" hint-placeholder-val="{{ false }}"><span class="wch" title="{{chipTip}}"><span class="fwf" data-r="tester" role="img" aria-label="Tester" title="Tester"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2H10M6.75 2V6.25L3.5 12.25C3 13.25 3.5 14 4.5 14H11.5C12.5 14 13 13.25 12.5 12.25L9.25 6.25V2"></path><path d="M5.25 10.25H10.75L12 12.75C12.2 13.2 12 13.5 11.5 13.5H4.5C4 13.5 3.8 13.2 4 12.75Z" fill="currentColor" stroke="none"></path></svg></span>Tester {{chip}}</span></sc-if><sc-if value="{{past}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.75"></circle><path d="M2.25 8h11.5M8 2.25c2.2 1.8 2.2 9.7 0 11.5M8 2.25c-2.2 1.8-2.2 9.7 0 11.5"></path></svg></sc-if><span class="clip" title="{{adr}}">{{adr}}</span><button class="ib" aria-label="Pin tab" title="Pin tab"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2.5h4l-.5 4 2 2.5h-7l2-2.5ZM8 9v4.5"></path></svg></button><button class="ib" aria-label="Close Tab" title="Close Tab (⌘W)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"></path></svg></button></div></sc-if>
+<button class="ib" aria-label="New Tab" title="New Tab (⌘T)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"></path></svg></button></div>
+<span class="bst"><sc-if value="{{live}}" hint-placeholder-val="{{ false }}">Ready in 0.4 s</sc-if><sc-if value="{{past}}" hint-placeholder-val="{{ false }}"><span class="asr" title="A picture. Nothing in it can be pressed"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.5"></circle><path d="M8 5v3l2 1.5"></path></svg>Picture of {{clock}}</span><button class="btn sm" onClick="{{now}}">Back to Now</button></sc-if></span><sc-if value="{{canFollow}}" hint-placeholder-val="{{ false }}"><button class="ib" aria-label="Follow the Tester" title="Follow the Tester (⌃⌥F)" onClick="{{follow}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5.5V3.5A1 1 0 0 1 3.5 2.5H5.5M10.5 2.5H12.5A1 1 0 0 1 13.5 3.5V5.5M13.5 10.5V12.5A1 1 0 0 1 12.5 13.5H10.5M5.5 13.5H3.5A1 1 0 0 1 2.5 12.5V10.5"></path><circle cx="8" cy="8" r="2.25" fill="currentColor" stroke="none"></circle></svg></button></sc-if><sc-if value="{{following}}" hint-placeholder-val="{{ false }}"><a class="ib" href="FollowBrowserTake.dc.html" aria-label="Take Over the Page" title="Take Over the Page: the Tester leaves it at its next step"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 8.5V3.75A1 1 0 0 1 7.5 3.75V7.5M7.5 7V2.75A1 1 0 0 1 9.5 2.75V7.5M9.5 7V3.75A1 1 0 0 1 11.5 3.75V8M11.5 7.5V5.75A1 1 0 0 1 13.5 5.75V9.5A4.5 4.5 0 0 1 9 14H8.6A4.5 4.5 0 0 1 5 12.2L2.7 9.1A1 1 0 0 1 4.3 7.9L5.5 9.3"></path></svg></a></sc-if><button class="ib" aria-label="Open in Default Browser" title="Open in Default Browser"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"></path></svg></button><button class="ib" aria-label="More" title="More"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path></svg></button></div>
+<div class="stg"><sc-if value="{{theirs}}" hint-placeholder-val="{{ false }}"><div class="app" role="region" aria-label="The page"><header><b>Orders</b><i>Orders</i><i class="on">Certificates</i><i>Reports</i><i>Customers</i></header><div class="apb"><sc-if value="{{w.list}}" hint-placeholder-val="{{ false }}"><div class="aph"><h1><span class="{{w.k.title}}" data-r="tester">Certificates that expire soon<sc-if value="{{w.f.title}}" hint-placeholder-val="{{ false }}"><span class="flg">Tester</span></sc-if></span></h1><span class="sub">{{w.total}}</span><span class="{{w.k.within}}" data-r="tester">Within {{w.within}}<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"></path></svg><sc-if value="{{w.f.within}}" hint-placeholder-val="{{ false }}"><span class="flg">Tester</span></sc-if><sc-if value="{{w.p.within}}" hint-placeholder-val="{{ false }}"><span class="ptr" title="The Tester’s pointer"><svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2.5 13 7.5 8.5 9 6.5 13.5Z" fill="currentColor"></path></svg></span></sc-if></span></div>
+<div class="{{w.k.list}}" data-r="tester" role="table" aria-label="Certificates"><div class="apr h" role="row"><span role="columnheader">Certificate</span><span role="columnheader">Issuer</span><span role="columnheader">{{w.exp}}</span><span class="num" role="columnheader">Days left</span></div><sc-for list="{{w.rows}}" as="x" hint-placeholder-count="8"><div class="apr" role="row"><span role="cell"><span class="{{x.kn}}" data-r="tester">{{x.name}}<sc-if value="{{x.fn}}" hint-placeholder-val="{{ false }}"><span class="flg">Tester</span></sc-if><sc-if value="{{x.fn}}" hint-placeholder-val="{{ false }}"><span class="ptr" title="The Tester’s pointer"><svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2.5 13 7.5 8.5 9 6.5 13.5Z" fill="currentColor"></path></svg></span></sc-if></span></span><span role="cell"><span class="{{x.ki}}" data-r="tester">{{x.issuer}}<sc-if value="{{x.fi}}" hint-placeholder-val="{{ false }}"><span class="flg">Tester</span></sc-if><sc-if value="{{x.fi}}" hint-placeholder-val="{{ false }}"><span class="ptr" title="The Tester’s pointer"><svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2.5 13 7.5 8.5 9 6.5 13.5Z" fill="currentColor"></path></svg></span></sc-if></span></span><span role="cell">{{x.at}}</span><span class="num" role="cell">{{x.days}}</span></div></sc-for><sc-if value="{{w.f.list}}" hint-placeholder-val="{{ false }}"><span class="flg">Tester</span></sc-if></div><sc-if value="{{w.more}}" hint-placeholder-val="{{ false }}"><span class="sub">{{w.more}}</span></sc-if></sc-if>
+<sc-if value="{{w.one}}" hint-placeholder-val="{{ false }}"><div class="aph"><h1>shop.example.com</h1><span class="asel">Renew</span></div><dl class="adl"><dt>Issuer</dt><dd><span class="{{w.k.issuer}}" data-r="tester"><span class="nset">Issuer not set</span><sc-if value="{{w.f.issuer}}" hint-placeholder-val="{{ false }}"><span class="flg">Tester</span></sc-if><sc-if value="{{w.p.issuer}}" hint-placeholder-val="{{ false }}"><span class="ptr" title="The Tester’s pointer"><svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2.5 13 7.5 8.5 9 6.5 13.5Z" fill="currentColor"></path></svg></span></sc-if></span></dd><dt>Expires</dt><dd>4 Jan 2027, in 9 days</dd><dt>Renews</dt><dd>14 days before it expires</dd><dt>Used by</dt><dd>shop, checkout</dd></dl></sc-if></div></div></sc-if><sc-if value="{{mine}}" hint-placeholder-val="{{ false }}"><div class="app" role="region" aria-label="The page"><header><b>Orders</b><i class="on">Orders</i><i>Certificates</i><i>Reports</i><i>Customers</i></header><div class="apb"><div class="aph"><h1>Orders</h1><span class="sub">6 open</span><span class="asel">Open<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></span></div><div class="apt" role="table" aria-label="Orders"><sc-for list="{{orders}}" as="x" hint-placeholder-count="6"><div class="apr" role="row"><span role="cell">{{x.n}}</span><span role="cell">{{x.s}}</span><span role="cell">{{x.at}}</span><span class="num" role="cell">{{x.v}}</span></div></sc-for></div></div></div></sc-if></div>
+</section></div>
+<sc-if value="{{after}}" hint-placeholder-val="{{ false }}"><aside class="trl" aria-label="What the Tester did"><header><span class="fwf" data-r="tester" role="img" aria-label="Tester" title="Tester"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2H10M6.75 2V6.25L3.5 12.25C3 13.25 3.5 14 4.5 14H11.5C12.5 14 13 13.25 12.5 12.25L9.25 6.25V2"></path><path d="M5.25 10.25H10.75L12 12.75C12.2 13.2 12 13.5 11.5 13.5H4.5C4 13.5 3.8 13.2 4 12.75Z" fill="currentColor" stroke="none"></path></svg></span><h2 class="clip" style="flex: 1" title="ORD-812, try B">ORD-812, try B</h2><a class="ib" href="FollowRecord.dc.html" aria-label="Show What the Agents Did" title="Show What the Agents Did"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"></path></svg></a><a class="ib" href="FollowWebIdea.dc.html" aria-label="Show the Walk as a Film" title="Show the Walk as a Film"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5v9L12.5 8Z"></path></svg></a><button class="ib" aria-label="Close the trail" title="Close the trail (Esc)" onClick="{{quiet}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"></path></svg></button></header>
+<p class="read">With no Issuer the list says “Issuer not set”, and so does a certificate’s own page. The filter stays when you come back. It is as fast as before.</p>
+<div class="rmh">Nobody looked at</div><div class="lst"><sc-for list="{{gaps}}" as="p" hint-placeholder-count="2"><div class="gap"><span class="clip">{{p.t}}</span><sc-if value="{{p.asked}}" hint-placeholder-val="{{ false }}"><span>The Lead looks</span></sc-if><sc-if value="{{p.free}}" hint-placeholder-val="{{ true }}"><button class="ib" aria-label="Let the Lead Look" title="Let the Lead Look" onClick="{{p.go}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14.25V2.25"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path></svg></button></sc-if></div></sc-for></div>
+<div class="rmh">6 of 6 checks</div><div class="lst"><sc-for list="{{checks}}" as="g" hint-placeholder-count="6"><button class="gr6" aria-expanded="{{g.open}}" title="{{g.tip}}" onClick="{{g.go}}"><span class="mk" data-s="ok" role="img" aria-label="Passed"></span><span class="clip">{{g.t}}</span><span class="n">{{g.n}}</span></button><sc-for list="{{g.kids}}" as="p" hint-placeholder-count="3"><sc-if value="{{p.go}}" hint-placeholder-val="{{ false }}"><button class="rl kid" aria-current="{{p.on}}" title="{{p.tip}}" onClick="{{p.go}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.75"></circle><path d="M2.25 8h11.5M8 2.25c2.2 1.8 2.2 9.7 0 11.5M8 2.25c-2.2 1.8-2.2 9.7 0 11.5"></path></svg><span class="clip">{{p.t}}</span><time>{{p.at}}</time></button></sc-if><sc-if value="{{p.href}}" hint-placeholder-val="{{ false }}"><a class="rl kid" href="{{p.href}}" title="{{p.tip}}"><sc-if value="{{p.api}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5.5h9M9 3l2.5 2.5L9 8M13.5 10.5h-9M7 8 4.5 10.5 7 13"></path></svg></sc-if><sc-if value="{{p.term}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5"></rect><path d="m4.5 6 2 2-2 2M8.5 10h3"></path></svg></sc-if><span class="clip">{{p.t}}</span><time>{{p.at}}</time></a></sc-if></sc-for></sc-for></div>
+<div class="sayb"><div class="field"><input type="text" aria-label="Write to the Lead about this step" placeholder="Write to the Lead about this step"></div><button class="ib" aria-label="Send to the Lead" title="Send to the Lead (⌘↩)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V3.5M4 7.5l4-4 4 4"></path></svg></button></div></aside></sc-if><div class="stripe" role="toolbar" aria-label="Tool windows, right"><button class="sb"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4.5" width="11" height="8" rx="2"></rect><path d="M8 4.5V2.25M5.75 8v1M10.25 8v1"></path></svg><span>Agents</span></button><a class="sb" href="Tools.dc.html"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="8" cy="3.75" rx="5" ry="1.9"></ellipse><path d="M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8"></path></svg><span>Database</span></a><a class="sb" href="Tools.dc.html"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.75"></circle><path d="M2.25 8h11.5M8 2.25c2.2 1.8 2.2 9.7 0 11.5M8 2.25c-2.2 1.8-2.2 9.7 0 11.5"></path></svg><span>Endpoints</span></a><a class="sb" href="Everywhere.dc.html" title="Notifications"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11V7a4 4 0 0 1 8 0v4l1 1H3ZM6.75 13.75h2.5"></path></svg><span>Notifi…</span><span class="badge">3</span></a></div></div>
+<sc-if value="{{following}}" hint-placeholder-val="{{ false }}"><section class="sln" data-r="tester" aria-label="Following the Tester"><span class="rd" style="width: 40%"></span><span class="who"><span class="fwf lg" data-r="tester" role="img" aria-label="The Tester works" title="The Tester works"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2H10M6.75 2V6.25L3.5 12.25C3 13.25 3.5 14 4.5 14H11.5C12.5 14 13 13.25 12.5 12.25L9.25 6.25V2"></path><path d="M5.25 10.25H10.75L12 12.75C12.2 13.2 12 13.5 11.5 13.5H4.5C4 13.5 3.8 13.2 4 12.75Z" fill="currentColor" stroke="none"></path></svg></span><span class="you" title="You watch" role="img" aria-label="You watch"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="5" r="2.5"></circle><path d="M3 13.75C3.5 11.25 5.4 10 8 10C10.6 10 12.5 11.25 13 13.75Z"></path></svg></span></span><button class="ib" aria-label="Previous Step" title="Previous Step (⌃⌥[)" onClick="{{prev}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5"></path></svg></button><button class="ib" aria-label="Next Step" title="Next Step (⌃⌥])" onClick="{{next}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5"></path></svg></button><button class="cnt" title="List the steps" onClick="{{trailOn}}">{{count}}</button><span class="cap"><b class="clip" title="{{cur.b}}">{{cur.b}}</b><span class="clip" title="{{cur.w}}">{{cur.w}}</span></span><span class="prog">{{ahead}}</span><sc-if value="{{behind}}" hint-placeholder-val="{{ false }}"><button class="btn ghost" onClick="{{skip}}">Skip to Now</button></sc-if><button class="btn go1" onClick="{{hold}}">{{holdT}}</button><button class="ib" aria-label="How Steps Turn" title="How Steps Turn"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></button><button class="ib" aria-label="Stop Following" title="Stop Following (⌃⌥F)" onClick="{{sw.go}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"></path></svg></button></section></sc-if><sc-if value="{{after}}" hint-placeholder-val="{{ false }}"><section class="fot" aria-label="Steps"><button class="ib" aria-label="Previous Step" title="Previous Step (←)" onClick="{{prev}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5"></path></svg></button><button class="ib" aria-label="Next Step" title="Next Step (→)" onClick="{{next}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5"></path></svg></button><button class="ib" aria-label="Replay" title="Replay, a step every 1.8 s (Space)" onClick="{{replay}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5v9L12.5 8Z"></path></svg></button><span class="tks"><sc-for list="{{ticks}}" as="k" hint-placeholder-count="15"><button class="tk" data-s="{{k.s}}" aria-current="{{k.on}}" aria-label="{{k.tip}}" title="{{k.tip}}" onClick="{{k.go}}"></button></sc-for></span><span>{{count}}</span><span class="clip" style="flex: 1; color: var(--fg-secondary)" title="{{cur.full}}">{{cur.full}}</span><sc-if value="{{past}}" hint-placeholder-val="{{ false }}"><span class="asr"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.5"></circle><path d="M8 5v3l2 1.5"></path></svg>as at {{clock}}</span></sc-if></section></sc-if><footer class="stat" aria-label="Status bar"><span class="fsw" role="group" aria-label="Follow" data-on="{{sw.is}}" data-r="tester"><button class="ib" aria-pressed="{{sw.is}}" aria-label="Follow" title="Follow (⌃⌥F)" onClick="{{sw.go}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5.5V3.5A1 1 0 0 1 3.5 2.5H5.5M10.5 2.5H12.5A1 1 0 0 1 13.5 3.5V5.5M13.5 10.5V12.5A1 1 0 0 1 12.5 13.5H10.5M5.5 13.5H3.5A1 1 0 0 1 2.5 12.5V10.5"></path><circle cx="8" cy="8" r="2.25" fill="currentColor" stroke="none"></circle></svg></button><sc-if value="{{following}}" hint-placeholder-val="{{ false }}"><span class="fwf" data-r="tester" role="img" aria-label="The Tester is followed" title="The Tester is followed"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2H10M6.75 2V6.25L3.5 12.25C3 13.25 3.5 14 4.5 14H11.5C12.5 14 13 13.25 12.5 12.25L9.25 6.25V2"></path><path d="M5.25 10.25H10.75L12 12.75C12.2 13.2 12 13.5 11.5 13.5H4.5C4 13.5 3.8 13.2 4 12.75Z" fill="currentColor" stroke="none"></path></svg></span></sc-if><a class="ib whm" href="FollowMode.dc.html" aria-label="Who to Follow" title="Who to Follow"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></a></span><span class="path clip">Browser <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">{{adr}}</span></span><span class="end"><span class="bi">main</span><span class="bi">2 agents work</span></span></footer>
+</div>
+</x-dc><script type="text/x-dc" data-dc-script data-props='{"theme": {"editor": "enum", "options": ["Islands Dark", "Islands Light"], "default": "Islands Dark"}, "position": {"editor": "enum", "options": ["Not following", "Following", "Afterwards"], "default": "Following"}, "$preview": {"width": 1440, "height": 900}}'>
+class Component extends DCLogic {
+  // Colours a line of code: this.code('int DaysLeft(IClock clock)', 'cs') gives [{ c: class, t: text }].
+  // cs (also java, ts, rs) · sql · json · yaml · sh · kql. Any other language: one plain piece, never a guess.
+  code(text, lang) {
+    const src = String(text === undefined || text === null ? '' : text), C = {
+      cs: 'abstract as async await base bool break byte case catch char class const continue decimal default delegate do double else enum event explicit export extends false finally fixed float for foreach from function get goto if implements implicit import in init int interface internal is let lock long namespace new null object operator out override package params private protected public readonly record ref return sbyte sealed set short sizeof static string struct super switch this throw true try typeof uint ulong undefined unsafe using var virtual void volatile when where while with yield',
+      sql: 'add all alter and as asc between by case create cross delete desc distinct drop else end exists false from full group having in index inner insert interval into is join left like limit not null offset on or order outer primary right select set table then true union update using values view when where with bigint boolean char date integer jsonb numeric text timestamp timestamptz uuid varchar',
+      json: 'true false null', yaml: 'true false null yes no', sh: 'if then else fi for in do done while case esac export',
+      kql: 'and ago asc between bin by contains count datatable desc distinct extend has in join kind let limit make-series mv-expand not on or order parse project project-away render sort startswith summarize take top union where with'
+    }, L = { java: 'cs', ts: 'cs', js: 'cs', rs: 'cs' }[lang] || lang;
+    if (!C[L]) return [{ c: '', t: src }];
+    const words = new Set(C[L].split(' ')), out = [], put = (c, t) => { const p = out[out.length - 1]; if (p && p.c === c) p.t += t; else out.push({ c, t }); };
+    const note = { sql: '--[^\\n]*', sh: '#[^\\n]*', yaml: '#[^\\n]*', json: '\\/\\/[^\\n]*' }[L] || '\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?(?:\\*\\/|$)';
+    const re = new RegExp('(' + note + ')|([$@]*"(?:[^"\\\\\\n]|\\\\.)*"?|\'(?:[^\'\\\\\\n]|\\\\.)*\'?)|(\\d{4}-\\d\\d-\\d\\d(?: \\d\\d:\\d\\d(?::\\d\\d)?)?|[\\u2212]?\\d[\\d_]*(?:\\.\\d+)?(?:[a-zA-Z%]{1,2}\\b)?)|(@[A-Za-z]\\w*|\\[[A-Z]\\w*\\])|([A-Za-z_][\\w-]*[\\w]|[A-Za-z_])|([\\s\\S])', 'g');
+    const path = /^\s*(?:using|namespace|package|import)\s/.test(src);
+    let first = L === 'sh', m;
+    while ((m = re.exec(src))) {
+      const t = m[0], after = src.slice(re.lastIndex), before = src.slice(0, m.index);
+      if (m[1]) put('sc', t);
+      else if (m[2]) put((L === 'json' || L === 'yaml') && /^\s*:/.test(after) ? 'sp' : 'ss', t);
+      else if (m[3]) put('sn', t);
+      else if (m[4]) put(L === 'cs' && !/[\w\])]$/.test(before) ? 'sa' : '', t);
+      else if (m[5]) {
+        // A hyphen joins words only where the language has such names.
+        if (L !== 'sh' && L !== 'yaml' && L !== 'kql' && t.includes('-')) { const k = t.indexOf('-'); re.lastIndex = m.index + k; out.push(...this.code(t.slice(0, k), L).map((x) => ({ ...x, c: x.c || (/\.$/.test(before) && L === 'cs' ? 'sp' : '') }))); continue; }
+        if (first && !/-$/.test(before)) { put('sx', t); first = false; }
+        else if (words.has(L === 'sql' ? t.toLowerCase() : t) && !/\.$/.test(before)) put('sk', t);
+        else if (L === 'yaml') put(/^\s*:/.test(after) ? 'sp' : '', t);
+        else if (L === 'sh') put(/\$\{?$/.test(before) ? 'sp' : '', t);
+        else if (/^\s?(?:<[^<>()]*>)?\(/.test(after) && !/^\s\(/.test(L === 'cs' ? '' : after)) put('sf', t);
+        else if (L === 'cs' && path) put('', t);
+        else if (L === 'cs' && /[^.]\.$|^\.$/.test(before) && (!/^\.[A-Z]/.test(after) || /(?:^|[^\w.])[a-z_]\w*(?:\.\w+)*\.$|\)\.$/.test(before))) put('sp', t);
+        else put(L === 'cs' && /^[A-Z]/.test(t) ? 'sy' : '', t);
+      } else { put('', t); if (L === 'sh' && /[|;&]/.test(t)) first = true; if (L === 'sh' && t === '$' && /^\s/.test(after)) { const p = out.map((x) => x.t).join(''); out.length = 0; put('', p); first = true; } }
+    }
+    return out;
+  }
+
+
+  // The web page the Tester has open. lit: what is lit in it. o: days, sorted, total.
+  app(lit, o = {}) {
+    const N = [['pay', '2 Jan 2027', 7], ['shop', '4 Jan 2027', 9], ['api', '9 Jan 2027', 14], ['mail', '12 Jan 2027', 17], ['docs', '15 Jan 2027', 20], ['status', '18 Jan 2027', 23], ['login', '21 Jan 2027', 26], ['files', '24 Jan 2027', 29]];
+    const L = (base, k) => base + (lit === k ? ' lit box' : ''), days = o.days || 30, all = { 30: 8, 90: 31, 365: 118 }[days], click = ['within', 'issuer'];
+    const f = {}, p = {}; for (const k of ['title', 'within', 'list', 'issuer']) { f[k] = lit === k; p[k] = lit === k && click.includes(k); }
+    const rows = o.last ? N.map((r, i) => [r[0], ['19 Dec 2027', '16 Dec 2027', '11 Dec 2027', '9 Dec 2027', '2 Dec 2027', '27 Nov 2027', '20 Nov 2027', '14 Nov 2027'][i], [358, 355, 350, 348, 341, 336, 329, 323][i]]).map((r, i) => [['cdn', 'blog', 'img', 'news', 'jobs', 'help', 'shop-eu', 'pay-eu'][i], r[1], r[2]]) : N;
+    return { list: !o.one, one: !!o.one, total: all + ' certificates', within: days + ' days', exp: o.last ? 'Expires, last first' : 'Expires', more: all > 8 ? (all - 8) + ' more' : '', f, p,
+      k: { title: L('apc', 'title'), within: L('asel', 'within'), list: L('apt', 'list'), issuer: L('apc', 'issuer') },
+      rows: rows.map((r, i) => ({ name: r[0] + '.example.com', issuer: 'Issuer not set', at: r[1], days: String(r[2]), kn: 'apc' + (lit === 'name' && i === 1 ? ' lit box' : ''), fn: lit === 'name' && i === 1, ki: 'apc nset' + (lit === 'cells' ? ' lit box' : ''), fi: lit === 'cells' && !i })) };
+  }
+
+  renderVals() {
+    const theme = /light/i.test(this.props.theme ?? '') ? 'light' : 'dark', s = this.state || {}, set = (o) => this.setState(o);
+    const pos = s.pos || { 'Not following': 'quiet', Following: 'follow', Afterwards: 'after' }[this.props.position] || 'follow', quiet = pos === 'quiet', following = pos === 'follow', after = pos === 'after';
+    const hm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+    // The Tester's walk over try B. [minute, icon, check, what, what it got, what is lit, page, link when another board draws the place]
+    const L30 = {}, L90 = { days: 90 }, ONE = { one: true };
+    const S = [
+      [698, 'term', 0, 'Certificate tests', '64 passed', '', null, 'FollowTerminal.dc.html'],
+      [699, 'web', 1, 'Opened Certificates', 'ready in 0.4 s', 'title', L30], [699, 'web', 1, 'Read the list', '8 certificates', 'list', L30], [699, 'web', 1, 'Read the Issuer', '“Issuer not set” in all 8 rows', 'cells', L30],
+      [699, 'api', 2, 'GET /api/v1/certificates', '200 in 210 ms', '', null, 'FollowRequest.dc.html'], [699, 'api', 2, 'GET /api/v1/certificates/8812', '200 in 38 ms', '', null, 'FollowRequest.dc.html'],
+      [700, 'term', 3, 'A dry run with an empty key', 'stopped before dev', '', null, 'FollowTerminal.dc.html'],
+      [700, 'web', 4, 'Opened Certificates', 'from the start', 'title', L30], [700, 'web', 4, 'Picked 90 days', 'the list reads 31', 'within', L90], [700, 'web', 4, 'Read the list', '31 certificates', 'list', L90], [700, 'web', 4, 'Clicked shop.example.com', 'its page opens', 'name', L90], [700, 'web', 4, 'Read the Issuer', '“Issuer not set” here too', 'issuer', ONE], [700, 'web', 4, 'Went back', 'still 90 days', 'within', L90],
+      [701, 'api', 5, 'GET the list 50 times, main', 'p95 241 ms', '', null, 'FollowRequest.dc.html'], [701, 'api', 5, 'GET the list 50 times, try B', 'p95 238 ms', '', null, 'FollowRequest.dc.html'], [701, 'api', 5, 'GET the list, no Issuer', '200', '', null, 'FollowRequest.dc.html']
+    ];
+    const NAMES = ['Certificate tests', 'Says “Issuer not set”', 'The list answers', 'An empty key stops it', 'The list, start to end', 'No slower'];
+    const drawn = S.map((x, i) => (x[6] ? i + 1 : 0)).filter(Boolean), known = following ? 4 : S.length, reach = drawn.filter((n) => n <= known);
+    const sel = quiet ? 4 : s.sel === undefined ? 4 : s.sel, st = S[(sel || 13) - 1], mine = quiet && s.view !== 'theirs', past = after && !!sel;
+    const to = (n) => () => set({ sel: n, pos: quiet ? 'after' : pos }), step = (d) => () => { const i = reach.indexOf(sel); set({ sel: reach[Math.max(0, Math.min(reach.length - 1, (i < 0 ? reach.length : i) + d))] }); };
+    const tip = {}, on = {}, toN = {}; S.forEach((x, i) => { const k = 'n' + (i + 1); tip[k] = hm(x[0]) + ' ' + x[3] + ': ' + x[4]; on[k] = after && sel === i + 1 ? 'true' : 'false'; toN[k] = to(i + 1); });
+    const at = s.open === undefined ? (sel ? st[2] : -1) : s.open, o = st[6] || L90;
+    return {
+      theme, sw: { is: following ? 'true' : 'false', go: () => set(following ? { pos: 'quiet', view: '', sel: undefined } : { pos: 'follow', sel: 4, held: false }) }, following, after, past, live: !past, mine, theirs: !mine, canFollow: quiet && !mine, clock: hm(st[0]), tip, on, to: toN,
+      islCls: 'isl' + (following ? ' held' : ''), barCls: 'btb' + (!mine && !past && !after ? ' drv' : ''), w: this.app(following || past ? st[5] : '', o),
+      adr: mine ? 'orders.example.com/orders' : 'localhost:5173/certificates' + (o.one ? '/8812' : '?expiringWithin=' + (o.days || 30)), chip: (st[2] + 1) + '/6', chipTip: 'Tester, check ' + (st[2] + 1) + ' of 6: ' + NAMES[st[2]],
+      cur: sel ? { b: st[3], w: st[4], full: st[3] + ', ' + st[4] } : { b: '', w: '', full: 'Now' }, count: sel ? 'Step ' + sel + ' of ' + known : known + ' steps', behind: following && sel < known, ahead: sel < known ? known - sel + (known - sel === 1 ? ' step ahead' : ' steps ahead') : 'Working on this step', holdT: s.held ? 'Continue' : 'Hold',
+      see: () => set({ view: 'theirs' }), own: () => set({ pos: 'quiet', view: 'mine' }), follow: () => set({ pos: 'follow', sel: 4 }), quiet: () => set({ pos: 'quiet', view: 'mine', sel: undefined }), trailOn: () => set({ pos: 'after' }), now: () => set({ sel: 0 }), prev: step(-1), next: step(1), skip: () => set({ sel: known }), hold: () => set({ held: !s.held }), replay: () => set({ sel: 2 }),
+      checks: NAMES.map((t, c) => { const mineS = S.map((x, i) => [x, i + 1]).filter((y) => y[0][2] === c); return { t, n: String(mineS.length), tip: t + ', passed at ' + hm(mineS[mineS.length - 1][0][0]), open: at === c ? 'true' : 'false', go: () => set({ open: at === c ? -1 : c }), kids: at === c ? mineS.map(([x, n]) => ({ t: x[3], at: hm(x[0]), tip: x[3] + ': ' + x[4], on: sel === n ? 'step' : 'false', go: x[6] ? () => set({ sel: n, open: undefined }) : null, href: x[7] || '', api: x[1] === 'api', term: x[1] === 'term' })) : [] }; }),
+      ticks: S.map((x, i) => ({ s: 'seen', on: sel === i + 1 ? 'step' : 'false', tip: (i + 1) + ', ' + hm(x[0]) + ' ' + x[3], go: x[6] ? () => set({ sel: i + 1, open: undefined }) : step(1) })),
+      gaps: ['A list with no certificates', 'A narrow window'].map((t, i) => ({ t, asked: !!(s.asked || {})[i], free: !(s.asked || {})[i], go: () => set({ asked: { ...(s.asked || {}), [i]: true } }) })),
+      orders: [['Order 10482', 'Held', '26 Dec', '1,240'], ['Order 10479', 'Open', '26 Dec', '86'], ['Order 10477', 'Open', '24 Dec', '412'], ['Order 10471', 'Open', '23 Dec', '2,018'], ['Order 10466', 'Held', '22 Dec', '59'], ['Order 10460', 'Open', '21 Dec', '733']].map((r) => ({ n: r[0], s: r[1], at: r[2], v: r[3] }))
+    };
+  }
+}
+</script></body></html>

@@ -210,3 +210,7 @@ before and now have their diff: `factory-commit/commit-left`, `factory-commit/co
 - Azure: Popups: 55 pages, 60 frames, 233 states, 15.6 MB, 44 s, five choices open; 12 looked at. Over 12 states a board stops: PopTabs, PopProject, PopCommit and PopData have opened submenus left out.
 - In boards whose code line `.el` is `display: flex`, blanks between two coloured words do not show ("publicsealedclass"). It is so in the board too; the text itself has them.
 - Azure: Review: 45 pages, 46 frames, 76 states, 2.3 MB, 16 s, one choice open; 12 looked at. With it every group of Coming Next is in.
+
+## Leg 2: the Azure sources
+
+`design/azure-view` is replaced by round 2 (4da41f11e), 261 files, 21 MB, as they are but for one line: the link to the canvas in its README is taken out. In `design/README.md` only the line of azure-view.

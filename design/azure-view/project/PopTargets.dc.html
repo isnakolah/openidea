@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Going to code</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.ide{color-scheme:dark;
+--bg-frame:#26282c;--bg-island:#191a1c;--bg-elev:#212326;--bg-popup:#26282c;--bg-tooltip:#33353b;--bg-field:#191a1c;--bg-hover:#ffffff17;--bg-pressed:#ffffff29;--bg-selected:#2a4371;--bg-tab-selected:#233558;--bg-track:#40434a;--border-content:#33353b;--border-strong:#40434a;--border-popup:#40434a;--border-tab-selected:#2e4d89;--fg-strong:#dfe1e5;--fg:#d1d3d9;--fg-secondary:#9fa2a8;--fg-muted:#8c8f95;--fg-faint:#5f6269;
+--accent:#3871e1;--on-accent:#ffffff;--link:#71a1fe;--scrollbar-thumb:#ffffff33;--scrollbar-thumb-hover:#ffffff59;--danger:#f57e84;--warning:#d59637;--success:#6db083;--info:#548af7;--bg-feedback-error:#56272b;--border-feedback-error:#80383e;--bg-feedback-warning:#44321d;--border-feedback-warning:#694820;--bg-feedback-success:#203b2a;--border-feedback-success:#29583c;--bg-feedback-info:#233558;--border-feedback-info:#2e4d89;
+--fg-editor:#bcbec4;--syn-keyword:#cf8e6d;--syn-string:#6aab73;--syn-number:#2aacb8;--syn-function:#56a8f5;--syn-property:#c77dbb;--syn-tag:#d5b778;--syn-comment:#7a7e85;--chart-1:#3871e1;--chart-2:#42c3d4;--chart-before:#8c8f95;--map-line:#4b5059;
+--env-dev-bg:#191a1c;--env-dev-fg:#dfe1e5;--env-dev-line:#5f6269;--env-nonprod-bg:#40434a;--env-nonprod-fg:#dfe1e5;--env-nonprod-line:#5f6269;--env-prod-bg:#dfe1e5;--env-prod-fg:#191a1c;--env-prod-line:#dfe1e5;--kind-deploy:#3871e1;--kind-config:#c77dbb;--kind-database:#2aa395;--kind-events:#b78cf2;--kind-infra:#9fa2a8;--role-lead:#b3ae60;--role-builder:#2aa395;--role-tester:#6db083;--role-reviewer:#c77dbb;--status-testing:#3bb0ba;--status-review:#b78cf2;
+--shadow-popup:0 6px 20px rgba(0,0,0,.45);--shadow-dialog:0 0 0 .5px rgba(0,0,0,.6),0 10px 24px rgba(0,0,0,.35),0 24px 72px rgba(0,0,0,.45);
+--mono:"JetBrains Mono",ui-monospace,Menlo,monospace;font-family:Inter,system-ui,sans-serif;font-size:13px;line-height:1.4;color:var(--fg)}
+.ide[data-theme="light"]{color-scheme:light;
+--bg-frame:#e9eaee;--bg-island:#ffffff;--bg-elev:#f7f8f9;--bg-popup:#ffffff;--bg-tooltip:#ffffff;--bg-field:#ffffff;--bg-hover:#00000012;--bg-pressed:#00000020;--bg-selected:#d0dffe;--bg-tab-selected:#e3ebfe;--bg-track:#dddfe4;--border-content:#dddfe4;--border-strong:#d1d3d9;--border-popup:#d1d3d9;--border-tab-selected:#a7c5ff;--fg-strong:#000000;--fg:#000000;--fg-secondary:#5f6269;--fg-muted:#6c707e;--fg-faint:#9fa2a8;
+--accent:#3871e1;--on-accent:#ffffff;--link:#2f5eb9;--scrollbar-thumb:#00000033;--scrollbar-thumb-hover:#00000080;--danger:#c54e58;--warning:#a56906;--success:#338555;--info:#3871e1;--bg-feedback-error:#fff6f5;--border-feedback-error:#ffc4c5;--bg-feedback-warning:#fff6e9;--border-feedback-warning:#f4cd9a;--bg-feedback-success:#f5faf3;--border-feedback-success:#bbdbc2;--bg-feedback-info:#f7f8ff;--border-feedback-info:#bdd3ff;
+--fg-editor:#080808;--syn-keyword:#0033b3;--syn-string:#067d17;--syn-number:#1750eb;--syn-function:#00627a;--syn-property:#871094;--syn-tag:#0033b3;--syn-comment:#8c8c8c;--chart-1:#2f5eb9;--chart-2:#1f9483;--chart-before:#8b8e94;--map-line:#aeb3c2;
+--env-dev-bg:#ffffff;--env-dev-fg:#000000;--env-dev-line:#a8adbd;--env-nonprod-bg:#dddfe4;--env-nonprod-fg:#000000;--env-nonprod-line:#c3c5cb;--env-prod-bg:#27282e;--env-prod-fg:#ffffff;--env-prod-line:#27282e;--kind-deploy:#3871e1;--kind-config:#871094;--kind-database:#1f9483;--kind-events:#8250c4;--kind-infra:#6c707e;--role-lead:#9e880d;--role-builder:#1f9483;--role-tester:#338555;--role-reviewer:#871094;--status-testing:#0b7c88;--status-review:#8250c4;
+--shadow-popup:0 6px 20px rgba(0,0,0,.12);--shadow-dialog:0 0 0 .5px rgba(0,0,0,.1),0 10px 24px rgba(0,0,0,.1),0 24px 72px rgba(0,0,0,.2);}
+:where(.ide) *{box-sizing:border-box}
+:where(.ide) button{font:inherit;color:inherit;cursor:default;border:0;background:none;padding:0;text-align:left}
+:where(.ide) a{color:var(--link);text-decoration:none}
+:where(.ide) a:hover{text-decoration:underline}
+:where(.ide) h1,:where(.ide) h2{margin:0;font-size:13px;font-weight:600;color:var(--fg-strong)}
+:where(.ide) h1{font-size:15px}
+.ide button:focus-visible,.ide a:focus-visible,.ide summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.ide svg{display:block;flex:none}
+.ide ::placeholder{color:var(--fg-muted)}
+.mono{font-family:var(--mono);font-size:12px}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.sub{font-size:12px;color:var(--fg-secondary)}
+.clip{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ide{--border-popup:#33353b;--border-tooltip:#33353b;--fg-icon:#ced0d6;--fg-bulb:#f2c55c;--bg-tree-selected-inactive:#33353b;--bg-list-match:#ba9752;--fg-list-match:#191a1c;--bg-current-line:#1f2024;--fg-line-number:#4b5059;--bg-editor-selection:#214283;--bg-identifier-under-caret:#373b39;--bg-inlay:#393b40;--fg-inlay:#868a91;--syn-annotation:#b3ae60;--wave-error:#fa6675;--wave-warning:#f2c55c;--shadow-tooltip:0 4px 12px rgba(0,0,0,.4);--shadow-balloon:0 8px 24px rgba(0,0,0,.45);--font-keys:-apple-system,BlinkMacSystemFont,"Segoe UI Symbol",system-ui,sans-serif}
+.ide[data-theme="light"]{--border-popup:#d1d3d9;--border-tooltip:#d1d3d9;--fg-icon:#6c707e;--fg-bulb:#ffaf0f;--bg-tree-selected-inactive:#e9eaee;--bg-list-match:#fee6b1;--fg-list-match:#000000;--bg-current-line:#f5f8fe;--fg-line-number:#aeb3c2;--bg-editor-selection:#a6d2ff;--bg-identifier-under-caret:#edebfc;--bg-inlay:#00000012;--fg-inlay:#73767c;--syn-annotation:#9e880d;--wave-error:#f50000;--wave-warning:#f2bf57;--shadow-tooltip:0 4px 12px rgba(0,0,0,.12);--shadow-balloon:0 8px 24px rgba(0,0,0,.14)}
+::-webkit-scrollbar{width:10px;height:10px;background:transparent}
+::-webkit-scrollbar-thumb{min-width:32px;min-height:32px;border:2px solid transparent;border-radius:6px;background-color:var(--scrollbar-thumb);background-clip:content-box}
+::-webkit-scrollbar-thumb:hover{background-color:var(--scrollbar-thumb-hover)}
+::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+.pp{position:relative;display:flex;flex-direction:column;border:1px solid var(--border-popup);border-radius:10px;background:var(--bg-popup);box-shadow:var(--shadow-popup);color:var(--fg-strong);font-size:13px;line-height:16px}
+.pp.at{position:absolute;z-index:5}
+.ph{flex:none;display:flex;align-items:center;gap:8px;height:32px;padding:0 6px 0 14px}
+.ph.hc{height:36px}
+.ph h3{flex:none;margin:0;font-size:13px;font-weight:600;white-space:nowrap}
+.ph .n{font-size:12px;color:var(--fg-secondary)}
+.ph .n.clip{flex:1}
+.ph .n:last-child:not(.clip){padding-right:8px}
+.ph .e{flex:none;margin-left:auto;display:flex;align-items:center;gap:2px}
+.pq{flex:none;padding:6px;border-bottom:1px solid var(--border-content)}
+.ph+.pq{padding-top:0}
+.fd{display:flex;align-items:center;gap:8px;height:28px;padding:0 8px;border-radius:4px;background:var(--bg-field);box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-muted)}
+.fd.area{height:auto;padding:6px 8px;align-items:flex-start}
+.fd:focus-within,.fd.on{box-shadow:inset 0 0 0 1px var(--accent),0 0 0 1px var(--accent)}
+.fd input,.fd textarea,.ask input{flex:1;min-width:0;padding:0;border:0;outline:0;background:none;font:inherit;color:var(--fg-strong);resize:none}
+.pb{flex:1;min-height:0;padding:6px 0}
+.pr{display:flex;align-items:center;gap:8px;width:calc(100% - 12px);height:24px;margin:0 6px;padding:0 8px;border-radius:4px;white-space:nowrap;--d:var(--fg-secondary);--k:var(--fg-muted);--i:var(--fg-icon)}
+:where(.ide) a.pr{color:var(--fg-strong);text-decoration:none}
+.pr:hover,.pr[data-on="true"],.ide .pr:focus-visible{outline:none;background:var(--bg-selected);--d:var(--fg-strong);--k:var(--fg-strong);--i:var(--fg-strong)}
+.pb:hover .pr[data-on="true"]:not(:hover):not([aria-expanded="true"]){background:none;--d:var(--fg-secondary);--k:var(--fg-muted);--i:var(--fg-icon)}
+.pr[data-red="true"]{color:var(--danger)}
+.pr[data-red="true"]:hover,.pr[data-red="true"][data-on="true"]{color:var(--fg-strong)}
+.pr[aria-disabled="true"]{color:var(--fg-faint);--d:var(--fg-muted)}
+.pr[aria-disabled="true"]:hover,.pr[aria-disabled="true"][data-on="true"]{background:var(--bg-hover)}
+.pi{flex:none;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;color:var(--i)}
+.pl{flex:none;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.pr>.pl{flex:0 1 auto;min-width:48px}
+.pd{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:var(--d)}
+.pv{flex:none;margin-left:auto;font-size:12px;color:var(--d);font-variant-numeric:tabular-nums}
+.pk{flex:none;margin-left:auto;font-family:var(--font-keys);font-size:12px;color:var(--k)}
+.pa{flex:none;margin-left:auto;margin-right:-4px;color:var(--k)}
+.hl{border-radius:2px;background:var(--bg-list-match);color:var(--fg-list-match);font-weight:400}
+.kd{flex:none;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--border-strong);font-family:var(--mono);font-size:11px;font-weight:500;line-height:16px;color:var(--fg-secondary)}
+.pr .kd{color:var(--d)}
+.px{height:1px;margin:4px 14px;background:var(--border-content)}
+.pg{display:flex;align-items:center;gap:8px;height:24px;padding:0 14px;font-size:12px;color:var(--fg-muted)}
+.psub{position:relative}
+.fly{left:calc(100% - 6px);top:-7px}
+.fly.lf{left:auto;right:calc(100% - 6px)}
+.pt{flex:none;display:flex;align-items:center;gap:2px;height:36px;padding:0 6px;border-top:1px solid var(--border-content);font-size:12px;color:var(--fg-secondary)}
+.pt .e{flex:none;margin-left:auto;display:flex;align-items:center;gap:2px}
+.kh{display:flex;align-items:center;gap:4px;padding:0 8px;white-space:nowrap}
+.kh kbd{font-family:var(--font-keys);font-size:12px;color:var(--fg-strong)}
+.ask{flex:1;min-width:0;display:flex;align-items:center;gap:8px;height:24px;padding:0 8px;border-radius:4px;font-size:12px;color:var(--fg-muted)}
+.ask:hover{background:var(--bg-hover)}
+.ask:focus-within,.ask.on{background:var(--bg-field);box-shadow:inset 0 0 0 1px var(--accent),0 0 0 1px var(--accent)}
+.ask .pk{color:var(--fg-muted)}
+.cs{padding:6px 14px}
+.cn{font-family:var(--mono);font-size:13px;white-space:nowrap}
+.sig{margin:0;font-family:var(--mono);font-size:12px;line-height:18px;white-space:pre;overflow-x:auto;color:var(--fg-editor)}
+.bad{display:grid;grid-template-columns:16px minmax(0,1fr);gap:2px 8px;align-items:center}
+.bad>svg{color:var(--danger)}
+.bad .s{grid-column:2;font-size:12px;color:var(--fg-secondary)}
+.doc{margin:0;line-height:18px;color:var(--fg)}
+.kvp{display:grid;grid-template-columns:72px minmax(0,1fr);gap:4px 12px;margin:0;font-size:12px}
+.kvp dt{color:var(--fg-muted)}
+.kvp dd{margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg-strong)}
+.dif{display:grid;grid-template-columns:minmax(100%,max-content);margin:0;padding:4px 0;overflow-x:auto;font-family:var(--mono);font-size:12px;line-height:20px;color:var(--fg-editor)}
+.dif>span{display:block;padding:0 14px;white-space:pre}
+.dif span span{display:inline;padding:0;overflow:visible}
+.dif [data-d="-"]{background:color-mix(in srgb,var(--danger) 16%,transparent)}
+.dif [data-d="+"]{background:color-mix(in srgb,var(--success) 16%,transparent)}
+.hr{height:1px;background:var(--border-content)}
+.lk{color:var(--link);white-space:nowrap}
+.lk:hover,.lk.on{text-decoration:underline}
+.tip{display:inline-flex;align-items:center;gap:8px;max-width:480px;padding:6px 10px;border:1px solid var(--border-tooltip);border-radius:6px;background:var(--bg-tooltip);box-shadow:var(--shadow-tooltip);font-size:13px;line-height:16px;color:var(--fg);white-space:nowrap}
+.tip.at{position:absolute;z-index:6}
+.tip kbd{font-family:var(--font-keys);font-size:12px;color:var(--fg-secondary)}
+.po{display:flex;flex-direction:column;gap:8px;padding:6px 14px 12px}
+.po label,.fl{display:grid;grid-template-columns:88px minmax(0,1fr);gap:12px;align-items:center;min-height:28px;color:var(--fg-strong)}
+.bal{position:relative;display:grid;grid-template-columns:16px minmax(0,1fr) 24px;gap:2px 8px;width:360px;padding:8px 8px 8px 14px;border:1px solid var(--border-popup);border-radius:10px;background:var(--bg-popup);box-shadow:var(--shadow-balloon);font-size:12px;line-height:16px;color:var(--fg-secondary)}
+.bal.at{position:absolute;z-index:4}
+.bal b{align-self:center;font-size:13px;font-weight:600;color:var(--fg-strong)}
+.bal>svg{align-self:center}
+.bal p{grid-column:2 / -1;margin:0;padding-right:8px}
+.bal .do{grid-column:2 / -1;display:flex;align-items:center;gap:16px;height:24px}
+.cf{display:flex;flex-direction:column;gap:8px;padding:16px}
+.cf h3{margin:0;font-size:13px;font-weight:600}
+.cf p{margin:0;line-height:18px;color:var(--fg)}
+.cf .code{margin:0;padding:8px 10px;border-radius:4px;background:var(--bg-elev);font-family:var(--mono);font-size:12px;line-height:18px;white-space:pre;overflow-x:auto;color:var(--fg-editor)}
+.cf footer{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:8px}
+.strip{display:inline-flex;align-items:center;gap:2px;padding:2px;border:1px solid var(--border-popup);border-radius:6px;background:var(--bg-popup);box-shadow:var(--shadow-tooltip);color:var(--fg-strong);font-size:12px}
+.strip.at,.drag.at{position:absolute;z-index:4}
+.strip .ib{border-radius:4px}
+.drag{display:inline-flex;align-items:center;gap:8px;height:24px;padding:0 8px;border:1px solid var(--border-popup);border-radius:4px;background:var(--bg-popup);box-shadow:var(--shadow-tooltip);color:var(--fg-strong);opacity:.85}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;height:28px;min-width:72px;padding:0 16px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-strong);white-space:nowrap}
+.btn:hover{background:var(--bg-hover)}
+.btn.primary{background:var(--accent);box-shadow:none;color:var(--on-accent)}
+.btn.primary:hover{background:color-mix(in srgb,var(--accent) 86%,var(--fg-strong))}
+.btn.sm{height:24px;min-width:0;padding:0 10px;font-size:12px}
+.ib{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:6px;color:var(--fg-muted)}
+.ib:hover{background:var(--bg-hover);color:var(--fg-strong)}
+.ib[aria-pressed="true"]{background:var(--bg-selected);color:var(--fg-strong)}
+.ib[aria-haspopup][aria-expanded="true"]{background:var(--bg-pressed);color:var(--fg-strong)}
+.ib[aria-disabled="true"]{background:none;color:var(--fg-faint)}
+.skel{display:block;height:8px;border-radius:4px;background:var(--bg-pressed);animation:skel 1.6s ease-in-out infinite}
+.busy{flex:none;width:12px;height:12px;border-radius:50%;border:2px solid var(--bg-pressed);border-top-color:var(--accent);animation:turn .8s linear infinite}
+@keyframes skel{50%{opacity:.4}}
+@keyframes turn{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.skel,.busy{animation:none}}
+.compact .pr,.compact .pg{height:22px}
+.compact .ph{height:28px}
+.compact .pt{height:32px}
+.compact .fd{height:24px}
+.board{padding:16px 24px 24px;background:var(--bg-frame);display:flex;flex-direction:column;gap:24px}
+.top{display:flex;align-items:baseline;gap:12px;height:24px}
+.top h1{white-space:nowrap}
+.band{display:flex;gap:16px;align-items:flex-start}
+.cell{flex:none;display:flex;flex-direction:column;gap:6px;min-width:0}
+.cap{display:flex;align-items:center;gap:8px;height:24px;font-size:12px;color:var(--fg-secondary);white-space:nowrap}
+.cap h2{color:var(--fg-strong)}
+.srf{position:relative;border-radius:10px;background:var(--bg-island)}
+.ed{padding:8px 0;font-family:var(--mono);font-size:13px;line-height:22px;color:var(--fg-editor)}
+.el{display:flex;height:22px;overflow:hidden;white-space:pre}
+.el>i{flex:none;width:44px;padding-right:12px;text-align:right;font-style:normal;color:var(--fg-line-number)}
+.el.cur{background:var(--bg-current-line)}
+.wd{border-radius:2px;background:var(--bg-identifier-under-caret)}
+.er{text-decoration:underline wavy var(--wave-error);text-decoration-skip-ink:none;text-underline-offset:3px}
+.se{background:var(--bg-editor-selection)}
+.sk{color:var(--syn-keyword)}.ss{color:var(--syn-string)}.sn{color:var(--syn-number)}.sf{color:var(--syn-function)}.sp{color:var(--syn-property)}.sc{color:var(--syn-comment)}
+.tbs{display:flex;align-items:center;gap:4px;height:38px;padding:0 8px;border-bottom:1px solid var(--border-content)}
+.tb{display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;border-radius:6px;color:var(--fg-secondary);white-space:nowrap}
+.tb.on{background:var(--bg-tab-selected);box-shadow:inset 0 0 0 1px var(--border-tab-selected);color:var(--fg-strong)}
+.twh{display:flex;align-items:center;gap:2px;height:40px;padding:0 8px 0 14px;border-bottom:1px solid var(--border-content)}
+.twh h3{margin:0 auto 0 0;font-size:13px;font-weight:600;color:var(--fg-strong);white-space:nowrap}
+.tree{padding:4px 0}
+.nt{display:flex;overflow:hidden;align-items:center;gap:6px;height:24px;margin:0 6px;padding:0 8px;border-radius:4px;color:var(--fg-strong);white-space:nowrap}
+.nt.on{background:var(--bg-tree-selected-inactive)}
+.nt svg{color:var(--fg-icon)}
+.nt .pd{color:var(--fg-secondary)}
+.bar{display:flex;align-items:center;gap:4px;height:40px;padding:0 8px;color:var(--fg-strong)}
+.bi{display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;border-radius:6px;white-space:nowrap}
+.bi.on{background:var(--bg-hover)}
+.stb{display:flex;align-items:center;gap:2px;height:32px;padding:0 8px;font-size:12px;color:var(--fg-secondary);white-space:nowrap}
+.stb .bi{height:24px}
+.two{display:flex;min-height:0}
+.two>div:first-child{flex:none}
+.two>.prev{flex:1;min-width:0;border-left:1px solid var(--border-content)}
+.cv{display:grid;grid-template-columns:minmax(100%,max-content);padding:6px 0;overflow-x:auto;font-family:var(--mono);font-size:12px;line-height:20px;color:var(--fg-editor)}
+.cv>div{padding:0 14px;height:20px;white-space:pre}
+.cv i{display:inline-block;width:32px;font-style:normal;color:var(--fg-line-number)}
+.cv [data-d="-"]{background:color-mix(in srgb,var(--danger) 16%,transparent)}
+.cv [data-d="+"]{background:color-mix(in srgb,var(--success) 16%,transparent)}
+.cv [data-d="~"]{background:var(--bg-current-line)}
+.an{color:var(--syn-annotation)}
+.gh{color:var(--fg-inlay)}
+.inl{border-radius:4px;background:var(--bg-inlay);padding:0 4px;font-family:Inter,system-ui,sans-serif;font-size:12px;color:var(--fg-inlay)}
+.fdm{border-radius:4px;background:var(--bg-inlay);color:var(--fg-inlay)}
+.box{border-radius:2px;box-shadow:0 0 0 1px var(--accent)}
+.cll{border-radius:2px;background:color-mix(in srgb,var(--accent) 20%,transparent)}
+.rg{border-radius:2px;background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.cur1{border-left:1px solid var(--fg-strong)}
+.seg{display:inline-flex;height:28px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--border-strong)}
+.seg button{flex:1;height:28px;padding:0 12px;border-radius:4px;text-align:center;white-space:nowrap}
+.seg button[aria-checked="true"]{background:var(--bg-selected)}
+.fd .mono{white-space:nowrap}
+.crb{display:flex;align-items:center;gap:2px;color:var(--fg-muted)}
+.crb .bi{height:28px;color:var(--fg-strong)}
+.stb svg{color:var(--fg-muted)}
+/* syntax the kit lacks, from the product's tokens */
+.ide{--syn-type:#bcbec4;--syn-punct:#bcbec4;--syn-shell-command:#c57633}
+.ide[data-theme="light"]{--syn-type:#000000;--syn-punct:#080808;--syn-shell-command:#0073bf}
+.sy{color:var(--syn-type)}.sa{color:var(--syn-annotation)}.sx{color:var(--syn-shell-command)}
+</style>
+</helmet>
+<div class="ide board" data-theme="{{theme}}" style="min-height: 1526px">
+<header class="top"><h1>Going to code</h1></header>
+<div class="band"><section class="cell" style="width: 744px"><div class="cap"><h2>Show Usages</h2><span class="clip">the code around each use, as you move</span></div><div class="srf" style="height: 386px"><div class="ed" aria-label="Editor"><div class="el"><i>12</i><span class="sk">public</span> <span class="sk">sealed</span> <span class="sk">class</span> <span class="sf">CertificateExpiryMapper</span>(<span class="sy">IClock</span> clock)</div><div class="el"><i>13</i>{</div><div class="el cur"><i>14</i>    <span class="sk">public</span> <span class="sy">ExpiryRow</span> <span class="wd"><span class="sf">Map</span></span>(<span class="sy">Certificate</span> certificate)</div></div><div class="pp at" role="dialog" aria-label="Usages of Map" style="left: 18px; top: 78px; width: 720px">
+<div class="ph"><h3>Usages of ‘Map’</h3><span class="n">5 in 4 files</span><span class="e"><button class="tb" style="height: 24px; font-size: 12px" aria-haspopup="listbox" aria-expanded="false" title="Scope">Project <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></button></span></div>
+<div class="pq"><div class="fd"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9M10.5 10.5l3 3"></path></svg><input type="text" aria-label="Filter usages" placeholder="File, code or test"><span style="display: flex; margin-right: -4px"><button class="ib" aria-label="Only Reads" title="Only Reads" aria-pressed="false" style="width: 24px"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8M8 6.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3"></path></svg></button><button class="ib" aria-label="Only Writes" title="Only Writes" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3 2 6l3 3M2.5 6H10a3.5 3.5 0 0 1 0 7H6"></path></svg></button></span></div></div>
+<div class="two"><div style="width: 390px"><div class="pb" role="listbox" aria-label="Usages" data-list="1">
+<sc-for list="{{usg}}" as="r" hint-placeholder-count="6">
+<sc-if value="{{r.sep}}" hint-placeholder-val="{{ false }}"><div class="px" role="separator"></div></sc-if>
+<sc-if value="{{r.head}}" hint-placeholder-val="{{ false }}"><div class="pg" role="presentation">{{r.label}}</div></sc-if>
+<sc-if value="{{r.item}}" hint-placeholder-val="{{ true }}"><button class="pr" data-row="1" role="{{r.role}}" tabindex="{{r.tab}}" data-on="{{r.on}}" data-red="{{r.red}}" aria-disabled="{{r.off}}" onClick="{{r.go}}" onMouseEnter="{{r.over}}" onFocus="{{r.over}}" onKeyDown="{{r.down}}" aria-checked="{{r.chk}}" aria-selected="{{r.on}}"><sc-if value="{{r.lead}}" hint-placeholder-val="{{ false }}"><span class="pi"><sc-if value="{{r.hasI}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{r.i}}"></path></svg></sc-if><sc-if value="{{r.hasM}}" hint-placeholder-val="{{ false }}"><span class="kd" aria-hidden="true">{{r.m}}</span></sc-if></span></sc-if><span class="pl" title="{{r.label}}">{{r.pre}}<sc-if value="{{r.hot}}" hint-placeholder-val="{{ false }}"><b class="hl">{{r.hit}}</b>{{r.post}}</sc-if></span><sc-if value="{{r.hasD}}" hint-placeholder-val="{{ false }}"><span class="pd" title="{{r.d}}"><sc-for list="{{r.dt}}" as="t" hint-placeholder-count="2"><span class="{{t.c}}">{{t.t}}</span></sc-for></span></sc-if><sc-if value="{{r.hasV}}" hint-placeholder-val="{{ false }}"><span class="pv">{{r.v}}</span></sc-if><sc-if value="{{r.hasKeys}}" hint-placeholder-val="{{ true }}"><kbd class="pk">{{r.keys}}</kbd></sc-if></button></sc-if>
+</sc-for>
+</div></div><div class="prev"><div class="cv" role="region" aria-label="Code around the usage" style="min-height: 172px"><sc-for list="{{v_usg}}" as="l" hint-placeholder-count="4"><div data-d="{{l.d}}"><sc-for list="{{l.p}}" as="t" hint-placeholder-count="3"><span class="{{t.c}}">{{t.t}}</span></sc-for></div></sc-for></div></div></div>
+<div class="pt"><span class="kh"><kbd>↩</kbd>Jump</span><span class="kh"><kbd>⇧↩</kbd>Split Right</span><span class="e"><button class="ib" aria-label="Preview" title="Preview" aria-pressed="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h12v10H2ZM10 3v10"></path></svg></button><button class="ib" aria-label="Open in Find Tool Window" title="Open in Find Tool Window (⌥F7)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h12v10H2ZM10 3v10"></path></svg></button><button class="ib" aria-label="Find Usages Settings…" title="Find Usages Settings… (⌥⇧⌘F7)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4M8 1.75v2M8 12.25v2M1.75 8h2M12.25 8h2M3.6 3.6 5 5M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4"></path></svg></button></span></div>
+</div></div></section>
+<section class="cell" style="width: 632px"><div class="cap"><h2>Quick Definition</h2><span class="clip">read it here; F4 goes there</span></div><div class="srf" style="height: 386px"><div class="ed" aria-label="Editor"><div class="el cur"><i>16</i><span class="sk">var</span> days = <span class="wd"><span class="sf">DaysLeft</span></span>(certificate.<span class="sp">NotAfter</span>);</div><div class="el"><i>17</i><span class="sk">return</span> <span class="sk">new</span> <span class="sf">ExpiryRow</span>(certificate.<span class="sp">Name</span>, days);</div></div><div class="pp at" role="dialog" aria-label="Definition of DaysLeft" style="left: 115px; top: 34px; width: 480px">
+<div class="ph hc"><span class="kd" aria-hidden="true">m</span><span class="sf">DaysLeft</span><span class="clip n" title="CertificateExpiryMapper">CertificateExpiryMapper</span><span class="n">{{qn}} of 2</span><span class="e"><button class="ib" aria-label="Previous" title="Previous" onClick="{{flip}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5"></path></svg></button><button class="ib" aria-label="Next" title="Next" onClick="{{flip}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5"></path></svg></button></span></div>
+<div class="hr"></div>
+<sc-if value="{{q1}}" hint-placeholder-val="{{ true }}"><div class="cv" role="region" aria-label="Definition"><div data-d=""><i>19</i><span class="sc">/// Whole days from now until the date.</span></div><div data-d=""><i>20</i><span class="sk">private</span> <span class="sk">int</span> <span class="sf">DaysLeft</span>(DateTimeOffset until)</div><div data-d=""><i>21</i>{</div><div data-d=""><i>22</i>    <span class="sk">return</span> (until - clock.Now).Days;</div><div data-d=""><i>23</i>}</div></div></sc-if><sc-if value="{{q2}}" hint-placeholder-val="{{ false }}"><div class="cv" role="region" aria-label="Definition"><div data-d=""><i>25</i><span class="sc">/// The same, counted from a given day.</span></div><div data-d=""><i>26</i><span class="sk">private</span> <span class="sk">int</span> <span class="sf">DaysLeft</span>(DateTimeOffset until, DateOnly <span class="sk">from</span>)</div><div data-d=""><i>27</i>{</div><div data-d=""><i>28</i>    <span class="sk">return</span> (until.Date - <span class="sk">from</span>.<span class="sf">ToDateTime</span>(<span class="sk">default</span>)).Days;</div><div data-d=""><i>29</i>}</div></div></sc-if>
+<div class="pt"><label class="ask"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path></svg><input type="text" aria-label="Ask Claude about DaysLeft" placeholder="Ask Claude about DaysLeft"><kbd class="pk">⌥⌘I</kbd></label><span class="e"><button class="ib" aria-label="Jump to Source" title="Jump to Source (F4)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"></path></svg></button><button class="ib" aria-label="Show in Documentation Tool Window" title="Show in Documentation Tool Window"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5h11v9h-11ZM2.5 10h11"></path></svg></button><button class="ib" aria-label="Pin" title="Pin (⌘↓)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2 14 6.5l-2 .7-2.5 2.5.3 3-1.3 1.3L2 7.5l1.3-1.3 3 .3 2.5-2.5ZM5.5 10.5 2 14"></path></svg></button></span></div>
+</div></div></section></div>
+<div class="band"><section class="cell" style="width: 512px"><div class="cap"><h2>Choose a target</h2><span class="clip">declarations, implementations, tests alike</span></div><div class="srf" style="height: 361px"><div class="ed" aria-label="Editor"><div class="el"><i style="display: flex; justify-content: flex-end; align-items: center; padding-right: 8px; color: var(--success)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 8.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M8 8.5v-6M5.5 5 8 2.5 10.5 5"></path></svg></i><span class="sk">public</span> <span class="sk">interface</span> <span class="sy">IClock</span></div><div class="el"><i>6</i>{</div><div class="el cur"><i style="display: flex; justify-content: flex-end; align-items: center; padding-right: 8px; color: var(--success)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 8.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M8 8.5v-6M5.5 5 8 2.5 10.5 5"></path></svg></i>    <span class="sy">DateTimeOffset</span> <span class="wd"><span class="sy">Now</span></span> { <span class="sk">get</span>; }</div><div class="el"><i>8</i>}</div></div><div class="pp at" role="dialog" aria-label="Implementations of Now" style="left: 26px; top: 78px; width: 480px">
+<div class="ph"><h3>Implementations of ‘Now’</h3><span class="n">4</span></div>
+<div class="pb" role="listbox" aria-label="Implementations" data-list="1">
+<sc-for list="{{imp}}" as="r" hint-placeholder-count="6">
+<sc-if value="{{r.sep}}" hint-placeholder-val="{{ false }}"><div class="px" role="separator"></div></sc-if>
+<sc-if value="{{r.head}}" hint-placeholder-val="{{ false }}"><div class="pg" role="presentation">{{r.label}}</div></sc-if>
+<sc-if value="{{r.item}}" hint-placeholder-val="{{ true }}"><button class="pr" data-row="1" role="{{r.role}}" tabindex="{{r.tab}}" data-on="{{r.on}}" data-red="{{r.red}}" aria-disabled="{{r.off}}" onClick="{{r.go}}" onMouseEnter="{{r.over}}" onFocus="{{r.over}}" onKeyDown="{{r.down}}" aria-checked="{{r.chk}}" aria-selected="{{r.on}}"><sc-if value="{{r.lead}}" hint-placeholder-val="{{ false }}"><span class="pi"><sc-if value="{{r.hasI}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{r.i}}"></path></svg></sc-if><sc-if value="{{r.hasM}}" hint-placeholder-val="{{ false }}"><span class="kd" aria-hidden="true">{{r.m}}</span></sc-if></span></sc-if><span class="pl" title="{{r.label}}">{{r.pre}}<sc-if value="{{r.hot}}" hint-placeholder-val="{{ false }}"><b class="hl">{{r.hit}}</b>{{r.post}}</sc-if></span><sc-if value="{{r.hasD}}" hint-placeholder-val="{{ false }}"><span class="pd" title="{{r.d}}">{{r.d}}</span></sc-if><sc-if value="{{r.hasV}}" hint-placeholder-val="{{ false }}"><span class="pv">{{r.v}}</span></sc-if><sc-if value="{{r.hasKeys}}" hint-placeholder-val="{{ true }}"><kbd class="pk">{{r.keys}}</kbd></sc-if></button></sc-if>
+</sc-for>
+</div>
+<div class="pt"><span class="kh"><kbd>↩</kbd>Jump</span><span class="kh"><kbd>⇧↩</kbd>Split Right</span><span class="e"><button class="ib" aria-label="Open in Find Tool Window" title="Open in Find Tool Window (⌥F7)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h12v10H2ZM10 3v10"></path></svg></button></span></div>
+</div></div></section>
+<section class="cell" style="width: 864px"><div class="cap"><h2>Quick Preview</h2><span class="clip">Space on a file; ↑ ↓ keep moving in the tree</span></div><div class="srf" style="height: 361px"><div class="twh"><h3>Project</h3><button class="ib" aria-label="Options" title="Options"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3.5v.01M8 8v.01M8 12.5v.01"></path></svg></button></div><div class="tree"><div class="nt" style="padding-left: 8px"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"></path></svg><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4.5h4l1.5 1.5H14v7H2Z"></path></svg>Certificates</div><div class="nt" style="padding-left: 26px"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2h5l3 3v9H4ZM9 2v3h3"></path></svg>Certificate.cs</div><div class="nt on" style="padding-left: 26px"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2h5l3 3v9H4ZM9 2v3h3"></path></svg>ExpiryRow.cs</div><div class="nt" style="padding-left: 26px"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2h5l3 3v9H4ZM9 2v3h3"></path></svg>ExpiryReport.cs</div><div class="nt" style="padding-left: 26px"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2h5l3 3v9H4ZM9 2v3h3"></path></svg>RenewalJob.cs</div><div class="nt" style="padding-left: 8px"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"></path></svg><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4.5h4l1.5 1.5H14v7H2Z"></path></svg>Orders</div><div class="nt" style="padding-left: 26px"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2h5l3 3v9H4ZM9 2v3h3"></path></svg>Order.cs</div><div class="nt" style="padding-left: 26px"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2h5l3 3v9H4ZM9 2v3h3"></path></svg>OrderTests.cs</div></div><div class="pp at" role="dialog" aria-label="Preview of ExpiryRow.cs" style="left: 80px; top: 120px; width: 778px">
+<div class="ph hc"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2h5l3 3v9H4ZM9 2v3h3"></path></svg><span class="cn">ExpiryRow.cs</span><span class="clip n" title="src/Orders/Certificates">src/Orders/Certificates</span><span class="n">12 lines</span></div>
+<div class="hr"></div>
+<div class="cv" role="region" aria-label="ExpiryRow.cs"><div data-d=""><i>1</i><span class="sk">namespace</span> Orders.Certificates;</div><div data-d=""><i>2</i> </div><div data-d=""><i>3</i><span class="sc">/// One line of the expiry report.</span></div><div data-d=""><i>4</i><span class="sk">public</span> <span class="sk">record</span> <span class="sf">ExpiryRow</span>(<span class="sk">string</span> Name, <span class="sk">int</span> DaysLeft)</div><div data-d=""><i>5</i>{</div><div data-d=""><i>6</i>    <span class="sk">public</span> Level Level =&gt; DaysLeft <span class="sk">switch</span></div><div data-d=""><i>7</i>    {</div></div>
+<div class="pt"><label class="ask"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path></svg><input type="text" aria-label="Ask Claude about ExpiryRow.cs" placeholder="Ask Claude about ExpiryRow.cs"><kbd class="pk">⌥⌘I</kbd></label><span class="e"><button class="ib" aria-label="Jump to Source" title="Jump to Source (F4)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"></path></svg></button><button class="ib" aria-label="Pin" title="Pin (⌘↓)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2 14 6.5l-2 .7-2.5 2.5.3 3-1.3 1.3L2 7.5l1.3-1.3 3 .3 2.5-2.5ZM5.5 10.5 2 14"></path></svg></button></span></div>
+</div></div></section></div>
+<div class="band"><section class="cell" style="width: 520px"><div class="cap"><h2>While it searches</h2><span class="clip">targets arrive below; the row you are on stays</span></div><div class="srf" style="height: 249px"><div class="ed" aria-label="Editor"><div class="el"><i>8</i><span class="an"><span class="sa">@FeignClient</span></span>(<span class="ss">"billing"</span>)</div><div class="el cur"><i style="display: flex; justify-content: flex-end; align-items: center; padding-right: 8px; color: var(--success)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 8.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M8 8.5v-6M5.5 5 8 2.5 10.5 5"></path></svg></i><span class="sk">public</span> <span class="sk">interface</span> <span class="wd"><span class="sy">BillingClient</span></span> {</div></div><div class="pp at" role="dialog" aria-label="Endpoints of BillingClient" style="left: 34px; top: 56px; width: 480px">
+<div class="ph"><h3>Endpoints of ‘BillingClient’</h3><span class="n">3</span><span class="e"><span class="busy" style="margin-right: 8px"></span></span></div>
+<div class="pb" role="listbox" aria-label="Endpoints" data-list="1">
+<sc-for list="{{fei}}" as="r" hint-placeholder-count="6">
+<sc-if value="{{r.sep}}" hint-placeholder-val="{{ false }}"><div class="px" role="separator"></div></sc-if>
+<sc-if value="{{r.head}}" hint-placeholder-val="{{ false }}"><div class="pg" role="presentation">{{r.label}}</div></sc-if>
+<sc-if value="{{r.item}}" hint-placeholder-val="{{ true }}"><button class="pr" data-row="1" role="{{r.role}}" tabindex="{{r.tab}}" data-on="{{r.on}}" data-red="{{r.red}}" aria-disabled="{{r.off}}" onClick="{{r.go}}" onMouseEnter="{{r.over}}" onFocus="{{r.over}}" onKeyDown="{{r.down}}" aria-checked="{{r.chk}}" aria-selected="{{r.on}}"><sc-if value="{{r.lead}}" hint-placeholder-val="{{ false }}"><span class="pi"><sc-if value="{{r.hasI}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{r.i}}"></path></svg></sc-if><sc-if value="{{r.hasM}}" hint-placeholder-val="{{ false }}"><span class="kd" aria-hidden="true">{{r.m}}</span></sc-if></span></sc-if><span class="pl" title="{{r.label}}">{{r.pre}}<sc-if value="{{r.hot}}" hint-placeholder-val="{{ false }}"><b class="hl">{{r.hit}}</b>{{r.post}}</sc-if></span><sc-if value="{{r.hasD}}" hint-placeholder-val="{{ false }}"><span class="pd" title="{{r.d}}">{{r.d}}</span></sc-if><sc-if value="{{r.hasV}}" hint-placeholder-val="{{ false }}"><span class="pv">{{r.v}}</span></sc-if><sc-if value="{{r.hasKeys}}" hint-placeholder-val="{{ true }}"><kbd class="pk">{{r.keys}}</kbd></sc-if></button></sc-if>
+</sc-for>
+</div>
+<div class="pt"><span class="kh"><kbd>↩</kbd>Jump</span><span class="kh"><kbd>⇧↩</kbd>Split Right</span><span class="e"><button class="ib" aria-label="Open in Find Tool Window" title="Open in Find Tool Window (⌥F7)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h12v10H2ZM10 3v10"></path></svg></button></span></div>
+</div></div></section>
+<section class="cell" style="width: 420px"><div class="cap"><h2>A place in the file</h2><span class="clip">folding regions, in the order of the file</span></div><div class="srf" style="height: 249px"><div class="ed" aria-label="Editor"><div class="el cur"><i>13</i>#region <span class="wd"><span class="sy">Mapping</span></span></div><div class="el"><i>14</i><span class="sk">public</span> <span class="sy">ExpiryRow</span> <span class="sf">Map</span>(<span class="sy">Certificate</span> c)</div></div><div class="pp at" role="dialog" aria-label="Custom folding regions" style="left: 91px; top: 34px; width: 320px">
+<div class="pb" role="listbox" aria-label="Folding regions" data-list="1">
+<sc-for list="{{reg}}" as="r" hint-placeholder-count="6">
+<sc-if value="{{r.sep}}" hint-placeholder-val="{{ false }}"><div class="px" role="separator"></div></sc-if>
+<sc-if value="{{r.head}}" hint-placeholder-val="{{ false }}"><div class="pg" role="presentation">{{r.label}}</div></sc-if>
+<sc-if value="{{r.item}}" hint-placeholder-val="{{ true }}"><button class="pr" data-row="1" role="{{r.role}}" tabindex="{{r.tab}}" data-on="{{r.on}}" data-red="{{r.red}}" aria-disabled="{{r.off}}" onClick="{{r.go}}" onMouseEnter="{{r.over}}" onFocus="{{r.over}}" onKeyDown="{{r.down}}" aria-checked="{{r.chk}}" aria-selected="{{r.on}}"><sc-if value="{{r.lead}}" hint-placeholder-val="{{ false }}"><span class="pi"><sc-if value="{{r.hasI}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{r.i}}"></path></svg></sc-if><sc-if value="{{r.hasM}}" hint-placeholder-val="{{ false }}"><span class="kd" aria-hidden="true">{{r.m}}</span></sc-if></span></sc-if><span class="pl" title="{{r.label}}">{{r.pre}}<sc-if value="{{r.hot}}" hint-placeholder-val="{{ false }}"><b class="hl">{{r.hit}}</b>{{r.post}}</sc-if></span><sc-if value="{{r.hasD}}" hint-placeholder-val="{{ false }}"><span class="pd" title="{{r.d}}">{{r.d}}</span></sc-if><sc-if value="{{r.hasV}}" hint-placeholder-val="{{ false }}"><span class="pv">{{r.v}}</span></sc-if><sc-if value="{{r.hasKeys}}" hint-placeholder-val="{{ true }}"><kbd class="pk">{{r.keys}}</kbd></sc-if></button></sc-if>
+</sc-for>
+</div>
+<div class="pt"><span class="kh"><kbd>↩</kbd>Go</span><span class="kh"><kbd>Esc</kbd>Close</span></div>
+</div></div></section>
+<section class="cell" style="width: 420px"><div class="cap"><h2>A host</h2><span class="clip">the way to add one is the last row</span></div><div class="srf" style="height: 249px"><div class="tbs"><span class="tb on"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3h11v4h-11ZM2.5 9h11v4h-11ZM5 5v.01M5 11v.01"></path></svg>Remote Host</span></div><div class="pp at" role="dialog" aria-label="Start SSH session" style="left: 16px; top: 48px; width: 320px">
+<div class="ph"><h3>Start SSH Session</h3></div>
+<div class="pb" role="listbox" aria-label="SSH hosts" data-list="1">
+<sc-for list="{{ssh}}" as="r" hint-placeholder-count="6">
+<sc-if value="{{r.sep}}" hint-placeholder-val="{{ false }}"><div class="px" role="separator"></div></sc-if>
+<sc-if value="{{r.head}}" hint-placeholder-val="{{ false }}"><div class="pg" role="presentation">{{r.label}}</div></sc-if>
+<sc-if value="{{r.item}}" hint-placeholder-val="{{ true }}"><button class="pr" data-row="1" role="{{r.role}}" tabindex="{{r.tab}}" data-on="{{r.on}}" data-red="{{r.red}}" aria-disabled="{{r.off}}" onClick="{{r.go}}" onMouseEnter="{{r.over}}" onFocus="{{r.over}}" onKeyDown="{{r.down}}" aria-checked="{{r.chk}}" aria-selected="{{r.on}}"><sc-if value="{{r.lead}}" hint-placeholder-val="{{ false }}"><span class="pi"><sc-if value="{{r.hasI}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{r.i}}"></path></svg></sc-if><sc-if value="{{r.hasM}}" hint-placeholder-val="{{ false }}"><span class="kd" aria-hidden="true">{{r.m}}</span></sc-if></span></sc-if><span class="pl" title="{{r.label}}">{{r.pre}}<sc-if value="{{r.hot}}" hint-placeholder-val="{{ false }}"><b class="hl">{{r.hit}}</b>{{r.post}}</sc-if></span><sc-if value="{{r.hasD}}" hint-placeholder-val="{{ false }}"><span class="pd" title="{{r.d}}">{{r.d}}</span></sc-if><sc-if value="{{r.hasV}}" hint-placeholder-val="{{ false }}"><span class="pv">{{r.v}}</span></sc-if><sc-if value="{{r.hasKeys}}" hint-placeholder-val="{{ true }}"><kbd class="pk">{{r.keys}}</kbd></sc-if></button></sc-if>
+</sc-for>
+</div>
+<div class="pt"><span class="kh"><kbd>↩</kbd>Connect</span><span class="kh"><kbd>⇧↩</kbd>Browse Files</span></div>
+</div></div></section></div>
+<div class="band"><section class="cell" style="width: 688px"><div class="cap"><h2>Navigation bar</h2><span class="clip">← → along the path, letters find in the folder</span></div><div class="srf" style="height: 250px"><div class="ed" aria-label="Editor"><div class="el"><i>13</i>{</div><div class="el"><i>14</i>    <span class="sk">public</span> <span class="sy">ExpiryRow</span> <span class="sf">Map</span>(<span class="sy">Certificate</span> certificate)</div><div class="el"><i>15</i>    {</div><div class="el cur"><i>16</i>        <span class="sk">var</span> days = <span class="sf">DaysLeft</span>(certificate.<span class="sp">NotAfter</span>);</div><div class="el"><i>17</i>        <span class="sk">return</span> <span class="sk">new</span> <span class="sf">ExpiryRow</span>(certificate.<span class="sp">Name</span>, days);</div><div class="el"><i>18</i>    }</div><div class="el"><i>19</i>}</div></div><div class="pp at" role="dialog" aria-label="Navigation bar" style="left: 90px; top: 20px; width: 436px">
+<div style="padding: 5px 6px 4px"><div class="crb" role="group" aria-label="Path"><button class="bi" aria-expanded="false" aria-haspopup="listbox">orders</button><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5"></path></svg><button class="bi" aria-expanded="false" aria-haspopup="listbox">src</button><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5"></path></svg><button class="bi" aria-expanded="false" aria-haspopup="listbox">Orders</button><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5"></path></svg><button class="bi on" aria-expanded="true" aria-haspopup="listbox">Certificates</button><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5"></path></svg><button class="bi" aria-expanded="false" aria-haspopup="listbox">ExpiryReport.cs</button></div></div>
+</div><div class="pp at" role="dialog" aria-label="In Certificates" style="left: 280px; top: 66px; width: 320px">
+<div class="pb" role="listbox" aria-label="Files in Certificates" data-list="1">
+<sc-for list="{{nav}}" as="r" hint-placeholder-count="6">
+<sc-if value="{{r.sep}}" hint-placeholder-val="{{ false }}"><div class="px" role="separator"></div></sc-if>
+<sc-if value="{{r.head}}" hint-placeholder-val="{{ false }}"><div class="pg" role="presentation">{{r.label}}</div></sc-if>
+<sc-if value="{{r.item}}" hint-placeholder-val="{{ true }}"><button class="pr" data-row="1" role="{{r.role}}" tabindex="{{r.tab}}" data-on="{{r.on}}" data-red="{{r.red}}" aria-disabled="{{r.off}}" onClick="{{r.go}}" onMouseEnter="{{r.over}}" onFocus="{{r.over}}" onKeyDown="{{r.down}}" aria-checked="{{r.chk}}" aria-selected="{{r.on}}"><sc-if value="{{r.lead}}" hint-placeholder-val="{{ false }}"><span class="pi"><sc-if value="{{r.hasI}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{r.i}}"></path></svg></sc-if><sc-if value="{{r.hasM}}" hint-placeholder-val="{{ false }}"><span class="kd" aria-hidden="true">{{r.m}}</span></sc-if></span></sc-if><span class="pl" title="{{r.label}}">{{r.pre}}<sc-if value="{{r.hot}}" hint-placeholder-val="{{ false }}"><b class="hl">{{r.hit}}</b>{{r.post}}</sc-if></span><sc-if value="{{r.hasD}}" hint-placeholder-val="{{ false }}"><span class="pd" title="{{r.d}}">{{r.d}}</span></sc-if><sc-if value="{{r.hasV}}" hint-placeholder-val="{{ false }}"><span class="pv">{{r.v}}</span></sc-if><sc-if value="{{r.hasKeys}}" hint-placeholder-val="{{ true }}"><kbd class="pk">{{r.keys}}</kbd></sc-if></button></sc-if>
+</sc-for>
+</div>
+<div class="pt"><span class="kh"><kbd>← →</kbd>Crumb</span><span class="kh"><kbd>↩</kbd>Jump</span><span class="kh"><kbd>⌘N</kbd>New</span></div>
+</div></div></section>
+<section class="cell" style="width: 336px"><div class="cap"><h2>Breadcrumb</h2><span class="clip">the members of the crumb you clicked</span></div><div class="srf" style="height: 250px"><div class="ed" aria-label="Editor"><div class="el"><i>30</i>{</div><div class="el cur"><i>31</i>    <span class="sf">Log</span>(row);</div><div class="el"><i>32</i>}</div></div><div class="pp at" role="dialog" aria-label="In CertificateExpiryMapper" style="left: 8px; top: 38px; width: 320px">
+<div class="pb" role="listbox" aria-label="Members" data-list="1">
+<sc-for list="{{brd}}" as="r" hint-placeholder-count="6">
+<sc-if value="{{r.sep}}" hint-placeholder-val="{{ false }}"><div class="px" role="separator"></div></sc-if>
+<sc-if value="{{r.head}}" hint-placeholder-val="{{ false }}"><div class="pg" role="presentation">{{r.label}}</div></sc-if>
+<sc-if value="{{r.item}}" hint-placeholder-val="{{ true }}"><button class="pr" data-row="1" role="{{r.role}}" tabindex="{{r.tab}}" data-on="{{r.on}}" data-red="{{r.red}}" aria-disabled="{{r.off}}" onClick="{{r.go}}" onMouseEnter="{{r.over}}" onFocus="{{r.over}}" onKeyDown="{{r.down}}" aria-checked="{{r.chk}}" aria-selected="{{r.on}}"><sc-if value="{{r.lead}}" hint-placeholder-val="{{ false }}"><span class="pi"><sc-if value="{{r.hasI}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{r.i}}"></path></svg></sc-if><sc-if value="{{r.hasM}}" hint-placeholder-val="{{ false }}"><span class="kd" aria-hidden="true">{{r.m}}</span></sc-if></span></sc-if><span class="pl" title="{{r.label}}">{{r.pre}}<sc-if value="{{r.hot}}" hint-placeholder-val="{{ false }}"><b class="hl">{{r.hit}}</b>{{r.post}}</sc-if></span><sc-if value="{{r.hasD}}" hint-placeholder-val="{{ false }}"><span class="pd" title="{{r.d}}"><sc-for list="{{r.dt}}" as="t" hint-placeholder-count="2"><span class="{{t.c}}">{{t.t}}</span></sc-for></span></sc-if><sc-if value="{{r.hasV}}" hint-placeholder-val="{{ false }}"><span class="pv">{{r.v}}</span></sc-if><sc-if value="{{r.hasKeys}}" hint-placeholder-val="{{ true }}"><kbd class="pk">{{r.keys}}</kbd></sc-if></button></sc-if>
+</sc-for>
+</div>
+</div><div class="stb" style="position: absolute; left: 0; right: 0; bottom: 0"><button class="bi on" aria-haspopup="listbox" aria-expanded="true">CertificateExpiryMapper</button><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5"></path></svg><button class="bi" aria-haspopup="listbox" aria-expanded="false">DaysLeft</button></div></div></section>
+<section class="cell" style="width: 336px"><div class="cap"><h2>No usages</h2><span class="clip">and what that may mean</span></div><div class="srf" style="height: 250px"><div class="ed" aria-label="Editor"><div class="el cur"><i>10</i><span class="sk">public</span> <span class="sy">Rows</span> <span class="wd"><span class="sf">Build</span></span>(<span class="sy">Certificates</span> all)</div></div><div class="pp at" role="dialog" aria-label="Usages of Build" style="left: 8px; top: 34px; width: 320px">
+<div class="ph"><h3>Usages of ‘Build’</h3><span class="n">0</span></div>
+<div class="cs" style="padding-top: 2px; color: var(--fg-secondary)">Not used in this project</div>
+<div class="cs" style="display: flex; gap: 16px; padding-bottom: 10px"><button class="lk">Search Libraries</button><button class="lk">Safe Delete…</button></div>
+<div class="pt"><label class="ask"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path></svg><input type="text" aria-label="Ask Claude about Build" placeholder="Ask Claude about Build"><kbd class="pk">⌥⌘I</kbd></label></div>
+</div></div></section></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["Islands Dark","Islands Light"],"default":"Islands Dark"},"$preview":{"width":1440,"height":1526}}'>
+class Component extends DCLogic {
+  // Which part of a list's rows is code: l label, d detail, v value.
+  CODE = {"usg":{"d":"cs"},"brd":{"d":"cs"}};
+  // Colours a line of code: this.code('int DaysLeft(IClock clock)', 'cs') gives [{ c: class, t: text }].
+  // cs (also java, ts, rs) · sql · json · yaml · sh · kql. Any other language: one plain piece, never a guess.
+  code(text, lang) {
+    const src = String(text === undefined || text === null ? '' : text), C = {
+      cs: 'abstract as async await base bool break byte case catch char class const continue decimal default delegate do double else enum event explicit export extends false finally fixed float for foreach from function get goto if implements implicit import in init int interface internal is let lock long namespace new null object operator out override package params private protected public readonly record ref return sbyte sealed set short sizeof static string struct super switch this throw true try typeof uint ulong undefined unsafe using var virtual void volatile when where while with yield',
+      sql: 'add all alter and as asc between by case create cross delete desc distinct drop else end exists false from full group having in index inner insert interval into is join left like limit not null offset on or order outer primary right select set table then true union update using values view when where with bigint boolean char date integer jsonb numeric text timestamp timestamptz uuid varchar',
+      json: 'true false null', yaml: 'true false null yes no', sh: 'if then else fi for in do done while case esac export',
+      kql: 'and ago asc between bin by contains count datatable desc distinct extend has in join kind let limit make-series mv-expand not on or order parse project project-away render sort startswith summarize take top union where with'
+    }, L = { java: 'cs', ts: 'cs', js: 'cs', rs: 'cs' }[lang] || lang;
+    if (!C[L]) return [{ c: '', t: src }];
+    const words = new Set(C[L].split(' ')), out = [], put = (c, t) => { const p = out[out.length - 1]; if (p && p.c === c) p.t += t; else out.push({ c, t }); };
+    const note = { sql: '--[^\\n]*', sh: '#[^\\n]*', yaml: '#[^\\n]*', json: '\\/\\/[^\\n]*' }[L] || '\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?(?:\\*\\/|$)';
+    const re = new RegExp('(' + note + ')|([$@]*"(?:[^"\\\\\\n]|\\\\.)*"?|\'(?:[^\'\\\\\\n]|\\\\.)*\'?)|(\\d{4}-\\d\\d-\\d\\d(?: \\d\\d:\\d\\d(?::\\d\\d)?)?|[\\u2212]?\\d[\\d_]*(?:\\.\\d+)?(?:[a-zA-Z%]{1,2}\\b)?)|(@[A-Za-z]\\w*|\\[[A-Z]\\w*\\])|([A-Za-z_][\\w-]*[\\w]|[A-Za-z_])|([\\s\\S])', 'g');
+    const path = /^\s*(?:using|namespace|package|import)\s/.test(src);
+    let first = L === 'sh', m;
+    while ((m = re.exec(src))) {
+      const t = m[0], after = src.slice(re.lastIndex), before = src.slice(0, m.index);
+      if (m[1]) put('sc', t);
+      else if (m[2]) put((L === 'json' || L === 'yaml') && /^\s*:/.test(after) ? 'sp' : 'ss', t);
+      else if (m[3]) put('sn', t);
+      else if (m[4]) put(L === 'cs' && !/[\w\])]$/.test(before) ? 'sa' : '', t);
+      else if (m[5]) {
+        // A hyphen joins words only where the language has such names.
+        if (L !== 'sh' && L !== 'yaml' && L !== 'kql' && t.includes('-')) { const k = t.indexOf('-'); re.lastIndex = m.index + k; out.push(...this.code(t.slice(0, k), L).map((x) => ({ ...x, c: x.c || (/\.$/.test(before) && L === 'cs' ? 'sp' : '') }))); continue; }
+        if (first && !/-$/.test(before)) { put('sx', t); first = false; }
+        else if (words.has(L === 'sql' ? t.toLowerCase() : t) && !/\.$/.test(before)) put('sk', t);
+        else if (L === 'yaml') put(/^\s*:/.test(after) ? 'sp' : '', t);
+        else if (L === 'sh') put(/\$\{?$/.test(before) ? 'sp' : '', t);
+        else if (/^\s?(?:<[^<>()]*>)?\(/.test(after) && !/^\s\(/.test(L === 'cs' ? '' : after)) put('sf', t);
+        else if (L === 'cs' && path) put('', t);
+        else if (L === 'cs' && /[^.]\.$|^\.$/.test(before) && (!/^\.[A-Z]/.test(after) || /(?:^|[^\w.])[a-z_]\w*(?:\.\w+)*\.$|\)\.$/.test(before))) put('sp', t);
+        else put(L === 'cs' && /^[A-Z]/.test(t) ? 'sy' : '', t);
+      } else { put('', t); if (L === 'sh' && /[|;&]/.test(t)) first = true; if (L === 'sh' && t === '$' && /^\s/.test(after)) { const p = out.map((x) => x.t).join(''); out.length = 0; put('', p); first = true; } }
+    }
+    return out;
+  }
+  // The part of coloured pieces between two letters, for a label with a match in it.
+  cut(ps, a, z) {
+    let i = 0;
+    return ps.map((p) => { const n = i; i += p.t.length; return { c: p.c, t: p.t.slice(Math.max(0, a - n), Math.max(0, z - n)) }; }).filter((p) => p.t);
+  }
+  // One row: [label, keys, options]. '-' is a separator, ['#', 'Text'] a section heading.
+  // options: d detail after the label · v value at the right · i icon path · m letter mark · sub rows of a submenu
+  //          off reason it is greyed · red it loses something · chk true/false · on selected at the start · hl letters that match
+  list(id, rows, role) {
+    const s = this.state || {}, first = rows.findIndex((r) => r[2] && r[2].on), cur = s.cur && s.cur[id] !== undefined ? s.cur[id] : first;
+    const lead = rows.some((r) => r[2] && (r[2].i || r[2].m || r[2].chk !== undefined));
+    let seen = false;
+    return rows.map((r, n) => {
+      const sep = r === '-', head = r[0] === '#', o = (!sep && !head && r[2]) || {}, sub = !!o.sub, open = sub && (s.sub === undefined ? this.props.sub : s.sub) === id + ':' + r[0];
+      const plain = !sep && !head, stop = plain && (cur >= 0 ? cur === n : !seen);
+      if (plain) seen = true;
+      const at = o.hl && plain ? r[0].toLowerCase().indexOf(o.hl.toLowerCase()) : -1;
+      return {
+        sep, head, item: plain && !sub, sub, open, label: sep ? '' : head ? r[1] : r[0], pre: at < 0 ? (plain ? r[0] : '') : r[0].slice(0, at), hit: at < 0 ? '' : r[0].slice(at, at + o.hl.length), post: at < 0 ? '' : r[0].slice(at + o.hl.length), hot: at >= 0,
+        keys: plain && r[1] ? r[1] : '', hasKeys: !!(plain && r[1]) && !o.off, d: o.off || o.d || '', hasD: !!(o.off || o.d), v: o.v || '', hasV: !!o.v,
+        ...((K) => { const L = this.code(plain ? r[0] : '', typeof K.l === 'function' ? K.l(r[0]) : K.l), end = at < 0 ? 0 : at + o.hl.length; return { lt: this.cut(L, 0, at < 0 ? 1e9 : at), pt: at < 0 ? [] : this.cut(L, end, 1e9), dt: this.code(o.off || o.d, o.off ? '' : K.d), vt: this.code(o.v, K.v) }; })((this.CODE || {})[id] || {}),
+        lead: lead && plain, i: o.i || (o.chk ? 'm3.5 8.5 3 3 6-7' : ''), hasI: !!(o.i || o.chk), m: o.m || '', hasM: !!o.m,
+        on: cur === n || open ? 'true' : 'false', off: o.off ? 'true' : 'false', red: o.red ? 'true' : 'false', tab: stop ? '0' : '-1', exp: open ? 'true' : 'false',
+        role: o.chk !== undefined ? 'menuitemcheckbox' : role || 'menuitem', chk: o.chk ? 'true' : 'false',
+        items: open ? this.list(id + '>' + r[0], o.sub) : [],
+        over: () => { if (cur !== n) this.setState({ cur: { ...(s.cur || {}), [id]: n } }); },
+        go: sub ? () => this.setState({ sub: open ? '' : id + ':' + r[0] }) : o.go || (() => {}),
+        down: (ev) => this.keys(ev, sub ? id + ':' + r[0] : '', id.includes('>'))
+      };
+    });
+  }
+  // ↑ ↓ Home End move, → opens a submenu, ← and Esc close it. Focus is the selection.
+  keys(ev, sub, inside) {
+    const box = ev.currentTarget.closest('[data-list]'), xs = box ? [...box.querySelectorAll('[data-row]')].filter((x) => x.closest('[data-list]') === box) : [];
+    const i = xs.indexOf(ev.currentTarget), to = { ArrowDown: (i + 1) % xs.length, ArrowUp: (i + xs.length - 1) % xs.length, Home: 0, End: xs.length - 1 }[ev.key];
+    if (to !== undefined) { ev.preventDefault(); xs[to].focus(); return; }
+    if (ev.key === 'ArrowRight' && sub) { 
+      ev.preventDefault();
+      const host = ev.currentTarget.parentElement;
+      this.setState({ sub });
+      setTimeout(() => { const f = host.querySelector('[data-list] [data-row]'); if (f) f.focus(); }, 0);
+      return;
+    }
+    if ((ev.key === 'ArrowLeft' || ev.key === 'Escape') && (inside || (this.state || {}).sub)) {
+      ev.preventDefault();
+      const up = inside ? box.closest('.psub').querySelector('[data-row]') : null;
+      this.setState({ sub: '' });
+      if (up) up.focus();
+    }
+  }
+  renderVals() {
+    const theme = /dark/i.test(this.props.theme ?? '') ? 'dark' : 'light', s = this.state || {}, out = {};
+    const M = {"usg":[["ExpiryReport.cs","",{"i":"M4 2h5l3 3v9H4ZM9 2v3h3","d":".Select(map.Map)","v":"13","on":1}],["RenewalJob.cs","",{"i":"M4 2h5l3 3v9H4ZM9 2v3h3","d":"var row = map.Map(c);","v":"41"}],["CertificateEndpoints.cs","",{"i":"M4 2h5l3 3v9H4ZM9 2v3h3","d":"Results.Ok(map.Map(c))","v":"27"}],["#","Tests"],["MapperTests.cs","",{"i":"M4 2h5l3 3v9H4ZM9 2v3h3","d":"new(clock).Map(expired)","v":"18"}],["MapperTests.cs","",{"i":"M4 2h5l3 3v9H4ZM9 2v3h3","d":"new(clock).Map(fresh)","v":"31"}],"-",["Ask Claude about These Usages","⌥⌘I",{"i":"M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"}]],"imp":[["SystemClock","",{"m":"C","d":"Orders.Shared.Time","v":"src/Shared","on":1}],["OffsetClock","",{"m":"C","d":"Orders.Shared.Time","v":"src/Shared"}],["FakeClock","",{"m":"C","d":"Orders.Tests","v":"tests"}],["FrozenClock","",{"m":"C","d":"Orders.Tests.Azure","v":"tests"}]],"fei":[["InvoiceController","",{"m":"C","d":"billing","v":"api","on":1}],["RefundController","",{"m":"C","d":"billing","v":"api"}],["StatusController","",{"m":"C","d":"shared","v":"libs"}]],"reg":[["Mapping","",{"i":"M3.5 10 8 5.5 12.5 10","v":"13","on":1}],["Dates","",{"i":"M3.5 10 8 5.5 12.5 10","v":"48"}],["Levels","",{"i":"M3.5 10 8 5.5 12.5 10","v":"97"}],["Tests Only","",{"i":"M3.5 10 8 5.5 12.5 10","v":"140"}]],"ssh":[["orders-nonprod","",{"i":"M2.5 3h11v4h-11ZM2.5 9h11v4h-11ZM5 5v.01M5 11v.01","d":"deploy","v":"now","on":1}],["orders-build","",{"i":"M2.5 3h11v4h-11ZM2.5 9h11v4h-11ZM5 5v.01M5 11v.01","d":"ci","v":"2 days ago"}],["lab","",{"i":"M2.5 3h11v4h-11ZM2.5 9h11v4h-11ZM5 5v.01M5 11v.01","d":"port 2222","v":"May"}],"-",["Add SSH Configuration…","",{"i":"M8 3v10M3 8h10"}]],"nav":[["Certificate.cs","",{"i":"M4 2h5l3 3v9H4ZM9 2v3h3"}],["CertificateStore.cs","",{"i":"M4 2h5l3 3v9H4ZM9 2v3h3"}],["ExpiryReport.cs","",{"i":"M4 2h5l3 3v9H4ZM9 2v3h3","d":"open here","on":1}],["ExpiryRow.cs","",{"i":"M4 2h5l3 3v9H4ZM9 2v3h3"}],["Azure","",{"i":"M2 4.5h4l1.5 1.5H14v7H2Z","v":"6 files"}]],"brd":[["Map","",{"m":"m","d":"(Certificate)","v":"14"}],["DaysLeft","",{"m":"m","d":"(DateTimeOffset)","v":"20","on":1}],["clock","",{"m":"f","d":"IClock","v":"12"}]]};
+    const K = {"usg":"opt","imp":"opt","fei":"opt","reg":"opt","ssh":"opt","nav":"opt","brd":"opt"};
+    const V = {"usg":{"ExpiryReport.cs":[{"d":"","p":[{"c":"sk","t":"return"},{"c":"","t":" all"}]},{"d":"~","p":[{"c":"","t":"    ."},{"c":"sf","t":"Select"},{"c":"","t":"(map."},{"c":"wd","t":"Map"},{"c":"","t":")"}]},{"d":"","p":[{"c":"","t":"    ."},{"c":"sf","t":"OrderBy"},{"c":"","t":"(row => row."},{"c":"sp","t":"DaysLeft"},{"c":"","t":")"}]},{"d":"","p":[{"c":"","t":"    ."},{"c":"sf","t":"ToList"},{"c":"","t":"();"}]}],"RenewalJob.cs":[{"d":"","p":[{"c":"sk","t":"foreach"},{"c":"","t":" ("},{"c":"sk","t":"var"},{"c":"","t":" c "},{"c":"sk","t":"in"},{"c":"","t":" store."},{"c":"sf","t":"Load"},{"c":"","t":"())"}]},{"d":"","p":[{"c":"","t":"{"}]},{"d":"~","p":[{"c":"","t":"    "},{"c":"sk","t":"var"},{"c":"","t":" row = map."},{"c":"wd","t":"Map"},{"c":"","t":"(c);"}]},{"d":"","p":[{"c":"","t":"    "},{"c":"sk","t":"if"},{"c":"","t":" (row."},{"c":"sp","t":"DaysLeft"},{"c":"","t":" < "},{"c":"sn","t":"30"},{"c":"","t":")"}]},{"d":"","p":[{"c":"","t":"        queue."},{"c":"sf","t":"Add"},{"c":"","t":"(row);"}]}],"CertificateEndpoints.cs":[{"d":"","p":[{"c":"","t":"app."},{"c":"sf","t":"MapGet"},{"c":"","t":"("},{"c":"ss","t":"\"/certificates/{id}\""},{"c":"","t":","}]},{"d":"","p":[{"c":"","t":"    ("},{"c":"sk","t":"string"},{"c":"","t":" id, "},{"c":"sy","t":"Store"},{"c":"","t":" store) =>"}]},{"d":"","p":[{"c":"","t":"{"}]},{"d":"","p":[{"c":"","t":"    "},{"c":"sk","t":"var"},{"c":"","t":" c = store."},{"c":"sf","t":"Find"},{"c":"","t":"(id);"}]},{"d":"~","p":[{"c":"","t":"    "},{"c":"sk","t":"return"},{"c":"","t":" "},{"c":"sy","t":"Results"},{"c":"","t":"."},{"c":"sf","t":"Ok"},{"c":"","t":"(map."},{"c":"wd","t":"Map"},{"c":"","t":"(c));"}]}],"MapperTests.cs":[{"d":"","p":[{"c":"sa","t":"[Fact]"}]},{"d":"","p":[{"c":"sk","t":"public"},{"c":"","t":" "},{"c":"sk","t":"void"},{"c":"","t":" "},{"c":"sf","t":"Past_dates_are_negative"},{"c":"","t":"()"}]},{"d":"","p":[{"c":"","t":"{"}]},{"d":"~","p":[{"c":"","t":"    "},{"c":"sk","t":"var"},{"c":"","t":" row = "},{"c":"sk","t":"new"},{"c":"","t":"(clock)."},{"c":"wd","t":"Map"},{"c":"","t":"(expired);"}]},{"d":"","p":[{"c":"","t":"    "},{"c":"sy","t":"Assert"},{"c":"","t":"."},{"c":"sf","t":"True"},{"c":"","t":"(row."},{"c":"sp","t":"DaysLeft"},{"c":"","t":" < "},{"c":"sn","t":"0"},{"c":"","t":");"}]}]}};
+    // Checks and choices keep what was clicked: a row with g belongs to a group where one is on.
+    const tick = (id, r) => {
+      const o = r !== '-' && r[2];
+      if (!o || o.chk === undefined) return r;
+      const key = id + ':' + (o.g || r[0]), t = (s.tk || {})[key], on = t === undefined ? !!o.chk : o.g ? t === r[0] : t;
+      return [r[0], r[1], { ...o, chk: on, go: () => this.setState({ tk: { ...(s.tk || {}), [key]: o.g ? r[0] : !on } }) }];
+    };
+    const sel = (id) => { const f = M[id].findIndex((r) => r[2] && r[2].on), c = s.cur && s.cur[id] !== undefined ? s.cur[id] : f; return M[id][c] ? M[id][c][0] : ''; };
+    for (const id of Object.keys(M)) {
+      const rows = M[id].map((r) => tick(id, r));
+      out[id] = this.list(id, rows).map((r, n) => ({ ...r, role: K[id] !== 'menu' ? 'option' : rows[n][2] && rows[n][2].g ? 'menuitemradio' : r.role, tab: K[id] === 'comp' ? '-1' : r.tab }));
+    }
+    for (const id of Object.keys(V)) out['v_' + id] = V[id][sel(id)] || V[id][Object.keys(V[id])[0]];
+    const q = s.q === 2 ? 2 : 1;
+
+    return { theme, ...out, qn: q, q1: q === 1, q2: q === 2, flip: () => this.setState({ q: q === 1 ? 2 : 1 }) };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+Access        ok         words 479   hex 32   offscale 0    light none
+Alerts        ok         words 545   hex 286  offscale 0    light none
+App           1 problem  words 658   hex 84   offscale 1    light none
+Ask           ok         words 519   hex 35   offscale 0    light none
+Azure         ok         words 672   hex 59   offscale 0    light none
+Config        1 problem  words 640   hex 193  offscale 0    light none
+Cost          ok         words 784   hex 94   offscale 2    light none
+Delivery      ok         words 606   hex 83   offscale 0    light none
+Environments  ok         words 737   hex 123  offscale 1    light none
+Incident      ok         words 774   hex 110  offscale 3    light none
+Journey       ok         words 530   hex 136  offscale 1    light none
+Local         ok         words 702   hex 81   offscale 2    light none
+Main          ok         words 474   hex 35   offscale 0    light none
+Map           ok         words 129   hex 55   offscale 0    light none
+Needs         1 problem  words 1115  hex 295  offscale 117  light none
+Pipeline      ok         words 390   hex 101  offscale 0    light none
+Postgres      ok         words 699   hex 248  offscale 1    light none
+Registry      1 problem  words 655   hex 72   offscale 1    light none
+Review        ok         words 837   hex 162  offscale 21   light none
+ServiceBus    ok         words 539   hex 234  offscale 1    light none
+Settings      ok         words 617   hex 135  offscale 1    light none
+Signals       ok         words 498   hex 60   offscale 0    light none
+Canvas        ok
+22 screens, 4 problems, 56 warnings, words 13599, hex 2713, offscale 152

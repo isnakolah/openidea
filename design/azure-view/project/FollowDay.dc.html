@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>A day of the agents</title><script src="./support.js"></script></head><body><x-dc>
+<helmet><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet"><style>
+body{margin:0}
+.ide{color-scheme:dark;
+--bg-frame:#26282c;--bg-island:#191a1c;--bg-elev:#212326;--bg-popup:#26282c;--bg-tooltip:#33353b;--bg-field:#191a1c;--bg-hover:#ffffff17;--bg-pressed:#ffffff29;--bg-selected:#2a4371;--bg-tab-selected:#233558;--bg-track:#40434a;--border-content:#33353b;--border-strong:#40434a;--border-popup:#40434a;--border-tab-selected:#2e4d89;--fg-strong:#dfe1e5;--fg:#d1d3d9;--fg-secondary:#9fa2a8;--fg-muted:#8c8f95;--fg-faint:#5f6269;
+--accent:#3871e1;--on-accent:#ffffff;--link:#71a1fe;--danger:#f57e84;--warning:#d59637;--success:#6db083;--info:#548af7;--bg-feedback-error:#56272b;--border-feedback-error:#80383e;--bg-feedback-warning:#44321d;--border-feedback-warning:#694820;--bg-feedback-success:#203b2a;--border-feedback-success:#29583c;--bg-feedback-info:#233558;--border-feedback-info:#2e4d89;
+--fg-editor:#bcbec4;--syn-keyword:#cf8e6d;--syn-string:#6aab73;--syn-number:#2aacb8;--syn-function:#56a8f5;--syn-property:#c77dbb;--syn-tag:#d5b778;--syn-comment:#7a7e85;--chart-1:#3871e1;--chart-2:#42c3d4;--chart-before:#8c8f95;--map-line:#4b5059;
+--env-dev-bg:#191a1c;--env-dev-fg:#dfe1e5;--env-dev-line:#5f6269;--env-nonprod-bg:#40434a;--env-nonprod-fg:#dfe1e5;--env-nonprod-line:#5f6269;--env-prod-bg:#dfe1e5;--env-prod-fg:#191a1c;--env-prod-line:#dfe1e5;--kind-deploy:#3871e1;--kind-config:#c77dbb;--kind-database:#2aa395;--kind-events:#b78cf2;--kind-infra:#9fa2a8;--role-lead:#b3ae60;--role-builder:#2aa395;--role-tester:#6db083;--role-reviewer:#c77dbb;--status-testing:#3bb0ba;--status-review:#b78cf2;
+--shadow-popup:0 6px 20px rgba(0,0,0,.45);--shadow-dialog:0 0 0 .5px rgba(0,0,0,.6),0 10px 24px rgba(0,0,0,.35),0 24px 72px rgba(0,0,0,.45);
+--mono:"JetBrains Mono",ui-monospace,Menlo,monospace;font-family:Inter,system-ui,sans-serif;font-size:13px;line-height:1.4;color:var(--fg)}
+.ide[data-theme="light"]{color-scheme:light;
+--bg-frame:#e9eaee;--bg-island:#ffffff;--bg-elev:#f7f8f9;--bg-popup:#ffffff;--bg-tooltip:#ffffff;--bg-field:#ffffff;--bg-hover:#00000012;--bg-pressed:#00000020;--bg-selected:#d0dffe;--bg-tab-selected:#e3ebfe;--bg-track:#dddfe4;--border-content:#dddfe4;--border-strong:#d1d3d9;--border-popup:#d1d3d9;--border-tab-selected:#a7c5ff;--fg-strong:#000000;--fg:#000000;--fg-secondary:#5f6269;--fg-muted:#6c707e;--fg-faint:#9fa2a8;
+--accent:#3871e1;--on-accent:#ffffff;--link:#2f5eb9;--danger:#c54e58;--warning:#a56906;--success:#338555;--info:#3871e1;--bg-feedback-error:#fff6f5;--border-feedback-error:#ffc4c5;--bg-feedback-warning:#fff6e9;--border-feedback-warning:#f4cd9a;--bg-feedback-success:#f5faf3;--border-feedback-success:#bbdbc2;--bg-feedback-info:#f7f8ff;--border-feedback-info:#bdd3ff;
+--fg-editor:#080808;--syn-keyword:#0033b3;--syn-string:#067d17;--syn-number:#1750eb;--syn-function:#00627a;--syn-property:#871094;--syn-tag:#0033b3;--syn-comment:#8c8c8c;--chart-1:#2f5eb9;--chart-2:#1f9483;--chart-before:#8b8e94;--map-line:#aeb3c2;
+--env-dev-bg:#ffffff;--env-dev-fg:#000000;--env-dev-line:#a8adbd;--env-nonprod-bg:#dddfe4;--env-nonprod-fg:#000000;--env-nonprod-line:#c3c5cb;--env-prod-bg:#27282e;--env-prod-fg:#ffffff;--env-prod-line:#27282e;--kind-deploy:#3871e1;--kind-config:#871094;--kind-database:#1f9483;--kind-events:#8250c4;--kind-infra:#6c707e;--role-lead:#9e880d;--role-builder:#1f9483;--role-tester:#338555;--role-reviewer:#871094;--status-testing:#0b7c88;--status-review:#8250c4;
+--shadow-popup:0 6px 20px rgba(0,0,0,.12);--shadow-dialog:0 0 0 .5px rgba(0,0,0,.1),0 10px 24px rgba(0,0,0,.1),0 24px 72px rgba(0,0,0,.2);}
+:where(.ide) *{box-sizing:border-box}
+:where(.ide) button{font:inherit;color:inherit;cursor:default;border:0;background:none;padding:0;text-align:left}
+:where(.ide) a{color:var(--link);text-decoration:none}
+:where(.ide) a:hover{text-decoration:underline}
+:where(.ide) h1,:where(.ide) h2{margin:0;font-size:13px;font-weight:600;color:var(--fg-strong)}
+:where(.ide) h1{font-size:15px}
+.ide button:focus-visible,.ide a:focus-visible,.ide summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.ide svg{display:block;flex:none}
+.ide ::placeholder{color:var(--fg-muted)}
+.mono{font-family:var(--mono);font-size:12px}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.sub{font-size:12px;color:var(--fg-secondary)}
+.clip{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mk{flex:none;display:inline-block;width:12px;height:12px}
+.mk[data-s="ok"]{background:var(--success);-webkit-mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M6%201A5%205%200%201%201%206%2011A5%205%200%200%201%206%201ZM3.041%206.745L5.314%209.018L9.057%204.859L7.943%203.855L5.257%206.839L4.102%205.684Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat;mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M6%201A5%205%200%201%201%206%2011A5%205%200%200%201%206%201ZM3.041%206.745L5.314%209.018L9.057%204.859L7.943%203.855L5.257%206.839L4.102%205.684Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat}
+.mk[data-s="bad"]{background:var(--danger);-webkit-mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M3.25%203.25L8.75%208.75M8.75%203.25L3.25%208.75%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat;mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M3.25%203.25L8.75%208.75M8.75%203.25L3.25%208.75%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat}
+.mk[data-s="wait"]{background:var(--warning);-webkit-mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M2%208.25L3.25%206.5V4.5A2.75%202.75%200%200%201%208.75%204.5V6.5L10%208.25Z%22%20fill%3D%22%23000%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M4.5%2010H7.5A1.5%201.5%200%200%201%204.5%2010Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat;mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M2%208.25L3.25%206.5V4.5A2.75%202.75%200%200%201%208.75%204.5V6.5L10%208.25Z%22%20fill%3D%22%23000%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M4.5%2010H7.5A1.5%201.5%200%200%201%204.5%2010Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat}
+.mk[data-s="warn"]{background:var(--warning);-webkit-mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M6%202L10.25%2010.25L1.75%2010.25ZM5.25%205h1.5v2h-1.5zM5.25%208h1.5v1.5h-1.5z%22%20fill%3D%22%23000%22%2F%3E%3Cpath%20d%3D%22M6%202L10.25%2010.25L1.75%2010.25Z%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat;mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M6%202L10.25%2010.25L1.75%2010.25ZM5.25%205h1.5v2h-1.5zM5.25%208h1.5v1.5h-1.5z%22%20fill%3D%22%23000%22%2F%3E%3Cpath%20d%3D%22M6%202L10.25%2010.25L1.75%2010.25Z%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat}
+.mk[data-s="run"]{background:var(--info);-webkit-mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Ccircle%20cx%3D%226%22%20cy%3D%226%22%20r%3D%224.25%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%2F%3E%3Cpath%20d%3D%22M6%201.75A4.25%204.25%200%200%201%206%2010.25Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat;mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Ccircle%20cx%3D%226%22%20cy%3D%226%22%20r%3D%224.25%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%2F%3E%3Cpath%20d%3D%22M6%201.75A4.25%204.25%200%200%201%206%2010.25Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat}
+.mk[data-s="none"]{background:var(--fg-muted);-webkit-mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Ccircle%20cx%3D%226%22%20cy%3D%226%22%20r%3D%224.25%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat;mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Ccircle%20cx%3D%226%22%20cy%3D%226%22%20r%3D%224.25%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat}
+.shell{position:relative;display:flex;gap:6px;padding:6px;background:var(--bg-frame)}
+.page{flex:1;min-width:0;display:flex;flex-direction:column;border-radius:10px;background:var(--bg-island);container:page / inline-size}
+.bar{flex:none;display:flex;align-items:center;gap:2px;height:40px;padding:0 8px;border-bottom:1px solid var(--border-content)}
+.bar nav,.tabs nav{display:flex;gap:2px}
+.view,.tab{display:flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:6px;color:var(--fg-secondary);white-space:nowrap}
+:where(.ide) a.view,:where(.ide) a.tab{color:var(--fg-secondary)}
+.view:hover,.tab:hover{background:var(--bg-hover);text-decoration:none}
+.ide .view[aria-current="page"]{background:var(--bg-pressed);color:var(--fg-strong)}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--warning)}
+.tabs{flex:none;display:flex;align-items:center;gap:4px;height:38px;padding:0 8px;border-bottom:1px solid var(--border-content)}
+.ide .tab[aria-current="page"]{background:var(--bg-tab-selected);box-shadow:inset 0 0 0 1px var(--border-tab-selected);color:var(--fg-strong)}
+.tab.more{display:none}
+@container page (max-width:1000px){.tab.late:not([aria-current]){display:none}.tab.more{display:flex}}
+.badge{min-width:16px;height:16px;padding:0 4px;border-radius:4px;background:var(--bg-pressed);color:var(--fg-strong);font-size:11px;line-height:16px;text-align:center;font-variant-numeric:tabular-nums}
+.time{display:flex;align-items:center;gap:4px;height:28px;padding:0 8px 0 2px;border-radius:6px;font-size:12px;color:var(--fg-secondary)}
+.time[data-past="true"]{padding-right:2px;background:var(--bg-feedback-info);box-shadow:inset 0 0 0 1px var(--border-feedback-info)}
+.time .mono{color:var(--fg-strong)}
+.vpn{display:flex;align-items:center;gap:4px;height:28px;padding:0 8px;border-radius:6px;font-size:12px}
+:where(.ide) a.vpn{color:var(--fg-secondary)}
+.vpn:hover{background:var(--bg-hover);text-decoration:none}
+.crumbs{display:flex;align-items:center;gap:4px;height:24px;font-size:12px;color:var(--fg-muted)}
+.crumbs [aria-current]{color:var(--fg-strong)}
+.body{flex:1;display:flex;flex-direction:column;gap:16px;padding:12px 16px 16px}
+.head{display:flex;flex-direction:column;gap:6px}
+.state{display:flex;align-items:center;gap:8px;min-height:28px}
+.state h1{flex:none;white-space:nowrap}
+.facts{flex:1}
+@container page (max-width:1250px){.state{flex-wrap:wrap}.state h1{margin-right:auto}.facts{order:9;flex:1 0 100%;padding-left:20px}}
+.lead1{display:flex;align-items:center;gap:8px;height:32px;padding:0 4px 0 8px;border-radius:6px;background:var(--bg-elev);font-size:12px}
+.lead1 .clip{flex:1;color:var(--fg)}
+.tell{flex:none;width:200px;height:24px}
+.lead1>.ib{margin-left:auto}
+.face{flex:none;width:20px;height:20px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;color:var(--role-lead);background:color-mix(in srgb,var(--role-lead) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--role-lead) 40%,transparent)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;height:28px;padding:0 16px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-strong);white-space:nowrap}
+:where(.ide) a.btn{color:var(--fg-strong)}
+.btn:hover{background:var(--bg-hover);text-decoration:none}
+.btn.primary{background:var(--accent);box-shadow:none;color:var(--on-accent)}
+.btn.primary:hover{background:color-mix(in srgb,var(--accent) 86%,var(--fg-strong))}
+.btn.ghost{padding:0 8px;box-shadow:none;color:var(--fg-secondary)}
+.btn.ghost:hover{color:var(--fg-strong)}
+.btn.sm{height:24px;padding:0 10px;font-size:12px}
+.btn.ghost.sm{padding:0 6px}
+.btn:disabled{background:none;box-shadow:inset 0 0 0 1px var(--border-content);color:var(--fg-faint)}
+.ib{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:6px;color:var(--fg-muted)}
+:where(.ide) a.ib{color:var(--fg-muted)}
+.ib:hover{background:var(--bg-hover);color:var(--fg-strong)}
+.ib[aria-pressed="true"],.ib[aria-expanded="true"]{background:var(--bg-selected);color:var(--fg-strong)}
+.chip,.env,.kind{flex:none;display:inline-flex;align-items:center;gap:4px;height:18px;padding:0 6px;border-radius:4px;font-size:11px;white-space:nowrap}
+.chip{box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-secondary)}
+.env{font-weight:600;text-transform:uppercase}
+.env[data-env="local"]{box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-secondary)}
+.env[data-env="dev"]{background:var(--env-dev-bg);color:var(--env-dev-fg);box-shadow:inset 0 0 0 1px var(--env-dev-line)}
+.env[data-env="nonprod"]{background:var(--env-nonprod-bg);color:var(--env-nonprod-fg);box-shadow:inset 0 0 0 1px var(--env-nonprod-line)}
+.env[data-env="prod"]{background:var(--env-prod-bg);color:var(--env-prod-fg);box-shadow:inset 0 0 0 1px var(--env-prod-line)}
+.kind{color:var(--fg-strong);background:color-mix(in srgb,var(--k,var(--kind-infra)) 24%,transparent)}
+.kd{flex:none;display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--k,var(--kind-infra))}
+[data-k="deploy"]{--k:var(--kind-deploy)}[data-k="config"]{--k:var(--kind-config)}[data-k="database"]{--k:var(--kind-database)}[data-k="events"]{--k:var(--kind-events)}[data-k="infra"]{--k:var(--kind-infra)}
+.kd[data-k="config"]{border-radius:2px}
+.pick{display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;border-radius:6px;font-size:12px;color:var(--fg-secondary);white-space:nowrap}
+.pick:hover{background:var(--bg-hover)}
+.pick[aria-pressed="true"]{background:var(--bg-selected);color:var(--fg-strong)}
+.sec{display:flex;flex-direction:column;gap:4px;min-width:0}
+.sh{display:flex;align-items:center;gap:8px;height:24px}
+.sh .end{margin-left:auto;display:flex;align-items:center;gap:4px;font-size:12px}
+.sh .n{color:var(--fg-muted);font-size:12px;font-variant-numeric:tabular-nums}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+@container page (max-width:1250px){.two{grid-template-columns:minmax(0,1fr)}}
+.tbl{font-size:12px;border-top:1px solid var(--border-content)}
+.tr{position:relative;display:grid;grid-template-columns:var(--cols);column-gap:8px;align-items:center;height:24px;padding:0 4px;border-radius:4px;color:var(--fg-secondary)}
+.tr>*{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr>.mk{overflow:visible}
+.tr.th{font-size:11px;color:var(--fg-muted)}
+.tr:not(.th):hover,.tr:focus-within{background:var(--bg-hover)}
+.tr .c{display:flex;justify-content:center}
+.ide .hit{color:var(--fg-strong)}
+.hit::after{content:"";position:absolute;inset:0;border-radius:4px}
+.hit:hover{text-decoration:none}
+.tr>.acts{position:relative;z-index:1;display:flex;justify-content:flex-end;gap:2px;overflow:visible;opacity:0}
+.tr>.acts:hover,.tr>.acts:focus-within{z-index:2}
+.tr:hover>.acts,.tr:focus-within>.acts,.tr>.acts.on{opacity:1}
+.fold{display:flex;align-items:center;gap:6px;height:24px;padding:0 4px;border-radius:4px;font-size:12px;color:var(--fg-secondary)}
+.fold:hover{background:var(--bg-hover);color:var(--fg-strong)}
+.fold[aria-expanded="true"]>svg{transform:rotate(90deg)}
+.field{display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;border-radius:4px;background:var(--bg-field);box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-muted)}
+.field:focus-within{box-shadow:inset 0 0 0 1px var(--accent),0 0 0 1px var(--accent)}
+.field input,.field textarea{flex:1;min-width:0;padding:0;border:0;outline:0;background:none;font:inherit;color:var(--fg-strong);resize:none}
+.kv{display:grid;grid-template-columns:120px minmax(0,1fr);gap:4px 12px;margin:0;font-size:12px}
+.kv dt{color:var(--fg-muted)}
+.kv dd{margin:0;color:var(--fg-strong)}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.kpi{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 8px;padding:6px 10px;border-radius:6px;background:var(--bg-elev);font-size:11px;color:var(--fg-secondary)}
+:where(.ide) a.kpi{color:var(--fg-secondary)}
+.kpi:hover{background:color-mix(in srgb,var(--fg-strong) 8%,var(--bg-elev));text-decoration:none}
+.kpi b{display:flex;align-items:center;gap:6px;font-size:15px;font-weight:600;color:var(--fg-strong);font-variant-numeric:tabular-nums;white-space:nowrap}
+.beat{width:96px;height:12px}
+.out{display:none;margin-left:4px;vertical-align:-1px;color:var(--fg-muted)}
+.out svg{display:inline-block;vertical-align:-1px}
+a:hover>.out,a:focus-visible>.out{display:inline-block}
+.code{margin:0;padding:8px 10px;border-radius:6px;background:var(--bg-elev);font-family:var(--mono);font-size:12px;line-height:1.5;white-space:pre;overflow-x:auto;color:var(--fg-editor)}
+.sk{color:var(--syn-keyword)}.ss{color:var(--syn-string)}.sn{color:var(--syn-number)}.sf{color:var(--syn-function)}.sp{color:var(--syn-property)}.st{color:var(--syn-tag)}.sc{color:var(--syn-comment)}
+.scrim{position:fixed;inset:0;z-index:20}
+.ide .scrim:focus-visible{outline:none}
+.float{position:absolute;z-index:21;border:1px solid var(--border-popup);border-radius:10px;background:var(--bg-popup);box-shadow:var(--shadow-popup);color:var(--fg-strong)}
+.menu{width:248px;padding:6px}
+.mi{display:flex;align-items:center;gap:8px;width:100%;height:24px;padding:0 8px;border-radius:4px;white-space:nowrap}
+:where(.ide) a.mi{color:var(--fg-strong)}
+.mi:hover,.ide .mi:focus-visible{outline:none;background:var(--bg-selected);text-decoration:none}
+.mi[aria-disabled="true"]{background:none;color:var(--fg-faint)}
+.mi kbd{margin-left:auto;font-family:system-ui,sans-serif;font-size:12px;color:var(--fg-muted)}
+.mi:hover kbd,.mi:focus-visible kbd{color:var(--fg-strong)}
+.mi svg:last-child:not(:first-child){margin-left:auto;color:var(--fg-muted)}
+.mt{display:flex;align-items:center;gap:6px;height:24px;padding:0 8px;font-weight:600}
+.msep{height:1px;margin:4px 8px;background:var(--border-content)}
+.fly{left:calc(100% - 4px);top:-7px}
+.fly.left{left:auto;right:calc(100% - 4px)}
+.jl{position:relative;color:var(--link);border-bottom:1px dotted currentColor}
+.jl:hover{text-decoration:none;border-bottom-style:solid}
+.pop{display:none;position:absolute;z-index:22;left:0;top:calc(100% + 6px);width:240px;padding:6px 10px;border:1px solid var(--border-popup);border-radius:6px;background:var(--bg-tooltip);box-shadow:var(--shadow-popup);font:400 12px/1.4 Inter,system-ui,sans-serif;color:var(--fg);white-space:normal;pointer-events:none}
+.pop b{display:block;font-weight:600;color:var(--fg-strong)}
+.pop.r{left:auto;right:0}
+.jl:hover>.pop,.jl:focus-visible>.pop,.note:hover>.pop,.note:focus-visible>.pop{display:block}
+.note{position:relative}
+.say{width:320px;padding:8px;display:flex;flex-direction:column;gap:8px}
+.quote{display:flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:4px;background:var(--bg-hover);font-size:12px;color:var(--fg-secondary)}
+.quote b{flex:none;max-width:60%;font-weight:600;color:var(--fg-strong)}
+.dlgs{position:absolute;inset:0;z-index:30;display:flex;justify-content:center;align-items:flex-start;padding-top:160px}
+.dlg{position:relative;z-index:21;width:560px;max-width:calc(100% - 48px);padding:16px;display:flex;flex-direction:column;gap:12px;border-radius:10px;background:var(--bg-popup);box-shadow:inset 0 0 0 1px var(--border-popup),var(--shadow-dialog)}
+.dlg .code{background:var(--bg-elev);box-shadow:inset 0 0 0 1px var(--border-content)}
+.dlg .kv{grid-template-columns:72px minmax(0,1fr)}
+.dlg footer{display:flex;justify-content:flex-end;gap:8px}
+.balloon{position:absolute;z-index:19;right:18px;bottom:18px;display:flex;align-items:center;gap:8px;padding:8px 8px 8px 12px;border:1px solid var(--border-popup);border-radius:8px;background:var(--bg-popup);box-shadow:var(--shadow-popup);font-size:12px;color:var(--fg-strong)}
+.problem{display:flex;align-items:flex-start;gap:8px;padding:8px 8px 8px 12px;border-radius:6px;background:var(--bg-feedback-warning);box-shadow:inset 0 0 0 1px var(--border-feedback-warning);font-size:12px;color:var(--fg-strong)}
+.problem>.mk{margin-top:6px}
+.problem>div{flex:1;min-width:0;padding-top:3px}
+.problem b{font-weight:600}
+.problem summary{width:max-content;margin-top:2px;border-radius:4px;color:var(--fg-secondary);cursor:default}
+.problem .code{margin-top:4px}
+.empty{display:flex;align-items:center;gap:8px;height:48px;padding:0 4px;font-size:12px;color:var(--fg-secondary)}
+.skel{display:block;height:8px;border-radius:4px;background:var(--bg-pressed);animation:skel 1.6s ease-in-out infinite}
+@keyframes skel{50%{opacity:.4}}
+@media (prefers-reduced-motion:reduce){.skel{animation:none}}
+.lead{flex:none;width:320px;display:flex;flex-direction:column;border-radius:10px;background:var(--bg-island)}
+@media (max-width:1240px){.lead{position:absolute;z-index:18;top:6px;right:6px;bottom:6px;border:1px solid var(--border-popup);box-shadow:var(--shadow-popup)}}
+.lead>header{flex:none;display:flex;align-items:center;gap:6px;height:40px;padding:0 8px 0 12px;border-bottom:1px solid var(--border-content)}
+.log{flex:1;display:flex;flex-direction:column;gap:12px;padding:12px}
+.log article{display:flex;flex-direction:column;gap:6px;color:var(--fg-strong)}
+.log article>header{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--fg-muted)}
+.log article>header b{font-size:13px;font-weight:600;color:var(--fg-strong)}
+.log ul{margin:0;padding:0 0 0 16px;font-size:12px;color:var(--fg)}
+.ask{flex:none;padding:8px;border-top:1px solid var(--border-content);display:flex;flex-direction:column;gap:6px}
+.ask .field{height:auto;padding:6px 8px;align-items:flex-end}
+.here{display:flex;align-items:center;gap:4px;font-size:12px}
+.here>a,.here>b{display:flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:6px;font-weight:400;box-shadow:inset 0 0 0 1px var(--border-content)}
+:where(.ide) .here>a{color:var(--fg)}
+.here>a:hover{background:var(--bg-hover);text-decoration:none}
+.here>b{font-weight:600;color:var(--fg-strong);background:var(--bg-tab-selected);box-shadow:inset 0 0 0 1px var(--accent)}
+.here i{width:12px;height:1px;background:var(--map-line)}
+@container page (max-width:1000px){.time .wd,.vpn .wd,.sum,.tr .lo{display:none}.tell{width:140px}.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.tr{grid-template-columns:var(--cols-m,var(--cols))}}
+@container page (max-width:880px){.tab.late2:not([aria-current]),.tabs>.gear,.tr .lo2{display:none}.tell{width:120px}.tr{grid-template-columns:var(--cols-s,var(--cols-m,var(--cols)))}}
+.tbar{flex:none;display:flex;align-items:center;gap:10px;height:40px;padding:0 8px 0 14px;color:var(--fg-strong)}
+.lights{display:flex;gap:8px;width:64px}
+.lights i{width:12px;height:12px;border-radius:50%;background:var(--border-strong)}
+.grp{display:flex;align-items:center;height:28px;border-radius:8px;background:color-mix(in srgb,var(--fg-strong) 6%,transparent)}
+.gb{display:flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:8px;font-weight:500;white-space:nowrap}
+:where(.ide) a.gb{color:var(--fg-strong)}
+.gb.sq{padding:0 6px;color:var(--fg-secondary)}
+.gb:hover{background:var(--bg-hover);text-decoration:none}
+.stripe{flex:none;display:flex;flex-direction:column;gap:4px;width:58px;padding:0 2px 6px}
+.sb{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:44px;border-radius:6px;font-size:11px;line-height:1.2;color:var(--fg-secondary);text-align:center}
+:where(.ide) a.sb{color:var(--fg-secondary)}
+.sb:hover{background:var(--bg-hover);text-decoration:none}
+.ide .sb[aria-pressed="true"]{background:var(--bg-selected);color:var(--fg-strong)}
+.sb .badge{position:absolute;top:2px;right:6px}
+.isl{position:relative;display:flex;flex-direction:column;min-width:0;border-radius:10px;background:var(--bg-island)}
+.twh{flex:none;display:flex;align-items:center;gap:6px;height:40px;padding:0 8px 0 12px;border-bottom:1px solid var(--border-content)}
+.twh h3{margin:0 6px 0 0;font-size:13px;font-weight:600;color:var(--fg-strong);white-space:nowrap}
+.stat{flex:none;display:flex;align-items:center;gap:2px;height:32px;padding:0 8px;font-size:12px;color:var(--fg-secondary);white-space:nowrap}
+.si{flex:none;display:flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:6px;font-variant-numeric:tabular-nums}
+:where(.ide) a.si{color:var(--fg-secondary)}
+.si:hover{background:var(--bg-hover);text-decoration:none}
+.si[aria-expanded="true"]{background:var(--bg-pressed);color:var(--fg-strong)}
+.pgs{flex:0 1 auto;display:flex;align-items:center;min-width:0;height:32px;margin:0 -8px 0 8px}
+.pgs .eg{flex:none;position:relative;width:14px;height:24px;margin-right:-6px;border:1px solid var(--border-strong);border-right:0;border-radius:6px 0 0 6px;background:var(--bg-island)}
+.pgs .eg i{position:absolute;left:3px;top:6px;width:2px;height:10px;border-radius:1px}
+.pgs .eg:hover{background:var(--bg-hover)}
+.pge{position:relative;flex:0 1 auto;width:480px;min-width:0;display:flex;align-items:center;height:24px;padding:0 4px 0 0;border:1px solid var(--border-strong);border-right:0;border-radius:6px 0 0 6px;background:var(--bg-island);color:var(--fg);font-size:12px;white-space:nowrap;overflow:hidden}
+.pge>*{flex:none}
+.pge>.nm{flex:1 1 0;display:flex;align-items:center;gap:6px;min-width:51px;height:22px;padding:0 8px 0 7px;overflow:hidden;color:var(--fg);text-align:left}
+.pge .nm>*{flex:none}
+.pge .nm b{flex:0 1 auto;min-width:40px;overflow:hidden;text-overflow:ellipsis;font-weight:600;color:var(--fg-strong)}
+.pge .nm .w{flex:0 1000 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--fg-secondary)}
+.pge>.at{padding:0 6px 0 0;font-family:var(--mono);color:var(--link)}
+.pge>.go,.pge>.st{height:18px;padding:0 6px;border-radius:4px;font-size:12px;font-variant-numeric:tabular-nums}
+.pge>.go{color:var(--link)}
+.pge>.st{color:var(--fg-muted)}
+.pge>.go:hover,.pge>.st:hover{background:var(--bg-hover)}
+.pge>.at:hover{text-decoration:underline}
+.pge>.ib{width:18px;height:18px;border-radius:4px;color:var(--fg-muted)}
+.ide{--syn-annotation:#b3ae60;--syn-type:#bcbec4;--syn-punct:#bcbec4;--syn-shell-command:#c57633;--fg-on-agent:#191a1c;--agent-claude:#d97757;--scrollbar-thumb:#ffffff33;--r:var(--role-lead)}
+.ide[data-theme="light"]{--syn-annotation:#9e880d;--syn-type:#000000;--syn-punct:#080808;--syn-shell-command:#0073bf;--fg-on-agent:#ffffff;--agent-claude:#c15f3c;--scrollbar-thumb:#00000033}
+.sy{color:var(--syn-type)}.sa{color:var(--syn-annotation)}.sx{color:var(--syn-shell-command)}
+[data-r="lead"]{--r:var(--role-lead)}[data-r="builder"]{--r:var(--role-builder)}[data-r="tester"]{--r:var(--role-tester)}[data-r="reviewer"]{--r:var(--role-reviewer)}[data-r="committer"]{--r:color-mix(in srgb,var(--danger) 55%,var(--warning))}[data-r="you"]{--r:var(--accent)}
+.fwf{--z:18px;flex:none;display:inline-flex;align-items:center;justify-content:center;width:var(--z);height:var(--z);border:1px solid color-mix(in srgb,var(--r) 40%,transparent);border-radius:4px;background:color-mix(in srgb,var(--r) 16%,var(--bg-island));color:color-mix(in srgb,var(--r) 76%,var(--fg-strong))}
+.fwf>svg{width:calc(var(--z) - 5px);height:calc(var(--z) - 5px)}
+.fwf.lg{--z:24px}
+.qm{flex:none;display:inline-flex;align-items:center;font-size:11px;color:var(--fg-secondary);font-variant-numeric:tabular-nums}
+.qm>.fwf{--z:14px;border-radius:3px}
+.qm>.fwf+.fwf{margin-left:-3px}
+.qm>.n{margin-left:3px}
+.lit{position:relative;background:color-mix(in srgb,var(--r) 14%,transparent);box-shadow:inset 3px 0 0 var(--r)}
+.lit.box{border-radius:4px;box-shadow:inset 0 0 0 1px var(--r)}
+.flg{position:absolute;z-index:3;right:0;bottom:100%;padding:0 4px;border-radius:4px 4px 0 4px;background:var(--r);color:var(--fg-on-agent);font:600 11px/1.3 Inter,system-ui,sans-serif;white-space:nowrap;pointer-events:none}
+.tr>.flg{overflow:visible}
+.held{position:relative}
+.held::after{content:"";position:absolute;inset:0;z-index:5;border:2px solid var(--r);border-radius:10px;pointer-events:none}
+.sln{position:relative;flex:none;display:flex;align-items:center;gap:4px;height:32px;padding:0 12px 0 8px;border-radius:10px;background:var(--bg-island);font-size:13px;white-space:nowrap}
+.sln>.rd{position:absolute;top:0;left:10px;height:2px;border-radius:1px;background:var(--r)}
+.sln>.who{flex:none;display:flex;align-items:center;width:72px}
+.sln .you{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;margin-left:-5px;border-radius:50%;background:color-mix(in srgb,var(--accent) 14%,var(--bg-island));color:var(--accent)}
+.sln .cnt{min-width:92px;height:24px;padding:0 6px;border-radius:4px;color:var(--fg-muted);font-variant-numeric:tabular-nums;text-align:center}
+.sln>.cap{flex:1;display:flex;gap:8px;min-width:0}
+.sln>.cap>b{flex:0 1 auto;font-weight:600;color:var(--fg-strong)}
+.sln>.cap>span{flex:0 1000 auto;color:var(--fg-secondary)}
+.sln .prog{font-size:12px;color:var(--fg-muted)}
+.sln .btn{height:24px;font-size:12px}
+.sln .go1{min-width:116px}
+.tln{flex:none;display:flex;align-items:center;gap:8px;height:32px;padding:0 4px 0 12px;border-radius:10px;background:var(--bg-island);font-size:13px;white-space:nowrap}
+.tln .op{display:flex;align-items:center;gap:6px;height:24px;padding:0 6px;border-radius:4px;color:var(--fg)}
+.tln .op>i{font-style:normal;color:var(--fg-muted)}
+.rl{position:relative;display:flex;align-items:center;gap:8px;width:100%;height:26px;padding:0 8px;border-radius:4px;font-size:12px;color:var(--fg-secondary);white-space:nowrap}
+:where(.ide) a.rl{color:var(--fg-secondary)}
+.rl:hover{background:var(--bg-hover);text-decoration:none}
+.rl[aria-current="step"]{background:var(--bg-selected);color:var(--fg-strong)}
+.rl .clip{flex:1}
+.rl time{flex:none;font-size:11px;color:var(--fg-muted);font-variant-numeric:tabular-nums}
+.rl[aria-current="step"] time{color:var(--fg-strong)}
+.rl .nw{flex:none;width:6px;height:6px;border-radius:50%;background:var(--link)}
+.rl .no{flex:none;font-size:11px;color:var(--fg-muted)}
+.rmh{display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;font-size:12px;font-weight:600;color:var(--fg-strong)}
+.fot{flex:none;display:flex;align-items:center;gap:8px;height:36px;padding:0 8px;border-radius:10px;background:var(--bg-island);font-size:12px;color:var(--fg-muted);white-space:nowrap}
+.tks{display:flex;align-items:center;min-width:0;overflow:hidden}
+.tk{flex:none;display:flex;align-items:center;justify-content:center;width:12px;height:24px}
+.tk::after{content:"";width:10px;height:6px;border-radius:2px;background:var(--border-strong)}
+.tk[data-s="ahead"]::after{background:var(--link)}.tk[data-s="stop"]::after{background:var(--warning)}.tk[data-s="fail"]::after{background:var(--danger)}
+.tk[aria-current="step"]::after{height:12px;background:var(--accent)}
+.stood{display:flex;align-items:center;gap:6px}
+.stood::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--success)}
+.cit{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;margin:0 1px;padding:0 4px;border-radius:4px;background:var(--bg-pressed);color:var(--link);font-size:11px;line-height:1;vertical-align:1px;font-variant-numeric:tabular-nums}
+:where(.ide) a.cit{color:var(--link)}
+.cit:hover,.cit[aria-pressed="true"]{background:var(--bg-selected);color:var(--fg-strong);text-decoration:none}
+.nos{display:inline-flex;align-items:center;gap:4px;height:16px;padding:0 4px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-secondary);font-size:11px;vertical-align:1px;white-space:nowrap}
+.read{margin:0;font-size:13px;line-height:20px;color:var(--fg)}
+.gap{display:flex;align-items:center;gap:8px;height:26px;padding:0 4px 0 8px;border-radius:4px;font-size:12px;color:var(--fg-secondary);white-space:nowrap}
+.gap:hover{background:var(--bg-hover)}
+.gap .clip{flex:1}
+.chg{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:6px;background:var(--bg-elev);box-shadow:inset 0 0 0 1px var(--border-strong);font-size:12px}
+.chg>header,.chg>footer{display:flex;align-items:center;gap:8px;min-height:24px;white-space:nowrap}
+.chg>header b{font-size:13px;font-weight:600;color:var(--fg-strong)}
+.chg .code{padding:6px 10px;background:var(--bg-island);box-shadow:inset 0 0 0 1px var(--border-content)}
+.chg .kv{grid-template-columns:48px minmax(0,1fr)}
+.chg .btn{height:24px;padding:0 12px;font-size:12px}
+.stp{display:flex;align-items:center;gap:8px;min-height:28px;padding:0 8px;border-radius:6px;background:var(--bg-elev);font-size:12px;color:var(--fg-secondary);white-space:nowrap}
+.stp>svg{color:var(--warning)}
+.stp .cl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-family:var(--mono)}
+.cl{font-family:var(--mono);font-size:12px;color:var(--fg-editor);white-space:pre}
+.asr{display:inline-flex;align-items:center;gap:4px;height:18px;padding:0 6px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--border-strong);font-size:11px;color:var(--fg-secondary);white-space:nowrap}
+.sayb{flex:none;display:flex;align-items:center;gap:8px;height:40px;padding:0 8px;background:var(--bg-elev);font-size:12px;color:var(--fg-muted)}
+.sayb .field{flex:1;min-width:0}
+.plt{position:relative;height:56px;border-radius:4px;background:var(--bg-elev)}
+.plt>svg{position:absolute;inset:0;width:100%;height:100%}
+.plt>.span{position:absolute;top:0;bottom:0}
+.trl{flex:none;width:320px;display:flex;flex-direction:column;border-radius:10px;background:var(--bg-island)}
+.trl>header{flex:none;display:flex;align-items:center;gap:6px;height:40px;padding:0 8px 0 12px;border-bottom:1px solid var(--border-content)}
+.trl>.read{padding:10px 12px 6px}
+.trl>.lst{padding:0 4px}
+.trl>.sayb{margin-top:auto;border-radius:0 0 10px 10px}
+.cel{display:flex;align-items:center;gap:6px}
+.tr>.cel{overflow:visible}
+.cel.num{justify-content:flex-end}
+.code,.cbk{white-space:pre;overflow-wrap:normal;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:var(--scrollbar-thumb) transparent}
+.cbk{border-radius:6px;background:var(--bg-elev);font-family:var(--mono);font-size:12px;color:var(--fg-editor)}
+.cbk>.cin{position:relative;width:max-content;min-width:100%;padding:6px 0}
+.cdl{display:flex;align-items:center;height:20px}
+.cdl>.no{flex:none;width:32px;padding-right:10px;text-align:right;color:var(--fg-muted)}
+.cdl>.tx{flex:none;padding:0 10px}
+.cdl>.no+.tx{padding-left:0}
+.cdl>.qm{position:sticky;right:6px;margin-left:auto}
+.cdl>.flg{position:sticky;right:0;bottom:auto;margin-left:auto;border-radius:4px 0 0 4px}
+.stat{padding:0 8px}
+.stat>.path{flex:0 1 auto;min-width:0;padding:0 8px}
+.stat>.end{flex:none;margin-left:auto;display:flex;align-items:center;gap:2px}
+.stat .bi{display:flex;align-items:center;height:24px;padding:0 6px}
+.shell.fz{flex-direction:column;padding:6px 6px 0}
+.fz>.stat{margin:0 -6px}
+.fz>.mid{flex:1;display:flex;gap:6px;min-height:0}
+.rsp{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:16px;align-items:start}
+.rec{position:relative;display:grid;grid-template-columns:var(--cols);column-gap:8px;align-items:center;min-height:30px;padding:0 4px 0 8px;border-radius:4px;font-size:12px;color:var(--fg-secondary)}
+.rec:hover{background:var(--bg-hover)}
+.rec[data-on="true"]{background:var(--bg-selected)}
+.rec[data-on="true"],.rec[data-on="true"] .tm,.rec[data-on="true"] .ib{color:var(--fg-strong)}
+.rec .tm{font-variant-numeric:tabular-nums}
+.rec .two2{display:flex;flex-direction:column;gap:2px;min-width:0;padding:6px 0}
+.rec .l1{display:flex;align-items:center;gap:8px;min-width:0;height:18px}
+.rec .hit{color:var(--fg-strong)}
+.rec .ac{position:relative;z-index:1;display:flex;justify-content:flex-end}
+.rec .cl{overflow:hidden;text-overflow:ellipsis}
+.rec[data-on="true"] .cl{color:var(--fg-strong)}
+.sub2{margin:0 0 4px 60px;padding-left:4px;border-left:1px solid var(--border-content)}
+.det{display:flex;flex-direction:column;gap:12px;min-width:0;padding-left:16px;border-left:1px solid var(--border-content)}
+.det .kv{grid-template-columns:72px minmax(0,1fr)}
+.word{flex:none;display:inline-flex;align-items:center;gap:4px;font-size:12px;white-space:nowrap}
+.fz>.page{min-height:0}
+.hrs{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:24px;align-items:end}
+.cht{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);border-bottom:1px solid var(--border-strong)}
+.hr{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;height:112px;padding:0 0 1px;border-radius:4px 4px 0 0;font-size:11px;color:var(--fg-secondary);font-variant-numeric:tabular-nums}
+.hr:hover{background:var(--bg-hover)}
+.hr[aria-pressed="true"]{background:var(--bg-selected);color:var(--fg-strong)}
+.hr>.n1{line-height:16px}
+.hr>i{display:block;width:40px;border-radius:2px;background:var(--r)}
+.hl{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);height:20px;align-items:center;font-size:11px;color:var(--fg-muted);font-variant-numeric:tabular-nums}
+.hl>span{display:flex;align-items:center;justify-content:center;gap:4px}
+.lgd{display:flex;flex-direction:column;gap:4px;margin:0;padding:0 0 20px;font-size:12px;color:var(--fg-secondary)}
+.lgd>div{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:8px;align-items:center}
+.lgd b{font-weight:400;color:var(--fg-strong);font-variant-numeric:tabular-nums}
+.tk1{display:grid;grid-template-columns:24px 64px minmax(0,1fr) 64px 80px 104px 96px 24px;column-gap:8px;align-items:center;height:32px;padding:0 4px;border-radius:4px;font-size:12px;color:var(--fg-secondary);position:relative;white-space:nowrap}
+.tk1:hover{background:var(--bg-hover)}
+.tk1 .hit{color:var(--fg-strong)}
+.tk1>.ib{position:relative;z-index:1}
+.tk1 .ib[aria-expanded="true"]>svg{transform:rotate(90deg)}
+.tk1 .ib[aria-expanded="true"]{background:none}
+.fcs{display:flex}.fcs>.fwf+.fwf{margin-left:2px}
+.none1{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--fg-secondary);text-align:center}
+.none1>svg{color:var(--fg-muted)}
+.none1 h2{font-size:15px}
+.none1>div{display:flex;gap:8px;margin-top:8px}
+.kid{margin:0 0 4px 32px;padding-left:4px;border-left:1px solid var(--border-content)}
+.fsw{flex:none;display:inline-flex;align-items:center;height:24px;margin-right:2px;border-radius:6px}
+.fsw .ib{margin:0}
+.fsw .whm{width:16px;border-radius:4px}
+.fsw>.fwf{margin:0 1px 0 2px}
+.fsw[data-on="true"]{background:color-mix(in srgb,var(--r) 18%,transparent);box-shadow:inset 0 0 0 1px var(--r)}
+.fsw[data-on="true"]>.ib{background:none;color:var(--fg-strong)}
+</style></helmet>
+<div class="ide shell fz" data-theme="{{theme}}" style="min-height: 1060px">
+<main class="page" aria-label="What the agents did in a day">
+<div class="bar"><nav aria-label="Views"><a class="view" href="Main.dc.html">Board</a><button class="view">Standup</button><button class="view">Design</button><button class="view">Browser</button><button class="view" aria-current="page">Factory</button><a class="view" href="Azure.dc.html">Azure</a></nav></div>
+<div class="tabs"><div role="group" aria-label="What the agents did, for" style="display: flex; gap: 4px"><a class="pick" href="FollowRecord.dc.html">A Task</a><a class="pick" href="FollowRecord.dc.html">An Agent</a><button class="pick" aria-pressed="true">A Day</button></div><span aria-hidden="true" style="width: 1px; height: 16px; margin: 0 4px; background: var(--border-content)"></span><button class="ib" aria-label="The Day Before" title="The Day Before" onClick="{{before}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5"></path></svg></button><span style="min-width: 96px; text-align: center; font-size: 12px; color: var(--fg-strong)">{{day}}</span><button class="ib" aria-label="The Day After" title="The Day After" onClick="{{afterD}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5"></path></svg></button><span style="flex: 1"></span><span class="field" style="width: 220px; height: 24px"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"></circle><path d="m10.5 10.5 3 3"></path></svg><input type="search" aria-label="Find in the record" placeholder="A command, a key, a place"></span></div>
+<div class="body">
+<header class="state"><h1>What the agents did</h1><span class="sub clip facts">{{facts}}</span><sc-if value="{{hourOn}}" hint-placeholder-val="{{ false }}"><button class="btn ghost sm" onClick="{{allDay}}">Show the Whole Day</button></sc-if></header>
+<sc-if value="{{some}}" hint-placeholder-val="{{ true }}"><div class="hrs"><div><div class="cht" role="group" aria-label="Reads by hour"><sc-for list="{{hours}}" as="h" hint-placeholder-count="7"><button class="hr" aria-pressed="{{h.on}}" aria-label="{{h.tip}}" title="{{h.tip}}" onClick="{{h.go}}"><span class="n1">{{h.n}}</span><sc-for list="{{h.parts}}" as="p" hint-placeholder-count="2"><i data-r="{{p.r}}" style="height: {{p.h}}"></i></sc-for></button></sc-for></div><div class="hl"><sc-for list="{{hours}}" as="h" hint-placeholder-count="7"><span>{{h.t}}<sc-if value="{{h.chg}}" hint-placeholder-val="{{ false }}"><span role="img" aria-label="{{h.chg}}" title="{{h.chg}}" style="color: var(--success)"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"></path></svg></span></sc-if><sc-if value="{{h.no}}" hint-placeholder-val="{{ false }}"><span role="img" aria-label="{{h.no}}" title="{{h.no}}"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"></path></svg></span></sc-if><sc-if value="{{h.stp}}" hint-placeholder-val="{{ false }}"><span role="img" aria-label="{{h.stp}}" title="{{h.stp}}" style="color: var(--warning)"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.75"></circle><path d="m4 4 8 8"></path></svg></span></sc-if></span></sc-for></div></div>
+<div class="lgd" role="group" aria-label="Reads by agent"><div><span></span><span>Reads</span><b>{{total}}</b></div><sc-for list="{{legend}}" as="l" hint-placeholder-count="3"><div><sc-if value="{{l.who.lead}}" hint-placeholder-val="{{ false }}"><span class="fwf" data-r="lead" role="img" aria-label="Lead" title="Lead"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14.25V2.25"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path></svg></span></sc-if><sc-if value="{{l.who.builder}}" hint-placeholder-val="{{ true }}"><span class="fwf" data-r="builder" role="img" aria-label="Builder" title="Builder"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.25 12.75L8.5 7.5" stroke-width="2"></path><path d="M7.5 2.75L13.25 8.5L10.75 11L5 5.25Z" fill="currentColor"></path></svg></span></sc-if><sc-if value="{{l.who.tester}}" hint-placeholder-val="{{ false }}"><span class="fwf" data-r="tester" role="img" aria-label="Tester" title="Tester"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2H10M6.75 2V6.25L3.5 12.25C3 13.25 3.5 14 4.5 14H11.5C12.5 14 13 13.25 12.5 12.25L9.25 6.25V2"></path><path d="M5.25 10.25H10.75L12 12.75C12.2 13.2 12 13.5 11.5 13.5H4.5C4 13.5 3.8 13.2 4 12.75Z" fill="currentColor" stroke="none"></path></svg></span></sc-if><sc-if value="{{l.who.reviewer}}" hint-placeholder-val="{{ false }}"><span class="fwf" data-r="reviewer" role="img" aria-label="Reviewer" title="Reviewer"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.75 8C3.25 5.25 5.4 4 8 4C10.6 4 12.75 5.25 14.25 8C12.75 10.75 10.6 12 8 12C5.4 12 3.25 10.75 1.75 8Z"></path><circle cx="8" cy="8" r="1.75"></circle></svg></span></sc-if><span>{{l.t}}</span><b>{{l.n}}</b></div></sc-for></div></div>
+<section class="sec" aria-label="Changes"><div class="sh"><h2>Changes</h2><span class="n">{{nC}}</span></div><sc-for list="{{changes}}" as="r" hint-placeholder-count="3"><div class="rec" style="--cols: 44px 18px 64px minmax(0,1fr) 24px"><span class="tm">{{r.at}}</span><sc-if value="{{r.who.lead}}" hint-placeholder-val="{{ false }}"><span class="fwf" data-r="lead" role="img" aria-label="Lead" title="Lead"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14.25V2.25"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path></svg></span></sc-if><sc-if value="{{r.who.builder}}" hint-placeholder-val="{{ true }}"><span class="fwf" data-r="builder" role="img" aria-label="Builder" title="Builder"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.25 12.75L8.5 7.5" stroke-width="2"></path><path d="M7.5 2.75L13.25 8.5L10.75 11L5 5.25Z" fill="currentColor"></path></svg></span></sc-if><sc-if value="{{r.who.tester}}" hint-placeholder-val="{{ false }}"><span class="fwf" data-r="tester" role="img" aria-label="Tester" title="Tester"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2H10M6.75 2V6.25L3.5 12.25C3 13.25 3.5 14 4.5 14H11.5C12.5 14 13 13.25 12.5 12.25L9.25 6.25V2"></path><path d="M5.25 10.25H10.75L12 12.75C12.2 13.2 12 13.5 11.5 13.5H4.5C4 13.5 3.8 13.2 4 12.75Z" fill="currentColor" stroke="none"></path></svg></span></sc-if><sc-if value="{{r.who.reviewer}}" hint-placeholder-val="{{ false }}"><span class="fwf" data-r="reviewer" role="img" aria-label="Reviewer" title="Reviewer"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.75 8C3.25 5.25 5.4 4 8 4C10.6 4 12.75 5.25 14.25 8C12.75 10.75 10.6 12 8 12C5.4 12 3.25 10.75 1.75 8Z"></path><circle cx="8" cy="8" r="1.75"></circle></svg></span></sc-if><sc-if value="{{r.who.committer}}" hint-placeholder-val="{{ false }}"><span class="fwf" data-r="committer" role="img" aria-label="Committer" title="Committer"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 8H4.5M11.5 8H14.5"></path><circle cx="8" cy="8" r="3"></circle></svg></span></sc-if><span class="mono clip">{{r.task}}</span><span class="two2"><span class="l1"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: {{r.col}}"><path d="{{r.d}}"></path></svg><a class="hit clip" href="{{r.href}}" title="{{r.t}}">{{r.t}}</a><span class="clip" style="flex: 1" title="{{r.w}}">{{r.w}}</span></span><span class="cl" title="{{r.raw}}"><sc-for list="{{r.code}}" as="t" hint-placeholder-count="6"><span class="{{t.c}}">{{t.t}}</span></sc-for></span></span><span class="ac"><a class="ib" href="{{r.href}}" aria-label="{{r.there}}" title="{{r.there}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"></path></svg></a></span></div></sc-for><sc-if value="{{noC}}" hint-placeholder-val="{{ false }}"><div class="empty" style="height: 32px">{{noC}}</div></sc-if></section>
+<section class="sec" aria-label="Stopped"><div class="sh"><h2>Stopped</h2><span class="n">{{nS}}</span></div><sc-for list="{{stops}}" as="r" hint-placeholder-count="3"><div class="rec" style="--cols: 44px 18px 64px minmax(0,1fr) 24px"><span class="tm">{{r.at}}</span><sc-if value="{{r.who.lead}}" hint-placeholder-val="{{ false }}"><span class="fwf" data-r="lead" role="img" aria-label="Lead" title="Lead"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14.25V2.25"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path></svg></span></sc-if><sc-if value="{{r.who.builder}}" hint-placeholder-val="{{ true }}"><span class="fwf" data-r="builder" role="img" aria-label="Builder" title="Builder"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.25 12.75L8.5 7.5" stroke-width="2"></path><path d="M7.5 2.75L13.25 8.5L10.75 11L5 5.25Z" fill="currentColor"></path></svg></span></sc-if><sc-if value="{{r.who.tester}}" hint-placeholder-val="{{ false }}"><span class="fwf" data-r="tester" role="img" aria-label="Tester" title="Tester"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2H10M6.75 2V6.25L3.5 12.25C3 13.25 3.5 14 4.5 14H11.5C12.5 14 13 13.25 12.5 12.25L9.25 6.25V2"></path><path d="M5.25 10.25H10.75L12 12.75C12.2 13.2 12 13.5 11.5 13.5H4.5C4 13.5 3.8 13.2 4 12.75Z" fill="currentColor" stroke="none"></path></svg></span></sc-if><sc-if value="{{r.who.reviewer}}" hint-placeholder-val="{{ false }}"><span class="fwf" data-r="reviewer" role="img" aria-label="Reviewer" title="Reviewer"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.75 8C3.25 5.25 5.4 4 8 4C10.6 4 12.75 5.25 14.25 8C12.75 10.75 10.6 12 8 12C5.4 12 3.25 10.75 1.75 8Z"></path><circle cx="8" cy="8" r="1.75"></circle></svg></span></sc-if><sc-if value="{{r.who.committer}}" hint-placeholder-val="{{ false }}"><span class="fwf" data-r="committer" role="img" aria-label="Committer" title="Committer"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 8H4.5M11.5 8H14.5"></path><circle cx="8" cy="8" r="3"></circle></svg></span></sc-if><span class="mono clip">{{r.task}}</span><span class="two2"><span class="l1"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: {{r.col}}"><path d="{{r.d}}"></path></svg><a class="hit clip" href="{{r.href}}" title="{{r.t}}">{{r.t}}</a><span class="clip" style="flex: 1" title="{{r.w}}">{{r.w}}</span></span><span class="cl" title="{{r.raw}}"><sc-for list="{{r.code}}" as="t" hint-placeholder-count="6"><span class="{{t.c}}">{{t.t}}</span></sc-for></span></span><span class="ac"><a class="ib" href="{{r.href}}" aria-label="{{r.there}}" title="{{r.there}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"></path></svg></a></span></div></sc-for><sc-if value="{{noS}}" hint-placeholder-val="{{ false }}"><div class="empty" style="height: 32px">{{noS}}</div></sc-if></section>
+<section class="sec" aria-label="Read and written, by task"><div class="sh"><h2>Read and written, by task</h2><span class="n">{{nT}}</span></div><sc-for list="{{tasks}}" as="t" hint-placeholder-count="3"><div class="tk1"><button class="ib" aria-label="{{t.foldT}}" title="{{t.foldT}}" aria-expanded="{{t.open}}" onClick="{{t.fold}}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5"></path></svg></button><span class="mono">{{t.id}}</span><button class="hit clip" title="{{t.t}}" onClick="{{t.fold}}">{{t.t}}</button><span class="fcs"><sc-for list="{{t.faces}}" as="f" hint-placeholder-count="2"><sc-if value="{{f.lead}}" hint-placeholder-val="{{ false }}"><span class="fwf" data-r="lead" role="img" aria-label="Lead" title="Lead"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14.25V2.25"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path></svg></span></sc-if><sc-if value="{{f.builder}}" hint-placeholder-val="{{ true }}"><span class="fwf" data-r="builder" role="img" aria-label="Builder" title="Builder"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.25 12.75L8.5 7.5" stroke-width="2"></path><path d="M7.5 2.75L13.25 8.5L10.75 11L5 5.25Z" fill="currentColor"></path></svg></span></sc-if><sc-if value="{{f.tester}}" hint-placeholder-val="{{ false }}"><span class="fwf" data-r="tester" role="img" aria-label="Tester" title="Tester"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2H10M6.75 2V6.25L3.5 12.25C3 13.25 3.5 14 4.5 14H11.5C12.5 14 13 13.25 12.5 12.25L9.25 6.25V2"></path><path d="M5.25 10.25H10.75L12 12.75C12.2 13.2 12 13.5 11.5 13.5H4.5C4 13.5 3.8 13.2 4 12.75Z" fill="currentColor" stroke="none"></path></svg></span></sc-if><sc-if value="{{f.reviewer}}" hint-placeholder-val="{{ false }}"><span class="fwf" data-r="reviewer" role="img" aria-label="Reviewer" title="Reviewer"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.75 8C3.25 5.25 5.4 4 8 4C10.6 4 12.75 5.25 14.25 8C12.75 10.75 10.6 12 8 12C5.4 12 3.25 10.75 1.75 8Z"></path><circle cx="8" cy="8" r="1.75"></circle></svg></span></sc-if><sc-if value="{{f.committer}}" hint-placeholder-val="{{ false }}"><span class="fwf" data-r="committer" role="img" aria-label="Committer" title="Committer"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 8H4.5M11.5 8H14.5"></path><circle cx="8" cy="8" r="3"></circle></svg></span></sc-if></sc-for></span><span class="num">{{t.reads}} reads</span><span class="num">{{t.files}}</span><span class="num">{{t.span}}</span><a class="ib" href="FollowRecord.dc.html" aria-label="Open the Task’s Record" title="Open the Task’s Record"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"></path></svg></a></div><sc-if value="{{t.kids}}" hint-placeholder-val="{{ false }}"><div class="kid"><sc-for list="{{t.kids}}" as="k" hint-placeholder-count="4"><a class="rl" href="{{k.href}}" title="{{k.tip}}"><sc-if value="{{k.who.lead}}" hint-placeholder-val="{{ false }}"><span class="fwf" data-r="lead" role="img" aria-label="Lead" title="Lead"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14.25V2.25"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path></svg></span></sc-if><sc-if value="{{k.who.builder}}" hint-placeholder-val="{{ true }}"><span class="fwf" data-r="builder" role="img" aria-label="Builder" title="Builder"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.25 12.75L8.5 7.5" stroke-width="2"></path><path d="M7.5 2.75L13.25 8.5L10.75 11L5 5.25Z" fill="currentColor"></path></svg></span></sc-if><sc-if value="{{k.who.tester}}" hint-placeholder-val="{{ false }}"><span class="fwf" data-r="tester" role="img" aria-label="Tester" title="Tester"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2H10M6.75 2V6.25L3.5 12.25C3 13.25 3.5 14 4.5 14H11.5C12.5 14 13 13.25 12.5 12.25L9.25 6.25V2"></path><path d="M5.25 10.25H10.75L12 12.75C12.2 13.2 12 13.5 11.5 13.5H4.5C4 13.5 3.8 13.2 4 12.75Z" fill="currentColor" stroke="none"></path></svg></span></sc-if><sc-if value="{{k.who.reviewer}}" hint-placeholder-val="{{ false }}"><span class="fwf" data-r="reviewer" role="img" aria-label="Reviewer" title="Reviewer"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.75 8C3.25 5.25 5.4 4 8 4C10.6 4 12.75 5.25 14.25 8C12.75 10.75 10.6 12 8 12C5.4 12 3.25 10.75 1.75 8Z"></path><circle cx="8" cy="8" r="1.75"></circle></svg></span></sc-if><sc-if value="{{k.who.committer}}" hint-placeholder-val="{{ false }}"><span class="fwf" data-r="committer" role="img" aria-label="Committer" title="Committer"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 8H4.5M11.5 8H14.5"></path><circle cx="8" cy="8" r="3"></circle></svg></span></sc-if><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{k.d}}"></path></svg><span class="clip"><span style="color: var(--fg-strong)">{{k.t}}</span> {{k.w}}</span><time>{{k.at}}</time></a></sc-for></div></sc-if></sc-for></section></sc-if>
+<sc-if value="{{nothing}}" hint-placeholder-val="{{ false }}"><div class="none1"><svg width="24" height="24" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5.5V3.5A1 1 0 0 1 3.5 2.5H5.5M10.5 2.5H12.5A1 1 0 0 1 13.5 3.5V5.5M13.5 10.5V12.5A1 1 0 0 1 12.5 13.5H10.5M5.5 13.5H3.5A1 1 0 0 1 2.5 12.5V10.5"></path><circle cx="8" cy="8" r="2.25" fill="currentColor" stroke="none"></circle></svg><h2>No agent worked on 25 Dec</h2><span>Nothing was read, changed or stopped. The last read was at 14:32 the day before.</span><div><button class="btn" onClick="{{before}}">Show 24 Dec</button><button class="btn" onClick="{{afterD}}">Show 26 Dec</button></div></div></sc-if>
+</div></main>
+<footer class="stat"><span class="fsw" role="group" aria-label="Follow" data-on="false" data-r="lead"><a class="ib" href="FollowMode.dc.html" aria-label="Follow" title="Follow (⌃⌥F)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5.5V3.5A1 1 0 0 1 3.5 2.5H5.5M10.5 2.5H12.5A1 1 0 0 1 13.5 3.5V5.5M13.5 10.5V12.5A1 1 0 0 1 12.5 13.5H10.5M5.5 13.5H3.5A1 1 0 0 1 2.5 12.5V10.5"></path><circle cx="8" cy="8" r="2.25" fill="currentColor" stroke="none"></circle></svg></a><a class="ib whm" href="FollowMode.dc.html" aria-label="Who to Follow" title="Who to Follow"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></a></span><span class="path clip">Factory <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">What the agents did</span></span><span class="end"><span class="bi">14:05</span></span></footer>
+</div>
+</x-dc><script type="text/x-dc" data-dc-script data-props='{"theme": {"editor": "enum", "options": ["Islands Dark", "Islands Light"], "default": "Islands Dark"}, "day": {"editor": "enum", "options": ["26 Dec, today", "A heavy day", "A day with nothing"], "default": "26 Dec, today"}, "$preview": {"width": 1440, "height": 1060}}'>
+class Component extends DCLogic {
+  // Colours a line of code: this.code('int DaysLeft(IClock clock)', 'cs') gives [{ c: class, t: text }].
+  // cs (also java, ts, rs) · sql · json · yaml · sh · kql. Any other language: one plain piece, never a guess.
+  code(text, lang) {
+    const src = String(text === undefined || text === null ? '' : text), C = {
+      cs: 'abstract as async await base bool break byte case catch char class const continue decimal default delegate do double else enum event explicit export extends false finally fixed float for foreach from function get goto if implements implicit import in init int interface internal is let lock long namespace new null object operator out override package params private protected public readonly record ref return sbyte sealed set short sizeof static string struct super switch this throw true try typeof uint ulong undefined unsafe using var virtual void volatile when where while with yield',
+      sql: 'add all alter and as asc between by case create cross delete desc distinct drop else end exists false from full group having in index inner insert interval into is join left like limit not null offset on or order outer primary right select set table then true union update using values view when where with bigint boolean char date integer jsonb numeric text timestamp timestamptz uuid varchar',
+      json: 'true false null', yaml: 'true false null yes no', sh: 'if then else fi for in do done while case esac export',
+      kql: 'and ago asc between bin by contains count datatable desc distinct extend has in join kind let limit make-series mv-expand not on or order parse project project-away render sort startswith summarize take top union where with'
+    }, L = { java: 'cs', ts: 'cs', js: 'cs', rs: 'cs' }[lang] || lang;
+    if (!C[L]) return [{ c: '', t: src }];
+    const words = new Set(C[L].split(' ')), out = [], put = (c, t) => { const p = out[out.length - 1]; if (p && p.c === c) p.t += t; else out.push({ c, t }); };
+    const note = { sql: '--[^\\n]*', sh: '#[^\\n]*', yaml: '#[^\\n]*', json: '\\/\\/[^\\n]*' }[L] || '\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?(?:\\*\\/|$)';
+    const re = new RegExp('(' + note + ')|([$@]*"(?:[^"\\\\\\n]|\\\\.)*"?|\'(?:[^\'\\\\\\n]|\\\\.)*\'?)|(\\d{4}-\\d\\d-\\d\\d(?: \\d\\d:\\d\\d(?::\\d\\d)?)?|[\\u2212]?\\d[\\d_]*(?:\\.\\d+)?(?:[a-zA-Z%]{1,2}\\b)?)|(@[A-Za-z]\\w*|\\[[A-Z]\\w*\\])|([A-Za-z_][\\w-]*[\\w]|[A-Za-z_])|([\\s\\S])', 'g');
+    const path = /^\s*(?:using|namespace|package|import)\s/.test(src);
+    let first = L === 'sh', m;
+    while ((m = re.exec(src))) {
+      const t = m[0], after = src.slice(re.lastIndex), before = src.slice(0, m.index);
+      if (m[1]) put('sc', t);
+      else if (m[2]) put((L === 'json' || L === 'yaml') && /^\s*:/.test(after) ? 'sp' : 'ss', t);
+      else if (m[3]) put('sn', t);
+      else if (m[4]) put(L === 'cs' && !/[\w\])]$/.test(before) ? 'sa' : '', t);
+      else if (m[5]) {
+        // A hyphen joins words only where the language has such names.
+        if (L !== 'sh' && L !== 'yaml' && L !== 'kql' && t.includes('-')) { const k = t.indexOf('-'); re.lastIndex = m.index + k; out.push(...this.code(t.slice(0, k), L).map((x) => ({ ...x, c: x.c || (/\.$/.test(before) && L === 'cs' ? 'sp' : '') }))); continue; }
+        if (first && !/-$/.test(before)) { put('sx', t); first = false; }
+        else if (words.has(L === 'sql' ? t.toLowerCase() : t) && !/\.$/.test(before)) put('sk', t);
+        else if (L === 'yaml') put(/^\s*:/.test(after) ? 'sp' : '', t);
+        else if (L === 'sh') put(/\$\{?$/.test(before) ? 'sp' : '', t);
+        else if (/^\s?(?:<[^<>()]*>)?\(/.test(after) && !/^\s\(/.test(L === 'cs' ? '' : after)) put('sf', t);
+        else if (L === 'cs' && path) put('', t);
+        else if (L === 'cs' && /[^.]\.$|^\.$/.test(before) && (!/^\.[A-Z]/.test(after) || /(?:^|[^\w.])[a-z_]\w*(?:\.\w+)*\.$|\)\.$/.test(before))) put('sp', t);
+        else put(L === 'cs' && /^[A-Z]/.test(t) ? 'sy' : '', t);
+      } else { put('', t); if (L === 'sh' && /[|;&]/.test(t)) first = true; if (L === 'sh' && t === '$' && /^\s/.test(after)) { const p = out.map((x) => x.t).join(''); out.length = 0; put('', p); first = true; } }
+    }
+    return out;
+  }
+
+  renderVals() {
+    const theme = /light/i.test(this.props.theme ?? '') ? 'light' : 'dark';
+    const s = this.state || {}, set = (o) => this.setState(o), hm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(Math.floor(m) % 60).padStart(2, '0');
+    const I = {"file": "M4 1.75h5l3.5 3.5v9H4ZM9 1.75v3.5h3.5", "azure": "M4.5 12.5h7a3 3 0 0 0 .4-5.97A4 4 0 0 0 4.2 7.1 2.75 2.75 0 0 0 4.5 12.5Z", "db": "M3 3.75a5 1.9 0 1 0 10 0a5 1.9 0 1 0-10 0M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8", "api": "M2.5 5.5h9M9 3l2.5 2.5L9 8M13.5 10.5h-9M7 8 4.5 10.5 7 13", "pen": "m3 13 .75-3L11 2.75 13.25 5 6 12.25ZM9.5 4.25l2.25 2.25", "look": "M11.5 7a4.5 4.5 0 1 1-9 0a4.5 4.5 0 1 1 9 0M10.5 10.5l3 3", "stop": "M13.75 8a5.75 5.75 0 1 1-11.5 0a5.75 5.75 0 1 1 11.5 0M4 4l8 8", "term": "M3.25 2.75h9.5a1.5 1.5 0 0 1 1.5 1.5v7.5a1.5 1.5 0 0 1-1.5 1.5h-9.5a1.5 1.5 0 0 1-1.5-1.5v-7.5a1.5 1.5 0 0 1 1.5-1.5M4.5 6l2 2-2 2M8.5 10h3", "test": "M13.75 8a5.75 5.75 0 1 1-11.5 0a5.75 5.75 0 1 1 11.5 0M5.5 8.25l1.75 1.75 3.25-3.75", "check": "m3.5 8.5 3 3 6-7", "say": "M3 3.5h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H7L4 14v-2.5H3a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1Z", "x": "m4 4 8 8M12 4l-8 8"};
+    const at = s.at_day || { 'A day with nothing': '25 Dec', 'A heavy day': '24 Dec' }[this.props.day] || '26 Dec', DAYS = ['24 Dec', '25 Dec', '26 Dec'], NAME = { lead: 'Lead', builder: 'Builder', tester: 'Tester', reviewer: 'Reviewer', committer: 'Committer' };
+    // Rows: [minute, who, task, kind, what, words, command, link, its name]. A read says how many in its last field.
+    const K = {
+      '26 Dec': { until: '08:00 to 14:05', from: 8, C: [
+        [725, 'committer', 'ORD-812', 'done', 'Pushed and opened PR 8852', 'you approved at 12:04', 'git push --set-upstream origin ORD-812-empty-issuer', 'PrMerge', 'Open the Pull Request'],
+        [666, 'lead', 'ORD-812', 'no', 'Replay 2 dead letters', 'you said Not Now: \u201cafter the fix is in\u201d', 'az pipelines run --name bus-dead-letters --parameters environment=nonprod topic=sbt-fulfilment subscription=sbts-orders', 'ServiceBus', 'Open the Messages'],
+        [661, 'lead', 'ORD-812', 'done', 'Restored Certificates:Issuer', 'you ran it at 11:02', 'az appconfig kv restore --name appcs-orders-np-eus-001 --key "Certificates:Issuer" --datetime "2026-12-26T10:36:00Z" --yes', 'Config', 'Open the Key']],
+        S: [[691, 'builder', 'ORD-812', 'stop', 'Not run', 'sent from Endpoints instead, 200 in 41 ms', 'curl -s "http://localhost:5080/api/v1/certificates?expiringWithin=30"', 'Tools', 'Open the Request'], [672, 'builder', 'ORD-821', 'stop', 'Not run', 'asked ordersdb in the Database window instead', 'psql -h psql-orders-np-eus -d ordersdb -c "select count(*) from certificates"', 'Tools', 'Open the Query'], [646, 'lead', 'ORD-812', 'stop', 'Not run', 'read Logs instead, 50 of 2,140 lines', 'az containerapp logs show -n ca-orders-np-eus-api -g rg-orders-containers-nonprod-eus-001 --tail 200', 'Logs', 'Open Logs']],
+        T: [['ORD-812', 'Answer when the Issuer is empty', '15 files changed', '10:45 to 13:41', [[821, 'lead', 'look', 'Read 6 times', 'Is nonprod right after run #51952?', 'Pipeline', 6], [718, 'builder', 'pen', 'Changed 15 files', 'in its worktree, try C', 'PrWindow', 0], [712, 'builder', 'pen', 'Changed 1 row', 'in the local container', 'FollowRequests', 0], [712, 'builder', 'look', 'Read 31 times', 'for your two points', 'Editor', 31], [701, 'tester', 'look', 'Read 14 times', '6 checks, all passed', 'PrChecks', 14], [652, 'lead', 'pen', 'Wrote why nonprod fails', 'from the 14 steps before it', 'FollowGap', 0], [645, 'lead', 'look', 'Read 13 times', 'Why does nonprod fail?', 'FollowThen', 13]]],
+          ['ORD-821', 'Show the expiry in days', '6 files changed', '10:12 to 11:19', [[679, 'builder', 'pen', 'Changed 6 files', 'in its worktree', 'PrQueue', 0], [612, 'builder', 'look', 'Read 44 times', 'Where the expiry is shown', 'Editor', 44]]],
+          ['No task', 'The morning\u2019s standup', '', '09:05', [[545, 'lead', 'look', 'Read 12 times', 'Pipelines, Alerts, Access', 'Azure', 12]]]] },
+      '24 Dec': { until: '08:00 to 15:00', from: 8, C: [[554, 'lead', 'ORD-830', 'done', 'Added Logging:LogLevel:Orders.Core in dev', 'you ran it at 09:14', 'az appconfig kv set --name appcs-orders-d-eus-001 --key "Logging:LogLevel:Orders.Core" --value "Information" --yes', 'FollowTrail', 'Open the Trail']],
+        S: [[625, 'builder', 'ORD-830', 'stop', 'Not run', 'sent from Endpoints instead, 200 in 6 ms', 'curl -s http://localhost:5080/healthz', 'FollowTrail', 'Open the Trail']],
+        T: [['ORD-830', 'Rename Orders.Shared to Orders.Core', '312 files changed', '09:14 to 13:50', [[813, 'tester', 'look', 'Read 20 times', 'Every check', 'FollowTrail', 20], [780, 'builder', 'look', 'Read 84 times', 'for 27 comments', 'FollowTrail', 84], [660, 'tester', 'look', 'Read 2 times', 'All 386 tests pass', 'FollowTrail', 2], [600, 'builder', 'look', 'Read 96 times', 'for 53 comments', 'FollowTrail', 96], [564, 'reviewer', 'look', 'Read 88 times', 'the change against its plan', 'FollowTrail', 88]]], ['ORD-821', 'Show the expiry in days', '', '14:10 to 14:32', [[850, 'builder', 'look', 'Read 20 times', 'Where the expiry is mapped', 'Editor', 20]]], ['No task', 'The morning\u2019s standup', '', '09:02', [[542, 'lead', 'look', 'Read 8 times', 'Pipelines, Alerts', 'Azure', 8]]]] }
+    }[at];
+    const who = (w) => ({ lead: w === 'lead', builder: w === 'builder', tester: w === 'tester', reviewer: w === 'reviewer', committer: w === 'committer' }), i = DAYS.indexOf(at), goD = (d) => () => set({ at_day: DAYS[Math.max(0, Math.min(2, i + d))], hour: 0, open: undefined }), hour = s.hour || 0, inH = (m) => !hour || Math.floor(m / 60) === hour;
+    const out = { theme, day: at + (at === '26 Dec' ? ', today' : ''), before: goD(-1), afterD: goD(1), some: !!K, nothing: !K, facts: '', hourOn: !!hour, allDay: () => set({ hour: 0 }), hours: [], total: '0', legend: [], changes: [], stops: [], nC: '', nS: '', nT: '', noC: '', noS: '', tasks: [] };
+    if (!K) return out;
+    const kids = K.T.flatMap((t) => t[4]), sum = (xs) => xs.reduce((n, k) => n + k[6], 0), R4 = ['lead', 'builder', 'tester', 'reviewer'], H = Array.from({ length: 7 }, (_, j) => K.from + j), max = Math.max(...H.map((h) => sum(kids.filter((k) => Math.floor(k[0] / 60) === h))));
+    const COL = { done: 'var(--success)', no: 'var(--fg-muted)', stop: 'var(--warning)' }, IK = { done: 'check', no: 'x', stop: 'stop' }, rec = (r) => ({ who: who(r[1]), at: hm(r[0]), task: r[2], d: I[IK[r[3]]], col: COL[r[3]], t: r[4], w: r[5], raw: r[6], code: this.code(r[6], 'sh'), href: r[7] + '.dc.html', there: r[8] });
+    const few = (n, one, more) => (n ? n + ' ' + (n === 1 ? one : more) : ''), C = K.C.filter((r) => inH(r[0])), S = K.S.filter((r) => inH(r[0])), tasks = K.T.filter((t) => t[4].some((k) => inH(k[0]))), open = s.open === undefined ? 'ORD-812' : s.open, count = (k) => K.C.filter((r) => r[3] === k).length, no = count('no');
+    return { ...out, facts: (hour ? hm(hour * 60) + ' to ' + hm(hour * 60 + 59) : K.until) + ', ' + few(tasks.filter((t) => t[0] !== 'No task').length, 'task', 'tasks'), total: String(sum(kids)), nC: hour ? String(C.length) : count('done') + ' done' + (no ? ', ' + no + ' refused' : ''), nS: String(S.length), nT: String(tasks.length), noC: C.length ? '' : 'No change was asked in this hour', noS: S.length ? '' : 'No command was stopped in this hour',
+      hours: H.map((h) => { const xs = kids.filter((k) => Math.floor(k[0] / 60) === h), n = sum(xs), c = (l, k) => l.filter((r) => Math.floor(r[0] / 60) === h && r[3] === k).length; return { t: String(h).padStart(2, '0'), n: String(n), tip: hm(h * 60) + ', ' + n + ' reads', on: hour === h ? 'true' : 'false', go: () => set({ hour: hour === h ? 0 : h, open: undefined }), parts: R4.map((r) => ({ r, h: Math.round(sum(xs.filter((k) => k[1] === r)) / max * 84) + 'px' })).filter((p) => p.h !== '0px'), chg: few(c(K.C, 'done'), 'change', 'changes'), no: few(c(K.C, 'no'), 'change refused', 'changes refused'), stp: few(c(K.S, 'stop'), 'command stopped', 'commands stopped') }; }),
+      legend: R4.map((r) => ({ who: who(r), t: NAME[r], n: sum(kids.filter((k) => k[1] === r)) })).filter((l) => l.n).map((l) => ({ ...l, n: String(l.n) })), changes: C.map(rec), stops: S.map(rec),
+      tasks: tasks.map((t) => { const isO = open === t[0], ks = t[4].filter((k) => inH(k[0])); return { id: t[0], t: t[1], files: t[2], span: t[3], reads: String(sum(ks)), faces: R4.filter((r) => ks.some((k) => k[1] === r)).map(who), open: isO ? 'true' : 'false', foldT: isO ? 'Hide the Steps' : 'Show the Steps', fold: () => set({ open: isO ? '' : t[0] }), kids: isO ? ks.map((k) => ({ who: who(k[1]), d: I[k[2]], t: k[3], w: k[4], at: hm(k[0]), href: k[5] + '.dc.html', tip: k[3] + ': ' + k[4] })) : null }; })
+    };
+  }
+}
+</script></body></html>

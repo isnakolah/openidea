@@ -1,0 +1,870 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Following the Lead through the logs</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.ide{color-scheme:dark;
+--bg-frame:#26282c;--bg-island:#191a1c;--bg-elev:#212326;--bg-popup:#26282c;--bg-tooltip:#33353b;--bg-field:#191a1c;--bg-hover:#ffffff17;--bg-pressed:#ffffff29;--bg-selected:#2a4371;--bg-tab-selected:#233558;--bg-track:#40434a;--border-content:#33353b;--border-strong:#40434a;--border-popup:#40434a;--border-tab-selected:#2e4d89;--fg-strong:#dfe1e5;--fg:#d1d3d9;--fg-secondary:#9fa2a8;--fg-muted:#8c8f95;--fg-faint:#5f6269;
+--accent:#3871e1;--on-accent:#ffffff;--link:#71a1fe;--danger:#f57e84;--warning:#d59637;--success:#6db083;--info:#548af7;--bg-feedback-error:#56272b;--border-feedback-error:#80383e;--bg-feedback-warning:#44321d;--border-feedback-warning:#694820;--bg-feedback-success:#203b2a;--border-feedback-success:#29583c;--bg-feedback-info:#233558;--border-feedback-info:#2e4d89;
+--fg-editor:#bcbec4;--syn-keyword:#cf8e6d;--syn-string:#6aab73;--syn-number:#2aacb8;--syn-function:#56a8f5;--syn-property:#c77dbb;--syn-tag:#d5b778;--syn-comment:#7a7e85;--chart-1:#3871e1;--chart-2:#42c3d4;--chart-before:#8c8f95;--map-line:#4b5059;
+--env-dev-bg:#191a1c;--env-dev-fg:#dfe1e5;--env-dev-line:#5f6269;--env-nonprod-bg:#40434a;--env-nonprod-fg:#dfe1e5;--env-nonprod-line:#5f6269;--env-prod-bg:#dfe1e5;--env-prod-fg:#191a1c;--env-prod-line:#dfe1e5;--kind-deploy:#3871e1;--kind-config:#c77dbb;--kind-database:#2aa395;--kind-events:#b78cf2;--kind-infra:#9fa2a8;--role-lead:#b3ae60;--role-builder:#2aa395;--role-tester:#6db083;--role-reviewer:#c77dbb;--status-testing:#3bb0ba;--status-review:#b78cf2;
+--shadow-popup:0 6px 20px rgba(0,0,0,.45);--shadow-dialog:0 0 0 .5px rgba(0,0,0,.6),0 10px 24px rgba(0,0,0,.35),0 24px 72px rgba(0,0,0,.45);
+--mono:"JetBrains Mono",ui-monospace,Menlo,monospace;font-family:Inter,system-ui,sans-serif;font-size:13px;line-height:1.4;color:var(--fg)}
+.ide[data-theme="light"]{color-scheme:light;
+--bg-frame:#e9eaee;--bg-island:#ffffff;--bg-elev:#f7f8f9;--bg-popup:#ffffff;--bg-tooltip:#ffffff;--bg-field:#ffffff;--bg-hover:#00000012;--bg-pressed:#00000020;--bg-selected:#d0dffe;--bg-tab-selected:#e3ebfe;--bg-track:#dddfe4;--border-content:#dddfe4;--border-strong:#d1d3d9;--border-popup:#d1d3d9;--border-tab-selected:#a7c5ff;--fg-strong:#000000;--fg:#000000;--fg-secondary:#5f6269;--fg-muted:#6c707e;--fg-faint:#9fa2a8;
+--accent:#3871e1;--on-accent:#ffffff;--link:#2f5eb9;--danger:#c54e58;--warning:#a56906;--success:#338555;--info:#3871e1;--bg-feedback-error:#fff6f5;--border-feedback-error:#ffc4c5;--bg-feedback-warning:#fff6e9;--border-feedback-warning:#f4cd9a;--bg-feedback-success:#f5faf3;--border-feedback-success:#bbdbc2;--bg-feedback-info:#f7f8ff;--border-feedback-info:#bdd3ff;
+--fg-editor:#080808;--syn-keyword:#0033b3;--syn-string:#067d17;--syn-number:#1750eb;--syn-function:#00627a;--syn-property:#871094;--syn-tag:#0033b3;--syn-comment:#8c8c8c;--chart-1:#2f5eb9;--chart-2:#1f9483;--chart-before:#8b8e94;--map-line:#aeb3c2;
+--env-dev-bg:#ffffff;--env-dev-fg:#000000;--env-dev-line:#a8adbd;--env-nonprod-bg:#dddfe4;--env-nonprod-fg:#000000;--env-nonprod-line:#c3c5cb;--env-prod-bg:#27282e;--env-prod-fg:#ffffff;--env-prod-line:#27282e;--kind-deploy:#3871e1;--kind-config:#871094;--kind-database:#1f9483;--kind-events:#8250c4;--kind-infra:#6c707e;--role-lead:#9e880d;--role-builder:#1f9483;--role-tester:#338555;--role-reviewer:#871094;--status-testing:#0b7c88;--status-review:#8250c4;
+--shadow-popup:0 6px 20px rgba(0,0,0,.12);--shadow-dialog:0 0 0 .5px rgba(0,0,0,.1),0 10px 24px rgba(0,0,0,.1),0 24px 72px rgba(0,0,0,.2);}
+:where(.ide) *{box-sizing:border-box}
+:where(.ide) button{font:inherit;color:inherit;cursor:default;border:0;background:none;padding:0;text-align:left}
+:where(.ide) a{color:var(--link);text-decoration:none}
+:where(.ide) a:hover{text-decoration:underline}
+:where(.ide) h1,:where(.ide) h2{margin:0;font-size:13px;font-weight:600;color:var(--fg-strong)}
+:where(.ide) h1{font-size:15px}
+.ide button:focus-visible,.ide a:focus-visible,.ide summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.ide svg{display:block;flex:none}
+.ide ::placeholder{color:var(--fg-muted)}
+.mono{font-family:var(--mono);font-size:12px}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.sub{font-size:12px;color:var(--fg-secondary)}
+.clip{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mk{flex:none;display:inline-block;width:12px;height:12px}
+.mk[data-s="ok"]{background:var(--success);-webkit-mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M6%201A5%205%200%201%201%206%2011A5%205%200%200%201%206%201ZM3.041%206.745L5.314%209.018L9.057%204.859L7.943%203.855L5.257%206.839L4.102%205.684Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat;mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M6%201A5%205%200%201%201%206%2011A5%205%200%200%201%206%201ZM3.041%206.745L5.314%209.018L9.057%204.859L7.943%203.855L5.257%206.839L4.102%205.684Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat}
+.mk[data-s="bad"]{background:var(--danger);-webkit-mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M3.25%203.25L8.75%208.75M8.75%203.25L3.25%208.75%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat;mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M3.25%203.25L8.75%208.75M8.75%203.25L3.25%208.75%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat}
+.mk[data-s="wait"]{background:var(--warning);-webkit-mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M2%208.25L3.25%206.5V4.5A2.75%202.75%200%200%201%208.75%204.5V6.5L10%208.25Z%22%20fill%3D%22%23000%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M4.5%2010H7.5A1.5%201.5%200%200%201%204.5%2010Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat;mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M2%208.25L3.25%206.5V4.5A2.75%202.75%200%200%201%208.75%204.5V6.5L10%208.25Z%22%20fill%3D%22%23000%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M4.5%2010H7.5A1.5%201.5%200%200%201%204.5%2010Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat}
+.mk[data-s="warn"]{background:var(--warning);-webkit-mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M6%202L10.25%2010.25L1.75%2010.25ZM5.25%205h1.5v2h-1.5zM5.25%208h1.5v1.5h-1.5z%22%20fill%3D%22%23000%22%2F%3E%3Cpath%20d%3D%22M6%202L10.25%2010.25L1.75%2010.25Z%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat;mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M6%202L10.25%2010.25L1.75%2010.25ZM5.25%205h1.5v2h-1.5zM5.25%208h1.5v1.5h-1.5z%22%20fill%3D%22%23000%22%2F%3E%3Cpath%20d%3D%22M6%202L10.25%2010.25L1.75%2010.25Z%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat}
+.mk[data-s="run"]{background:var(--info);-webkit-mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Ccircle%20cx%3D%226%22%20cy%3D%226%22%20r%3D%224.25%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%2F%3E%3Cpath%20d%3D%22M6%201.75A4.25%204.25%200%200%201%206%2010.25Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat;mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Ccircle%20cx%3D%226%22%20cy%3D%226%22%20r%3D%224.25%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%2F%3E%3Cpath%20d%3D%22M6%201.75A4.25%204.25%200%200%201%206%2010.25Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat}
+.mk[data-s="none"]{background:var(--fg-muted);-webkit-mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Ccircle%20cx%3D%226%22%20cy%3D%226%22%20r%3D%224.25%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat;mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Ccircle%20cx%3D%226%22%20cy%3D%226%22%20r%3D%224.25%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat}
+.shell{position:relative;display:flex;gap:6px;padding:6px;background:var(--bg-frame)}
+.page{flex:1;min-width:0;display:flex;flex-direction:column;border-radius:10px;background:var(--bg-island);container:page / inline-size}
+.bar{flex:none;display:flex;align-items:center;gap:2px;height:40px;padding:0 8px;border-bottom:1px solid var(--border-content)}
+.bar nav,.tabs nav{display:flex;gap:2px}
+.view,.tab{display:flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:6px;color:var(--fg-secondary);white-space:nowrap}
+:where(.ide) a.view,:where(.ide) a.tab{color:var(--fg-secondary)}
+.view:hover,.tab:hover{background:var(--bg-hover);text-decoration:none}
+.ide .view[aria-current="page"]{background:var(--bg-pressed);color:var(--fg-strong)}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--warning)}
+.tabs{flex:none;display:flex;align-items:center;gap:4px;height:38px;padding:0 8px;border-bottom:1px solid var(--border-content)}
+.ide .tab[aria-current="page"]{background:var(--bg-tab-selected);box-shadow:inset 0 0 0 1px var(--border-tab-selected);color:var(--fg-strong)}
+.tab.more{display:none}
+@container page (max-width:1000px){.tab.late:not([aria-current]){display:none}.tab.more{display:flex}}
+.badge{min-width:16px;height:16px;padding:0 4px;border-radius:4px;background:var(--bg-pressed);color:var(--fg-strong);font-size:11px;line-height:16px;text-align:center;font-variant-numeric:tabular-nums}
+.time{display:flex;align-items:center;gap:4px;height:28px;padding:0 8px 0 2px;border-radius:6px;font-size:12px;color:var(--fg-secondary)}
+.time[data-past="true"]{padding-right:2px;background:var(--bg-feedback-info);box-shadow:inset 0 0 0 1px var(--border-feedback-info)}
+.time .mono{color:var(--fg-strong)}
+.vpn{display:flex;align-items:center;gap:4px;height:28px;padding:0 8px;border-radius:6px;font-size:12px}
+:where(.ide) a.vpn{color:var(--fg-secondary)}
+.vpn:hover{background:var(--bg-hover);text-decoration:none}
+.crumbs{display:flex;align-items:center;gap:4px;height:24px;font-size:12px;color:var(--fg-muted)}
+.crumbs [aria-current]{color:var(--fg-strong)}
+.body{flex:1;display:flex;flex-direction:column;gap:16px;padding:12px 16px 16px}
+.head{display:flex;flex-direction:column;gap:6px}
+.state{display:flex;align-items:center;gap:8px;min-height:28px}
+.state h1{flex:none;white-space:nowrap}
+.facts{flex:1}
+@container page (max-width:1250px){.state{flex-wrap:wrap}.state h1{margin-right:auto}.facts{order:9;flex:1 0 100%;padding-left:20px}}
+.lead1{display:flex;align-items:center;gap:8px;height:32px;padding:0 4px 0 8px;border-radius:6px;background:var(--bg-elev);font-size:12px}
+.lead1 .clip{flex:1;color:var(--fg)}
+.tell{flex:none;width:200px;height:24px}
+.lead1>.ib{margin-left:auto}
+.face{flex:none;width:20px;height:20px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;color:var(--role-lead);background:color-mix(in srgb,var(--role-lead) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--role-lead) 40%,transparent)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;height:28px;padding:0 16px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-strong);white-space:nowrap}
+:where(.ide) a.btn{color:var(--fg-strong)}
+.btn:hover{background:var(--bg-hover);text-decoration:none}
+.btn.primary{background:var(--accent);box-shadow:none;color:var(--on-accent)}
+.btn.primary:hover{background:color-mix(in srgb,var(--accent) 86%,var(--fg-strong))}
+.btn.ghost{padding:0 8px;box-shadow:none;color:var(--fg-secondary)}
+.btn.ghost:hover{color:var(--fg-strong)}
+.btn.sm{height:24px;padding:0 10px;font-size:12px}
+.btn.ghost.sm{padding:0 6px}
+.btn:disabled{background:none;box-shadow:inset 0 0 0 1px var(--border-content);color:var(--fg-faint)}
+.ib{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:6px;color:var(--fg-muted)}
+:where(.ide) a.ib{color:var(--fg-muted)}
+.ib:hover{background:var(--bg-hover);color:var(--fg-strong)}
+.ib[aria-pressed="true"],.ib[aria-expanded="true"]{background:var(--bg-selected);color:var(--fg-strong)}
+.chip,.env,.kind{flex:none;display:inline-flex;align-items:center;gap:4px;height:18px;padding:0 6px;border-radius:4px;font-size:11px;white-space:nowrap}
+.chip{box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-secondary)}
+.env{font-weight:600;text-transform:uppercase}
+.env[data-env="local"]{box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-secondary)}
+.env[data-env="dev"]{background:var(--env-dev-bg);color:var(--env-dev-fg);box-shadow:inset 0 0 0 1px var(--env-dev-line)}
+.env[data-env="nonprod"]{background:var(--env-nonprod-bg);color:var(--env-nonprod-fg);box-shadow:inset 0 0 0 1px var(--env-nonprod-line)}
+.env[data-env="prod"]{background:var(--env-prod-bg);color:var(--env-prod-fg);box-shadow:inset 0 0 0 1px var(--env-prod-line)}
+.kind{color:var(--fg-strong);background:color-mix(in srgb,var(--k,var(--kind-infra)) 24%,transparent)}
+.kd{flex:none;display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--k,var(--kind-infra))}
+[data-k="deploy"]{--k:var(--kind-deploy)}[data-k="config"]{--k:var(--kind-config)}[data-k="database"]{--k:var(--kind-database)}[data-k="events"]{--k:var(--kind-events)}[data-k="infra"]{--k:var(--kind-infra)}
+.kd[data-k="config"]{border-radius:2px}
+.pick{display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;border-radius:6px;font-size:12px;color:var(--fg-secondary);white-space:nowrap}
+.pick:hover{background:var(--bg-hover)}
+.pick[aria-pressed="true"]{background:var(--bg-selected);color:var(--fg-strong)}
+.sec{display:flex;flex-direction:column;gap:4px;min-width:0}
+.sh{display:flex;align-items:center;gap:8px;height:24px}
+.sh .end{margin-left:auto;display:flex;align-items:center;gap:4px;font-size:12px}
+.sh .n{color:var(--fg-muted);font-size:12px;font-variant-numeric:tabular-nums}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+@container page (max-width:1250px){.two{grid-template-columns:minmax(0,1fr)}}
+.tbl{font-size:12px;border-top:1px solid var(--border-content)}
+.tr{position:relative;display:grid;grid-template-columns:var(--cols);column-gap:8px;align-items:center;height:24px;padding:0 4px;border-radius:4px;color:var(--fg-secondary)}
+.tr>*{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr>.mk{overflow:visible}
+.tr.th{font-size:11px;color:var(--fg-muted)}
+.tr:not(.th):hover,.tr:focus-within{background:var(--bg-hover)}
+.tr .c{display:flex;justify-content:center}
+.ide .hit{color:var(--fg-strong)}
+.hit::after{content:"";position:absolute;inset:0;border-radius:4px}
+.hit:hover{text-decoration:none}
+.tr>.acts{position:relative;z-index:1;display:flex;justify-content:flex-end;gap:2px;overflow:visible;opacity:0}
+.tr>.acts:hover,.tr>.acts:focus-within{z-index:2}
+.tr:hover>.acts,.tr:focus-within>.acts,.tr>.acts.on{opacity:1}
+.fold{display:flex;align-items:center;gap:6px;height:24px;padding:0 4px;border-radius:4px;font-size:12px;color:var(--fg-secondary)}
+.fold:hover{background:var(--bg-hover);color:var(--fg-strong)}
+.fold[aria-expanded="true"]>svg{transform:rotate(90deg)}
+.field{display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;border-radius:4px;background:var(--bg-field);box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-muted)}
+.field:focus-within{box-shadow:inset 0 0 0 1px var(--accent),0 0 0 1px var(--accent)}
+.field input,.field textarea{flex:1;min-width:0;padding:0;border:0;outline:0;background:none;font:inherit;color:var(--fg-strong);resize:none}
+.kv{display:grid;grid-template-columns:120px minmax(0,1fr);gap:4px 12px;margin:0;font-size:12px}
+.kv dt{color:var(--fg-muted)}
+.kv dd{margin:0;color:var(--fg-strong)}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.kpi{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 8px;padding:6px 10px;border-radius:6px;background:var(--bg-elev);font-size:11px;color:var(--fg-secondary)}
+:where(.ide) a.kpi{color:var(--fg-secondary)}
+.kpi:hover{background:color-mix(in srgb,var(--fg-strong) 8%,var(--bg-elev));text-decoration:none}
+.kpi b{display:flex;align-items:center;gap:6px;font-size:15px;font-weight:600;color:var(--fg-strong);font-variant-numeric:tabular-nums;white-space:nowrap}
+.beat{width:96px;height:12px}
+.code{margin:0;padding:8px 10px;border-radius:6px;background:var(--bg-elev);font-family:var(--mono);font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--fg-editor)}
+.sk{color:var(--syn-keyword)}.ss{color:var(--syn-string)}.sn{color:var(--syn-number)}.sf{color:var(--syn-function)}.sp{color:var(--syn-property)}.st{color:var(--syn-tag)}.sc{color:var(--syn-comment)}
+.scrim{position:fixed;inset:0;z-index:20}
+.ide .scrim:focus-visible{outline:none}
+.float{position:absolute;z-index:21;border:1px solid var(--border-popup);border-radius:10px;background:var(--bg-popup);box-shadow:var(--shadow-popup);color:var(--fg-strong)}
+.menu{width:248px;padding:6px}
+.mi{display:flex;align-items:center;gap:8px;width:100%;height:24px;padding:0 8px;border-radius:4px;white-space:nowrap}
+:where(.ide) a.mi{color:var(--fg-strong)}
+.mi:hover,.ide .mi:focus-visible{outline:none;background:var(--bg-selected);text-decoration:none}
+.mi[aria-disabled="true"]{background:none;color:var(--fg-faint)}
+.mi kbd{margin-left:auto;font-family:system-ui,sans-serif;font-size:12px;color:var(--fg-muted)}
+.mi:hover kbd,.mi:focus-visible kbd{color:var(--fg-strong)}
+.mi svg:last-child:not(:first-child){margin-left:auto;color:var(--fg-muted)}
+.mt{display:flex;align-items:center;gap:6px;height:24px;padding:0 8px;font-weight:600}
+.msep{height:1px;margin:4px 8px;background:var(--border-content)}
+.fly{left:calc(100% - 4px);top:-7px}
+.fly.left{left:auto;right:calc(100% - 4px)}
+.jl{position:relative;color:var(--link);border-bottom:1px dotted currentColor}
+.jl:hover{text-decoration:none;border-bottom-style:solid}
+.pop{display:none;position:absolute;z-index:22;left:0;top:calc(100% + 6px);width:240px;padding:6px 10px;border:1px solid var(--border-popup);border-radius:6px;background:var(--bg-tooltip);box-shadow:var(--shadow-popup);font:400 12px/1.4 Inter,system-ui,sans-serif;color:var(--fg);white-space:normal;pointer-events:none}
+.pop b{display:block;font-weight:600;color:var(--fg-strong)}
+.pop.r{left:auto;right:0}
+.jl:hover>.pop,.jl:focus-visible>.pop,.note:hover>.pop,.note:focus-visible>.pop{display:block}
+.note{position:relative}
+.say{width:320px;padding:8px;display:flex;flex-direction:column;gap:8px}
+.quote{display:flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:4px;background:var(--bg-hover);font-size:12px;color:var(--fg-secondary)}
+.quote b{flex:none;max-width:60%;font-weight:600;color:var(--fg-strong)}
+.dlgs{position:absolute;inset:0;z-index:30;display:flex;justify-content:center;align-items:flex-start;padding-top:160px}
+.dlg{position:relative;z-index:21;width:560px;max-width:calc(100% - 48px);padding:16px;display:flex;flex-direction:column;gap:12px;border-radius:10px;background:var(--bg-popup);box-shadow:inset 0 0 0 1px var(--border-popup),var(--shadow-dialog)}
+.dlg .code{background:var(--bg-elev);box-shadow:inset 0 0 0 1px var(--border-content)}
+.dlg .kv{grid-template-columns:72px minmax(0,1fr)}
+.dlg footer{display:flex;justify-content:flex-end;gap:8px}
+.balloon{position:absolute;z-index:19;right:18px;bottom:18px;display:flex;align-items:center;gap:8px;padding:8px 8px 8px 12px;border:1px solid var(--border-popup);border-radius:8px;background:var(--bg-popup);box-shadow:var(--shadow-popup);font-size:12px;color:var(--fg-strong)}
+.problem{display:flex;align-items:flex-start;gap:8px;padding:8px 8px 8px 12px;border-radius:6px;background:var(--bg-feedback-warning);box-shadow:inset 0 0 0 1px var(--border-feedback-warning);font-size:12px;color:var(--fg-strong)}
+.problem>.mk{margin-top:6px}
+.problem>div{flex:1;min-width:0;padding-top:3px}
+.problem b{font-weight:600}
+.problem summary{width:max-content;margin-top:2px;border-radius:4px;color:var(--fg-secondary);cursor:default}
+.problem .code{margin-top:4px}
+.empty{display:flex;align-items:center;gap:8px;height:48px;padding:0 4px;font-size:12px;color:var(--fg-secondary)}
+.skel{display:block;height:8px;border-radius:4px;background:var(--bg-pressed);animation:skel 1.6s ease-in-out infinite}
+@keyframes skel{50%{opacity:.4}}
+@media (prefers-reduced-motion:reduce){.skel{animation:none}}
+.lead{flex:none;width:320px;display:flex;flex-direction:column;border-radius:10px;background:var(--bg-island)}
+@media (max-width:1240px){.lead{position:absolute;z-index:18;top:6px;right:6px;bottom:6px;border:1px solid var(--border-popup);box-shadow:var(--shadow-popup)}}
+.lead>header{flex:none;display:flex;align-items:center;gap:6px;height:40px;padding:0 8px 0 12px;border-bottom:1px solid var(--border-content)}
+.log{flex:1;display:flex;flex-direction:column;gap:12px;padding:12px}
+.log article{display:flex;flex-direction:column;gap:6px;color:var(--fg-strong)}
+.log article>header{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--fg-muted)}
+.log article>header b{font-size:13px;font-weight:600;color:var(--fg-strong)}
+.log ul{margin:0;padding:0 0 0 16px;font-size:12px;color:var(--fg)}
+.ask{flex:none;padding:8px;border-top:1px solid var(--border-content);display:flex;flex-direction:column;gap:6px}
+.ask .field{height:auto;padding:6px 8px;align-items:flex-end}
+.here{display:flex;align-items:center;gap:4px;font-size:12px}
+.here>a,.here>b{display:flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:6px;font-weight:400;box-shadow:inset 0 0 0 1px var(--border-content)}
+:where(.ide) .here>a{color:var(--fg)}
+.here>a:hover{background:var(--bg-hover);text-decoration:none}
+.here>b{font-weight:600;color:var(--fg-strong);background:var(--bg-tab-selected);box-shadow:inset 0 0 0 1px var(--accent)}
+.here i{width:12px;height:1px;background:var(--map-line)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 272px;gap:16px;align-items:start}
+@container page (max-width:1250px){.cols{grid-template-columns:minmax(0,1fr)}.rail{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}}
+.main,.rail{display:flex;flex-direction:column;gap:16px;min-width:0}
+.askrow{display:flex;gap:8px}
+.kq{position:relative;border-radius:6px}
+.kq textarea{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:8px 10px;border:0;border-radius:6px;outline:0;background:none;color:transparent;caret-color:var(--fg-strong);font:400 12px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;overflow:hidden;resize:none}
+.kq textarea:focus{box-shadow:inset 0 0 0 1px var(--accent)}
+.plot{position:relative;height:156px;margin:0 8px 0 36px}
+.plot>svg{position:absolute;left:0;bottom:0}
+.yl{position:absolute;left:-36px;width:28px;margin-bottom:-8px;font-size:11px;line-height:16px;color:var(--fg-muted);text-align:right}
+.lab{position:absolute;z-index:1;padding:0 4px;border-radius:4px;background:var(--bg-island);font-size:12px;color:var(--fg-strong);white-space:nowrap}
+.plot .mark{position:absolute;z-index:1;top:0;display:flex;align-items:center;justify-content:center;width:20px;height:16px;margin-left:-10px;border-radius:4px}
+.plot .mark:hover{background:var(--bg-hover)}
+.stem{position:absolute;top:16px;bottom:0;width:0;border-left:1px dashed var(--border-strong)}
+.ticks{display:flex;justify-content:space-between;margin:0 8px 0 36px;font-size:11px;color:var(--fg-muted);font-variant-numeric:tabular-nums}
+.thr{width:48px;height:24px}
+.up{position:relative;z-index:1}
+.str{color:var(--fg-strong)}
+.stat{flex:none;display:flex;align-items:center;gap:2px;height:32px;padding:0 8px;font-size:12px;color:var(--fg-secondary);white-space:nowrap}
+.si{flex:none;display:flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:6px;font-variant-numeric:tabular-nums}
+:where(.ide) a.si{color:var(--fg-secondary)}
+.si:hover{background:var(--bg-hover);text-decoration:none}
+.si[aria-expanded="true"]{background:var(--bg-pressed);color:var(--fg-strong)}
+.pgs{flex:0 1 auto;display:flex;align-items:center;min-width:0;height:32px;margin:0 -8px 0 8px}
+.pgs .eg{flex:none;position:relative;width:14px;height:24px;margin-right:-6px;border:1px solid var(--border-strong);border-right:0;border-radius:6px 0 0 6px;background:var(--bg-island)}
+.pgs .eg i{position:absolute;left:3px;top:6px;width:2px;height:10px;border-radius:1px}
+.pgs .eg:hover{background:var(--bg-hover)}
+.pge{position:relative;flex:0 1 auto;width:480px;min-width:0;display:flex;align-items:center;height:24px;padding:0 4px 0 0;border:1px solid var(--border-strong);border-right:0;border-radius:6px 0 0 6px;background:var(--bg-island);color:var(--fg);font-size:12px;white-space:nowrap;overflow:hidden}
+.pge>*{flex:none}
+.pge>.nm{flex:1 1 0;display:flex;align-items:center;gap:6px;min-width:51px;height:22px;padding:0 8px 0 7px;overflow:hidden;color:var(--fg);text-align:left}
+.pge .nm>*{flex:none}
+.pge .nm b{flex:0 1 auto;min-width:40px;overflow:hidden;text-overflow:ellipsis;font-weight:600;color:var(--fg-strong)}
+.pge .nm .w{flex:0 1000 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--fg-secondary)}
+.pge>.at{padding:0 6px 0 0;font-family:var(--mono);color:var(--link)}
+.pge>.go,.pge>.st{height:18px;padding:0 6px;border-radius:4px;font-size:12px;font-variant-numeric:tabular-nums}
+.pge>.go{color:var(--link)}
+.pge>.st{color:var(--fg-muted)}
+.pge>.go:hover,.pge>.st:hover{background:var(--bg-hover)}
+.pge>.at:hover{text-decoration:underline}
+.pge>.ib{width:18px;height:18px;border-radius:4px;color:var(--fg-muted)}
+.ide{--syn-annotation:#b3ae60;--syn-type:#bcbec4;--syn-punct:#bcbec4;--syn-shell-command:#c57633;--fg-on-agent:#191a1c;--agent-claude:#d97757;--scrollbar-thumb:#ffffff33;--r:var(--role-lead)}
+.ide[data-theme="light"]{--syn-annotation:#9e880d;--syn-type:#000000;--syn-punct:#080808;--syn-shell-command:#0073bf;--fg-on-agent:#ffffff;--agent-claude:#c15f3c;--scrollbar-thumb:#00000033}
+.sy{color:var(--syn-type)}.sa{color:var(--syn-annotation)}.sx{color:var(--syn-shell-command)}
+[data-r="lead"]{--r:var(--role-lead)}[data-r="builder"]{--r:var(--role-builder)}[data-r="tester"]{--r:var(--role-tester)}[data-r="reviewer"]{--r:var(--role-reviewer)}[data-r="committer"]{--r:color-mix(in srgb,var(--danger) 55%,var(--warning))}[data-r="you"]{--r:var(--accent)}
+.fwf{--z:18px;flex:none;display:inline-flex;align-items:center;justify-content:center;width:var(--z);height:var(--z);border:1px solid color-mix(in srgb,var(--r) 40%,transparent);border-radius:4px;background:color-mix(in srgb,var(--r) 16%,var(--bg-island));color:color-mix(in srgb,var(--r) 76%,var(--fg-strong))}
+.fwf>svg{width:calc(var(--z) - 5px);height:calc(var(--z) - 5px)}
+.fwf.lg{--z:24px}
+.qm{flex:none;display:inline-flex;align-items:center;font-size:11px;color:var(--fg-secondary);font-variant-numeric:tabular-nums}
+.qm>.fwf{--z:14px;border-radius:3px}
+.qm>.fwf+.fwf{margin-left:-3px}
+.qm>.n{margin-left:3px}
+.lit{position:relative;background:color-mix(in srgb,var(--r) 14%,transparent);box-shadow:inset 3px 0 0 var(--r)}
+.lit.box{border-radius:4px;box-shadow:inset 0 0 0 1px var(--r)}
+.flg{position:absolute;z-index:3;right:0;bottom:100%;padding:0 4px;border-radius:4px 4px 0 4px;background:var(--r);color:var(--fg-on-agent);font:600 11px/1.3 Inter,system-ui,sans-serif;white-space:nowrap;pointer-events:none}
+.tr>.flg{overflow:visible}
+.held{position:relative}
+.held::after{content:"";position:absolute;inset:0;z-index:5;border:2px solid var(--r);border-radius:10px;pointer-events:none}
+.sln{position:relative;flex:none;display:flex;align-items:center;gap:4px;height:32px;padding:0 12px 0 8px;border-radius:10px;background:var(--bg-island);font-size:13px;white-space:nowrap}
+.sln>.rd{position:absolute;top:0;left:10px;height:2px;border-radius:1px;background:var(--r)}
+.sln>.who{flex:none;display:flex;align-items:center;width:72px}
+.sln .you{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;margin-left:-5px;border-radius:50%;background:color-mix(in srgb,var(--accent) 14%,var(--bg-island));color:var(--accent)}
+.sln .cnt{min-width:92px;height:24px;padding:0 6px;border-radius:4px;color:var(--fg-muted);font-variant-numeric:tabular-nums;text-align:center}
+.sln>.cap{flex:1;display:flex;gap:8px;min-width:0}
+.sln>.cap>b{flex:0 1 auto;font-weight:600;color:var(--fg-strong)}
+.sln>.cap>span{flex:0 1000 auto;color:var(--fg-secondary)}
+.sln .prog{font-size:12px;color:var(--fg-muted)}
+.sln .btn{height:24px;font-size:12px}
+.sln .go1{min-width:116px}
+.tln{flex:none;display:flex;align-items:center;gap:8px;height:32px;padding:0 4px 0 12px;border-radius:10px;background:var(--bg-island);font-size:13px;white-space:nowrap}
+.tln .op{display:flex;align-items:center;gap:6px;height:24px;padding:0 6px;border-radius:4px;color:var(--fg)}
+.tln .op>i{font-style:normal;color:var(--fg-muted)}
+.rl{position:relative;display:flex;align-items:center;gap:8px;width:100%;height:26px;padding:0 8px;border-radius:4px;font-size:12px;color:var(--fg-secondary);white-space:nowrap}
+:where(.ide) a.rl{color:var(--fg-secondary)}
+.rl:hover{background:var(--bg-hover);text-decoration:none}
+.rl[aria-current="step"]{background:var(--bg-selected);color:var(--fg-strong)}
+.rl .clip{flex:1}
+.rl time{flex:none;font-size:11px;color:var(--fg-muted);font-variant-numeric:tabular-nums}
+.rl[aria-current="step"] time{color:var(--fg-strong)}
+.rl .nw{flex:none;width:6px;height:6px;border-radius:50%;background:var(--link)}
+.rl .no{flex:none;font-size:11px;color:var(--fg-muted)}
+.rmh{display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;font-size:12px;font-weight:600;color:var(--fg-strong)}
+.fot{flex:none;display:flex;align-items:center;gap:8px;height:36px;padding:0 8px;border-radius:10px;background:var(--bg-island);font-size:12px;color:var(--fg-muted);white-space:nowrap}
+.tks{display:flex;align-items:center;min-width:0;overflow:hidden}
+.tk{flex:none;display:flex;align-items:center;justify-content:center;width:12px;height:24px}
+.tk::after{content:"";width:10px;height:6px;border-radius:2px;background:var(--border-strong)}
+.tk[data-s="ahead"]::after{background:var(--link)}.tk[data-s="stop"]::after{background:var(--warning)}.tk[data-s="fail"]::after{background:var(--danger)}
+.tk[aria-current="step"]::after{height:12px;background:var(--accent)}
+.stood{display:flex;align-items:center;gap:6px}
+.stood::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--success)}
+.cit{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;margin:0 1px;padding:0 4px;border-radius:4px;background:var(--bg-pressed);color:var(--link);font-size:11px;line-height:1;vertical-align:1px;font-variant-numeric:tabular-nums}
+:where(.ide) a.cit{color:var(--link)}
+.cit:hover,.cit[aria-pressed="true"]{background:var(--bg-selected);color:var(--fg-strong);text-decoration:none}
+.nos{display:inline-flex;align-items:center;gap:4px;height:16px;padding:0 4px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-secondary);font-size:11px;vertical-align:1px;white-space:nowrap}
+.read{margin:0;font-size:13px;line-height:20px;color:var(--fg)}
+.gap{display:flex;align-items:center;gap:8px;height:26px;padding:0 4px 0 8px;border-radius:4px;font-size:12px;color:var(--fg-secondary);white-space:nowrap}
+.gap:hover{background:var(--bg-hover)}
+.gap .clip{flex:1}
+.chg{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:6px;background:var(--bg-elev);box-shadow:inset 0 0 0 1px var(--border-strong);font-size:12px}
+.chg>header,.chg>footer{display:flex;align-items:center;gap:8px;min-height:24px;white-space:nowrap}
+.chg>header b{font-size:13px;font-weight:600;color:var(--fg-strong)}
+.chg .code{padding:6px 10px;background:var(--bg-island);box-shadow:inset 0 0 0 1px var(--border-content)}
+.chg .kv{grid-template-columns:48px minmax(0,1fr)}
+.chg .btn{height:24px;padding:0 12px;font-size:12px}
+.stp{display:flex;align-items:center;gap:8px;min-height:28px;padding:0 8px;border-radius:6px;background:var(--bg-elev);font-size:12px;color:var(--fg-secondary);white-space:nowrap}
+.stp>svg{color:var(--warning)}
+.stp .cl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-family:var(--mono)}
+.cl{font-family:var(--mono);font-size:12px;color:var(--fg-editor);white-space:pre}
+.asr{display:inline-flex;align-items:center;gap:4px;height:18px;padding:0 6px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--border-strong);font-size:11px;color:var(--fg-secondary);white-space:nowrap}
+.sayb{flex:none;display:flex;align-items:center;gap:8px;height:40px;padding:0 8px;background:var(--bg-elev);font-size:12px;color:var(--fg-muted)}
+.sayb .field{flex:1;min-width:0}
+.plt{position:relative;height:56px;border-radius:4px;background:var(--bg-elev)}
+.plt>svg{position:absolute;inset:0;width:100%;height:100%}
+.plt>.span{position:absolute;top:0;bottom:0}
+.trl{flex:none;width:320px;display:flex;flex-direction:column;border-radius:10px;background:var(--bg-island)}
+.trl>header{flex:none;display:flex;align-items:center;gap:6px;height:40px;padding:0 8px 0 12px;border-bottom:1px solid var(--border-content)}
+.trl>.read{padding:10px 12px 6px}
+.trl>.lst{padding:0 4px}
+.trl>.sayb{margin-top:auto;border-radius:0 0 10px 10px}
+.cel{display:flex;align-items:center;gap:6px}
+.tr>.cel{overflow:visible}
+.cel.num{justify-content:flex-end}
+.code,.cbk{white-space:pre;overflow-wrap:normal;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:var(--scrollbar-thumb) transparent}
+.cbk{border-radius:6px;background:var(--bg-elev);font-family:var(--mono);font-size:12px;color:var(--fg-editor)}
+.cbk>.cin{position:relative;width:max-content;min-width:100%;padding:6px 0}
+.cdl{display:flex;align-items:center;height:20px}
+.cdl>.no{flex:none;width:32px;padding-right:10px;text-align:right;color:var(--fg-muted)}
+.cdl>.tx{flex:none;padding:0 10px}
+.cdl>.no+.tx{padding-left:0}
+.cdl>.qm{position:sticky;right:6px;margin-left:auto}
+.cdl>.flg{position:sticky;right:0;bottom:auto;margin-left:auto;border-radius:4px 0 0 4px}
+.stat{padding:0 8px}
+.stat>.path{flex:0 1 auto;min-width:0;padding:0 8px}
+.stat>.end{flex:none;margin-left:auto;display:flex;align-items:center;gap:2px}
+.stat .bi{display:flex;align-items:center;height:24px;padding:0 6px}
+.shell.fz{flex-direction:column;padding:6px 6px 0}
+.fz>.mid{flex:1;display:flex;gap:6px;min-height:0}
+.fz>.stat{margin:0 -6px}
+.lead1 .fo{flex:none;display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:4px;color:var(--fg-strong);white-space:nowrap}
+.lead1 .fo:hover{background:var(--bg-hover)}
+.tr.lit,.tr.lit>.hit{color:var(--fg-strong)}
+.tr>.cell.lit{overflow:visible}
+.sln a.cnt{line-height:24px}
+.sln a.cnt:hover{background:var(--bg-hover);text-decoration:none}
+.kq textarea{white-space:pre;overflow-wrap:normal;overflow-x:auto}
+.cov{position:relative;height:24px}
+.cov>svg{width:100%;height:24px}
+.cov>.lit{position:absolute;right:0;top:-2px;bottom:-2px;width:2.34%;pointer-events:none}
+.covx{display:flex;justify-content:space-between;margin-bottom:4px;font-size:11px;color:var(--fg-muted);font-variant-numeric:tabular-nums}
+.fsw{flex:none;display:inline-flex;align-items:center;height:24px;margin-right:2px;border-radius:6px}
+.fsw .ib{margin:0}
+.fsw .whm{width:16px;border-radius:4px}
+.fsw>.fwf{margin:0 1px 0 2px}
+.fsw[data-on="true"]{background:color-mix(in srgb,var(--r) 18%,transparent);box-shadow:inset 0 0 0 1px var(--r)}
+.fsw[data-on="true"]>.ib{background:none;color:var(--fg-strong)}
+</style>
+</helmet>
+<div class="ide shell fz" data-theme="{{theme}}" style="min-height: 1010px">
+<div class="mid">
+<div class="{{fx.page}}" data-r="{{fx.r}}">
+<div class="bar">
+<nav aria-label="Views">
+<a class="view" href="Main.dc.html">Board</a>
+<button class="view">Standup</button>
+<button class="view">Design</button>
+<button class="view">Browser</button>
+<button class="view">Factory</button>
+<a class="view" aria-current="page" href="Azure.dc.html">Azure<i class="dot" role="img" aria-label="Nonprod is failing"></i></a>
+</nav>
+</div>
+<div class="tabs">
+<nav aria-label="Azure">
+<a class="tab" href="Azure.dc.html">System</a>
+<a class="tab" href="Environments.dc.html">Environments</a>
+<a class="tab" href="Resources.dc.html">Resources</a>
+<a class="tab" href="Pipeline.dc.html">Pipelines <span class="badge" title="Runs that wait for you or failed">{{runs}}</span></a>
+<a class="tab" href="Alerts.dc.html">Alerts <span class="badge" title="Alerts firing">{{fired}}</span></a>
+<a class="tab" aria-current="page" href="Logs.dc.html">Logs<span class="qm"><span class="fwf" data-r="lead" role="img" aria-label="The Lead reads this" title="The Lead reads this"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14.25V2.25"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path></svg></span></span></a>
+<a class="tab late" href="Access.dc.html">Access</a>
+<a class="tab late" href="Cost.dc.html">Cost</a>
+<button class="tab more" aria-haspopup="menu" title="Access, Cost" onClick="{{openMore}}">More <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></button>
+</nav>
+<span style="flex: 1"></span>
+<button class="ib" aria-label="Search Azure" title="Search Everywhere, Azure tab (⇧⇧)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"></circle><path d="m10.5 10.5 3 3"></path></svg></button>
+<a class="vpn" href="Settings.dc.html" title="Connected. Private resources can be read"><span class="mk" data-s="ok" role="img" aria-label="Connected"></span>VPN</a>
+<div class="time" role="group" aria-label="Time" data-past="{{time.past}}">
+<button class="ib" onClick="{{time.toggle}}" aria-label="{{time.tip}}" title="{{time.tip}}"><sc-if value="{{time.moving}}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3.5v9M10.5 3.5v9"></path></svg></sc-if><sc-if value="{{time.still}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5v9L12.5 8Z"></path></svg></sc-if></button>
+<span class="mono">{{time.clock}}</span>
+<sc-if value="{{time.live}}" hint-placeholder-val="{{ true }}"><span>{{time.word}}</span></sc-if>
+<sc-if value="{{time.past}}" hint-placeholder-val="{{ false }}"><button class="btn ghost sm" onClick="{{time.speed}}" title="Playing speed">{{time.rate}}</button><button class="btn sm" onClick="{{time.now}}">Back to Now</button></sc-if>
+</div>
+<a class="ib" href="Settings.dc.html" aria-label="Azure settings" title="Azure settings"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2"></circle><path d="M8 1.75v2M8 12.25v2M1.75 8h2M12.25 8h2M3.6 3.6 5 5M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4"></path></svg></a>
+</div>
+
+<div class="body">
+<header class="head">
+<div class="state"><span class="mk" data-s="{{h.s}}" role="img" aria-label="{{h.word}}"></span><h1>{{h.title}}</h1><span class="sub clip facts" title="{{h.facts}}">{{h.facts}}</span>
+<div role="group" aria-label="Environment" style="display: flex; gap: 4px"><sc-for list="{{envs}}" as="e" hint-placeholder-count="3"><button class="pick" onClick="{{e.pick}}" aria-pressed="{{e.on}}" title="{{e.tip}}"><span class="env" data-env="{{e.id}}">{{e.id}}</span><span class="mk" data-s="{{e.s}}" role="img" aria-label="{{e.word}}"></span>{{e.sum}}</button></sc-for></div></div>
+<div class="lead1" aria-label="The Lead says"><span class="face" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14.25V2.25"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path></svg></span><span class="clip" aria-live="polite" title="{{line.text}}">{{line.text}}</span>
+<sc-if value="{{line.fix}}" hint-placeholder-val="{{ true }}"><button class="btn sm" onClick="{{fix}}">Let the Lead Fix It</button></sc-if>
+<div class="field tell" title="{{tellTip}}"><input type="text" aria-label="Tell the Lead" placeholder="Tell the Lead…" onKeyDown="{{tellPage}}"></div>
+<a class="ib" href="Ask.dc.html" aria-label="Open the Lead’s window" title="Open the Lead’s window"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"></rect><path d="M10 3v10"></path></svg></a></div>
+</header>
+
+<div class="cols">
+<div class="main">
+<section class="sec" aria-label="Query" style="gap: 6px">
+<div class="askrow"><div class="field" style="flex: 1"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"></circle><path d="m10.5 10.5 3 3"></path></svg><input type="text" aria-label="Ask in words" placeholder="Ask in words, or write KQL below" title="↩ writes the query and runs it" value="{{words}}" onInput="{{typeWords}}" onKeyDown="{{askWords}}"></div>
+<sc-if value="{{idle}}" hint-placeholder-val="{{ true }}"><button class="btn primary" onClick="{{run}}" title="Run (⌘↩)">Run</button></sc-if><sc-if value="{{busy}}" hint-placeholder-val="{{ false }}"><button class="btn" onClick="{{cancel}}">Cancel</button></sc-if></div>
+<div class="kq"><pre class="{{fx.kq}}" data-r="lead" aria-hidden="true"><sc-for list="{{toks}}" as="k" hint-placeholder-count="30"><span class="{{k.c}}">{{k.t}}</span></sc-for> </pre><textarea aria-label="KQL" spellcheck="false" value="{{kql}}" onInput="{{typeKql}}" onKeyDown="{{runKey}}"></textarea></div>
+</section>
+
+<section class="sec" aria-label="Result">
+<div class="sh"><h2>Result</h2><span class="n" role="status">{{stat}}</span><span class="end">
+<sc-if value="{{canChart}}" hint-placeholder-val="{{ true }}"><button class="pick" style="height: 24px" aria-pressed="{{isChart}}" onClick="{{toChart}}">Chart</button><button class="pick" style="height: 24px" aria-pressed="{{isTable}}" onClick="{{toTable}}">Table</button>
+<label style="display: flex; align-items: center; gap: 6px; margin-left: 8px" title="Tries the rule on the last 24 hours">Above<span class="field thr"><input type="number" min="0" max="100" step="0.5" aria-label="Alert above, percent" value="{{thr}}" onInput="{{setThr}}"></span>%</label><span class="sub" role="status">{{tried}}</span></sc-if>
+<sc-if value="{{canAlert}}" hint-placeholder-val="{{ true }}"><button class="btn sm" style="margin-left: 4px" onClick="{{alertGo}}">Make an Alert…</button></sc-if></span></div>
+<sc-if value="{{busy}}" hint-placeholder-val="{{ false }}"><div class="tbl" aria-hidden="true" style="--cols: 12px minmax(0,1fr) 96px 96px"><div class="tr"><span></span><span class="skel" style="width: 60%"></span><span class="skel"></span><span class="skel"></span></div><div class="tr"><span></span><span class="skel" style="width: 40%"></span><span class="skel"></span><span class="skel"></span></div><div class="tr"><span></span><span class="skel" style="width: 50%"></span><span class="skel"></span><span class="skel"></span></div></div></sc-if>
+<sc-if value="{{chart}}" hint-placeholder-val="{{ true }}"><div class="plot" role="img" aria-label="{{chartText}}">
+<svg width="100%" height="140" viewBox="0 0 1000 140" preserveAspectRatio="none" fill="none" aria-hidden="true"><path d="M0 139.5H1000M0 105H1000M0 70H1000M0 35H1000" stroke-width="1" vector-effect="non-scaling-stroke" style="stroke: var(--border-content)"></path><path d="{{thrPath}}" stroke-width="1" stroke-dasharray="4 4" vector-effect="non-scaling-stroke" style="stroke: var(--warning)"></path><polyline points="{{goodPts}}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke" style="stroke: var(--chart-1)"></polyline><polyline points="{{badPts}}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke" style="stroke: var(--danger)"></polyline></svg>
+<span class="yl" style="bottom: 0">0%</span><span class="yl" style="bottom: 70px">2%</span><span class="yl" style="bottom: 140px">4%</span>
+<span class="lab" style="left: 40%; bottom: 8px"><span class="mono">{{goodName}}</span> {{goodShare}}</span>
+<sc-if value="{{hasBad}}" hint-placeholder-val="{{ true }}"><span class="lab" style="right: 16%; bottom: 98px"><span class="mono">r-0f3a2</span> 3.1%</span></sc-if>
+<sc-for list="{{marks}}" as="m" hint-placeholder-count="3"><span class="stem" style="left: {{m.x}}"></span><button class="mark" style="left: {{m.x}}" aria-label="{{m.tip}}" title="{{m.tip}}" onClick="{{m.jump}}"><span class="{{m.cls}}" data-s="{{m.s}}" data-k="{{m.k}}"></span></button></sc-for>
+</div>
+<div class="ticks"><span>09:00</span><span>09:30</span><span>10:00</span><span>10:30</span><span>10:47</span></div></sc-if>
+<sc-if value="{{table}}" hint-placeholder-val="{{ false }}"><div class="tbl" role="table" aria-label="Result" style="--cols: {{cols}}">
+<div class="tr th" role="row"><span></span><sc-for list="{{heads}}" as="h" hint-placeholder-count="5"><span class="{{h.c}}" role="columnheader">{{h.t}}</span></sc-for><span></span></div>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="2"><div class="{{r.tc}}" data-r="lead" role="row"><sc-if value="{{r.flag}}" hint-placeholder-val="{{ false }}"><span class="flg">Lead</span></sc-if><span class="mk" data-s="{{r.s}}" role="img" aria-label="{{r.word}}" title="{{r.word}}"></span><a class="hit mono" href="{{r.href}}" title="{{r.first}}" onContextMenu="{{r.menu}}">{{r.first}}</a><sc-for list="{{r.cells}}" as="c" hint-placeholder-count="4"><span class="{{c.c}}" title="{{c.t}}">{{c.t}}</span></sc-for><span class="acts"><button class="ib" aria-label="Ask the Lead about {{r.name}}" title="Ask the Lead (⌘L)" onClick="{{r.tell}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path></svg></button><button class="ib" aria-label="{{r.more}}" title="{{r.more}}" aria-haspopup="menu" onClick="{{r.menu}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path></svg></button></span></div></sc-for>
+</div>
+<sc-if value="{{hasRest}}" hint-placeholder-val="{{ true }}"><button class="fold" aria-expanded="{{restOpen}}" onClick="{{toggleRest}}"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5"></path></svg>{{rest}} healthy</button></sc-if></sc-if>
+</section>
+</div>
+
+<div class="rail">
+<section class="sec" aria-label="Saved queries">
+<div class="sh"><h2 title="Files in .openidea/queries, shared with the repo">Saved</h2><span class="n">{{savedCount}}</span><span class="end"><button class="btn ghost sm" disabled="{{kept}}" onClick="{{keep}}">Save This</button></span></div>
+<div class="tbl"><sc-for list="{{saved}}" as="r" hint-placeholder-count="4"><div class="tr" style="--cols: minmax(0,1fr) auto"><button class="hit" title="{{r.words}}" aria-pressed="{{r.on}}" onClick="{{r.pick}}">{{r.name}}</button><span class="num">{{r.took}}</span></div></sc-for></div>
+</section>
+<section class="sec" aria-label="Recent queries">
+<div class="sh"><h2>Recent</h2></div>
+<div class="tbl"><sc-for list="{{recent}}" as="r" hint-placeholder-count="3"><div class="tr" style="--cols: 40px minmax(0,1fr) auto"><span class="num">{{r.at}}</span><button class="hit" title="{{r.words}}" onClick="{{r.pick}}">{{r.words}}</button><span class="num">{{r.took}}</span></div></sc-for></div>
+</section>
+<section class="sec" aria-label="Sources">
+<div class="sh"><h2>Sources</h2><span class="n">{{env}}</span></div>
+<div class="tbl"><sc-for list="{{sources}}" as="r" hint-placeholder-count="2"><div class="tr" style="--cols: 12px minmax(0,1fr) auto"><span class="mk" data-s="{{r.s}}" role="img" aria-label="{{r.word}}" title="{{r.word}}"></span><a class="hit mono" href="Resources.dc.html" title="{{r.tip}}" onContextMenu="{{r.menu}}">{{r.name}}</a><span class="num" title="The newest line is this old">{{r.lag}}</span></div></sc-for></div>
+</section>
+</div>
+</div>
+
+<section class="sec" aria-label="New in the logs">
+<div class="sh"><h2 title="Lines grouped by their shape. New: not seen in the 24 hours before">New in the logs</h2><span class="n">{{newCount}}</span></div>
+<sc-if value="{{hasNew}}" hint-placeholder-val="{{ true }}"><div class="tbl" role="table" aria-label="New in the logs" style="--cols: 12px minmax(0,1fr) 72px 72px 72px 96px 108px">
+<div class="tr th" role="row"><span></span><span role="columnheader">Line, grouped by shape</span><span class="num" role="columnheader">First</span><span class="num" role="columnheader">Count</span><span class="num" role="columnheader" title="In the 24 hours before">Before</span><span role="columnheader" style="padding-left: 8px">Revision</span><span></span></div>
+<sc-for list="{{news}}" as="r" hint-placeholder-count="2"><div class="tr" role="row"><span class="mk" data-s="{{r.s}}" role="img" aria-label="{{r.word}}" title="{{r.word}}"></span><a class="hit mono" href="{{r.href}}" title="{{r.name}}" onContextMenu="{{r.menu}}">{{r.name}}</a><button class="up num" title="Show the minute before" onClick="{{r.jump}}">{{r.first}}</button><span class="num str">{{r.count}}</span><span class="num">0</span><a class="up mono" href="App.dc.html" style="padding-left: 8px">r-0f3a2</a><span class="acts on"><button class="ib" aria-label="Show only these lines" title="Filter by This" onClick="{{r.only}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h7"></path></svg></button><a class="ib" href="Editor.dc.html" aria-label="Go to the source of {{r.name}}" title="Go to Source (F4)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"></path></svg></a><button class="ib" aria-label="Ask the Lead about {{r.name}}" title="Ask the Lead (⌘L)" onClick="{{r.tell}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path></svg></button><button class="ib" aria-label="{{r.more}}" title="{{r.more}}" aria-haspopup="menu" onClick="{{r.menu}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path></svg></button></span></div></sc-for>
+</div></sc-if>
+<sc-if value="{{noNew}}" hint-placeholder-val="{{ false }}"><div class="empty"><span class="mk" data-s="ok" role="img" aria-label="Healthy"></span>Every line is a kind seen before</div></sc-if>
+</section>
+
+<section class="sec" aria-label="Live lines">
+<div class="sh"><sc-if value="{{fx.quiet}}" hint-placeholder-val="{{ false }}"><h2>{{streamTitle}}</h2></sc-if><sc-if value="{{fx.follow}}" hint-placeholder-val="{{ false }}"><h2>Lines</h2><span class="n">50 of 2,140</span><span class="asr"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.5"></circle><path d="M8 5v3l2 1.5"></path></svg>as at 10:47</span><span class="asr" title="The Builder asked for the same lines 12 s later and got this answer. One read, not two">Shared with the Builder</span></sc-if><button class="ib" onClick="{{hold}}" aria-label="{{holdTip}}" title="{{holdTip}}" style="display: {{holdShow}}"><sc-if value="{{flows}}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3.5v9M10.5 3.5v9"></path></svg></sc-if><sc-if value="{{held}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5v9L12.5 8Z"></path></svg></sc-if></button><sc-if value="{{fx.quiet}}" hint-placeholder-val="{{ false }}"><span class="qm"><span class="fwf" data-r="lead" role="img" aria-label="The Lead reads this" title="The Lead reads this"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14.25V2.25"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path></svg></span></span><span class="n">the Lead reads 50 of 2,140</span></sc-if><span class="end"><button class="pick" style="height: 24px" aria-pressed="{{errOnly}}" onClick="{{toggleErr}}">Errors</button><span class="field" style="width: 200px; height: 24px"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"></circle><path d="m10.5 10.5 3 3"></path></svg><input type="search" aria-label="Filter lines" placeholder="Filter" value="{{q}}" onInput="{{filter}}"></span><button class="ib" aria-label="Follow in Terminal" title="Follow in Terminal…" onClick="{{follow}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h9.5M8.5 4l4 4-4 4"></path></svg></button></span></div>
+<sc-if value="{{fx.quiet}}" hint-placeholder-val="{{ true }}"><div class="tbl" role="log" aria-label="Lines, newest first" style="--cols: 12px 64px 56px minmax(0,1fr) 80px">
+<sc-for list="{{lines}}" as="r" hint-placeholder-count="8"><div class="tr"><span class="c"><sc-if value="{{r.loud}}" hint-placeholder-val="{{ true }}"><span class="mk" data-s="{{r.s}}" role="img" aria-label="{{r.word}}" title="{{r.word}}"></span></sc-if></span><span class="mono">{{r.at}}</span><a class="up mono" href="App.dc.html" title="Replica {{r.rep}}">{{r.rep}}</a><a class="hit mono" href="{{r.href}}" title="{{r.name}}" onContextMenu="{{r.menu}}">{{r.name}}</a><span class="acts"><sc-if value="{{r.src}}" hint-placeholder-val="{{ false }}"><a class="ib" href="Editor.dc.html" aria-label="Go to the source" title="Go to Source (F4)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"></path></svg></a></sc-if><button class="ib" aria-label="Ask the Lead about {{r.name}}" title="Ask the Lead (⌘L)" onClick="{{r.tell}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path></svg></button><button class="ib" aria-label="{{r.more}}" title="{{r.more}}" aria-haspopup="menu" onClick="{{r.menu}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path></svg></button></span></div></sc-for>
+<sc-if value="{{noLines}}" hint-placeholder-val="{{ false }}"><div class="empty">No line matches</div></sc-if>
+</div>
+</sc-if>
+<sc-if value="{{lineView}}" hint-placeholder-val="{{ false }}">
+<div class="cov" title="Every line of the api since 10:41, 10 s a bar. Red: errors. The light: what the Lead read"><svg viewBox="0 0 1000 24" preserveAspectRatio="none" aria-hidden="true"><path d="{{fx.all}}" style="fill: var(--border-strong)"></path><path d="{{fx.err}}" style="fill: var(--danger)"></path></svg><span class="lit box" data-r="lead" role="img" aria-label="The 50 lines the Lead read, the newest of 2,140"></span></div>
+<div class="covx"><span>10:41</span><span>2,090 not read</span></div>
+<div class="cbk" role="log" aria-label="The lines the Lead read, newest first" tabindex="0"><div class="cin"><sc-for list="{{fx.lines}}" as="l" hint-placeholder-count="12"><div class="cdl lit" data-r="lead" title="{{l.tip}}"><span class="tx"><sc-for list="{{l.head}}" as="t" hint-placeholder-count="6"><span class="{{t.c}}">{{t.t}}</span></sc-for><sc-for list="{{l.a}}" as="t" hint-placeholder-count="6"><span class="{{t.c}}">{{t.t}}</span></sc-for><sc-if value="{{l.see}}" hint-placeholder-val="{{ false }}"><span class="lit box" data-r="lead" data-see=""><sc-for list="{{l.see}}" as="t" hint-placeholder-count="6"><span class="{{t.c}}">{{t.t}}</span></sc-for></span></sc-if><sc-for list="{{l.z}}" as="t" hint-placeholder-count="6"><span class="{{t.c}}">{{t.t}}</span></sc-for></span><sc-if value="{{l.flag}}" hint-placeholder-val="{{ false }}"><span class="flg">Lead</span></sc-if></div></sc-for></div></div>
+<button class="fold"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5"></path></svg>38 more of the 50</button>
+</sc-if></section>
+</div>
+</div>
+</div>
+<sc-if value="{{fx.follow}}" hint-placeholder-val="{{ false }}"><section class="sln" data-r="{{fx.r}}" aria-label="{{fx.says}}"><sc-for list="{{fx.segs}}" as="g" hint-placeholder-count="1"><span class="rd" style="left: {{g.l}}; width: {{g.w}}; opacity: {{g.o}}"></span></sc-for><span class="who"><sc-if value="{{fx.isLead}}" hint-placeholder-val="{{ false }}"><span class="fwf lg" data-r="lead" role="img" aria-label="The Lead works" title="The Lead works"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14.25V2.25"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path></svg></span></sc-if><sc-if value="{{fx.isBuilder}}" hint-placeholder-val="{{ false }}"><span class="fwf lg" data-r="builder" role="img" aria-label="The Builder works" title="The Builder works"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.25 12.75L8.5 7.5" stroke-width="2"></path><path d="M7.5 2.75L13.25 8.5L10.75 11L5 5.25Z" fill="currentColor"></path></svg></span></sc-if><span class="you" title="You watch" role="img" aria-label="You watch" style="margin-left: {{fx.gap}}"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="5" r="2.5"></circle><path d="M3 13.75C3.5 11.25 5.4 10 8 10C10.6 10 12.5 11.25 13 13.75Z"></path></svg></span></span><button class="ib" aria-label="Previous Step" title="Previous Step (⌃⌥[)" onClick="{{fx.prev}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5"></path></svg></button><button class="ib" aria-label="Next Step" title="Next Step (⌃⌥])" onClick="{{fx.next}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5"></path></svg></button><a class="cnt" title="List the steps" href="FollowAzure.dc.html">{{fx.count}}</a><span class="cap"><b class="clip" title="{{fx.b}}">{{fx.b}}</b><span class="clip" title="{{fx.w}}">{{fx.w}}</span></span><span class="prog">{{fx.prog}}</span><sc-if value="{{fx.there}}" hint-placeholder-val="{{ false }}"><a class="ib" href="{{fx.there}}" aria-label="Open There" title="Open There"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"></path></svg></a></sc-if><sc-if value="{{fx.behind}}" hint-placeholder-val="{{ false }}"><button class="btn ghost" onClick="{{fx.skip}}">Skip to Now</button></sc-if><button class="btn go1" onClick="{{fx.hold}}">{{fx.holdT}}</button><button class="ib" aria-label="How Steps Turn" title="How Steps Turn"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></button><button class="ib" aria-label="Stop Following" title="Stop Following (⌃⌥F)" onClick="{{fx.fsw.go}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"></path></svg></button></section></sc-if>
+<footer class="stat"><span class="fsw" role="group" aria-label="Follow" data-on="{{fx.fsw.is}}" data-r="{{fx.fsw.r}}"><button class="ib" aria-pressed="{{fx.fsw.is}}" aria-label="Follow" title="Follow (⌃⌥F)" onClick="{{fx.fsw.go}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5.5V3.5A1 1 0 0 1 3.5 2.5H5.5M10.5 2.5H12.5A1 1 0 0 1 13.5 3.5V5.5M13.5 10.5V12.5A1 1 0 0 1 12.5 13.5H10.5M5.5 13.5H3.5A1 1 0 0 1 2.5 12.5V10.5"></path><circle cx="8" cy="8" r="2.25" fill="currentColor" stroke="none"></circle></svg></button><sc-if value="{{fx.fswLead}}" hint-placeholder-val="{{ false }}"><span class="fwf" data-r="lead" role="img" aria-label="The Lead is followed" title="The Lead is followed"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14.25V2.25"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path></svg></span></sc-if><sc-if value="{{fx.fswBuilder}}" hint-placeholder-val="{{ false }}"><span class="fwf" data-r="builder" role="img" aria-label="The Builder is followed" title="The Builder is followed"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.25 12.75L8.5 7.5" stroke-width="2"></path><path d="M7.5 2.75L13.25 8.5L10.75 11L5 5.25Z" fill="currentColor"></path></svg></span></sc-if><a class="ib whm" href="FollowMode.dc.html" aria-label="Who to Follow" title="Who to Follow"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></a></span><span class="path clip">Azure <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">Logs</span></span><span class="end"><span class="bi">main</span><span class="bi">2 agents work</span></span>
+<sc-if value="{{fx.news}}" hint-placeholder-val="{{ false }}"><div class="pgs"><div class="pge" role="status"><button class="nm" title="{{fx.news}}"><span class="mk" data-s="run" role="img" aria-label="Running"></span><b>{{fx.news}}</b></button><button class="ib" aria-label="Dismiss" title="Dismiss. It stays in Notifications" onClick="{{dismiss}}"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"></path></svg></button></div></div></sc-if></footer>
+<sc-if value="{{more}}" hint-placeholder-val="{{ false }}">
+<button class="scrim" tabindex="-1" aria-label="Close" onClick="{{close}}"></button>
+<div class="float menu" role="menu" aria-label="More" style="left: {{more.x}}; top: {{more.y}}">
+<a class="mi" id="float" role="menuitem" href="Access.dc.html" onKeyDown="{{keys}}">Access</a>
+<a class="mi" role="menuitem" href="Cost.dc.html" onKeyDown="{{keys}}">Cost</a>
+</div>
+</sc-if>
+<sc-if value="{{menu}}" hint-placeholder-val="{{ false }}">
+<button class="scrim" tabindex="-1" aria-label="Close the menu" onClick="{{close}}"></button>
+<div class="float menu" role="menu" aria-label="{{menu.name}}" style="left: {{menu.x}}; top: {{menu.y}}">
+<div class="mt"><span class="mk" data-s="{{menu.s}}" role="img" aria-label="{{menu.word}}"></span><span class="clip" title="{{menu.name}}">{{menu.name}}</span></div>
+<sc-for list="{{menu.items}}" as="i" hint-placeholder-count="8">
+<sc-if value="{{i.sep}}" hint-placeholder-val="{{ false }}"><div class="msep" role="separator"></div></sc-if>
+<sc-if value="{{i.link}}" hint-placeholder-val="{{ true }}"><a class="mi" id="{{i.id}}" role="menuitem" href="{{i.href}}" onKeyDown="{{keys}}">{{i.t}}<kbd>{{i.key}}</kbd></a></sc-if>
+<sc-if value="{{i.act}}" hint-placeholder-val="{{ false }}"><button class="mi" id="{{i.id}}" role="menuitem" aria-disabled="{{i.off}}" title="{{i.why}}" onClick="{{i.go}}" onKeyDown="{{keys}}">{{i.t}}<kbd>{{i.key}}</kbd></button></sc-if>
+<sc-if value="{{i.sub}}" hint-placeholder-val="{{ false }}"><div style="position: relative"><button class="mi" role="menuitem" aria-haspopup="menu" aria-expanded="{{i.open}}" onClick="{{i.go}}" onKeyDown="{{keys}}"><span>{{i.t}}</span><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5"></path></svg></button><sc-if value="{{i.open}}" hint-placeholder-val="{{ false }}"><div class="{{menu.fly}}" role="menu" aria-label="{{i.t}}"><sc-for list="{{i.items}}" as="j" hint-placeholder-count="3"><sc-if value="{{j.link}}" hint-placeholder-val="{{ true }}"><a class="mi" role="menuitem" href="{{j.href}}" onKeyDown="{{keys}}">{{j.t}}</a></sc-if><sc-if value="{{j.act}}" hint-placeholder-val="{{ false }}"><button class="mi" role="menuitem" onClick="{{close}}" onKeyDown="{{keys}}">{{j.t}}</button></sc-if></sc-for></div></sc-if></div></sc-if>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{say}}" hint-placeholder-val="{{ false }}">
+<button class="scrim" tabindex="-1" aria-label="Close" onClick="{{close}}"></button>
+<div class="float say" role="group" aria-label="Tell the Lead" style="left: {{say.x}}; top: {{say.y}}">
+<div class="quote"><span class="mk" data-s="{{say.s}}" role="img" aria-label="{{say.word}}"></span><b class="clip" title="{{say.name}}">{{say.name}}</b><span class="clip" title="{{say.sub}}">{{say.sub}}</span></div>
+<div class="field" style="height: auto; padding: 6px 4px 6px 8px; align-items: flex-end"><textarea id="float" rows="2" aria-label="Say what you want" placeholder="Say what you want" onInput="{{typed}}" onKeyDown="{{keys}}"></textarea><button class="ib" aria-label="Send to the Lead" title="Send (⌘↩)" onClick="{{send}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V3.5M4 7.5l4-4 4 4"></path></svg></button></div>
+<div style="display: flex; gap: 6px"><sc-for list="{{say.quick}}" as="q" hint-placeholder-count="3"><button class="btn sm" onClick="{{q.go}}" onKeyDown="{{keys}}">{{q.t}}</button></sc-for></div>
+</div>
+</sc-if>
+<sc-if value="{{ask}}" hint-placeholder-val="{{ false }}">
+<div class="dlgs">
+<button class="scrim" tabindex="-1" aria-label="Cancel" onClick="{{close}}"></button>
+<section class="dlg" role="dialog" aria-modal="true" aria-label="{{ask.title}}">
+<div style="display: flex; align-items: center; gap: 8px"><h2 style="flex: 1">{{ask.title}}</h2><span class="env" data-env="{{ask.env}}">{{ask.env}}</span></div>
+<pre class="code"><sc-for list="{{fx.ask}}" as="t" hint-placeholder-count="6"><span class="{{t.c}}">{{t.t}}</span></sc-for></pre>
+<dl class="kv"><sc-for list="{{ask.rows}}" as="r" hint-placeholder-count="3"><dt>{{r.k}}</dt><dd>{{r.v}}</dd></sc-for></dl>
+<footer><button class="btn" id="float" onClick="{{close}}" onKeyDown="{{keys}}">Cancel</button><button class="btn primary" onClick="{{ask.run}}" onKeyDown="{{keys}}">{{ask.yes}}</button></footer>
+</section>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme": {"editor": "enum", "options": ["Islands Dark", "Islands Light"], "default": "Islands Dark"}, "position": {"editor": "enum", "options": ["Not following", "Following"], "default": "Following"}, "$preview": {"width": 1440, "height": 1010}}'>
+class Component extends DCLogic {
+  // Time is one control for the whole view. state.t is a minute of the day, or null for now.
+  componentDidMount() {
+    if (typeof window === 'undefined') return;
+    this.see();
+    document.addEventListener('click', (this.onStray = (e) => this.stray(e)));
+    this.iv = setInterval(() => {
+      const s = this.state || {};
+      if (s.t == null) { if (!s.paused) this.setState({ tick: (s.tick || 0) + 1 }); return; }
+      if (!s.playing) return;
+      const t = s.t + (s.rate || 300) / 60;
+      this.setState(t >= 647 ? { t: null, playing: false, paused: false } : { t });
+    }, 1000);
+  }
+  componentWillUnmount() { if (this.iv) clearInterval(this.iv); if (this.onStray) document.removeEventListener('click', this.onStray); }
+  hm(m) { return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(Math.floor(m) % 60).padStart(2, '0'); }
+  clockOf() {
+    const s = this.state || {}, live = s.t == null, min = live ? 647 : s.t, sec = 38844 + (s.tick || 0);
+    const moving = live ? !s.paused : !!s.playing;
+    return {
+      min, live, past: !live, moving, still: !moving, hm: this.hm(min), word: s.paused ? 'paused' : 'live',
+      clock: live ? this.hm(sec / 60) + ':' + String(sec % 60).padStart(2, '0') : this.hm(min),
+      tip: moving ? 'Pause' : live ? 'Resume' : 'Play from ' + this.hm(min), rate: (s.rate || 300) + '×',
+      toggle: () => this.setState(live ? { paused: !s.paused } : { playing: !s.playing }),
+      speed: () => this.setState({ rate: { 300: 600, 600: 60, 60: 300 }[s.rate || 300] }),
+      now: () => this.setState({ t: null, playing: false, paused: false })
+    };
+  }
+  // Menus, the composer and the confirm: one is open at a time, in state.float.
+  at(ev, w, h) {
+    const el = ev && ev.currentTarget, root = el && el.closest && el.closest('.shell');
+    if (ev && ev.preventDefault) ev.preventDefault();
+    if (!root) return { x: '480px', y: '240px', left: false };
+    const R = root.getBoundingClientRect(), b = el.getBoundingClientRect(), z = R.width / root.offsetWidth || 1;
+    const mouse = ev.type === 'contextmenu' && ev.clientX > 0;
+    const x = ((mouse ? ev.clientX : b.left) - R.left) / z, y = ((mouse ? ev.clientY : b.bottom + 2) - R.top) / z;
+    return { x: Math.max(8, Math.min(x, root.offsetWidth - w - 8)) + 'px', y: Math.max(8, Math.min(y, root.offsetHeight - h - 8)) + 'px', left: x + w * 2 > root.offsetWidth };
+  }
+  show(float) {
+    if (typeof document !== 'undefined') {
+      if (!(this.state || {}).float) this.back = document.activeElement;
+      setTimeout(() => { const el = document.getElementById('float'); if (el) el.focus(); }, 0);
+    }
+    this.setState({ float, fly: '' });
+  }
+  hide(more) {
+    const b = this.back;
+    this.back = null;
+    this.setState({ float: null, ...more });
+    if (b && b.focus) setTimeout(() => b.focus(), 0);
+  }
+  keys(ev) {
+    if (ev.key === 'Escape') { ev.preventDefault(); this.hide(); return; }
+    const menu = ev.currentTarget.closest('[role="menu"]');
+    if (!menu || (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp')) return;
+    ev.preventDefault();
+    const xs = [...menu.querySelectorAll('[role="menuitem"]')], i = xs.indexOf(ev.currentTarget);
+    xs[(i + (ev.key === 'ArrowDown' ? 1 : xs.length - 1)) % xs.length].focus();
+  }
+  // The one menu shape (INTEGRATION.md, 3.1). openIn and goTo are lists of [name, href]; changes are rows.
+  // In the past every thing gets Compare with Now; one with a history also gets restore, a row of its own.
+  shape({ href, openIn = [], goTo = [], secret, changes = [], incident, ask, past, restore }) {
+    const one = (t, xs) => (xs.length === 0 ? [] : xs.length === 1 ? [[t + ' ' + xs[0][0], xs[0][1] || (() => this.hide())]] : [[t, xs]]);
+    const none = () => this.hide();
+    return [
+      ['Open', href, '↩'], ...one('Open In', openIn), ...(goTo.length ? ['-', ...one('Go To', goTo)] : []),
+      '-', ['Copy Name', none, '⌘C'], ...(secret ? [] : [['Copy az Command', none]]), ['Copy Link', none],
+      ...(past ? ['-', ['Compare with Now', 'Compare.dc.html'], ...(restore ? [restore] : [])] : []),
+      ...(changes.length ? ['-', ...changes] : []),
+      '-', ['Pin to Band', none], ['Alert Me When…', none], ...(incident ? [['Add to Incident', none]] : []),
+      '-', ['Ask the Lead', ask, '⌘L']
+    ];
+  }
+  // rows: '-' a separator · [text, href, key] a link · [text, fn, key] an action · [text, null, reason] disabled · [text, [['a', href], ['b']]] a submenu
+  items(rows) {
+    const s = this.state || {};
+    return rows.map((r, n) => {
+      const [t, to, key] = r === '-' ? [] : r;
+      const sub = Array.isArray(to), link = typeof to === 'string';
+      return {
+        t, sep: r === '-', link, sub, act: r !== '-' && !link && !sub, id: n === 0 ? 'float' : 'mi' + n,
+        href: link ? to : '', key: to === null ? '' : key || '', why: to === null ? key : '', off: to === null ? 'true' : 'false',
+        items: sub ? to.map(([x, href]) => ({ t: x, href: href || '', link: !!href, act: !href })) : [], open: sub && s.fly === t, go: sub ? () => this.setState({ fly: s.fly === t ? '' : t }) : to || (() => {})
+      };
+    });
+  }
+  // Colours a line of code: this.code('int DaysLeft(IClock clock)', 'cs') gives [{ c: class, t: text }].
+  // cs (also java, ts, rs) · sql · json · yaml · sh · kql. Any other language: one plain piece, never a guess.
+  code(text, lang) {
+    const src = String(text === undefined || text === null ? '' : text), C = {
+      cs: 'abstract as async await base bool break byte case catch char class const continue decimal default delegate do double else enum event explicit export extends false finally fixed float for foreach from function get goto if implements implicit import in init int interface internal is let lock long namespace new null object operator out override package params private protected public readonly record ref return sbyte sealed set short sizeof static string struct super switch this throw true try typeof uint ulong undefined unsafe using var virtual void volatile when where while with yield',
+      sql: 'add all alter and as asc between by case create cross delete desc distinct drop else end exists false from full group having in index inner insert interval into is join left like limit not null offset on or order outer primary right select set table then true union update using values view when where with bigint boolean char date integer jsonb numeric text timestamp timestamptz uuid varchar',
+      json: 'true false null', yaml: 'true false null yes no', sh: 'if then else fi for in do done while case esac export',
+      kql: 'and ago asc between bin by contains count datatable desc distinct extend has in join kind let limit make-series mv-expand not on or order parse project project-away render sort startswith summarize take top union where with'
+    }, L = { java: 'cs', ts: 'cs', js: 'cs', rs: 'cs' }[lang] || lang;
+    if (!C[L]) return [{ c: '', t: src }];
+    const words = new Set(C[L].split(' ')), out = [], put = (c, t) => { const p = out[out.length - 1]; if (p && p.c === c) p.t += t; else out.push({ c, t }); };
+    const note = { sql: '--[^\\n]*', sh: '#[^\\n]*', yaml: '#[^\\n]*', json: '\\/\\/[^\\n]*' }[L] || '\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?(?:\\*\\/|$)';
+    const re = new RegExp('(' + note + ')|([$@]*"(?:[^"\\\\\\n]|\\\\.)*"?|\'(?:[^\'\\\\\\n]|\\\\.)*\'?)|(\\d{4}-\\d\\d-\\d\\d(?: \\d\\d:\\d\\d(?::\\d\\d)?)?|[\\u2212]?\\d[\\d_]*(?:\\.\\d+)?(?:[a-zA-Z%]{1,2}\\b)?)|(@[A-Za-z]\\w*|\\[[A-Z]\\w*\\])|([A-Za-z_][\\w-]*[\\w]|[A-Za-z_])|([\\s\\S])', 'g');
+    const path = /^\s*(?:using|namespace|package|import)\s/.test(src);
+    let first = L === 'sh', m;
+    while ((m = re.exec(src))) {
+      const t = m[0], after = src.slice(re.lastIndex), before = src.slice(0, m.index);
+      if (m[1]) put('sc', t);
+      else if (m[2]) put((L === 'json' || L === 'yaml') && /^\s*:/.test(after) ? 'sp' : 'ss', t);
+      else if (m[3]) put('sn', t);
+      else if (m[4]) put(L === 'cs' && !/[\w\])]$/.test(before) ? 'sa' : '', t);
+      else if (m[5]) {
+        // A hyphen joins words only where the language has such names.
+        if (L !== 'sh' && L !== 'yaml' && L !== 'kql' && t.includes('-')) { const k = t.indexOf('-'); re.lastIndex = m.index + k; out.push(...this.code(t.slice(0, k), L).map((x) => ({ ...x, c: x.c || (/\.$/.test(before) && L === 'cs' ? 'sp' : '') }))); continue; }
+        if (first && !/-$/.test(before)) { put('sx', t); first = false; }
+        else if (words.has(L === 'sql' ? t.toLowerCase() : t) && !/\.$/.test(before)) put('sk', t);
+        else if (L === 'yaml') put(/^\s*:/.test(after) ? 'sp' : '', t);
+        else if (L === 'sh') put(/\$\{?$/.test(before) ? 'sp' : '', t);
+        else if (/^\s?(?:<[^<>()]*>)?\(/.test(after) && !/^\s\(/.test(L === 'cs' ? '' : after)) put('sf', t);
+        else if (L === 'cs' && path) put('', t);
+        else if (L === 'cs' && /[^.]\.$|^\.$/.test(before) && (!/^\.[A-Z]/.test(after) || /(?:^|[^\w.])[a-z_]\w*(?:\.\w+)*\.$|\)\.$/.test(before))) put('sp', t);
+        else put(L === 'cs' && /^[A-Z]/.test(t) ? 'sy' : '', t);
+      } else { put('', t); if (L === 'sh' && /[|;&]/.test(t)) first = true; if (L === 'sh' && t === '$' && /^\s/.test(after)) { const p = out.map((x) => x.t).join(''); out.length = 0; put('', p); first = true; } }
+    }
+    return out;
+  }
+  // A block of code whose lit part is out of view to the right opens scrolled to it.
+  componentDidUpdate() { this.see(); }
+  see() {
+    if (typeof document === 'undefined' || !document.querySelectorAll) return;
+    for (const el of document.querySelectorAll('[data-see]')) {
+      const box = el.closest('.cbk, .code'), to = box ? Math.max(0, Math.min(el.offsetLeft - 12, el.offsetLeft + el.offsetWidth + 56 - box.clientWidth)) : 0;
+      if (box && box.dataset.seen !== String(to) && el.offsetLeft + el.offsetWidth > box.clientWidth) { box.scrollLeft = to; box.dataset.seen = String(to); }
+    }
+  }
+  // This round's part. The page is Logs, as at 10:47, with the query the Lead ran at 10:46.
+  says0 = 'Reads 50 of 2,140 log lines of r-0f3a2';
+  steps() { return [{ id: '5', r: 'lead', count: '5 of 6', b: 'Where the api throws', w: '1 kind of error, 62 times at 10:46' }, { id: '6', r: 'lead', count: '6 of 6', b: '50 of 2,140 log lines', w: 'r-0f3a2, newest first: every error names line 41' }]; }
+  base(a) { return a.follow ? { query: 'throws' } : {}; }
+  marks(v, a) {
+    // Every line the same shape: when, which replica, then the line as it was logged. The Lead names one field: Source.
+    const cert = '"Route":"GET /api/v1/certificates","Query":"expiringWithin=30"', E = ['x2k4p', 'Error', '"EventId":1041,"Category":"Orders.Api.Certificates","Revision":"r-0f3a2",' + cert + ',"Exception":"System.NullReferenceException","Message":"Object reference not set to an instance of an object",', '"Source":"CertificateExpiryMapper.cs:41"', ',"Status":500,"DurationMs":1876}'];
+    const info = (rep, route, st, ms) => [rep, 'Information', '"EventId":1000,"Category":"Orders.Api.Requests","Revision":"r-0f3a2","Route":"' + route + '","Status":' + st + ',"DurationMs":' + ms + ',"TraceFlags":"01","Host":"ca-orders-np-eus-api"}', '', ''];
+    const slow = (rep, ms) => [rep, 'Warning', '"EventId":2010,"Category":"Orders.Api.Data","Revision":"r-0f3a2","Message":"Slow query on ordersdb","Sql":"SELECT id, issuer, expires_at FROM certificates WHERE expires_at < $1","DurationMs":' + ms + '}', '', ''];
+    const L = [E, slow('x2k4p', 1604), info('m7d2q', 'GET /api/v1/orders/{id}', 200, 38), info('x2k4p', 'GET /healthz', 200, 2), info('m7d2q', 'GET /api/v1/orders/{id}', 200, 41), info('x2k4p', 'POST /api/v1/certificates/{id}/renew', 202, 84), info('m7d2q', 'GET /api/v1/orders/{id}', 200, 36), info('m7d2q', 'GET /healthz', 200, 2), info('x2k4p', 'GET /api/v1/orders/{id}', 200, 39), ['m7d2q', ...E.slice(1, 4), ',"Status":500,"DurationMs":1912}'], slow('m7d2q', 1622), info('x2k4p', 'GET /api/v1/orders/{id}', 200, 40)];
+    const pad = (n, w) => String(n).padStart(w, '0'), bars = Array.from({ length: 38 }, (_, i) => 54 + 7 * Math.sin(i * 1.7) + 4 * Math.sin(i * 0.6)), bar = (h) => (n, i) => 'M' + (i * 1000 / 38 + 2).toFixed(1) + ' 24v-' + h(n, i).toFixed(1) + 'h' + (1000 / 38 - 4).toFixed(1) + 'V24Z';
+    return {
+      kq: a.on('5') ? 'code lit box' : 'code', all: bars.map(bar((n) => n / 3)).join(''), err: bars.map(bar((n, i) => (i < 2 ? 0 : 1))).join(''),
+      lines: L.map(([rep, lv, x, see, z], i) => { const ms = 23910 - i * 178, at = '10:47:' + pad(Math.floor(ms / 1000), 2) + '.' + pad(ms % 1000, 3), head = '{"Level":"' + lv + '",' + x; return { head: [{ c: 'sc', t: at + '  ' }, { c: '', t: rep + '  ' }], a: this.code(head, 'json'), see: see ? this.code(see, 'json') : null, z: this.code(z, 'json'), flag: !i, tip: at + ' ' + rep + ' ' + head + see + z }; })
+    };
+  }
+  // A click in the page while following: he looks around, and his place is kept.
+  stray(e) { if (e.target.closest && e.target.closest('.page > .body') && this.at0().follow && !(this.state || {}).away) this.setState({ away: true }); }
+  // Following: which of the board's steps he is at. pos and sel are state; the tweaks give the first ones.
+  at0() {
+    const st = this.state || {}, pos = st.pos || { 'Not following': 'quiet', Following: 'follow' }[this.props.position] || 'follow', X = this.steps();
+    const want = st.sel === undefined ? { ...{} }[this.props.lit] || '6' : String(st.sel), i = Math.max(0, X.findIndex((x) => x.id === want));
+    return { pos, follow: pos === 'follow', i, cur: X[i], X, on: (id) => pos === 'follow' && X[i].id === id };
+  }
+  // What the page itself shows: what the step needs, unless he changed it.
+  own() { return { ...this.base(this.at0()), ...Object.fromEntries(Object.entries(this.state || {}).filter(([, x]) => x !== undefined)) }; }
+  renderVals() {
+    const v = this.pageVals(), st = this.state || {}, a = this.at0(), c = a.cur, set = (o) => this.setState(o), same = a.X.filter((x) => x.r === c.r), k = same.indexOf(c);
+    const clear = { away: false, pk: undefined, sec: undefined, run: undefined, job: undefined, tab: undefined, query: undefined, kql: undefined, words: undefined, env: undefined, only: undefined, t: null };
+    const go = (x) => () => (x ? set({ ...clear, pos: 'follow', sel: x.id }) : null), away = !!st.away && a.follow, last = same[same.length - 1];
+    const ran = v.ran, news = !ran ? '' : typeof ran === 'object' ? ran.text : / runs in Terminal/.test(ran) ? ran : ran + ' runs in Terminal';
+    const fx = {
+      fsw: { is: a.follow ? 'true' : 'false', r: a.follow ? c.r : 'lead', go: a.follow ? () => set({ ...clear, pos: 'quiet', held: false }) : go(a.X[0]) }, fswLead: a.follow && c.r === 'lead', fswBuilder: a.follow && c.r === 'builder',
+      quiet: !a.follow, follow: a.follow, r: a.follow ? c.r : 'lead', page: 'page' + (a.follow ? ' held' : ''), isLead: c.r === 'lead', isBuilder: c.r === 'builder', says: 'Following the ' + (c.r === 'lead' ? 'Lead' : 'Builder'),
+      start: go(a.X.find((x) => x.id === '6')), prev: go(same[k - 1]), next: go(same[k + 1]), skip: go(last), behind: !away && !c.part && k < same.length - 1, there: c.there || '',
+      count: 'Step ' + c.count, b: away ? 'You are looking around' : c.b, w: away ? 'Your place is kept: ' + c.b : st.held ? 'held' : c.w, prog: c.prog || (k < same.length - 1 ? same.length - 1 - k + (k === same.length - 2 ? ' step ahead' : ' steps ahead') : 'Working on this step'),
+      gap: away ? '6px' : '-5px', hold: away ? go(c) : () => set({ held: !st.held }), holdT: away ? 'Go Back' : st.held ? 'Continue' : 'Hold', news,
+      segs: c.part ? same.map((x, n) => ({ l: 'calc(10px + ' + n * 14 + '%)', w: '13.6%', o: n < k ? '1' : n === k ? '.7' : '.2' })) : [{ l: '10px', w: away ? '0%' : '40%', o: '1' }],
+      ask: v.ask ? this.code(v.ask.cmd, 'sh') : [], ...this.marks(v, a)
+    };
+    const told = v.said ? 'You: “' + v.said.text + '” I’m reading it.' : '';
+    return { ...v, fx, line: { ...v.line, text: told || (a.follow ? (c.r === 'lead' ? 'Looks at ' + c.b : this.says0) : this.says0), act: '', fix: false, href: '' }, lineView: a.on('6'), holdShow: a.follow ? 'none' : 'inline-flex', rows: v.rows.map((r, i) => ({ ...r, tc: a.on('5') ? 'tr lit' : 'tr', flag: a.on('5') && !i })) };
+  }
+  pageVals() {
+    const theme = /light/i.test(this.props.theme ?? '') ? 'light' : 'dark';
+    if (this.props.show === 'past' && (this.state || {}).t === undefined) this.state = { ...this.state, t: 636 };
+    const s = this.own(), set = (o) => this.setState(o), time = this.clockOf(), min = time.min, past = time.past;
+    const from = (h, m) => min >= h * 60 + m;
+    const broken = from(10, 41), asOf = past ? ' at ' + time.hm : '';
+    const WORD = { ok: 'Healthy', bad: 'Failing', wait: 'Waits for you', warn: 'To watch', run: 'Deploying', none: 'Not yet' };
+    const RANK = { bad: 0, wait: 1, warn: 2, run: 3, none: 4, ok: 5 };
+    const word = (x) => ({ ...x, word: WORD[x.s] });
+    const since = (m) => { const x = Math.floor(min) - m; return x < 60 ? x + ' min' : Math.floor(x / 60) + ' h ' + (x % 60) + ' min'; };
+    // Any live thing: its menu and the composer that quotes it.
+    const live = (thing, opens, changes = []) => {
+      const t = word({ sub: '', ...thing });
+      const ask = (ev) => this.show({ kind: 'say', ...this.at(ev, 320, 140), thing: t });
+      const rows = this.shape({ ...opens, changes, ask, past, incident: t.s === 'bad' });
+      return { ...t, rows, more: 'Actions for ' + t.name, tell: ask, menu: (ev) => this.show({ kind: 'menu', thing: t, rows, ...this.at(ev, 248, rows.length * 24 + 38) }) };
+    };
+    const plan = (id) => { if (PLAN[id]) this.show({ kind: 'ask', id }); };
+    const change = (t, id) => (past ? [t, null, 'Back to Now first'] : [t, () => plan(id)]);
+    const RG = 'rg-orders-containers-nonprod-eus-001', CA = 'ca-orders-np-eus-api';
+
+    // Every change: what it runs, what it does, who is on it now, how to undo.
+    const PLAN = {
+
+    };
+
+    const env = s.env || 'nonprod', np = env === 'nonprod', failing = np && broken, short = { dev: 'd', nonprod: 'np', prod: 'p' }[env];
+    const envs = [['dev', 'ok', 'nothing new'], ['nonprod', broken ? 'bad' : 'ok', broken ? '2 new kinds' : 'nothing new'], ['prod', 'ok', 'nothing new']]
+      .map(([id, st, sum]) => word({ id, s: st, sum, tip: 'log-orders-' + id + '-eus-001', on: id === env ? 'true' : 'false', pick: () => set({ env: id, all: false }) }));
+
+    // Queries: name, words, KQL, seconds, what it read.
+    const Q = {
+      share: ['5xx share per revision', '5xx share per api revision, last 2 hours', 'AppRequests\n| where TimeGenerated > ago(2h) and AppRoleName == "api"\n| summarize failed = countif(toint(ResultCode) >= 500), total = count()\n    by AppVersion, bin(TimeGenerated, 10m)\n| extend share = round(100.0 * failed / total, 1)', '1.4 s'],
+      slow: ['Slowest endpoints', 'slowest api endpoints, last hour', 'AppRequests\n| where TimeGenerated > ago(1h) and AppRoleName == "api"\n| summarize calls = count(), p95 = percentile(DurationMs, 95) by Name\n| order by p95 desc\n| take 20', '1.1 s'],
+      throws: ['Where the api throws', 'where does the api throw today', 'AppExceptions\n| where TimeGenerated > ago(1d) and AppRoleName == "api"\n| summarize count(), first = min(TimeGenerated)\n    by ExceptionType, Method, AppVersion\n| order by count_ desc', '2.2 s'],
+      one: ['One request, every log', 'everything about request 4bf92f35…', 'union AppRequests, AppDependencies, AppTraces, AppExceptions\n| where OperationId == "4bf92f3577b34da6a3ce929d0e0e4736"\n| project TimeGenerated, AppRoleName, Type, Name, DurationMs\n| order by TimeGenerated asc', '0.6 s']
+    };
+    const id = Q[s.query] ? s.query : 'share', now = Q[id], kql = s.kql === undefined ? now[2] : s.kql;
+    const load = (k) => set({ query: k, kql: undefined, words: undefined, busy: false, cancelled: false, all: false });
+    const finish = () => { if (this.wait) clearTimeout(this.wait); this.wait = null; };
+    const start = (more) => {
+      finish();
+      set({ ...more, busy: true, cancelled: false });
+      if (typeof setTimeout !== 'undefined') this.wait = setTimeout(() => { this.wait = null; this.setState({ busy: false }); }, 1400);
+    };
+    // Words pick the query that shares most of them.
+    const nearest = (text) => {
+      const w = text.toLowerCase().split(/\W+/).filter((x) => x.length > 2);
+      return Object.keys(Q).map((k) => [k, w.filter((x) => (Q[k][0] + ' ' + Q[k][1]).toLowerCase().includes(x)).length]).sort((a, b) => b[1] - a[1])[0][0];
+    };
+    // Editor colours for KQL.
+    const toks = [];
+    const RE = /("[^"\n]*"?)|\b(where|summarize|extend|project|order|union|take|by|and|or|asc|desc|in|has|between)\b|\b(\d[\w.]*)|\b([a-z_]+)(?=\()|\b(App[A-Z]\w*s|AppDependencies)\b/g;
+    let pos = 0;
+    for (const m of kql.matchAll(RE)) {
+      if (m.index > pos) toks.push({ t: kql.slice(pos, m.index), c: 'plain' });
+      toks.push({ t: m[0], c: m[1] ? 'ss' : m[2] ? 'sk' : m[3] ? 'sn' : m[4] ? 'sf' : 'sp' });
+      pos = m.index + m[0].length;
+    }
+    if (pos < kql.length) toks.push({ t: kql.slice(pos), c: 'plain' });
+
+    // Rows of the result. first is the link; the cells follow it.
+    const openRequest = { href: 'Journey.dc.html', openIn: [['HTTP Client', 'Tools.dc.html'], ['Logs']], goTo: [['Source', 'Editor.dc.html'], ['App', 'App.dc.html'], ['Commit'], ['Ticket', 'Main.dc.html']] };
+    const openLine = { href: 'Editor.dc.html', goTo: [['Source', 'Editor.dc.html'], ['Request', 'Journey.dc.html'], ['Replica', 'App.dc.html']] };
+    const only = (text) => () => this.hide({ q: text, err: false });
+    const row = (st, first, cells, href, opens, acts = []) => ({ ...live({ s: st, name: first, sub: cells.map((x) => x[0]).join(' · ') }, { ...opens, href }, acts), first, href, cells: cells.map(([t, c]) => ({ t, c: c || 'num' })) });
+    const n = (x) => Math.round(x).toLocaleString('en-US');
+    const per = { dev: 600, nonprod: 4000, prod: 24000 }[env], good = { dev: 'r-4e1c9', nonprod: 'r-8c1d4', prod: 'r-77ad1' }[env], goodRate = { dev: 0, nonprod: 0.1, prod: 0.02 }[env];
+    const bins = [];
+    for (let m = 540; m < min; m += 10) {
+      const to = Math.min(m + 10, min), split = np && to > 641 ? Math.max(m, 641) : to;
+      const bin = (rev, a, b, rate, bad) => bins.push(row(bad ? 'bad' : 'ok', this.hm(m) + (bad ? ' to ' + this.hm(b) : ''), [[rev, 'mono'], [n(per * (b - a) / 10)], [n(per * (b - a) / 10 * rate / 100)], [rate.toFixed(env === 'prod' ? 2 : 1) + '%', bad ? 'num str' : 'num']], bad ? 'Journey.dc.html' : 'App.dc.html', bad ? openRequest : { goTo: [['Revision', 'App.dc.html']] }));
+      if (split > m) bin(env === 'dev' && m < 636 ? 'older' : good, m, split, goodRate);
+      if (split < to) bin('r-0f3a2', split, to, 3.11, true);
+    }
+    const T = {
+      share: ['12px 128px minmax(0,1fr) 96px 72px 72px 52px', [['10 minutes'], ['Revision'], ['Requests', 1], ['Failed', 1], ['5xx', 1]], bins.reverse()],
+      slow: ['12px minmax(0,1fr) 96px 96px 52px', [['Endpoint'], ['Calls', 1], ['p95', 1]], [
+        row(failing ? 'warn' : 'ok', 'GET /api/v1/certificates', [[failing ? '1,240' : '1,310'], [failing ? '1.9 s' : { dev: '180 ms', nonprod: '250 ms', prod: '240 ms' }[env]]], 'Journey.dc.html', openRequest),
+        row('ok', 'POST /api/v1/certificates/{id}/renew', [['96'], ['84 ms']], 'Journey.dc.html', openRequest), row('ok', 'GET /api/v1/orders/{id}', [['8,410'], ['38 ms']], 'Journey.dc.html', openRequest)]],
+      throws: ['12px minmax(0,1fr) 200px 96px 72px 72px 52px', [['Exception'], ['Where'], ['Revision'], ['First', 1], ['Count', 1]], failing ? [row('bad', 'NullReferenceException', [['CertificateExpiryMapper.cs:41', 'mono'], ['r-0f3a2', 'mono'], ['10:41'], [this.at0().on('5') ? '62' : n((min - 641) * 212 / 17)]], 'Editor.dc.html', openLine, [['Make an Alert…', () => plan('alert')]])] : []],
+      one: ['12px 104px 56px minmax(0,1fr) 72px 52px', [['Time'], ['App'], ['What'], ['Took', 1]], failing && min >= 647 ? [
+        ['ok', '10:46:12.104', 'bff', 'Proxying GET /api/v1/certificates to the api', ''], ['ok', '10:46:12.151', 'api', 'Listing certificates expiring within 30 days for ‹customer›', ''], ['warn', '10:46:13.821', 'api', 'Slow query 1 610 ms (limit 500 ms): certificates by expires_at', '1.61 s'],
+        ['bad', '10:46:13.861', 'api', 'NullReferenceException at CertificateExpiryMapper.Map (CertificateExpiryMapper.cs:41)', ''], ['bad', '10:46:14.006', 'bff', 'The api answered 500 for GET /certificates', '1.90 s']].map(([st, at, app, what, took]) => row(st, at, [[app, 'mono'], [what, 'mono'], [took]], what.startsWith('Null') ? 'Editor.dc.html' : 'Journey.dc.html', what.startsWith('Null') ? openLine : openRequest)) : []]
+    }[id];
+    const loud = T[2].filter((r) => r.s !== 'ok'), quiet = T[2].filter((r) => r.s === 'ok');
+    const busy = !!s.busy, chart = id === 'share' && s.view !== 'table';
+
+    // The chart: one line per revision, the changes above it, and the alert you are about to make.
+    const X = (m) => ((m - 540) / 107) * 1000, Y = (v) => (140 - v * 35).toFixed(1);
+    const wob = (m) => goodRate * (1 + 0.4 * Math.sin(m * 0.7));
+    const line1 = (a, b, f) => { const out = []; for (let m = a; m <= b; m += 2) out.push(X(m).toFixed(1) + ',' + Y(f(m))); if (b >= a) out.push(X(b).toFixed(1) + ',' + Y(f(b))); return out.join(' ') || '0,140'; };
+    const goodPts = line1(540, np ? Math.min(min, 641) : min, wob);
+    const badPts = failing ? line1(641, min, (m) => (m < 644 ? 0.1 + (m - 641) : 3.1 + 0.12 * Math.sin(m))) : '0,140';
+    const marks = [[598, 'bad', '', '09:58 deploy-orders #51918 failed', 'nonprod'], [637, '', 'config', '10:37 Certificates:Issuer emptied', 'nonprod'], [641, '', 'deploy', '10:41 api r-0f3a2 live', 'nonprod'], [636, '', 'deploy', '10:36 api r-4e1c9 live', 'dev']]
+      .filter((m) => m[4] === env && m[0] <= min).map(([m, st, k, tip]) => ({ x: (X(m) / 10).toFixed(2) + '%', s: st, k, cls: k ? 'kd' : 'mk', tip: tip + '. Shows the minute before', jump: () => set({ t: m - 1, playing: false }) }));
+    const thr = s.thr === undefined ? '2' : s.thr, limit = Number(thr) || 0;
+    const tried = limit <= goodRate ? 'fires all day' : failing && limit < 3 ? 'fires once in 24 h, 10:45' : 'never fires in 24 h';
+
+    const PLANQ = 'Q=\'' + Q.share[2].replace('ago(2h)', 'ago(15m)').replace(/\n\s*/g, ' ') + '\'';
+    PLAN.alert = id === 'throws'
+      ? ['Alert when the api throws in ' + env + '?', env, 'az monitor scheduled-query create -n alert-orders-api-throws-' + env + ' -g rg-orders-containers-' + env + '-eus-001 --scopes ‹log-orders-' + env + '-eus-001› --condition "count \'Q\' > 0" --condition-query Q=\'AppExceptions | where AppRoleName == "api"\' --evaluation-frequency 5m --window-size 15m --severity 2', [['Does', 'Checks every 5 minutes and tells the same people as HTTP 5xx'], ['Costs', 'About $1.50 a month'], ['Watch', 'API errors already fires on this'], ['Undo', 'az monitor scheduled-query delete, same name']], 'Make Alert', 'New alert']
+      : ['Alert on 5xx above ' + limit + '% per revision in ' + env + '?', env, 'az monitor scheduled-query create -n alert-orders-5xx-per-revision-' + env + ' -g rg-orders-containers-' + env + '-eus-001 --scopes ‹log-orders-' + env + '-eus-001› --condition "max share from \'Q\' > ' + limit + '" --condition-query ' + PLANQ + ' --evaluation-frequency 5m --window-size 15m --severity 2', [['Does', 'Checks every 5 minutes and tells the same people as HTTP 5xx'], ['Now', 'On the last 24 hours it ' + tried], ['Costs', 'About $1.50 a month'], ['Watch', 'HTTP 5xx already fires on this. This one names the revision' + (env === 'prod' ? '. This changes prod.' : '')], ['Undo', 'az monitor scheduled-query delete, same name']], 'Make Alert', 'New alert'];
+
+    // Kinds of line that were not there before.
+    const news = !failing ? [] : [
+      ['bad', 'NullReferenceException at CertificateExpiryMapper.cs:41', 212, 'NullReference'], ['warn', 'Slow query on ordersdb: SELECT … FROM certificates WHERE expires_at < $1', 1240, 'Slow query']
+    ].map(([st, name, count, key]) => ({ ...live({ s: st, name, sub: 'new since 10:41' }, openLine, [['Filter by This', only(key)], change('Make an Alert…', 'alert')]), href: 'Editor.dc.html', first: '10:41', count: n(count * (min - 641) / 17), only: only(key), jump: () => set({ t: 640, playing: false }) }));
+
+    // The stream. It moves one line every 2 s; in the past it stands at the time shown.
+    const L = failing ? [
+      ['bad', 'x2k4p', 'NullReferenceException in CertificateExpiryMapper.Map at CertificateExpiryMapper.cs:41', 1], ['bad', 'x2k4p', 'GET /api/v1/certificates?expiringWithin=30 → 500 in 1,876 ms'], ['ok', 'm7d2q', 'GET /api/v1/orders/‹4410› → 200 in 38 ms'],
+      ['warn', 'm7d2q', 'Slow query on ordersdb: SELECT … FROM certificates WHERE expires_at < $1 · 1,604 ms', 1], ['ok', 'x2k4p', 'GET /healthz → 200 in 2 ms'], ['bad', 'm7d2q', 'NullReferenceException in CertificateExpiryMapper.Map at CertificateExpiryMapper.cs:41', 1], ['bad', 'm7d2q', 'GET /api/v1/certificates?expiringWithin=30 → 500 in 1,912 ms'], ['ok', 'x2k4p', 'POST /api/v1/certificates/‹8812›/renew → 202 in 84 ms']
+    ] : ['GET /api/v1/certificates?expiringWithin=30 → 200 in 212 ms', 'GET /healthz → 200 in 2 ms', 'Sent order.confirmed to sbt-fulfilment', 'GET /api/v1/orders/‹4410› → 200 in 36 ms', 'POST /api/v1/certificates/‹8812›/renew → 202 in 79 ms', 'GET /api/v1/certificates?expiringWithin=30 → 200 in 207 ms', 'GET /healthz → 200 in 2 ms', 'GET /api/v1/orders/‹2093› → 200 in 41 ms'].map((t) => ['ok', { dev: 'q9t1c', nonprod: 'h3n8w', prod: 'a8k2m' }[env], t]);
+    const ticks = s.tick || 0, held = !!s.hs || !!s.paused, shift = Math.floor((s.hs ? s.heldAt || 0 : ticks) / 2), base = past ? Math.floor(min * 60) : 38844 + shift * 2;
+    const q = s.q || '', err = !!s.err;
+    const lines = L.map((_, i) => L[(((i - shift) % L.length) + L.length) % L.length]).map(([st, rep, text, src], i) => {
+      const sec = base - i * 2, href = src ? 'Editor.dc.html' : 'Journey.dc.html';
+      return { ...live({ s: st, name: text, sub: rep }, { ...openLine, href }, [['Filter by This', only(text.split(' ').slice(0, 2).join(' '))], ['Show Around This Time', () => this.hide({ t: Math.min(657, Math.floor(sec / 60)), playing: false })], ...(st === 'bad' && src ? [['Analyze Stack Trace…', 'Editor.dc.html']] : [])]), href, rep, loud: st !== 'ok', src: !!src, at: this.hm(sec / 60) + ':' + String(sec % 60).padStart(2, '0') };
+    }).filter((r) => (!err || r.s === 'bad') && r.name.toLowerCase().includes(q.toLowerCase()));
+
+    PLAN.follow = ['Follow the api’s logs in Terminal?', env, 'az containerapp logs show -n ca-orders-' + short + '-eus-api -g rg-orders-containers-' + env + '-eus-001 --follow --tail 50', [['Does', 'Only reads. Close the tab to stop']], 'Follow', 'Follow api logs'];
+
+    const kinds = news.length;
+    const h = word({
+      s: failing ? 'bad' : 'ok', title: failing ? 'Nonprod' + asOf + ' has one new error' : { dev: 'Dev', nonprod: 'Nonprod', prod: 'Prod' }[env] + asOf + ' logs nothing new',
+      facts: failing ? n((min - 641) * 212 / 17) + ' times since 10:41, all from r-0f3a2 · 1 new slow query' : { dev: '60', nonprod: '400', prod: '2,400' }[env] + ' requests a minute'
+    });
+    const line = { text: s.told ? 'You: “' + s.told + '” I’m reading it.' : failing ? 'Every failure is r-0f3a2 at CertificateExpiryMapper.cs:41. r-8c1d4 never logged it.' : '', fix: failing && !past };
+    const src = { dev: ['8 s', '12 s', '0.4'], nonprod: ['6 s', '9 s', '1.9'], prod: ['5 s', '11 s', '6.2'] }[env];
+    const sources = [['log-orders-' + env + '-eus-001', src[0], 'Log Analytics · ' + src[2] + ' GB a day'], ['appi-orders-' + short + '-eus', src[1], 'Application Insights, stored in the workspace above']]
+      .map(([name, lag, tip]) => ({ ...live({ s: 'ok', name, sub: tip }, { href: 'Resources.dc.html', goTo: [['Infra File', 'Editor.dc.html'], ['Cost', 'Cost.dc.html']] }), lag, tip: name + ' · ' + tip }));
+    const own = s.kept ? [{ name: s.kept, words: s.kept, took: '', on: 'false', pick: () => load(id) }] : [];
+
+    // What floats: the menu, the composer or the confirm. The show tweak opens one for the board.
+    const spot = { x: '300px', y: '480px', left: false };
+    const demo = ({ menu: { kind: 'menu', ...spot, thing: lines[0], rows: lines[0] && lines[0].rows }, point: news[0] && { kind: 'say', ...spot, y: '640px', thing: news[0] }, confirm: { kind: 'ask', id: 'alert' } })[this.props.show ?? ''];
+    const fl = s.float === undefined ? demo : s.float, is = (kind) => !!fl && fl.kind === kind;
+    const p = is('ask') ? PLAN[fl.id] : null;
+    const leadOpen = s.lead === undefined ? this.props.show === 'lead' : s.lead;
+    const send = (text) => this.hide({ lead: true, said: { ...fl.thing, text } });
+    const shared = {
+      theme, time, h, line, env, runs: from(9, 58) ? '2' : '1', fired: String((from(10, 44) ? 3 : 0) + (from(10, 49) ? 1 : 0)),
+      tellTip: 'Quotes this page: Logs, ' + env + ', ' + time.hm + '. ↩ sends',
+      tellPage: (ev) => { const t = ev.key === 'Enter' ? ev.target.value.trim() : ''; if (!t) return; ev.target.value = ''; set({ told: t, said: word({ s: h.s, name: 'Logs', sub: env + ', ' + time.hm, text: t }) }); },
+      fix: () => set({ lead: true, said: word({ s: 'bad', name: 'api r-0f3a2', sub: '212 failures', text: 'Fix this on ORD-812.' }) }),
+      lead: leadOpen, leadOn: leadOpen ? 'true' : 'false', openLead: () => set({ lead: !leadOpen }), closeLead: () => set({ lead: false }), said: s.said || null,
+      more: is('more') ? fl : null, openMore: (ev) => this.show({ kind: 'more', ...this.at(ev, 248, 60) }),
+      menu: is('menu') ? { ...fl, ...fl.thing, items: this.items(fl.rows), fly: 'float menu fly' + (fl.left ? ' left' : '') } : null,
+      say: is('say') ? { ...fl, ...fl.thing, quick: ['Why?', 'Fix it', 'Watch it'].map((t) => ({ t, go: () => send(t) })) } : null,
+      typed: (ev) => { this.text = ev.target.value; }, send: () => { const t = (this.text || '').trim(); this.text = ''; if (t) send(t); },
+      ask: p ? { title: p[0], env: p[1], cmd: p[2], rows: p[3].map(([k, v]) => ({ k, v })), yes: p[4], run: () => this.hide({ ran: p[5] }) } : null,
+      ran: s.ran || '', dismiss: () => set({ ran: '' }), close: () => this.hide(), keys: (ev) => this.keys(ev)
+    };
+
+    return {
+      ...shared,
+
+      envs, words: s.words === undefined ? now[1] : s.words, kql, toks, idle: !busy, busy,
+      typeWords: (ev) => set({ words: ev.target.value }), askWords: (ev) => { if (ev.key === 'Enter' && ev.target.value.trim()) start({ query: nearest(ev.target.value), kql: undefined, words: ev.target.value }); },
+      typeKql: (ev) => set({ kql: ev.target.value }), runKey: (ev) => { if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)) { ev.preventDefault(); start({}); } },
+      run: () => start({}), cancel: () => { finish(); set({ busy: false, cancelled: true }); },
+      stat: busy ? 'Reading…' : s.cancelled ? 'Cancelled. This is the last result' : T[2].length + (T[2].length === 1 ? ' row · ' : ' rows · ') + now[3] + (id === 'share' ? ' · ' + n(per * 12) + ' requests read' : ''),
+      canChart: id === 'share' && !busy, canAlert: (id === 'share' || id === 'throws') && !busy && !past, isChart: chart ? 'true' : 'false', isTable: chart ? 'false' : 'true', toChart: () => set({ view: 'chart' }), toTable: () => set({ view: 'table' }),
+      chart: chart && !busy, table: !chart && !busy, chartText: failing ? '5xx share: ' + good + ' near 0.1% until 10:41, then r-0f3a2 near 3.1%' : '5xx share: ' + good + ' near ' + goodRate + '%',
+      thr, tried, setThr: (ev) => set({ thr: ev.target.value }), thrPath: 'M0 ' + Y(Math.min(4, Math.max(0, limit))) + 'H1000', goodPts, badPts, hasBad: failing, goodName: good, goodShare: goodRate.toFixed(env === 'prod' ? 2 : 1) + '%', marks,
+      alertGo: () => plan('alert'), cols: T[0], heads: T[1].map(([t, right]) => ({ t, c: right ? 'num' : 'clip' })), rows: s.all || !loud.length || id === 'one' ? T[2] : loud, hasRest: id !== 'one' && loud.length > 0 && quiet.length > 0, rest: String(quiet.length), restOpen: s.all ? 'true' : 'false', toggleRest: () => set({ all: !s.all }),
+      saved: [...own, ...Object.keys(Q).map((k) => ({ name: Q[k][0], words: Q[k][1], took: Q[k][3], on: k === id ? 'true' : 'false', pick: () => load(k) }))], savedCount: String(4 + own.length), kept: !!s.kept, keep: () => set({ kept: (s.words === undefined ? now[1] : s.words) || 'My query' }),
+      recent: [['10:57', 'share'], ['10:53', 'one'], ['10:46', 'throws']].filter((r) => r[0] <= time.hm).map(([at, k]) => ({ at, words: Q[k][1], took: Q[k][3], pick: () => load(k) })), sources,
+      news, newCount: kinds ? String(kinds) : '', hasNew: kinds > 0, noNew: !kinds,
+      streamTitle: past ? 'Lines at ' + time.hm : 'Live', lines, noLines: !lines.length, flows: !held && !past, held: held || past, hold: past ? time.now : () => set(held ? { hs: false, paused: false } : { hs: true, heldAt: ticks }), holdTip: past ? 'Back to Now' : held ? 'Resume' : 'Pause',
+      streamStat: past ? '' : s.hs ? n((ticks - (s.heldAt || 0)) * { dev: 1, nonprod: 6.7, prod: 40 }[env]) + ' waiting' : { dev: '60', nonprod: '400', prod: '2,400' }[env] + ' a minute', q, filter: (ev) => set({ q: ev.target.value }), errOnly: err ? 'true' : 'false', toggleErr: () => set({ err: !err }), follow: () => plan('follow')
+    };
+  }
+}
+</script>
+</body>
+</html>

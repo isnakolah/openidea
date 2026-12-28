@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Registry: images and where they run</title>
+<title>Container registry: images, findings, cleanup</title>
 <script src="./support.js"></script>
 </head>
 <body>
@@ -10,492 +10,744 @@
 <helmet>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-body{margin:0;background:#26282c;color-scheme:dark}
-.ide{--bg-island:#191a1c;--bg-elev:#212326;--bg-hover:#ffffff17;--bg-pressed:#ffffff29;--bg-selected:#2a4371;--border-content:#33353b;--border-strong:#40434a;--border-error:#80383e;--border-warning:#694820;--fg-strong:#dfe1e5;--fg:#d1d3d9;--fg-secondary:#9fa2a8;--fg-muted:#8c8f95;--accent:#3871e1;--link:#71a1fe;--danger:#f57e84;--warning:#d59637;--success:#6db083;--info:#548af7;--mono:"JetBrains Mono",ui-monospace,monospace;font-family:Inter,system-ui,sans-serif;font-size:13px;color:var(--fg)}
-:where(.ide) button{font:inherit;color:inherit;cursor:default}
+body{margin:0}
+.ide{color-scheme:dark;
+--bg-frame:#26282c;--bg-island:#191a1c;--bg-elev:#212326;--bg-popup:#26282c;--bg-tooltip:#33353b;--bg-field:#191a1c;--bg-hover:#ffffff17;--bg-pressed:#ffffff29;--bg-selected:#2a4371;--bg-tab-selected:#233558;--bg-track:#40434a;--border-content:#33353b;--border-strong:#40434a;--border-popup:#40434a;--border-tab-selected:#2e4d89;--fg-strong:#dfe1e5;--fg:#d1d3d9;--fg-secondary:#9fa2a8;--fg-muted:#8c8f95;--fg-faint:#5f6269;
+--accent:#3871e1;--on-accent:#ffffff;--link:#71a1fe;--danger:#f57e84;--warning:#d59637;--success:#6db083;--info:#548af7;--bg-feedback-error:#56272b;--border-feedback-error:#80383e;--bg-feedback-warning:#44321d;--border-feedback-warning:#694820;--bg-feedback-success:#203b2a;--border-feedback-success:#29583c;--bg-feedback-info:#233558;--border-feedback-info:#2e4d89;
+--fg-editor:#bcbec4;--syn-keyword:#cf8e6d;--syn-string:#6aab73;--syn-number:#2aacb8;--syn-function:#56a8f5;--syn-property:#c77dbb;--syn-tag:#d5b778;--syn-comment:#7a7e85;--chart-1:#3871e1;--chart-2:#42c3d4;--chart-before:#8c8f95;--map-line:#4b5059;
+--env-dev-bg:#191a1c;--env-dev-fg:#dfe1e5;--env-dev-line:#5f6269;--env-nonprod-bg:#40434a;--env-nonprod-fg:#dfe1e5;--env-nonprod-line:#5f6269;--env-prod-bg:#dfe1e5;--env-prod-fg:#191a1c;--env-prod-line:#dfe1e5;--kind-deploy:#3871e1;--kind-config:#c77dbb;--kind-database:#2aa395;--kind-events:#b78cf2;--kind-infra:#9fa2a8;--role-lead:#b3ae60;--role-builder:#2aa395;--role-tester:#6db083;--role-reviewer:#c77dbb;--status-testing:#3bb0ba;--status-review:#b78cf2;
+--shadow-popup:0 6px 20px rgba(0,0,0,.45);--shadow-dialog:0 0 0 .5px rgba(0,0,0,.6),0 10px 24px rgba(0,0,0,.35),0 24px 72px rgba(0,0,0,.45);
+--mono:"JetBrains Mono",ui-monospace,Menlo,monospace;font-family:Inter,system-ui,sans-serif;font-size:13px;line-height:1.4;color:var(--fg)}
+.ide[data-theme="light"]{color-scheme:light;
+--bg-frame:#e9eaee;--bg-island:#ffffff;--bg-elev:#f7f8f9;--bg-popup:#ffffff;--bg-tooltip:#ffffff;--bg-field:#ffffff;--bg-hover:#00000012;--bg-pressed:#00000020;--bg-selected:#d0dffe;--bg-tab-selected:#e3ebfe;--bg-track:#dddfe4;--border-content:#dddfe4;--border-strong:#d1d3d9;--border-popup:#d1d3d9;--border-tab-selected:#a7c5ff;--fg-strong:#000000;--fg:#000000;--fg-secondary:#5f6269;--fg-muted:#6c707e;--fg-faint:#9fa2a8;
+--accent:#3871e1;--on-accent:#ffffff;--link:#2f5eb9;--danger:#c54e58;--warning:#a56906;--success:#338555;--info:#3871e1;--bg-feedback-error:#fff6f5;--border-feedback-error:#ffc4c5;--bg-feedback-warning:#fff6e9;--border-feedback-warning:#f4cd9a;--bg-feedback-success:#f5faf3;--border-feedback-success:#bbdbc2;--bg-feedback-info:#f7f8ff;--border-feedback-info:#bdd3ff;
+--fg-editor:#080808;--syn-keyword:#0033b3;--syn-string:#067d17;--syn-number:#1750eb;--syn-function:#00627a;--syn-property:#871094;--syn-tag:#0033b3;--syn-comment:#8c8c8c;--chart-1:#2f5eb9;--chart-2:#1f9483;--chart-before:#8b8e94;--map-line:#aeb3c2;
+--env-dev-bg:#ffffff;--env-dev-fg:#000000;--env-dev-line:#a8adbd;--env-nonprod-bg:#dddfe4;--env-nonprod-fg:#000000;--env-nonprod-line:#c3c5cb;--env-prod-bg:#27282e;--env-prod-fg:#ffffff;--env-prod-line:#27282e;--kind-deploy:#3871e1;--kind-config:#871094;--kind-database:#1f9483;--kind-events:#8250c4;--kind-infra:#6c707e;--role-lead:#9e880d;--role-builder:#1f9483;--role-tester:#338555;--role-reviewer:#871094;--status-testing:#0b7c88;--status-review:#8250c4;
+--shadow-popup:0 6px 20px rgba(0,0,0,.12);--shadow-dialog:0 0 0 .5px rgba(0,0,0,.1),0 10px 24px rgba(0,0,0,.1),0 24px 72px rgba(0,0,0,.2);}
+:where(.ide) *{box-sizing:border-box}
+:where(.ide) button{font:inherit;color:inherit;cursor:default;border:0;background:none;padding:0;text-align:left}
 :where(.ide) a{color:var(--link);text-decoration:none}
 :where(.ide) a:hover{text-decoration:underline}
-.ide button:focus-visible,.ide a:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+:where(.ide) h1,:where(.ide) h2{margin:0;font-size:13px;font-weight:600;color:var(--fg-strong)}
+:where(.ide) h1{font-size:15px}
+.ide button:focus-visible,.ide a:focus-visible,.ide summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .ide svg{display:block;flex:none}
+.ide ::placeholder{color:var(--fg-muted)}
+.mono{font-family:var(--mono);font-size:12px}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.sub{font-size:12px;color:var(--fg-secondary)}
+.clip{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mk{flex:none;display:inline-block;width:12px;height:12px}
-.view{display:flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:0;border-radius:6px;background:none;color:var(--fg-secondary)}
-.view:hover{background:var(--bg-hover);text-decoration:none}
-.view[aria-current="page"]{color:var(--fg-strong);background:var(--bg-pressed)}
-.tab{display:flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:0;background:none;color:var(--fg-secondary)}
-.tab:hover{color:var(--fg-strong);text-decoration:none}
-.tab[aria-current="page"]{color:var(--fg-strong);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent)}
-.tab[aria-disabled="true"]{color:#6f737a}
-.badge{min-width:16px;height:16px;box-sizing:border-box;padding:0 4px;border-radius:4px;background:color-mix(in srgb,var(--info) 22%,transparent);color:var(--fg-strong);font-size:11px;line-height:16px;text-align:center;font-weight:400}
-.gbtn{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border:0;border-radius:4px;background:transparent;box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-strong);white-space:nowrap}
-.gbtn:hover{background:color-mix(in srgb,transparent 94%,#dfe1e5)}
-.switch{display:flex;align-items:center;gap:8px;height:28px;padding:0 6px;border:0;border-radius:6px;background:none;color:var(--fg)}
-.switch:hover{background:var(--bg-hover)}
-.jl{position:relative;display:inline;background:none;border:0;border-bottom:1px dotted #4d6fae;border-radius:0;padding:0;font:inherit;color:#71a1fe;text-align:left;cursor:pointer}
-.jl:hover{color:#8db4ff;text-decoration:none}
-.jl:focus-visible{outline:2px solid #3871e1;outline-offset:2px}
-.pop{display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:5;width:230px;background:#26282c;border:1px solid #40434a;border-radius:8px;padding:8px 10px;box-shadow:0 8px 24px rgba(0,0,0,.45);font-family:Inter,system-ui,sans-serif;font-size:12px;font-weight:400;letter-spacing:0;color:#d1d3d9;line-height:1.45;white-space:normal;text-align:left;pointer-events:none}
-.pop b{display:block;color:#dfe1e5;font-weight:600;margin-bottom:2px}
-.pop.up{top:auto;bottom:calc(100% + 6px)}
-.pop.r{left:auto;right:0}
-.jl:hover .pop,.jl:focus-visible .pop{display:block}
-.mono{font-family:var(--mono)}
-.crumbs{display:flex;align-items:center;gap:8px;min-height:28px}
-.crumbs nav{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--fg-muted)}
-.seg{display:flex;gap:2px;padding:2px;border-radius:6px;box-shadow:inset 0 0 0 1px var(--border-strong)}
-.segb{height:22px;padding:0 10px;border:0;border-radius:4px;background:none;color:var(--fg-secondary);font-size:12px}
-.segb:hover{color:var(--fg-strong)}
-.segb[aria-pressed="true"]{background:var(--bg-pressed);color:var(--fg-strong);font-weight:500}
-.stchip{flex:none;padding:0 6px;line-height:20px;border-radius:4px;font-size:12px;font-weight:600}
-.metaRow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;font-size:12px;color:var(--fg-secondary)}
-.metaRow b{font-weight:500;color:var(--fg-strong)}
-.card{display:flex;flex-direction:column;border:1px solid var(--border-content);border-radius:10px;background:var(--bg-elev);min-width:0}
-.cardHead{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 12px;border-bottom:1px solid var(--border-content);flex:none}
-.cardHead h2{margin:0;font-size:13px;font-weight:600;color:var(--fg-strong);white-space:nowrap}
-.sub{font-size:12px;color:var(--fg-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.col{display:flex;flex-direction:column;gap:14px;min-width:0}
-.pbtn{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border:0;border-radius:4px;background:var(--accent);color:#ffffff;font-weight:500;white-space:nowrap;text-decoration:none}
-.pbtn:hover{background:#3d79ee;text-decoration:none}
-.fchip{height:24px;padding:0 8px;border:0;border-radius:4px;background:transparent;color:var(--fg-secondary);font-size:12px}
-.fchip:hover{background:var(--bg-hover);color:var(--fg-strong)}
-.fchip[aria-pressed="true"]{background:var(--bg-pressed);color:var(--fg-strong)}
-.ib{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border:0;border-radius:4px;background:none;color:var(--fg-secondary)}
+.mk[data-s="ok"]{background:var(--success);-webkit-mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M6%201A5%205%200%201%201%206%2011A5%205%200%200%201%206%201ZM3.041%206.745L5.314%209.018L9.057%204.859L7.943%203.855L5.257%206.839L4.102%205.684Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat;mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M6%201A5%205%200%201%201%206%2011A5%205%200%200%201%206%201ZM3.041%206.745L5.314%209.018L9.057%204.859L7.943%203.855L5.257%206.839L4.102%205.684Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat}
+.mk[data-s="bad"]{background:var(--danger);-webkit-mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M3.25%203.25L8.75%208.75M8.75%203.25L3.25%208.75%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat;mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M3.25%203.25L8.75%208.75M8.75%203.25L3.25%208.75%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat}
+.mk[data-s="wait"]{background:var(--warning);-webkit-mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M2%208.25L3.25%206.5V4.5A2.75%202.75%200%200%201%208.75%204.5V6.5L10%208.25Z%22%20fill%3D%22%23000%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M4.5%2010H7.5A1.5%201.5%200%200%201%204.5%2010Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat;mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M2%208.25L3.25%206.5V4.5A2.75%202.75%200%200%201%208.75%204.5V6.5L10%208.25Z%22%20fill%3D%22%23000%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M4.5%2010H7.5A1.5%201.5%200%200%201%204.5%2010Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat}
+.mk[data-s="warn"]{background:var(--warning);-webkit-mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M6%202L10.25%2010.25L1.75%2010.25ZM5.25%205h1.5v2h-1.5zM5.25%208h1.5v1.5h-1.5z%22%20fill%3D%22%23000%22%2F%3E%3Cpath%20d%3D%22M6%202L10.25%2010.25L1.75%2010.25Z%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat;mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M6%202L10.25%2010.25L1.75%2010.25ZM5.25%205h1.5v2h-1.5zM5.25%208h1.5v1.5h-1.5z%22%20fill%3D%22%23000%22%2F%3E%3Cpath%20d%3D%22M6%202L10.25%2010.25L1.75%2010.25Z%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat}
+.mk[data-s="run"]{background:var(--info);-webkit-mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Ccircle%20cx%3D%226%22%20cy%3D%226%22%20r%3D%224.25%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%2F%3E%3Cpath%20d%3D%22M6%201.75A4.25%204.25%200%200%201%206%2010.25Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat;mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Ccircle%20cx%3D%226%22%20cy%3D%226%22%20r%3D%224.25%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%2F%3E%3Cpath%20d%3D%22M6%201.75A4.25%204.25%200%200%201%206%2010.25Z%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat}
+.mk[data-s="none"]{background:var(--fg-muted);-webkit-mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Ccircle%20cx%3D%226%22%20cy%3D%226%22%20r%3D%224.25%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat;mask:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2012%2012%22%20fill%3D%22none%22%3E%3Ccircle%20cx%3D%226%22%20cy%3D%226%22%20r%3D%224.25%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.5%22%2F%3E%3C%2Fsvg%3E') center / contain no-repeat}
+.shell{position:relative;display:flex;gap:6px;padding:6px 6px 38px;background:var(--bg-frame)}
+.page{flex:1;min-width:0;display:flex;flex-direction:column;border-radius:10px;background:var(--bg-island);container:page / inline-size}
+.bar{flex:none;display:flex;align-items:center;gap:2px;height:40px;padding:0 8px;border-bottom:1px solid var(--border-content)}
+.bar nav,.tabs nav{display:flex;gap:2px}
+.view,.tab{display:flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:6px;color:var(--fg-secondary);white-space:nowrap}
+:where(.ide) a.view,:where(.ide) a.tab{color:var(--fg-secondary)}
+.view:hover,.tab:hover{background:var(--bg-hover);text-decoration:none}
+.ide .view[aria-current="page"]{background:var(--bg-pressed);color:var(--fg-strong)}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--warning)}
+.tabs{flex:none;display:flex;align-items:center;gap:4px;height:38px;padding:0 8px;border-bottom:1px solid var(--border-content)}
+.ide .tab[aria-current="page"]{background:var(--bg-tab-selected);box-shadow:inset 0 0 0 1px var(--border-tab-selected);color:var(--fg-strong)}
+.tab.more{display:none}
+@container page (max-width:1000px){.tab.late:not([aria-current]){display:none}.tab.more{display:flex}}
+.badge{min-width:16px;height:16px;padding:0 4px;border-radius:4px;background:var(--bg-pressed);color:var(--fg-strong);font-size:11px;line-height:16px;text-align:center;font-variant-numeric:tabular-nums}
+.time{display:flex;align-items:center;gap:4px;height:28px;padding:0 8px 0 2px;border-radius:6px;font-size:12px;color:var(--fg-secondary)}
+.time[data-past="true"]{padding-right:2px;background:var(--bg-feedback-info);box-shadow:inset 0 0 0 1px var(--border-feedback-info)}
+.time .mono{color:var(--fg-strong)}
+.vpn{display:flex;align-items:center;gap:4px;height:28px;padding:0 8px;border-radius:6px;font-size:12px}
+:where(.ide) a.vpn{color:var(--fg-secondary)}
+.vpn:hover{background:var(--bg-hover);text-decoration:none}
+.crumbs{display:flex;align-items:center;gap:4px;height:24px;font-size:12px;color:var(--fg-muted)}
+.crumbs [aria-current]{color:var(--fg-strong)}
+.body{flex:1;display:flex;flex-direction:column;gap:16px;padding:12px 16px 16px}
+.head{display:flex;flex-direction:column;gap:6px}
+.state{display:flex;align-items:center;gap:8px;min-height:28px}
+.state h1{flex:none;white-space:nowrap}
+.facts{flex:1}
+@container page (max-width:1250px){.state{flex-wrap:wrap}.state h1{margin-right:auto}.facts{order:9;flex:1 0 100%;padding-left:20px}}
+.lead1{display:flex;align-items:center;gap:8px;height:32px;padding:0 4px 0 8px;border-radius:6px;background:var(--bg-elev);font-size:12px}
+.lead1 .clip{flex:1;color:var(--fg)}
+.tell{flex:none;width:200px;height:24px}
+.lead1>.ib{margin-left:auto}
+.face{flex:none;width:20px;height:20px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;color:var(--role-lead);background:color-mix(in srgb,var(--role-lead) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--role-lead) 40%,transparent)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;height:28px;padding:0 16px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-strong);white-space:nowrap}
+:where(.ide) a.btn{color:var(--fg-strong)}
+.btn:hover{background:var(--bg-hover);text-decoration:none}
+.btn.primary{background:var(--accent);box-shadow:none;color:var(--on-accent)}
+.btn.primary:hover{background:color-mix(in srgb,var(--accent) 86%,var(--fg-strong))}
+.btn.ghost{padding:0 8px;box-shadow:none;color:var(--fg-secondary)}
+.btn.ghost:hover{color:var(--fg-strong)}
+.btn.sm{height:24px;padding:0 10px;font-size:12px}
+.btn.ghost.sm{padding:0 6px}
+.btn:disabled{background:none;box-shadow:inset 0 0 0 1px var(--border-content);color:var(--fg-faint)}
+.ib{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:6px;color:var(--fg-muted)}
+:where(.ide) a.ib{color:var(--fg-muted)}
 .ib:hover{background:var(--bg-hover);color:var(--fg-strong)}
-.say{display:flex;flex-direction:column;gap:8px;padding:12px;font-size:13px;line-height:1.45}
-.say header{display:flex;align-items:center;gap:6px;height:20px}
-.say header b{font-weight:600;color:var(--fg-strong)}
-.say header time,.say header small{font-size:12px;color:var(--fg-muted)}
-.say p{margin:0;color:var(--fg-strong)}
-.acts{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.scrim{position:absolute;inset:0;z-index:20;background:rgba(0,0,0,.5)}
-.dlg{position:absolute;z-index:21;left:50%;top:150px;transform:translateX(-50%);box-sizing:border-box;width:580px;display:flex;flex-direction:column;gap:12px;padding:16px;background:var(--bg-elev);border:1px solid var(--border-strong);border-radius:10px;box-shadow:0 18px 50px rgba(0,0,0,.55)}
-.dlg h2{margin:0;font-size:15px;font-weight:600;color:var(--fg-strong)}
-.dlg p{margin:0;line-height:1.45}
-.opts{display:flex;flex-direction:column;gap:6px}
-.opt{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border:0;border-radius:6px;background:transparent;box-shadow:inset 0 0 0 1px var(--border-strong);text-align:left}
-.opt b{font-weight:500;color:var(--fg-strong)}
-.opt span{font-size:12px;color:var(--fg-secondary)}
-.opt[aria-checked="true"]{box-shadow:inset 0 0 0 2px var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
-.cmdh{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--fg-muted)}
-.cmd{margin:0;font-family:var(--mono);font-size:12px;line-height:18px;color:#bcbec4;background:#191a1c;border:1px solid var(--border-content);border-radius:6px;padding:10px 12px;white-space:pre-wrap;word-break:break-all}
-.dnote{display:flex;gap:8px;font-size:12px;color:var(--fg-secondary);line-height:1.4}
-.dacts{display:flex;justify-content:flex-end;gap:8px}
-@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(109,176,131,.5)}70%{box-shadow:0 0 0 5px rgba(109,176,131,0)}100%{box-shadow:0 0 0 0 rgba(109,176,131,0)}}
-@media (prefers-reduced-motion: reduce){.livedot{animation:none!important}}
-.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--border-content);border:1px solid var(--border-content);border-radius:10px;overflow:hidden}
-.kpi{display:flex;flex-direction:column;gap:2px;padding:9px 12px 9px;background:var(--bg-elev);min-width:0}
-.kl{font-size:11px;color:var(--fg-muted)}
-.kv{display:flex;align-items:center;gap:6px;font-size:17px;font-weight:600;color:var(--fg-strong);font-variant-numeric:tabular-nums;line-height:24px;white-space:nowrap}
-.kv small{font-size:12px;font-weight:400;color:var(--fg-secondary)}
-.kd{font-size:11px;color:var(--fg-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.meter{height:4px;border-radius:2px;background:#2b2d30;overflow:hidden;margin:3px 0 1px}
-.meter i{display:block;height:100%;background:var(--fg-secondary);border-radius:2px}
-.mx{display:grid;grid-template-columns:168px 124px 88px repeat(3,minmax(0,1fr));gap:10px;align-items:center;padding:6px 12px}
-.mxH{font-size:11px;color:var(--fg-muted);padding-top:8px;padding-bottom:6px;border-bottom:1px solid var(--border-content)}
-.mxH span{display:flex;align-items:center;gap:6px}
-.grp{display:flex;align-items:center;gap:8px;padding:8px 12px 4px;font-size:11px;color:var(--fg-muted)}
-.grp b{font-family:var(--mono);font-weight:500;font-size:12px;color:var(--fg-strong)}
-.mrow{border-radius:6px;margin:0 6px;padding-left:6px;padding-right:6px;transition:background-color 1.2s}
-.mrow:hover{background:var(--bg-hover)}
-.mrow[data-sel="true"]{background:var(--bg-selected)}
-.pick{display:flex;flex-direction:column;gap:1px;align-items:flex-start;border:0;background:none;padding:0;text-align:left;min-width:0}
-.pick b{font-family:var(--mono);font-size:12px;font-weight:500;color:var(--fg-strong)}
-.pick span,.two span{font-family:var(--mono);font-size:11px;color:var(--fg-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.two{display:flex;flex-direction:column;gap:1px;min-width:0;font-size:12px;color:var(--fg)}
-.cell{display:flex;flex-direction:column;gap:1px;min-width:0;padding:4px 6px;margin:-4px -6px;border-radius:4px}
-.cell .c1{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--fg-strong);white-space:nowrap;overflow:hidden}
-.cell .c1 .mono{font-size:12px}
-.cell .c2{padding-left:18px;font-size:11px;color:var(--fg-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cell .dash{color:#6f737a;font-size:12px}
-.cell a,.cell .jl{font-size:12px}
-.envcol{background:rgba(56,113,225,.07)}
-.dl{display:grid;grid-template-columns:96px minmax(0,1fr);gap:8px 12px;margin:0;padding:12px;font-size:12px}
-.dl dt{color:var(--fg-muted)}
-.dl dd{margin:0;color:var(--fg);min-width:0;overflow-wrap:anywhere;line-height:1.45}
-.dl dd .mono{font-size:12px;color:var(--fg-strong)}
-.runs{display:flex;flex-direction:column;gap:4px}
-.runs span{display:flex;align-items:center;gap:6px}
-.tags{display:flex;flex-wrap:wrap;gap:4px}
-.tags span{font-family:var(--mono);font-size:11px;padding:0 6px;line-height:18px;border-radius:4px;background:#2b2d30;color:var(--fg-secondary)}
-.cardFoot{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 12px;border-top:1px solid var(--border-content);font-size:12px;color:var(--fg-muted);margin-top:auto}
-.find{display:flex;flex-direction:column;gap:3px;padding:8px 12px;border-top:1px solid var(--border-content);font-size:12px}
-.find .f1{display:flex;align-items:center;gap:8px;color:var(--fg-strong)}
-.sev{flex:none;padding:0 5px;line-height:16px;border-radius:4px;font-size:11px;font-weight:600}
-.find .f2{padding-left:0;color:var(--fg-secondary);font-family:var(--mono);font-size:11px}
-.lead1{display:flex;align-items:flex-start;gap:8px;padding:10px 12px;font-size:12px;color:var(--fg);line-height:1.45}
-.ev{display:grid;grid-template-columns:40px 54px minmax(0,1fr);gap:10px;align-items:start;padding:6px 12px;font-size:12px;transition:background-color 1.2s}
-.ev+.ev{border-top:1px solid var(--border-content)}
-.ev time{font-family:var(--mono);font-size:11px;color:var(--fg-muted);line-height:18px}
-.ev em{justify-self:start;font-style:normal;padding:0 5px;line-height:16px;border-radius:4px;background:#2b2d30;color:var(--fg-secondary);font-size:11px;font-weight:600;margin-top:1px}
-.ev .et{display:flex;flex-direction:column;gap:1px;min-width:0;line-height:18px}
-.ev .et b{font-weight:400;color:var(--fg-strong)}
-.ev .et span{font-size:11px;color:var(--fg-muted);line-height:15px}
-.kvl{display:grid;grid-template-columns:110px minmax(0,1fr);gap:7px 12px;margin:0;padding:10px 12px;font-size:12px}
-.kvl dt{color:var(--fg-muted)}
-.kvl dd{margin:0;min-width:0;overflow-wrap:anywhere}
-.sw{display:flex;align-items:center;gap:8px;height:24px;padding:0 4px;border:0;border-radius:4px;background:none;color:var(--fg-secondary);font-size:12px}
-.sw:hover{background:var(--bg-hover)}
-.dlg.wide{width:700px}
-@media (prefers-reduced-motion: reduce){.mrow,.ev{transition:none}}
+.ib[aria-pressed="true"],.ib[aria-expanded="true"]{background:var(--bg-selected);color:var(--fg-strong)}
+.chip,.env,.kind{flex:none;display:inline-flex;align-items:center;gap:4px;height:18px;padding:0 6px;border-radius:4px;font-size:11px;white-space:nowrap}
+.chip{box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-secondary)}
+.env{font-weight:600;text-transform:uppercase}
+.env[data-env="local"]{box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-secondary)}
+.env[data-env="dev"]{background:var(--env-dev-bg);color:var(--env-dev-fg);box-shadow:inset 0 0 0 1px var(--env-dev-line)}
+.env[data-env="nonprod"]{background:var(--env-nonprod-bg);color:var(--env-nonprod-fg);box-shadow:inset 0 0 0 1px var(--env-nonprod-line)}
+.env[data-env="prod"]{background:var(--env-prod-bg);color:var(--env-prod-fg);box-shadow:inset 0 0 0 1px var(--env-prod-line)}
+.kind{color:var(--fg-strong);background:color-mix(in srgb,var(--k,var(--kind-infra)) 24%,transparent)}
+.kd{flex:none;display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--k,var(--kind-infra))}
+[data-k="deploy"]{--k:var(--kind-deploy)}[data-k="config"]{--k:var(--kind-config)}[data-k="database"]{--k:var(--kind-database)}[data-k="events"]{--k:var(--kind-events)}[data-k="infra"]{--k:var(--kind-infra)}
+.kd[data-k="config"]{border-radius:2px}
+.pick{display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;border-radius:6px;font-size:12px;color:var(--fg-secondary);white-space:nowrap}
+.pick:hover{background:var(--bg-hover)}
+.pick[aria-pressed="true"]{background:var(--bg-selected);color:var(--fg-strong)}
+.sec{display:flex;flex-direction:column;gap:4px;min-width:0}
+.sh{display:flex;align-items:center;gap:8px;height:24px}
+.sh .end{margin-left:auto;display:flex;align-items:center;gap:4px;font-size:12px}
+.sh .n{color:var(--fg-muted);font-size:12px;font-variant-numeric:tabular-nums}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+@container page (max-width:1250px){.two{grid-template-columns:minmax(0,1fr)}}
+.tbl{font-size:12px;border-top:1px solid var(--border-content)}
+.tr{position:relative;display:grid;grid-template-columns:var(--cols);column-gap:8px;align-items:center;height:24px;padding:0 4px;border-radius:4px;color:var(--fg-secondary)}
+.tr>*{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr>.mk{overflow:visible}
+.tr.th{font-size:11px;color:var(--fg-muted)}
+.tr:not(.th):hover,.tr:focus-within{background:var(--bg-hover)}
+.tr .c{display:flex;justify-content:center}
+.ide .hit{color:var(--fg-strong)}
+.hit::after{content:"";position:absolute;inset:0;border-radius:4px}
+.hit:hover{text-decoration:none}
+.tr>.acts{position:relative;z-index:1;display:flex;justify-content:flex-end;gap:2px;overflow:visible;opacity:0}
+.tr>.acts:hover,.tr>.acts:focus-within{z-index:2}
+.tr:hover>.acts,.tr:focus-within>.acts,.tr>.acts.on{opacity:1}
+.fold{display:flex;align-items:center;gap:6px;height:24px;padding:0 4px;border-radius:4px;font-size:12px;color:var(--fg-secondary)}
+.fold:hover{background:var(--bg-hover);color:var(--fg-strong)}
+.fold[aria-expanded="true"]>svg{transform:rotate(90deg)}
+.field{display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;border-radius:4px;background:var(--bg-field);box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-muted)}
+.field:focus-within{box-shadow:inset 0 0 0 1px var(--accent),0 0 0 1px var(--accent)}
+.field input,.field textarea{flex:1;min-width:0;padding:0;border:0;outline:0;background:none;font:inherit;color:var(--fg-strong);resize:none}
+.kv{display:grid;grid-template-columns:120px minmax(0,1fr);gap:4px 12px;margin:0;font-size:12px}
+.kv dt{color:var(--fg-muted)}
+.kv dd{margin:0;color:var(--fg-strong)}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.kpi{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 8px;padding:6px 10px;border-radius:6px;background:var(--bg-elev);font-size:11px;color:var(--fg-secondary)}
+:where(.ide) a.kpi{color:var(--fg-secondary)}
+.kpi:hover{background:color-mix(in srgb,var(--fg-strong) 8%,var(--bg-elev));text-decoration:none}
+.kpi b{display:flex;align-items:center;gap:6px;font-size:15px;font-weight:600;color:var(--fg-strong);font-variant-numeric:tabular-nums;white-space:nowrap}
+.beat{width:96px;height:12px}
+.code{margin:0;padding:8px 10px;border-radius:6px;background:var(--bg-elev);font-family:var(--mono);font-size:12px;line-height:1.5;white-space:pre;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:var(--scrollbar-thumb) transparent;color:var(--fg-editor)}
+.lns{display:grid;grid-template-columns:minmax(100%,max-content);padding:8px 0}
+.lns>*{display:block;min-height:18px;margin:0;padding:0 10px}
+.ide{--syn-type:#bcbec4;--syn-annotation:#b3ae60;--syn-shell-command:#c57633;--scrollbar-thumb:#ffffff33;--fg-icon:#ced0d6}
+.ide[data-theme="light"]{--syn-type:#000000;--syn-annotation:#9e880d;--syn-shell-command:#0073bf;--scrollbar-thumb:#00000033;--fg-icon:#6c707e}
+.sy{color:var(--syn-type)}.sa{color:var(--syn-annotation)}.sx{color:var(--syn-shell-command)}
+.sk{color:var(--syn-keyword)}.ss{color:var(--syn-string)}.sn{color:var(--syn-number)}.sf{color:var(--syn-function)}.sp{color:var(--syn-property)}.st{color:var(--syn-tag)}.sc{color:var(--syn-comment)}
+.scrim{position:fixed;inset:0;z-index:20}
+.ide .scrim:focus-visible{outline:none}
+.float{position:absolute;z-index:21;border:1px solid var(--border-popup);border-radius:10px;background:var(--bg-popup);box-shadow:var(--shadow-popup);color:var(--fg-strong)}
+.menu{width:288px;padding:6px}
+.mi{display:flex;align-items:center;gap:8px;width:100%;height:24px;padding:0 8px;border-radius:4px;white-space:nowrap}
+:where(.ide) a.mi{color:var(--fg-strong)}
+.mi:hover,.ide .mi:focus-visible{outline:none;background:var(--bg-selected);text-decoration:none}
+.mi[aria-disabled="true"]{background:none;color:var(--fg-faint)}
+.mi .ic{flex:none;display:flex;width:16px;height:16px;color:var(--fg-icon)}
+.mi:hover .ic,.mi:focus-visible .ic{color:var(--fg-strong)}
+.mi[aria-disabled="true"] .ic{color:var(--fg-faint)}
+.mi .ml{flex:0 1 auto;min-width:48px;overflow:hidden;text-overflow:ellipsis}
+.mi .md{flex:0 1000 auto;min-width:0;margin-left:auto;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:var(--fg-muted)}
+.mi[data-red="true"]:not([aria-disabled="true"]):not(:hover):not(:focus-visible){color:var(--danger)}
+.mf{margin:6px -6px -6px;padding:6px;border-top:1px solid var(--border-content)}
+.mf .mi{font-size:12px;color:var(--fg-muted)}
+.mi kbd{margin-left:auto;font-family:system-ui,sans-serif;font-size:12px;color:var(--fg-muted)}
+.mi:hover kbd,.mi:focus-visible kbd{color:var(--fg-strong)}
+.mi svg:last-child:not(:first-child){margin-left:auto;color:var(--fg-muted)}
+.msep{height:1px;margin:4px 8px;background:var(--border-content)}
+.fly{left:calc(100% - 6px);top:-7px}
+.fly.left{left:auto;right:calc(100% - 6px)}
+.jl{position:relative;color:var(--link);border-bottom:1px dotted currentColor}
+.jl:hover{text-decoration:none;border-bottom-style:solid}
+.pop{display:none;position:absolute;z-index:22;left:0;top:calc(100% + 6px);width:240px;padding:6px 10px;border:1px solid var(--border-popup);border-radius:6px;background:var(--bg-tooltip);box-shadow:var(--shadow-popup);font:400 12px/1.4 Inter,system-ui,sans-serif;color:var(--fg);white-space:normal;pointer-events:none}
+.pop b{display:block;font-weight:600;color:var(--fg-strong)}
+.pop.r{left:auto;right:0}
+.jl:hover>.pop,.jl:focus-visible>.pop,.note:hover>.pop,.note:focus-visible>.pop{display:block}
+.note{position:relative}
+.say{width:320px;padding:8px;display:flex;flex-direction:column;gap:8px}
+.quote{display:flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:4px;background:var(--bg-hover);font-size:12px;color:var(--fg-secondary)}
+.quote b{flex:none;max-width:60%;font-weight:600;color:var(--fg-strong)}
+.dlgs{position:absolute;inset:0;z-index:30;display:flex;justify-content:center;align-items:flex-start;padding-top:160px}
+.dlg{position:relative;z-index:21;width:560px;max-width:calc(100% - 48px);padding:16px;display:flex;flex-direction:column;gap:12px;border-radius:10px;background:var(--bg-popup);box-shadow:inset 0 0 0 1px var(--border-popup),var(--shadow-dialog)}
+.dlg .code{background:var(--bg-elev);box-shadow:inset 0 0 0 1px var(--border-content)}
+.dlg .kv{grid-template-columns:72px minmax(0,1fr)}
+.dlg footer{display:flex;justify-content:flex-end;gap:8px}
+.dlg footer .btn{min-width:72px}
+.stat{flex:none;display:flex;align-items:center;gap:2px;height:32px;padding:0 8px;font-size:12px;color:var(--fg-secondary);white-space:nowrap}
+.stat>.path{display:block;flex:0 1 auto;min-width:0;padding:0 8px}
+.stat>.end{flex:none;margin-left:auto;display:flex;align-items:center;gap:2px}
+.stat .bi{display:flex;align-items:center;height:24px;padding:0 6px}
+.shell>.stat{position:absolute;left:0;right:0;bottom:0}
+.pgs{flex:0 1 auto;display:flex;align-items:center;min-width:0;height:32px;margin:0 -8px 0 8px}
+.pge{position:relative;flex:0 1 auto;width:480px;min-width:0;display:flex;align-items:center;height:24px;padding:0 4px 0 0;border:1px solid var(--border-strong);border-right:0;border-radius:6px 0 0 6px;background:var(--bg-island);color:var(--fg);font-size:12px;white-space:nowrap;overflow:hidden}
+.pge>*{flex:none}
+.pge>.nm{flex:1 1 0;display:flex;align-items:center;gap:6px;min-width:51px;height:22px;padding:0 8px 0 7px;overflow:hidden;color:var(--fg);text-align:left}
+.pge .nm>*{flex:none}
+.pge .nm b{flex:0 1 auto;min-width:40px;overflow:hidden;text-overflow:ellipsis;font-weight:600;color:var(--fg-strong)}
+.pge .nm .w{flex:0 1000 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--fg-secondary)}
+.pge>.go{color:var(--link)}
+.pge>.ib{width:18px;height:18px;border-radius:4px;color:var(--fg-muted)}
+.pge>.go{height:18px;padding:0 6px;border-radius:4px;font-size:12px;line-height:18px}
+.pge>.go:hover{background:var(--bg-hover)}
+.pge .mk{width:14px;height:14px}
+.problem{display:flex;align-items:flex-start;gap:8px;padding:8px 8px 8px 12px;border-radius:6px;background:var(--bg-feedback-warning);box-shadow:inset 0 0 0 1px var(--border-feedback-warning);font-size:12px;color:var(--fg-strong)}
+.problem>.mk{margin-top:6px}
+.problem>div{flex:1;min-width:0;padding-top:3px}
+.problem b{font-weight:600}
+.problem summary{width:max-content;margin-top:2px;border-radius:4px;color:var(--fg-secondary);cursor:default}
+.problem .code{margin-top:4px}
+.empty{display:flex;align-items:center;gap:8px;height:48px;padding:0 4px;font-size:12px;color:var(--fg-secondary)}
+.skel{display:block;height:8px;border-radius:4px;background:var(--bg-pressed);animation:skel 1.6s ease-in-out infinite}
+@keyframes skel{50%{opacity:.4}}
+@media (prefers-reduced-motion:reduce){.skel{animation:none}}
+.lead{flex:none;width:320px;display:flex;flex-direction:column;border-radius:10px;background:var(--bg-island)}
+@media (max-width:1240px){.lead{position:absolute;z-index:18;top:6px;right:6px;bottom:38px;border:1px solid var(--border-popup);box-shadow:var(--shadow-popup)}}
+.lead>header{flex:none;display:flex;align-items:center;gap:6px;height:40px;padding:0 8px 0 12px;border-bottom:1px solid var(--border-content)}
+.log{flex:1;display:flex;flex-direction:column;gap:12px;padding:12px}
+.log article{display:flex;flex-direction:column;gap:6px;color:var(--fg-strong)}
+.log article>header{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--fg-muted)}
+.log article>header b{font-size:13px;font-weight:600;color:var(--fg-strong)}
+.log ul{margin:0;padding:0 0 0 16px;font-size:12px;color:var(--fg)}
+.ask{flex:none;padding:8px;border-top:1px solid var(--border-content);display:flex;flex-direction:column;gap:6px}
+.ask .field{height:auto;padding:6px 8px;align-items:flex-end}
+.here{display:flex;align-items:center;gap:4px;font-size:12px}
+.here>a,.here>b{display:flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:6px;font-weight:400;box-shadow:inset 0 0 0 1px var(--border-content)}
+:where(.ide) .here>a{color:var(--fg)}
+.here>a:hover{background:var(--bg-hover);text-decoration:none}
+.here>b{font-weight:600;color:var(--fg-strong);background:var(--bg-tab-selected);box-shadow:inset 0 0 0 1px var(--accent)}
+.here i{width:12px;height:1px;background:var(--map-line)}
+.cr{display:flex;align-items:center;gap:16px;min-height:24px}
+.cr .here{margin-left:auto}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) 344px;gap:16px;align-items:start}
+.imgs{--cols:12px minmax(0,1fr) 56px 104px 120px 120px 120px 80px}
+.find{--cols:12px 120px 64px minmax(0,1fr) 80px}
+.day{--cols:40px 56px minmax(0,1fr) 52px}
+.path{--cols:12px minmax(0,1fr) 88px}
+.lit{color:var(--fg-strong)}
+.up{position:relative;z-index:1}
+.hit b{font-weight:600}
+.hit .mono{margin-left:8px;color:var(--fg-secondary)}
+.tr.on{background:var(--bg-selected);color:var(--fg-strong)}
+.tr.on a{color:var(--fg-strong)}
+.path{font-size:12px}
+.tr.on .mono{color:var(--fg-strong)}
+.at{display:flex;align-items:center;gap:6px}
+.kv.tight{grid-template-columns:64px minmax(0,1fr)}
+.card{display:flex;flex-direction:column;gap:8px;padding:10px 12px 12px;border-radius:6px;background:var(--bg-elev)}
+.card .tr{padding:0}
+.store{display:flex;gap:2px;height:16px;border-radius:4px;overflow:hidden}
+.store i{min-width:2px}
+.key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:var(--fg-secondary)}
+.key span{display:flex;align-items:center;gap:6px}
+.key i{width:10px;height:10px;border-radius:2px}
+.key b{font-weight:600;color:var(--fg-strong);font-variant-numeric:tabular-nums}
+.age{display:flex;align-items:center;gap:8px;height:28px;font-size:12px;color:var(--fg-secondary)}
+.age input{flex:1;min-width:0;margin:0;accent-color:var(--accent)}
+@container page (max-width:1250px){.pair{grid-template-columns:minmax(0,1fr)}}
 </style>
 </helmet>
-<div class="ide" style="position: relative; box-sizing: border-box; min-height: 1300px; padding: 6px; display: flex; flex-direction: column; background: #26282c">
-<div style="flex: 1; display: flex; flex-direction: column; background: var(--bg-island); border-radius: 10px">
-
-<div style="display: flex; align-items: center; gap: 2px; height: 40px; padding: 0 8px; border-bottom: 1px solid var(--border-content); flex: none">
-<nav aria-label="Views" style="display: flex; gap: 2px">
+<div class="ide shell" data-theme="{{theme}}" style="min-height: 908px">
+<div class="page">
+<div class="bar">
+<nav aria-label="Views">
 <a class="view" href="Main.dc.html">Board</a>
 <button class="view">Standup</button>
 <button class="view">Design</button>
 <button class="view">Browser</button>
 <button class="view">Factory</button>
-<a class="view" aria-current="page" href="Azure.dc.html">Azure<i role="img" aria-label="Nonprod: 1 failing" style="width: 6px; height: 6px; border-radius: 50%; background: var(--warning)"></i></a>
+<a class="view" aria-current="page" href="Azure.dc.html">Azure<i class="dot" role="img" aria-label="Nonprod is failing"></i></a>
 </nav>
-<div style="flex: 1"></div>
-<span style="font-size: 12px; color: var(--fg-muted); padding-right: 6px">3 subscriptions · signed in with az CLI</span>
 </div>
-
-<div style="display: flex; flex-direction: column; gap: 12px; padding: 0 16px 16px; flex: 1">
-<div style="display: flex; align-items: center; gap: 2px; border-bottom: 1px solid var(--border-content); margin: 0 -16px; padding: 0 12px">
-<nav aria-label="Azure views" style="display: flex; gap: 2px">
-<a class="tab" aria-current="page" href="Azure.dc.html">System</a>
+<div class="tabs">
+<nav aria-label="Azure">
+<a class="tab" href="Azure.dc.html">System</a>
 <a class="tab" href="Environments.dc.html">Environments</a>
-<a class="tab" href="Pipeline.dc.html">Pipelines <span class="badge" title="2 runs wait for you">2</span></a>
-<a class="tab" href="Alerts.dc.html">Alerts <span class="badge" title="4 alerts firing in nonprod">4</span></a>
-<a class="tab" href="Access.dc.html">Access</a>
-<a class="tab" href="Cost.dc.html">Cost</a>
+<a class="tab" aria-current="page" href="Resources.dc.html">Resources</a>
+<a class="tab" href="Pipeline.dc.html">Pipelines <span class="badge" title="Runs that wait for you or failed">2</span></a>
+<a class="tab" href="Alerts.dc.html">Alerts <span class="badge" title="Alerts firing">4</span></a>
+<a class="tab" href="Logs.dc.html">Logs</a>
+<a class="tab late" href="Access.dc.html">Access</a>
+<a class="tab late" href="Cost.dc.html">Cost</a>
+<button class="tab more" aria-haspopup="menu" title="Access, Cost" onClick="{{openMore}}">More <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></button>
 </nav>
-<div style="flex: 1"></div>
-<span style="display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--fg-secondary); margin-right: 8px"><span class="livedot" style="width: 7px; height: 7px; border-radius: 50%; background: {{liveDot}}; animation: {{pulse}}"></span><span class="mono" style="color: var(--fg-strong)">{{clock}}</span>live</span>
-<a class="tab" href="Settings.dc.html" aria-label="Azure settings" title="Azure settings" style="padding: 0 6px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-<path fill-rule="evenodd" clip-rule="evenodd" d="M3.22655 4.36961C2.92233 4.76924 2.66735 5.20781 2.47037 5.67626L3.30992 7.0943C3.6406 7.65283 3.6406 8.34718 3.30992 8.9057L2.47037 10.3237C2.66736 10.7922 2.92233 11.2308 3.22656 11.6304L4.87261 11.6124C5.52165 11.6053 6.12297 11.9524 6.44133 12.5181L7.24899 13.953C7.49593 13.984 7.74792 14 8.00408 14C8.2602 14 8.51214 13.984 8.75904 13.9531L9.56671 12.5181C9.88507 11.9524 10.4864 11.6053 11.1354 11.6124L12.7816 11.6304C13.0858 11.2308 13.3408 10.7923 13.5377 10.3239L12.6981 8.9057C12.3674 8.34718 12.3674 7.65283 12.6981 7.0943L13.5377 5.67613C13.3408 5.20773 13.0858 4.76921 12.7816 4.36961L11.1354 4.38764C10.4864 4.39475 9.88507 4.04758 9.56671 3.48194L8.75904 2.04693C8.51214 2.01599 8.2602 2 8.00408 2C7.74792 2 7.49594 2.016 7.24899 2.04695L6.44133 3.48194C6.12297 4.04758 5.52165 4.39475 4.87261 4.38764L3.22655 4.36961ZM10.655 8.00001C10.655 9.46412 9.46811 10.651 8.004 10.651C6.5399 10.651 5.353 9.46412 5.353 8.00001C5.353 6.53591 6.5399 5.34902 8.004 5.34902C9.46811 5.34902 10.655 6.53591 10.655 8.00001ZM4.88356 3.3877C5.16752 3.39081 5.4306 3.23892 5.56988 2.99146L6.43817 1.44875C6.54914 1.25159 6.7401 1.1101 6.96387 1.07676C7.30327 1.0262 7.65062 1 8.00408 1C8.3575 1 8.7048 1.02619 9.04414 1.07674C9.26792 1.11007 9.45889 1.25157 9.56986 1.44873L10.4382 2.99146C10.5774 3.23892 10.8405 3.39081 11.1245 3.3877L12.8938 3.36832C13.1196 3.36585 13.3372 3.46012 13.4781 3.63661C13.9099 4.17766 14.2632 4.78416 14.5207 5.43884C14.6034 5.6491 14.5763 5.88489 14.4612 6.07931L13.5586 7.60376C13.4139 7.84811 13.4139 8.15189 13.5586 8.39625L14.4612 9.92069C14.5763 10.1151 14.6034 10.3509 14.5207 10.5612C14.2632 11.2158 13.9099 11.8223 13.4781 12.3634C13.3372 12.5399 13.1196 12.6342 12.8938 12.6317L11.1245 12.6123C10.8405 12.6092 10.5774 12.7611 10.4382 13.0085L9.56986 14.5513C9.45889 14.7484 9.26792 14.8899 9.04414 14.9233C8.7048 14.9738 8.3575 15 8.00408 15C7.65062 15 7.30327 14.9738 6.96387 14.9232C6.7401 14.8899 6.54914 14.7484 6.43817 14.5512L5.56988 13.0085C5.4306 12.7611 5.16752 12.6092 4.88356 12.6123L3.1144 12.6317C2.8886 12.6342 2.67096 12.5399 2.5301 12.3634C2.09822 11.8223 1.74489 11.2158 1.48738 10.561C1.40469 10.3508 1.43184 10.115 1.54695 9.92057L2.44942 8.39625C2.5941 8.15189 2.5941 7.84811 2.44942 7.60376L1.54695 6.07944C1.43184 5.88502 1.40469 5.64924 1.48738 5.43898C1.74489 4.78425 2.09822 4.1777 2.53009 3.63661C2.67096 3.46012 2.8886 3.36585 3.1144 3.36832L4.88356 3.3877ZM9.655 8.00001C9.655 8.91183 8.91582 9.65101 8.004 9.65101C7.09218 9.65101 6.353 8.91183 6.353 8.00001C6.353 7.08819 7.09218 6.34902 8.004 6.34902C8.91582 6.34902 9.655 7.08819 9.655 8.00001Z" fill="#CED0D6"/>
-</svg></a>
+<span style="flex: 1"></span>
+<button class="ib" aria-label="Search Azure" title="Search Everywhere, Azure tab (⇧⇧)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"></circle><path d="m10.5 10.5 3 3"></path></svg></button>
+<a class="vpn" href="Settings.dc.html" title="Connected. Private resources can be read"><span class="mk" data-s="ok" role="img" aria-label="Connected"></span>VPN</a>
+<div class="time" role="group" aria-label="Time" data-past="{{time.past}}">
+<button class="ib" onClick="{{time.toggle}}" aria-label="{{time.tip}}" title="{{time.tip}}"><sc-if value="{{time.moving}}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3.5v9M10.5 3.5v9"></path></svg></sc-if><sc-if value="{{time.still}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5v9L12.5 8Z"></path></svg></sc-if></button>
+<span class="mono">{{time.clock}}</span>
+<sc-if value="{{time.live}}" hint-placeholder-val="{{ true }}"><span>{{time.word}}</span></sc-if>
+<sc-if value="{{time.past}}" hint-placeholder-val="{{ false }}"><button class="btn ghost sm" onClick="{{time.speed}}" title="Playing speed">{{time.rate}}</button><button class="btn sm" onClick="{{time.now}}">Back to Now</button></sc-if>
 </div>
-<div class="crumbs">
-<nav aria-label="Breadcrumb"><a href="Azure.dc.html">System</a><span aria-hidden="true">›</span><a href="Environments.dc.html">{{envName}}</a><span aria-hidden="true">›</span><span aria-current="page" style="color: var(--fg-strong)">Registry</span></nav>
-<div style="flex: 1"></div>
-<span style="font-size: 12px; color: var(--fg-muted)">Environment</span>
-<div class="seg" role="group" aria-label="Environment"><sc-for list="{{envs}}" as="e" hint-placeholder-count="3"><button class="segb" aria-pressed="{{e.on}}" onClick="{{e.pick}}">{{e.label}}</button></sc-for></div>
+<a class="ib" href="Settings.dc.html" aria-label="Azure settings" title="Azure settings"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2"></circle><path d="M8 1.75v2M8 12.25v2M1.75 8h2M12.25 8h2M3.6 3.6 5 5M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4"></path></svg></a>
 </div>
 
-<header style="display: flex; flex-direction: column; gap: 7px">
-<div style="display: flex; align-items: center; gap: 10px">
-<span class="mk" role="img" aria-label="{{st.word}}" style="width: 14px; height: 14px; background: {{st.color}}; -webkit-mask: {{st.mask}}; mask: {{st.mask}}"></span>
-<h1 style="margin: 0; font-size: 15px; font-weight: 600; color: var(--fg-strong)">Registry</h1>
-<span class="mono" style="font-size: 12px; color: var(--fg-secondary)">{{reg}}</span>
-<span class="stchip" style="background: {{st.tint}}; color: {{st.color}}">{{st.word}}</span>
-<span style="font-size: 12px; color: var(--fg-secondary); white-space: nowrap">{{stLine}}</span>
-<span style="flex: 1"></span>
-<button class="gbtn" title="Opens the Lead's window with this registry quoted over the box">Ask the Lead about this</button>
-<button class="gbtn" onClick="{{askPurge}}">Clean up untagged…</button>
-</div>
-<div class="metaRow">
-<span>Container registry · Standard · East US</span>
-<span>{{shared}}</span>
-<span>{{flow}}</span>
-<span style="display: inline-flex; align-items: center; gap: 6px"><span class="mk" role="img" aria-label="{{acc.word}}" style="width: 12px; height: 12px; background: {{acc.color}}; -webkit-mask: {{acc.mask}}; mask: {{acc.mask}}"></span><span>{{accText}}</span></span>
-</div>
+<div class="body">
+<div class="cr"><nav class="crumbs" aria-label="Breadcrumb"><a href="Resources.dc.html">Resources</a><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5"></path></svg><span aria-current="page">Registry <span class="mono">{{me}}</span></span></nav>
+<nav class="here" aria-label="Neighbours"><sc-for list="{{callers}}" as="n" hint-placeholder-count="1"><a href="{{n.href}}" title="{{n.tip}}"><span class="mk" data-s="{{n.s}}" role="img" aria-label="{{n.word}}" title="{{n.word}}"></span>{{n.t}}</a><i></i></sc-for><b><span class="mk" data-s="{{h.s}}" role="img" aria-label="{{h.word}}" title="{{h.word}}"></span>{{hereName}}</b><i></i><sc-for list="{{calls}}" as="n" hint-placeholder-count="4"><a href="{{n.href}}" title="{{n.tip}}"><span class="mk" data-s="{{n.s}}" role="img" aria-label="{{n.word}}" title="{{n.word}}"></span>{{n.t}}</a></sc-for></nav></div>
+<header class="head">
+<div class="state"><span class="mk" data-s="{{h.s}}" role="img" aria-label="{{h.word}}"></span><h1>{{h.title}}</h1><span class="sub clip facts" title="{{h.facts}}">{{h.facts}}</span>
+<div role="group" aria-label="Environment" style="display: flex; gap: 4px"><sc-for list="{{envs}}" as="e" hint-placeholder-count="3"><button class="pick" onClick="{{e.pick}}" aria-pressed="{{e.on}}" title="{{e.tip}}"><sc-if value="{{e.id}}" hint-placeholder-val="{{ true }}"><span class="env" data-env="{{e.id}}">{{e.id}}</span><span class="mk" data-s="{{e.s}}" role="img" aria-label="{{e.word}}"></span></sc-if>{{e.sum}}</button></sc-for></div>
+<sc-if value="{{self}}" hint-placeholder-val="{{ true }}"><button class="ib" aria-label="{{self.more}}" title="{{self.more}}" aria-haspopup="menu" onClick="{{self.menu}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path></svg></button></sc-if>
+<sc-if value="{{h.act}}" hint-placeholder-val="{{ true }}"><button class="btn primary" onClick="{{h.go}}">{{h.act}}</button></sc-if></div>
+<div class="lead1" aria-label="The Lead says"><span class="face" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14.25V2.25"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path></svg></span><sc-if value="{{line.text}}" hint-placeholder-val="{{ true }}"><span class="clip" aria-live="polite" title="{{line.text}}">{{line.text}}</span></sc-if>
+<sc-if value="{{line.act}}" hint-placeholder-val="{{ true }}"><button class="btn sm" onClick="{{line.go}}">{{line.act}}</button></sc-if>
+<div class="field tell" title="{{tellTip}}"><input type="text" aria-label="Tell the Lead" placeholder="Tell the Lead…" onKeyDown="{{tellPage}}"></div>
+<button class="ib" aria-label="Open the Lead’s window" title="Open the Lead’s window" aria-pressed="{{leadOn}}" onClick="{{openLead}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"></rect><path d="M10 3v10"></path></svg></button></div>
 </header>
 
-<section class="kpis" aria-label="The registry at a glance">
-<sc-for list="{{kpis}}" as="k" hint-placeholder-count="5">
-<div class="kpi"><span class="kl">{{k.l}}</span><span class="kv"><sc-if value="{{k.hasMark}}" hint-placeholder-val="{{ false }}"><span class="mk" role="img" aria-label="{{k.word}}" style="background: {{k.color}}; -webkit-mask: {{k.mask}}; mask: {{k.mask}}"></span></sc-if>{{k.v}}<small>{{k.u}}</small></span><sc-if value="{{k.hasMeter}}" hint-placeholder-val="{{ false }}"><span class="meter" role="img" aria-label="{{k.meterLabel}}"><i style="width: {{k.pct}}"></i></span></sc-if><span class="kd">{{k.d}}</span></div>
-</sc-for>
-</section>
-
-<div style="display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 14px; align-items: stretch">
-
-<section class="card" aria-labelledby="h-mx">
-<div class="cardHead"><h2 id="h-mx">Where each image runs</h2><span class="sub">Every image a revision runs, by digest, in all three environments</span><span style="flex: 1"></span>
-<button class="sw" onClick="{{toggleIdle}}" aria-pressed="{{idleOn}}"><span aria-hidden="true" style="width: 26px; height: 14px; border-radius: 7px; background: {{idleTrack}}; position: relative"><span style="position: absolute; top: 2px; left: {{idleKnob}}; width: 10px; height: 10px; border-radius: 50%; background: #dfe1e5"></span></span>Show images that run nowhere</button></div>
-<div class="mx mxH" aria-hidden="true"><span>Image</span><span>Pushed</span><span>Trivy</span><sc-for list="{{cols}}" as="cl" hint-placeholder-count="3"><span style="color: {{cl.fg}}">{{cl.label}}</span></sc-for></div>
-<sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
-<div class="grp"><b>{{g.repo}}</b><span>{{g.note}}</span></div>
-<sc-for list="{{g.rows}}" as="m" hint-placeholder-count="3">
-<div class="mx mrow" data-sel="{{m.sel}}" style="background: {{m.bg}}">
-<button class="pick" onClick="{{m.pick}}" aria-pressed="{{m.sel}}" aria-label="{{m.aria}}"><b>{{m.version}}</b><span>{{m.digest}}</span></button>
-<span class="two"><span style="color: var(--fg); font-family: Inter, system-ui, sans-serif; font-size: 12px">{{m.pushed}}</span><span>{{m.by}}</span></span>
-<span class="two" title="{{m.trivyTip}}"><span style="display: flex; align-items: center; gap: 6px; font-family: Inter, system-ui, sans-serif; font-size: 12px; color: var(--fg-strong)"><span class="mk" role="img" aria-label="{{m.tm.word}}" style="width: 12px; height: 12px; background: {{m.tm.color}}; -webkit-mask: {{m.tm.mask}}; mask: {{m.tm.mask}}"></span>{{m.high}}</span><span>{{m.med}}</span></span>
-<span class="cell {{m.dev.cls}}"><span class="c1"><sc-if value="{{m.dev.has}}" hint-placeholder-val="{{ true }}"><span class="mk" role="img" aria-label="{{m.dev.word}}" style="width: 12px; height: 12px; background: {{m.dev.color}}; -webkit-mask: {{m.dev.mask}}; mask: {{m.dev.mask}}"></span></sc-if><sc-if value="{{m.dev.isApp}}" hint-placeholder-val="{{ false }}"><a class="mono" href="App.dc.html">{{m.dev.t}}</a></sc-if><sc-if value="{{m.dev.isRun}}" hint-placeholder-val="{{ false }}"><a href="Pipeline.dc.html">{{m.dev.t}}</a></sc-if><sc-if value="{{m.dev.isPop}}" hint-placeholder-val="{{ true }}"><button class="jl mono" type="button">{{m.dev.t}}<span class="pop"><b>Opens the Container App</b>{{m.dev.pop}}</span></button></sc-if><sc-if value="{{m.dev.isText}}" hint-placeholder-val="{{ false }}"><span class="{{m.dev.tcls}}">{{m.dev.t}}</span></sc-if></span><span class="c2" title="{{m.dev.d}}">{{m.dev.d}}</span></span>
-<span class="cell {{m.np.cls}}"><span class="c1"><sc-if value="{{m.np.has}}" hint-placeholder-val="{{ true }}"><span class="mk" role="img" aria-label="{{m.np.word}}" style="width: 12px; height: 12px; background: {{m.np.color}}; -webkit-mask: {{m.np.mask}}; mask: {{m.np.mask}}"></span></sc-if><sc-if value="{{m.np.isApp}}" hint-placeholder-val="{{ false }}"><a class="mono" href="App.dc.html">{{m.np.t}}</a></sc-if><sc-if value="{{m.np.isRun}}" hint-placeholder-val="{{ false }}"><a href="Pipeline.dc.html">{{m.np.t}}</a></sc-if><sc-if value="{{m.np.isPop}}" hint-placeholder-val="{{ true }}"><button class="jl mono" type="button">{{m.np.t}}<span class="pop"><b>Opens the Container App</b>{{m.np.pop}}</span></button></sc-if><sc-if value="{{m.np.isText}}" hint-placeholder-val="{{ false }}"><span class="{{m.np.tcls}}">{{m.np.t}}</span></sc-if></span><span class="c2" title="{{m.np.d}}">{{m.np.d}}</span></span>
-<span class="cell {{m.prod.cls}}"><span class="c1"><sc-if value="{{m.prod.has}}" hint-placeholder-val="{{ true }}"><span class="mk" role="img" aria-label="{{m.prod.word}}" style="width: 12px; height: 12px; background: {{m.prod.color}}; -webkit-mask: {{m.prod.mask}}; mask: {{m.prod.mask}}"></span></sc-if><sc-if value="{{m.prod.isApp}}" hint-placeholder-val="{{ false }}"><a class="mono" href="App.dc.html">{{m.prod.t}}</a></sc-if><sc-if value="{{m.prod.isRun}}" hint-placeholder-val="{{ false }}"><a href="Pipeline.dc.html">{{m.prod.t}}</a></sc-if><sc-if value="{{m.prod.isPop}}" hint-placeholder-val="{{ true }}"><button class="jl mono" type="button">{{m.prod.t}}<span class="pop"><b>Opens the Container App</b>{{m.prod.pop}}</span></button></sc-if><sc-if value="{{m.prod.isText}}" hint-placeholder-val="{{ false }}"><span class="{{m.prod.tcls}}">{{m.prod.t}}</span></sc-if></span><span class="c2" title="{{m.prod.d}}">{{m.prod.d}}</span></span>
+<sc-if value="{{blocked}}" hint-placeholder-val="{{ false }}"><div class="problem" role="status"><span class="mk" data-s="warn" role="img" aria-label="To watch"></span><div><b>acr-shared-d-eus is shared with another team: not readable with this sign-in</b><details><summary>Details</summary><pre class="code">The client does not have authorization to perform action Microsoft.ContainerRegistry/registries/read over scope /subscriptions/‹shared›/resourceGroups/rg-shared-registry-eus-001 or the scope is invalid.</pre></details></div></div></sc-if>
+<div class="pair">
+<section class="sec" aria-label="Images">
+<div class="sh"><h2>{{imgTitle}}</h2><span class="n">{{imgN}}</span><span class="end"><div class="field" style="width: 200px; height: 24px"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"></circle><path d="m10.5 10.5 3 3"></path></svg><input type="search" aria-label="Filter images by name, version, digest or commit" placeholder="Filter" value="{{q}}" onInput="{{filter}}"></div></span></div>
+<div class="tbl imgs" role="table" aria-label="Images">
+<div class="tr th" role="row"><span></span><span role="columnheader">Image</span><span class="num" role="columnheader">High</span><span role="columnheader">Pushed</span><span role="columnheader">dev</span><span role="columnheader">nonprod</span><span role="columnheader">prod</span><span></span></div>
+<sc-for list="{{images}}" as="r" hint-placeholder-count="6"><div class="{{r.cls}}" role="row"><span class="mk" data-s="{{r.s}}" role="img" aria-label="{{r.word}}" title="{{r.word}}"></span><button class="hit" aria-pressed="{{r.on}}" title="{{r.full}}" onClick="{{r.pick}}" onContextMenu="{{r.menu}}"><b>{{r.repo}}</b><span class="mono">{{r.version}}</span></button><span class="num {{r.lit}}" title="{{r.scan}}">{{r.high}}</span><span title="{{r.pushed}}">{{r.pushed}}</span><span class="at"><sc-if value="{{r.dev.s}}" hint-placeholder-val="{{ true }}"><span class="mk" data-s="{{r.dev.s}}" role="img" aria-label="{{r.dev.word}}" title="{{r.dev.word}}"></span></sc-if><sc-if value="{{r.dev.href}}" hint-placeholder-val="{{ true }}"><a class="up mono" href="{{r.dev.href}}" title="{{r.dev.d}}">{{r.dev.t}}</a></sc-if><sc-if value="{{r.dev.text}}" hint-placeholder-val="{{ false }}"><span class="clip" title="{{r.dev.d}}">{{r.dev.t}}</span></sc-if></span><span class="at"><sc-if value="{{r.np.s}}" hint-placeholder-val="{{ true }}"><span class="mk" data-s="{{r.np.s}}" role="img" aria-label="{{r.np.word}}" title="{{r.np.word}}"></span></sc-if><sc-if value="{{r.np.href}}" hint-placeholder-val="{{ true }}"><a class="up mono" href="{{r.np.href}}" title="{{r.np.d}}">{{r.np.t}}</a></sc-if><sc-if value="{{r.np.text}}" hint-placeholder-val="{{ false }}"><span class="clip" title="{{r.np.d}}">{{r.np.t}}</span></sc-if></span><span class="at"><sc-if value="{{r.prod.s}}" hint-placeholder-val="{{ true }}"><span class="mk" data-s="{{r.prod.s}}" role="img" aria-label="{{r.prod.word}}" title="{{r.prod.word}}"></span></sc-if><sc-if value="{{r.prod.href}}" hint-placeholder-val="{{ true }}"><a class="up mono" href="{{r.prod.href}}" title="{{r.prod.d}}">{{r.prod.t}}</a></sc-if><sc-if value="{{r.prod.text}}" hint-placeholder-val="{{ false }}"><span class="clip" title="{{r.prod.d}}">{{r.prod.t}}</span></sc-if></span><span class="acts"><sc-for list="{{r.stars}}" as="a" hint-placeholder-count="2"><sc-if value="{{a.link}}" hint-placeholder-val="{{ false }}"><a class="ib" href="{{a.href}}" aria-label="{{a.label}}" title="{{a.tip}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{a.d}}"></path></svg></a></sc-if><sc-if value="{{a.act}}" hint-placeholder-val="{{ true }}"><button class="ib" aria-label="{{a.label}}" title="{{a.tip}}" onClick="{{a.go}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{a.d}}"></path></svg></button></sc-if></sc-for><button class="ib" aria-label="Ask the Lead about {{r.name}}" title="Ask the Lead (⌘L)" onClick="{{r.tell}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path></svg></button><button class="ib" aria-label="{{r.more}}" title="{{r.more}}" aria-haspopup="menu" onClick="{{r.menu}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path></svg></button></span></div></sc-for>
 </div>
-</sc-for>
-</sc-for>
-<div class="cardFoot">Images reach acrsharednpeus by digest from acrshareddeus; nothing is rebuilt on the way to prod. Click an image to see where it came from.</div>
+<sc-if value="{{hasIdle}}" hint-placeholder-val="{{ true }}"><button class="fold" aria-expanded="{{idleOpen}}" onClick="{{toggleIdle}}"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5"></path></svg>{{idleN}} run nowhere</button><sc-if value="{{idleMore}}" hint-placeholder-val="{{ false }}"><button class="fold" onClick="{{more12}}"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"></path></svg>Show 12 more</button></sc-if></sc-if>
+<sc-if value="{{noImages}}" hint-placeholder-val="{{ false }}"><div class="empty">Nothing matches<button class="btn sm" onClick="{{clear}}">Clear Filter</button></div></sc-if>
 </section>
-
-<section class="card" aria-labelledby="h-img">
-<div class="cardHead"><h2 id="h-img" style="font-family: var(--mono); font-weight: 500">{{d.repo}} {{d.version}}</h2><span style="flex: 1"></span><span class="mk" role="img" aria-label="{{d.st.word}}" style="width: 12px; height: 12px; background: {{d.st.color}}; -webkit-mask: {{d.st.mask}}; mask: {{d.st.mask}}"></span><span style="font-size: 12px; color: var(--fg-secondary)">{{d.st.word}}</span></div>
-<dl class="dl">
-<dt>Digest</dt><dd><span class="mono">{{d.digest}}</span> · <button class="jl" type="button">Copy digest<span class="pop r"><b>Copies the digest</b>Digests are not secret; this is the exact image</span></button></dd>
-<dt>Tags</dt><dd><span class="tags"><sc-for list="{{d.tags}}" as="tg" hint-placeholder-count="2"><span>{{tg.t}}</span></sc-for></span></dd>
-<dt>Built</dt><dd>{{d.built}} by <a href="Pipeline.dc.html">{{d.run}}</a><br>from <span class="mono">{{d.commit}}</span><sc-if value="{{d.hasTicket}}" hint-placeholder-val="{{ true }}"> · <a href="Main.dc.html">{{d.ticket}}</a> · <button class="jl" type="button">PR {{d.pr}}<span class="pop r"><b>Opens in Pull Requests</b>{{d.prPop}}</span></button></sc-if></dd>
-<dt>Base image</dt><dd><span class="mono">{{d.base}}</span></dd>
-<dt>Size</dt><dd>{{d.size}}</dd>
-<dt>Stored in</dt><dd><span class="runs"><sc-for list="{{d.stored}}" as="so" hint-placeholder-count="2"><span><span class="mono">{{so.reg}}</span>{{so.how}}</span></sc-for></span></dd>
-<dt>Runs</dt><dd><span class="runs"><sc-for list="{{d.runs}}" as="ru" hint-placeholder-count="3"><span><span class="mk" role="img" aria-label="{{ru.word}}" style="width: 12px; height: 12px; background: {{ru.color}}; -webkit-mask: {{ru.mask}}; mask: {{ru.mask}}"></span>{{ru.env}} · <sc-if value="{{ru.isApp}}" hint-placeholder-val="{{ true }}"><a class="mono" href="App.dc.html">{{ru.rev}}</a></sc-if><sc-if value="{{ru.isRun}}" hint-placeholder-val="{{ false }}"><a href="Pipeline.dc.html">{{ru.rev}}</a></sc-if><sc-if value="{{ru.notApp}}" hint-placeholder-val="{{ false }}"><span class="{{ru.cls}}">{{ru.rev}}</span></sc-if> <span style="color: var(--fg-muted)">{{ru.d}}</span></span></sc-for><sc-if value="{{d.runsNowhere}}" hint-placeholder-val="{{ false }}"><span style="color: var(--fg-muted)">No revision runs it. Kept as one of the last 10 tags.</span></sc-if></span></dd>
-<dt>Trivy</dt><dd><span style="display: inline-flex; align-items: center; gap: 6px"><span class="mk" role="img" aria-label="{{d.tm.word}}" style="width: 12px; height: 12px; background: {{d.tm.color}}; -webkit-mask: {{d.tm.mask}}; mask: {{d.tm.mask}}"></span>{{d.trivy}}</span><br><span style="color: var(--fg-muted)">{{d.scanned}}</span></dd>
-<dt>SBOM</dt><dd><button class="jl" type="button">{{d.sbom}}<span class="pop r"><b>Opens in the editor</b>The CycloneDX file the pipeline attached to this digest</span></button></dd>
-</dl>
-<div class="cardFoot"><button class="gbtn" onClick="{{askPull}}">Pull to my machine…</button><a href="Local.dc.html">Run it on my machine</a><span style="flex: 1"></span><span>{{d.lockText}}</span></div>
+<section class="card" aria-label="The chosen image">
+<div class="sh"><span class="mk" data-s="{{d.s}}" role="img" aria-label="{{d.word}}" title="{{d.word}}"></span><h2 class="clip" title="{{d.full}}">{{d.repo}} {{d.version}}</h2></div>
+<div role="table" aria-label="Its way to prod" class="path"><sc-for list="{{way}}" as="x" hint-placeholder-count="5"><div class="tr" role="row"><span class="mk" data-s="{{x.s}}" role="img" aria-label="{{x.word}}" title="{{x.word}}"></span><a class="hit" href="{{x.href}}" title="{{x.t}}">{{x.t}}</a><span class="num">{{x.at}}</span></div></sc-for></div>
+<dl class="kv tight"><dt>Digest</dt><dd class="mono clip" title="{{d.digest}}">{{d.digest}}</dd><dt>Built from</dt><dd class="clip"><button class="jl mono" type="button" title="Opens the commit">{{d.commit}}</button><sc-if value="{{d.ticket}}" hint-placeholder-val="{{ true }}"> · <a href="Main.dc.html">{{d.ticket}}</a></sc-if></dd><dt>Base</dt><dd class="clip" title="{{d.base}}">{{d.base}}</dd><dt>Contents</dt><dd class="clip" title="{{d.size}}, {{d.packages}} packages">{{d.size}} · <button class="jl" type="button" title="Opens the SBOM in the editor">{{d.packages}} packages</button></dd></dl>
+<div style="display: flex; gap: 6px"><button class="btn sm" disabled="{{pullOff}}" title="{{pullWhy}}" onClick="{{pull}}">Pull to My Machine…</button><a class="btn sm" href="Local.dc.html">Run It Here</a></div>
 </section>
-
 </div>
 
-<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: stretch">
+<div class="two">
+<section class="sec" aria-label="Findings">
+<div class="sh"><h2>Findings</h2><span class="n">{{findN}}</span><span class="end sub">{{scanned}}</span></div>
+<sc-if value="{{findings}}" hint-placeholder-val="{{ true }}"><div class="tbl find" role="table" aria-label="Findings">
+<div class="tr th" role="row"><span></span><span role="columnheader">Finding</span><span role="columnheader">Package</span><span role="columnheader">Image, none of them runs</span><span></span></div>
+<sc-for list="{{findRows}}" as="r" hint-placeholder-count="2"><div class="tr" role="row"><span class="mk" data-s="{{r.s}}" role="img" aria-label="{{r.word}}" title="{{r.word}}"></span><button class="hit mono" title="{{r.name}}" onClick="{{r.pick}}" onContextMenu="{{r.menu}}">{{r.name}}</button><span>{{r.pkg}}</span><span title="{{r.where}}">{{r.where}}</span><span class="acts"><sc-for list="{{r.stars}}" as="a" hint-placeholder-count="2"><sc-if value="{{a.link}}" hint-placeholder-val="{{ false }}"><a class="ib" href="{{a.href}}" aria-label="{{a.label}}" title="{{a.tip}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{a.d}}"></path></svg></a></sc-if><sc-if value="{{a.act}}" hint-placeholder-val="{{ true }}"><button class="ib" aria-label="{{a.label}}" title="{{a.tip}}" onClick="{{a.go}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{a.d}}"></path></svg></button></sc-if></sc-for><button class="ib" aria-label="Ask the Lead about {{r.name}}" title="Ask the Lead (⌘L)" onClick="{{r.tell}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path></svg></button><button class="ib" aria-label="{{r.more}}" title="{{r.more}}" aria-haspopup="menu" onClick="{{r.menu}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path></svg></button></span></div></sc-for>
+</div></sc-if>
+<sc-if value="{{clean}}" hint-placeholder-val="{{ false }}"><div class="empty"><span class="mk" data-s="ok" role="img" aria-label="Healthy"></span>{{cleanText}}</div></sc-if>
+</section>
+<sc-if value="{{canClean}}" hint-placeholder-val="{{ true }}"><section class="sec" aria-label="Clean up">
+<div class="sh"><h2>Clean up</h2><span class="n">{{cl.total}}</span><span class="end"><button class="btn sm" disabled="{{cl.off}}" title="{{cl.why}}" onClick="{{cl.weekly}}">Purge Weekly…</button><button class="btn sm" disabled="{{cl.none}}" title="{{cl.why}}" onClick="{{cl.go}}">{{cl.act}}</button></span></div>
+<div class="store" role="img" aria-label="{{cl.say}}"><i style="flex: {{cl.a}}; background: var(--chart-1)"></i><i style="flex: {{cl.b}}; background: var(--bg-track)"></i><i style="flex: {{cl.c}}; background: var(--warning)"></i></div>
+<div class="key"><span title="Locked first, so nothing that runs can go"><i style="background: var(--chart-1)"></i>Running, locked <b>{{cl.at}}</b></span><span title="The newest 10 of each repository"><i style="background: var(--bg-track)"></i>Kept <b>{{cl.bt}}</b></span><span><i style="background: var(--warning)"></i>Goes: {{cl.what}} <b>{{cl.ct}}</b></span></div>
+<label class="age">Older than<input type="range" min="30" max="75" step="5" value="{{cl.days}}" onInput="{{cl.set}}" onChange="{{cl.set}}" aria-valuetext="{{cl.days}} days"><b class="mono">{{cl.days}} days</b></label>
+<sc-if value="{{time.past}}" hint-placeholder-val="{{ false }}"><span class="sub">No history for this. Shown as of now</span></sc-if>
+</section></sc-if>
+</div>
 
-<section class="card" aria-labelledby="h-tv">
-<div class="cardHead"><h2 id="h-tv">Trivy findings</h2><span class="sub">{{tvSub}}</span></div>
-<sc-if value="{{hasFindings}}" hint-placeholder-val="{{ true }}">
-<div class="lead1"><span role="img" aria-label="Lead" style="flex: none; width: 20px; height: 20px; box-sizing: border-box; border-radius: 4px; border: 1px solid rgba(179,174,96,.4); background: rgba(179,174,96,.16); display: inline-flex; align-items: center; justify-content: center"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 14.25V2.25" stroke="#beba80" stroke-width="1.5" stroke-linecap="round"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="#beba80" stroke="#beba80" stroke-linejoin="round"></path></svg></span><span><b style="font-weight: 600; color: var(--fg-strong)">Lead</b> <span style="color: var(--fg-muted)">06:12</span><br>The nightly rescan found 2 high in orders-bff 2026.12.19.1, which prod runs. Both are fixed in 2026.12.26.1, rebuilt on the new base image. Approving it to prod clears them.</span></div>
-<sc-for list="{{findings}}" as="f" hint-placeholder-count="2">
-<div class="find"><span class="f1"><span class="sev" style="background: #44321d; color: #d59637">High</span><span class="mono" style="font-size: 12px">{{f.id}}</span><span style="color: var(--fg-secondary)">{{f.pkg}}</span></span><span class="f2">{{f.fix}}</span></div>
-</sc-for>
-<div class="cardFoot"><a class="pbtn" href="Pipeline.dc.html">Open the bff approval</a><span>Waits for you · 2 h 37 min · ORD-799</span></div>
+<div class="two">
+<section class="sec" aria-label="Today">
+<div class="sh"><h2>Today</h2><span class="n">{{dayN}}</span></div>
+<div class="tbl day" role="table" aria-label="Today"><sc-for list="{{day}}" as="r" hint-placeholder-count="5"><div class="tr" role="row"><span class="num">{{r.t}}</span><span>{{r.k}}</span><a class="hit" href="{{r.href}}" title="{{r.tip}}" onContextMenu="{{r.menu}}">{{r.name}}</a><span class="acts"><sc-for list="{{r.stars}}" as="a" hint-placeholder-count="2"><sc-if value="{{a.link}}" hint-placeholder-val="{{ false }}"><a class="ib" href="{{a.href}}" aria-label="{{a.label}}" title="{{a.tip}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{a.d}}"></path></svg></a></sc-if><sc-if value="{{a.act}}" hint-placeholder-val="{{ true }}"><button class="ib" aria-label="{{a.label}}" title="{{a.tip}}" onClick="{{a.go}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{a.d}}"></path></svg></button></sc-if></sc-for><button class="ib" aria-label="Ask the Lead about {{r.name}}" title="Ask the Lead (⌘L)" onClick="{{r.tell}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path></svg></button><button class="ib" aria-label="{{r.more}}" title="{{r.more}}" aria-haspopup="menu" onClick="{{r.menu}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path></svg></button></span></div></sc-for></div>
+</section>
+<section class="sec" aria-label="Settings and access">
+<div class="sh"><h2>Settings and access</h2></div>
+<dl class="kv" style="padding: 4px 4px 0; border-top: 1px solid var(--border-content)"><sc-for list="{{facts}}" as="k" hint-placeholder-count="5"><dt>{{k.k}}</dt><dd class="clip" title="{{k.v}}">{{k.v}}</dd></sc-for><dt>Declared in</dt><dd><a class="jl mono" href="Editor.dc.html">infra/registry/main.tf<span class="pop"><b>Opens in the editor</b>The registry and its AcrPull roles</span></a></dd></dl>
+</section>
+</div>
+</div>
+</div>
+<sc-if value="{{lead}}" hint-placeholder-val="{{ false }}">
+<aside class="lead" aria-label="Lead">
+<header><span class="face" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14.25V2.25"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path></svg></span><h2 style="flex: 1">Lead</h2><button class="ib" aria-label="Close the Lead’s window" title="Close" onClick="{{closeLead}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"></path></svg></button></header>
+<div class="log" role="log" aria-label="Messages">
+<article aria-label="Lead, {{note.at}}"><header><span class="face" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14.25V2.25"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path></svg></span><b>Lead</b><time>{{note.at}}</time><span class="clip">{{note.about}}</span></header><span>{{note.text}}</span><ul><sc-for list="{{note.list}}" as="x" hint-placeholder-count="3"><li><a href="{{x.href}}">{{x.t}}</a> {{x.d}}</li></sc-for></ul><sc-if value="{{line.act}}" hint-placeholder-val="{{ true }}"><div style="display: flex; flex-wrap: wrap; gap: 6px"><button class="btn sm" onClick="{{line.go}}">{{line.act}}</button></div></sc-if></article>
+<sc-if value="{{said}}" hint-placeholder-val="{{ false }}"><article aria-label="You"><header><b>You</b><time>10:58</time></header><div class="quote"><span class="mk" data-s="{{said.s}}" role="img" aria-label="{{said.word}}"></span><b class="clip">{{said.name}}</b><span class="clip">{{said.sub}}</span></div><span>{{said.text}}</span></article><span class="sub" role="status">The Lead reads it…</span></sc-if>
+</div>
+<div class="ask"><div class="field"><textarea rows="2" aria-label="Message the Lead" placeholder="Message the Lead"></textarea><button class="ib" aria-label="Send" title="Send (⌘↩)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V3.5M4 7.5l4-4 4 4"></path></svg></button></div></div>
+</aside>
 </sc-if>
-<sc-if value="{{noFindings}}" hint-placeholder-val="{{ false }}">
-<div class="lead1"><span class="mk" role="img" aria-label="{{okm.word}}" style="width: 12px; height: 12px; background: {{okm.color}}; -webkit-mask: {{okm.mask}}; mask: {{okm.mask}}"></span><span>{{cleanText}}</span></div>
-</sc-if>
-<div class="find" style="color: var(--fg-secondary)">{{tvFoot}}</div>
-</section>
-
-<section class="card" aria-labelledby="h-act">
-<div class="cardHead"><h2 id="h-act">Pushes, imports and pulls</h2><span class="sub">{{reg}} · today</span></div>
-<sc-for list="{{acts}}" as="a" hint-placeholder-count="6">
-<div class="ev" style="background: {{a.bg}}"><time>{{a.t}}</time><em style="color: {{a.kc}}">{{a.k}}</em><span class="et"><b>{{a.what}}</b><span>{{a.d}}</span></span></div>
-</sc-for>
-</section>
-
-<section class="card" aria-labelledby="h-acc">
-<div class="cardHead"><h2 id="h-acc">Access and cleanup</h2><span style="flex: 1"></span><button class="jl" type="button" style="font-size: 12px">Where it is set<span class="pop r"><b>Opens in the editor</b>infra/registry/main.tf and the AcrPull role assignments</span></button></div>
-<dl class="kvl"><sc-for list="{{access}}" as="x" hint-placeholder-count="7"><dt>{{x.k}}</dt><dd>{{x.v}}</dd></sc-for></dl>
-<div class="cardFoot"><button class="gbtn" onClick="{{askPurge}}">Clean up untagged…</button><button class="gbtn" onClick="{{askTask}}">Schedule a weekly purge…</button></div>
-</section>
-
-</div>
-</div>
-</div>
-<sc-if value="{{hasAsk}}" hint-placeholder-val="{{ false }}">
-<div class="scrim" onClick="{{closeAsk}}"></div>
-<div class="dlg wide" role="dialog" aria-modal="true" aria-labelledby="dlg-t">
-<h2 id="dlg-t">{{ask.title}}</h2>
-<p>{{ask.body}}</p>
-<div class="cmdh"><span>It runs this, as you</span><span style="flex: 1"></span><button class="jl" type="button" style="font-size: 11px">Copy the commands<span class="pop r"><b>Copies the commands</b>So you can run them yourself in the Terminal</span></button></div>
-<pre class="cmd"><sc-for list="{{ask.toks}}" as="tk" hint-placeholder-count="20"><span style="color: {{tk.c}}">{{tk.t}}</span></sc-for></pre>
-<div class="dnote"><span class="mk" role="img" aria-label="{{ask.nm.word}}" style="width: 12px; height: 12px; background: {{ask.nm.color}}; -webkit-mask: {{ask.nm.mask}}; mask: {{ask.nm.mask}}"></span><span>{{ask.note}}</span></div>
-<div class="dacts"><button class="gbtn" onClick="{{closeAsk}}">Cancel</button><button class="pbtn" onClick="{{closeAsk}}">{{ask.go}}</button></div>
+<sc-if value="{{more}}" hint-placeholder-val="{{ false }}">
+<button class="scrim" tabindex="-1" aria-label="Close" onClick="{{close}}"></button>
+<div class="float menu" role="menu" aria-label="More" style="left: {{more.x}}; top: {{more.y}}">
+<a class="mi" id="float" role="menuitem" href="Access.dc.html" onKeyDown="{{keys}}">Access</a>
+<a class="mi" role="menuitem" href="Cost.dc.html" onKeyDown="{{keys}}">Cost</a>
 </div>
 </sc-if>
+<sc-if value="{{menu}}" hint-placeholder-val="{{ false }}">
+<button class="scrim" tabindex="-1" aria-label="Close the menu" onClick="{{close}}"></button>
+<div class="float menu" role="menu" aria-label="{{menu.name}}" style="left: {{menu.x}}; top: {{menu.y}}">
+<sc-for list="{{menu.items}}" as="i" hint-placeholder-count="8">
+<sc-if value="{{i.sep}}" hint-placeholder-val="{{ false }}"><div class="msep" role="separator"></div></sc-if>
+<sc-if value="{{i.link}}" hint-placeholder-val="{{ true }}"><a class="mi" id="{{i.id}}" role="menuitem" href="{{i.href}}" onKeyDown="{{keys}}"><sc-if value="{{i.icon}}" hint-placeholder-val="{{ true }}"><span class="ic"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.d}}"></path></svg></span></sc-if><span class="ml">{{i.t}}</span><kbd>{{i.key}}</kbd></a></sc-if>
+<sc-if value="{{i.act}}" hint-placeholder-val="{{ false }}"><button class="mi" id="{{i.id}}" role="menuitem" data-red="{{i.red}}" aria-disabled="{{i.off}}" title="{{i.why}}" onClick="{{i.go}}" onKeyDown="{{keys}}"><sc-if value="{{i.icon}}" hint-placeholder-val="{{ true }}"><span class="ic"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.d}}"></path></svg></span></sc-if><span class="ml">{{i.t}}</span><sc-if value="{{i.why}}" hint-placeholder-val="{{ false }}"><span class="md">{{i.why}}</span></sc-if><kbd>{{i.key}}</kbd></button></sc-if>
+<sc-if value="{{i.sub}}" hint-placeholder-val="{{ false }}"><div style="position: relative"><button class="mi" role="menuitem" aria-haspopup="menu" aria-expanded="{{i.open}}" onClick="{{i.go}}" onKeyDown="{{keys}}"><sc-if value="{{i.icon}}" hint-placeholder-val="{{ true }}"><span class="ic"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.d}}"></path></svg></span></sc-if><span class="ml">{{i.t}}</span><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5"></path></svg></button><sc-if value="{{i.open}}" hint-placeholder-val="{{ false }}"><div class="{{menu.fly}}" role="menu" aria-label="{{i.t}}"><sc-for list="{{i.items}}" as="j" hint-placeholder-count="3"><sc-if value="{{j.link}}" hint-placeholder-val="{{ true }}"><a class="mi" role="menuitem" href="{{j.href}}" onKeyDown="{{keys}}"><span class="ic"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{j.d}}"></path></svg></span><span class="ml">{{j.t}}</span></a></sc-if><sc-if value="{{j.act}}" hint-placeholder-val="{{ false }}"><button class="mi" role="menuitem" onClick="{{close}}" onKeyDown="{{keys}}"><span class="ic"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{j.d}}"></path></svg></span><span class="ml">{{j.t}}</span></button></sc-if></sc-for></div></sc-if></div></sc-if>
+</sc-for>
+<sc-if value="{{menu.ask}}" hint-placeholder-val="{{ true }}"><div class="mf"><button class="mi" role="menuitem" onClick="{{menu.ask}}" onKeyDown="{{keys}}"><span class="ic"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path></svg></span><span class="ml">{{menu.askT}}</span><kbd>⌥⌘I</kbd></button></div></sc-if>
+</div>
+</sc-if>
+<sc-if value="{{say}}" hint-placeholder-val="{{ false }}">
+<button class="scrim" tabindex="-1" aria-label="Close" onClick="{{close}}"></button>
+<div class="float say" role="group" aria-label="Tell the Lead" style="left: {{say.x}}; top: {{say.y}}">
+<div class="quote"><span class="mk" data-s="{{say.s}}" role="img" aria-label="{{say.word}}"></span><b class="clip" title="{{say.name}}">{{say.name}}</b><span class="clip" title="{{say.sub}}">{{say.sub}}</span></div>
+<div class="field" style="height: auto; padding: 6px 4px 6px 8px; align-items: flex-end"><textarea id="float" rows="2" aria-label="Say what you want" placeholder="Say what you want" onInput="{{typed}}" onKeyDown="{{keys}}"></textarea><button class="ib" aria-label="Send to the Lead" title="Send (⌘↩)" onClick="{{send}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V3.5M4 7.5l4-4 4 4"></path></svg></button></div>
+<div style="display: flex; gap: 6px"><sc-for list="{{say.quick}}" as="q" hint-placeholder-count="3"><button class="btn sm" onClick="{{q.go}}" onKeyDown="{{keys}}">{{q.t}}</button></sc-for></div>
+</div>
+</sc-if>
+<sc-if value="{{ask}}" hint-placeholder-val="{{ false }}">
+<div class="dlgs">
+<div class="scrim"></div>
+<section class="dlg" role="alertdialog" aria-modal="true" aria-label="{{ask.title}}">
+<div style="display: flex; align-items: center; gap: 8px"><h2 style="flex: 1">{{ask.title}}</h2><span class="env" data-env="{{ask.env}}">{{ask.env}}</span></div>
+<pre class="code"><sc-for list="{{ask.ps}}" as="t" hint-placeholder-count="6"><span class="{{t.c}}">{{t.t}}</span></sc-for></pre>
+<dl class="kv"><sc-for list="{{ask.rows}}" as="r" hint-placeholder-count="3"><dt>{{r.k}}</dt><dd><sc-for list="{{r.ps}}" as="t" hint-placeholder-count="2"><span class="{{t.c}}">{{t.t}}</span></sc-for></dd></sc-for></dl>
+<footer><button class="btn" id="{{ask.no}}" onClick="{{close}}" onKeyDown="{{keys}}">Cancel</button><button class="btn primary" id="{{ask.ok}}" onClick="{{ask.run}}" onKeyDown="{{keys}}">{{ask.yes}}</button></footer>
+</section>
+</div>
+</sc-if>
+<footer class="stat" aria-label="Status bar"><span class="path clip">Azure <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">Registry</span></span><span class="end"><span class="bi">main</span></span><sc-if value="{{newsCard}}" hint-placeholder-val="{{ false }}"><div class="pgs"><div class="pge" role="{{newsCard.role}}"><button class="nm" title="{{newsCard.tip}}" onClick="{{dismiss}}"><span class="mk" data-s="{{newsCard.s}}" role="img" aria-label="{{newsCard.word}}"></span><b>{{newsCard.t}}</b><span class="w">{{newsCard.w}}</span></button><sc-if value="{{newsCard.run}}" hint-placeholder-val="{{ true }}"><a class="go" href="Tools.dc.html" title="Show it in Terminal">Show</a></sc-if><button class="ib" aria-label="Dismiss" title="Dismiss. It stays in Notifications" onClick="{{dismiss}}"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"></path></svg></button></div></div></sc-if></footer>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1300}}'>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["Islands Dark","Islands Light"],"default":"Islands Dark"},"show":{"editor":"enum","options":["nothing","menu","point","confirm","lead","past"],"default":"nothing"},"$preview":{"width":1440,"height":908}}'>
 class Component extends DCLogic {
+  // Time is one control for the whole view. state.t is a minute of the day, or null for now.
   componentDidMount() {
     if (typeof window === 'undefined') return;
     this.iv = setInterval(() => {
       const s = this.state || {};
-      this.setState({ tick: (s.tick || 0) + 1 });
-    }, 2000);
+      if (s.t == null) { if (!s.paused) this.setState({ tick: (s.tick || 0) + 1 }); return; }
+      if (!s.playing) return;
+      const t = s.t + (s.rate || 300) / 60;
+      this.setState(t >= 658 ? { t: null, playing: false, paused: false } : { t });
+    }, 1000);
   }
-  componentWillUnmount() {
-    if (this.iv) clearInterval(this.iv);
-  }
-  renderVals() {
-    const MKS = (i) => "url('data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12" fill="none">' + i + '</svg>') + "') center / contain no-repeat";
-    const MK = {
-      ok: MKS('<path fill-rule="evenodd" d="M6 1A5 5 0 1 1 6 11A5 5 0 0 1 6 1ZM3.041 6.745L5.314 9.018L9.057 4.859L7.943 3.855L5.257 6.839L4.102 5.684Z" fill="#000"/>'),
-      bad: MKS('<path d="M3.25 3.25L8.75 8.75M8.75 3.25L3.25 8.75" stroke="#000" stroke-width="2" stroke-linecap="round"/>'),
-      wait: MKS('<path d="M2 8.25L3.25 6.5V4.5A2.75 2.75 0 0 1 8.75 4.5V6.5L10 8.25Z" fill="#000" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/><path d="M4.5 10H7.5A1.5 1.5 0 0 1 4.5 10Z" fill="#000"/>'),
-      warn: MKS('<path fill-rule="evenodd" d="M6 2L10.25 10.25L1.75 10.25ZM5.25 5h1.5v2h-1.5zM5.25 8h1.5v1.5h-1.5z" fill="#000"/><path d="M6 2L10.25 10.25L1.75 10.25Z" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/>'),
-      run: MKS('<circle cx="6" cy="6" r="4.25" stroke="#000" stroke-width="1.5"/><path d="M6 1.75A4.25 4.25 0 0 1 6 10.25Z" fill="#000"/>'),
-      none: MKS('<circle cx="6" cy="6" r="4.25" stroke="#000" stroke-width="1.5"/>')
-    };
-    const MKC = { ok: '#6db083', bad: '#f57e84', wait: '#d59637', warn: '#d59637', run: '#548af7', none: '#8c8f95' };
-    const WORD = { ok: 'Healthy', bad: 'Failing', wait: 'Waits for you', warn: 'To watch', run: 'Deploying', none: 'Not yet' };
-    const TINT = { ok: '#203b2a', bad: '#56272b', wait: '#44321d', warn: '#44321d', run: '#233558', none: '#2b2d30' };
-    const mark = (st) => ({ mask: MK[st], color: MKC[st], word: WORD[st], tint: TINT[st] });
-    // Paints an az command: the verb in keyword colour, flags in property colour.
-    const paintCmd = (cmd) => cmd.split(/(\s+)/).filter((t) => t.length).map((t) => ({ t, c: t === 'az' ? '#cf8e6d' : /^--?[a-z]/.test(t) ? '#c77dbb' : /^\s+$/.test(t) ? 'inherit' : '#bcbec4' }));
-
-    const s = this.state || {};
-    const env = s.env || 'nonprod';
-    const tick = s.tick || 0;
-    const idle = !!s.idle;
-    const sel = s.sel || 'a1';
-    const T0 = 10 * 3600 + 58 * 60;
-    const fmt = (sec) => [Math.floor(sec / 3600), Math.floor(sec / 60) % 60, sec % 60].map((n) => String(n).padStart(2, '0')).join(':');
-    const on = (b) => (b ? 'true' : 'false');
-    // phrase-strings #51958 pushes a new fe while you look: pushed after 6 s, deploying in dev, then live (as on Environments).
-    const arrived = Math.min(2, Math.floor(tick / 3));
-    const reg = env === 'dev' ? 'acrshareddeus' : 'acrsharednpeus';
-
-    // Cells: [state, text, detail, link kind]. kind: app (App board), run (Pipelines), pop (Container App popover), text.
-    const C = (st, t, d, kind, pop) => ({ st, t, d, kind: kind || (st ? 'pop' : 'text'), pop: pop || '' });
-    const NO = (d) => C('', '—', d || '', 'text');
-    const IMG = [
-      { id: 'a1', repo: 'orders-api', version: '2026.12.26.4', digest: 'sha256:9f2c…e01', pushed: '10:33', by: '#51938', trivy: [0, 0, 3], stored: ['dev', 'np'],
-        dev: C('ok', 'r-4e1c9', '100% · since 10:36', 'app'), np: C('bad', 'r-0f3a2', '100% · 3.1% answer 500', 'app'), prod: C('none', 'Not yet', 'the Lead is holding it', 'text'),
-        tags: ['2026.12.26.4', 'main-4e1c9d0'], built: 'Today 10:33', run: 'build-deploy-code-api #51938', commit: 'main @ 4e1c9d0', ticket: 'ORD-812', pr: '8841', prPop: 'IntegrationOrders · merged 10:28 · 6 files',
-        base: 'mcr.microsoft.com/dotnet/aspnet:8.0', size: '98 MB compressed · 14 layers', imported: 'imported 10:40 by #51938', scanned: 'Scanned 10:34 in #51938', sbom: 'sbom.cdx.json · 214 packages' },
-      { id: 'a2', repo: 'orders-api', version: '2026.12.19.1', digest: 'sha256:71d0…3b2', pushed: '19 Dec', by: '#51210', trivy: [0, 0, 4], stored: ['dev', 'np'],
-        dev: NO('replaced at 10:36'), np: C('ok', 'r-8c1d4', '0% · kept warm', 'app'), prod: C('ok', 'r-77ad1', '100% · 4 replicas', 'app'),
-        tags: ['2026.12.19.1', 'main-a91c2e7'], built: '19 Dec 14:02', run: 'build-deploy-code-api #51210', commit: 'main @ a91c2e7', ticket: 'ORD-790', pr: '8822', prPop: 'IntegrationOrders · merged 18 Dec',
-        base: 'mcr.microsoft.com/dotnet/aspnet:8.0', size: '97 MB compressed · 14 layers', imported: 'imported 19 Dec by #51210', scanned: 'Rescanned 06:00 · nothing new', sbom: 'sbom.cdx.json · 211 packages' },
-      { id: 'a3', repo: 'orders-api', version: '2026.12.12.2', digest: 'sha256:2a91…c55', pushed: '12 Dec', by: '#50702', trivy: [0, 0, 5], stored: ['dev', 'np'], idle: true,
-        dev: NO(), np: NO('replaced 19 Dec'), prod: NO('replaced 19 Dec'),
-        tags: ['2026.12.12.2'], built: '12 Dec 16:40', run: 'build-deploy-code-api #50702', commit: 'main @ 77e0b41', ticket: '', pr: '',
-        base: 'mcr.microsoft.com/dotnet/aspnet:8.0', size: '97 MB compressed · 14 layers', imported: 'imported 12 Dec', scanned: 'Rescanned 06:00 · nothing new', sbom: 'sbom.cdx.json · 209 packages' },
-      { id: 'b1', repo: 'orders-bff', version: '2026.12.26.1', digest: 'sha256:5a3e…d14', pushed: '08:05', by: '#51904', trivy: [0, 0, 2], stored: ['dev', 'np'],
-        dev: C('ok', 'r-3b7e0', '100% · since 08:08', 'pop', 'ca-orders-d-eus-bff · revisions, replicas, logs'), np: C('warn', 'r-5d2c8', '100% · its 5xx come from the api', 'pop', 'ca-orders-np-eus-bff · revisions, replicas, logs'), prod: C('wait', 'Waits for you', 'approve-promotion · 2 h 37 min', 'run'),
-        tags: ['2026.12.26.1', 'main-c02f9a1'], built: 'Today 08:05', run: 'build-deploy-code-bff #51904', commit: 'main @ c02f9a1', ticket: 'ORD-799', pr: '8830', prPop: 'IntegrationOrders · merged 08:00',
-        base: 'mcr.microsoft.com/dotnet/aspnet:8.0 · 25 Dec rebuild', size: '91 MB compressed · 13 layers', imported: 'imported 08:19 by #51904', scanned: 'Scanned 08:06 in #51904', sbom: 'sbom.cdx.json · 188 packages' },
-      { id: 'b2', repo: 'orders-bff', version: '2026.12.19.1', digest: 'sha256:e17b…62a', pushed: '19 Dec', by: '#51208', trivy: [0, 2, 5], stored: ['dev', 'np'],
-        dev: NO(), np: NO('replaced at 08:20'), prod: C('ok', 'r-77ad1', '100% · 3 replicas', 'pop', 'ca-orders-p-eus-bff · revisions, replicas, logs'),
-        tags: ['2026.12.19.1', 'main-a91c2e7'], built: '19 Dec 13:58', run: 'build-deploy-code-bff #51208', commit: 'main @ a91c2e7', ticket: 'ORD-790', pr: '8822', prPop: 'IntegrationOrders · merged 18 Dec',
-        base: 'mcr.microsoft.com/dotnet/aspnet:8.0 · 17 Dec build', size: '90 MB compressed · 13 layers', imported: 'imported 19 Dec by #51208', scanned: 'Rescanned 06:00 · 2 new high', sbom: 'sbom.cdx.json · 186 packages' },
-      { id: 'f0', repo: 'orders-fe', version: '2026.12.26.5', digest: arrived >= 1 ? 'sha256:b6e2…0d4' : 'pushing…', pushed: arrived >= 1 ? '10:58' : 'now', by: 'phrase-strings #51958', trivy: arrived >= 1 ? [0, 0, 1] : null, stored: ['dev'], fresh: tick > 0 && tick < 9,
-        dev: arrived >= 2 ? C('ok', 'r-7a2e1', '100% · live just now', 'pop', 'ca-orders-d-eus-fe · revisions, replicas, logs') : arrived >= 1 ? C('run', 'r-7a2e1', 'deploying', 'pop', 'ca-orders-d-eus-fe · revisions, replicas, logs') : C('run', 'Pushing', 'phrase-strings #51958', 'run'), np: NO(), prod: NO(),
-        tags: ['2026.12.26.5', 'strings-51958'], built: 'Today 10:58', run: 'phrase-strings #51958', commit: 'main @ 4e1c9d0 + new translations', ticket: '', pr: '',
-        base: 'nginx:1.27-alpine', size: arrived >= 1 ? '24 MB compressed · 9 layers' : 'still pushing', imported: '', scanned: arrived >= 1 ? 'Scanned 10:58 in #51958' : 'Scans when the push ends', sbom: 'sbom.cdx.json · 412 packages' },
-      { id: 'f1', repo: 'orders-fe', version: '2026.12.26.4', digest: 'sha256:d3f0…18a', pushed: '10:33', by: '#51939', trivy: [0, 0, 1], stored: ['dev'],
-        dev: arrived >= 2 ? NO('replaced just now') : C('ok', 'r-4e1c9', '100% · since 10:36', 'pop', 'ca-orders-d-eus-fe · revisions, replicas, logs'), np: NO(), prod: NO(),
-        tags: ['2026.12.26.4', 'main-4e1c9d0'], built: 'Today 10:33', run: 'build-deploy-code-fe #51939', commit: 'main @ 4e1c9d0', ticket: '', pr: '',
-        base: 'nginx:1.27-alpine', size: '24 MB compressed · 9 layers', imported: '', scanned: 'Scanned 10:34 in #51939', sbom: 'sbom.cdx.json · 412 packages' },
-      { id: 'f2', repo: 'orders-fe', version: '2026.12.23.1', digest: 'sha256:0be6…77c', pushed: '23 Dec', by: '#51655', trivy: [0, 0, 1], stored: ['dev', 'np'],
-        dev: NO(), np: C('ok', 'r-9b210', '100% · since 23 Dec', 'pop', 'ca-orders-np-eus-fe · revisions, replicas, logs'), prod: NO(),
-        tags: ['2026.12.23.1', 'main-5be1d20'], built: '23 Dec 11:20', run: 'build-deploy-code-fe #51655', commit: 'main @ 5be1d20', ticket: '', pr: '',
-        base: 'nginx:1.27-alpine', size: '24 MB compressed · 9 layers', imported: 'imported 23 Dec by #51655', scanned: 'Rescanned 06:00 · nothing new', sbom: 'sbom.cdx.json · 409 packages' },
-      { id: 'f3', repo: 'orders-fe', version: '2026.12.19.1', digest: 'sha256:8c47…e90', pushed: '19 Dec', by: '#51211', trivy: [0, 0, 1], stored: ['dev', 'np'],
-        dev: NO(), np: NO('replaced 23 Dec'), prod: C('ok', 'r-77ad1', '100% · 2 replicas', 'pop', 'ca-orders-p-eus-fe · revisions, replicas, logs'),
-        tags: ['2026.12.19.1', 'main-a91c2e7'], built: '19 Dec 13:55', run: 'build-deploy-code-fe #51211', commit: 'main @ a91c2e7', ticket: 'ORD-790', pr: '8822', prPop: 'IntegrationOrders · merged 18 Dec',
-        base: 'nginx:1.27-alpine', size: '24 MB compressed · 9 layers', imported: 'imported 19 Dec by #51211', scanned: 'Rescanned 06:00 · nothing new', sbom: 'sbom.cdx.json · 405 packages' }
-    ];
-    const ENVK = { dev: 'dev', nonprod: 'np', prod: 'prod' };
-    const ek = ENVK[env];
-    const runsIn = (im, k) => im[k].kind === 'app' || (im[k].kind === 'pop' && im[k].st) || (im[k].st === 'run' && k === 'dev' && arrived >= 1);
-    const trivyMark = (t) => (!t ? 'run' : t[0] > 0 ? 'bad' : t[1] > 0 ? 'warn' : 'ok');
-    const cell = (c, isEnv) => ({
-      ...mark(c.st || 'none'), has: !!c.st, t: c.t, d: c.d, pop: c.pop,
-      isApp: c.kind === 'app', isRun: c.kind === 'run', isPop: c.kind === 'pop', isText: c.kind === 'text',
-      tcls: c.st ? '' : 'dash', cls: isEnv ? 'envcol' : ''
-    });
-    const visible = IMG.filter((im) => idle || !im.idle);
-    const REPOS = [['orders-api', 18], ['orders-bff', 12], ['orders-fe', 11]];
-    const groups = REPOS.map(([repo, tags]) => {
-      const rows = visible.filter((im) => im.repo === repo);
-      const idleCount = IMG.filter((im) => im.repo === repo && im.idle).length;
-      return {
-        repo, note: rows.length + ' of ' + tags + ' tags shown' + (!idle && idleCount ? ' · ' + idleCount + ' more run nowhere' : ''),
-        rows: rows.map((im) => {
-          const tm = mark(trivyMark(im.trivy));
-          return {
-            id: im.id, version: im.version, digest: im.digest, pushed: im.pushed, by: im.by,
-            tm, high: im.trivy ? im.trivy[1] + ' high' : 'scanning', med: im.trivy ? im.trivy[0] + ' critical · ' + im.trivy[2] + ' medium' : 'after the push',
-            trivyTip: im.trivy ? im.trivy[0] + ' critical, ' + im.trivy[1] + ' high, ' + im.trivy[2] + ' medium' : 'Trivy scans when the push ends',
-            dev: cell(im.dev, ek === 'dev'), np: cell(im.np, ek === 'np'), prod: cell(im.prod, ek === 'prod'),
-            sel: on(im.id === sel), bg: im.id === sel ? '#2a4371' : im.fresh ? 'rgba(56,113,225,.12)' : 'transparent',
-            aria: 'Show ' + im.repo + ' ' + im.version, pick: () => this.setState({ sel: im.id })
-          };
-        })
-      };
-    }).filter((g) => g.rows.length);
-
-    // The selected image, in full.
-    const im = IMG.find((x) => x.id === sel) || IMG[0];
-    const ENVN = { dev: 'Dev', np: 'Nonprod', prod: 'Prod' };
-    const runs = ['dev', 'np', 'prod'].filter((k) => im[k].st).map((k) => ({ ...mark(im[k].st), env: ENVN[k], rev: im[k].t, d: im[k].d, isApp: im[k].kind === 'app', isRun: im[k].kind === 'run', notApp: im[k].kind !== 'app' && im[k].kind !== 'run', cls: /^r-/.test(im[k].t) ? 'mono' : '', key: k }));
-    const running = runs.filter((r) => r.rev.indexOf('r-') === 0 && !(r.key === 'dev' && im[r.key].st === 'run' && arrived < 1));
-    const anyRun = running.length > 0;
-    const tmk = trivyMark(im.trivy);
-    const worst = ['bad', 'wait', 'warn', 'run', 'ok'].find((w) => ['dev', 'np', 'prod'].some((k) => im[k].st === w) || (w === 'warn' && tmk === 'warn' && anyRun)) || 'none';
-    const d = {
-      repo: im.repo, version: im.version, digest: im.digest, st: mark(worst),
-      tags: im.tags.map((t) => ({ t })), built: im.built, run: im.run, commit: im.commit, hasTicket: !!im.ticket, ticket: im.ticket, pr: im.pr, prPop: im.prPop || '',
-      base: im.base, size: im.size,
-      stored: im.stored.map((r) => (r === 'dev' ? { reg: 'acrshareddeus', how: ' · pushed ' + (im.pushed === 'now' ? 'now' : im.pushed) } : { reg: 'acrsharednpeus', how: ' · ' + im.imported })),
-      runs, runsNowhere: runs.length === 0, tm: mark(trivyMark(im.trivy)),
-      trivy: im.trivy ? im.trivy[0] + ' critical · ' + im.trivy[1] + ' high · ' + im.trivy[2] + ' medium' : 'Not scanned yet', scanned: im.scanned, sbom: im.sbom,
-      lockText: anyRun ? 'Locked: a revision runs it' : 'Not locked'
-    };
-
-    const E = {
-      dev: {
-        label: 'Dev', st: 'ok', stLine: '0 high findings in what dev runs', shared: 'Builds land here first', flow: 'Pushed by build-deploy-code-* and phrase-strings',
-        acc: 'ok', accText: 'Contributor, always on in dev',
-        kpis: [['Repositories', '3', '', 'orders-api, -bff, -fe'], ['Tags', '128', '', 'every main build and PR build'], ['Storage', '46.3', 'GB', 'of 100 GB included in Standard', 46.3], ['Untagged', '212', 'manifests', '21.4 GB · oldest 2 Sep'], ['Findings in what dev runs', '0', 'high', '0 critical · fresh builds use the newest base image', null, 'ok']],
-        acts: [
-          [arrived >= 1 ? '10:58' : 'now', 'PUSH', arrived >= 1 ? 'phrase-strings #51958 pushed orders-fe 2026.12.26.5' : 'phrase-strings #51958 is pushing orders-fe 2026.12.26.5', arrived >= 2 ? 'dev r-7a2e1 runs it now' : arrived >= 1 ? 'dev r-7a2e1 is deploying it' : 'new translations for fe', true],
-          ['10:36', 'PULL', 'ca-orders-d-eus-api pulled orders-api@sha256:9f2c…e01', 'for r-4e1c9'],
-          ['10:34', 'SCAN', 'Trivy in #51938: orders-api 2026.12.26.4', '0 critical · 0 high · 3 medium'],
-          ['10:33', 'PUSH', 'build-deploy-code-api #51938 pushed orders-api 2026.12.26.4', 'main @ 4e1c9d0 · ORD-812'],
-          ['10:33', 'PUSH', 'build-deploy-code-fe #51939 pushed orders-fe 2026.12.26.4', 'main @ 4e1c9d0'],
-          ['08:05', 'PUSH', 'build-deploy-code-bff #51904 pushed orders-bff 2026.12.26.1', 'main @ c02f9a1 · ORD-799']],
-        access: [['Pull', '3 dev Container Apps by managed identity (AcrPull), and the PR validation agents'], ['Push', 'sp-orders-deploy (AcrPush), from build-deploy-code-* and phrase-strings'], ['Admin user', 'Off'], ['Anonymous pull', 'Off'], ['You', 'Contributor, always on in dev'], ['Untagged', '212 manifests · 21.4 GB · oldest 2 Sep'], ['Retention', 'Standard has no retention policy. A weekly purge task would keep it tidy.']],
-        purgeCount: '212 untagged manifests (21.4 GB)', locked: [['orders-api', 'sha256:9f2c…e01'], ['orders-bff', 'sha256:5a3e…d14'], ['orders-fe', 'sha256:d3f0…18a']], role: 'Contributor, always on in dev'
-      },
-      nonprod: {
-        label: 'Nonprod', st: 'ok', stLine: '0 high findings in what nonprod runs', shared: 'Nonprod and prod both pull from acrsharednpeus', flow: 'Images come from acrshareddeus, by digest',
-        acc: 'ok', accText: 'Contributor through PIM until 12:40 · ORD-812',
-        kpis: [['Repositories', '3', '', 'orders-api, -bff, -fe'], ['Tags', '41', '', 'only what was promoted'], ['Storage', '18.6', 'GB', 'of 100 GB included in Standard', 18.6], ['Untagged', '37', 'manifests', '6.1 GB · oldest 14 Oct'], ['Findings in what nonprod runs', '0', 'high', '0 critical · prod runs 2 high', null, 'ok']]
-      },
-      prod: {
-        label: 'Prod', st: 'warn', stLine: '2 high findings in orders-bff 2026.12.19.1, which prod runs', shared: 'Nonprod and prod both pull from acrsharednpeus', flow: 'Images come from acrshareddeus, by digest',
-        acc: 'ok', accText: 'Contributor through PIM until 12:40 · ORD-812 · the same registry as nonprod',
-        kpis: [['Repositories', '3', '', 'orders-api, -bff, -fe'], ['Tags', '41', '', 'only what was promoted'], ['Storage', '18.6', 'GB', 'of 100 GB included in Standard', 18.6], ['Untagged', '37', 'manifests', '6.1 GB · oldest 14 Oct'], ['Findings in what prod runs', '2', 'high', 'in orders-bff 2026.12.19.1 · fixed in 2026.12.26.1', null, 'warn']]
-      }
-    };
-    const npShared = {
-      acts: [
-        ['10:57', 'PULL', 'ca-orders-p-eus-api pulled orders-api@sha256:71d0…3b2', 'a new replica, when prod scaled 3 → 4'],
-        ['10:41', 'PULL', 'ca-orders-np-eus-api pulled orders-api@sha256:9f2c…e01', 'for r-0f3a2'],
-        ['10:40', 'IMPORT', 'build-deploy-code-api #51938 imported orders-api 2026.12.26.4', 'from acrshareddeus, by digest · ORD-812'],
-        ['08:20', 'PULL', 'ca-orders-np-eus-bff pulled orders-bff@sha256:5a3e…d14', 'for r-5d2c8'],
-        ['08:19', 'IMPORT', 'build-deploy-code-bff #51904 imported orders-bff 2026.12.26.1', 'from acrshareddeus, by digest · ORD-799'],
-        ['06:00', 'SCAN', 'Nightly Trivy rescan of every tag', '2 new high in orders-bff 2026.12.19.1']],
-      access: [['Pull', '6 Container Apps by managed identity (AcrPull): the api, bff and fe in nonprod and prod'], ['Push', 'sp-orders-deploy (AcrPush), only by import from acrshareddeus'], ['Admin user', 'Off'], ['Anonymous pull', 'Off'], ['You', 'Contributor on rg-orders-containers-nonprod-eus-001 through PIM, until 12:40'], ['Untagged', '37 manifests · 6.1 GB · oldest 14 Oct'], ['Retention', 'Standard has no retention policy. A weekly purge task would keep it tidy.']],
-      purgeCount: '37 untagged manifests (6.1 GB)', locked: [['orders-api', 'sha256:9f2c…e01'], ['orders-api', 'sha256:71d0…3b2'], ['orders-bff', 'sha256:5a3e…d14'], ['orders-bff', 'sha256:e17b…62a'], ['orders-fe', 'sha256:0be6…77c'], ['orders-fe', 'sha256:8c47…e90']], role: 'your Contributor role through PIM (until 12:40)'
-    };
-    Object.assign(E.nonprod, npShared); Object.assign(E.prod, npShared);
-    const e = E[env];
-    const KC = { PUSH: '#71a1fe', IMPORT: '#c77dbb', PULL: '#9fa2a8', SCAN: '#d59637' };
-
-    // Asking first.
-    const close = () => this.setState({ ask: null });
-    const FILTERS = "--filter 'orders-api:.*' --filter 'orders-bff:.*' --filter 'orders-fe:.*'";
-    let ask = null;
-    if (s.ask === 'purge') {
-      const cmd = e.locked.map(([r, dg]) => 'az acr repository update -n ' + reg + ' --image ' + r + '@' + dg + ' --delete-enabled false').join('\n') + '\naz acr run -r ' + reg + ' --cmd "acr purge ' + FILTERS + ' --untagged --ago 30d --keep 10" /dev/null';
-      ask = { title: 'Clean up ' + reg, body: 'First locks the ' + e.locked.length + ' digests a revision runs, so nothing running can be deleted. Then deletes tags older than 30 days beyond the newest 10 per repository, and ' + e.purgeCount + '.', toks: paintCmd(cmd), note: 'Runs with ' + e.role + '. Deleted images cannot be brought back; a revision that needs one again would need a new build.', nm: mark('warn'), go: 'Clean up' };
-    } else if (s.ask === 'task') {
-      const cmd = 'az acr task create -r ' + reg + ' -n purge-untagged --cmd "acr purge ' + FILTERS + ' --untagged --ago 30d --keep 10" --schedule "0 3 * * Sun" --context /dev/null';
-      ask = { title: 'Purge ' + reg + ' every Sunday at 03:00', body: 'Creates an ACR task that runs the same purge each week. Locked images are skipped: the IDE locks a digest while a revision runs it.', toks: paintCmd(cmd), note: 'Runs with ' + e.role + '. The task shows up under Pipelines, with its runs.', nm: mark('ok'), go: 'Create the task' };
-    } else if (s.ask === 'pull') {
-      const from = im.stored.indexOf(env === 'dev' ? 'dev' : 'np') >= 0 ? reg : im.stored[0] === 'dev' ? 'acrshareddeus' : 'acrsharednpeus';
-      const cmd = 'az acr login -n ' + from + '\ndocker pull ' + from + '.azurecr.io/' + im.repo + '@' + im.digest;
-      const here = running.find((r) => r.key === ek) || running[0];
-      ask = { title: 'Pull ' + im.repo + ' ' + im.version, body: 'Pulls the exact image to your machine, by digest, so you run what ' + (here ? here.env.toLowerCase() + ' ' + here.rev : 'the pipeline built') + ' runs.', toks: paintCmd(cmd), note: 'Nothing changes in Azure. Then Run it on my machine starts it with that environment’s configuration references, never its secret values.', nm: mark('ok'), go: 'Pull' };
-    }
-    const hasAsk = !!ask;
-    ask = Object.assign({ title: '', body: '', toks: [], note: '', nm: mark('ok'), go: '' }, ask || {});
-
+  componentWillUnmount() { if (this.iv) clearInterval(this.iv); }
+  hm(m) { return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(Math.floor(m) % 60).padStart(2, '0'); }
+  clockOf() {
+    const s = this.state || {}, live = s.t == null, min = live ? 658 : s.t, sec = 39480 + (s.tick || 0);
+    const moving = live ? !s.paused : !!s.playing;
     return {
-      clock: fmt(T0 + tick * 2), liveDot: '#6db083', pulse: 'pulse 2s infinite',
-      envName: e.label, reg, st: mark(e.st), stLine: e.stLine, shared: e.shared, flow: e.flow, acc: mark(e.acc), accText: e.accText,
-      envs: ['dev', 'nonprod', 'prod'].map((k) => ({ label: E[k].label, on: on(k === env), pick: () => this.setState({ env: k, ask: null }) })),
-      kpis: e.kpis.map(([l, v, u, dd, pct, st]) => ({ l, v, u, d: dd, hasMeter: pct != null, pct: (pct || 0) + '%', meterLabel: v + ' ' + u + ' of 100 GB used', hasMark: !!st, ...mark(st || 'none') })),
-      cols: [['dev', 'Dev'], ['np', 'Nonprod'], ['prod', 'Prod']].map(([k, l]) => ({ label: l, fg: k === ek ? '#dfe1e5' : '#8c8f95' })),
-      groups, d,
-      toggleIdle: () => this.setState({ idle: !idle }), idleOn: on(idle), idleTrack: idle ? '#3871e1' : '#4e5157', idleKnob: idle ? '14px' : '2px',
-      tvSub: env === 'dev' ? 'what dev runs' : 'what nonprod and prod run', hasFindings: env !== 'dev', noFindings: env === 'dev', okm: mark('ok'),
-      cleanText: 'Nothing high or critical in what dev runs. Every build here is scanned by Trivy in its pipeline, and every tag again each night at 06:00.',
-      findings: [
-        { id: '‹CVE-2026-31337›', pkg: 'libssl3 · base image', fix: '3.0.13-0ubuntu3.4 → fixed in 3.0.13-0ubuntu3.5' },
-        { id: '‹CVE-2026-29011›', pkg: 'zlib1g · base image', fix: '1:1.3.dfsg-3.1ubuntu2 → fixed in 1:1.3.dfsg-3.1ubuntu2.1' }],
-      tvFoot: env === 'dev' ? 'Last nightly rescan 06:00 · 0 new findings in acrshareddeus' : 'Everything else nonprod and prod run: 0 critical, 0 high.',
-      acts: e.acts.map(([t, k, what, dd, live]) => ({ t, k, kc: KC[k], what, d: dd, bg: live && tick > 0 && tick < 9 ? 'rgba(56,113,225,.12)' : 'transparent' })),
-      access: e.access.map(([k, v]) => ({ k, v })),
-      askPurge: () => this.setState({ ask: 'purge' }), askTask: () => this.setState({ ask: 'task' }), askPull: () => this.setState({ ask: 'pull' }),
-      hasAsk, ask, closeAsk: close
+      min, live, past: !live, moving, still: !moving, hm: this.hm(min), word: s.paused ? 'paused' : 'live',
+      clock: live ? this.hm(sec / 60) + ':' + String(sec % 60).padStart(2, '0') : this.hm(min),
+      tip: moving ? 'Pause' : live ? 'Resume' : 'Play from ' + this.hm(min), rate: (s.rate || 300) + '×',
+      toggle: () => this.setState(live ? { paused: !s.paused } : { playing: !s.playing }),
+      speed: () => this.setState({ rate: { 300: 600, 600: 60, 60: 300 }[s.rate || 300] }),
+      now: () => this.setState({ t: null, playing: false, paused: false })
+    };
+  }
+  // Menus, the composer and the confirm: one is open at a time, in state.float.
+  at(ev, w, h) {
+    const el = ev && ev.currentTarget, root = el && el.closest && el.closest('.shell');
+    if (ev && ev.preventDefault) ev.preventDefault();
+    if (!root) return { x: '480px', y: '240px', left: false };
+    const R = root.getBoundingClientRect(), b = el.getBoundingClientRect(), z = R.width / root.offsetWidth || 1;
+    const mouse = ev.type === 'contextmenu' && ev.clientX > 0;
+    const x = ((mouse ? ev.clientX : b.left) - R.left) / z, y = ((mouse ? ev.clientY : b.bottom + 2) - R.top) / z;
+    return { x: Math.max(8, Math.min(x, root.offsetWidth - w - 8)) + 'px', y: Math.max(8, Math.min(y, root.offsetHeight - h - 8)) + 'px', left: x + w * 2 > root.offsetWidth };
+  }
+  show(float) {
+    if (typeof document !== 'undefined') {
+      if (!(this.state || {}).float) this.back = document.activeElement;
+      setTimeout(() => { const el = document.getElementById('float'); if (el) el.focus(); }, 0);
+    }
+    this.setState({ float, fly: '' });
+  }
+  hide(more) {
+    const b = this.back;
+    this.back = null;
+    this.setState({ float: null, ...more });
+    if (b && b.focus) setTimeout(() => b.focus(), 0);
+  }
+  keys(ev) {
+    if (ev.key === 'Escape') { ev.preventDefault(); this.hide(); return; }
+    const menu = ev.currentTarget.closest('[role="menu"]');
+    if (!menu || (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp')) return;
+    ev.preventDefault();
+    const xs = [...menu.querySelectorAll('[role="menuitem"]')], i = xs.indexOf(ev.currentTarget);
+    xs[(i + (ev.key === 'ArrowDown' ? 1 : xs.length - 1)) % xs.length].focus();
+  }
+  // The one menu shape (INTEGRATION.md, 3.1). openIn and goTo are lists of [name, href]; changes are rows.
+  // In the past every thing gets Compare with Now; one with a history also gets restore, a row of its own.
+  shape({ href, openIn = [], goTo = [], secret, id, copy = [], changes = [], incident, ask, past, restore }) {
+    const one = (t, xs) => (xs.length === 0 ? [] : xs.length === 1 ? [[t + ' ' + xs[0][0], xs[0][1] || (() => this.hide())]] : [[t, xs]]);
+    const none = () => this.hide();
+    return [
+      ['Open', href, '↩'], ...one('Open In', openIn), ...(goTo.length ? ['-', ...one('Go To', goTo)] : []),
+      '-', ['Copy Name', none, '⌘C'], ...copy.map((t) => [t, none]), ...(id ? [['Copy Resource ID', none, '⌥⇧⌘C']] : []), ...(secret ? [] : [['Copy az Command', none]]), ['Copy Link', none],
+      ...(past ? ['-', ['Compare with Now', 'Compare.dc.html'], ...(restore ? [restore] : [])] : []),
+      ...(changes.length ? ['-', ...changes] : []),
+      '-', ['Pin to Band', none], ['Alert Me When…', none], ...(incident ? [['Add to Incident', none]] : []),
+      '-', ['Ask the Lead', ask, '⌘L']
+    ];
+  }
+  // rows: '-' a separator · [text, href, key] a link · [text, fn, key] an action · [text, null, reason] disabled · [text, [['a', href], ['b']]] a submenu
+  items(rows) {
+    const s = this.state || {};
+    return rows.map((r, n) => {
+      const [t, to, key] = r === '-' ? [] : r;
+      const sub = Array.isArray(to), link = typeof to === 'string';
+      return {
+        t, sep: r === '-', link, sub, act: r !== '-' && !link && !sub, id: n === 0 ? 'float' : 'mi' + n,
+        href: link ? to : '', key: to === null ? '' : key || '', why: to === null ? key : '', off: to === null ? 'true' : 'false',
+        items: sub ? to.map(([x, href]) => ({ t: x, href: href || '', link: !!href, act: !href })) : [], open: sub && s.fly === t, go: sub ? () => this.setState({ fly: s.fly === t ? '' : t }) : to || (() => {})
+      };
+    });
+  }
+  // 48 half hours, oldest first: '.' healthy, '!' to watch, 'x' failing, ' ' no data. Height says it too.
+  beat(s) {
+    const d = (c, h) => [...s].map((x, i) => (x === c ? 'M' + (i * 2 + 1) + ' 12v-' + h : '')).join('') || 'M0 0';
+    return { ok: d('.', 4), warn: d('!', 8), bad: d('x', 12) };
+  }
+  // Colours a line of code: this.code('int DaysLeft(IClock clock)', 'cs') gives [{ c: class, t: text }].
+  // cs (also java, ts, rs) · sql · json · yaml · sh · kql. Any other language: one plain piece, never a guess.
+  code(text, lang) {
+    const src = String(text === undefined || text === null ? '' : text), C = {
+      cs: 'abstract as async await base bool break byte case catch char class const continue decimal default delegate do double else enum event explicit export extends false finally fixed float for foreach from function get goto if implements implicit import in init int interface internal is let lock long namespace new null object operator out override package params private protected public readonly record ref return sbyte sealed set short sizeof static string struct super switch this throw true try typeof uint ulong undefined unsafe using var virtual void volatile when where while with yield',
+      sql: 'add all alter and as asc between by case create cross delete desc distinct drop else end exists false from full group having in index inner insert interval into is join left like limit not null offset on or order outer primary right select set table then true union update using values view when where with bigint boolean char date integer jsonb numeric text timestamp timestamptz uuid varchar',
+      json: 'true false null', yaml: 'true false null yes no', sh: 'if then else fi for in do done while case esac export',
+      kql: 'and ago asc between bin by contains count datatable desc distinct extend has in join kind let limit make-series mv-expand not on or order parse project project-away render sort startswith summarize take top union where with'
+    }, L = { java: 'cs', ts: 'cs', js: 'cs', rs: 'cs' }[lang] || lang;
+    if (!C[L]) return [{ c: '', t: src }];
+    const words = new Set(C[L].split(' ')), out = [], put = (c, t) => { const p = out[out.length - 1]; if (p && p.c === c) p.t += t; else out.push({ c, t }); };
+    const note = { sql: '--[^\\n]*', sh: '#[^\\n]*', yaml: '#[^\\n]*', json: '\\/\\/[^\\n]*' }[L] || '\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?(?:\\*\\/|$)';
+    const re = new RegExp('(' + note + ')|([$@]*"(?:[^"\\\\\\n]|\\\\.)*"?|\'(?:[^\'\\\\\\n]|\\\\.)*\'?)|(\\d{4}-\\d\\d-\\d\\d(?: \\d\\d:\\d\\d(?::\\d\\d)?)?|[\\u2212]?\\d[\\d_]*(?:\\.\\d+)?(?:[a-zA-Z%]{1,2}\\b)?)|(@[A-Za-z]\\w*|\\[[A-Z]\\w*\\])|([A-Za-z_][\\w-]*[\\w]|[A-Za-z_])|([\\s\\S])', 'g');
+    const path = /^\s*(?:using|namespace|package|import)\s/.test(src);
+    let first = L === 'sh', m;
+    while ((m = re.exec(src))) {
+      const t = m[0], after = src.slice(re.lastIndex), before = src.slice(0, m.index);
+      if (m[1]) put('sc', t);
+      else if (m[2]) put((L === 'json' || L === 'yaml') && /^\s*:/.test(after) ? 'sp' : 'ss', t);
+      else if (m[3]) put('sn', t);
+      else if (m[4]) put(L === 'cs' && !/[\w\])]$/.test(before) ? 'sa' : '', t);
+      else if (m[5]) {
+        // A hyphen joins words only where the language has such names.
+        if (L !== 'sh' && L !== 'yaml' && L !== 'kql' && t.includes('-')) { const k = t.indexOf('-'); re.lastIndex = m.index + k; out.push(...this.code(t.slice(0, k), L).map((x) => ({ ...x, c: x.c || (/\.$/.test(before) && L === 'cs' ? 'sp' : '') }))); continue; }
+        if (first && !/-$/.test(before)) { put('sx', t); first = false; }
+        else if (words.has(L === 'sql' ? t.toLowerCase() : t) && !/\.$/.test(before)) put('sk', t);
+        else if (L === 'yaml') put(/^\s*:/.test(after) ? 'sp' : '', t);
+        else if (L === 'sh') put(/\$\{?$/.test(before) ? 'sp' : '', t);
+        else if (/^\s?(?:<[^<>()]*>)?\(/.test(after) && !/^\s\(/.test(L === 'cs' ? '' : after)) put('sf', t);
+        else if (L === 'cs' && path) put('', t);
+        else if (L === 'cs' && /[^.]\.$|^\.$/.test(before) && (!/^\.[A-Z]/.test(after) || /(?:^|[^\w.])[a-z_]\w*(?:\.\w+)*\.$|\)\.$/.test(before))) put('sp', t);
+        else put(L === 'cs' && /^[A-Z]/.test(t) ? 'sy' : '', t);
+      } else { put('', t); if (L === 'sh' && /[|;&]/.test(t)) first = true; if (L === 'sh' && t === '$' && /^\s/.test(after)) { const p = out.map((x) => x.t).join(''); out.length = 0; put('', p); first = true; } }
+    }
+    return out;
+  }
+  // Which group of the menu a row belongs to, and its icon: one order and one icon for an action, on every page.
+  ROWS = [
+    [1, /^(Open$|Open the |Show Its|Filter by|Show It$|Read )/, 'M2.5 3.5h11v9h-11ZM2.5 6.5h11'], [7, /^(Set Exception|Show Bodies|Hide)/, 'M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8M8 6.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3'], [2, /^(Trace a Request)/, 'M3 8h9.5M8.5 4l4 4-4 4'], [2, /^(Go To|Go to|Find Usages)/, 'M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5'], [2, /^(Open In|Open in|Open .* in |Open Delivery|Open Pull|Show in Azure)/, 'M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3'],
+    [3, /^Copy|^Export/, 'M5.5 5.5h8v8h-8ZM10.5 3.5V2.5h-8v8h1'], [4, /^(Restore|Undo|Put Back|End )/, 'M5 3 2 6l3 3M2.5 6H10a3.5 3.5 0 0 1 0 7H6'], [4, /^(Move Traffic|Move |Shift)/, 'M2.5 5.5h10M10 3l2.5 2.5L10 8M13.5 10.5h-10M6 8l-2.5 2.5L6 13'],
+    [4, /^(Restart|Replay|Renew|Set Up Again|Sign In)/, 'M13 8a5 5 0 1 1-1.5-3.5M13 2v3h-3'], [4, /^(Activate|Extend|Deactivate|Grant)/, 'M4 7.5h8v6H4ZM5.5 7.5V5a2.5 2.5 0 0 1 5 0'], [4, /^(Silence|Acknowledge|Unsilence|Remove Silence)/, 'M4 11V7a4 4 0 0 1 8 0v4l1 1H3ZM6.75 13.75h2.5M3 3l10 10'], [4, /^(Let the Lead|New Factory|New Ticket|New Task|Start an Incident|Approve)/, 'M4 14.25V2.25M4 2.75h8.5L10.25 5.75l2.25 3H4'],
+    [4, /^(Set|Edit|Change|Update|Turn|Fix|Replace|Raise|Make Like|Swap|Check Out|Disable|Hold|Release|Reject|Scale|Resolve|Close|Add as|Rename|Clean)/, 'm3 13 .75-3L11 2.75 13.25 5 6 12.25ZM9.5 4.25l2.25 2.25'], [5, /^(Run|Retry|Deploy|Start|Debug|Test|Send|Explain|Follow )/, 'M5 3.5v9L12.5 8Z'], [5, /^(Open a Console|Console)/, 'M2 3.5h12v9H2ZM4.5 6l2 2-2 2M8.5 10h3'], [5, /^(Cancel|Stop|Disconnect)/, 'M4.5 4.5h7v7h-7Z'],
+    [6, /^(Compare)/, 'M5 2.5v7M1.5 6h7M7.5 13h7'], [6, /^(What |Same Request|Who |Show Around|Show History|See What|Analyze)/, 'M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11M8 5v3l2 1.5'], [7, /^(Pin|Unpin)/, 'M5.5 2h5M6.5 2v4L4.5 9h7l-2-3V2M8 9v5'], [7, /^(Alert|Make an Alert)/, 'M4 11V7a4 4 0 0 1 8 0v4l1 1H3ZM6.75 13.75h2.5'], [7, /^(Add to|Watch)/, 'M8 3v10M3 8h10'],
+    [8, /^(Delete|Discard|Remove|Purge|Drop)/, 'M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.5 9h6l.5-9M6.75 7v4M9.25 7v4'], [9, /^(Ask the Lead|Tell the Lead)/, 'M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z']
+  ];
+  // What a submenu leads to has the icon of its kind.
+  KINDS = [[/File|Source|YAML|Commit/, 'M4 2h5l3 3v9H4ZM9 2v3h3'], [/Pull|Branch/, 'M4.5 5.5v5M4.5 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M4.5 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11.5 10.5V6L8.5 3'], [/Log|Output/, 'M2.5 4h11M2.5 8h11M2.5 12h7'], [/Terminal|Console/, 'M2 3.5h12v9H2ZM4.5 6l2 2-2 2M8.5 10h3'], [/Database|Postgres|Redis|Query|Storage/, 'M3 4c0-2 10-2 10 0s-10 2-10 0v8c0 2 10 2 10 0V4M3 8c0 2 10 2 10 0'], [/Run|Pipeline/, 'M5 3.5v9L12.5 8Z'], [/HTTP|Request|Endpoint|Portal|Browser/, 'M8 2.25a5.75 5.75 0 1 0 0 11.5 5.75 5.75 0 0 0 0-11.5M2.25 8h11.5M8 2.25c2.2 1.8 2.2 9.7 0 11.5M8 2.25c-2.2 1.8-2.2 9.7 0 11.5'], [/Ticket|Alert|Incident/, 'M2.5 4.5h11v7h-11ZM6 4.5v7'], [/./, 'M8 1.75 13.5 5v6L8 14.25 2.5 11V5ZM2.5 5 8 8.25 13.5 5M8 8.25v6']];
+  // The menu standard on ready rows: groups in order, an icon each, red last, the Lead in the foot.
+  menuStd(m) {
+    if (!m || !m.items) return m;
+    let g = 1;
+    const kind = (t) => this.KINDS.find((k) => k[0].test(t))[1], ask = m.items.find((r) => /^(Ask|Tell) the Lead/.test(r.t));
+    const rows = m.items.filter((r) => !r.sep && r !== ask).map((r, n) => { const k = this.ROWS.find((x) => x[1].test(r.t)); if (k) g = k[0]; return { ...r, key: r.off !== 'true' && /[a-z]{3}/.test(r.key || '') ? '' : r.key, g, n, known: !!k, d: k ? k[2] : kind(r.t), red: g === 8 && k ? 'true' : 'false', items: (r.items || []).map((j) => ({ ...j, d: kind(j.t) })) }; });
+    const icons = rows.some((r) => r.known);
+    rows.sort((a, b) => a.g - b.g || a.n - b.n);
+    const items = rows.flatMap((r, n) => [...(n && rows[n - 1].g !== r.g ? [{ sep: true, icon: false, link: false, act: false, sub: false, t: '', items: [], id: 'gap' + n }] : []), { ...r, icon: icons, id: n ? 'mi' + n : 'float' }]);
+    return { ...m, items, ask: ask ? ask.go : null, askT: 'Ask the Lead about ' + (m.name && m.name.length < 13 ? m.name : 'this') };
+  }
+  // The confirm standard: rows in one order, the command in colour, Cancel in focus only when something is lost.
+  askStd(a) {
+    if (!a) return a;
+    const ORDER = ['Does', 'Now', 'Costs', 'As', 'Stands', 'Watch', 'Undo'], typed = !!(a.field || a.note || a.reason), at = (k) => (ORDER.indexOf(k) < 0 ? 1.5 : ORDER.indexOf(k)), lose = /^(Delete|Discard|Remove|Clean|Purge|Reject|Cancel|Stop|Disable)/.test(a.title);
+    const words = (v) => { const m = /^((?:az|docker|brew|devtunnel) .*?)((?:, | with | again|$).*)$/.exec(String(v)); return m ? [...this.code(m[1], 'sh').map((x) => ({ c: x.c + ' mono', t: x.t })), { c: '', t: m[2] }] : [{ c: '', t: String(v) }]; };
+    // Each command starts a line of its own; the digits an id starts with are no number.
+    const sh = (t) => t.split(/\n(?=(?:az|docker) )/).flatMap((l, i) => [...(i ? [{ c: '', t: '\n' }] : []), ...this.code(l, 'sh')]).map((x, i, xs) => (x.c === 'sn' && xs[i + 1] && /^[A-Za-z]/.test(xs[i + 1].t) ? { ...x, c: '' } : x));
+    const cmd = String(a.cmd || ''), http = /^(POST|PUT|PATCH) (\S+)\n([\s\S]*)$/.exec(cmd);
+    return { ...a, ps: http ? [{ c: 'sk', t: http[1] }, { c: '', t: ' ' + http[2] + '\n' }, ...this.code(http[3], 'json')] : sh(cmd), rows: (a.rows || []).map((r) => ({ ...r, ps: words(r.v) })).sort((x, y) => at(x.k) - at(y.k)), no: lose && !typed ? 'float' : 'no', ok: lose || typed ? 'ok' : 'float' };
+  }
+  // News is a card in the status bar (NEWSBAR.md): what was done or runs by itself.
+  newsStd(r) {
+    if (!r) return null;
+    const text = String(r.text || r), run = / runs in Terminal$/.test(text), t = text.replace(/ runs in Terminal$/, '');
+    return { t, w: run ? 'runs in Terminal' : '', run, s: r.s || (run ? 'run' : 'ok'), word: r.word || (run ? 'Running' : 'Done'), tip: text, role: r.s === 'bad' ? 'alert' : 'status' };
+  }
+  std(v) { return { ...v, newsCard: this.newsStd(v.ran), ask: this.askStd(v.ask), menu: this.menuStd(v.menu) }; }
+  renderVals() { return this.std(this.vals()); }
+  vals() {
+    const theme = /light/i.test(this.props.theme ?? '') ? 'light' : 'dark';
+    if (this.props.show === 'past' && (this.state || {}).t === undefined) this.state = { ...this.state, t: 637 };
+    const s = this.state || {}, set = (o) => this.setState(o), time = this.clockOf(), past = time.past, min = time.min;
+    const from = (h, m) => min >= h * 60 + m, on = (b) => (b ? 'true' : 'false');
+    const WORD = { ok: 'Healthy', bad: 'Failing', wait: 'Waits for you', warn: 'To watch', run: 'Deploying', none: 'Not yet' };
+    const RANK = { bad: 0, wait: 1, warn: 2, run: 3, none: 4, ok: 5 };
+    const word = (x) => ({ ...x, word: WORD[x.s] });
+    const env = s.env || 'nonprod', np = env === 'nonprod', broken = from(10, 41);
+    const failed = broken ? Math.round((min - 641) * 212 / 17) : 0;
+    const DRAW = {
+      logs: 'M2.5 4h11M2.5 8h11M2.5 12h7', console: 'M2 3.5h12v9H2ZM4.5 6l2 2-2 2M8.5 10h3', move: 'M2.5 5.5h10M10 3l2.5 2.5L10 8M13.5 10.5h-10M6 8l-2.5 2.5L6 13',
+      restart: 'M13 8a5 5 0 1 1-1.5-3.5M13 2v3h-3', data: 'M3 4c0-2 10-2 10 0s-10 2-10 0v8c0 2 10 2 10 0V4M3 8c0 2 10 2 10 0', pin: 'M5.5 2.5h5M6.5 2.5v4L4.5 9h7l-2-2.5v-4M8 9v4.5',
+      copy: 'M5.5 5.5h8v8h-8ZM10.5 5.5v-3h-8v8h3', diff: 'M5 2.5v7M1.5 6h7M7.5 13h7', source: 'M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5', follow: 'M3 8h9.5M8.5 4l4 4-4 4', undo: 'M5 3 2 6l3 3M2.5 6H10a3.5 3.5 0 0 1 0 7H6'
+    };
+    const plan = (id) => { if (PLAN[id]) this.show({ kind: 'ask', id }); };
+    // thing: { s, name, sub } · opens: what shape() takes · changes: menu rows · stars: [icon, words, href or function]
+    const live = (thing, opens = {}, changes = [], stars = []) => {
+      const t = word({ sub: '', ...thing });
+      const ask = (ev) => this.show({ kind: 'say', ...this.at(ev, 320, 140), thing: t });
+      const rows = this.shape({ ...opens, changes, ask, past, incident: t.s === 'bad' });
+      return {
+        ...t, rows, more: 'Actions for ' + t.name, tell: ask,
+        stars: stars.filter((x) => x && x[2]).map(([d, tip, to]) => ({ d: DRAW[d], tip, label: tip + ' ' + t.name, link: typeof to === 'string', act: typeof to !== 'string', href: typeof to === 'string' ? to : '', go: typeof to === 'string' ? () => {} : to })),
+        menu: (ev) => this.show({ kind: 'menu', thing: t, rows, ...this.at(ev, 288, rows.length * 24 + 38) })
+      };
+    };
+    const none = () => this.hide();
+    const why = past ? 'Back to Now first' : env === 'prod' ? 'Needs Contributor on prod. Activate it in PIM' : '';
+    const change = (t, id) => [t, why ? null : () => plan(id), why];
+    const star = (d, t, id) => [d, t, why ? null : () => plan(id)];
+    const RG = 'rg-orders-containers-nonprod-eus-001', CA = 'ca-orders-np-eus-api', asOf = past ? ' at ' + time.hm : '';
+    const RESTORE = ['Restore Certificates:Issuer?', 'nonprod', 'az appconfig kv restore --name appcs-orders-np-eus-001 --key "Certificates:Issuer" --datetime "2026-12-26T10:36:00Z" --yes', [['Does', 'Puts back the value from 10:36. The api reads it on its next refresh.'], ['Now', '400 requests a minute, 12 of them fail'], ['As', 'you, Contributor until 12:40'], ['Watch', 'The next config run empties it again until PR 8837 is fixed'], ['Undo', 'The same command with 10:38']], 'Restore', 'Restore Issuer'];
+
+    const isDev = env === 'dev', REG = isDev ? 'acr-shared-d-eus' : 'acrsharednpeus', tick = past ? 0 : s.tick || 0;
+    // phrase-strings #51958 pushes a new fe while he looks: dev runs it a little later.
+    const arrived = tick >= 20 ? 2 : tick >= 12 ? 1 : 0;
+    const f = (h, m) => h * 60 + m, NEVER = 9999;
+    // id, repo, version, digest, pushed [text, minute], run, [critical, high, medium], commit, ticket, base, size, packages, where: dev np prod = [state, revision, from minute, to minute, words]
+    const NET = 'mcr.microsoft.com/dotnet/aspnet:8.0', NG = 'nginx:1.27-alpine';
+    const IMG = [
+      { id: 'a1', repo: 'orders-api', version: '2026.12.26.4', digest: 'sha256:9f2c…e01', pushed: ['10:33', 633], run: '#51938', find: [0, 0, 3], commit: '4e1c9d0', ticket: 'ORD-812', base: NET, size: '98 MB', packages: 214, imported: 640,
+        dev: ['ok', 'r-4e1c9', 636, NEVER, '100%'], np: ['bad', 'r-0f3a2', 641, NEVER, '100%, 3.1% answer 500'], prod: ['none', 'held', 652, NEVER, 'The Lead holds it until nonprod is fixed'] },
+      { id: 'a2', repo: 'orders-api', version: '2026.12.19.1', digest: 'sha256:71d0…3b2', pushed: ['19 Dec', 0], run: '#51210', find: [0, 0, 4], commit: 'a91c2e7', ticket: 'ORD-790', base: NET, size: '97 MB', packages: 211, imported: 0,
+        dev: ['ok', 'r-1f7b2', 0, 636, '100%'], np: ['ok', 'r-8c1d4', 0, NEVER, broken ? '0%, kept warm' : '100%'], prod: ['ok', 'r-77ad1', 0, NEVER, min >= 657 ? '100%, 4 replicas' : '100%, 3 replicas'] },
+      { id: 'b1', repo: 'orders-bff', version: '2026.12.26.1', digest: 'sha256:5a3e…d14', pushed: ['08:05', 485], run: '#51904', find: [0, 0, 2], commit: 'c02f9a1', ticket: 'ORD-799', base: NET + ', 25 Dec', size: '91 MB', packages: 188, imported: 499,
+        dev: ['ok', 'r-3b7e0', 488, NEVER, '100%'], np: [broken ? 'warn' : 'ok', 'r-5d2c8', 500, NEVER, broken ? '100%, its 5xx come from the api' : '100%'], prod: ['wait', 'approve', 501, NEVER, 'Waits for you since 08:21'] },
+      { id: 'b2', repo: 'orders-bff', version: '2026.12.19.1', digest: 'sha256:e17b…62a', pushed: ['19 Dec', 0], run: '#51208', find: [0, 0, 5], commit: 'a91c2e7', ticket: 'ORD-790', base: NET + ', 17 Dec', size: '90 MB', packages: 186, imported: 0,
+        prod: ['ok', 'r-77ad1', 0, NEVER, '100%, 3 replicas'] },
+      { id: 'f0', repo: 'orders-fe', version: '2026.12.26.5', digest: 'sha256:b6e2…0d4', pushed: ['10:58', 658], run: '#51958', find: [0, 0, 1], commit: '4e1c9d0', ticket: '', base: NG, size: '24 MB', packages: 412, late: true,
+        dev: [arrived === 2 ? 'ok' : 'run', 'r-7a2e1', 0, NEVER, arrived === 2 ? '100%, live just now' : 'Deploying'] },
+      { id: 'f1', repo: 'orders-fe', version: '2026.12.26.4', digest: 'sha256:d3f0…18a', pushed: ['10:33', 633], run: '#51939', find: [0, 0, 1], commit: '4e1c9d0', ticket: '', base: NG, size: '24 MB', packages: 412,
+        dev: ['ok', 'r-4e1c9', 636, arrived === 2 ? 0 : NEVER, '100%'] },
+      { id: 'f2', repo: 'orders-fe', version: '2026.12.23.1', digest: 'sha256:0be6…77c', pushed: ['23 Dec', 0], run: '#51655', find: [0, 0, 1], commit: '5be1d20', ticket: '', base: NG, size: '24 MB', packages: 409, imported: 0,
+        dev: ['ok', 'r-5be1d', 0, 636, '100%'], np: ['ok', 'r-9b210', 0, NEVER, '100%'] },
+      { id: 'f3', repo: 'orders-fe', version: '2026.12.19.1', digest: 'sha256:8c47…e90', pushed: ['19 Dec', 0], run: '#51211', find: [0, 0, 1], commit: 'a91c2e7', ticket: 'ORD-790', base: NG, size: '24 MB', packages: 405, imported: 0,
+        prod: ['ok', 'r-77ad1', 0, NEVER, '100%, 2 replicas'] }
+    ].filter((x) => x.pushed[1] <= min && (!x.late || arrived > 0));
+    // The tags no revision runs: 41 in the registry less the 6 that run in nonprod or prod.
+    const OLD = [];
+    ['orders-api', 'orders-bff', 'orders-fe'].forEach((repo, r) => { for (let i = 0; i < [16, 10, 9][r]; i++) { const day = 16 - i * 3 - r, d = day > 0 ? day + ' Dec' : day > -30 ? 30 + day + ' Nov' : 61 + day + ' Oct', mon = day > 0 ? '12' : day > -30 ? '11' : '10', dd = day > 0 ? day : day > -30 ? 30 + day : 61 + day; OLD.push({ id: 'o' + r + i, repo, version: '2026.' + mon + '.' + dd + '.' + (1 + ((i * 7 + r) % 3)), digest: 'sha256:' + (4096 + i * 1733 + r * 977).toString(16) + '…' + (256 + i * 97 + r * 31).toString(16), pushed: [d, 0], run: '#' + (50702 - i * 131 - r), find: [0, r === 1 && i > 7 ? i - 7 : 0, 5], commit: (268435456 + i * 9137771 + r * 7751).toString(16).slice(0, 7), ticket: '', base: r === 2 ? NG : NET, size: r === 2 ? '24 MB' : '96 MB', packages: 200 + i, imported: 0, idle: true }); } });
+
+    const PLAN = {
+      restore: RESTORE
+    };
+    const PAGES = { app: 'App.dc.html', run: 'Pipeline.dc.html' };
+    const at = (x, k) => { const w = x[k]; return w && min >= w[2] && min < w[3] ? w : null; };
+    const place = (x, k) => {
+      const w = at(x, k);
+      if (!w) return { s: '', word: '', t: '–', d: x[k] && min >= x[k][3] ? 'Replaced at ' + this.hm(x[k][3]) : 'Does not run here', href: '', text: true };
+      const run = w[1] === 'approve', held = w[1] === 'held';
+      return word({ s: w[0], t: run ? 'waits for you' : w[1], d: w[4], href: run ? PAGES.run : held ? '' : PAGES.app, text: held });
+    };
+    const runs = (x) => ['dev', 'np', 'prod'].filter((k) => at(x, k) && /^r-/.test(at(x, k)[1]));
+    const sel = s.sel || (env === 'prod' ? 'b2' : 'a1');
+    const image = (x) => {
+      const here = runs(x), st = x.find[1] && here.length ? 'warn' : ['bad', 'warn', 'run'].find((w) => here.some((k) => at(x, k)[0] === w)) || 'ok', full = x.repo + ' ' + x.version;
+      const name = full, picked = x.id === sel, unread = isDev && x.imported === undefined;
+      const row = live({ s: st, name, sub: x.digest }, { href: '#', copy: ['Copy Digest', 'Copy Image Reference'], goTo: [['Commit'], ['Run ' + x.run, 'Pipeline.dc.html'], ...(here.length ? [['Where It Runs', 'App.dc.html']] : [])] },
+        [['Compare With…', 'Compare.dc.html', '⌘D'], ['Deploy to…', past ? null : 'Pipeline.dc.html', 'Back to Now first'], ['Delete Image…', null, here.length ? 'Locked: a revision runs it' : 'Clean Up… removes it with the others']], [['copy', 'Copy Digest', none]]);
+      const pick = () => this.hide({ sel: x.id });
+      row.rows[0] = ['Open', pick, '↩'];
+      return { ...row, ...x, name, full: full + '\n' + x.digest, on: on(picked), cls: picked ? 'tr on' : 'tr', high: unread ? '–' : String(x.find[1]), lit: x.find[1] ? 'lit' : '', scan: unread ? 'Its scan is in the registry this sign-in can’t read' : x.find[0] + ' critical, ' + x.find[1] + ' high, ' + x.find[2] + ' medium', pushed: x.pushed[0] + ' ' + x.run, dev: place(x, 'dev'), np: place(x, 'np'), prod: place(x, 'prod'), pick };
+    };
+    const q = s.q || '', ql = q.trim().toLowerCase(), has = (x) => (x.repo + ' ' + x.version + ' ' + x.digest + ' ' + x.commit + ' ' + x.ticket + ' ' + x.run).toLowerCase().includes(ql);
+    const used = IMG.filter((x) => (isDev ? runs(x).includes('dev') : runs(x).some((k) => k !== 'dev') || (x.imported !== undefined && min >= x.imported))).filter(has);
+    const ek = np ? 'np' : env, rank = (x) => (runs(x).includes(ek) ? 0 : 10) + RANK[image(x).s];
+    used.sort((a, b) => rank(a) - rank(b));
+    const n = s.n || 12, old = isDev ? [] : OLD.filter(has), showOld = !!s.idle || !!ql;
+    const images = [...used, ...(showOld ? old.slice(0, n) : [])].map(image);
+
+    // The chosen image: its way from the build to prod, with the minutes.
+    const pool = [...IMG, ...OLD], D = pool.find((x) => x.id === sel) || used[0] || IMG[0], dr = image(D);
+    const step = (t, m, w, href) => word({ t, at: m, s: w, href });
+    const when = (w, x) => (w[2] ? this.hm(w[2]) : x.pushed[0]);
+    const way = [step('Built by ' + D.run, D.pushed[0], 'ok', 'Pipeline.dc.html')];
+    [['dev', 'dev'], ['np', 'nonprod'], ['prod', 'prod']].forEach(([k, label]) => {
+      const w = at(D, k);
+      if (k === 'np' && D.imported !== undefined && min >= D.imported) way.push(step('Copied to acrsharednpeus', D.imported ? this.hm(D.imported) : D.pushed[0], 'ok', 'Pipeline.dc.html'));
+      if (w) way.push(step(label + (/^r-/.test(w[1]) ? ' runs it as ' + w[1] : w[1] === 'held' ? ': the Lead holds it' : ' waits for your approval'), w[1] === 'held' ? 'not yet' : when(w, D), w[0], w[1] === 'approve' ? 'Pipeline.dc.html' : 'App.dc.html'));
+    });
+    if (D.idle) way.push(step('No revision runs it', '', 'none', 'Pipeline.dc.html'));
+    PLAN.pull = ['Pull ' + D.repo + ' ' + D.version + '?', env, 'az acr login -n acrsharednpeus\ndocker pull acrsharednpeus.azurecr.io/' + D.repo + '@' + D.digest, [['Does', 'Pulls the exact image, by digest. Changes nothing in Azure.'], ['Undo', 'docker rmi']], 'Pull', 'Pull of ' + D.repo];
+
+    // Findings: one row each, with the images it is in. No revision runs any of them.
+    const F1 = OLD.find((x) => x.id === 'o18'), F2 = OLD.find((x) => x.id === 'o19');
+    const findRows = isDev ? [] : [['‹CVE-2026-31337›', 'libssl3', [F1, F2]], ['‹CVE-2026-29011›', 'zlib1g', [F2]]].map(([name, pkg, xs]) => { const where = 'orders-bff ' + xs.map((x) => x.version).join(', '); return {
+      ...live({ s: 'none', name, sub: pkg + ' · ' + where + ', runs nowhere' }, { href: '#', copy: ['Copy CVE Id'], goTo: [['Image']] }, [['New Factory Task…', 'Main.dc.html'], ['Hide Until…', past ? null : none, 'Back to Now first']], [['source', 'New Factory Task…', 'Main.dc.html']]),
+      word: 'Runs nowhere', pkg, where, pick: () => this.hide({ sel: xs[xs.length - 1].id })
+    }; });
+    findRows.forEach((r) => { r.rows[0] = ['Open', r.pick, '↩']; });
+
+    // Clean up: 18.6 GB. What runs is locked, the newest 10 of each repository stay, the rest goes by age.
+    const days = s.days || 30, share = Math.max(0, (75 - days) / 45), un = Math.round(37 * share), tags = Math.round(11 * share), goes = un * 0.165 + tags * 0.09, dry = s.dry === days;
+    const gb = (v) => v.toFixed(1) + ' GB', FL = "--filter 'orders-api:.*' --filter 'orders-bff:.*' --filter 'orders-fe:.*' --untagged --ago " + days + 'd --keep 10';
+    const LOCK = IMG.filter((x) => runs(x).some((k) => k !== 'dev')).map((x) => 'az acr repository update -n ' + REG + ' --image ' + x.repo + '@' + x.digest + ' --delete-enabled false').join('\n');
+    PLAN.dry = ['List what a cleanup would delete?', env, 'az acr run -r ' + REG + ' --cmd "acr purge ' + FL + ' --dry-run" /dev/null', [['Does', 'A dry run: lists ' + un + ' untagged images and ' + tags + ' old tags. Deletes nothing.'], ['Then', 'Clean Up… opens here']], 'List', 'Dry run', { dry: days }];
+    PLAN.purge = ['Delete ' + un + ' untagged images and ' + tags + ' old tags?', 'prod', LOCK + '\naz acr run -r ' + REG + ' --cmd "acr purge ' + FL + '" /dev/null', [['Does', 'Locks what runs, then frees ' + gb(goes) + '.'], ['Watch', 'This changes prod. Prod pulls from this registry.'], ['Undo', 'None: a deleted image needs a new build']], 'Clean Up', 'Clean up', { dry: 0 }];
+    PLAN.weekly = ['Purge every Sunday at 03:00?', 'prod', 'az acr task create -r ' + REG + ' -n purge-untagged --cmd "acr purge ' + FL + '" --schedule "0 3 * * Sun" --context /dev/null', [['Does', 'Makes a task that deletes the same each week. Locked images are skipped.'], ['Watch', 'This changes prod. Prod pulls from this registry.'], ['Undo', 'az acr task delete -r ' + REG + ' -n purge-untagged']], 'Create Task', 'Weekly purge'];
+    const canAct = past ? 'Back to Now first' : '';
+    const cl = {
+      total: '18.6 of 100 GB', a: 0.6, b: (18 - goes).toFixed(1), c: goes.toFixed(1), at: '0.6 GB', bt: gb(18 - goes), ct: gb(goes), what: un + ' untagged, ' + tags + ' old tags', days: String(days), set: (ev) => set({ days: Math.max(30, Math.min(75, Number(ev.target.value) || 30)) }),
+      say: 'Running 0.6 GB, kept ' + gb(18 - goes) + ', goes ' + gb(goes), act: dry ? 'Clean Up…' : 'Dry Run…', none: past || !goes, off: past, why: canAct, go: () => plan(dry ? 'purge' : 'dry'), weekly: () => plan('weekly')
+    };
+
+    const DAY = isDev ? [
+      ['10:36', 'Pull', 'api pulled orders-api 2026.12.26.4', 'For r-4e1c9', 'App'], ['10:36', 'Pull', 'fe pulled orders-fe 2026.12.26.4', 'For r-4e1c9', 'App'], ['08:08', 'Pull', 'bff pulled orders-bff 2026.12.26.1', 'For r-3b7e0', 'App']
+    ] : [
+      ['10:57', 'Pull', 'api in prod pulled orders-api 2026.12.19.1', 'A 4th replica, on load', 'App'], ['10:41', 'Pull', 'api in nonprod pulled orders-api 2026.12.26.4', 'For r-0f3a2', 'App'], ['10:40', 'Copy', '#51938 copied orders-api 2026.12.26.4', 'From acr-shared-d-eus, by digest. ORD-812', 'Pipeline'],
+      ['08:20', 'Pull', 'bff in nonprod pulled orders-bff 2026.12.26.1', 'For r-5d2c8', 'App'], ['08:19', 'Copy', '#51904 copied orders-bff 2026.12.26.1', 'From acr-shared-d-eus, by digest. ORD-799', 'Pipeline'], ['06:00', 'Scan', 'Every tag scanned: 2 high, in images that run nowhere', 'Trivy, each night', 'Registry']
+    ];
+    const day = [...(arrived && isDev ? [['10:58', 'Pull', 'fe pulls orders-fe 2026.12.26.5', 'phrase-strings #51958', 'App']] : []), ...DAY].filter((x) => { const [a, b] = x[0].split(':'); return min >= f(Number(a), Number(b)); })
+      .map(([t, k, name, tip, href]) => ({ ...live({ s: 'ok', name, sub: t }, { href: href + '.dc.html', goTo: [[href === 'App' ? 'App' : 'Run', href + '.dc.html']] }), t, k, tip: name + '. ' + tip, href: href + '.dc.html' }));
+
+    const envs = ['dev', 'nonprod', 'prod'].map((id) => word({ id, s: 'ok', sum: { dev: 'not readable', nonprod: 'healthy', prod: 'healthy' }[id], tip: id === 'dev' ? 'acr-shared-d-eus' : 'acrsharednpeus', on: on(id === env), pick: () => set({ env: id, sel: '', q: '' }) }));
+    const h = word({
+      dev: { s: 'ok', title: 'Registry in dev' + asOf + ': pulls work', facts: 'acr-shared-d-eus · what its 3 apps run is known, the rest is not', act: '' },
+      nonprod: { s: 'ok', title: 'Registry in nonprod' + asOf + ': nothing high runs', facts: '3 repositories · 41 tags · prod pulls from it too', act: '' },
+      prod: { s: 'ok', title: 'Registry in prod' + asOf + ': nothing high runs', facts: 'Shared: the same registry as nonprod, counted there', act: '' }
+    }[env]);
+    h.go = none;
+    const line = isDev ? { text: 'I read these from the revisions that run them.' + (min >= 640 ? ' api and bff are in acrsharednpeus too, and their scans are clean.' : '') }
+      : env === 'prod' ? { text: 'bff 2026.12.26.1 waits for your approval. It runs in nonprod since 08:20; its 5xx are the api’s.' }
+        : { text: broken ? 'The image isn’t the fault: dev runs the same digest, sha256:9f2c…e01, with 0 errors.' : '' };
+    const note = { at: past ? time.hm : '10:52', about: 'Registry in ' + env, text: line.text || 'Nothing to say here.', list: isDev ? [] : [['Pipeline.dc.html', 'bff waits for prod', 'since 08:21, ORD-799']].map(([href, t, d]) => ({ href, t, d })) };
+    const PAGE = 'Registry, ' + env;
+    const self = live({ s: h.s, name: REG, sub: h.facts }, { href: 'Registry.dc.html', goTo: [['Infra File', 'Editor.dc.html'], ['Apps That Pull', 'App.dc.html'], ['Access', 'Access.dc.html'], ['Cost', 'Cost.dc.html']], id: true }, isDev ? [['Clean Up…', null, 'Shared with another team: not readable with this sign-in']] : [['Clean Up…', past ? null : cl.go, canAct]]);
+    const nb = (t, s2, href, tip) => word({ t, s: s2, href: href + '.dc.html', tip });
+    const callers = [nb('Pipelines', 'ok', 'Pipeline', isDev ? 'Push every main build' : 'Copy by digest from acr-shared-d-eus')];
+    const calls = [nb('api', np && broken ? 'bad' : 'ok', 'App', 'Pulls orders-api'), nb('bff', np && broken ? 'warn' : 'ok', 'App', 'Pulls orders-bff'), nb('fe', 'ok', 'App', 'Pulls orders-fe')];
+    const facts = (isDev ? [['Pull', 'api, bff and fe in dev, by managed identity'], ['Push', 'sp-orders-deploy, from the build pipelines'], ['You', 'No role on this registry'], ['Owner', '‹another team›, in its own subscription']]
+      : [['Pull', 'api, bff and fe in nonprod and prod, by managed identity'], ['Push', 'sp-orders-deploy, only by copy from acr-shared-d-eus'], ['Admin user', 'Off · anonymous pull off'], ['You', 'Contributor until 12:40'], ['Retention', 'None: the Standard tier has no policy']]).map(([k, v]) => ({ k, v }));
+    const spot = { x: '300px', y: '240px', left: false }, one = images[0] || image(IMG[0]);
+    const demo = { menu: { kind: 'menu', ...spot, thing: one, rows: one.rows }, past: { kind: 'menu', ...spot, thing: one, rows: one.rows }, point: { kind: 'say', ...spot, thing: one }, confirm: { kind: 'ask', id: 'dry' } };
+
+    const fl = s.float === undefined ? demo[this.props.show ?? ''] : s.float, is = (kind) => !!fl && fl.kind === kind;
+    const p = is('ask') ? PLAN[fl.id] : null;
+    const leadOpen = s.lead === undefined ? this.props.show === 'lead' : s.lead;
+    const send = (text) => this.hide({ lead: true, said: { ...fl.thing, text } });
+    const told = s.told ? { text: 'You: “' + s.told + '” I’m reading it.' } : {};
+    return {
+      theme, time, env, envs, h, self, note, line: { act: '', go: () => {}, ...line, ...told },
+      tellTip: 'Quotes this page: ' + PAGE + ', ' + time.hm + '. ↩ sends',
+      tellPage: (ev) => { const t = ev.key === 'Enter' ? ev.target.value.trim() : ''; if (!t) return; ev.target.value = ''; set({ told: t, said: word({ s: h.s, name: PAGE, sub: time.hm, text: t }) }); },
+      more: is('more') ? fl : null, openMore: (ev) => this.show({ kind: 'more', ...this.at(ev, 288, 60) }),
+      menu: is('menu') ? { ...fl, ...fl.thing, items: this.items(fl.rows), fly: 'float menu fly' + (fl.left ? ' left' : '') } : null,
+      say: is('say') ? { ...fl, ...fl.thing, quick: ['Why?', 'Fix it', 'Watch it'].map((t) => ({ t, go: () => send(t) })) } : null,
+      typed: (ev) => { this.text = ev.target.value; }, send: () => { const t = (this.text || '').trim(); this.text = ''; if (t) send(t); },
+      ask: p ? { title: p[0], env: p[1], cmd: p[2], rows: p[3].map(([k, v]) => ({ k, v })), yes: p[4], run: () => this.hide({ ran: p[5], ...p[6] }) } : null,
+      ran: s.ran || '', dismiss: () => set({ ran: '' }), close: () => this.hide(), keys: (ev) => this.keys(ev),
+      lead: leadOpen, leadOn: on(leadOpen), openLead: () => set({ lead: !leadOpen }), closeLead: () => set({ lead: false }), said: s.said || null,
+      me: REG, hereName: 'Registry', callers, calls, blocked: isDev, images, imgTitle: isDev ? 'Images dev runs' : 'Images that run', imgN: String(used.length), noImages: !images.length,
+      q, filter: (ev) => set({ q: ev.target.value, n: 12 }), clear: () => set({ q: '' }), hasIdle: !isDev && !ql, idleN: String(old.length), idleOpen: on(!!s.idle), toggleIdle: () => set({ idle: !s.idle, n: 12 }), idleMore: showOld && old.length > n, more12: () => set({ n: n + 12 }),
+      d: { ...dr }, way, pull: () => plan('pull'), pullOff: D.imported === undefined, pullWhy: D.imported === undefined ? 'Only in acr-shared-d-eus, not readable with this sign-in' : 'By digest, from acrsharednpeus', findings: findRows.length > 0, findRows, findN: isDev ? '' : findRows.length ? '2 high, in old tags' : '', clean: !findRows.length, cleanText: isDev ? 'Nothing high in the images whose scan can be read' : 'Nothing high runs', scanned: isDev ? '' : 'Trivy, 06:00',
+      canClean: !isDev, cl, day, dayN: String(day.length), facts
     };
   }
 }

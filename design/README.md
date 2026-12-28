@@ -15,7 +15,7 @@ browser they show their layout, with placeholders such as `{{name}}` left in.
 | --- | --- |
 | [agent-workbench](agent-workbench) | The first agent design: spec, follow mode, launcher, work items, review and commit |
 | [api-testing](api-testing) | Sending requests, flows and tests in the Endpoints window |
-| [azure-view](azure-view) | The Azure view in the factory board: system map and rewind, environments, pipelines, alerts, access and PIM, cost, config, resources, incidents |
+| [azure-view](azure-view) | The Azure view in the factory board, round 2: the system live and in the past, pipelines, alerts, logs, incidents, a page per resource, access, cost, Azure in the editor and tool windows, every state. Also the rework of the IDE's popups |
 | [browser-and-reading](browser-and-reading) | Built-in browser, reading mode, comments to Claude, context menu |
 | [browser-tabs](browser-tabs) | Browser tabs per workspace, and Claude driving one of them |
 | [chat-request-dock](chat-request-dock) | Questions, approvals and reports docked above the message box |

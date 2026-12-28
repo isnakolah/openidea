@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sessions: cards, pickers and settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.ide{color-scheme:dark;
+--bg-frame:#26282c;--bg-island:#191a1c;--bg-elev:#212326;--bg-popup:#26282c;--bg-tooltip:#33353b;--bg-field:#191a1c;--bg-hover:#ffffff17;--bg-pressed:#ffffff29;--bg-selected:#2a4371;--bg-tab-selected:#233558;--bg-track:#40434a;--border-content:#33353b;--border-strong:#40434a;--border-popup:#40434a;--border-tab-selected:#2e4d89;--fg-strong:#dfe1e5;--fg:#d1d3d9;--fg-secondary:#9fa2a8;--fg-muted:#8c8f95;--fg-faint:#5f6269;
+--accent:#3871e1;--on-accent:#ffffff;--link:#71a1fe;--scrollbar-thumb:#ffffff33;--scrollbar-thumb-hover:#ffffff59;--danger:#f57e84;--warning:#d59637;--success:#6db083;--info:#548af7;--bg-feedback-error:#56272b;--border-feedback-error:#80383e;--bg-feedback-warning:#44321d;--border-feedback-warning:#694820;--bg-feedback-success:#203b2a;--border-feedback-success:#29583c;--bg-feedback-info:#233558;--border-feedback-info:#2e4d89;
+--fg-editor:#bcbec4;--syn-keyword:#cf8e6d;--syn-string:#6aab73;--syn-number:#2aacb8;--syn-function:#56a8f5;--syn-property:#c77dbb;--syn-tag:#d5b778;--syn-comment:#7a7e85;--chart-1:#3871e1;--chart-2:#42c3d4;--chart-before:#8c8f95;--map-line:#4b5059;
+--env-dev-bg:#191a1c;--env-dev-fg:#dfe1e5;--env-dev-line:#5f6269;--env-nonprod-bg:#40434a;--env-nonprod-fg:#dfe1e5;--env-nonprod-line:#5f6269;--env-prod-bg:#dfe1e5;--env-prod-fg:#191a1c;--env-prod-line:#dfe1e5;--kind-deploy:#3871e1;--kind-config:#c77dbb;--kind-database:#2aa395;--kind-events:#b78cf2;--kind-infra:#9fa2a8;--role-lead:#b3ae60;--role-builder:#2aa395;--role-tester:#6db083;--role-reviewer:#c77dbb;--status-testing:#3bb0ba;--status-review:#b78cf2;
+--shadow-popup:0 6px 20px rgba(0,0,0,.45);--shadow-dialog:0 0 0 .5px rgba(0,0,0,.6),0 10px 24px rgba(0,0,0,.35),0 24px 72px rgba(0,0,0,.45);
+--mono:"JetBrains Mono",ui-monospace,Menlo,monospace;font-family:Inter,system-ui,sans-serif;font-size:13px;line-height:1.4;color:var(--fg)}
+.ide[data-theme="light"]{color-scheme:light;
+--bg-frame:#e9eaee;--bg-island:#ffffff;--bg-elev:#f7f8f9;--bg-popup:#ffffff;--bg-tooltip:#ffffff;--bg-field:#ffffff;--bg-hover:#00000012;--bg-pressed:#00000020;--bg-selected:#d0dffe;--bg-tab-selected:#e3ebfe;--bg-track:#dddfe4;--border-content:#dddfe4;--border-strong:#d1d3d9;--border-popup:#d1d3d9;--border-tab-selected:#a7c5ff;--fg-strong:#000000;--fg:#000000;--fg-secondary:#5f6269;--fg-muted:#6c707e;--fg-faint:#9fa2a8;
+--accent:#3871e1;--on-accent:#ffffff;--link:#2f5eb9;--scrollbar-thumb:#00000033;--scrollbar-thumb-hover:#00000080;--danger:#c54e58;--warning:#a56906;--success:#338555;--info:#3871e1;--bg-feedback-error:#fff6f5;--border-feedback-error:#ffc4c5;--bg-feedback-warning:#fff6e9;--border-feedback-warning:#f4cd9a;--bg-feedback-success:#f5faf3;--border-feedback-success:#bbdbc2;--bg-feedback-info:#f7f8ff;--border-feedback-info:#bdd3ff;
+--fg-editor:#080808;--syn-keyword:#0033b3;--syn-string:#067d17;--syn-number:#1750eb;--syn-function:#00627a;--syn-property:#871094;--syn-tag:#0033b3;--syn-comment:#8c8c8c;--chart-1:#2f5eb9;--chart-2:#1f9483;--chart-before:#8b8e94;--map-line:#aeb3c2;
+--env-dev-bg:#ffffff;--env-dev-fg:#000000;--env-dev-line:#a8adbd;--env-nonprod-bg:#dddfe4;--env-nonprod-fg:#000000;--env-nonprod-line:#c3c5cb;--env-prod-bg:#27282e;--env-prod-fg:#ffffff;--env-prod-line:#27282e;--kind-deploy:#3871e1;--kind-config:#871094;--kind-database:#1f9483;--kind-events:#8250c4;--kind-infra:#6c707e;--role-lead:#9e880d;--role-builder:#1f9483;--role-tester:#338555;--role-reviewer:#871094;--status-testing:#0b7c88;--status-review:#8250c4;
+--shadow-popup:0 6px 20px rgba(0,0,0,.12);--shadow-dialog:0 0 0 .5px rgba(0,0,0,.1),0 10px 24px rgba(0,0,0,.1),0 24px 72px rgba(0,0,0,.2);}
+:where(.ide) *{box-sizing:border-box}
+:where(.ide) button{font:inherit;color:inherit;cursor:default;border:0;background:none;padding:0;text-align:left}
+:where(.ide) a{color:var(--link);text-decoration:none}
+:where(.ide) a:hover{text-decoration:underline}
+:where(.ide) h1,:where(.ide) h2{margin:0;font-size:13px;font-weight:600;color:var(--fg-strong)}
+:where(.ide) h1{font-size:15px}
+.ide button:focus-visible,.ide a:focus-visible,.ide summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.ide svg{display:block;flex:none}
+.ide ::placeholder{color:var(--fg-muted)}
+.mono{font-family:var(--mono);font-size:12px}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.sub{font-size:12px;color:var(--fg-secondary)}
+.clip{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ide{--border-popup:#33353b;--border-tooltip:#33353b;--fg-icon:#ced0d6;--fg-bulb:#f2c55c;--bg-tree-selected-inactive:#33353b;--bg-list-match:#ba9752;--fg-list-match:#191a1c;--bg-current-line:#1f2024;--fg-line-number:#4b5059;--bg-editor-selection:#214283;--bg-identifier-under-caret:#373b39;--bg-inlay:#393b40;--fg-inlay:#868a91;--syn-annotation:#b3ae60;--wave-error:#fa6675;--wave-warning:#f2c55c;--shadow-tooltip:0 4px 12px rgba(0,0,0,.4);--shadow-balloon:0 8px 24px rgba(0,0,0,.45);--font-keys:-apple-system,BlinkMacSystemFont,"Segoe UI Symbol",system-ui,sans-serif}
+.ide[data-theme="light"]{--border-popup:#d1d3d9;--border-tooltip:#d1d3d9;--fg-icon:#6c707e;--fg-bulb:#ffaf0f;--bg-tree-selected-inactive:#e9eaee;--bg-list-match:#fee6b1;--fg-list-match:#000000;--bg-current-line:#f5f8fe;--fg-line-number:#aeb3c2;--bg-editor-selection:#a6d2ff;--bg-identifier-under-caret:#edebfc;--bg-inlay:#00000012;--fg-inlay:#73767c;--syn-annotation:#9e880d;--wave-error:#f50000;--wave-warning:#f2bf57;--shadow-tooltip:0 4px 12px rgba(0,0,0,.12);--shadow-balloon:0 8px 24px rgba(0,0,0,.14)}
+::-webkit-scrollbar{width:10px;height:10px;background:transparent}
+::-webkit-scrollbar-thumb{min-width:32px;min-height:32px;border:2px solid transparent;border-radius:6px;background-color:var(--scrollbar-thumb);background-clip:content-box}
+::-webkit-scrollbar-thumb:hover{background-color:var(--scrollbar-thumb-hover)}
+::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+.pp{position:relative;display:flex;flex-direction:column;border:1px solid var(--border-popup);border-radius:10px;background:var(--bg-popup);box-shadow:var(--shadow-popup);color:var(--fg-strong);font-size:13px;line-height:16px}
+.pp.at{position:absolute;z-index:5}
+.ph{flex:none;display:flex;align-items:center;gap:8px;height:32px;padding:0 6px 0 14px}
+.ph.hc{height:36px}
+.ph h3{flex:none;margin:0;font-size:13px;font-weight:600;white-space:nowrap}
+.ph .n{font-size:12px;color:var(--fg-secondary)}
+.ph .n.clip{flex:1}
+.ph .n:last-child:not(.clip){padding-right:8px}
+.ph .e{flex:none;margin-left:auto;display:flex;align-items:center;gap:2px}
+.pq{flex:none;padding:6px;border-bottom:1px solid var(--border-content)}
+.ph+.pq{padding-top:0}
+.fd{display:flex;align-items:center;gap:8px;height:28px;padding:0 8px;border-radius:4px;background:var(--bg-field);box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-muted)}
+.fd.area{height:auto;padding:6px 8px;align-items:flex-start}
+.fd:focus-within,.fd.on{box-shadow:inset 0 0 0 1px var(--accent),0 0 0 1px var(--accent)}
+.fd input,.fd textarea,.ask input{flex:1;min-width:0;padding:0;border:0;outline:0;background:none;font:inherit;color:var(--fg-strong);resize:none}
+.pb{flex:1;min-height:0;padding:6px 0}
+.pr{display:flex;align-items:center;gap:8px;width:calc(100% - 12px);height:24px;margin:0 6px;padding:0 8px;border-radius:4px;white-space:nowrap;--d:var(--fg-secondary);--k:var(--fg-muted);--i:var(--fg-icon)}
+:where(.ide) a.pr{color:var(--fg-strong);text-decoration:none}
+.pr:hover,.pr[data-on="true"],.ide .pr:focus-visible{outline:none;background:var(--bg-selected);--d:var(--fg-strong);--k:var(--fg-strong);--i:var(--fg-strong)}
+.pb:hover .pr[data-on="true"]:not(:hover):not([aria-expanded="true"]){background:none;--d:var(--fg-secondary);--k:var(--fg-muted);--i:var(--fg-icon)}
+.pr[data-red="true"]{color:var(--danger)}
+.pr[data-red="true"]:hover,.pr[data-red="true"][data-on="true"]{color:var(--fg-strong)}
+.pr[aria-disabled="true"]{color:var(--fg-faint);--d:var(--fg-muted)}
+.pr[aria-disabled="true"]:hover,.pr[aria-disabled="true"][data-on="true"]{background:var(--bg-hover)}
+.pi{flex:none;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;color:var(--i)}
+.pl{flex:none;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.pr>.pl{flex:0 1 auto;min-width:48px}
+.pd{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:var(--d)}
+.pv{flex:none;margin-left:auto;font-size:12px;color:var(--d);font-variant-numeric:tabular-nums}
+.pk{flex:none;margin-left:auto;font-family:var(--font-keys);font-size:12px;color:var(--k)}
+.pa{flex:none;margin-left:auto;margin-right:-4px;color:var(--k)}
+.hl{border-radius:2px;background:var(--bg-list-match);color:var(--fg-list-match);font-weight:400}
+.kd{flex:none;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--border-strong);font-family:var(--mono);font-size:11px;font-weight:500;line-height:16px;color:var(--fg-secondary)}
+.pr .kd{color:var(--d)}
+.px{height:1px;margin:4px 14px;background:var(--border-content)}
+.pg{display:flex;align-items:center;gap:8px;height:24px;padding:0 14px;font-size:12px;color:var(--fg-muted)}
+.psub{position:relative}
+.fly{left:calc(100% - 6px);top:-7px}
+.fly.lf{left:auto;right:calc(100% - 6px)}
+.pt{flex:none;display:flex;align-items:center;gap:2px;height:36px;padding:0 6px;border-top:1px solid var(--border-content);font-size:12px;color:var(--fg-secondary)}
+.pt .e{flex:none;margin-left:auto;display:flex;align-items:center;gap:2px}
+.kh{display:flex;align-items:center;gap:4px;padding:0 8px;white-space:nowrap}
+.kh kbd{font-family:var(--font-keys);font-size:12px;color:var(--fg-strong)}
+.ask{flex:1;min-width:0;display:flex;align-items:center;gap:8px;height:24px;padding:0 8px;border-radius:4px;font-size:12px;color:var(--fg-muted)}
+.ask:hover{background:var(--bg-hover)}
+.ask:focus-within,.ask.on{background:var(--bg-field);box-shadow:inset 0 0 0 1px var(--accent),0 0 0 1px var(--accent)}
+.ask .pk{color:var(--fg-muted)}
+.cs{padding:6px 14px}
+.cn{font-family:var(--mono);font-size:13px;white-space:nowrap}
+.sig{margin:0;font-family:var(--mono);font-size:12px;line-height:18px;white-space:pre;overflow-x:auto;color:var(--fg-editor)}
+.bad{display:grid;grid-template-columns:16px minmax(0,1fr);gap:2px 8px;align-items:center}
+.bad>svg{color:var(--danger)}
+.bad .s{grid-column:2;font-size:12px;color:var(--fg-secondary)}
+.doc{margin:0;line-height:18px;color:var(--fg)}
+.kvp{display:grid;grid-template-columns:72px minmax(0,1fr);gap:4px 12px;margin:0;font-size:12px}
+.kvp dt{color:var(--fg-muted)}
+.kvp dd{margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg-strong)}
+.dif{display:grid;grid-template-columns:minmax(100%,max-content);margin:0;padding:4px 0;overflow-x:auto;font-family:var(--mono);font-size:12px;line-height:20px;color:var(--fg-editor)}
+.dif>span{display:block;padding:0 14px;white-space:pre}
+.dif span span{display:inline;padding:0;overflow:visible}
+.dif [data-d="-"]{background:color-mix(in srgb,var(--danger) 16%,transparent)}
+.dif [data-d="+"]{background:color-mix(in srgb,var(--success) 16%,transparent)}
+.hr{height:1px;background:var(--border-content)}
+.lk{color:var(--link);white-space:nowrap}
+.lk:hover,.lk.on{text-decoration:underline}
+.tip{display:inline-flex;align-items:center;gap:8px;max-width:480px;padding:6px 10px;border:1px solid var(--border-tooltip);border-radius:6px;background:var(--bg-tooltip);box-shadow:var(--shadow-tooltip);font-size:13px;line-height:16px;color:var(--fg);white-space:nowrap}
+.tip.at{position:absolute;z-index:6}
+.tip kbd{font-family:var(--font-keys);font-size:12px;color:var(--fg-secondary)}
+.po{display:flex;flex-direction:column;gap:8px;padding:6px 14px 12px}
+.po label,.fl{display:grid;grid-template-columns:88px minmax(0,1fr);gap:12px;align-items:center;min-height:28px;color:var(--fg-strong)}
+.bal{position:relative;display:grid;grid-template-columns:16px minmax(0,1fr) 24px;gap:2px 8px;width:360px;padding:8px 8px 8px 14px;border:1px solid var(--border-popup);border-radius:10px;background:var(--bg-popup);box-shadow:var(--shadow-balloon);font-size:12px;line-height:16px;color:var(--fg-secondary)}
+.bal.at{position:absolute;z-index:4}
+.bal b{align-self:center;font-size:13px;font-weight:600;color:var(--fg-strong)}
+.bal>svg{align-self:center}
+.bal p{grid-column:2 / -1;margin:0;padding-right:8px}
+.bal .do{grid-column:2 / -1;display:flex;align-items:center;gap:16px;height:24px}
+.cf{display:flex;flex-direction:column;gap:8px;padding:16px}
+.cf h3{margin:0;font-size:13px;font-weight:600}
+.cf p{margin:0;line-height:18px;color:var(--fg)}
+.cf .code{margin:0;padding:8px 10px;border-radius:4px;background:var(--bg-elev);font-family:var(--mono);font-size:12px;line-height:18px;white-space:pre;overflow-x:auto;color:var(--fg-editor)}
+.cf footer{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:8px}
+.strip{display:inline-flex;align-items:center;gap:2px;padding:2px;border:1px solid var(--border-popup);border-radius:6px;background:var(--bg-popup);box-shadow:var(--shadow-tooltip);color:var(--fg-strong);font-size:12px}
+.strip.at,.drag.at{position:absolute;z-index:4}
+.strip .ib{border-radius:4px}
+.drag{display:inline-flex;align-items:center;gap:8px;height:24px;padding:0 8px;border:1px solid var(--border-popup);border-radius:4px;background:var(--bg-popup);box-shadow:var(--shadow-tooltip);color:var(--fg-strong);opacity:.85}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;height:28px;min-width:72px;padding:0 16px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--border-strong);color:var(--fg-strong);white-space:nowrap}
+.btn:hover{background:var(--bg-hover)}
+.btn.primary{background:var(--accent);box-shadow:none;color:var(--on-accent)}
+.btn.primary:hover{background:color-mix(in srgb,var(--accent) 86%,var(--fg-strong))}
+.btn.sm{height:24px;min-width:0;padding:0 10px;font-size:12px}
+.ib{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:6px;color:var(--fg-muted)}
+.ib:hover{background:var(--bg-hover);color:var(--fg-strong)}
+.ib[aria-pressed="true"]{background:var(--bg-selected);color:var(--fg-strong)}
+.ib[aria-haspopup][aria-expanded="true"]{background:var(--bg-pressed);color:var(--fg-strong)}
+.ib[aria-disabled="true"]{background:none;color:var(--fg-faint)}
+.skel{display:block;height:8px;border-radius:4px;background:var(--bg-pressed);animation:skel 1.6s ease-in-out infinite}
+.busy{flex:none;width:12px;height:12px;border-radius:50%;border:2px solid var(--bg-pressed);border-top-color:var(--accent);animation:turn .8s linear infinite}
+@keyframes skel{50%{opacity:.4}}
+@keyframes turn{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.skel,.busy{animation:none}}
+.compact .pr,.compact .pg{height:22px}
+.compact .ph{height:28px}
+.compact .pt{height:32px}
+.compact .fd{height:24px}
+.board{padding:16px 24px 24px;background:var(--bg-frame);display:flex;flex-direction:column;gap:24px}
+.top{display:flex;align-items:baseline;gap:12px;height:24px}
+.top h1{white-space:nowrap}
+.band{display:flex;gap:16px;align-items:flex-start}
+.cell{flex:none;display:flex;flex-direction:column;gap:6px;min-width:0}
+.cap{display:flex;align-items:center;gap:8px;height:24px;font-size:12px;color:var(--fg-secondary);white-space:nowrap}
+.cap h2{color:var(--fg-strong)}
+.srf{position:relative;border-radius:10px;background:var(--bg-island)}
+.ed{padding:8px 0;font-family:var(--mono);font-size:13px;line-height:22px;color:var(--fg-editor)}
+.el{display:flex;height:22px;overflow:hidden;white-space:pre}
+.el>i{flex:none;width:44px;padding-right:12px;text-align:right;font-style:normal;color:var(--fg-line-number)}
+.el.cur{background:var(--bg-current-line)}
+.wd{border-radius:2px;background:var(--bg-identifier-under-caret)}
+.er{text-decoration:underline wavy var(--wave-error);text-decoration-skip-ink:none;text-underline-offset:3px}
+.se{background:var(--bg-editor-selection)}
+.sk{color:var(--syn-keyword)}.ss{color:var(--syn-string)}.sn{color:var(--syn-number)}.sf{color:var(--syn-function)}.sp{color:var(--syn-property)}.sc{color:var(--syn-comment)}
+.tbs{display:flex;align-items:center;gap:4px;height:38px;padding:0 8px;border-bottom:1px solid var(--border-content)}
+.tb{display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;border-radius:6px;color:var(--fg-secondary);white-space:nowrap}
+.tb.on{background:var(--bg-tab-selected);box-shadow:inset 0 0 0 1px var(--border-tab-selected);color:var(--fg-strong)}
+.twh{display:flex;align-items:center;gap:2px;height:40px;padding:0 8px 0 14px;border-bottom:1px solid var(--border-content)}
+.twh h3{margin:0 auto 0 0;font-size:13px;font-weight:600;color:var(--fg-strong);white-space:nowrap}
+.tree{padding:4px 0}
+.nt{display:flex;overflow:hidden;align-items:center;gap:6px;height:24px;margin:0 6px;padding:0 8px;border-radius:4px;color:var(--fg-strong);white-space:nowrap}
+.nt.on{background:var(--bg-tree-selected-inactive)}
+.nt svg{color:var(--fg-icon)}
+.nt .pd{color:var(--fg-secondary)}
+.bar{display:flex;align-items:center;gap:4px;height:40px;padding:0 8px;color:var(--fg-strong)}
+.bi{display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;border-radius:6px;white-space:nowrap}
+.bi.on{background:var(--bg-hover)}
+.stb{display:flex;align-items:center;gap:2px;height:32px;padding:0 8px;font-size:12px;color:var(--fg-secondary);white-space:nowrap}
+.stb .bi{height:24px}
+.prb{flex:1;min-width:0;display:flex;align-items:center;gap:8px;height:24px;white-space:nowrap}
+.ide .prb:focus-visible{outline:none}
+.prb>.pl{flex:0 1 auto;min-width:48px}
+.ib.ra{width:20px;height:20px;border-radius:4px;color:var(--fg-strong)}
+.ib.ra+.ra{margin-left:-6px}
+.col{flex:none;display:flex;flex-direction:column;gap:16px}
+.cell>.pp{align-self:flex-start}
+.seg{flex:none;display:flex;gap:2px;height:24px;padding:2px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--border-strong)}
+.seg button{flex:1;padding:0 4px;border-radius:2px;text-align:center;font-size:12px;color:var(--fg-strong);white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--bg-selected)}
+.cmp{position:absolute;left:8px;right:8px;bottom:8px;border-radius:10px;background:var(--bg-field);box-shadow:inset 0 0 0 1px var(--accent),0 0 0 1px var(--accent);color:var(--fg-strong)}
+.cmt{height:36px;padding:10px 14px 6px;line-height:20px;white-space:nowrap;overflow:hidden}
+.cmt input{width:100%;height:20px;padding:0;border:0;outline:0;background:none;font:inherit;color:var(--fg-strong)}
+.cmb{display:flex;align-items:center;gap:2px;height:36px;padding:4px 6px}
+.chp{flex:none;height:28px;padding:0 8px;border-radius:6px;font-size:12px;color:var(--fg-secondary);white-space:nowrap}
+.chp:hover,.chp[aria-expanded="true"]{background:var(--bg-hover);color:var(--fg-strong)}
+.snd{background:var(--accent);color:var(--on-accent)}
+.snd:hover{background:color-mix(in srgb,var(--accent) 86%,var(--fg-strong));color:var(--on-accent)}
+.tcar{display:inline-block;width:1px;height:16px;margin-left:1px;vertical-align:-3px;background:var(--fg-strong)}
+.ref{padding:1px 4px;border-radius:4px;background:var(--bg-hover)}
+.msg{padding:12px 14px;line-height:20px;color:var(--fg-strong)}
+.mtr{display:grid;grid-template-columns:48px minmax(0,1fr) 52px 76px;gap:8px;align-items:center;height:24px;white-space:nowrap;padding:0 14px;font-size:12px;color:var(--fg-strong)}
+.mtr .pv{order:3;margin:0}.mtr .s{order:4;text-align:right;color:var(--fg-secondary)}
+.trk{height:4px;border-radius:2px;background:var(--bg-pressed)}
+.trk i{display:block;height:4px;border-radius:2px;background:var(--accent)}
+.stk{display:flex;gap:1px;height:4px;border-radius:2px;overflow:hidden;background:var(--bg-pressed)}
+.dot{display:block;width:8px;height:8px;margin-top:4px;border-radius:2px}
+.rail{position:absolute;left:10px;bottom:20px;display:flex;flex-direction:column;gap:4px}
+.rail button{width:16px;height:8px;border-radius:2px;background:linear-gradient(var(--fg-muted),var(--fg-muted)) center / 12px 2px no-repeat}
+.rail button[aria-current="true"]{background-image:linear-gradient(var(--accent),var(--accent))}
+.pic{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:4px;background:var(--bg-elev);font-size:12px;color:var(--fg-strong)}
+.pic span{display:flex;justify-content:space-between;padding-bottom:8px;border-bottom:1px solid var(--border-content)}
+.pic i{font-style:normal}
+.btn[aria-disabled="true"]{background:var(--bg-hover);color:var(--fg-faint)}
+/* syntax the kit lacks, from the product's tokens */
+.ide{--syn-type:#bcbec4;--syn-punct:#bcbec4;--syn-shell-command:#c57633}
+.ide[data-theme="light"]{--syn-type:#000000;--syn-punct:#080808;--syn-shell-command:#0073bf}
+.sy{color:var(--syn-type)}.sa{color:var(--syn-annotation)}.sx{color:var(--syn-shell-command)}
+</style>
+</helmet>
+<div class="ide board" data-theme="{{theme}}" style="min-height: 1732px">
+<header class="top"><h1>Sessions: cards, pickers and settings</h1><span class="sub">What a session knows, and where it goes next</span></header>
+<div class="band"><section class="cell" style="width: 432px"><div class="cap"><h2>Session settings</h2><span class="clip">applies as you go</span></div><div class="srf" style="height: 362px"><div class="twh"><h3>Count whole days</h3><button class="ib" aria-label="Session Settings" title="Session Settings" aria-haspopup="dialog" aria-expanded="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4M8 1.75v2M8 12.25v2M1.75 8h2M12.25 8h2M3.6 3.6 5 5M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4"></path></svg></button><button class="ib" aria-label="More" title="More"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3.5v.01M8 8v.01M8 12.5v.01"></path></svg></button></div><div class="pp at" role="dialog" aria-label="Session Settings" style="left: 78px; top: 36px; width: 320px; z-index: 5"><div class="ph"><h3>Session Settings</h3></div><div class="po"><div class="fl"><span>Context</span><span class="seg" role="group" aria-label="Context size"><button aria-pressed="{{ctx.0.on}}" onClick="{{ctx.0.go}}">200k</button><button aria-pressed="{{ctx.1.on}}" onClick="{{ctx.1.go}}">1M</button></span></div><div class="fl"><span>Persona</span><button class="fd" aria-label="Persona: Default" aria-haspopup="listbox" style="color: var(--fg-strong)"><span style="flex: 1">Default</span><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></button></div><div class="fl"><span>Sandbox</span><button class="fd" aria-label="Sandbox: Workspace only" aria-haspopup="listbox" style="color: var(--fg-strong)"><span style="flex: 1">Workspace only</span><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></button></div><label>Fast mode<span><input type="checkbox"></span></label><label>Show thinking<span><input type="checkbox" checked></span></label></div></div></div></section><section class="cell" style="width: 432px"><div class="cap"><h2>Context and usage</h2><span class="clip">what fills it, what is left</span></div><div class="srf" style="height: 362px"><div class="twh"><h3>Count whole days</h3><button class="tb on" style="height: 24px; font-size: 12px" aria-haspopup="dialog" aria-expanded="true">27%</button><button class="ib" aria-label="More" title="More"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3.5v.01M8 8v.01M8 12.5v.01"></path></svg></button></div><div class="pp at" role="dialog" aria-label="Context and Usage" style="left: 78px; top: 36px; width: 320px; z-index: 5"><div class="ph"><h3>Context</h3><span class="n">54k of 200k</span></div><div class="cs" style="padding-top: 2px"><span class="stk" role="img" aria-label="System and tools 14k, servers 9k, memory 4k, conversation 27k, free 146k"><i style="width: 7%; background: var(--fg-muted)"></i><i style="width: 4.5%; background: var(--chart-1)"></i><i style="width: 2%; background: var(--syn-property)"></i><i style="width: 13.5%; background: var(--chart-2)"></i></span></div><dl class="cs kvp" style="grid-template-columns: 8px minmax(0,1fr) auto; gap: 4px 8px"><dt><i class="dot" style="background: var(--fg-muted)"></i></dt><dd>System and tools</dd><dd class="pv">14k</dd><dt><i class="dot" style="background: var(--chart-1)"></i></dt><dd>Servers</dd><dd class="pv">9k</dd><dt><i class="dot" style="background: var(--syn-property)"></i></dt><dd>Memory</dd><dd class="pv">4k</dd><dt><i class="dot" style="background: var(--chart-2)"></i></dt><dd>Conversation</dd><dd class="pv">27k</dd></dl><div class="hr"></div><div class="pg" style="margin-top: 6px">Plan</div><div class="mtr"><span>5 hours</span><span class="pv" style="color: inherit">62% left</span><span class="trk" role="img" aria-label="62% left"><i style="width: 62%"></i></span><span class="s">until 14:10</span></div><div class="mtr"><span>Week</span><span class="pv" style="color: inherit">21% left</span><span class="trk" role="img" aria-label="21% left"><i style="width: 21%; background: var(--warning)"></i></span><span class="s">until Monday</span></div><div class="hr" style="margin-top: 6px"></div><dl class="cs kvp" style="grid-template-columns: 88px minmax(0,1fr)"><dt>Worked</dt><dd>1 h 12 min, 91 tool calls</dd><dt>Largest turn</dt><dd><button class="lk">Turn 7, 14 files read</button></dd></dl><div class="pt"><span class="kh">Compacts at 80%</span><span class="e"><button class="btn sm">Compact Now…</button></span></div></div></div></section><section class="cell" style="width: 496px"><div class="cap"><h2>Files and links</h2><span class="clip">the row you are on has the actions</span></div><div class="srf" style="height: 362px"><div class="twh"><h3>Count whole days</h3><button class="ib" aria-label="Files and Links" title="Files and Links" aria-haspopup="dialog" aria-expanded="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.5 7 7 11.5a2 2 0 0 1-3-3l5-5a3 3 0 0 1 4.2 4.2l-5.4 5.4"></path></svg></button><button class="ib" aria-label="More" title="More"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3.5v.01M8 8v.01M8 12.5v.01"></path></svg></button></div><div class="pp at" role="dialog" aria-label="Files and Links" style="left: 8px; top: 36px; width: 480px; z-index: {{z.assets}}"><div class="ph"><h3>Files and Links</h3><span class="n">6</span></div><div class="pq"><div class="fd"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9M10.5 10.5l3 3"></path></svg><input type="text" aria-label="Search files and links" placeholder="Search files and links"></div></div><div class="pb" role="listbox" aria-label="Files and Links" data-list="1">
+<sc-for list="{{assets}}" as="r" hint-placeholder-count="6">
+<sc-if value="{{r.sep}}" hint-placeholder-val="{{ false }}"><div class="px" role="separator"></div></sc-if>
+<sc-if value="{{r.head}}" hint-placeholder-val="{{ false }}"><div class="pg" role="presentation">{{r.label}}</div></sc-if>
+<sc-if value="{{r.item}}" hint-placeholder-val="{{ true }}"><button class="pr" data-row="1" role="{{r.role}}" aria-selected="{{r.on}}" tabindex="{{r.tab}}" data-on="{{r.on}}" data-red="{{r.red}}" aria-disabled="{{r.off}}" onClick="{{r.go}}" onMouseEnter="{{r.over}}" onFocus="{{r.over}}" onKeyDown="{{r.down}}"><sc-if value="{{r.lead}}" hint-placeholder-val="{{ false }}"><span class="pi"><sc-if value="{{r.hasI}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{r.i}}"></path></svg></sc-if><sc-if value="{{r.hasM}}" hint-placeholder-val="{{ false }}"><span class="kd" aria-hidden="true">{{r.m}}</span></sc-if></span></sc-if><span class="pl" title="{{r.label}}">{{r.pre}}<sc-if value="{{r.hot}}" hint-placeholder-val="{{ false }}"><b class="hl">{{r.hit}}</b>{{r.post}}</sc-if></span><sc-if value="{{r.hasD}}" hint-placeholder-val="{{ false }}"><span class="pd" title="{{r.d}}">{{r.d}}</span></sc-if><sc-if value="{{r.hasV}}" hint-placeholder-val="{{ false }}"><span class="pv">{{r.v}}</span></sc-if><sc-if value="{{r.hasKeys}}" hint-placeholder-val="{{ true }}"><kbd class="pk">{{r.keys}}</kbd></sc-if></button></sc-if>
+<sc-if value="{{r.act}}" hint-placeholder-val="{{ false }}"><div class="pr" data-on="{{r.on}}"><button class="prb" data-row="1" role="{{r.role}}" tabindex="{{r.tab}}" onClick="{{r.go}}" onMouseEnter="{{r.over}}" onFocus="{{r.over}}" onKeyDown="{{r.down}}"><sc-if value="{{r.lead}}" hint-placeholder-val="{{ false }}"><span class="pi"><sc-if value="{{r.hasI}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{r.i}}"></path></svg></sc-if><sc-if value="{{r.hasM}}" hint-placeholder-val="{{ false }}"><span class="kd" aria-hidden="true">{{r.m}}</span></sc-if></span></sc-if><span class="pl" title="{{r.label}}">{{r.pre}}<sc-if value="{{r.hot}}" hint-placeholder-val="{{ false }}"><b class="hl">{{r.hit}}</b>{{r.post}}</sc-if></span><sc-if value="{{r.hasD}}" hint-placeholder-val="{{ false }}"><span class="pd" title="{{r.d}}">{{r.d}}</span></sc-if></button><sc-for list="{{r.acts}}" as="a" hint-placeholder-count="1"><button class="ib ra" aria-label="{{a.label}}" title="{{a.tip}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{a.i}}"></path></svg></button></sc-for><sc-if value="{{r.hasV}}" hint-placeholder-val="{{ false }}"><span class="pv">{{r.v}}</span></sc-if><sc-if value="{{r.hasKeys}}" hint-placeholder-val="{{ true }}"><kbd class="pk">{{r.keys}}</kbd></sc-if></div></sc-if>
+</sc-for>
+</div><div class="pt"><span class="kh"><kbd>↩</kbd>Open</span><span class="kh"><kbd>⇧↩</kbd>Split Right</span><span class="kh"><kbd>⌫</kbd>Remove</span></div></div></div></section></div>
+<div class="band"><section class="cell" style="width: 416px"><div class="cap"><h2>Compare models</h2><span class="clip">two or more, and who judges</span></div><div class="srf" style="height: 398px"><div class="cmp"><div class="cmt">Count whole days, not hours</div><div class="cmb"><button class="ib" aria-label="Add Context" title="Add Context" aria-haspopup="menu" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"></path></svg></button><button class="chp" style="width: 69px" aria-haspopup="dialog" aria-expanded="true">Compare</button><button class="chp" style="width: 43px" aria-haspopup="dialog" aria-expanded="false">High</button><button class="chp" style="width: 43px" aria-haspopup="dialog" aria-expanded="false">Auto</button><span style="flex: 1"></span><button class="ib snd" aria-label="Send" title="Send (↩)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V3M4 7l4-4 4 4"></path></svg></button></div></div><div class="pp at" role="dialog" aria-label="Compare Models" style="left: 8px; bottom: 44px; width: 400px; z-index: 5"><div class="ph"><h3>Compare Models</h3><span class="n">{{cmp.n}}</span></div><div class="pq"><div class="fd"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9M10.5 10.5l3 3"></path></svg><input type="text" aria-label="Filter models" placeholder="Filter models"></div></div><div class="pb" role="group" aria-label="Models" data-list="1">
+<sc-for list="{{cm}}" as="r" hint-placeholder-count="6">
+<sc-if value="{{r.sep}}" hint-placeholder-val="{{ false }}"><div class="px" role="separator"></div></sc-if>
+<sc-if value="{{r.head}}" hint-placeholder-val="{{ false }}"><div class="pg" role="presentation">{{r.label}}</div></sc-if>
+<sc-if value="{{r.item}}" hint-placeholder-val="{{ true }}"><button class="pr" data-row="1" role="{{r.role}}" tabindex="{{r.tab}}" data-on="{{r.on}}" data-red="{{r.red}}" aria-disabled="{{r.off}}" onClick="{{r.go}}" onMouseEnter="{{r.over}}" onFocus="{{r.over}}" onKeyDown="{{r.down}}" aria-checked="{{r.chk}}"><sc-if value="{{r.lead}}" hint-placeholder-val="{{ false }}"><span class="pi"><sc-if value="{{r.hasI}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{r.i}}"></path></svg></sc-if><sc-if value="{{r.hasM}}" hint-placeholder-val="{{ false }}"><span class="kd" aria-hidden="true">{{r.m}}</span></sc-if></span></sc-if><span class="pl" title="{{r.label}}">{{r.pre}}<sc-if value="{{r.hot}}" hint-placeholder-val="{{ false }}"><b class="hl">{{r.hit}}</b>{{r.post}}</sc-if></span><sc-if value="{{r.hasD}}" hint-placeholder-val="{{ false }}"><span class="pd" title="{{r.d}}">{{r.d}}</span></sc-if><sc-if value="{{r.hasV}}" hint-placeholder-val="{{ false }}"><span class="pv">{{r.v}}</span></sc-if><sc-if value="{{r.hasKeys}}" hint-placeholder-val="{{ true }}"><kbd class="pk">{{r.keys}}</kbd></sc-if></button></sc-if>
+</sc-for>
+</div><div class="hr"></div><div class="po" style="padding-top: 8px; padding-bottom: 8px"><div class="fl"><span>Permission</span><button class="fd" aria-label="Permission: Auto" aria-haspopup="listbox" style="color: var(--fg-strong)"><span style="flex: 1">Auto</span><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></button></div><div class="fl"><span>Judge</span><button class="fd" aria-label="Judge: Opus 5.6" aria-haspopup="listbox" style="color: var(--fg-strong)"><span style="flex: 1">Opus 5.6</span><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></button></div></div><div class="pt"><span class="kh"><kbd>Space</kbd>Choose</span><span class="e" style="gap: 8px"><button class="btn sm primary" aria-disabled="{{cmp.off}}" title="{{cmp.why}}" onClick="{{cmp.go}}">Start</button></span></div></div></div></section><section class="cell" style="width: 536px"><div class="cap"><h2>Turns</h2><span class="clip">click the rail; hovering names one turn</span></div><div class="srf" style="height: 398px"><div class="rail" role="group" aria-label="Turns"><button aria-label="Turn 1" title="Turn 1"></button><button aria-label="Turn 2" title="Turn 2"></button><button aria-label="Turn 3" title="Turn 3"></button><button aria-label="Turn 4" title="Turn 4" aria-current="true"></button><button aria-label="Turn 5" title="Turn 5"></button></div><div class="pp at" role="dialog" aria-label="Turns" style="left: 34px; bottom: 52px; width: 480px; z-index: {{z.turns}}"><div class="ph"><h3>Turns</h3><span class="n">5</span></div><div class="pq"><div class="fd"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9M10.5 10.5l3 3"></path></svg><input type="text" aria-label="Search what you said" placeholder="Search what you said"></div></div><div class="pb" role="listbox" aria-label="Turns" data-list="1">
+<sc-for list="{{turns}}" as="r" hint-placeholder-count="6">
+<sc-if value="{{r.sep}}" hint-placeholder-val="{{ false }}"><div class="px" role="separator"></div></sc-if>
+<sc-if value="{{r.head}}" hint-placeholder-val="{{ false }}"><div class="pg" role="presentation">{{r.label}}</div></sc-if>
+<sc-if value="{{r.item}}" hint-placeholder-val="{{ true }}"><button class="pr" data-row="1" role="{{r.role}}" aria-selected="{{r.on}}" tabindex="{{r.tab}}" data-on="{{r.on}}" data-red="{{r.red}}" aria-disabled="{{r.off}}" onClick="{{r.go}}" onMouseEnter="{{r.over}}" onFocus="{{r.over}}" onKeyDown="{{r.down}}"><sc-if value="{{r.lead}}" hint-placeholder-val="{{ false }}"><span class="pi"><sc-if value="{{r.hasI}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{r.i}}"></path></svg></sc-if><sc-if value="{{r.hasM}}" hint-placeholder-val="{{ false }}"><span class="kd" aria-hidden="true">{{r.m}}</span></sc-if></span></sc-if><span class="pl" title="{{r.label}}">{{r.pre}}<sc-if value="{{r.hot}}" hint-placeholder-val="{{ false }}"><b class="hl">{{r.hit}}</b>{{r.post}}</sc-if></span><sc-if value="{{r.hasD}}" hint-placeholder-val="{{ false }}"><span class="pd" title="{{r.d}}">{{r.d}}</span></sc-if><sc-if value="{{r.hasV}}" hint-placeholder-val="{{ false }}"><span class="pv">{{r.v}}</span></sc-if><sc-if value="{{r.hasKeys}}" hint-placeholder-val="{{ true }}"><kbd class="pk">{{r.keys}}</kbd></sc-if></button></sc-if>
+</sc-for>
+</div><div class="pt"><span class="kh"><kbd>↩</kbd>Go to Turn</span><span class="kh"><kbd>→</kbd>Its Changes</span></div></div><div class="tip at" role="tooltip" style="left: 34px; bottom: 9px; max-width: 480px"><span class="clip">Show it in the report</span><kbd>10:31</kbd></div></div></section><section class="cell" style="width: 408px"><div class="cap"><h2>Resume in</h2><span class="clip">the reason stands beside the place</span></div><div class="srf" style="height: 398px"><div class="twh"><h3>Count whole days</h3><button class="ib" aria-label="More" title="More"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3.5v.01M8 8v.01M8 12.5v.01"></path></svg></button></div><div class="msg" style="padding-bottom: 8px; color: var(--fg-secondary)">Merged yesterday. The worktree is gone.</div><div style="display: flex; gap: 8px; padding: 0 12px"><span style="display: flex; gap: 1px"><button class="btn sm primary" style="border-radius: 4px 0 0 4px">Resume in Main Checkout</button><button class="btn sm primary" style="border-radius: 0 4px 4px 0; padding: 0 6px" aria-label="Choose Where to Resume" title="Choose Where to Resume" aria-haspopup="menu" aria-expanded="true"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></button></span><button class="btn sm">Read Transcript</button></div><div class="pp at" role="menu" aria-label="Resume in" style="left: 12px; top: 108px; width: 384px; z-index: {{z.resume}}"><div class="ph"><h3>Resume in</h3></div><div class="pb" data-list="1">
+<sc-for list="{{resume}}" as="r" hint-placeholder-count="6">
+<sc-if value="{{r.sep}}" hint-placeholder-val="{{ false }}"><div class="px" role="separator"></div></sc-if>
+<sc-if value="{{r.head}}" hint-placeholder-val="{{ false }}"><div class="pg" role="presentation">{{r.label}}</div></sc-if>
+<sc-if value="{{r.item}}" hint-placeholder-val="{{ true }}"><button class="pr" data-row="1" role="{{r.role}}" tabindex="{{r.tab}}" data-on="{{r.on}}" data-red="{{r.red}}" aria-disabled="{{r.off}}" onClick="{{r.go}}" onMouseEnter="{{r.over}}" onFocus="{{r.over}}" onKeyDown="{{r.down}}" aria-checked="{{r.chk}}"><sc-if value="{{r.lead}}" hint-placeholder-val="{{ false }}"><span class="pi"><sc-if value="{{r.hasI}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{r.i}}"></path></svg></sc-if><sc-if value="{{r.hasM}}" hint-placeholder-val="{{ false }}"><span class="kd" aria-hidden="true">{{r.m}}</span></sc-if></span></sc-if><span class="pl" title="{{r.label}}">{{r.pre}}<sc-if value="{{r.hot}}" hint-placeholder-val="{{ false }}"><b class="hl">{{r.hit}}</b>{{r.post}}</sc-if></span><sc-if value="{{r.hasD}}" hint-placeholder-val="{{ false }}"><span class="pd" title="{{r.d}}">{{r.d}}</span></sc-if><sc-if value="{{r.hasV}}" hint-placeholder-val="{{ false }}"><span class="pv">{{r.v}}</span></sc-if><sc-if value="{{r.hasKeys}}" hint-placeholder-val="{{ true }}"><kbd class="pk">{{r.keys}}</kbd></sc-if></button></sc-if>
+</sc-for>
+</div></div></div></section></div>
+<div class="band"><section class="cell" style="width: 512px"><div class="cap"><h2>A file in a message</h2><span class="clip">hover its chip; it can be entered</span></div><div class="srf" style="height: 302px"><div class="msg">The days come from <span class="ref">CertificateExpiryMapper.cs:14-18</span> now.</div><section class="pp at" role="dialog" aria-label="CertificateExpiryMapper.cs, lines 14 to 18" style="left: 26px; top: 36px; width: 480px; z-index: 5"><div class="ph hc"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2h5l3 3v9H4ZM9 2v3h3"></path></svg><span class="clip" style="font-weight: 600">CertificateExpiryMapper.cs</span><span class="clip n">lines 14 to 18, src/Orders/Certificates</span></div><div class="ed" style="padding: 0 0 6px"><div class="el"><i>14</i><span class="sk">public</span> <span class="sy">ExpiryRow</span> <span class="sf">Map</span>(<span class="sy">Certificate</span> certificate)</div><div class="el"><i>15</i>{</div><div class="el"><i>16</i>    <span class="sk">var</span> days = <span class="sf">DaysLeft</span>(certificate.<span class="sp">NotAfter</span>);</div><div class="el"><i>17</i>    <span class="sk">return</span> <span class="sk">new</span> <span class="sf">ExpiryRow</span>(certificate.<span class="sp">Name</span>, days);</div><div class="el"><i>18</i>}</div></div><div class="pt"><label class="ask"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path></svg><input type="text" aria-label="Ask Claude about these lines" placeholder="Ask Claude about these lines"><kbd class="pk">⌥⌘I</kbd></label><span class="e"><button class="ib" aria-label="Jump to Source" title="Jump to Source (F4)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"></path></svg></button><button class="ib" aria-label="Pin" title="Pin (⌘↓)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2 14 6.5l-2 .7-2.5 2.5.3 3-1.3 1.3L2 7.5l1.3-1.3 3 .3 2.5-2.5ZM5.5 10.5 2 14"></path></svg></button></span></div></section></div></section><section class="cell" style="width: 392px"><div class="cap"><h2>An image in a message</h2><span class="clip">hover its chip</span></div><div class="srf" style="height: 302px"><div class="msg">Match <span class="ref">expiry-report.png</span></div><section class="pp at" role="dialog" aria-label="expiry-report.png" style="left: 26px; top: 36px; width: 360px; z-index: 5"><div class="ph hc"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h12v10H2ZM2.5 11.5 6 8l2.5 2.5L11 8l2.500 2.500M5.500 5.500v.01"></path></svg><span class="clip" style="font-weight: 600">expiry-report.png</span><span class="clip n">1280 × 720, 84 KB</span></div><div style="padding: 0 14px 12px"><div class="pic" role="img" aria-label="Screenshot of the expiry report: a table of five certificates" style="height: 168px"><b>Certificates</b><span><i>orders-api</i><i>12 days</i></span><span><i>nightly-export</i><i>41 days</i></span><span><i>report-mailer</i><i>88 days</i></span></div></div><div class="pt"><label class="ask"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path></svg><input type="text" aria-label="Ask Claude about this image" placeholder="Ask Claude about this image"><kbd class="pk">⌥⌘I</kbd></label><span class="e"><button class="ib" aria-label="Copy Image" title="Copy Image (⌘C)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 5.5h8v8h-8ZM10.5 3.5V2.5h-8v8h1"></path></svg></button><button class="ib" aria-label="Open Large" title="Open Large (↩)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.500 2.500h4v4M13.500 2.500l-4.500 4.500M6.500 13.500h-4v-4M2.500 13.500 7 9"></path></svg></button></span></div></section></div></section><div class="col"><section class="cell" style="width: 456px"><div class="cap"><h2>No files yet</h2><span class="clip">and how to add one</span></div><div class="pp" role="group" aria-label="No files yet" style="width: 320px"><div class="ph"><h3>Files and Links</h3></div><div class="cs" style="color: var(--fg-secondary)">Nothing read, changed or linked</div><div class="cs" style="padding: 0 14px 12px"><button class="lk">Attach File…</button></div></div></section><section class="cell" style="width: 456px"><div class="cap"><h2>Usage did not load</h2><span class="clip">the rest stays</span></div><div class="pp" role="group" aria-label="Usage did not load" style="width: 320px"><div class="ph"><h3>Context</h3><span class="n">54k of 200k</span></div><div class="cs bad" style="padding-bottom: 12px"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.75a6.25 6.25 0 1 0 0 12.5 6.25 6.25 0 0 0 0-12.5M8 4.75v4M8 11.2v.01"></path></svg><span>Cannot read your plan’s limits</span><span class="s"><button class="lk">Try Again</button></span></div></div></section></div></div>
+<div class="band"><section class="cell" style="width: 1112px"><div class="cap"><h2>Large image</h2><span class="clip">a click on any image; ← → go through the message’s images</span></div><div class="srf" style="height: 390px"><section class="pp at" role="dialog" aria-label="expiry-report.png, large" style="left: 16px; top: 12px; width: 1080px; z-index: 5"><div class="ph hc"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h12v10H2ZM2.5 11.5 6 8l2.5 2.5L11 8l2.500 2.500M5.500 5.500v.01"></path></svg><span class="clip" style="font-weight: 600">expiry-report.png</span><span class="clip n">1 of 2</span><span class="e"><button class="ib" aria-label="Previous Image" title="Previous Image (←)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5"></path></svg></button><button class="ib" aria-label="Next Image" title="Next Image (→)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5"></path></svg></button></span></div><div style="padding: 0 14px 12px"><div class="pic" role="img" aria-label="Screenshot of the expiry report: a table of five certificates" style="height: 280px"><b>Certificates</b><span><i>orders-api</i><i>12 days</i></span><span><i>nightly-export</i><i>41 days</i></span><span><i>report-mailer</i><i>88 days</i></span></div></div><div class="pt"><label class="ask"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path></svg><input type="text" aria-label="Ask Claude about this image" placeholder="Ask Claude about this image"><kbd class="pk">⌥⌘I</kbd></label><span class="e"><button class="ib" aria-label="Fit" title="Fit"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.500 2.500h4v4M13.500 2.500l-4.500 4.500M6.500 13.500h-4v-4M2.500 13.500 7 9"></path></svg></button><button class="ib" aria-label="Copy Image" title="Copy Image (⌘C)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 5.5h8v8h-8ZM10.5 3.5V2.5h-8v8h1"></path></svg></button></span></div></section></div></section><div class="col"><section class="cell" style="width: 264px"><div class="cap"><h2>Reading the models</h2><span class="clip">the first time</span></div><div class="pp" role="group" aria-label="Reading the models" style="width: 264px"><div class="pq"><div class="fd"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9M10.5 10.5l3 3"></path></svg><input type="text" aria-label="Filter models" placeholder="Filter models"><span class="busy" role="status" aria-label="Loading"></span></div></div><div class="pb" style="display: grid; gap: 16px; padding: 14px"><span class="skel" style="width: 70%"></span><span class="skel" style="width: 52%"></span><span class="skel" style="width: 61%"></span></div></div></section><section class="cell" style="width: 264px"><div class="cap"><h2>No such turn</h2><span class="clip">Turns</span></div><div class="pp" role="group" aria-label="No such turn" style="width: 264px"><div class="pq"><div class="fd"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9M10.5 10.5l3 3"></path></svg><input type="text" aria-label="Search what you said" placeholder="Search what you said" value="leap yer"></div></div><div class="cs" style="padding-top: 12px; color: var(--fg-secondary)">No turn with ‘leap yer’</div><div class="cs" style="padding: 0 14px 12px"><button class="lk">Search Replies Too</button></div></div></section></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["Islands Dark","Islands Light"],"default":"Islands Dark"},"$preview":{"width":1440,"height":1732}}'>
+class Component extends DCLogic {
+  // One row: [label, keys, options]. '-' is a separator, ['#', 'Text'] a section heading.
+  // options: d detail after the label · v value at the right · i icon path · m letter mark · sub rows of a submenu
+  //          off reason it is greyed · red it loses something · chk true/false · on selected at the start · hl letters that match
+  // The product's icons for its menus: which row has which, and the shapes. "-" leaves the row as it is, "" keeps an empty slot.
+  art() {
+    return this.shapes || (this.shapes = {
+      rows: {"resume": {}},
+      draw: {}
+    });
+  }
+  list(id, rows, role) {
+    const s = this.state || {}, first = rows.findIndex((r) => r[2] && r[2].on), cur = s.cur && s.cur[id] !== undefined ? s.cur[id] : first;
+    const menu = this.art().rows[id.split('>')[0]], draw = this.art().draw, lead = !!menu || rows.some((r) => r[2] && (r[2].i || r[2].m || r[2].chk !== undefined));
+    let seen = false;
+    return rows.map((r, n) => {
+      const sep = r === '-', head = r[0] === '#', o = (!sep && !head && r[2]) || {}, sub = !!o.sub, open = sub && (s.sub === undefined ? this.props.sub : s.sub) === id + ':' + r[0];
+      const plain = !sep && !head, stop = plain && (cur >= 0 ? cur === n : !seen);
+      if (plain) seen = true;
+      const art = menu && plain && !o.chk && !o.m ? menu[r[0]] : undefined, own = art === undefined || art === '-' ? o.i : '', shape = {};
+      for (let k = 0; k < 1; k++) [shape['c' + k], shape['p' + k]] = (draw[art] || [])[k] || ['', ''];
+      const at = o.hl && plain ? r[0].toLowerCase().indexOf(o.hl.toLowerCase()) : -1;
+      return {
+        sep, head, item: plain && !sub && !o.act, act: plain && !!o.act, acts: (cur === n && o.act ? o.act : []).map((a) => ({ label: a[0], tip: a[0] + (a[2] ? ' (' + a[2] + ')' : ''), i: a[1] })), sub, open, label: sep ? '' : head ? r[1] : r[0], pre: at < 0 ? (plain ? r[0] : '') : r[0].slice(0, at), hit: at < 0 ? '' : r[0].slice(at, at + o.hl.length), post: at < 0 ? '' : r[0].slice(at + o.hl.length), hot: at >= 0,
+        keys: plain && r[1] ? r[1] : '', hasKeys: !!(plain && r[1]) && !o.off, d: o.off || o.d || '', hasD: !!(o.off || o.d), v: o.v || '', hasV: !!o.v,
+        lead: lead && plain, ...shape, hasG: !!shape.c0, i: own || (o.chk ? 'm3.5 8.5 3 3 6-7' : ''), hasI: !!(own || o.chk), m: o.m || '', hasM: !!o.m,
+        on: cur === n || open ? 'true' : 'false', off: o.off ? 'true' : 'false', red: o.red ? 'true' : 'false', tab: stop ? '0' : '-1', exp: open ? 'true' : 'false',
+        role: role || (o.chk !== undefined ? 'menuitemcheckbox' : 'menuitem'), chk: o.chk ? 'true' : 'false',
+        items: open ? this.list(id + '>' + r[0], o.sub) : [],
+        over: () => { if (cur !== n) this.setState({ cur: { ...(s.cur || {}), [id]: n } }); },
+        go: sub ? () => this.setState({ sub: open ? '' : id + ':' + r[0] }) : o.go || (() => {}),
+        down: (ev) => this.keys(ev, sub ? id + ':' + r[0] : '', id.includes('>'))
+      };
+    });
+  }
+  // ↑ ↓ Home End move, → opens a submenu, ← and Esc close it. Focus is the selection.
+  keys(ev, sub, inside) {
+    const box = ev.currentTarget.closest('[data-list]'), xs = box ? [...box.querySelectorAll('[data-row]')].filter((x) => x.closest('[data-list]') === box) : [];
+    const i = xs.indexOf(ev.currentTarget), to = { ArrowDown: (i + 1) % xs.length, ArrowUp: (i + xs.length - 1) % xs.length, Home: 0, End: xs.length - 1 }[ev.key];
+    if (to !== undefined) { ev.preventDefault(); xs[to].focus(); return; }
+    if (ev.key === 'ArrowRight' && sub) { 
+      ev.preventDefault();
+      const host = ev.currentTarget.parentElement;
+      this.setState({ sub });
+      setTimeout(() => { const f = host.querySelector('[data-list] [data-row]'); if (f) f.focus(); }, 0);
+      return;
+    }
+    if ((ev.key === 'ArrowLeft' || ev.key === 'Escape') && (inside || (this.state || {}).sub)) {
+      ev.preventDefault();
+      const up = inside ? box.closest('.psub').querySelector('[data-row]') : null;
+      this.setState({ sub: '' });
+      if (up) up.focus();
+    }
+  }
+  renderVals() {
+    const theme = /dark/i.test(this.props.theme ?? '') ? 'dark' : 'light', s = this.state || {};
+    const M = {
+      assets: [["#","Files"],["CertificateExpiryMapper.cs","",{"i":"M4 2h5l3 3v9H4ZM9 2v3h3","d":"src/Orders/Certificates","v":"changed","act":[["Add to Message","M8 3v10M3 8h10"],["Copy Path","M5.5 5.5h8v8h-8ZM10.5 3.5V2.5h-8v8h1","⇧⌘C"]],"on":1}],["ExpiryRow.cs","",{"i":"M4 2h5l3 3v9H4ZM9 2v3h3","d":"src/Orders/Certificates","v":"changed","act":[["Add to Message","M8 3v10M3 8h10"],["Copy Path","M5.5 5.5h8v8h-8ZM10.5 3.5V2.5h-8v8h1","⇧⌘C"]]}],["expiry-report.png","",{"i":"M2 3h12v10H2ZM2.5 11.5 6 8l2.5 2.5L11 8l2.500 2.500M5.500 5.500v.01","d":"attached","act":[["Add to Message","M8 3v10M3 8h10"],["Copy Path","M5.5 5.5h8v8h-8ZM10.5 3.5V2.5h-8v8h1","⇧⌘C"]]}],["#","Links"],["Show days until expiry","",{"i":"M6.5 9.5l3-3M7 5l1.500-1.500a2.500 2.500 0 0 1 4 3.500L11 9M9 11l-1.500 1.500a2.500 2.500 0 0 1-4-3.500L5 7","d":"#8812","act":[["Add to Message","M8 3v10M3 8h10"],["Copy Link","M5.5 5.5h8v8h-8ZM10.5 3.5V2.5h-8v8h1"]]}],["ORD-812","",{"i":"M6.5 9.5l3-3M7 5l1.500-1.500a2.500 2.500 0 0 1 4 3.500L11 9M9 11l-1.500 1.500a2.500 2.500 0 0 1-4-3.500L5 7","d":"Certificates expire without notice","act":[["Add to Message","M8 3v10M3 8h10"],["Copy Link","M5.5 5.5h8v8h-8ZM10.5 3.5V2.5h-8v8h1"]]}],["localhost:5080/expiry","",{"i":"M6.5 9.5l3-3M7 5l1.500-1.500a2.500 2.500 0 0 1 4 3.500L11 9M9 11l-1.500 1.500a2.500 2.500 0 0 1-4-3.500L5 7","d":"opened by Claude","act":[["Add to Message","M8 3v10M3 8h10"],["Copy Link","M5.5 5.5h8v8h-8ZM10.5 3.5V2.5h-8v8h1"]]}]],
+      cm: [["#","Claude"],["Fable 5.2","",{"chk":true,"d":"High"}],["Opus 5.6","",{"chk":true,"d":"High","on":1}],["Sonnet 5.6","",{"chk":false}],["#","Another agent"],["Codex","",{"chk":false,"d":"its default model"}]],
+      turns: [["Count whole days, not hours","",{"m":"1","v":"09:41"}],["Use the clock we already have","",{"m":"2","v":"09:48"}],["Now the tests","",{"m":"3","v":"10:02","d":"2 failed"}],["Fix the leap day","",{"m":"4","v":"10:09","on":1}],["Show it in the report","",{"m":"5","v":"10:31"}]],
+      resume: [["Main Checkout","",{"chk":true,"d":"where it was merged","v":"Recommended","on":1}],["New Worktree","",{"chk":false,"d":"from main, your files stay"}],["New Branch","",{"chk":false,"d":"in the main checkout"}],["Its Old Worktree","",{"chk":false,"off":"Branch was deleted"}]]
+    };
+    const R = {"assets":"option","cm":"checkbox","turns":"option","resume":"menuitemradio"};
+    const pick = s.pick || { 'Fable 5.2': 1, 'Opus 5.6': 1 }, names = Object.keys(pick).filter((n) => pick[n]);
+    M.cm = M.cm.map((r) => r[0] === '#' ? r : [r[0], '', { ...r[2], chk: !!pick[r[0]], d: pick[r[0]] && r[0] !== 'Codex' ? 'High' : r[2].d === 'High' ? '' : r[2].d, go: () => this.setState({ pick: { ...pick, [r[0]]: !pick[r[0]] } }) }]);
+    const ctx = [0, 1].map((i) => ({ on: (s.ctx || 0) === i ? 'true' : 'false', go: () => this.setState({ ctx: i }) }));
+    const open = (s.sub === undefined ? this.props.sub : s.sub) || '', z = {}, out = {};
+    for (const id of Object.keys(M)) { out[id] = this.list(id, M[id], R[id]); z[id] = open.startsWith(id + ':') ? '9' : '5'; }
+    return { theme, z, ...out, ctx, cmp: { n: names.length + ' chosen', off: names.length < 2 ? 'true' : 'false', why: names.length < 2 ? 'Start: choose two or more' : 'Start (⌘↩)', go: () => {} } };
+  }
+}
+</script>
+</body>
+</html>
