@@ -303,8 +303,7 @@ fn a_kept_approval_becomes_its_story_once() {
     // Meanwhile one was drawn anew, and the other has a choice to make.
     draw_it(&mut s, &designer(1), frame(&tip, "f0", &[("usual", "Usual", "newer")]));
     s.design.frames.retain(|f| f.page != split);
-    let mut change = Change::new(&mut s, &Actor::Host, NOW);
-    let id = make_kept(&mut change, &kept[0]).unwrap().unwrap();
+    let id = make_kept(&mut Change::new(&mut s, &Actor::Host, NOW), &kept[0]).unwrap().unwrap();
     let story = s.design_local.stories[0].clone();
     assert_eq!((story.approval.as_str(), story.by.as_str(), story.at_ms), ("kept", "You", 7.0));
     assert_eq!((texts(&s, id), s.tasks[&id].checks_locked), (vec!["“Tip at checkout” looks as drawn"], true));
