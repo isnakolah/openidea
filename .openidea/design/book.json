@@ -8,7 +8,8 @@
     { "id": "settings", "title": "Settings" },
     { "id": "tools", "title": "Tool Windows" },
     { "id": "editors", "title": "Editor" },
-    { "id": "popups", "title": "Popups and Menus" }
+    { "id": "popups", "title": "Popups and Menus" },
+    { "id": "agent-workbench", "title": "Agent workbench" }
   ],
   "built": "command",
   "capture": "pnpm design:capture --only {frames}",

@@ -180,3 +180,11 @@ Every cargo call has `CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO
   (0.6 to 2.5 %: tooltips outside the part, half pixels, a selected text). 477 left out by name, 457 of them "later".
 - `pnpm design:check`: 0 to mend, 91 warnings (drawings over 96 KB). `own_book` passed. 1,179 files, 31 MB on disk.
 - 27 drawings differ from those of the pass before. Looked at after the commit.
+- Setup writes two files into a project that has a book of format 2: `README.md` and `.gitattributes`. Written with `ide_design::screens::ensure`
+  itself and committed; a second call writes nothing. `book.json` stays: setup proposes what it says (`command`), and only another choice of
+  the person changes `built` and `capture`. `screens/` comes only when OpenIDEA's browser fills Built.
+
+## I. Coming Next, group by group
+
+- Dry run of Game (1 page), then of all (`--at azure-view=…`): 248 pages wanted, 247 converted, one stopped by the private check (`Network`).
+- Agent workbench: 1 page, 1 state, looked at.

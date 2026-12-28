@@ -1,0 +1,20 @@
+{
+  "title": "Deep links",
+  "group": "agent-workbench",
+  "place": 10,
+  "ownStyles": true,
+  "frames": [
+    {
+      "id": "deep-links",
+      "title": "Deep links",
+      "caption": "Links to a step, an artifact and a new task, and a question before a link from outside starts anything.",
+      "x": 0,
+      "y": 0,
+      "width": 880,
+      "height": 900,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

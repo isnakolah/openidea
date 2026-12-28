@@ -1,0 +1,14 @@
+body {
+  margin: 0;
+}
+a {
+  color: #2f5eb9;
+  text-decoration: none;
+}
+button {
+  font: inherit;
+  cursor: pointer;
+}
+.mono {
+  font-family: JetBrains Mono Variable,ui-monospace,Menlo,monospace;
+}
