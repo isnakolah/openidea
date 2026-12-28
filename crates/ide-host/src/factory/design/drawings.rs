@@ -1,5 +1,6 @@
 //! What the Design page shows: the book with its stamp, and one drawing at a time as a whole document.
 
+use super::approvals::{self, Approvals};
 use super::sync::{Desk, all_marks, desk, page_css, shared_marks};
 use super::{DesignDifferences, DesignDrawing, DesignDrawingOf, DesignRead, gather};
 use crate::ops::blocking;
@@ -38,6 +39,8 @@ pub enum Source {
         mark: String,
         state: Arc<State>,
         drawings: Drawings,
+        /// What was approved and has no story yet.
+        kept: Approvals,
     },
 }
 
@@ -51,18 +54,27 @@ impl Source {
     /// The book of the project's files; `None` when there is none.
     pub async fn files(paths: &FactoryPaths) -> IdeResult<Option<Self>> {
         let (desk, root, drawings) = (desk(paths), paths.root.clone(), Drawings::new(&paths.data));
+        let data = paths.data.clone();
         blocking(move || {
             let mark = all_marks(&root);
+            let approvals = approvals::load(&data).unwrap_or_else(|e| {
+                tracing::warn!("factory: {}", e.message);
+                Approvals::default()
+            });
+            let source = |state| {
+                let mark = digest(format!("{mark}{approvals:?}"));
+                Self::Files { mark, state, drawings, kept: approvals }
+            };
             let kept = desk.cache.lock().files.as_ref().filter(|(of, _)| *of == mark).map(|(_, state)| state.clone());
             if let Some(state) = kept {
-                return Ok(Some(Self::Files { mark, state, drawings }));
+                return Ok(Some(source(state)));
             }
             let Some(read) = ide_design::read(&root)? else { return Ok(None) };
             let mut state = State::new("", "", "web");
             state.design = read.book;
             let state = Arc::new(state);
             desk.cache.lock().files = Some((mark.clone(), state.clone()));
-            Ok(Some(Self::Files { mark, state, drawings }))
+            Ok(Some(source(state)))
         })
         .await
     }
@@ -130,6 +142,9 @@ pub(super) async fn read(source: &Source, paths: &FactoryPaths, known: Option<&s
         Some(read) => read,
         None => {
             let mut book = source.read(engine::shown).await?;
+            if let Source::Files { kept, .. } = source {
+                engine::shown_kept(&mut book, kept);
+            }
             for f in &mut book.frames {
                 let own = styles.get(&f.page).map_or("", String::as_str);
                 for is in f.states.iter_mut().filter_map(|s| s.digest.as_mut()) {

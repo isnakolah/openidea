@@ -83,6 +83,15 @@ pub fn approval_id(id: &str, at: usize) -> String {
     if at == 0 { id.to_owned() } else { format!("{id}-{}", at + 1) }
 }
 
+/// The id whoever approves gave the approval.
+pub fn checked_id(id: &str) -> IdeResult<&str> {
+    let id = id.trim();
+    if id.is_empty() || id.starts_with(OF_TASK) {
+        return Err(IdeError::invalid("An approval needs an id of its own"));
+    }
+    Ok(id)
+}
+
 fn is_of(approval: &str, id: &str) -> bool {
     let rest = approval.strip_prefix(id);
     rest.is_some_and(|r| r.is_empty() || r.strip_prefix('-').is_some_and(|n| n.parse::<usize>().is_ok()))
@@ -177,10 +186,7 @@ struct Approved {
 }
 
 pub(super) fn approve(change: &mut Change<'_>, id: &str, what: &DesignApprove) -> IdeResult<()> {
-    let id = id.trim();
-    if id.is_empty() || id.starts_with(OF_TASK) {
-        return Err(IdeError::invalid("An approval needs an id of its own"));
-    }
+    let id = checked_id(id)?;
     let stories = plan(Known::Factory(change.state), what)?;
     if change.state.design_local.stories.iter().any(|s| is_of(&s.approval, id)) {
         return Err(IdeError::new(ErrorKind::AlreadyExists, "This was approved already."));
@@ -331,6 +337,11 @@ fn story_of(state: &State, approval: &str) -> IdeResult<u32> {
     };
     let id = made.or_else(of_task).filter(|id| state.tasks.contains_key(id));
     id.ok_or_else(|| IdeError::not_found("This approval is not known any more."))
+}
+
+/// Whether an approval has its story, also when that was taken back.
+pub fn knows(state: &State, approval: &str) -> bool {
+    story_of(state, approval).is_ok()
 }
 
 /// Whether a Builder has picked it up, or one of its sub-tasks.
@@ -557,6 +568,25 @@ pub(crate) fn on_card(state: &State, task: u32) -> Option<CardDesigns> {
         total: designs_of(story, task).count() as u32,
         now: designs_of(story, task).filter(at_work).find(|d| !is_built(d)).map(|d| d.title.clone()),
     })
+}
+
+/// What an agent reads of a task that builds several designs: each is read by itself.
+pub fn told(state: &State, task: u32) -> Option<String> {
+    let shown = of_task(state, task).filter(|s| s.designs.len() > 1)?;
+    let mut out = format!(
+        "#{task} builds {}. design_read each one with brief and `at`, one after the other:\n",
+        designs(shown.designs.len())
+    );
+    for d in &shown.designs {
+        let stands = match (d.state, d.differences) {
+            _ if d.picture.is_none() => ", not on Coming Next any more",
+            (CheckState::Passed, _) => ", looks as drawn",
+            (_, 1..) => ", differs from its design",
+            _ => "",
+        };
+        out.push_str(&format!("- {}: {}{stands}\n", d.page, d.title));
+    }
+    Some(out)
 }
 
 /// What a task shows of the designs it builds.

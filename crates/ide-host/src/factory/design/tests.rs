@@ -468,7 +468,7 @@ async fn entries_meet_one_by_one() {
 async fn groups_of_both_are_kept_the_disks_first() {
     let shop = Shop::new().await;
     let mine = |c: &mut ide_factory::Change<'_>| {
-        c.state.design.groups.insert(0, DesignGroup { id: "mine".into(), title: "Mine".into() });
+        c.state.design.groups.insert(0, DesignGroup { id: "mine".into(), title: "Mine".into(), ..Default::default() });
         Ok(())
     };
     shop.factory.record(mine).await.unwrap();
@@ -1454,3 +1454,5 @@ async fn a_frame_is_not_put_back_over_another_or_without_its_drawings() {
     let refused = puts_back(&shop, "work-board", "bar").await.unwrap_err();
     assert!(refused.message.contains("Only the capture"), "{}", refused.message);
 }
+
+mod stories;

@@ -5,6 +5,7 @@
 //! window or as an agent, goes through here: the drawing is planned from the files, asked of the record and
 //! then written. [`drawings`] puts drawings together to be shown, and [`proof`] holds them beside what was built.
 
+mod approvals;
 mod bring;
 mod capture;
 mod drawings;
@@ -14,6 +15,7 @@ mod pictures;
 mod proof;
 mod sync;
 
+pub use approvals::{approve, set_story, take_back};
 pub use capture::{
     CaptureAsk, DesignCaptureJob, DesignCaptureWanted, DesignCaptured, DesignFailed, DesignRawFile, DesignRefused,
     PictureAsk, accept, asked, capture, claimed, ended, sent, split, when_running,
@@ -420,11 +422,20 @@ fn arranging(before: &DesignBook, after: &DesignBook) -> Vec<FactoryAction> {
     if before.groups != after.groups {
         out.push(FactoryAction::DesignGroups { groups: after.groups.clone() });
     }
+    // A list of groups takes no story away.
+    let had = |id: &str| before.groups.iter().any(|old| old.id == id && old.story.is_some());
+    for g in after.groups.iter().filter(|g| g.story.is_none() && had(&g.id)) {
+        out.push(FactoryAction::DesignStory { group: g.id.clone(), story: String::new() });
+    }
     for p in &after.pages {
         let Some(old) = before.pages.iter().find(|old| old.id == p.id) else {
             out.push(FactoryAction::DesignPageAdd { title: p.title.clone(), group: p.group.clone() });
-            if !p.rows.is_empty() {
-                let change = DesignPageChange { rows: Some(p.rows.clone()), ..DesignPageChange::default() };
+            let change = DesignPageChange {
+                rows: Some(p.rows.clone()).filter(|rows| !rows.is_empty()),
+                part: p.part.clone(),
+                ..DesignPageChange::default()
+            };
+            if change != DesignPageChange::default() {
                 out.push(FactoryAction::DesignPageChange { page: p.id.clone(), change });
             }
             continue;
@@ -434,6 +445,9 @@ fn arranging(before: &DesignBook, after: &DesignBook) -> Vec<FactoryAction> {
             group: (p.group != old.group).then(|| p.group.clone().unwrap_or_default()),
             rows: (p.rows != old.rows).then(|| p.rows.clone()),
             copy_settled: None,
+            // Another group takes it out of its part, so it is said again.
+            part: (p.part != old.part || p.group != old.group && p.part.is_some())
+                .then(|| p.part.clone().unwrap_or_default()),
         };
         if change != DesignPageChange::default() {
             out.push(FactoryAction::DesignPageChange { page: p.id.clone(), change });
@@ -490,10 +504,16 @@ pub async fn text(running: &Arc<Running>, seat: &AgentTaskFactory, asked: ReadIn
         write(factory, &paths, &mut memory).await;
     }
     let book = factory.read(engine::shown).await?;
+    // Of several designs it reads one at a time.
+    if let Some(task) = asked.task.or(seat.task).filter(|_| asked.brief && asked.at.is_none())
+        && let Some(told) = factory.read(move |s| engine::told(s, task)).await?
+    {
+        return Ok(told);
+    }
     let brief = match (asked.brief, &asked.at, asked.task) {
         (false, ..) => None,
-        (true, Some(at), None) => Some(at.clone()),
-        (true, _, task) => {
+        (true, Some(at), _) => Some(at.clone()),
+        (true, None, task) => {
             let task = task.or(seat.task);
             let task = task.ok_or_else(|| IdeError::invalid("Say which page, with `at` or `task`"))?;
             let own = |s: &ide_factory::State| {

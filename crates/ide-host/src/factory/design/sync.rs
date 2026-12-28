@@ -3,10 +3,10 @@
 //! One look at a time per project, whoever asks for it: a batch of the watcher, the runner every 30
 //! seconds, or a change in the app. While Git is in the middle of something nothing is read or written.
 
-use super::bring;
 use super::drawings::Cache;
 use super::merge::{Base, Mine, merge, styles_of};
 use super::{FOLDER, gather};
+use super::{approvals, bring};
 use crate::factory::landing;
 use crate::factory::runner::Running;
 use crate::ops::blocking;
@@ -568,7 +568,7 @@ pub(super) async fn look(
     Ok(Looked::Done)
 }
 
-const GIT_IS_BUSY: &str =
+pub(super) const GIT_IS_BUSY: &str =
     "Git is in the middle of a merge or rebase in the project. Draw when it is finished. Nothing was changed.";
 
 /// Whether someone who draws has waited long enough for Git.
@@ -736,7 +736,8 @@ pub async fn start(factory: &Factory, paths: &FactoryPaths, cancel: Cancellation
         if looked == Looked::Done {
             let mut memory = desk.work.lock().await;
             if fill(factory, paths, &mut memory).await? == Looked::Done {
-                return Ok(());
+                // Only now the record knows every page.
+                return made(factory, paths, &mut memory).await;
             }
         }
         tokio::select! {
@@ -744,6 +745,11 @@ pub async fn start(factory: &Factory, paths: &FactoryPaths, cancel: Cancellation
             () = tokio::time::sleep(BUSY) => {}
         }
     }
+}
+
+/// Makes the stories that were approved without a factory, and writes which designs have a task now.
+async fn made(factory: &Factory, paths: &FactoryPaths, memory: &mut Memory) -> IdeResult<()> {
+    if approvals::make(factory, paths).await? { look(factory, paths, memory, None).await.map(drop) } else { Ok(()) }
 }
 
 /// Brings files and record in line. Call after a change of the book. While Git is busy the change is on
@@ -776,7 +782,14 @@ pub fn on_disk(running: &Arc<Running>) {
             let began = Instant::now();
             let looked = {
                 let mut memory = desk.work.lock().await;
-                look(&running.factory, &running.paths(), &mut memory, None).await
+                let looked = look(&running.factory, &running.paths(), &mut memory, None).await;
+                // One that was approved just as the factory started.
+                if matches!(looked, Ok(Looked::Done))
+                    && let Err(e) = made(&running.factory, &running.paths(), &mut memory).await
+                {
+                    tracing::warn!("factory: the approved designs: {}", e.message);
+                }
+                looked
             };
             match looked {
                 Ok(Looked::Busy) => {

@@ -31,7 +31,8 @@ pub use ide_design::{MOST_DRAWING, WHOLE_BOOK, digest};
 pub use removed::{note_firsts, removed, without_firsts};
 pub use standing::{arrived, shown, standing};
 pub use stories::{
-    KeptApproval, Known, PlannedStory, again, approval_id, approved, keep_story, left_out, make_kept, plan, shown_kept,
+    KeptApproval, Known, PlannedStory, again, approval_id, approved, checked_id, keep_story, knows, left_out,
+    make_kept, plan, shown_kept, told,
 };
 pub(crate) use stories::{MATCHES, builds, kind, line, of_task, on_card};
 pub(crate) use taken::AS_IT_WAS;
