@@ -475,6 +475,8 @@ fn find(root: &Path, cancel: &CancellationToken) -> IdeResult<Vec<Found>> {
 /// a copy of the book is compared. Only the files of the colours, type and spacing are written, and
 /// `book.json` when what it says of the reading is not so any more.
 pub fn fill(root: &Path, code: &Path, cancel: &CancellationToken) -> IdeResult<DesignFoundations> {
+    // First, because it takes the longest: the book must not change between its reading and writing.
+    let mut found = find(code, cancel)?;
     let read =
         files::read(root)?.ok_or_else(|| IdeError::not_found(format!("There is no design book here ({FOLDER})")))?;
     let mut book = read.book;
@@ -482,7 +484,6 @@ pub fn fill(root: &Path, code: &Path, cancel: &CancellationToken) -> IdeResult<D
         return Err(IdeError::invalid(format!("{}: {}", bad.path, bad.text)));
     }
     let mut out = DesignFoundations::default();
-    let mut found = find(code, cancel)?;
 
     // It becomes a file of the repository. One line each, so a line names its token.
     let lines: Vec<String> = found.iter().map(|f| format!("{} {} {}", f.token.name, f.token.value, f.path)).collect();

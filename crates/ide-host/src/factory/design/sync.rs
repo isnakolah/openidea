@@ -375,6 +375,9 @@ fn flush(root: &Path, base: &mut Base, mine: &Mine, drawings: &Drawings) -> IdeR
         let Some(bytes) = bytes else { continue };
         let disk = ide_design::put(root, &path, &bytes)?;
         base.files.insert(path.clone(), super::merge::Same { disk: Some(disk), mine: Some(wanted.to_owned()) });
+        if path == super::BOOK {
+            base.way.clone_from(&mine.way);
+        }
         base.waiting.remove(&path);
     }
     Ok(Flushed::Done(unfit))

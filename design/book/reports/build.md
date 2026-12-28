@@ -264,7 +264,7 @@ Full capture of the product at 1112298128, then the System page alone.
 
 ## So that a repeat changes nothing
 
-Written while the machine was in use elsewhere: **no test, type check or capture has run on it yet.**
+Its tests and type checks pass. **Whether the repeat is clean is not known yet.**
 
 - The editor's rules moved because the capture did not know the book's own form of a rule again (a second selector for hover
   and focus, the line that names the source), took it for a new one and put it elsewhere. Joining also paired blocks for one
@@ -280,7 +280,19 @@ Written while the machine was in use elsewhere: **no test, type check or capture
 - `setup-card`, `setup-tool`, `repos-board`: a popup that lost the focus to the page under it gets it back. `factory-work/empty`:
   the focus is held on New Task. `select-in` waits for the editor to have the focus, beside which it opens.
 - `factory-proposal`: the conversation was not at its end. The capture goes there. **The app can do this too:** in `Talk.tsx` a scroll
-  event between two changes of size counts as reading further up. Not changed.
+  event between two changes of size counted as reading further up. Mended, with a test that failed before.
 - `tool-windows/project`: an unseen measure of the widest row, taken before the font was there, is left out.
 - `task-reword` has such a hidden tab too, which is probably its reason. `task-table` and the size in `page.json` of its page are not
   explained: the first repeat's copy is gone.
+
+## Who fills Built, chosen while a capture runs
+
+`book.json` is written by the app and at the end of a capture. Two ways a person's choice was lost:
+
+- The app took the whole of the file when it had changed, so a choice not yet written went back to the earlier one. The app
+  now keeps it unless the file made another choice. The test failed before: Pictures became Browser again.
+- A capture wrote the `book.json` it had read at its start. It now reads the file again before it writes and adds only what it
+  brought itself. Its test is of the new function, so it has no result on the old code. Between that reading and the
+  writing there is still a moment without a lock.
+
+Reading the colours, type and spacing from the code now reads the book after the code, for the same reason.

@@ -1257,6 +1257,56 @@ async fn what_a_person_chose_while_the_code_was_read_stays() {
     assert!(text.contains("\"built\": \"pictures\"") && text.contains("foundations"), "{text}");
 }
 
+/// A capture that runs beside the app writes `book.json` before the app has written what a person chose.
+#[tokio::test]
+async fn a_capture_does_not_undo_who_fills_built() {
+    let shop = Shop::with(&files()).await;
+    shop.start().await;
+    let desk = desk(&shop.paths);
+    let choose = |by| {
+        move |c: &mut ide_factory::Change<'_>| {
+            (c.state.design.built_by, c.state.design.built_said) = (by, true);
+            Ok(())
+        }
+    };
+    let change = |to: &dyn Fn(&mut serde_json::Value)| {
+        let mut book: serde_json::Value = serde_json::from_str(&shop.text("book.json").unwrap()).unwrap();
+        to(&mut book);
+        shop.put("book.json", &book.to_string());
+    };
+    let look_again = async || {
+        let mut memory = desk.work.lock().await;
+        look(&shop.factory, &shop.paths, &mut memory, None).await.unwrap();
+    };
+
+    // The file changes in another place, and here somebody chooses.
+    assert_eq!(shop.book().await.built_by, DesignBuiltBy::Browser);
+    shop.factory.record(choose(DesignBuiltBy::Pictures)).await.unwrap();
+    change(&|book| book["samples"] = serde_json::json!(["Noor Bakr"]));
+    look_again().await;
+    let book = shop.book().await;
+    assert_eq!((book.built_by, book.samples), (DesignBuiltBy::Pictures, vec!["Noor Bakr".to_owned()]));
+    assert!(shop.text("book.json").unwrap().contains("\"built\": \"pictures\""));
+
+    // The file says nothing of it, and its command alone would make that the one that fills Built.
+    shop.factory.record(choose(DesignBuiltBy::Browser)).await.unwrap();
+    change(&|book| {
+        book.as_object_mut().unwrap().remove("built");
+        book["capture"] = "make screens".into();
+    });
+    look_again().await;
+    assert_eq!(shop.book().await.built_by, DesignBuiltBy::Browser);
+
+    // Chosen in the file and here: the file leads.
+    shop.factory.record(choose(DesignBuiltBy::Pictures)).await.unwrap();
+    change(&|book| {
+        book["built"] = "command".into();
+        book["capture"] = "make screens".into();
+    });
+    look_again().await;
+    assert_eq!(shop.book().await.built_by, DesignBuiltBy::Command);
+}
+
 #[tokio::test]
 async fn the_review_says_how_the_new_book_is_filled() {
     let command = "pnpm design:capture --only {frames}";

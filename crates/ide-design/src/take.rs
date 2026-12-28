@@ -1019,8 +1019,21 @@ impl Taking<'_> {
 
     // Writing
 
+    /// Somebody may have changed `book.json` since the take began.
+    fn follow_book(&mut self) -> IdeResult<()> {
+        let there = std::fs::read(self.root.join(FOLDER).join(files::BOOK)).ok().map(digest);
+        if there.is_none() || there.as_ref() == self.before.digests.get(files::BOOK) {
+            return Ok(());
+        }
+        let Some(Read { book: now, digests }) = files::read(self.root)? else { return Ok(()) };
+        put_into(&mut self.book, &self.before.book, now);
+        self.before.digests.extend(digests.into_iter().filter(|(path, _)| path == files::BOOK));
+        Ok(())
+    }
+
     fn write(mut self, full: bool) -> IdeResult<Taken> {
         self.settle_pictures(full)?;
+        self.follow_book()?;
         let mut last = files::book_files(&self.book)?.0;
         for stem in crate::saved::ENTRIES.map(|(stem, _)| format!("entries/{stem}.json")) {
             let unread = self.before.book.trouble.iter().any(|t| t.path.ends_with(&stem));
@@ -1105,6 +1118,25 @@ impl Taking<'_> {
         }
         Ok(())
     }
+}
+
+/// What `book.json` says `now`, with only what the take itself brought to `mine` since `was`.
+fn put_into(mine: &mut DesignBook, was: &DesignBook, now: DesignBook) {
+    let is_in = |all: &[DesignGroup], g: &DesignGroup| all.iter().any(|one| one.id == g.id);
+    let new: Vec<_> =
+        mine.groups.iter().filter(|g| !is_in(&was.groups, g) && !is_in(&now.groups, g)).cloned().collect();
+    mine.groups = now.groups;
+    mine.groups.extend(new);
+    if mine.capture == was.capture || now.built_said {
+        mine.capture = now.capture;
+    }
+    mine.built_said = now.built_said;
+    mine.built_by = if now.built_said { now.built_by } else { DesignBuiltBy::usual(mine.capture.as_deref()) };
+    mine.samples = now.samples;
+    (mine.foundations_read, mine.foundations_left) = (now.foundations_read, now.foundations_left);
+    let of_it = format!("{}#", files::BOOK);
+    mine.unknown.retain(|place, _| !place.starts_with(&of_it));
+    mine.unknown.extend(now.unknown.into_iter().filter(|(place, _)| place.starts_with(&of_it)));
 }
 
 fn not_there(name: &str, e: &std::io::Error) -> IdeError {
@@ -1242,5 +1274,38 @@ fn lay_out(rows: &[DesignRow], frames: &mut [DesignFrame]) {
         if x > 0.0 {
             y += tall + BETWEEN_ROWS;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_was_chosen_while_a_take_ran_stays() {
+        let group = |id: &str| DesignGroup { id: id.into(), title: id.into(), ..DesignGroup::default() };
+        let was = DesignBook { groups: vec![group("guests")], ..DesignBook::default() };
+        let mut mine = DesignBook {
+            groups: vec![group("guests"), group("settings")],
+            capture: Some("make screens".into()),
+            built_by: DesignBuiltBy::Command,
+            ..DesignBook::default()
+        };
+        let now = DesignBook {
+            groups: vec![group("staff")],
+            built_by: DesignBuiltBy::Browser,
+            built_said: true,
+            samples: vec!["Noor Bakr".into()],
+            ..DesignBook::default()
+        };
+        let mut silent = mine.clone();
+        put_into(&mut mine, &was, now.clone());
+        let ids: Vec<_> = mine.groups.iter().map(|g| g.id.as_str()).collect();
+        assert_eq!(ids, ["staff", "settings"]);
+        assert_eq!((mine.built_by, mine.capture, mine.samples), (DesignBuiltBy::Browser, None, now.samples.clone()));
+
+        // Nobody chose: the command that was brought fills Built.
+        put_into(&mut silent, &was, DesignBook { built_said: false, ..now });
+        assert_eq!((silent.built_by, silent.capture.as_deref()), (DesignBuiltBy::Command, Some("make screens")));
     }
 }

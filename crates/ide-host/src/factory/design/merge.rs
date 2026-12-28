@@ -9,8 +9,8 @@ use ide_core::{IdeError, IdeResult};
 use ide_design::files::{from_file, number, page_folder};
 use ide_design::{FOLDER, Read, WHOLE_BOOK, book_files, digest, free, page_files};
 use ide_factory::{
-    DesignBook, DesignComment, DesignEntry, DesignFrame, DesignFrameState, DesignKind, DesignPage, DesignShelf,
-    DesignState, State,
+    DesignBook, DesignBuiltBy, DesignComment, DesignEntry, DesignFrame, DesignFrameState, DesignKind, DesignPage,
+    DesignShelf, DesignState, State,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -35,6 +35,13 @@ pub(super) struct Same {
     pub mine: Option<String>,
 }
 
+/// Who fills Built, whether the book says so itself, and the command.
+type Way = (DesignBuiltBy, bool, Option<String>);
+
+fn way_of(book: &DesignBook) -> Way {
+    (book.built_by, book.built_said, book.capture.clone())
+}
+
 /// `design-files.json`: what was last read and written.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -44,6 +51,8 @@ pub(super) struct Base {
     pub files: BTreeMap<String, Same>,
     /// The entries of each file, because one file has many of them.
     pub entries: BTreeMap<String, BTreeMap<String, String>>,
+    /// Who filled Built then: `book.json` changes for other reasons too.
+    pub way: Option<Way>,
     /// Styles and first drawings that the app made and no file has yet. The record does not have them.
     pub waiting: BTreeMap<String, String>,
 }
@@ -71,6 +80,7 @@ impl Base {
             };
             self.files.insert(path.clone(), Same { disk: Some(disk.clone()), mine: ours });
         }
+        self.way = Some(way_of(&read.book));
         for (path, kind) in ENTRIES {
             if !mine.is_blocked(path) {
                 self.entries.insert(path.into(), entries_of(&read.book, kind));
@@ -87,6 +97,7 @@ pub(super) struct Mine {
     pub small: BTreeMap<String, Vec<u8>>,
     pub digests: BTreeMap<String, String>,
     pub entries: BTreeMap<String, BTreeMap<String, String>>,
+    pub way: Option<Way>,
     /// Files that belong to something in the record and hold what the disk says.
     follows: BTreeSet<String>,
     /// Folders of pages that can't be read: everything in them is left alone.
@@ -101,7 +112,7 @@ impl Mine {
         let mut book = state.design.clone();
         // Their own files are still to be read.
         book.entries.retain(|e| !state.design_local.adding.contains(&e.id));
-        let mut out = Self { back: state.design_local.firsts.clone(), ..Self::default() };
+        let mut out = Self { back: state.design_local.firsts.clone(), way: Some(way_of(&book)), ..Self::default() };
         for t in std::mem::take(&mut book.trouble) {
             if let Some(path) = t.path.strip_prefix(FOLDER) {
                 out.trouble.push(path.trim_start_matches('/').to_owned());
@@ -351,7 +362,15 @@ impl Merge<'_> {
                 let more: Vec<_> = more.collect();
                 g.parts.extend(more);
             }
-            // Who fills Built is one choice, and the files lead. What is accepted as made up adds up.
+            // Who fills Built is one choice, and the files lead when they made it. A capture changes the file
+            // without choosing. What is accepted as made up adds up.
+            let (mine, file) = (Some(way_of(&self.state.design)), Some(way_of(&self.out)));
+            if mine != self.base.way
+                && (file == self.base.way || (self.state.design.built_said && !self.out.built_said))
+            {
+                (self.out.built_by, self.out.built_said) = (self.state.design.built_by, self.state.design.built_said);
+                self.out.capture.clone_from(&self.state.design.capture);
+            }
             for sample in &self.state.design.samples {
                 if !self.out.samples.iter().any(|s| s.eq_ignore_ascii_case(sample)) {
                     self.out.samples.push(sample.clone());
