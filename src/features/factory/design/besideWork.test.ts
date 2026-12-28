@@ -2,11 +2,12 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useProject } from "@/platform/project";
 import {
   provideEditorService,
+  registerEditorPlace,
   type EditorInput,
   type EditorService,
   type OpenOptions,
 } from "@/workbench/contributions";
-import { BOARD } from "../board/tabs";
+import { BOARD, PLAN } from "../board/tabs";
 import { tableDesign } from "../sample/design";
 import { historyRead } from "../sample/setup";
 import { tableForTwo } from "../sample/table";
@@ -17,6 +18,8 @@ import { DESIGN_KIND } from "./kind";
 import { useDesign } from "./state";
 
 const host = vi.hoisted(() => ({ design: vi.fn(), kept: vi.fn(async () => false), setup: vi.fn(async () => null) }));
+const logWarning = vi.hoisted(() => vi.fn());
+vi.mock("@/platform/errorLog", async (real) => ({ ...(await real<object>()), logWarning }));
 vi.mock("../client", () => ({ factoryClient: () => host }));
 
 let tabs: EditorInput[] = [];
@@ -54,6 +57,7 @@ const freshDesign = useDesign.getInitialState();
 beforeEach(() => {
   localStorage.clear();
   openInput.mockClear();
+  logWarning.mockClear();
   host.design.mockReset().mockResolvedValue({ stamp: "1", book: tableDesign() });
   tabs = [tab(BOARD), tab("browser")];
   provideEditorService(editor as unknown as EditorService);
@@ -118,6 +122,65 @@ it("stays closed in this project, also in the next session, until it is opened a
   tabs = [tab(BOARD)];
   await start();
   expect(keys()).toEqual([BOARD, DESIGN_KIND]);
+});
+
+it("tries again after a failed read once the window gets the focus, and logs it once", async () => {
+  host.design.mockRejectedValue(new Error("/work/orders/.openidea is not readable\nmore"));
+  await start();
+  expect(keys()).toEqual([BOARD, "browser"]);
+  // Another tab is no reason to read again.
+  told();
+  await settle();
+  expect(host.design).toHaveBeenCalledTimes(1);
+  window.dispatchEvent(new Event("focus"));
+  await settle();
+  expect(host.design).toHaveBeenCalledTimes(2);
+  expect(logWarning).toHaveBeenCalledExactlyOnceWith(
+    "design: the book was not opened beside Work: …/.openidea is not readable",
+  );
+
+  host.design.mockResolvedValue({ stamp: "1", book: tableDesign() });
+  const { setup } = useSetup.getState();
+  useSetup.setState({ setup: { ...setup!, stopped: !setup!.stopped } });
+  await settle();
+  expect(keys()).toEqual([BOARD, DESIGN_KIND, "browser"]);
+});
+
+it("tries again when the tab was refused", async () => {
+  openInput.mockRejectedValueOnce(new Error("closing"));
+  await start();
+  expect(keys()).toEqual([BOARD, "browser"]);
+  expect(logWarning).toHaveBeenCalledOnce();
+  window.dispatchEvent(new Event("focus"));
+  await settle();
+  expect(keys()).toEqual([BOARD, DESIGN_KIND, "browser"]);
+});
+
+it("stands beside Work while Plan is shown in its tab", async () => {
+  const off = registerEditorPlace({
+    id: "agents",
+    takes: ({ kind }) => kind === BOARD || kind === PLAN,
+    frame: () => null,
+    title: () => "Work",
+    icon: () => "",
+  });
+  tabs = [tab(PLAN), tab("browser")];
+  await start();
+  expect(keys()).toEqual([PLAN, DESIGN_KIND, "browser"]);
+  off();
+});
+
+it("brings Work back when only the book was restored, once", async () => {
+  tabs = [tab(DESIGN_KIND), tab("browser")];
+  await start();
+  expect(keys()).toEqual([BOARD, DESIGN_KIND, "browser"]);
+  expect(openInput).toHaveBeenCalledExactlyOnceWith(
+    tab(BOARD),
+    expect.objectContaining({ background: true, focus: false }),
+  );
+  close(BOARD);
+  await settle();
+  expect(keys()).toEqual([DESIGN_KIND, "browser"]);
 });
 
 it("goes into Work when the factory starts, which is not closing it", async () => {

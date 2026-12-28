@@ -1,0 +1,28 @@
+{
+  "title": "A feature at a go",
+  "group": "design-view",
+  "place": 10,
+  "frames": [
+    {
+      "id": "feature",
+      "title": "A feature",
+      "caption": "Choosing a feature lays out all its designs. Its story is under its name and is changed there. Its Approve is the one with a word. The way back is in the head: the shelf, the feature, one design. In the list the mark stands first, so the name has the row; the numbers on top count, and filter.",
+      "x": 0,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "becomes": "factory-design/design-next",
+      "states": [
+        { "id": "usual", "title": "Usual", "from": "factory-design/design-next/usual" },
+        { "id": "change-the-story", "title": "Change the story", "from": "factory-design/design-next/usual" },
+        { "id": "several", "title": "Several chosen", "from": "factory-design/design-next/usual" },
+        { "id": "one-design", "title": "One design", "from": "factory-design/design-next/usual" },
+        { "id": "narrow", "title": "Narrow window", "width": 760, "from": "factory-design/design-next/usual" },
+        { "id": "list", "title": "The list", "width": 264, "height": 560, "from": "factory-design/design-next/usual" },
+        { "id": "list-waits-for-you", "title": "The list, waits for you", "width": 264, "height": 560, "from": "factory-design/design-next/usual" },
+        { "id": "list-long-name", "title": "The list, long name", "width": 264, "height": 560, "from": "factory-design/design-next/usual" },
+        { "id": "list-narrow", "title": "The list, narrow", "width": 184, "height": 560, "from": "factory-design/design-next/usual" }
+      ]
+    }
+  ]
+}

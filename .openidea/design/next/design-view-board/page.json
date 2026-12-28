@@ -1,0 +1,36 @@
+{
+  "title": "The story on the board",
+  "group": "design-view",
+  "place": 60,
+  "frames": [
+    {
+      "id": "story-board",
+      "title": "On the board",
+      "caption": "An approved feature is one card in Planned, with the mark of a story, in the order of the Lead. A big one has its sub-tasks behind it. Whoever is free picks it up.",
+      "x": 0,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "becomes": "factory-work/main",
+      "states": [
+        { "id": "usual", "title": "Approved", "from": "factory-work/main/usual" },
+        { "id": "big", "title": "A big feature", "from": "factory-work/main/usual" },
+        { "id": "picked-up", "title": "Picked up", "from": "factory-work/main/usual" }
+      ]
+    },
+    {
+      "id": "story-page",
+      "title": "Its page",
+      "caption": "The story is the goal, and each design is a line of acceptance that opens the design.",
+      "x": 0,
+      "y": 948,
+      "width": 1400,
+      "height": 828,
+      "becomes": "factory-task-page/task-planned",
+      "states": [
+        { "id": "usual", "title": "Pay and tip", "from": "factory-task-page/task-planned/usual" },
+        { "id": "big", "title": "A big feature", "from": "factory-task-page/task-planned/usual" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+/* src/features/agents/follow/FollowSwitch.module.css */
+.FollowSwitch__switch {
+  display: inline-flex;
+  align-items: center;
+}
+.FollowSwitch__switch button:disabled {
+  pointer-events: none;
+}
+.FollowSwitch__switch .FollowSwitch__toggle[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--followed, var(--accent)) 24%, transparent);
+  color: var(--followed, var(--accent));
+}
+.FollowSwitch__face {
+  display: inline-flex;
+  flex: none;
+  margin-inline-start: var(--space-1);
+}
+.FollowSwitch__switch .FollowSwitch__arrow {
+  width: 16px;
+}

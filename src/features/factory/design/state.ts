@@ -1,5 +1,6 @@
 /** The Design tab's own state and its copy of the design book. */
 import { create } from "zustand";
+import { executeAction } from "@/platform/actions";
 import { getContext } from "@/platform/context";
 import { tx } from "@/platform/i18n";
 import {
@@ -283,17 +284,25 @@ export const onlyToRead = (): string | undefined =>
     ? tx("Start the factory first. Until then the design book can only be read.")
     : undefined;
 
-function saysOnlyToRead(): boolean {
-  const body = onlyToRead();
-  if (body === undefined) return false;
+/** Answers a press on something that is off: why nothing happened, and the way to Work when a factory is missing. */
+export function sayWhyOff(why: string): void {
+  const { factorySetup, factoryKept } = getContext();
+  const leads = why === onlyToRead() && (factorySetup || factoryKept);
   notifications().notify({
     level: "info",
-    key: "factory.design.onlyToRead",
+    key: "factory.design.off",
     title: tx("The design book was not changed"),
-    body,
+    body: why,
+    verbatim: true,
     userInitiated: true,
+    ...(leads && { actions: [{ label: tx("Open the Board"), run: () => void executeAction("factory.board.open") }] }),
   });
-  return true;
+}
+
+function saysOnlyToRead(): boolean {
+  const why = onlyToRead();
+  if (why !== undefined) sayWhyOff(why);
+  return why !== undefined;
 }
 
 /** One change of the design; the book is current again when it resolves. */

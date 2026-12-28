@@ -19,8 +19,18 @@ import {
 import { approveAll, canApproveAny, waiting } from "./approve";
 import { canvasControls } from "./Canvas";
 import { findPages, groupsOn, isEditable } from "./model";
-import { approvingNow, nextSteps, standingOf, stepTip } from "./standing";
-import { openFrame, openPage, placeGroup, placePage, removeGroup, rename, shelfOf, useDesign } from "./state";
+import { approvingNow, nextSteps, pressStep, standingOf, stepTip } from "./standing";
+import {
+  onlyToRead,
+  openFrame,
+  openPage,
+  placeGroup,
+  placePage,
+  removeGroup,
+  rename,
+  shelfOf,
+  useDesign,
+} from "./state";
 import styles from "./Design.module.css";
 
 type Node =
@@ -130,7 +140,7 @@ const approveItem = (book: DesignBook, pages: readonly DesignPage[], label: stri
   return {
     label,
     disabled: !any,
-    why: any ? undefined : useDesign.getState().approving ? approvingNow() : none,
+    why: any ? undefined : (onlyToRead() ?? (useDesign.getState().approving ? approvingNow() : none)),
     run: () =>
       void approveAll(
         pages.map((p) => p.id),
@@ -433,7 +443,7 @@ function Row({
           aria-description={step.why ?? step.tip}
           // The list is one stop of the Tab key; from the keyboard it is in the row's menu.
           tabIndex={-1}
-          onClick={(e) => step.why === undefined && step.run(e.currentTarget)}
+          onClick={(e) => pressStep(step, e.currentTarget)}
           {...tooltipAttrs(stepTip(step), undefined, true)}
         />
       )}

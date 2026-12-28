@@ -85,13 +85,7 @@
                       <div class="AgentsFrame__view">
                         <div class="view-EditorArea__placeView">
                           <div class="board__work">
-                            <div class="board__notes">
-                              <div class="shared-ui__note shared-ui__note-info" role="status">
-                                <svg class="icons__icon" data-icon="info" aria-hidden="true" height="14" width="14"></svg>
-                                <span class="shared-ui__noteText"><b>The factory is paused.</b> Every step so far is saved. Stopped: 5 agents.</span>
-                                <button class="Button__button Button__secondary Button__small" type="button">Resume</button>
-                              </div>
-                            </div>
+                            <div class="board__notes"></div>
                             <div class="work__host">
                               <div class="work__bar work__oneLine">
                                 <nav class="work__views" style="--all: 374px; --least: 150px;" aria-label="Views">
@@ -573,7 +567,11 @@
                   <header class="ToolWindows__header">
                     <div class="ToolWindows__headerContent ToolWindows__headerContentOnly">
                       <button class="AgentsWindow__windowTitle AgentsWindow__wholeTitle" aria-expanded="false" aria-haspopup="dialog" type="button">
-                        <span class="lead__who"><i aria-hidden="true" data-tone="warn"></i><b>Lead</b><small>paused</small></span>
+                        <span class="lead__who">
+                          <i aria-hidden="true" data-tone="warn"></i>
+                          <b>Lead</b>
+                          <span class="lead__state"><small>paused</small></span>
+                        </span>
                         <svg class="icons__icon AgentsWindow__chevron" data-icon="chevron-down" aria-hidden="true" height="12" width="12"></svg>
                       </button>
                     </div>
@@ -585,6 +583,7 @@
                         <button class="Button__iconButton Button__is-normal" aria-label="Resume the Factory" title="" type="button">
                           <svg class="icons__icon" data-icon="resume" aria-hidden="true" height="16" width="16"></svg>
                         </button>
+                        <span class="lead__unseen" role="status">The factory is paused. Every step so far is saved. Stopped: 5 agents.</span>
                       </div>
                       <button class="Button__iconButton Button__is-small" aria-expanded="false" aria-haspopup="menu" aria-label="Options" title="" type="button">
                         <svg class="icons__icon icons__mono" data-icon="more" aria-hidden="true" height="16" width="16"></svg>

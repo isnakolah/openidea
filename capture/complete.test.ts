@@ -115,7 +115,7 @@ describe("the list", () => {
   it("has no mistakes, and enough dialogs, popups and menus", () => {
     expect(mistakes(allScreens(registry, {}, ROOT))).toEqual([]);
     expect(written.filter(({ group }) => group === "dialogs" || group === "popups").length).toBeGreaterThanOrEqual(60);
-    expect(written.filter(({ group }) => group === "windows")).toHaveLength(8);
+    expect(written.filter(({ group }) => group === "windows")).toHaveLength(10);
   });
 
   it("notices two screens of one name and a state without its own", () => {

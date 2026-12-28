@@ -25,6 +25,12 @@ export function logError(context: string, reason: unknown): void {
   if (isTauri()) void commands.logFrontend("error", `${context}: ${describeError(reason).trim()}`).catch(() => {});
 }
 
+/** One line in the log file, of something that did not work and is tried again. */
+export function logWarning(message: string): void {
+  console.warn(message);
+  if (isTauri()) void commands.logFrontend("warn", message).catch(() => {});
+}
+
 /** Installs the handlers; returns their disposer. Outside the desktop app it does nothing. */
 export function installErrorLogging(): () => void {
   if (!isTauri()) return () => {};

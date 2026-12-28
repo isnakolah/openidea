@@ -1,8 +1,8 @@
 /** Whole windows. */
 import type { Page } from "@playwright/test";
 import { openFromTree } from "../../e2e/fixtures.ts";
-import { openScene } from "./registered.ts";
-import { expect, openDesktop, openWorkbench, USUAL, WINDOW, type Screen, type Size } from "./screen.ts";
+import { openScene, openSettings, SETTINGS_PAGE } from "./registered.ts";
+import { act, expect, openDesktop, openWorkbench, FLOATING, USUAL, WINDOW, type Screen, type Size } from "./screen.ts";
 
 const page = (id: string, title: string, open: Screen["open"], more: Partial<Screen> = {}): Screen => ({
   id: `windows/${id}`,
@@ -55,11 +55,53 @@ async function openWelcome(at: Page, projects: string[]) {
 
 const WELCOME: Size = { width: 800, height: 650 };
 
+/** Approve is off, so a click would wait for it. The notice stays while the pointer is on it. */
+async function pressApprove(at: Page) {
+  await at.getByRole("button", { name: "Approve" }).last().press("Enter");
+  await at.getByRole("button", { name: "Open the Board" }).hover();
+}
+
+/** The status bar's sign while agents work. The setting itself is on the page System. */
+async function keepAwake(at: Page) {
+  await at.evaluate(async () => {
+    const { useKeepAwake } = await window.load("platform/keepAwake.ts");
+    useKeepAwake.setState({
+      status: { reason: "working", lidClosed: false, lidAllowed: false, lowBattery: false },
+    });
+  });
+  await expect(at.getByRole("button", { name: /^Keeping the computer awake/ })).toBeVisible();
+}
+
+/** The page System, with the rows only a Mac has. */
+const systemSettings: Screen = {
+  id: "settings/system",
+  group: "settings",
+  page: "Settings",
+  title: "System Settings",
+  size: WINDOW,
+  part: SETTINGS_PAGE,
+  async open(at) {
+    await openSettings(at, "general");
+    await at.evaluate(async () => {
+      const { usePlatform } = await window.load("platform/platformInfo.ts");
+      usePlatform.setState({ os: "macos" });
+    });
+    await expect(at.getByText("Keep the computer awake", { exact: true })).toBeVisible();
+  },
+  states: [USUAL],
+};
+
 export const windowScreens: Screen[] = [
-  page("usual", "The usual window", async (at) => {
-    await openWorkbench(at);
-    await openFromTree(at, "App.tsx");
-  }),
+  systemSettings,
+  page(
+    "usual",
+    "The usual window",
+    async (at) => {
+      await openWorkbench(at);
+      await openFromTree(at, "App.tsx");
+    },
+    { states: [USUAL, { id: "kept-awake", title: "The computer is kept awake", do: keepAwake }] },
+  ),
   page(
     "narrow",
     "A narrow window",
@@ -79,6 +121,31 @@ export const windowScreens: Screen[] = [
   page("factory-design", "Software Factory, Design", (at) => openScene(at, "Design"), {
     covers: ["editorKind:factory.design"],
   }),
+  page(
+    "factory-tracker-left-out",
+    "Software Factory, a tracker left out",
+    async (at) => {
+      await openScene(at, "SetupReady");
+      await at.locator('[data-fact="tickets"]').click();
+      await at
+        .getByRole("button", { name: /^Leave Out / })
+        .first()
+        .click();
+      await expect(at.getByRole("button", { name: /^Read .+ Again$/ }).first()).toBeVisible();
+    },
+    { part: FLOATING },
+  ),
+  page(
+    "factory-design-read-only",
+    "Software Factory, Design before the start",
+    async (at) => {
+      await openScene(at, "SetupDesign");
+      await at.getByRole("tab", { name: "Design" }).click();
+      await act(at, "factory.design.open", { page: "checkout-tip" });
+      await expect(at.getByRole("button", { name: "Approve" }).last()).toBeVisible();
+    },
+    { states: [{ id: "usual", title: "Approve pressed", pointer: true, do: pressApprove }] },
+  ),
   page("factory-manage", "Software Factory, Factory", (at) => openScene(at, "Factory"), {
     covers: ["editorKind:factory.manage"],
   }),

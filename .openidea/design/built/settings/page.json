@@ -343,6 +343,17 @@
       "states": [
         { "id": "usual", "title": "Usual" }
       ]
+    },
+    {
+      "id": "system",
+      "title": "System Settings",
+      "x": 25978,
+      "y": 0,
+      "width": 758,
+      "height": 622,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
     }
   ]
 }

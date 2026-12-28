@@ -27,7 +27,7 @@
   font-weight: 600;
   white-space: nowrap;
 }
-.lead__who > small {
+.lead__who small {
   min-width: 0;
   overflow: hidden;
   color: var(--fg-muted);
@@ -35,6 +35,22 @@
   font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.lead__state {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+.lead__state > small:first-child {
+  flex: none;
+}
+.lead__unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 .lead__plan {
   container: lead-plan / inline-size;

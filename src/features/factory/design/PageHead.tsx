@@ -8,7 +8,7 @@ import { LinkedText } from "../shared/ui";
 import { useFactory } from "../store";
 import { MakeTask } from "./MakeTask";
 import { openBookFile } from "./Picture";
-import { besideStanding, nextSteps, standingOf, stepTip } from "./standing";
+import { besideStanding, nextSteps, pressStep, standingOf, stepTip } from "./standing";
 import { openPage, settleCopy, useDesign } from "./state";
 import styles from "./Design.module.css";
 
@@ -51,7 +51,7 @@ export function PageHead({ book, page }: { book: DesignBook; page: DesignPage })
               aria-label={step.label}
               aria-disabled={step.why !== undefined || undefined}
               aria-description={step.why ?? step.tip}
-              onClick={(e) => step.why === undefined && step.run(e.currentTarget)}
+              onClick={(e) => pressStep(step, e.currentTarget)}
               {...tooltipAttrs(stepTip(step), undefined, true)}
             />
           ) : (
@@ -62,7 +62,7 @@ export function PageHead({ book, page }: { book: DesignBook; page: DesignPage })
               // It keeps the keyboard and says why, which a disabled one can't.
               aria-disabled={step.why !== undefined || undefined}
               aria-description={step.why}
-              onClick={(e) => step.why === undefined && step.run(e.currentTarget)}
+              onClick={(e) => pressStep(step, e.currentTarget)}
               {...tooltipAttrs(step.why, undefined, true)}
             >
               <span>{step.label}</span>

@@ -42,6 +42,13 @@
 .StatusBar__shrink[data-status-item="workbench.news"] {
   margin-inline-start: calc(-1 * var(--space-1-5));
 }
+.StatusBar__shrink[data-status-item="agents.follow"] ~ .StatusBar__shrink[data-status-item="workbench.news"] {
+  margin-inline-start: 0;
+}
+.StatusBar__shrink[data-status-item="agents.follow"] {
+  flex: none;
+  min-width: 40px;
+}
 .StatusBar__shrink[data-status-item="workbench.news"]:not(.StatusBar__away) ~ .StatusBar__shrink {
   flex-shrink: 1000;
 }

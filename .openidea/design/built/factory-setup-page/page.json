@@ -59,9 +59,20 @@
       ]
     },
     {
+      "id": "setup-design",
+      "title": "Setup design",
+      "x": 6280,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
       "id": "setup-merge",
       "title": "Setup merge",
-      "x": 6280,
+      "x": 7760,
       "y": 0,
       "width": 1400,
       "height": 828,
@@ -72,7 +83,7 @@
     {
       "id": "setup-no-team",
       "title": "Setup no team",
-      "x": 7760,
+      "x": 9240,
       "y": 0,
       "width": 1400,
       "height": 828,
@@ -83,7 +94,7 @@
     {
       "id": "setup-new-idea",
       "title": "Setup new idea",
-      "x": 9240,
+      "x": 10720,
       "y": 0,
       "width": 1400,
       "height": 828,
@@ -94,7 +105,7 @@
     {
       "id": "setup-card",
       "title": "Setup card",
-      "x": 10720,
+      "x": 12200,
       "y": 0,
       "width": 392,
       "height": 267,
@@ -105,7 +116,7 @@
     {
       "id": "setup-started",
       "title": "Setup started",
-      "x": 11192,
+      "x": 12672,
       "y": 0,
       "width": 1400,
       "height": 828,
@@ -116,7 +127,7 @@
     {
       "id": "setup-started-two",
       "title": "Setup started two",
-      "x": 12672,
+      "x": 14152,
       "y": 0,
       "width": 1400,
       "height": 828,
@@ -127,7 +138,7 @@
     {
       "id": "page-failed",
       "title": "Page failed",
-      "x": 14152,
+      "x": 15632,
       "y": 0,
       "width": 1400,
       "height": 828,
@@ -138,7 +149,7 @@
     {
       "id": "setup-undo-light",
       "title": "Setup undo light",
-      "x": 15632,
+      "x": 17112,
       "y": 0,
       "width": 440,
       "height": 248,
@@ -149,7 +160,7 @@
     {
       "id": "setup-no-git",
       "title": "Setup no git",
-      "x": 16152,
+      "x": 17632,
       "y": 0,
       "width": 1400,
       "height": 828,
@@ -160,7 +171,7 @@
     {
       "id": "setup-plan-no-git",
       "title": "Setup plan no git",
-      "x": 17632,
+      "x": 19112,
       "y": 0,
       "width": 1400,
       "height": 828,
@@ -171,7 +182,7 @@
     {
       "id": "setup-remote",
       "title": "Setup remote",
-      "x": 19112,
+      "x": 20592,
       "y": 0,
       "width": 1400,
       "height": 828,
@@ -182,7 +193,7 @@
     {
       "id": "setup-tool",
       "title": "Setup tool",
-      "x": 20592,
+      "x": 22072,
       "y": 0,
       "width": 392,
       "height": 201,
@@ -193,7 +204,7 @@
     {
       "id": "setup-failing",
       "title": "Setup failing",
-      "x": 21064,
+      "x": 22544,
       "y": 0,
       "width": 392,
       "height": 236,
@@ -204,7 +215,7 @@
     {
       "id": "setup-nothing",
       "title": "Setup nothing",
-      "x": 21536,
+      "x": 23016,
       "y": 0,
       "width": 1400,
       "height": 828,
@@ -215,7 +226,7 @@
     {
       "id": "setup-narrow",
       "title": "Setup narrow",
-      "x": 23016,
+      "x": 24496,
       "y": 0,
       "width": 1400,
       "height": 828,
