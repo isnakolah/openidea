@@ -190,3 +190,7 @@ Every cargo call has `CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO
 - Agent workbench: 1 page, 1 state, looked at.
 - Hover card: 2 pages, 2 states, looked at. Two long notes of the canvas are not in it (over 200 characters).
 - Azure: Agents, followed: 39 pages, 112 states, 3.1 MB; 12 looked at. `FollowMode` and `FollowCost` are not in `sorted.json` and stay out. Their sample names (certdb, CertificateExpiryMapper, appcs-orders-…) are on `origin/dogfood` already.
+- Game studio: 73 pages, 73 states, 5.8 MB, 468 s; 15 looked at. 21 drawings are over 96 KB, the largest 502 KB.
+- Held by the coordinator: every group of the Azure boards, until sample names in them are renamed. "Agents, followed" is converted again then.
+- `Network` was stopped for two things: addresses of a private network (10.30/10.40/10.50, made by the board's own script) and one host in a
+  button, the storage account `storders…eus001` at `blob.core.windows.net` (the word "orders" inside it does not stand alone, so it is no sample).

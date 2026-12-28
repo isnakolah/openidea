@@ -1,0 +1,24 @@
+{
+  "title": "What the game is built on, named where you see it",
+  "group": "game-studio",
+  "place": 640,
+  "ownStyles": true,
+  "rows": [
+    { "id": "setting-up-a-new-game-what-your-team-works-with-what-it-is-built", "title": "Setting up: a new game, what your team works with, what it is built on, libraries" }
+  ],
+  "frames": [
+    {
+      "id": "set-engine",
+      "title": "What the game is built on, named where you see it",
+      "caption": "One round, never built. It is kept whole, because the screens are one loop.",
+      "row": "setting-up-a-new-game-what-your-team-works-with-what-it-is-built",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 900,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

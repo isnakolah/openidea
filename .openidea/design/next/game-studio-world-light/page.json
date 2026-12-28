@@ -1,0 +1,24 @@
+{
+  "title": "One place, in the light of the whole evening",
+  "group": "game-studio",
+  "place": 450,
+  "ownStyles": true,
+  "rows": [
+    { "id": "world-the-map-a-level-being-made-your-own-hands-in-godot-ways-of", "title": "World: the map, a level being made, your own hands in Godot, ways of seeing a place" }
+  ],
+  "frames": [
+    {
+      "id": "world-light",
+      "title": "One place, in the light of the whole evening",
+      "caption": "One round, never built. It is kept whole, because the screens are one loop.",
+      "row": "world-the-map-a-level-being-made-your-own-hands-in-godot-ways-of",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 900,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

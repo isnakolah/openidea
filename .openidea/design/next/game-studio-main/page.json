@@ -1,0 +1,24 @@
+{
+  "title": "Work: being made, waits for you, in the game",
+  "group": "game-studio",
+  "place": 240,
+  "ownStyles": true,
+  "rows": [
+    { "id": "work-the-board-one-request-one-task-the-team-a-landing", "title": "Work: the board, one request, one task, the team, a landing" }
+  ],
+  "frames": [
+    {
+      "id": "main",
+      "title": "Work: being made, waits for you, in the game",
+      "caption": "One round, never built. It is kept whole, because the screens are one loop.",
+      "row": "work-the-board-one-request-one-task-the-team-a-landing",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 900,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

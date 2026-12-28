@@ -1,0 +1,24 @@
+{
+  "title": "The map: who works where, and Gull Steps pointed at",
+  "group": "game-studio",
+  "place": 410,
+  "ownStyles": true,
+  "rows": [
+    { "id": "world-the-map-a-level-being-made-your-own-hands-in-godot-ways-of", "title": "World: the map, a level being made, your own hands in Godot, ways of seeing a place" }
+  ],
+  "frames": [
+    {
+      "id": "world",
+      "title": "The map: who works where, and Gull Steps pointed at",
+      "caption": "One round, never built. It is kept whole, because the screens are one loop.",
+      "row": "world-the-map-a-level-being-made-your-own-hands-in-godot-ways-of",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 900,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

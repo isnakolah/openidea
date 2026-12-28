@@ -1,0 +1,24 @@
+{
+  "title": "Something new: found, and tried in its place",
+  "group": "game-studio",
+  "place": 530,
+  "ownStyles": true,
+  "rows": [
+    { "id": "assets-the-wall-a-thing-a-stage-the-keeper-your-own-hands-in-the", "title": "Assets: the wall, a thing, a stage, the Keeper, your own hands in the tools, finding and making" }
+  ],
+  "frames": [
+    {
+      "id": "asset-library",
+      "title": "Something new: found, and tried in its place",
+      "caption": "One round, never built. It is kept whole, because the screens are one loop.",
+      "row": "assets-the-wall-a-thing-a-stage-the-keeper-your-own-hands-in-the",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 900,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "title": "Design: which look? 9 December",
+  "group": "game-studio",
+  "place": 350,
+  "ownStyles": true,
+  "rows": [
+    { "id": "design-the-look-and-its-rules-boards-your-own-brush-story-storyb", "title": "Design: the look and its rules, boards, your own brush, story, storyboards, interface" }
+  ],
+  "frames": [
+    {
+      "id": "design-looks",
+      "title": "Design: which look? 9 December",
+      "caption": "One round, never built. It is kept whole, because the screens are one loop.",
+      "row": "design-the-look-and-its-rules-boards-your-own-brush-story-storyb",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 900,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

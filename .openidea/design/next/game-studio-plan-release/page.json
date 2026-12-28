@@ -1,0 +1,24 @@
+{
+  "title": "Out to players, and what came back",
+  "group": "game-studio",
+  "place": 330,
+  "ownStyles": true,
+  "rows": [
+    { "id": "plan-the-map-of-your-game-a-place-the-brief-what-finished-means", "title": "Plan: the map of your game, a place, the brief, what finished means, release" }
+  ],
+  "frames": [
+    {
+      "id": "plan-release",
+      "title": "Out to players, and what came back",
+      "caption": "One round, never built. It is kept whole, because the screens are one loop.",
+      "row": "plan-the-map-of-your-game-a-place-the-brief-what-finished-means",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 900,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

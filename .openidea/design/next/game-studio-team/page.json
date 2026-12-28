@@ -1,0 +1,24 @@
+{
+  "title": "The team: sees, does, knows, checks",
+  "group": "game-studio",
+  "place": 270,
+  "ownStyles": true,
+  "rows": [
+    { "id": "work-the-board-one-request-one-task-the-team-a-landing", "title": "Work: the board, one request, one task, the team, a landing" }
+  ],
+  "frames": [
+    {
+      "id": "team",
+      "title": "The team: sees, does, knows, checks",
+      "caption": "One round, never built. It is kept whole, because the screens are one loop.",
+      "row": "work-the-board-one-request-one-task-the-team-a-landing",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 900,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "title": "The bell in the game, three ways",
+  "group": "game-studio",
+  "place": 560,
+  "ownStyles": true,
+  "rows": [
+    { "id": "sound-a-section-of-assets-the-wall-three-bells-pointing-at-a-sou", "title": "Sound, a section of Assets: the wall, three bells, pointing at a sound, one knob, music, your own hands" }
+  ],
+  "frames": [
+    {
+      "id": "sound-bell",
+      "title": "The bell in the game, three ways",
+      "caption": "One round, never built. It is kept whole, because the screens are one loop.",
+      "row": "sound-a-section-of-assets-the-wall-three-bells-pointing-at-a-sou",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 900,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

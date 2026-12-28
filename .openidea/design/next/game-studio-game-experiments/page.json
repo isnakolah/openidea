@@ -1,0 +1,24 @@
+{
+  "title": "The one knob, tried at ten stops while you were away",
+  "group": "game-studio",
+  "place": 230,
+  "ownStyles": true,
+  "rows": [
+    { "id": "game-playtests-and-evidence", "title": "Game: playtests and evidence" }
+  ],
+  "frames": [
+    {
+      "id": "game-experiments",
+      "title": "The one knob, tried at ten stops while you were away",
+      "caption": "One round, never built. It is kept whole, because the screens are one loop.",
+      "row": "game-playtests-and-evidence",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 900,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}
