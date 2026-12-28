@@ -808,6 +808,40 @@ async fn the_right_stamp_sends_no_book() {
 }
 
 #[tokio::test]
+async fn without_a_factory_the_book_is_read_from_its_files_and_nothing_is_written() {
+    let dir = tempfile::tempdir().unwrap();
+    let base = ide_core::canonicalize(dir.path()).unwrap();
+    let paths = FactoryPaths { root: base.join("shop"), data: base.join("data") };
+    std::fs::create_dir_all(&paths.root).unwrap();
+    let source = async || Source::files(&paths).await.unwrap();
+    assert!(source().await.is_none(), "a project without a book");
+    for (path, text) in &files() {
+        put(&paths.root, path, text);
+    }
+
+    let ask = async |known: Option<&str>| read(source().await.unwrap(), &paths, known).await.unwrap();
+    let first = ask(None).await;
+    let book = first.book.clone().unwrap();
+    assert_eq!((book.pages.len(), book.entries.len(), book.comments.len()), (2, 1, 1));
+    assert_eq!(ask(Some(&first.stamp)).await, DesignRead { stamp: first.stamp.clone(), book: None });
+    let shows = async || {
+        let of = DesignDrawingOf::State { spot: SPOT.into() };
+        drawing(source().await.unwrap(), &paths, of).await.unwrap().document.unwrap()
+    };
+    let now = shows().await;
+    assert!(now.contains("Refund") && now.contains("display: flex"), "{now}");
+    assert!(versions(source().await.unwrap(), SPOT).await.unwrap().is_empty());
+    let found = difference(source().await.unwrap(), &paths, SPOT).await.unwrap();
+    assert_eq!(found.from.as_deref(), Some("work-board/bar/usual"));
+
+    // The files are followed, since no record says when they change.
+    put(&paths.root, USUAL, &bar("Refund All of It"));
+    assert_ne!(ask(None).await.stamp, first.stamp);
+    assert!(shows().await.contains("Refund All of It"));
+    assert!(!paths.data.exists(), "looking keeps nothing");
+}
+
+#[tokio::test]
 async fn a_drawing_is_a_whole_document_and_only_named_ones_are_given_out() {
     let shop = Shop::new().await;
     shop.put(USUAL, &bar("Refund").replace("Button__button", "Button__button new__refund"));

@@ -61,6 +61,7 @@ export function DesignEditor() {
   const factory = useFactory((s) => s.factory);
   const book = useDesign((s) => s.book);
   const error = useDesign((s) => s.error);
+  const isRead = useDesign((s) => s.stamp !== null);
   const root = useRef<HTMLDivElement>(null);
   const project = useProjectName();
   const [query, setQuery] = useState<string | null>(null);
@@ -81,18 +82,7 @@ export function DesignEditor() {
   );
   return (
     <div ref={root} className={styles.design} data-dropping={dropping || undefined}>
-      {factory === null ? (
-        <EmptyState
-          title={tx("This project has no factory")}
-          actions={
-            <Button onClick={() => void executeAction("factory.setup.enable")}>
-              {project ? makeTitle(project) : tx("Make This Project a Factory")}
-            </Button>
-          }
-        >
-          {tx("With one, every design the project has is kept here and built on.")}
-        </EmptyState>
-      ) : book ? (
+      {book ? (
         <>
           <Bar book={book} query={query} onQuery={setQuery} />
           <Body book={book} query={query ?? ""} />
@@ -103,6 +93,17 @@ export function DesignEditor() {
           actions={<Button onClick={() => void loadBook()}>Try Again</Button>}
         >
           {error}
+        </EmptyState>
+      ) : factory === null && isRead ? (
+        <EmptyState
+          title={tx("This project has no factory")}
+          actions={
+            <Button onClick={() => void executeAction("factory.setup.enable")}>
+              {project ? makeTitle(project) : tx("Make This Project a Factory")}
+            </Button>
+          }
+        >
+          {tx("With one, every design the project has is kept here and built on.")}
         </EmptyState>
       ) : (
         <span className={styles.loading}>

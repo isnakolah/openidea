@@ -119,6 +119,22 @@ test("facts are reached and corrected with the keyboard", async ({ page }) => {
   done();
 });
 
+test("the design book stands beside Work before the start, and opens from its fact", async ({ page }) => {
+  const done = await open(page, "SetupDesign");
+  const tabs = page.getByRole("tablist", { name: "Editor tabs" }).getByRole("tab");
+  await expect(tabs.nth(0)).toHaveAccessibleName(/^Work/);
+  await expect(tabs.nth(1)).toHaveAccessibleName(/^Design/);
+  await expect(tabs.nth(0)).toHaveAttribute("aria-selected", "true");
+  await expect(tabs).toHaveCount(2);
+  await expect(button(page, /^Start on \d+ Tasks?/)).toBeFocused();
+  await fact(page, "design").press("Enter");
+  await page.getByRole("menuitem", { name: "Open the Design Book" }).press("Enter");
+  await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("toolbar", { name: "Design book" })).toBeVisible();
+  await expect(page.getByText("This project has no factory")).toHaveCount(0);
+  done();
+});
+
 test("the whole way with the keyboard alone, and back", async ({ page }) => {
   const done = await open(page, "SetupReady");
   await expect(button(page, /^Start on \d+ Tasks?/)).toBeFocused();

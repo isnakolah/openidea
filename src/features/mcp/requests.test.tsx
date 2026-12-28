@@ -34,6 +34,7 @@ vi.mock("@/workbench/contributions", () => ({
   opensExternally: (path: string) => path.endsWith(".pdf"),
 }));
 import type { McpUiRequest } from "@/bindings";
+import { useProject } from "@/platform/project";
 import { McpConfirmHost } from "./ConfirmDialog";
 import { answerConfirm, denyAll, dropConfirm, handleMcpRequest, requestClosed, useMcpConfirms } from "./requests";
 
@@ -157,6 +158,26 @@ describe("MCP confirmations", () => {
     mocks.open.mockRejectedValueOnce(new Error("cannot open"));
     await handleMcpRequest(8, { type: "openFile", path: "/project/b.ts", line: null, column: null });
     expect(mocks.respond).toHaveBeenCalledWith(8, false, "Error: cannot open");
+  });
+  it("shows the design book for its files, unless a line of one is asked for", async () => {
+    useProject.setState({ project: { root: "/project", name: "orders" } as never });
+    try {
+      const openFile = (path: string, line: number | null = null) =>
+        handleMcpRequest(41, { type: "openFile", path, line, column: null, focus: false });
+      await openFile("/project/.openidea/design/book.json");
+      expect(mocks.execute).toHaveBeenLastCalledWith("factory.design.open", { focus: false });
+      await openFile("/project/.openidea/design/next/refunds/page.json");
+      expect(mocks.execute).toHaveBeenLastCalledWith("factory.design.open", { page: "refunds", focus: false });
+      expect(mocks.respondValue).toHaveBeenLastCalledWith(41, true, null, '{"alreadyOpen":false,"preview":false}');
+      expect(mocks.open).not.toHaveBeenCalled();
+      // A line of the file, and the book of a sample inside the project, are files.
+      await openFile("/project/.openidea/design/book.json", 3);
+      await openFile("/project/fixtures/shop/.openidea/design/book.json");
+      expect(mocks.open).toHaveBeenCalledTimes(2);
+      expect(mocks.execute).toHaveBeenCalledTimes(2);
+    } finally {
+      useProject.setState({ project: null });
+    }
   });
   it("selects a range with an exclusive end, converted to zero-based", async () => {
     await handleMcpRequest(11, {

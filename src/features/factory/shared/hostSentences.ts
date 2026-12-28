@@ -1558,6 +1558,7 @@ export const SENTENCES: readonly Rule[] = [
   "{title} is a link. The design book is not read or written through it",
   "{folder} has files but no {file}. The design book can't be read",
   "The design book has no drawing {title}",
+  "The project has no design book",
   "A drawing has exactly one outer element",
   "The drawing is nested too deeply",
   "A drawing can't hold <{tag}>",

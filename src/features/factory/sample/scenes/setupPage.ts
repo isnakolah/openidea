@@ -9,6 +9,7 @@ import { AGENTS_WINDOW, maybeEditorService, registerEditorKind, toolWindowServic
 import { useToolWindowLayout } from "@/workbench/toolwindows/store";
 import { setNow } from "../../shared/format";
 import type { Scene, Scenes } from "../current";
+import { tableDesign } from "../design";
 import { at } from "../people";
 import { fromIdea } from "../setup";
 import { ALL_READ, lookOf, type SetupCase } from "../setupPlan";
@@ -170,6 +171,7 @@ export const setupPageScenes: Scenes = {
   SetupStart: () => startPage(),
   SetupReading: () => onWork({ from: HALFWAY }, readOnByItself),
   SetupReady: () => onWork({ from: ALL_READ }),
+  SetupDesign: () => ({ ...onWork({ from: ALL_READ }), design: tableDesign() }),
   SetupReadyLight: () => onWork({ from: ALL_READ, light: true }),
   SetupMerge: () => planThatMerges(),
   SetupMergeLight: () => planThatMerges(true),

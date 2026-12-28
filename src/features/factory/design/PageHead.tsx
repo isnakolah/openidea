@@ -5,6 +5,7 @@ import type { DesignBook, DesignPage } from "@/platform/ipc";
 import { Button, Icon, IconButton, StatusMark, tooltipAttrs } from "@/ui";
 import { worded } from "../shared/hostWords";
 import { LinkedText } from "../shared/ui";
+import { useFactory } from "../store";
 import { MakeTask } from "./MakeTask";
 import { openBookFile } from "./Picture";
 import { besideStanding, nextSteps, standingOf, stepTip } from "./standing";
@@ -19,6 +20,8 @@ export function PageHead({ book, page }: { book: DesignBook; page: DesignPage })
   useTx();
   // Approve is off while several are being approved.
   useDesign((s) => s.approving);
+  // And while there is no factory to approve it for.
+  useFactory((s) => s.factory === null);
   const standing = standingOf(page);
   const beside = besideStanding(book, page);
   return (

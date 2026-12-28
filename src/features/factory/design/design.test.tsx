@@ -59,6 +59,45 @@ const show = async () => {
 };
 const press = (name: string | RegExp) => act(async () => fireEvent.click(screen.getByRole("button", { name })));
 
+describe("without a factory", () => {
+  beforeEach(() => useFactory.setState({ factory: null }));
+
+  it("shows the book all the same, and says why nothing can be changed", async () => {
+    const notify = vi.fn();
+    provideNotificationService({ notify } as never);
+    await show();
+    expect(screen.queryByText("This project has no factory")).toBeNull();
+    act(() => openPage("checkout-tip"));
+    const why = "Start the factory first. Until then the design book can only be read.";
+    // In the page's head and on its row in the list.
+    const approves = screen.getAllByRole("button", { name: "Approve" });
+    for (const approve of approves) {
+      expect(approve).toHaveAttribute("aria-disabled", "true");
+      expect(approve).toHaveAttribute("aria-description", why);
+    }
+    await act(() => addPaths(["/work/orders/tip.png"]));
+    expect(notify).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ level: "info", title: "The design book was not changed", body: why }),
+    );
+    expect(sent()).toEqual([]);
+  });
+
+  it("offers to make the project a factory when it has no book", async () => {
+    host.design.mockResolvedValue({ stamp: "", book: null });
+    await show();
+    expect(screen.getByText("This project has no factory")).toBeTruthy();
+  });
+
+  it("does so on a host that shows no book without a factory", async () => {
+    host.design.mockRejectedValue(
+      Object.assign(new Error("This project has no factory"), { kind: "unavailable", data: null }),
+    );
+    await show();
+    expect(screen.getByText("This project has no factory")).toBeTruthy();
+    expect(screen.queryByText("The design book could not be read")).toBeNull();
+  });
+});
+
 describe("the side list", () => {
   it("narrows as a whole with one button and stays so", async () => {
     await show();

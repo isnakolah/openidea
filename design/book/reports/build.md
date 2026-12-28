@@ -232,3 +232,17 @@ By the coordinator's decision a frame takes up to 24 states, what the book's for
 `design/azure-view` is at f6c9ffaa8: code stays in its panel, the path in the status bar is one line, "Notifications" is whole. Popups (21 states changed), Review (1) and Agents, followed (5) are converted from it.
 
 `design/azure-view` is at f21d4f4e68: a found word in a code preview stands on `--bg-search-result`. Popups is converted from it (4 states and three sheets changed). The word's contrast is 2.9 to 1.
+
+## The book without a factory
+
+Taken from `design/board-entry/reports/design-entry.md`, with one correction. With a factory the book is a view inside the
+Work tab, which many pages share. The written tab therefore replaced Work instead of standing beside it. Now the book has
+a tab of its own only while there is no factory. When the factory starts, that tab goes and Work shows the book, and this
+does not count as closing it.
+
+- Checked: 80 design tests of `ide-host`, typecheck, vitest for the design, setup, place, board, MCP and text folders, and
+  the `factory-design`, `factory-setup` and `factory-setup-plan` specs. The last one ran before the correction.
+- `src/platform/locales/actionTitles.test.ts` runs out of memory with Node's usual 4 GB here. It passes with 12 GB. Whether
+  it did so before this change was not checked.
+- Not built: the Lead of setup does not know what "move to the design" means. A book in the earlier form is read only once
+  a factory was started.

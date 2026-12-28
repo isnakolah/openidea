@@ -704,6 +704,16 @@ describe("the fact about designs", () => {
     );
   });
 
+  it("opens the design book from the top of its menu", async () => {
+    await show(design({}));
+    await press(/^Design/);
+    const [first] = within(screen.getByRole("menu")).getAllByRole("menuitem");
+    expect(first).toHaveTextContent("Open the Design Book");
+    await act(async () => fireEvent.click(first!));
+    expect(executeAction).toHaveBeenCalledExactlyOnceWith("factory.design.open");
+    expect(client.setupEdit).not.toHaveBeenCalled();
+  });
+
   it("is changed in a menu; a command only where the project has one", async () => {
     const now = design({});
     await show(now);

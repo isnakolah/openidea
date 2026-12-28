@@ -1,6 +1,6 @@
 //! What the Design page shows: the book with its stamp, and one drawing at a time as a whole document.
 
-use super::sync::{Desk, desk, page_css, shared_marks};
+use super::sync::{Desk, all_marks, desk, page_css, shared_marks};
 use super::{DesignDifferences, DesignDrawing, DesignDrawingOf, DesignRead, gather};
 use crate::ops::blocking;
 use ide_core::{IdeError, IdeResult};
@@ -26,6 +26,68 @@ pub(super) struct Cache {
     shared: Option<(String, Arc<Shared>)>,
     /// The newest last.
     documents: Vec<(String, String)>,
+    /// The book of a project without a factory, and the state of the files it was read from.
+    files: Option<(String, Arc<State>)>,
+}
+
+/// Where the book to show comes from.
+pub enum Source {
+    Factory(Factory),
+    /// The files alone, while the project has no factory or it is turned off. Nothing is written for it.
+    Files {
+        mark: String,
+        state: Arc<State>,
+        drawings: Drawings,
+    },
+}
+
+impl From<&Factory> for Source {
+    fn from(factory: &Factory) -> Self {
+        Self::Factory(factory.clone())
+    }
+}
+
+impl Source {
+    /// The book of the project's files; `None` when there is none.
+    pub async fn files(paths: &FactoryPaths) -> IdeResult<Option<Self>> {
+        let (desk, root, drawings) = (desk(paths), paths.root.clone(), Drawings::new(&paths.data));
+        blocking(move || {
+            let mark = all_marks(&root);
+            let kept = desk.cache.lock().files.as_ref().filter(|(of, _)| *of == mark).map(|(_, state)| state.clone());
+            if let Some(state) = kept {
+                return Ok(Some(Self::Files { mark, state, drawings }));
+            }
+            let Some(read) = ide_design::read(&root)? else { return Ok(None) };
+            let mut state = State::new("", "", "web");
+            state.design = read.book;
+            let state = Arc::new(state);
+            desk.cache.lock().files = Some((mark.clone(), state.clone()));
+            Ok(Some(Self::Files { mark, state, drawings }))
+        })
+        .await
+    }
+
+    async fn read<R: Send>(&self, f: impl FnOnce(&State) -> R + Send) -> IdeResult<R> {
+        match self {
+            Self::Factory(factory) => factory.read(f).await,
+            Self::Files { state, .. } => Ok(f(state)),
+        }
+    }
+
+    fn drawings(&self) -> Drawings {
+        match self {
+            Self::Factory(factory) => factory.drawings().clone(),
+            Self::Files { drawings, .. } => drawings.clone(),
+        }
+    }
+
+    /// What the record's revision does not tell.
+    fn mark(&self) -> &str {
+        match self {
+            Self::Factory(_) => "",
+            Self::Files { mark, .. } => mark,
+        }
+    }
 }
 
 /// The digest of what the page's own styles are now.
@@ -48,9 +110,9 @@ pub(super) fn shared(desk: &Desk, root: &Path) -> IdeResult<(String, Arc<Shared>
 
 /// The book as it is shown. A state's digest also changes with the styles it is drawn with, so that the
 /// page asks for the drawing again.
-pub(super) async fn read(factory: &Factory, paths: &FactoryPaths, known: Option<&str>) -> IdeResult<DesignRead> {
+pub(super) async fn read(source: &Source, paths: &FactoryPaths, known: Option<&str>) -> IdeResult<DesignRead> {
     let desk = desk(paths);
-    let (revision, pages) = factory
+    let (revision, pages) = source
         .read(|s| {
             let next = s.design.pages.iter().filter(|p| p.shelf == DesignShelf::Next);
             (s.revision, next.cloned().collect::<Vec<_>>())
@@ -62,12 +124,12 @@ pub(super) async fn read(factory: &Factory, paths: &FactoryPaths, known: Option<
         Ok((shared_marks(&root), styles.map(|(mark, id)| (id, mark)).collect::<std::collections::BTreeMap<_, _>>()))
     })
     .await?;
-    let key = (revision, digest(format!("{shared}{styles:?}")));
+    let key = (revision, digest(format!("{}{shared}{styles:?}", source.mark())));
     let kept = desk.cache.lock().book.as_ref().filter(|(of, _)| *of == key).map(|(_, read)| read.clone());
     let read = match kept {
         Some(read) => read,
         None => {
-            let mut book = factory.read(engine::shown).await?;
+            let mut book = source.read(engine::shown).await?;
             for f in &mut book.frames {
                 let own = styles.get(&f.page).map_or("", String::as_str);
                 for is in f.states.iter_mut().filter_map(|s| s.digest.as_mut()) {
@@ -209,12 +271,12 @@ fn wanted(s: &State, of: &DesignDrawingOf) -> IdeResult<Wanted> {
     }
 }
 
-pub(super) async fn drawing(factory: &Factory, paths: &FactoryPaths, of: DesignDrawingOf) -> IdeResult<DesignDrawing> {
-    let wanted = match factory.read(|s| wanted(s, &of)).await? {
+pub(super) async fn drawing(source: &Source, paths: &FactoryPaths, of: DesignDrawingOf) -> IdeResult<DesignDrawing> {
+    let wanted = match source.read(|s| wanted(s, &of)).await? {
         Ok(wanted) => wanted,
         Err(e) => return Ok(nothing(e.message)),
     };
-    let (desk, root, drawings) = (desk(paths), paths.root.clone(), factory.drawings().clone());
+    let (desk, root, drawings) = (desk(paths), paths.root.clone(), source.drawings());
     blocking(move || match wanted {
         Wanted::Now(at) => match at.html(&root, &drawings) {
             Ok(html) => document(&desk, &root, &at.page, &html, at.size()),
@@ -241,9 +303,9 @@ pub(super) async fn drawing(factory: &Factory, paths: &FactoryPaths, of: DesignD
 }
 
 /// Earlier drawings of a state, the newest first, without the one it has now.
-pub(super) async fn versions(factory: &Factory, spot: &str) -> IdeResult<Vec<DesignVersion>> {
+pub(super) async fn versions(source: &Source, spot: &str) -> IdeResult<Vec<DesignVersion>> {
     let spot: Spot = spot.parse()?;
-    factory
+    source
         .read(|s| {
             let at = place(&s.design, &spot)?;
             let mut all = engine::versions(s, &format!("{}/{}", at.frame.id, at.state.id));
@@ -254,10 +316,10 @@ pub(super) async fn versions(factory: &Factory, spot: &str) -> IdeResult<Vec<Des
 }
 
 /// What differs between a state and the built screen it was copied from.
-pub(super) async fn difference(factory: &Factory, paths: &FactoryPaths, spot: &str) -> IdeResult<DesignDifferences> {
+pub(super) async fn difference(source: &Source, paths: &FactoryPaths, spot: &str) -> IdeResult<DesignDifferences> {
     let spot: Spot = spot.parse()?;
-    let at = factory.read(|s| place(&s.design, &spot)).await??;
-    let (desk, root, drawings) = (desk(paths), paths.root.clone(), factory.drawings().clone());
+    let at = source.read(|s| place(&s.design, &spot)).await??;
+    let (desk, root, drawings) = (desk(paths), paths.root.clone(), source.drawings());
     blocking(move || {
         let mut out = DesignDifferences { moved_on: at.state.moved_on, ..DesignDifferences::default() };
         let Some(first) = at.first(&root)?.filter(|_| at.state.from.is_some()) else { return Ok(out) };

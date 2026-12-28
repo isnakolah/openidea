@@ -10,6 +10,7 @@ import { chooseItem, promptInput } from "@/workbench/inputDialogs";
 import { openWorkView, registerWorkView } from "../board/workViews";
 import { useFactory } from "../store";
 import { approveAll, canApproveAny } from "./approve";
+import { bookClosed, keepBesideWork } from "./besideWork";
 import { COMMENTS_SIDE, DESIGN_KIND, toggleComments } from "./kind";
 import { commentsOn, framesOn, isEditable, isOpen, stateOf } from "./model";
 import { captureOf, nextSteps, openTask, screensOf } from "./standing";
@@ -53,6 +54,8 @@ const CommentsActions = lazyComponent(() => import("./CommentsPanel").then((m) =
 
 /** What to show in the tab: a page, an entry on its canvas, or a comment. */
 interface OpenDesignArg {
+  /** False: the keyboard stays where it is. */
+  focus?: boolean;
   page?: string;
   entry?: string;
   comment?: string;
@@ -206,7 +209,9 @@ export function activateDesign(): () => void {
       pinnedByDefault: true,
       restorable: true,
       keepAlive: true,
+      onClose: bookClosed,
     }),
+    keepBesideWork(),
     registerWorkView({ id: "design", dot: waiting, render: () => createElement(WorkDesign) }),
     registerAgentSide({
       id: COMMENTS_SIDE,
@@ -227,8 +232,8 @@ export function activateDesign(): () => void {
         when: hasFactory,
         keywords: ["design book", "canvas", "screens", "colours"],
         run: async ({ arg }) => {
-          const { page, entry, comment } = (arg ?? {}) as OpenDesignArg;
-          await editorService().openInput({ kind: DESIGN_KIND, key: DESIGN_KIND }, { focus: true });
+          const { page, entry, comment, focus = true } = (arg ?? {}) as OpenDesignArg;
+          await editorService().openInput({ kind: DESIGN_KIND, key: DESIGN_KIND }, { focus });
           if (comment || entry) wantBook();
           if (!useDesign.getState().book && (comment || entry)) await loadBook();
           if (comment) openComment(comment);

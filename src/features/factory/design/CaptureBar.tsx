@@ -6,10 +6,11 @@ import type { DesignBook, DesignCaptured } from "@/platform/ipc";
 import { Button, EmptyState, Icon, IconButton, Menu, ProgressBar, tooltipAttrs, type MenuItem } from "@/ui";
 import { toolWindowService, useDesignCapture, useWebRunConfigs } from "@/workbench/contributions";
 import { worded } from "../shared/hostWords";
+import { useFactory } from "../store";
 import { BuiltBy } from "./BuiltBy";
 import { LeftOut } from "./LeftOut";
 import { nameOfScreen } from "./model";
-import { capture, loadBook, shownPage, useDesign } from "./state";
+import { capture, loadBook, onlyToRead, shownPage, useDesign } from "./state";
 import styles from "./Filling.module.css";
 
 /** Marks the button that takes the keyboard when a line under the bar goes. The cut drops what has `data-capture`. */
@@ -24,6 +25,8 @@ function useCapturing(): boolean {
 function useWhyNot(book: DesignBook): string | undefined {
   const tx = useTx();
   const busy = useCapturing();
+  const isOnlyRead = useFactory((s) => s.factory === null);
+  if (isOnlyRead) return onlyToRead();
   if (busy) return tx("A capture is running");
   return book.screens?.length ? undefined : tx("No screen is listed yet. Find Screens looks for them.");
 }
