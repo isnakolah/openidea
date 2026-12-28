@@ -230,3 +230,5 @@ By the coordinator's decision a frame takes up to 24 states, what the book's for
 `design/azure-view` is at 58fda3e4a: code lines keep their blanks. Popups and Review are converted from it.
 
 `design/azure-view` is at f6c9ffaa8: code stays in its panel, the path in the status bar is one line, "Notifications" is whole. Popups (21 states changed), Review (1) and Agents, followed (5) are converted from it.
+
+`design/azure-view` is at f21d4f4e68: a found word in a code preview stands on `--bg-search-result`. Popups is converted from it (4 states and three sheets changed). The word's contrast is 2.9 to 1.

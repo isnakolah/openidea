@@ -121,6 +121,7 @@ body {
   --fg-bulb: #f2c55c;
   --bg-tree-selected-inactive: #33353b;
   --bg-list-match: #ba9752;
+  --bg-search-result: #2d543f;
   --fg-list-match: #191a1c;
   --bg-current-line: #1f2024;
   --fg-line-number: #4b5059;
@@ -302,6 +303,10 @@ body {
   background: var(--bg-list-match);
   color: var(--fg-list-match);
   font-weight: 400;
+}
+.srm {
+  border-radius: 2px;
+  background: var(--bg-search-result);
 }
 .kd {
   flex: none;
