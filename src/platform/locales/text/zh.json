@@ -22769,7 +22769,7 @@
   "{folder} has files but no {file}. The design book can't be read": "{folder} 中有文件，但没有 {file}。无法读取设计手册",
   "The design book has no drawing {title}": "设计手册中没有绘图 {title}",
   "There is no design book here ({folder})": "这里没有设计手册（{folder}）",
-  "Git is in the middle of a merge or rebase in the project. Draw when it is finished. Nothing was changed.": "项目中的 Git 正在进行合并或变基。请在完成后再绘制。未更改任何内容。",
+  "Git is in the middle of a merge or rebase in the project. Try again when it is finished. Nothing was changed.": "项目中的 Git 正在进行合并或变基。请在完成后重试。未更改任何内容。",
   "The project has no design book": "该项目没有设计手册",
   "A drawing has exactly one outer element": "一幅绘图只能有一个最外层元素",
   "The drawing is nested too deeply": "绘图的嵌套层级过深",

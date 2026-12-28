@@ -569,7 +569,7 @@ pub(super) async fn look(
 }
 
 pub(super) const GIT_IS_BUSY: &str =
-    "Git is in the middle of a merge or rebase in the project. Draw when it is finished. Nothing was changed.";
+    "Git is in the middle of a merge or rebase in the project. Try again when it is finished. Nothing was changed.";
 
 /// Whether someone who draws has waited long enough for Git.
 fn is_over(began: Instant, now: Instant) -> bool {

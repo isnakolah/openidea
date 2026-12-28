@@ -16171,7 +16171,7 @@
   "{folder} has files but no {file}. The design book can't be read": "{folder} has files but no {file}. The design book can't be read",
   "The design book has no drawing {title}": "The design book has no drawing {title}",
   "There is no design book here ({folder})": "There is no design book here ({folder})",
-  "Git is in the middle of a merge or rebase in the project. Draw when it is finished. Nothing was changed.": "Git is in the middle of a merge or rebase in the project. Draw when it is finished. Nothing was changed.",
+  "Git is in the middle of a merge or rebase in the project. Try again when it is finished. Nothing was changed.": "Git is in the middle of a merge or rebase in the project. Try again when it is finished. Nothing was changed.",
   "The project has no design book": "The project has no design book",
   "A drawing has exactly one outer element": "A drawing has exactly one outer element",
   "The drawing is nested too deeply": "The drawing is nested too deeply",
