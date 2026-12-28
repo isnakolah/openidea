@@ -173,8 +173,14 @@ test("nothing is cut off beside a wide tool window", async ({ page }) => {
   done();
 });
 
-const pages = (page: Page) => page.getByRole("tree", { name: "Pages" });
+const pages = (page: Page) => page.getByRole("tree", { name: "Designs" });
+const row = (page: Page, name: RegExp) => pages(page).getByRole("treeitem", { name });
 const canvasOf = (page: Page, name: string) => page.getByRole("region", { name: `Design canvas, page ${name}` });
+/** All of Coming Next, or one feature of it. */
+const overview = (page: Page, name: string) =>
+  page.getByRole("region", { name: `Design canvas, ${name}`, exact: true });
+const head = (page: Page) => page.locator("header").filter({ has: page.getByRole("heading", { level: 2 }) });
+const approval = (page: Page) => page.getByRole("dialog", { name: "Approve", exact: true });
 
 test("Built is only looked at, and a page of it is copied to Coming Next", async ({ page }) => {
   const done = await open(page, "DesignBuiltShelf");
@@ -197,10 +203,10 @@ test("the list is walked, searched and left with the keyboard", async ({ page })
   await expect(canvasOf(page, "Where Pay goes")).toBeVisible();
   await list.focus();
   await page.keyboard.type("menu");
-  await expect(page.getByRole("textbox", { name: "Find in Pages" })).toHaveValue("menu");
+  await expect(page.getByRole("textbox", { name: "Find in Designs" })).toHaveValue("menu");
   await page.keyboard.press("Enter");
   await expect(canvasOf(page, "Website")).toBeVisible();
-  await page.getByRole("textbox", { name: "Find in Pages" }).focus();
+  await page.getByRole("textbox", { name: "Find in Designs" }).focus();
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await expect(canvasOf(page, "Website")).toBeFocused();
@@ -222,9 +228,8 @@ test("a page is renamed and moved from the keyboard", async ({ page }) => {
 
 test("a page is dragged into another group", async ({ page }) => {
   const done = await open(page, "DesignNext");
-  const row = (name: RegExp) => pages(page).getByRole("treeitem", { name });
-  const from = (await row(/^Tip at checkout/).boundingBox())!;
-  const to = (await row(/^Table plan/).boundingBox())!;
+  const from = (await row(page, /^Tip at checkout/).boundingBox())!;
+  const to = (await row(page, /^Table plan/).boundingBox())!;
   await page.mouse.move(from.x + 60, from.y + from.height / 2);
   await page.mouse.down();
   await page.mouse.move(to.x + 60, to.y + to.height / 2, { steps: 6 });
@@ -262,29 +267,146 @@ test("a proposal stands beside the built screen at every width", async ({ page }
   done();
 });
 
+test("all of Coming Next, a feature and a design are on one way, and back is where it came from", async ({ page }) => {
+  const done = await open(page, "DesignNext");
+  await expect(head(page).getByRole("heading", { level: 2 })).toHaveText("Tip at checkout");
+  await head(page).getByRole("button", { name: "For guests", exact: true }).press("Enter");
+  const feature = overview(page, "For guests");
+  await expect(feature.getByRole("button", { name: "Open Tip at checkout" })).toBeFocused();
+  await head(page).getByRole("button", { name: "Coming Next", exact: true }).press("Enter");
+  const shelf = overview(page, "everything in Coming Next");
+  await expect(shelf.getByRole("button", { name: "Open For guests" })).toBeFocused();
+  await expect(head(page)).toContainText("2 features, 5 designs");
+  // A picture opens its design with the pointer and with the keyboard.
+  await shelf.getByRole("button", { name: "Where Pay goes", exact: true }).click();
+  await expect(canvasOf(page, "Where Pay goes")).toBeVisible();
+  await head(page).getByRole("button", { name: "Coming Next", exact: true }).click();
+  await shelf.getByRole("button", { name: "Table plan", exact: true }).press("Enter");
+  await expect(canvasOf(page, "Table plan")).toBeVisible();
+  done();
+});
+
+test("panning over a picture moves the canvas and opens nothing", async ({ page }) => {
+  const done = await open(page, "DesignNext");
+  await head(page).getByRole("button", { name: "Coming Next", exact: true }).click();
+  const picture = overview(page, "everything in Coming Next").getByRole("button", {
+    name: "Where Pay goes",
+    exact: true,
+  });
+  const before = (await picture.boundingBox())!;
+  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+  await page.mouse.down({ button: "middle" });
+  await page.mouse.move(before.x + before.width / 2 + 60, before.y + before.height / 2 + 20, { steps: 4 });
+  await page.mouse.up({ button: "middle" });
+  await expect.poll(async () => (await picture.boundingBox())!.x).toBeCloseTo(before.x + 60, 0);
+  await expect(overview(page, "everything in Coming Next")).toBeVisible();
+  done();
+});
+
+test("the list and the canvas show one kind of designs until it is pressed again", async ({ page }) => {
+  const done = await open(page, "DesignNext");
+  await head(page).getByRole("button", { name: "Coming Next", exact: true }).click();
+  const shelf = overview(page, "everything in Coming Next");
+  const waits = page.getByRole("toolbar", { name: "Show only" }).getByRole("button", { name: /^Waits for you/ });
+  await waits.press("Enter");
+  await expect(waits).toHaveAttribute("aria-pressed", "true");
+  await expect(pages(page).getByRole("treeitem")).toHaveCount(2);
+  await expect(shelf.getByRole("button", { name: "Open For guests" })).toHaveCount(0);
+  await waits.press("Enter");
+  await expect(pages(page).getByRole("treeitem")).toHaveCount(7);
+  await expect(shelf.getByRole("button", { name: "Open For guests" })).toBeVisible();
+  done();
+});
+
+test("the story of a feature is said in its place", async ({ page }) => {
+  const done = await open(page, "DesignNext");
+  await row(page, /^For guests/).click();
+  await page.getByRole("button", { name: "Say who wants this and why" }).press("Enter");
+  const field = page.getByRole("textbox", { name: "Story of For guests" });
+  await expect(field).toBeFocused();
+  await page.keyboard.type("As a guest, I want to tip while I pay, so that nobody has to ask.");
+  await page.keyboard.press("Enter");
+  await expect(field).toHaveCount(0);
+  await expect(page.getByText("As a guest, I want to tip while I pay, so that nobody has to ask.")).toBeVisible();
+  const change = page.getByRole("button", { name: "Change the Story" });
+  await expect(change).toBeFocused();
+  await page.keyboard.press("Enter");
+  await field.fill("Something else");
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("Something else")).toHaveCount(0);
+  await expect(change).toBeFocused();
+  done();
+});
+
 test("the box of an approval gives the keyboard back", async ({ page }) => {
   const done = await open(page, "DesignNext");
-  await pages(page)
-    .getByRole("treeitem", { name: /^Where Pay goes/ })
-    .click();
-  const make = page.locator("header").getByRole("button", { name: "Approve" });
+  await row(page, /^Where Pay goes/).click();
+  const make = head(page).getByRole("button", { name: "Approve This Design" });
   await make.press("Enter");
-  const box = page.getByRole("dialog", { name: "Approve" });
-  await expect(box).toContainText("Design of Where Pay goes: B, Pay under the summary");
+  await expect(approval(page).getByRole("heading")).toHaveText("Where Pay goes");
+  await expect(approval(page)).toContainText("One story on the board, to be picked up.");
+  await expect(approval(page).getByRole("button", { name: "Approve", exact: true })).toBeFocused();
   await page.keyboard.press("Escape");
-  await expect(box).toHaveCount(0);
+  await expect(approval(page)).toHaveCount(0);
   await expect(make).toBeFocused();
   done();
 });
 
-test("a group is approved from the keyboard, with one question", async ({ page }) => {
+test("Escape in the story of the box leaves the box open", async ({ page }) => {
   const done = await open(page, "DesignNext");
-  const guests = pages(page).getByRole("treeitem", { name: /^For guests/ });
-  await guests.click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Approve All in Group" }).press("Enter");
-  await expect(page.getByText("1 design was approved").first()).toBeVisible();
-  await expect(pages(page).getByRole("treeitem", { name: /^Where Pay goes, Approved: #/ })).toBeVisible();
+  await row(page, /^For guests/).click();
+  await head(page).getByRole("button", { name: "Approve", exact: true }).press("Enter");
+  await approval(page).getByRole("textbox", { name: "Story of For guests" }).fill("Something else");
+  await page.keyboard.press("Escape");
+  await expect(approval(page)).toBeVisible();
+  await expect(approval(page).getByRole("button", { name: "Approve", exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(approval(page)).toHaveCount(0);
+  done();
+});
+
+test("a design that waits for a choice says so instead of opening the box", async ({ page }) => {
+  const done = await open(page, "DesignNext");
+  await row(page, /^Staff view/).click();
+  await head(page).getByRole("button", { name: "Approve This Design" }).press("Enter");
+  await expect(page.getByText("Choose an option first.").first()).toBeVisible();
+  await expect(approval(page)).toHaveCount(0);
+  done();
+});
+
+test("a feature is approved from the keyboard, taken back and approved again", async ({ page }) => {
+  const done = await open(page, "DesignNext");
+  await row(page, /^For guests/).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Approve", exact: true }).press("Enter");
+  // What can't be approved yet is named with the reason, and stays as it is.
+  const left = approval(page).getByRole("region", { name: "Left out" });
+  await expect(left.getByRole("listitem")).toHaveCount(2);
+  await expect(left).toContainText("Has no drawing yet");
+  await expect(approval(page).getByRole("checkbox")).toHaveCount(1);
+  await page.keyboard.press("Enter");
+  await expect(approval(page)).toHaveCount(0);
+  await expect(page.getByText(/ is on the board\.$/).first()).toBeVisible();
+  await expect(row(page, /^Where Pay goes, Approved: /)).toBeVisible();
+  await expect(row(page, /^Tip at checkout, Not drawn yet/)).toBeVisible();
   await expect(pages(page)).toBeFocused();
+
+  await row(page, /^Where Pay goes/).click();
+  await expect(head(page).getByRole("button", { name: "Open the Story" })).toBeVisible();
+  await head(page).getByRole("button", { name: "Take Back the Approval" }).press("Enter");
+  await expect(page.getByText("The approval is taken back.").first()).toBeVisible();
+  await expect(row(page, /^Where Pay goes, B is chosen/)).toBeVisible();
+  await page.getByRole("button", { name: "Approve Again" }).first().click();
+  await expect(row(page, /^Where Pay goes, Approved: /)).toBeVisible();
+  await expect(approval(page)).toHaveCount(0);
+  done();
+});
+
+test("a feature and its Approve stay in view in a narrow window", async ({ page }) => {
+  await page.setViewportSize({ width: 760, height: 700 });
+  const done = await open(page, "DesignNext");
+  await row(page, /^For guests/).click();
+  await expect(head(page).getByRole("heading", { level: 2 })).toBeInViewport({ ratio: 0.99 });
+  await expect(head(page).getByRole("button", { name: "Approve", exact: true })).toBeInViewport({ ratio: 0.99 });
   done();
 });
 
