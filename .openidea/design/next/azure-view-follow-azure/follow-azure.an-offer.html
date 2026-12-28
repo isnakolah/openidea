@@ -1,0 +1,199 @@
+<div class="ide shell fz" style="min-height: 900px;position:relative;inset:auto;box-sizing:border-box;width:1440px;height:906px" data-theme="dark">
+  <div class="mid">
+    <main class="page" aria-label="Azure" data-r="lead">
+      <div class="bar">
+        <nav aria-label="Views">
+          <a class="view" href="#">Board</a>
+          <button class="view">Standup</button>
+          <button class="view">Design</button>
+          <button class="view">Browser</button>
+          <button class="view">Factory</button>
+          <a class="view" aria-current="page" href="#">Azure<i class="dot" aria-label="Nonprod is failing" role="img"></i></a>
+        </nav>
+      </div>
+      <div class="tabs">
+        <nav aria-label="Azure">
+          <a class="tab" aria-current="false" href="#">System</a>
+          <a class="tab" aria-current="false" href="#">Environments</a>
+          <a class="tab" aria-current="false" href="#">Resources</a>
+          <a class="tab" aria-current="false" href="#">Pipelines <span class="badge" title="Runs that wait for you or failed">2</span></a>
+          <a class="tab" aria-current="page" href="#">Alerts <span class="badge" title="Alerts firing">4</span></a>
+          <a class="tab" aria-current="false" href="#">Logs</a>
+          <a class="tab" href="#">Access</a>
+          <a class="tab" href="#">Cost</a>
+        </nav>
+        <span style="flex: 1"></span>
+        <a class="ib" aria-label="Search Azure" href="#" title="Search Everywhere, Azure tab (⇧⇧)">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <circle cx="7" cy="7" r="4.5"></circle>
+            <path d="m10.5 10.5 3 3"></path>
+          </svg>
+        </a>
+        <a class="vpn" href="#" title="Connected. Private resources can be read"><span class="mk" aria-label="Connected" data-s="ok" role="img"></span>VPN</a>
+        <div class="time" aria-label="Time" data-past="false" role="group">
+          <button class="ib" aria-label="Pause" title="Pause">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M5.5 3.5v9M10.5 3.5v9"></path>
+            </svg>
+          </button>
+          <span class="mono">10:52:12</span>
+          <span>live</span>
+        </div>
+      </div>
+      <div class="body">
+        <header class="head">
+          <div class="state">
+            <span class="mk" aria-label="Failing" data-s="bad" role="img"></span>
+            <h1>4 alerts fire in nonprod</h1>
+            <span class="sub clip facts" title="All since the api’s r-0f3a2 went live at 10:41">All since the api’s r-0f3a2 went live at 10:41</span>
+            <span class="env" data-env="nonprod">nonprod</span>
+          </div>
+          <div class="lead1" aria-label="The Lead says">
+            <span class="fwf" aria-hidden="true" data-r="lead">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M4 14.25V2.25"></path>
+                <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+              </svg>
+            </span>
+            <span class="clip" aria-live="polite" title="An empty setting breaks the api: Certificates:Issuer, since 10:37">
+              An empty setting breaks the api: Certificates:Issuer, since 10:37
+            </span>
+            <div class="field tell" title="Quotes this page. ↩ sends">
+              <input aria-label="Tell the Lead" placeholder="Tell the Lead…" type="text">
+            </div>
+          </div>
+        </header>
+        <div>
+          <div style="display: flex; flex-direction: column; gap: 12px; min-width: 0">
+            <section class="sec" aria-label="Firing">
+              <div class="sh">
+                <h2>Firing</h2>
+                <span class="n">4</span>
+              </div>
+              <div class="tbl" style="--cols: 12px minmax(0,1fr) minmax(0,1fr) 72px 112px 56px" aria-label="Firing" role="table">
+                <div class="tr th" role="row">
+                  <span></span>
+                  <span role="columnheader">Alert</span>
+                  <span role="columnheader">On</span>
+                  <span class="num" role="columnheader">Now</span>
+                  <span class="num" role="columnheader">Limit</span>
+                  <span class="num" role="columnheader">Since</span>
+                </div>
+                <div class="tr" data-r="lead" role="row">
+                  <span class="mk" aria-label="Failing" data-s="bad" role="img"></span>
+                  <span class="cel" role="cell"><span class="clip" title="HTTP 5xx">HTTP 5xx</span></span>
+                  <span class="cel" role="cell"><span class="clip" title="api · r-0f3a2">api · r-0f3a2</span></span>
+                  <span class="cel num" role="cell"><span class="clip" title="137">137</span></span>
+                  <span class="cel num" role="cell"><span class="clip" title="10 an hour">10 an hour</span></span>
+                  <span class="cel num" role="cell"><span class="clip" title="10:44">10:44</span></span>
+                </div>
+                <div class="tr" data-r="lead" role="row">
+                  <span class="mk" aria-label="Failing" data-s="bad" role="img"></span>
+                  <span class="cel" role="cell"><span class="clip" title="HTTP 5xx">HTTP 5xx</span></span>
+                  <span class="cel" role="cell"><span class="clip" title="bff · passes on the api’s 500s">bff · passes on the api’s 500s</span></span>
+                  <span class="cel num" role="cell"><span class="clip" title="60">60</span></span>
+                  <span class="cel num" role="cell"><span class="clip" title="10 an hour">10 an hour</span></span>
+                  <span class="cel num" role="cell"><span class="clip" title="10:44">10:44</span></span>
+                </div>
+                <div class="tr" data-r="lead" role="row">
+                  <span class="mk" aria-label="Failing" data-s="bad" role="img"></span>
+                  <span class="cel" role="cell"><span class="clip" title="App errors">App errors</span></span>
+                  <span class="cel" role="cell"><span class="clip" title="api · NullReferenceException">api · NullReferenceException</span></span>
+                  <span class="cel num" role="cell"><span class="clip" title="137">137</span></span>
+                  <span class="cel num" role="cell"><span class="clip" title="1 in 15 min">1 in 15 min</span></span>
+                  <span class="cel num" role="cell"><span class="clip" title="10:44">10:44</span></span>
+                </div>
+                <div class="tr" data-r="lead" role="row">
+                  <span class="mk" aria-label="Failing" data-s="bad" role="img"></span>
+                  <span class="cel" role="cell"><span class="clip" title="Event failures">Event failures</span></span>
+                  <span class="cel" role="cell"><span class="clip" title="listener · sbts-orders">listener · sbts-orders</span></span>
+                  <span class="cel num" role="cell"><span class="clip" title="2">2</span></span>
+                  <span class="cel num" role="cell"><span class="clip" title="1 in 15 min">1 in 15 min</span></span>
+                  <span class="cel num" role="cell"><span class="clip" title="10:49">10:49</span></span>
+                </div>
+              </div>
+            </section>
+            <section class="sec" aria-label="Rules">
+              <div class="sh">
+                <h2>Rules</h2>
+                <span class="n">7 × 3</span>
+              </div>
+              <div class="tbl" style="--cols: 12px minmax(0,1fr) minmax(0,1fr) 120px" aria-label="Rules" role="table">
+                <div class="tr th" role="row">
+                  <span></span>
+                  <span role="columnheader">Rule</span>
+                  <span role="columnheader">Limit</span>
+                  <span class="num" role="columnheader">Last fired</span>
+                </div>
+                <div class="tr" data-r="lead" role="row">
+                  <span class="mk" aria-label="Healthy" data-s="ok" role="img"></span>
+                  <span class="cel" role="cell"><span class="clip" title="Slow responses">Slow responses</span></span>
+                  <span class="cel" role="cell"><span class="clip" title="p95 over 5 s in 1 h">p95 over 5 s in 1 h</span></span>
+                  <span class="cel num" role="cell"><span class="clip" title="–">–</span></span>
+                </div>
+                <div class="tr" data-r="lead" role="row">
+                  <span class="mk" aria-label="Healthy" data-s="ok" role="img"></span>
+                  <span class="cel" role="cell"><span class="clip" title="App silent">App silent</span></span>
+                  <span class="cel" role="cell"><span class="clip" title="No telemetry, 15 min">No telemetry, 15 min</span></span>
+                  <span class="cel num" role="cell"><span class="clip" title="–">–</span></span>
+                </div>
+                <div class="tr" data-r="lead" role="row">
+                  <span class="mk" aria-label="Healthy" data-s="ok" role="img"></span>
+                  <span class="cel" role="cell"><span class="clip" title="Started without App Configuration">Started without App Configuration</span></span>
+                  <span class="cel" role="cell"><span class="clip" title="1 in 15 min">1 in 15 min</span></span>
+                  <span class="cel num" role="cell"><span class="clip" title="17 Dec">17 Dec</span></span>
+                </div>
+                <div class="tr" data-r="lead" role="row">
+                  <span class="mk" aria-label="Healthy" data-s="ok" role="img"></span>
+                  <span class="cel" role="cell"><span class="clip" title="Event pipeline silent">Event pipeline silent</span></span>
+                  <span class="cel" role="cell"><span class="clip" title="No event, 6 h or 2 days">No event, 6 h or 2 days</span></span>
+                  <span class="cel num" role="cell"><span class="clip" title="18 Dec, prod">18 Dec, prod</span></span>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+  <footer class="stat">
+    <span class="fsw" aria-label="Follow" data-on="false" data-r="lead" role="group">
+      <button class="ib" aria-label="Follow" aria-pressed="false" title="Follow (⌃⌥F)">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M2.5 5.5V3.5A1 1 0 0 1 3.5 2.5H5.5M10.5 2.5H12.5A1 1 0 0 1 13.5 3.5V5.5M13.5 10.5V12.5A1 1 0 0 1 12.5 13.5H10.5M5.5 13.5H3.5A1 1 0 0 1 2.5 12.5V10.5">
+          </path>
+          <circle cx="8" cy="8" fill="currentColor" r="2.25" stroke="none"></circle>
+        </svg>
+      </button>
+      <a class="ib whm" aria-label="Who to Follow" href="#" title="Who to Follow">
+        <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+          <path d="M3.5 6 8 10.5 12.5 6"></path>
+        </svg>
+      </a>
+    </span>
+    <span class="path clip">Azure <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">Alerts</span></span>
+    <span class="end"><span class="bi">main</span><span class="bi">2 agents work</span></span>
+    <div class="pgs">
+      <div class="pge" role="status">
+        <button class="nm" title="The Lead found: Certificates:Issuer is empty in nonprod since 10:37">
+          <span class="qm">
+            <span class="fwf" aria-label="The Lead" data-r="lead" role="img" title="The Lead">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M4 14.25V2.25"></path>
+                <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+              </svg>
+            </span>
+          </span>
+          <b>Certificates:Issuer is empty</b>
+          <span class="w">in nonprod, since 10:37</span>
+        </button>
+        <button class="go" title="Opens the key, with what the Lead read">Show Me</button>
+        <button class="ib" aria-label="Dismiss" title="Dismiss. It stays in Notifications">
+          <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+            <path d="m4 4 8 8M12 4l-8 8"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </footer>
+</div>

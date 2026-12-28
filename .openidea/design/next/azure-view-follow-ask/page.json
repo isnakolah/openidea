@@ -1,0 +1,26 @@
+{
+  "title": "A change, from question to answer",
+  "group": "azure-agents-followed",
+  "place": 190,
+  "ownStyles": true,
+  "rows": [
+    { "id": "asking-and-stopping", "title": "Asking and stopping" }
+  ],
+  "frames": [
+    {
+      "id": "follow-ask",
+      "title": "A change, from question to answer",
+      "caption": "Follow for agents in Azure, the database, requests, the browser and the terminal.",
+      "row": "asking-and-stopping",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1700,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1748 },
+        { "id": "restored", "title": "Restored", "height": 1748 },
+        { "id": "not-now", "title": "Not now", "height": 1748 }
+      ]
+    }
+  ]
+}

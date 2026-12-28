@@ -1,0 +1,28 @@
+{
+  "title": "What if: a watch left on a thing",
+  "group": "azure-agents-followed",
+  "place": 380,
+  "ownStyles": true,
+  "rows": [
+    { "id": "explorations", "title": "Explorations" }
+  ],
+  "frames": [
+    {
+      "id": "follow-watch-idea",
+      "title": "What if: a watch left on a thing",
+      "caption": "An idea nobody has chosen yet. Follow for agents in Azure, the database, requests, the browser and the terminal.",
+      "row": "explorations",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 760,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 766 },
+        { "id": "from-the-menu", "title": "From the menu", "height": 766 },
+        { "id": "watching", "title": "Watching", "height": 766 },
+        { "id": "it-empties-again", "title": "It empties again", "height": 816 },
+        { "id": "it-ends-by-itself", "title": "It ends by itself", "height": 772 }
+      ]
+    }
+  ]
+}

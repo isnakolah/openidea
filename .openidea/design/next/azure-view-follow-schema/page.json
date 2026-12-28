@@ -1,0 +1,27 @@
+{
+  "title": "A change to rows (an example, not of the day)",
+  "group": "azure-agents-followed",
+  "place": 200,
+  "ownStyles": true,
+  "rows": [
+    { "id": "asking-and-stopping", "title": "Asking and stopping" }
+  ],
+  "frames": [
+    {
+      "id": "follow-schema",
+      "title": "A change to rows (an example, not of the day)",
+      "caption": "Follow for agents in Azure, the database, requests, the browser and the terminal.",
+      "row": "asking-and-stopping",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 900,
+      "states": [
+        { "id": "usual", "title": "Usual" },
+        { "id": "in-nonprod", "title": "In nonprod" },
+        { "id": "on-this-machine", "title": "On this machine" },
+        { "id": "following-a-builder", "title": "Following a Builder" }
+      ]
+    }
+  ]
+}

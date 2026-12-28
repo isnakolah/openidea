@@ -1,0 +1,27 @@
+{
+  "title": "Six changes wait (29 Dec)",
+  "group": "azure-agents-followed",
+  "place": 210,
+  "ownStyles": true,
+  "rows": [
+    { "id": "asking-and-stopping", "title": "Asking and stopping" }
+  ],
+  "frames": [
+    {
+      "id": "follow-ask-many",
+      "title": "Six changes wait (29 Dec)",
+      "caption": "Follow for agents in Azure, the database, requests, the browser and the terminal.",
+      "row": "asking-and-stopping",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 900,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 906 },
+        { "id": "in-nonprod", "title": "In nonprod", "height": 906 },
+        { "id": "out-of-date", "title": "Out of date", "height": 906 },
+        { "id": "active", "title": "Active", "height": 906 }
+      ]
+    }
+  ]
+}

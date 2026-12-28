@@ -1,0 +1,487 @@
+<div class="ide shell fz" style="min-height: 900px;position:relative;inset:auto;box-sizing:border-box;width:1440px;height:906px" data-theme="dark">
+  <div class="mid">
+    <div class="page" data-r="lead">
+      <div class="bar">
+        <nav aria-label="Views">
+          <a class="view" href="#">Board</a>
+          <button class="view">Standup</button>
+          <button class="view">Design</button>
+          <button class="view">Browser</button>
+          <button class="view">Factory</button>
+          <a class="view" aria-current="page" href="#">Azure<i class="dot" aria-label="Nonprod is failing" role="img"></i></a>
+        </nav>
+      </div>
+      <div class="tabs">
+        <nav aria-label="Azure"><a class="tab" aria-current="page" href="#">System<span class="qm"><span class="fwf" aria-label="The Lead reads this" data-r="lead" role="img" title="The Lead reads this"><svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13"><path d="M4 14.25V2.25"></path><path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path></svg></span></span></a> <a class="tab late2" href="#">Environments</a> <a class="tab late2" href="#">Resources</a> <a class="tab" href="#">Pipelines <span class="badge" title="Runs that wait for you or failed">2</span></a> <a class="tab" href="#">Alerts <span class="badge" title="Alerts firing">4</span></a> <a class="tab late" href="#">Logs</a> <a class="tab late" href="#">Access</a> <a class="tab late" href="#">Cost</a></nav>
+        <span style="flex: 1"></span>
+        <button class="ib" aria-label="Search Azure" title="Search Everywhere, Azure tab (⇧⇧)">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <circle cx="7" cy="7" r="4.5"></circle>
+            <path d="m10.5 10.5 3 3"></path>
+          </svg>
+        </button>
+        <a class="vpn" href="#" title="Connected. Private resources can be read">
+          <span class="mk" aria-label="Connected" data-s="ok" role="img"></span>
+          <span class="wd">VPN</span>
+        </a>
+        <div class="time" aria-label="Time" data-past="false" role="group">
+          <button class="ib" aria-label="Pause" title="Pause">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M5.5 3.5v9M10.5 3.5v9"></path>
+            </svg>
+          </button>
+          <span class="mono">10:52:54</span>
+          <span class="wd">live</span>
+        </div>
+        <a class="ib gear" aria-label="Azure settings" href="#" title="Azure settings">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <circle cx="8" cy="8" r="2"></circle>
+            <path d="M8 1.75v2M8 12.25v2M1.75 8h2M12.25 8h2M3.6 3.6 5 5M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4"></path>
+          </svg>
+        </a>
+      </div>
+      <div class="body">
+        <header class="head">
+          <div class="state">
+            <h1>What the Lead looked at</h1>
+            <span class="sub clip facts" title="13 reads, 10:45 to 10:51, to find why nonprod fails">13 reads, 10:45 to 10:51, to find why nonprod fails</span>
+            <span class="keys" aria-label="The stronger the shade, the more reads" role="img"><i style="background: var(--bg-elev)"></i>0<i style="background: color-mix(in srgb, var(--role-lead) 12%, var(--bg-elev))"></i>1<i style="background: color-mix(in srgb, var(--role-lead) 20%, var(--bg-elev))"></i>2<i style="background: color-mix(in srgb, var(--role-lead) 32%, var(--bg-elev))"></i>4 and more</span>
+            <span class="chip">ORD-812</span>
+            <span class="env" data-env="nonprod">nonprod</span>
+          </div>
+          <div class="lead1" aria-label="The Lead says">
+            <span class="face" aria-hidden="true">
+              <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                <path d="M4 14.25V2.25"></path>
+                <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+              </svg>
+            </span>
+            <span class="clip" aria-live="polite" title="All 5xx come from the api. I did not look at the bff’s own logs.">
+              All 5xx come from the api. I did not look at the bff’s own logs.
+            </span>
+            <div class="field tell" title="Quotes this page: System, nonprod, 10:52. ↩ sends">
+              <input aria-label="Tell the Lead" placeholder="Tell the Lead…" type="text">
+            </div>
+          </div>
+        </header>
+        <div class="top" style="grid-template-columns: minmax(0,1fr) 320px">
+          <section style="position: relative" aria-label="System map, shaded by reads">
+            <div class="ide map" style="height: 320px; max-width: 100%" aria-label="System map, nonprod" data-theme="dark" role="group">
+              <div class="in">
+                <span class="line" style="left: 8.5366%; top: 64px; width: 0; height: 42px; border-top: 0; border-left: 2px solid var(--map-line)" aria-hidden="true"></span>
+                <span class="line" style="left: 15.5722%; top: 137px; width: 10.6942%; height: 0; border-top: 2px solid var(--map-line); border-left: 0" aria-hidden="true">
+                </span>
+                <span class="line" style="left: 45.9662%; top: 137px; width: 6.5666%; height: 0; border-top: 2px solid var(--danger); border-left: 0" aria-hidden="true"></span>
+                <span class="line" style="left: 72.2326%; top: 137px; width: 4.3152%; height: 0; border-top: 2px solid var(--map-line); border-left: 0" aria-hidden="true">
+                </span>
+                <span class="line" style="left: 76.5478%; top: 26px; width: 0; height: 112px; border-top: 0; border-left: 2px solid var(--map-line)" aria-hidden="true"></span>
+                <span class="line" style="left: 76.5478%; top: 138px; width: 0; height: 56px; border-top: 0; border-left: 2px solid var(--map-line)" aria-hidden="true"></span>
+                <span class="line" style="left: 49.2495%; top: 138px; width: 0; height: 138px; border-top: 0; border-left: 2px solid var(--map-line)" aria-hidden="true"></span>
+                <span class="line" style="left: 49.2495%; top: 275px; width: 27.2983%; height: 0; border-top: 2px solid var(--map-line); border-left: 0" aria-hidden="true">
+                </span>
+                <span class="line" style="left: 76.5478%; top: 250px; width: 0; height: 26px; border-top: 0; border-left: 2px solid var(--map-line)" aria-hidden="true"></span>
+                <span class="line" style="left: 76.5478%; top: 25px; width: 4.5028%; height: 0; border-top: 2px solid color-mix(in srgb, var(--warning) 75%, var(--bg-island)); border-left: 0" aria-hidden="true">
+                </span>
+                <span class="line" style="left: 76.5478%; top: 81px; width: 4.5028%; height: 0; border-top: 2px solid var(--map-line); border-left: 0" aria-hidden="true">
+                </span>
+                <span class="line" style="left: 76.5478%; top: 137px; width: 4.5028%; height: 0; border-top: 2px dashed color-mix(in srgb, var(--warning) 75%, var(--bg-island)); border-left: 0" aria-hidden="true">
+                </span>
+                <span class="line" style="left: 76.5478%; top: 193px; width: 4.5028%; height: 0; border-top: 2px solid color-mix(in srgb, var(--warning) 75%, var(--bg-island)); border-left: 0" aria-hidden="true">
+                </span>
+                <span class="line" style="left: 76.5478%; top: 249px; width: 4.5028%; height: 0; border-top: 2px solid var(--map-line); border-left: 0" aria-hidden="true">
+                </span>
+                <span class="line" style="left: 62.3827%; top: 64px; width: 0; height: 42px; border-top: 0; border-left: 2px dotted var(--map-line)" aria-hidden="true"></span>
+                <svg style="position: absolute; left: 0; top: 0; width: 100%; height: 284px; pointer-events: none; overflow: visible" aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 1066 284">
+                  <circle cx="222" cy="138" fill="var(--accent)" r="3"></circle>
+                  <circle cx="520" cy="138" fill="var(--danger)" r="3"></circle>
+                  <circle cx="840" cy="26" fill="var(--warning)" r="3"></circle>
+                </svg>
+                <div style="position: absolute; left: 26.2664%; top: 20px; white-space: nowrap" data-keep=""><span class="env" data-env="nonprod">NONPROD</span><br><small>East US · live now</small></div>
+                <div class="node" style="left: 52.5328%; top: 16px; width: 19.6998%; height: 48px" data-f="" data-s="ok">
+                  <a aria-label="Container registry Registry acrsharednpeus, nonprod: Healthy, 2026.12.26.4 · scan clean" href="#" title="Container registry Registry acrsharednpeus&#10;Healthy · 2026.12.26.4 · scan clean&#10;Opens Registry"><span class="mk" data-s="ok"></span><span class="tx"><span><b>Registry<span class="wm"></span></b> <span class="id wm">acrsharednpeus</span></span><span style="font-size: 11px; color: var(--fg-secondary)"><span class="wm">2026.12.26.4 · </span>scan clean<span class="wm"></span></span></span></a>
+                  <button class="kb" aria-expanded="false" aria-haspopup="menu" aria-label="Actions for Registry" title="Actions for Registry">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                    </svg>
+                  </button>
+                </div>
+                <div class="node" style="left: 1.5009%; top: 16px; width: 14.0713%; height: 48px" data-f="" data-s="ok">
+                  <a aria-label="Container App fe r-9b210, nonprod: Healthy, static site · 2/2" href="#" title="Container App fe r-9b210&#10;Healthy · static site · 2/2&#10;Opens fe"><span class="mk" data-s="ok"></span><span class="tx"><span><b>fe<span class="wm"></span></b> <span class="id">r-9b210</span></span><span style="font-size: 11px; color: var(--fg-secondary)"><span class="wm">static site · </span>2/2<span class="wm"></span></span></span></a>
+                  <button class="kb" aria-expanded="false" aria-haspopup="menu" aria-label="Actions for fe" title="Actions for fe">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                    </svg>
+                  </button>
+                </div>
+                <div class="node" style="left: 1.5009%; top: 106px; width: 14.0713%; height: 64px" data-f="" data-s="ok">
+                  <a aria-label="Who calls Tests, people, nonprod: Healthy, 42 test req / h" href="#" title="Who calls Tests, people&#10;Healthy · 42 test req / h&#10;Opens Trace a Request"><span class="mk" data-s="ok"></span><span class="tx"><span><b>Tests<span class="wm">, people</span></b> <span class="sub"></span></span><span style="font-size: 11px; color: var(--fg-secondary)"><span class="wm"></span>42 test req<span class="wm"> / h</span></span></span></a>
+                  <button class="kb" aria-expanded="false" aria-haspopup="menu" aria-label="Actions for Tests, people" title="Actions for Tests, people">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                    </svg>
+                  </button>
+                </div>
+                <div class="node" style="left: 26.2664%; top: 106px; width: 19.6998%; height: 64px" data-f="" data-s="warn">
+                  <a aria-label="Container App bff r-5d2c8, nonprod: To watch, 610/min · 0.9% 5xx · 1.9 s" href="#" title="Container App bff r-5d2c8&#10;To watch · 610/min · 0.9% 5xx · 1.9 s&#10;Opens bff"><span class="mk" data-s="warn"></span><span class="tx"><span><b>bff<span class="wm"></span></b> <span class="id">r-5d2c8</span></span><span style="font-size: 11px; color: var(--fg-strong)"><span class="wm">610/min · </span>0.9% 5xx<span class="wm"> · 1.9 s</span></span></span></a>
+                  <button class="kb" aria-expanded="false" aria-haspopup="menu" aria-label="Actions for bff" title="Actions for bff">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                    </svg>
+                  </button>
+                </div>
+                <div class="node" style="left: 52.5328%; top: 106px; width: 19.6998%; height: 64px" data-f="" data-s="bad">
+                  <a aria-label="Container App api r-0f3a2, nonprod: Failing, 400/min · 3.1% 5xx · 1.9 s" href="#" title="Container App api r-0f3a2&#10;Failing · 400/min · 3.1% 5xx · 1.9 s&#10;Opens api"><span class="mk" data-s="bad"></span><span class="tx"><span><b>api<span class="wm"></span></b> <span class="id">r-0f3a2</span></span><span style="font-size: 11px; color: var(--fg-strong)"><span class="wm">400/min · </span>3.1% 5xx<span class="wm"> · 1.9 s</span></span></span></a>
+                  <button class="kb" aria-expanded="false" aria-haspopup="menu" aria-label="Actions for api" title="Actions for api">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                    </svg>
+                  </button>
+                </div>
+                <div class="node" style="left: 81.0507%; top: 4px; width: 17.4484%; height: 44px" data-f="" data-s="warn">
+                  <a aria-label="Postgres server Postgres certdb, nonprod: To watch, 1 query 40× slower" href="#" title="Postgres server Postgres certdb&#10;To watch · 1 query 40× slower&#10;Opens Postgres"><span class="mk" data-s="warn"></span><span class="tx"><span><b>Postgres<span class="wm"></span></b> <span class="sub">certdb</span></span><span style="font-size: 11px; color: var(--fg-strong)"><span class="wm">1 query </span>40× slower<span class="wm"></span></span></span></a>
+                  <button class="kb" aria-expanded="false" aria-haspopup="menu" aria-label="Actions for Postgres" title="Actions for Postgres">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                    </svg>
+                  </button>
+                </div>
+                <div class="node" style="left: 81.0507%; top: 60px; width: 17.4484%; height: 44px" data-f="" data-s="ok">
+                  <a aria-label="Redis Redis sessions, cache, nonprod: Healthy, hit 97% · 212 sessions" href="#" title="Redis Redis sessions, cache&#10;Healthy · hit 97% · 212 sessions&#10;Opens Redis"><span class="mk" data-s="ok"></span><span class="tx"><span><b>Redis<span class="wm"></span></b> <span class="sub">sessions, cache</span></span><span style="font-size: 11px; color: var(--fg-secondary)"><span class="wm"></span>hit 97%<span class="wm"> · 212 sessions</span></span></span></a>
+                  <button class="kb" aria-expanded="false" aria-haspopup="menu" aria-label="Actions for Redis" title="Actions for Redis">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                    </svg>
+                  </button>
+                </div>
+                <div class="node" style="left: 81.0507%; top: 116px; width: 17.4484%; height: 44px" data-f="" data-s="warn">
+                  <a aria-label="Service Bus namespace Service Bus 2 topics, nonprod: To watch, 2 dead letters" href="#" title="Service Bus namespace Service Bus 2 topics&#10;To watch · 2 dead letters&#10;Opens Service Bus"><span class="mk" data-s="warn"></span><span class="tx"><span><b>Service Bus<span class="wm"></span></b> <span class="sub">2 topics</span></span><span style="font-size: 11px; color: var(--fg-strong)"><span class="wm"></span>2 dead letters<span class="wm"></span></span></span></a>
+                  <button class="kb" aria-expanded="false" aria-haspopup="menu" aria-label="Actions for Service Bus" title="Actions for Service Bus">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                    </svg>
+                  </button>
+                </div>
+                <div class="node" style="left: 81.0507%; top: 172px; width: 17.4484%; height: 44px" data-f="" data-s="warn">
+                  <a aria-label="App Configuration App Configuration, nonprod: To watch, Issuer empty since 10:37" href="#" title="App Configuration App Configuration&#10;To watch · Issuer empty since 10:37&#10;Opens App Configuration"><span class="mk" data-s="warn"></span><span class="tx"><span><b>App Config<span class="wm">uration</span></b> <span class="sub"></span></span><span style="font-size: 11px; color: var(--fg-strong)"><span class="wm"></span>Issuer empty<span class="wm"> since 10:37</span></span></span></a>
+                  <button class="kb" aria-expanded="false" aria-haspopup="menu" aria-label="Actions for App Configuration" title="Actions for App Configuration">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                    </svg>
+                  </button>
+                </div>
+                <div class="node" style="left: 81.0507%; top: 228px; width: 17.4484%; height: 44px" data-f="" data-s="ok">
+                  <a aria-label="Key Vault Key Vault for bff, nonprod: Healthy, 6 of 6 · 1 role refused" href="#" title="Key Vault Key Vault for bff&#10;Healthy · 6 of 6 · 1 role refused&#10;The 6 references are the bff’s. The api’s role was refused at 09:58: its secrets still come with each deploy&#10;Opens Key Vault"><span class="mk" data-s="ok"></span><span class="tx"><span><b>Key Vault<span class="wm"></span></b> <span class="sub">for bff</span></span><span style="font-size: 11px; color: var(--fg-secondary)"><span class="wm">6 of 6 · </span>1 role refused<span class="wm"></span></span></span></a>
+                  <button class="kb" aria-expanded="false" aria-haspopup="menu" aria-label="Actions for Key Vault" title="Actions for Key Vault">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                    </svg>
+                  </button>
+                </div>
+                <div class="side" style="left: 1.5009%; width: 14.0713%" data-f="">
+                  <small>Last test requests</small>
+                  <span><b style="color: var(--danger)">500</b> step 3 · 1.92 s</span>
+                  <span><b style="color: var(--success)">200</b> step 4 · 310 ms</span>
+                  <span><b style="color: var(--danger)">500</b> browser · 1.88 s</span>
+                </div>
+                <div class="side" style="left: 26.2664%; width: 19.6998%" data-f="">
+                  <small>Requests and 5xx, 24 h</small>
+                  <svg style="width: 100%; height: 30px" aria-label="bff requests steady, 5xx up a little since 10:41" preserveAspectRatio="none" role="img" viewBox="0 0 190 30">
+                    <polyline style="stroke: var(--chart-1)" fill="none" points="0,18 24,16 48,17 72,14 96,15 120,13 144,14 168,12 190,13" stroke-width="1.5"></polyline>
+                    <polyline style="stroke: var(--danger)" fill="none" points="0,28 150,28 158,22 174,23 190,22" stroke-width="1.5"></polyline>
+                  </svg>
+                  <span style="color: var(--fg-secondary)">2/2 · r-5d2c8 100% · 5xx follow the api</span>
+                </div>
+                <div class="side" style="left: 52.5328%; width: 19.6998%" data-f="">
+                  <small>Requests and 5xx, 24 h</small>
+                  <svg style="width: 100%; height: 30px" aria-label="api requests up and 5xx jumped at 10:41" preserveAspectRatio="none" role="img" viewBox="0 0 190 30">
+                    <polyline style="stroke: var(--chart-1)" fill="none" points="0,18 24,16 48,17 72,14 96,15 120,13 144,14 160,8 190,7" stroke-width="1.5"></polyline>
+                    <polyline style="stroke: var(--danger)" fill="none" points="0,28 150,28 158,9 174,11 190,10" stroke-width="1.5"></polyline>
+                  </svg>
+                  <span style="color: var(--fg-secondary)">2/2 · r-0f3a2 100% · r-8c1d4 0%</span>
+                </div>
+                <a class="tele" href="#" title="Every service sends its traces, logs and metrics here. Opens Logs">
+                  Logs
+                  <span class="id">appi-orders-np-eus · log-orders-nonprod-eus-001</span>
+                </a>
+              </div>
+            </div>
+            <div class="over">
+              <span class="spot" style="left: 52.533%; top: 106px; width: 19.700%; height: 64px; background: color-mix(in srgb, var(--role-lead) 32%, transparent)" data-r="lead">
+                <span class="qm" style="position: absolute; top: 7px; right: 8px">
+                  <span class="fwf" aria-hidden="true" data-r="lead">
+                    <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                      <path d="M4 14.25V2.25"></path>
+                      <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+                    </svg>
+                  </span>
+                  <span class="n" style="color: var(--fg-strong)">5</span>
+                </span>
+              </span>
+              <span class="spot" style="left: 81.051%; top: 172px; width: 17.448%; height: 44px; background: color-mix(in srgb, var(--role-lead) 20%, transparent)" data-r="lead">
+                <span class="qm" style="position: absolute; top: 7px; right: 8px">
+                  <span class="fwf" aria-hidden="true" data-r="lead">
+                    <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                      <path d="M4 14.25V2.25"></path>
+                      <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+                    </svg>
+                  </span>
+                  <span class="n" style="color: var(--fg-strong)">2</span>
+                </span>
+              </span>
+              <span class="spot" style="left: 26.266%; top: 106px; width: 19.700%; height: 64px; background: color-mix(in srgb, var(--role-lead) 12%, transparent)" data-r="lead">
+                <span class="qm" style="position: absolute; top: 7px; right: 8px">
+                  <span class="fwf" aria-hidden="true" data-r="lead">
+                    <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                      <path d="M4 14.25V2.25"></path>
+                      <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+                    </svg>
+                  </span>
+                  <span class="n" style="color: var(--fg-strong)">1</span>
+                </span>
+              </span>
+              <span class="spot" style="left: 81.051%; top: 4px; width: 17.448%; height: 44px; background: color-mix(in srgb, var(--role-lead) 12%, transparent)" data-r="lead">
+                <span class="qm" style="position: absolute; top: 7px; right: 8px">
+                  <span class="fwf" aria-hidden="true" data-r="lead">
+                    <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                      <path d="M4 14.25V2.25"></path>
+                      <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+                    </svg>
+                  </span>
+                  <span class="n" style="color: var(--fg-strong)">1</span>
+                </span>
+              </span>
+              <span class="spot" style="left: 81.051%; top: 116px; width: 17.448%; height: 44px; background: color-mix(in srgb, var(--role-lead) 12%, transparent)" data-r="lead">
+                <span class="qm" style="position: absolute; top: 7px; right: 8px">
+                  <span class="fwf" aria-hidden="true" data-r="lead">
+                    <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                      <path d="M4 14.25V2.25"></path>
+                      <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+                    </svg>
+                  </span>
+                  <span class="n" style="color: var(--fg-strong)">1</span>
+                </span>
+              </span>
+              <button class="ib" style="left: calc(97.9% - 24px); top: 70px; pointer-events: auto; background: var(--bg-pressed); color: var(--fg-strong)" aria-label="Let the Lead Look at Redis" title="Nobody looked at Redis. Let the Lead Look">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M4 14.25V2.25"></path>
+                  <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+                </svg>
+              </button>
+            </div>
+          </section>
+          <div style="display: flex; flex-direction: column; gap: 12px; min-width: 0">
+            <section class="sec" aria-label="Nobody looked at">
+              <div class="sh">
+                <h2>Nobody looked at</h2>
+                <span class="n">3</span>
+              </div>
+              <div>
+                <div class="gap">
+                  <span class="clip" title="Logs of the bff">Logs of the bff</span>
+                  <button class="ib" aria-label="Let the Lead Look at Logs of the bff" title="Let the Lead Look">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M4 14.25V2.25"></path>
+                      <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+                    </svg>
+                  </button>
+                </div>
+                <div class="gap">
+                  <span class="clip" title="Redis">Redis</span>
+                  <button class="ib" aria-label="Let the Lead Look at Redis" title="Let the Lead Look">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M4 14.25V2.25"></path>
+                      <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+                    </svg>
+                  </button>
+                </div>
+                <div class="gap">
+                  <span class="clip" title="Certificates:Issuer in prod">Certificates:Issuer in prod</span>
+                  <button class="ib" aria-label="Let the Lead Look at Certificates:Issuer in prod" title="Let the Lead Look">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M4 14.25V2.25"></path>
+                      <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </section>
+            <section class="sec" aria-label="Looked at">
+              <div class="sh">
+                <h2>Looked at</h2>
+                <span class="n">13 reads</span>
+              </div>
+              <div class="tbl" style="--cols: minmax(0,1fr) 88px 24px" aria-label="Reads by place" role="table">
+                <div class="tr" role="row">
+                  <a class="hit" href="#" title="10:45 HTTP 5xx and App errors&#10;10:45 Failures by revision&#10;10:46 Where the api throws&#10;10:47 50 of 2,140 log lines&#10;10:50 GET /api/v1/certificates in nonprod">
+                    api
+                  </a>
+                  <span class="bar1" role="cell"><i style="width: 100%"></i></span>
+                  <span class="num" role="cell">5</span>
+                </div>
+                <div class="tr" role="row">
+                  <a class="hit" href="#" title="10:48 Certificates:Issuer in nonprod&#10;10:48 its history, 3 of 3">App Configuration</a>
+                  <span class="bar1" role="cell"><i style="width: 40%"></i></span>
+                  <span class="num" role="cell">2</span>
+                </div>
+                <div class="tr" role="row">
+                  <a class="hit" href="#" title="10:45 HTTP 5xx and App errors">bff, its alert only</a>
+                  <span class="bar1" role="cell"><i style="width: 20%"></i></span>
+                  <span class="num" role="cell">1</span>
+                </div>
+                <div class="tr" role="row">
+                  <a class="hit" href="#" title="10:49 certdb, 1 query">Postgres</a>
+                  <span class="bar1" role="cell"><i style="width: 20%"></i></span>
+                  <span class="num" role="cell">1</span>
+                </div>
+                <div class="tr" role="row">
+                  <a class="hit" href="#" title="10:51 2 dead letters, no bodies">Service Bus</a>
+                  <span class="bar1" role="cell"><i style="width: 20%"></i></span>
+                  <span class="num" role="cell">1</span>
+                </div>
+                <div class="tr" role="row">
+                  <a class="hit" href="#" title="10:45 Changes since 10:30">Activity</a>
+                  <span class="bar1" role="cell"><i style="width: 20%"></i></span>
+                  <span class="num" role="cell">1</span>
+                </div>
+                <div class="tr" role="row">
+                  <a class="hit" href="#" title="10:49 Runs #51941 and #51938">Pipelines</a>
+                  <span class="bar1" role="cell"><i style="width: 20%"></i></span>
+                  <span class="num" role="cell">1</span>
+                </div>
+                <div class="tr" role="row">
+                  <a class="hit" href="#" title="10:47 2 files">Files</a>
+                  <span class="bar1" role="cell"><i style="width: 20%"></i></span>
+                  <span class="num" role="cell">1</span>
+                </div>
+                <div class="tr" role="row">
+                  <a class="hit" href="#" title="10:50 the same in dev">api in dev</a>
+                  <span class="bar1" role="cell"><i style="width: 20%"></i></span>
+                  <span class="num" role="cell">1</span>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+        <section class="sec" aria-label="In what order">
+          <div class="sh">
+            <h2>In what order</h2>
+            <span class="n">14 steps, 1 of them stopped</span>
+            <span class="end">
+              <button class="ib" aria-label="Previous Step" title="Previous Step (←)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M10 3.5 5.5 8l4.5 4.5"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-label="Next Step" title="Next Step (→)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+                </svg>
+              </button>
+              <button class="btn sm">All 14</button>
+            </span>
+          </div>
+          <div class="tbl" aria-label="Places and steps" role="table">
+            <div class="lane1" role="row">
+              <span class="clip" role="rowheader" title="api">api</span>
+              <span class="trk" role="cell">
+                <button class="cit" style="left: 3.57%" aria-label="1, 10:45 HTTP 5xx and App errors" aria-pressed="false" title="1, 10:45 HTTP 5xx and App errors">1</button>
+                <button class="cit" style="left: 10.71%" aria-label="2, 10:45 Failures by revision" aria-pressed="false" title="2, 10:45 Failures by revision">2</button>
+                <button class="cit no1" style="left: 25.00%" aria-label="4, 10:46 az containerapp logs show, not run" aria-pressed="false" title="4, 10:46 az containerapp logs show, not run">
+                  4
+                </button>
+                <button class="cit" style="left: 32.14%" aria-label="5, 10:46 Where the api throws" aria-pressed="false" title="5, 10:46 Where the api throws">5</button>
+                <button class="cit" style="left: 39.29%" aria-label="6, 10:47 50 of 2,140 log lines" aria-pressed="false" title="6, 10:47 50 of 2,140 log lines">6</button>
+                <button class="cit" style="left: 82.14%" aria-label="12, 10:50 GET /api/v1/certificates in nonprod" aria-pressed="false" title="12, 10:50 GET /api/v1/certificates in nonprod">
+                  12
+                </button>
+              </span>
+            </div>
+            <div class="lane1" role="row">
+              <span class="clip" role="rowheader" title="App Configuration">App Configuration</span>
+              <span class="trk" role="cell">
+                <button class="cit" style="left: 53.57%" aria-label="8, 10:48 Certificates:Issuer in nonprod" aria-pressed="false" title="8, 10:48 Certificates:Issuer in nonprod">
+                  8
+                </button>
+                <button class="cit" style="left: 60.71%" aria-label="9, 10:48 its history, 3 of 3" aria-pressed="false" title="9, 10:48 its history, 3 of 3">9</button>
+              </span>
+            </div>
+            <div class="lane1" role="row">
+              <span class="clip" role="rowheader" title="bff, its alert only">bff, its alert only</span>
+              <span class="trk" role="cell">
+                <button class="cit" style="left: 3.57%" aria-label="1, 10:45 HTTP 5xx and App errors" aria-pressed="false" title="1, 10:45 HTTP 5xx and App errors">1</button>
+              </span>
+            </div>
+            <div class="lane1" role="row">
+              <span class="clip" role="rowheader" title="Postgres">Postgres</span>
+              <span class="trk" role="cell">
+                <button class="cit" style="left: 75.00%" aria-label="11, 10:49 certdb, 1 query" aria-pressed="false" title="11, 10:49 certdb, 1 query">11</button>
+              </span>
+            </div>
+            <div class="lane1" role="row">
+              <span class="clip" role="rowheader" title="Service Bus">Service Bus</span>
+              <span class="trk" role="cell">
+                <button class="cit" style="left: 96.43%" aria-label="14, 10:51 2 dead letters, no bodies" aria-pressed="true" title="14, 10:51 2 dead letters, no bodies">
+                  14
+                </button>
+              </span>
+            </div>
+            <div class="lane1" role="row">
+              <span class="clip" role="rowheader" title="Activity">Activity</span>
+              <span class="trk" role="cell">
+                <button class="cit" style="left: 17.86%" aria-label="3, 10:45 Changes since 10:30" aria-pressed="false" title="3, 10:45 Changes since 10:30">3</button>
+              </span>
+            </div>
+            <div class="lane1" role="row">
+              <span class="clip" role="rowheader" title="Pipelines">Pipelines</span>
+              <span class="trk" role="cell">
+                <button class="cit" style="left: 67.86%" aria-label="10, 10:49 Runs #51941 and #51938" aria-pressed="false" title="10, 10:49 Runs #51941 and #51938">10</button>
+              </span>
+            </div>
+            <div class="lane1" role="row">
+              <span class="clip" role="rowheader" title="Files">Files</span>
+              <span class="trk" role="cell">
+                <button class="cit" style="left: 46.43%" aria-label="7, 10:47 2 files" aria-pressed="false" title="7, 10:47 2 files">7</button>
+              </span>
+            </div>
+            <div class="lane1" role="row">
+              <span class="clip" role="rowheader" title="api in dev">api in dev</span>
+              <span class="trk" role="cell">
+                <button class="cit" style="left: 89.29%" aria-label="13, 10:50 the same in dev" aria-pressed="false" title="13, 10:50 the same in dev">13</button>
+              </span>
+            </div>
+            <div class="lane1" aria-hidden="true">
+              <span></span>
+              <span class="trk" style="border: 0">
+                <span class="tm" style="left: 3.57%">10:45</span>
+                <span class="tm" style="left: 25.00%">10:46</span>
+                <span class="tm" style="left: 39.29%">10:47</span>
+                <span class="tm" style="left: 53.57%">10:48</span>
+                <span class="tm" style="left: 67.86%">10:49</span>
+                <span class="tm" style="left: 82.14%">10:50</span>
+                <span class="tm" style="left: 96.43%">10:51</span>
+              </span>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+  <footer class="stat">
+    <span class="fsw" aria-label="Follow" data-on="false" data-r="lead" role="group">
+      <a class="ib" aria-label="Follow" href="#" title="Follow (⌃⌥F)">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M2.5 5.5V3.5A1 1 0 0 1 3.5 2.5H5.5M10.5 2.5H12.5A1 1 0 0 1 13.5 3.5V5.5M13.5 10.5V12.5A1 1 0 0 1 12.5 13.5H10.5M5.5 13.5H3.5A1 1 0 0 1 2.5 12.5V10.5">
+          </path>
+          <circle cx="8" cy="8" fill="currentColor" r="2.25" stroke="none"></circle>
+        </svg>
+      </a>
+      <a class="ib whm" aria-label="Who to Follow" href="#" title="Who to Follow">
+        <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+          <path d="M3.5 6 8 10.5 12.5 6"></path>
+        </svg>
+      </a>
+    </span>
+    <span class="path clip">Azure <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">System</span></span>
+    <span class="end"><span class="bi">main</span><span class="bi">2 agents work</span></span>
+  </footer>
+</div>

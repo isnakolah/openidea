@@ -10,7 +10,8 @@
     { "id": "editors", "title": "Editor" },
     { "id": "popups", "title": "Popups and Menus" },
     { "id": "agent-workbench", "title": "Agent workbench" },
-    { "id": "hover-card", "title": "Hover card" }
+    { "id": "hover-card", "title": "Hover card" },
+    { "id": "azure-agents-followed", "title": "Azure: Agents, followed" }
   ],
   "built": "command",
   "capture": "pnpm design:capture --only {frames}",

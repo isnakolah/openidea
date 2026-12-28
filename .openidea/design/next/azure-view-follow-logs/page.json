@@ -1,0 +1,26 @@
+{
+  "title": "Following the Lead through the logs",
+  "group": "azure-agents-followed",
+  "place": 80,
+  "ownStyles": true,
+  "rows": [
+    { "id": "each-place-azure", "title": "Each place: Azure" }
+  ],
+  "frames": [
+    {
+      "id": "follow-logs",
+      "title": "Following the Lead through the logs",
+      "caption": "Follow for agents in Azure, the database, requests, the browser and the terminal.",
+      "row": "each-place-azure",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1010,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1049 },
+        { "id": "not-following", "title": "Not following", "height": 1016 },
+        { "id": "at-the-end", "title": "At the end", "height": 1049 }
+      ]
+    }
+  ]
+}

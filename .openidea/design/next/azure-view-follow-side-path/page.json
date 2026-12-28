@@ -1,0 +1,24 @@
+{
+  "title": "A side path, stopped",
+  "group": "azure-agents-followed",
+  "place": 220,
+  "ownStyles": true,
+  "rows": [
+    { "id": "asking-and-stopping", "title": "Asking and stopping" }
+  ],
+  "frames": [
+    {
+      "id": "follow-side-path",
+      "title": "A side path, stopped",
+      "caption": "Follow for agents in Azure, the database, requests, the browser and the terminal.",
+      "row": "asking-and-stopping",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1236,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1284 }
+      ]
+    }
+  ]
+}

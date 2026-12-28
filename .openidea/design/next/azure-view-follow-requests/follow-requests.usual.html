@@ -1,0 +1,668 @@
+<div class="ide shell win" style="min-height: 900px;position:relative;inset:auto;box-sizing:border-box;width:1440px;height:900px" data-theme="dark">
+  <header class="tbar" aria-label="Title bar">
+    <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+    <div class="grp">
+      <button class="gb" title="Project">orders<svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></button>
+      <button class="gb" title="Branch"><svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14"><circle cx="4.5" cy="4" r="1.75"></circle><circle cx="11" cy="6" r="1.75"></circle><path d="M4.5 5.75V14M11 7.75c0 2.25-1.5 3.25-6.5 3.25"></path></svg>main<svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></button>
+    </div>
+    <a class="gb" href="#" title="Work (⌘1)">Work</a>
+    <span style="flex: 1"></span>
+    <div class="grp">
+      <button class="gb" title="Run configuration">Orders.AppHost<svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></button>
+      <button class="gb sq" aria-label="Run" title="Run (⌃R)">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M5 3.5v9L12.5 8Z"></path>
+        </svg>
+      </button>
+    </div>
+    <button class="gb sq" aria-label="Search Everywhere" title="Search Everywhere (⇧⇧)">
+      <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+        <circle cx="7" cy="7" r="4.5"></circle>
+        <path d="m10.5 10.5 3 3"></path>
+      </svg>
+    </button>
+    <button class="gb sq" aria-label="Settings" title="Settings (⌘,)">
+      <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+        <circle cx="8" cy="8" r="2.25"></circle>
+        <path d="M8 1.75v2M8 12.25v2M1.75 8h2M12.25 8h2M3.6 3.6 5 5M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4"></path>
+      </svg>
+    </button>
+  </header>
+  <div class="mid">
+    <div class="stripe" aria-label="Tool windows, left" role="toolbar">
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M2 4.5A1 1 0 0 1 3 3.5h3.2l1.5 1.7H13a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1Z"></path>
+        </svg>
+        <span>Project</span>
+      </button>
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="8" cy="8" r="2.5"></circle>
+          <path d="M1.5 8h4M10.5 8h4"></path>
+        </svg>
+        <span>Commit</span>
+      </button>
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="4" cy="3.5" r="1.5"></circle>
+          <circle cx="4" cy="12.5" r="1.5"></circle>
+          <circle cx="12" cy="12.5" r="1.5"></circle>
+          <path d="M4 5v6M12 11V6.5a2 2 0 0 0-2-2H8M9.5 2.5l-2 2 2 2"></path>
+        </svg>
+        <span>Pulls</span>
+      </button>
+      <span style="flex: 1"></span>
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <rect height="10.5" rx="1.5" width="12.5" x="1.75" y="2.75"></rect>
+          <path d="m4.5 6 2 2-2 2M8.5 10h3"></path>
+        </svg>
+        <span>Terminal</span>
+      </button>
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M8 2.75 14 13.25H2ZM8 6.5v3.25M8 11.5v.01"></path>
+        </svg>
+        <span>Problems</span>
+      </button>
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="4.5" cy="4" r="1.75"></circle>
+          <circle cx="11" cy="6" r="1.75"></circle>
+          <path d="M4.5 5.75V14M11 7.75c0 2.25-1.5 3.25-6.5 3.25"></path>
+        </svg>
+        <span>Git</span>
+      </button>
+    </div>
+    <div class="eds">
+      <section class="isl" style="flex: 1" aria-label="Agents’ requests">
+        <div class="etabs">
+          <button class="tab" aria-current="page"><svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14"><path d="M2.5 5.5h9M9 3l2.5 2.5L9 8M13.5 10.5h-9M7 8 4.5 10.5 7 13"></path></svg>Agents’ requests</button>
+          <button class="tab">/api/v1/certificates</button>
+        </div>
+        <div class="tools" style="height: 46px; padding: 0 12px">
+          <b style="font-size: 13px; font-weight: 600; color: var(--fg-strong)">Today</b>
+          <span role="status">16 sent, 2 failed, 1 command not run</span>
+          <span style="flex: 1"></span>
+          <span class="seg" aria-label="Whose requests" role="group">
+            <button aria-pressed="true">Everyone</button>
+            <button aria-pressed="false">Lead</button>
+            <button aria-pressed="false">Builders</button>
+            <button aria-pressed="false">Tester</button>
+          </span>
+        </div>
+        <div class="fit">
+          <div class="scr" style="overflow:hidden">
+            <div aria-label="Why nonprod fails" role="group">
+              <div class="rw">
+                <button class="in" aria-expanded="true" title="Why nonprod fails">
+                  <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                    <path d="M3.5 6 8 10.5 12.5 6"></path>
+                  </svg>
+                  <span class="fwf" aria-label="Lead" data-r="lead" role="img" title="Lead">
+                    <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                      <path d="M4 14.25V2.25"></path>
+                      <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+                    </svg>
+                  </span>
+                  <b class="clip" style="font-weight: 600; color: var(--fg-strong)">Why nonprod fails</b>
+                  <span class="sub">ORD-812</span>
+                </button>
+                <span class="eff">2 sent, 1 failed</span>
+                <span class="at">10:50</span>
+                <button class="ib" aria-label="Save as Flow" title="Save as Flow: these requests in this order">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M3 4.5h4M3 8h10M3 11.5h7"></path>
+                    <circle cx="9.5" cy="4.5" r="1.5"></circle>
+                    <circle cx="12" cy="11.5" r="1.5"></circle>
+                  </svg>
+                </button>
+              </div>
+              <div class="rw" style="padding-left: 28px">
+                <button class="in" aria-expanded="false" title="/api/v1/certificates?expiringWithin=30">
+                  <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                    <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+                  </svg>
+                  <span class="verb" data-m="GET">GET</span>
+                  <span class="clip" style="color: var(--fg-strong)">/api/v1/certificates?expiringWithin=30</span>
+                </button>
+                <span class="eff"></span>
+                <span class="env" data-env="nonprod">nonprod</span>
+                <span class="st bad">500</span>
+                <span class="ms">1,876 ms</span>
+                <span class="at">10:50</span>
+                <span class="end"></span>
+              </div>
+              <div class="rw" style="padding-left: 28px">
+                <button class="in" aria-expanded="false" title="/api/v1/certificates?expiringWithin=30">
+                  <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                    <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+                  </svg>
+                  <span class="verb" data-m="GET">GET</span>
+                  <span class="clip" style="color: var(--fg-strong)">/api/v1/certificates?expiringWithin=30</span>
+                </button>
+                <span class="eff"></span>
+                <span class="env" data-env="dev">dev</span>
+                <span class="st ok">200</span>
+                <span class="ms">212 ms</span>
+                <span class="at">10:50</span>
+                <span class="end"></span>
+              </div>
+            </div>
+            <div aria-label="Cope with an empty Issuer" role="group">
+              <div class="rw">
+                <button class="in" aria-expanded="true" title="Cope with an empty Issuer">
+                  <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                    <path d="M3.5 6 8 10.5 12.5 6"></path>
+                  </svg>
+                  <span class="fwf" aria-label="Builder" data-r="builder" role="img" title="Builder">
+                    <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                      <path d="M3.25 12.75L8.5 7.5" stroke-width="2"></path>
+                      <path d="M7.5 2.75L13.25 8.5L10.75 11L5 5.25Z" fill="currentColor"></path>
+                    </svg>
+                  </span>
+                  <b class="clip" style="font-weight: 600; color: var(--fg-strong)">Cope with an empty Issuer</b>
+                  <span class="sub">ORD-812</span>
+                </button>
+                <span class="eff">1 sent, all pass</span>
+                <span class="at">11:31</span>
+                <button class="ib" aria-label="Save as Flow" title="Save as Flow: these requests in this order">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M3 4.5h4M3 8h10M3 11.5h7"></path>
+                    <circle cx="9.5" cy="4.5" r="1.5"></circle>
+                    <circle cx="12" cy="11.5" r="1.5"></circle>
+                  </svg>
+                </button>
+              </div>
+              <div class="stopl">
+                <div class="stp" role="note">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <circle cx="8" cy="8" r="5.75"></circle>
+                    <path d="m4 4 8 8"></path>
+                  </svg>
+                  <span class="cl" data-keep="" title="curl -s &quot;http://localhost:5080/api/v1/certificates?expiringWithin=30&quot; | jq .items"><span class="sx" data-keep="">curl</span><span data-keep=""> -s </span><span class="ss" data-keep="">"http://localhost:5080/api/v1/certificates?expiringWithin=30"</span><span data-keep=""> | </span><span class="sx" data-keep="">jq</span><span data-keep=""> .items</span></span>
+                  <span>Not run</span>
+                  <span title="The agent got this answer in its place">Sent from Endpoints</span>
+                </div>
+              </div>
+              <div class="rw on" style="padding-left: 28px">
+                <button class="in" aria-expanded="true" title="/api/v1/certificates?expiringWithin=30">
+                  <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                    <path d="M3.5 6 8 10.5 12.5 6"></path>
+                  </svg>
+                  <span class="verb" data-m="GET">GET</span>
+                  <span class="clip" style="color: var(--fg-strong)">/api/v1/certificates?expiringWithin=30</span>
+                </button>
+                <span class="eff"></span>
+                <span class="env" data-env="local">local</span>
+                <span class="st ok">200</span>
+                <span class="ms">41 ms</span>
+                <span class="at">11:31</span>
+                <span class="end"></span>
+              </div>
+              <div class="opn">
+                <div class="tools" style="border: 0; padding-left: 36px">
+                  <b class="ok">200 OK</b>
+                  <span class="clip" style="flex: 1">41 ms</span>
+                  <span class="seg" aria-label="Answer" role="group">
+                    <button aria-pressed="true">Response</button>
+                    <button aria-pressed="false">Data</button>
+                    <button aria-pressed="false">SQL</button>
+                    <button aria-pressed="false">Log</button>
+                  </span>
+                  <button class="ib" aria-label="Copy Response" title="Copy Response">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <rect height="8" rx="1" width="8" x="5.5" y="5.5"></rect>
+                      <path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"></path>
+                    </svg>
+                  </button>
+                </div>
+                <div class="cbk" style="overflow:hidden" data-keep=""><div class="cin" data-keep=""><div class="cdl" data-keep=""><span class="no" data-keep="">1</span><span class="tx" data-keep=""><span data-keep="">{</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">2</span><span class="tx" data-keep=""><span data-keep="">  </span><span class="sp" data-keep="">"total"</span><span data-keep="">: </span><span class="sn" data-keep="">3</span><span data-keep="">,</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">3</span><span class="tx" data-keep=""><span data-keep="">  </span><span class="sp" data-keep="">"items"</span><span data-keep="">: [</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">4</span><span class="tx" data-keep=""><span data-keep="">    { </span><span class="sp" data-keep="">"id"</span><span data-keep="">: </span><span class="sn" data-keep="">8807</span><span data-keep="">, </span><span class="sp" data-keep="">"expiresAt"</span><span data-keep="">: </span><span class="ss" data-keep="">"2026-12-26T18:00:00Z"</span><span data-keep="">, </span><span class="sp" data-keep="">"daysLeft"</span><span data-keep="">: </span><span class="sn" data-keep="">1</span><span data-keep="">, </span><span class="sp" data-keep="">"issuer"</span><span data-keep="">: </span><span class="ss" data-keep="">""</span><span data-keep=""> },</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">5</span><span class="tx" data-keep=""><span data-keep="">    { </span><span class="sp" data-keep="">"id"</span><span data-keep="">: </span><span class="sn" data-keep="">8812</span><span data-keep="">, </span><span class="sp" data-keep="">"expiresAt"</span><span data-keep="">: </span><span class="ss" data-keep="">"2027-01-04T16:30:00Z"</span><span data-keep="">, </span><span class="sp" data-keep="">"daysLeft"</span><span data-keep="">: </span><span class="sn" data-keep="">10</span><span data-keep="">, </span><span class="sp" data-keep="">"issuer"</span><span data-keep="">: </span><span class="ss" data-keep="">""</span><span data-keep=""> }</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">6</span><span class="tx" data-keep=""><span data-keep="">  ]</span></span></div><div class="cdl" data-keep=""><span class="no" data-keep="">7</span><span class="tx" data-keep=""><span data-keep="">}</span></span></div></div></div>
+              </div>
+            </div>
+            <div aria-label="Checks of round 2" role="group">
+              <div class="rw">
+                <button class="in" aria-expanded="true" title="Checks of round 2">
+                  <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                    <path d="M3.5 6 8 10.5 12.5 6"></path>
+                  </svg>
+                  <span class="fwf" aria-label="Tester" data-r="tester" role="img" title="Tester">
+                    <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                      <path d="M6 2H10M6.75 2V6.25L3.5 12.25C3 13.25 3.5 14 4.5 14H11.5C12.5 14 13 13.25 12.5 12.25L9.25 6.25V2"></path>
+                      <path d="M5.25 10.25H10.75L12 12.75C12.2 13.2 12 13.5 11.5 13.5H4.5C4 13.5 3.8 13.2 4 12.75Z" fill="currentColor" stroke="none"></path>
+                    </svg>
+                  </span>
+                  <b class="clip" style="font-weight: 600; color: var(--fg-strong)">Checks of round 2</b>
+                  <span class="sub">ORD-812</span>
+                </button>
+                <span class="eff">5 sent, all pass</span>
+                <span class="at">11:39</span>
+                <button class="ib" aria-label="Save as Flow" title="Save as Flow: these requests in this order">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M3 4.5h4M3 8h10M3 11.5h7"></path>
+                    <circle cx="9.5" cy="4.5" r="1.5"></circle>
+                    <circle cx="12" cy="11.5" r="1.5"></circle>
+                  </svg>
+                </button>
+              </div>
+              <div class="rw" style="padding-left: 28px">
+                <button class="in" aria-expanded="false" title="/api/v1/certificates?expiringWithin=30">
+                  <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                    <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+                  </svg>
+                  <span class="verb" data-m="GET">GET</span>
+                  <span class="clip" style="color: var(--fg-strong)">/api/v1/certificates?expiringWithin=30</span>
+                </button>
+                <span class="eff"></span>
+                <span class="env" data-env="local">local</span>
+                <span class="st ok">200</span>
+                <span class="ms">210 ms</span>
+                <span class="at">11:39</span>
+                <span class="end"></span>
+              </div>
+              <div class="rw" style="padding-left: 28px">
+                <button class="in" aria-expanded="false" title="/api/v1/certificates/8812">
+                  <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                    <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+                  </svg>
+                  <span class="verb" data-m="GET">GET</span>
+                  <span class="clip" style="color: var(--fg-strong)">/api/v1/certificates/8812</span>
+                </button>
+                <span class="eff"></span>
+                <span class="env" data-env="local">local</span>
+                <span class="st ok">200</span>
+                <span class="ms">38 ms</span>
+                <span class="at">11:39</span>
+                <span class="end"></span>
+              </div>
+              <div class="rw" style="padding-left: 28px">
+                <button class="in" aria-expanded="false" title="/api/v1/certificates?expiringWithin=30, 50 times, main">
+                  <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                    <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+                  </svg>
+                  <span class="verb" data-m="GET">GET</span>
+                  <span class="clip" style="color: var(--fg-strong)">/api/v1/certificates?expiringWithin=30, 50 times, main</span>
+                </button>
+                <span class="eff"></span>
+                <span class="env" data-env="local">local</span>
+                <span class="st ok">200</span>
+                <span class="ms">241 ms</span>
+                <span class="at">11:41</span>
+                <span class="end"></span>
+              </div>
+              <div class="rw" style="padding-left: 28px">
+                <button class="in" aria-expanded="false" title="/api/v1/certificates?expiringWithin=30, 50 times, try B">
+                  <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                    <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+                  </svg>
+                  <span class="verb" data-m="GET">GET</span>
+                  <span class="clip" style="color: var(--fg-strong)">/api/v1/certificates?expiringWithin=30, 50 times, try B</span>
+                </button>
+                <span class="eff"></span>
+                <span class="env" data-env="local">local</span>
+                <span class="st ok">200</span>
+                <span class="ms">238 ms</span>
+                <span class="at">11:41</span>
+                <span class="end"></span>
+              </div>
+              <div class="rw" style="padding-left: 28px">
+                <button class="in" aria-expanded="false" title="/api/v1/certificates?expiringWithin=30">
+                  <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                    <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+                  </svg>
+                  <span class="verb" data-m="GET">GET</span>
+                  <span class="clip" style="color: var(--fg-strong)">/api/v1/certificates?expiringWithin=30</span>
+                </button>
+                <span class="eff"></span>
+                <span class="env" data-env="local">local</span>
+                <span class="st ok">200</span>
+                <span class="ms">36 ms</span>
+                <span class="at">11:41</span>
+                <span class="end"></span>
+              </div>
+            </div>
+            <div aria-label="Your two points" role="group">
+              <div class="rw">
+                <button class="in" aria-expanded="true" title="Your two points">
+                  <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                    <path d="M3.5 6 8 10.5 12.5 6"></path>
+                  </svg>
+                  <span class="fwf" aria-label="Builder" data-r="builder" role="img" title="Builder">
+                    <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                      <path d="M3.25 12.75L8.5 7.5" stroke-width="2"></path>
+                      <path d="M7.5 2.75L13.25 8.5L10.75 11L5 5.25Z" fill="currentColor"></path>
+                    </svg>
+                  </span>
+                  <b class="clip" style="font-weight: 600; color: var(--fg-strong)">Your two points</b>
+                  <span class="sub">ORD-812</span>
+                </button>
+                <span class="eff">7 sent, 1 failed</span>
+                <span class="at">11:52</span>
+                <button class="ib" aria-label="Save as Flow" title="Save as Flow: these requests in this order">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M3 4.5h4M3 8h10M3 11.5h7"></path>
+                    <circle cx="9.5" cy="4.5" r="1.5"></circle>
+                    <circle cx="12" cy="11.5" r="1.5"></circle>
+                  </svg>
+                </button>
+              </div>
+              <div class="rw" style="padding-left: 28px">
+                <button class="in" aria-expanded="false" title="/healthz">
+                  <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                    <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+                  </svg>
+                  <span class="verb" data-m="GET">GET</span>
+                  <span class="clip" style="color: var(--fg-strong)">/healthz</span>
+                </button>
+                <span class="eff"></span>
+                <span class="env" data-env="local">local</span>
+                <span class="st ok">200</span>
+                <span class="ms">2 ms</span>
+                <span class="at">11:52</span>
+                <span class="end"></span>
+              </div>
+              <div class="rw" style="padding-left: 28px">
+                <button class="in" aria-expanded="false" title="/api/v1/certificates/8807">
+                  <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                    <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+                  </svg>
+                  <span class="verb" data-m="GET">GET</span>
+                  <span class="clip" style="color: var(--fg-strong)">/api/v1/certificates/8807</span>
+                </button>
+                <span class="eff"></span>
+                <span class="env" data-env="local">local</span>
+                <span class="st ok">200</span>
+                <span class="ms">9 ms</span>
+                <span class="at">11:52</span>
+                <span class="end"></span>
+              </div>
+              <div class="rw" style="padding-left: 28px">
+                <button class="in" aria-expanded="false" title="/api/v1/certificates?expiringWithin=30">
+                  <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                    <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+                  </svg>
+                  <span class="verb" data-m="GET">GET</span>
+                  <span class="clip" style="color: var(--fg-strong)">/api/v1/certificates?expiringWithin=30</span>
+                </button>
+                <span class="eff"></span>
+                <span class="env" data-env="local">local</span>
+                <span class="st ok">200</span>
+                <span class="ms">36 ms</span>
+                <span class="at">11:52</span>
+                <span class="end"></span>
+              </div>
+              <div class="rw" style="padding-left: 28px">
+                <button class="in" aria-expanded="false" title="/api/v1/certificates/8807/renew">
+                  <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                    <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+                  </svg>
+                  <span class="verb" data-m="POST">POST</span>
+                  <span class="clip" style="color: var(--fg-strong)">/api/v1/certificates/8807/renew</span>
+                </button>
+                <span class="eff">1 row changed</span>
+                <span class="env" data-env="local">local</span>
+                <span class="st ok">202</span>
+                <span class="ms">84 ms</span>
+                <span class="at">11:52</span>
+                <span class="end"></span>
+              </div>
+              <div class="rw" style="padding-left: 28px">
+                <button class="in" aria-expanded="false" title="/api/v1/certificates/8807/renew">
+                  <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                    <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+                  </svg>
+                  <span class="verb" data-m="POST">POST</span>
+                  <span class="clip" style="color: var(--fg-strong)">/api/v1/certificates/8807/renew</span>
+                </button>
+                <span class="eff"></span>
+                <span class="env" data-env="local">local</span>
+                <span class="st bad">409</span>
+                <span class="ms">12 ms</span>
+                <span class="at">11:52</span>
+                <span class="end"></span>
+              </div>
+              <div class="rw" style="padding-left: 28px">
+                <button class="in" aria-expanded="false" title="/api/v1/certificates/8807">
+                  <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                    <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+                  </svg>
+                  <span class="verb" data-m="GET">GET</span>
+                  <span class="clip" style="color: var(--fg-strong)">/api/v1/certificates/8807</span>
+                </button>
+                <span class="eff"></span>
+                <span class="env" data-env="local">local</span>
+                <span class="st ok">200</span>
+                <span class="ms">9 ms</span>
+                <span class="at">11:53</span>
+                <span class="end"></span>
+              </div>
+              <div class="rw" style="padding-left: 28px">
+                <button class="in" aria-expanded="false" title="/api/v1/certificates?expiringWithin=30">
+                  <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                    <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+                  </svg>
+                  <span class="verb" data-m="GET">GET</span>
+                  <span class="clip" style="color: var(--fg-strong)">/api/v1/certificates?expiringWithin=30</span>
+                </button>
+                <span class="eff"></span>
+                <span class="env" data-env="local">local</span>
+                <span class="st ok">200</span>
+                <span class="ms">35 ms</span>
+                <span class="at">11:53</span>
+                <span class="end"></span>
+              </div>
+            </div>
+            <div aria-label="Nonprod after the fix" role="group">
+              <div class="rw">
+                <button class="in" aria-expanded="true" title="Nonprod after the fix">
+                  <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                    <path d="M3.5 6 8 10.5 12.5 6"></path>
+                  </svg>
+                  <span class="fwf" aria-label="Lead" data-r="lead" role="img" title="Lead">
+                    <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                      <path d="M4 14.25V2.25"></path>
+                      <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+                    </svg>
+                  </span>
+                  <b class="clip" style="font-weight: 600; color: var(--fg-strong)">Nonprod after the fix</b>
+                  <span class="sub">ORD-812</span>
+                </button>
+                <span class="eff">1 sent, all pass</span>
+                <span class="at">13:41</span>
+                <button class="ib" aria-label="Save as Flow" title="Save as Flow: these requests in this order">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M3 4.5h4M3 8h10M3 11.5h7"></path>
+                    <circle cx="9.5" cy="4.5" r="1.5"></circle>
+                    <circle cx="12" cy="11.5" r="1.5"></circle>
+                  </svg>
+                </button>
+              </div>
+              <div class="rw" style="padding-left: 28px">
+                <button class="in" aria-expanded="false" title="/api/v1/certificates?expiringWithin=30">
+                  <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                    <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+                  </svg>
+                  <span class="verb" data-m="GET">GET</span>
+                  <span class="clip" style="color: var(--fg-strong)">/api/v1/certificates?expiringWithin=30</span>
+                </button>
+                <span class="eff"></span>
+                <span class="env" data-env="nonprod">nonprod</span>
+                <span class="st ok">200</span>
+                <span class="ms">61 ms</span>
+                <span class="at">13:41</span>
+                <span class="end"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <aside class="isl" style="flex: none; width: 300px" aria-label="Endpoints">
+      <div class="twh">
+        <h3>Endpoints</h3>
+        <span style="flex: 1"></span>
+        <button class="ib" aria-label="Refresh" title="Refresh">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M13 8a5 5 0 1 1-1.5-3.5M13 2.5v3h-3"></path>
+          </svg>
+        </button>
+      </div>
+      <div style="padding: 6px 8px">
+        <div class="field">
+          <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+            <circle cx="7" cy="7" r="4.5"></circle>
+            <path d="m10.5 10.5 3 3"></path>
+          </svg>
+          <input aria-label="Search endpoints and flows" placeholder="Search endpoints and flows" type="text">
+        </div>
+      </div>
+      <div class="tree" style="padding-top: 0" aria-label="Endpoints" role="group">
+        <div class="nd" style="padding-left: 6px; font-weight: 600">
+          <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+            <path d="M3.5 6 8 10.5 12.5 6"></path>
+          </svg>
+          <span>certificates</span>
+          <span style="font-weight: 400; color: var(--fg-muted)">5</span>
+        </div>
+        <button class="nd" style="padding-left: 24px" aria-current="false" title="GET /api/v1/certificates: its flow fails">
+          <span class="verb" data-m="GET">GET</span>
+          <span class="clip" style="font-size: 12px">/api/v1/certificates</span>
+          <span style="margin-left: auto">
+            <span style="color: var(--warning)">
+              <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                <path d="M8 2.75 14 13.25H2ZM8 6.5v3.25M8 11.5v.01"></path>
+              </svg>
+            </span>
+          </span>
+        </button>
+        <button class="nd" style="padding-left: 24px" aria-current="false" title="POST /api/v1/certificates: covered by a flow">
+          <span class="verb" data-m="POST">POST</span>
+          <span class="clip" style="font-size: 12px">/api/v1/certificates</span>
+          <span style="margin-left: auto">
+            <span class="ok">
+              <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                <path d="m3.5 8.5 3 3 6-7"></path>
+              </svg>
+            </span>
+          </span>
+        </button>
+        <button class="nd" style="padding-left: 24px" aria-current="false" title="GET /api/v1/certificates/{id}: covered by a flow">
+          <span class="verb" data-m="GET">GET</span>
+          <span class="clip" style="font-size: 12px">/api/v1/certificates/{id}</span>
+          <span style="margin-left: auto">
+            <span class="ok">
+              <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                <path d="m3.5 8.5 3 3 6-7"></path>
+              </svg>
+            </span>
+          </span>
+        </button>
+        <button class="nd" style="padding-left: 24px" aria-current="false" title="GET /api/v1/certificates/{id}/scopes: no flow">
+          <span class="verb" data-m="GET">GET</span>
+          <span class="clip" style="font-size: 12px">/api/v1/certificates/{id}/scopes</span>
+          <span style="margin-left: auto"></span>
+        </button>
+        <button class="nd" style="padding-left: 24px" aria-current="false" title="POST /api/v1/certificates/{id}/renew: covered by a flow">
+          <span class="verb" data-m="POST">POST</span>
+          <span class="clip" style="font-size: 12px">/api/v1/certificates/{id}/renew</span>
+          <span style="margin-left: auto">
+            <span class="ok">
+              <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                <path d="m3.5 8.5 3 3 6-7"></path>
+              </svg>
+            </span>
+          </span>
+        </button>
+        <div class="nd" style="padding-left: 6px; font-weight: 600">
+          <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+            <path d="M3.5 6 8 10.5 12.5 6"></path>
+          </svg>
+          <span>scopes</span>
+          <span style="font-weight: 400; color: var(--fg-muted)">2</span>
+        </div>
+        <button class="nd" style="padding-left: 24px" aria-current="false" title="GET /api/v1/scopes/{id}: covered by a flow">
+          <span class="verb" data-m="GET">GET</span>
+          <span class="clip" style="font-size: 12px">/api/v1/scopes/{id}</span>
+          <span style="margin-left: auto">
+            <span class="ok">
+              <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                <path d="m3.5 8.5 3 3 6-7"></path>
+              </svg>
+            </span>
+          </span>
+        </button>
+        <button class="nd" style="padding-left: 24px" aria-current="false" title="PUT /api/v1/scopes/{id}: no flow">
+          <span class="verb" data-m="PUT">PUT</span>
+          <span class="clip" style="font-size: 12px">/api/v1/scopes/{id}</span>
+          <span style="margin-left: auto"></span>
+        </button>
+        <div class="nd" style="padding-left: 6px; font-weight: 600">
+          <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+            <path d="M3.5 6 8 10.5 12.5 6"></path>
+          </svg>
+          <span>health</span>
+          <span style="font-weight: 400; color: var(--fg-muted)">1</span>
+        </div>
+        <button class="nd" style="padding-left: 24px" aria-current="false" title="GET /healthz: no flow">
+          <span class="verb" data-m="GET">GET</span>
+          <span class="clip" style="font-size: 12px">/healthz</span>
+          <span style="margin-left: auto"></span>
+        </button>
+      </div>
+    </aside>
+    <div class="stripe" aria-label="Tool windows, right" role="toolbar">
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="6" cy="5.5" r="2.25"></circle>
+          <path d="M1.75 13c.4-2.4 2-3.75 4.25-3.75S9.85 10.6 10.25 13M10.5 3.5a2.1 2.1 0 0 1 0 4M12 9.75c1.3.5 2 1.6 2.25 3.25"></path>
+        </svg>
+        <span>Agents</span>
+      </button>
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <ellipse cx="8" cy="3.75" rx="5" ry="1.9"></ellipse>
+          <path d="M3 3.75v8.5c0 1 2.2 1.9 5 1.9s5-.9 5-1.9v-8.5M3 8c0 1 2.2 1.9 5 1.9S13 9 13 8"></path>
+        </svg>
+        <span>Database</span>
+      </button>
+      <button class="sb" aria-pressed="true">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M2.5 5.5h9M9 3l2.5 2.5L9 8M13.5 10.5h-9M7 8 4.5 10.5 7 13"></path>
+        </svg>
+        <span>Endpoints</span>
+      </button>
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="8" cy="8" r="5.75"></circle>
+          <path d="M2.25 8h11.5M8 2.25c2.2 1.8 2.2 9.7 0 11.5M8 2.25c-2.2 1.8-2.2 9.7 0 11.5"></path>
+        </svg>
+        <span>Browser</span>
+      </button>
+      <button class="sb" aria-pressed="false">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M4 11V7a4 4 0 0 1 8 0v4l1 1H3ZM6.75 13.75h2.5"></path>
+        </svg>
+        <span>Notices</span>
+      </button>
+    </div>
+  </div>
+  <footer class="stat">
+    <span class="fsw" aria-label="Follow" data-on="false" data-r="lead" role="group">
+      <a class="ib" aria-label="Follow" href="#" title="Follow (⌃⌥F)">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M2.5 5.5V3.5A1 1 0 0 1 3.5 2.5H5.5M10.5 2.5H12.5A1 1 0 0 1 13.5 3.5V5.5M13.5 10.5V12.5A1 1 0 0 1 12.5 13.5H10.5M5.5 13.5H3.5A1 1 0 0 1 2.5 12.5V10.5">
+          </path>
+          <circle cx="8" cy="8" fill="currentColor" r="2.25" stroke="none"></circle>
+        </svg>
+      </a>
+      <a class="ib whm" aria-label="Who to Follow" href="#" title="Who to Follow">
+        <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+          <path d="M3.5 6 8 10.5 12.5 6"></path>
+        </svg>
+      </a>
+    </span>
+    <span class="path clip">Endpoints <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">Agents’ requests</span></span>
+    <span class="end"><span class="bi">main</span><span class="bi">1 agent works</span></span>
+  </footer>
+</div>

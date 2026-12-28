@@ -1,0 +1,26 @@
+{
+  "title": "What the agents did",
+  "group": "azure-agents-followed",
+  "place": 270,
+  "ownStyles": true,
+  "rows": [
+    { "id": "looking-back-and-the-record", "title": "Looking back, and the record" }
+  ],
+  "frames": [
+    {
+      "id": "follow-record",
+      "title": "What the agents did",
+      "caption": "Follow for agents in Azure, the database, requests, the browser and the terminal.",
+      "row": "looking-back-and-the-record",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1000,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1006 },
+        { "id": "an-agent", "title": "An agent", "height": 1006 },
+        { "id": "a-day", "title": "A day", "height": 1006 }
+      ]
+    }
+  ]
+}

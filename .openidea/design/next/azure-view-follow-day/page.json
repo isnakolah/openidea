@@ -1,0 +1,26 @@
+{
+  "title": "A day of the agents",
+  "group": "azure-agents-followed",
+  "place": 280,
+  "ownStyles": true,
+  "rows": [
+    { "id": "looking-back-and-the-record", "title": "Looking back, and the record" }
+  ],
+  "frames": [
+    {
+      "id": "follow-day",
+      "title": "A day of the agents",
+      "caption": "Follow for agents in Azure, the database, requests, the browser and the terminal.",
+      "row": "looking-back-and-the-record",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1060,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1066 },
+        { "id": "a-heavy-day", "title": "A heavy day", "height": 1066 },
+        { "id": "a-day-with-nothing", "title": "A day with nothing", "height": 1066 }
+      ]
+    }
+  ]
+}

@@ -189,3 +189,4 @@ Every cargo call has `CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO
 - Dry run of Game (1 page), then of all (`--at azure-view=…`): 248 pages wanted, 247 converted, one stopped by the private check (`Network`).
 - Agent workbench: 1 page, 1 state, looked at.
 - Hover card: 2 pages, 2 states, looked at. Two long notes of the canvas are not in it (over 200 characters).
+- Azure: Agents, followed: 39 pages, 112 states, 3.1 MB; 12 looked at. `FollowMode` and `FollowCost` are not in `sorted.json` and stay out. Their sample names (certdb, CertificateExpiryMapper, appcs-orders-…) are on `origin/dogfood` already.

@@ -1,0 +1,470 @@
+<div class="ide shell fz" style="min-height: 1000px;position:relative;inset:auto;box-sizing:border-box;width:1440px;height:1006px" data-theme="dark">
+  <main class="page" aria-label="What the agents did">
+    <div class="bar">
+      <nav aria-label="Views">
+        <a class="view" href="#">Board</a>
+        <button class="view">Standup</button>
+        <button class="view">Design</button>
+        <button class="view">Browser</button>
+        <button class="view" aria-current="page">Factory</button>
+        <a class="view" href="#">Azure</a>
+      </nav>
+    </div>
+    <div class="tabs">
+      <div style="display: flex; gap: 4px" aria-label="What the agents did, for" role="group">
+        <button class="pick" aria-pressed="true">A Task</button>
+        <button class="pick" aria-pressed="false">An Agent</button>
+        <button class="pick" aria-pressed="false">A Day</button>
+      </div>
+      <span style="width: 1px; height: 16px; margin: 0 4px; background: var(--border-content)" aria-hidden="true"></span>
+      <div style="display: flex; gap: 4px" aria-label="Which" role="group">
+        <button class="pick" aria-pressed="true">ORD-812</button>
+        <button class="pick" aria-pressed="false">ORD-821</button>
+        <button class="pick" aria-pressed="false">No task</button>
+      </div>
+      <span style="flex: 1"></span>
+      <span class="field" style="width: 220px; height: 24px">
+        <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+          <circle cx="7" cy="7" r="4.5"></circle>
+          <path d="m10.5 10.5 3 3"></path>
+        </svg>
+        <input aria-label="Find in the record" placeholder="A command, a key, a place" type="search">
+      </span>
+    </div>
+    <div class="body">
+      <header class="state">
+        <h1>What the agents did</h1>
+        <span class="sub clip facts">ORD-812, 26 Dec</span>
+        <div style="display: flex; gap: 4px" aria-label="Show" role="group">
+          <button class="pick" aria-pressed="true">Everything <span class="n"></span></button>
+          <button class="pick" aria-pressed="false">Reads <span class="n">64</span></button>
+          <button class="pick" aria-pressed="false">Changes <span class="n">3</span></button>
+          <button class="pick" aria-pressed="false">Stopped <span class="n">2</span></button>
+        </div>
+      </header>
+      <div class="rsp">
+        <section style="min-width: 0" aria-label="The record">
+          <div class="rec" style="--cols: 44px 18px minmax(0,1fr) 52px" data-on="false">
+            <span class="tm">13:41</span>
+            <span class="fwf" aria-label="Lead" data-r="lead" role="img" title="Lead">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M4 14.25V2.25"></path>
+                <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+              </svg>
+            </span>
+            <span class="two2">
+              <span class="l1">
+                <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                  <circle cx="7" cy="7" r="4.5"></circle>
+                  <path d="m10.5 10.5 3 3"></path>
+                </svg>
+                <button class="hit clip" aria-pressed="false" title="Read 6 times">Read 6 times</button>
+                <span class="clip" style="flex: 1" title="Logs 2, Pipelines 2, App Configuration 1, Alerts 1">Logs 2, Pipelines 2, App Configuration 1, Alerts 1</span>
+              </span>
+            </span>
+            <span class="ac">
+              <a class="ib" aria-label="Open Pipelines" href="#" title="Open Pipelines">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"></path>
+                </svg>
+              </a>
+            </span>
+          </div>
+          <div class="rec" style="--cols: 44px 18px minmax(0,1fr) 52px" data-on="false">
+            <span class="tm">12:05</span>
+            <span class="fwf" aria-label="Committer" data-r="committer" role="img" title="Committer">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M1.5 8H4.5M11.5 8H14.5"></path>
+                <circle cx="8" cy="8" r="3"></circle>
+              </svg>
+            </span>
+            <span class="two2">
+              <span class="l1">
+                <svg style="color: var(--success)" aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                  <path d="m3.5 8.5 3 3 6-7"></path>
+                </svg>
+                <button class="hit clip" aria-pressed="false" title="Pushed and opened PR 8852">Pushed and opened PR 8852</button>
+                <span class="clip" style="flex: 1" title="you approved at 12:04">you approved at 12:04</span>
+              </span>
+              <span class="cl" data-keep="" title="git push --set-upstream origin ORD-812-empty-issuer"><span class="sx" data-keep="">git</span><span data-keep=""> push --set-upstream origin ORD-812-empty-issuer</span></span>
+            </span>
+            <span class="ac">
+              <a class="ib" aria-label="Open the Pull Request" href="#" title="Open the Pull Request">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"></path>
+                </svg>
+              </a>
+            </span>
+          </div>
+          <div class="rec" style="--cols: 44px 18px minmax(0,1fr) 52px" data-on="false">
+            <span class="tm">11:58</span>
+            <span class="fwf" aria-label="Builder" data-r="builder" role="img" title="Builder">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M3.25 12.75L8.5 7.5" stroke-width="2"></path>
+                <path d="M7.5 2.75L13.25 8.5L10.75 11L5 5.25Z" fill="currentColor"></path>
+              </svg>
+            </span>
+            <span class="two2">
+              <span class="l1">
+                <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                  <path d="m3 13 .75-3L11 2.75 13.25 5 6 12.25ZM9.5 4.25l2.25 2.25"></path>
+                </svg>
+                <button class="hit clip" aria-pressed="false" title="Changed 15 files">Changed 15 files</button>
+                <span class="clip" style="flex: 1" title="in its worktree, try C">in its worktree, try C</span>
+              </span>
+            </span>
+            <span class="ac">
+              <a class="ib" aria-label="Open the Review" href="#" title="Open the Review">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"></path>
+                </svg>
+              </a>
+            </span>
+          </div>
+          <div class="rec" style="--cols: 44px 18px minmax(0,1fr) 52px" data-on="false">
+            <span class="tm">11:52</span>
+            <span class="fwf" aria-label="Builder" data-r="builder" role="img" title="Builder">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M3.25 12.75L8.5 7.5" stroke-width="2"></path>
+                <path d="M7.5 2.75L13.25 8.5L10.75 11L5 5.25Z" fill="currentColor"></path>
+              </svg>
+            </span>
+            <span class="two2">
+              <span class="l1">
+                <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                  <circle cx="7" cy="7" r="4.5"></circle>
+                  <path d="m10.5 10.5 3 3"></path>
+                </svg>
+                <button class="hit clip" aria-pressed="false" title="Read 31 times">Read 31 times</button>
+                <span class="clip" style="flex: 1" title="Files 24, API requests 5, certdb 2">Files 24, API requests 5, certdb 2</span>
+              </span>
+            </span>
+            <span class="ac">
+              <a class="ib" aria-label="Open the Files" href="#" title="Open the Files">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"></path>
+                </svg>
+              </a>
+            </span>
+          </div>
+          <div class="rec" style="--cols: 44px 18px minmax(0,1fr) 52px" data-on="false">
+            <span class="tm">11:52</span>
+            <span class="fwf" aria-label="Builder" data-r="builder" role="img" title="Builder">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M3.25 12.75L8.5 7.5" stroke-width="2"></path>
+                <path d="M7.5 2.75L13.25 8.5L10.75 11L5 5.25Z" fill="currentColor"></path>
+              </svg>
+            </span>
+            <span class="two2">
+              <span class="l1">
+                <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                  <path d="m3 13 .75-3L11 2.75 13.25 5 6 12.25ZM9.5 4.25l2.25 2.25"></path>
+                </svg>
+                <button class="hit clip" aria-pressed="false" title="Changed 1 row on this machine">Changed 1 row on this machine</button>
+                <span class="clip" style="flex: 1" title="certificate 8807 renewed, to test your two points">certificate 8807 renewed, to test your two points</span>
+              </span>
+            </span>
+            <span class="ac">
+              <a class="ib" aria-label="Open the Requests" href="#" title="Open the Requests">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"></path>
+                </svg>
+              </a>
+            </span>
+          </div>
+          <div class="rec" style="--cols: 44px 18px minmax(0,1fr) 52px" data-on="false">
+            <span class="tm">11:41</span>
+            <span class="fwf" aria-label="Tester" data-r="tester" role="img" title="Tester">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M6 2H10M6.75 2V6.25L3.5 12.25C3 13.25 3.5 14 4.5 14H11.5C12.5 14 13 13.25 12.5 12.25L9.25 6.25V2"></path>
+                <path d="M5.25 10.25H10.75L12 12.75C12.2 13.2 12 13.5 11.5 13.5H4.5C4 13.5 3.8 13.2 4 12.75Z" fill="currentColor" stroke="none"></path>
+              </svg>
+            </span>
+            <span class="two2">
+              <span class="l1">
+                <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                  <circle cx="7" cy="7" r="4.5"></circle>
+                  <path d="m10.5 10.5 3 3"></path>
+                </svg>
+                <button class="hit clip" aria-pressed="false" title="Read 14 times">Read 14 times</button>
+                <span class="clip" style="flex: 1" title="Browser 9, API requests 5">Browser 9, API requests 5</span>
+              </span>
+            </span>
+            <span class="ac">
+              <a class="ib" aria-label="Open the Checks" href="#" title="Open the Checks">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"></path>
+                </svg>
+              </a>
+            </span>
+          </div>
+          <div class="rec" style="--cols: 44px 18px minmax(0,1fr) 52px" data-on="false">
+            <span class="tm">11:31</span>
+            <span class="fwf" aria-label="Builder" data-r="builder" role="img" title="Builder">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M3.25 12.75L8.5 7.5" stroke-width="2"></path>
+                <path d="M7.5 2.75L13.25 8.5L10.75 11L5 5.25Z" fill="currentColor"></path>
+              </svg>
+            </span>
+            <span class="two2">
+              <span class="l1">
+                <svg style="color: var(--warning)" aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                  <circle cx="8" cy="8" r="5.75"></circle>
+                  <path d="m4 4 8 8"></path>
+                </svg>
+                <button class="hit clip" aria-pressed="false" title="Not run">Not run</button>
+                <span class="clip" style="flex: 1" title="sent from Endpoints instead, 200 in 41 ms">sent from Endpoints instead, 200 in 41 ms</span>
+              </span>
+              <span class="cl" data-keep="" title="curl -s &quot;http://localhost:5080/api/v1/certificates?expiringWithin=30&quot;"><span class="sx" data-keep="">curl</span><span data-keep=""> -s </span><span class="ss" data-keep="">"http://localhost:5080/api/v1/certificates?expiringWithin=30"</span></span>
+            </span>
+            <span class="ac">
+              <a class="ib" aria-label="Open the Request" href="#" title="Open the Request">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"></path>
+                </svg>
+              </a>
+            </span>
+          </div>
+          <div class="rec" style="--cols: 44px 18px minmax(0,1fr) 52px" data-on="false">
+            <span class="tm">11:06</span>
+            <span class="fwf" aria-label="Lead" data-r="lead" role="img" title="Lead">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M4 14.25V2.25"></path>
+                <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+              </svg>
+            </span>
+            <span class="two2">
+              <span class="l1">
+                <svg style="color: var(--fg-muted)" aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                  <path d="m4 4 8 8M12 4l-8 8"></path>
+                </svg>
+                <button class="hit clip" aria-pressed="false" title="Replay 2 dead letters">Replay 2 dead letters</button>
+                <span class="clip" style="flex: 1" title="you said Not Now">you said Not Now</span>
+              </span>
+              <span class="cl" data-keep="" title="az pipelines run --name service-bus-dead-letters --parameters environment=nonprod topic=sbt-fulfilment subscription=sbts-orders"><span class="sx" data-keep="">az</span><span data-keep=""> pipelines run --name service-bus-dead-letters --parameters environment=nonprod topic=sbt-fulfilment subscription=sbts-orders</span></span>
+            </span>
+            <span class="ac">
+              <a class="ib" aria-label="Open the Messages" href="#" title="Open the Messages">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"></path>
+                </svg>
+              </a>
+            </span>
+          </div>
+          <div class="rec" style="--cols: 44px 18px minmax(0,1fr) 52px" data-on="true">
+            <span class="tm">11:01</span>
+            <span class="fwf" aria-label="Lead" data-r="lead" role="img" title="Lead">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M4 14.25V2.25"></path>
+                <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+              </svg>
+            </span>
+            <span class="two2">
+              <span class="l1">
+                <svg style="color: var(--success)" aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                  <path d="m3.5 8.5 3 3 6-7"></path>
+                </svg>
+                <button class="hit clip" aria-pressed="true" title="Restored Certificates:Issuer">Restored Certificates:Issuer</button>
+                <span class="clip" style="flex: 1" title="you ran it at 11:02">you ran it at 11:02</span>
+              </span>
+              <span class="cl" data-keep="" title="az appconfig kv restore --name appcs-orders-np-eus-001 --key &quot;Certificates:Issuer&quot; --datetime &quot;2026-12-26T10:36:00Z&quot; --yes"><span class="sx" data-keep="">az</span><span data-keep=""> appconfig kv restore --name appcs-orders-np-eus-001 --key </span><span class="ss" data-keep="">"Certificates:Issuer"</span><span data-keep=""> --datetime </span><span class="ss" data-keep="">"2026-12-26T10:36:00Z"</span><span data-keep=""> --yes</span></span>
+            </span>
+            <span class="ac">
+              <a class="ib" aria-label="Open the Key" href="#" title="Open the Key">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"></path>
+                </svg>
+              </a>
+            </span>
+          </div>
+          <div class="rec" style="--cols: 44px 18px minmax(0,1fr) 52px" data-on="false">
+            <span class="tm">10:52</span>
+            <span class="fwf" aria-label="Lead" data-r="lead" role="img" title="Lead">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M4 14.25V2.25"></path>
+                <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+              </svg>
+            </span>
+            <span class="two2">
+              <span class="l1">
+                <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                  <path d="m3 13 .75-3L11 2.75 13.25 5 6 12.25ZM9.5 4.25l2.25 2.25"></path>
+                </svg>
+                <button class="hit clip" aria-pressed="false" title="Wrote why nonprod fails">Wrote why nonprod fails</button>
+                <span class="clip" style="flex: 1" title="and holds the api’s promotion to prod">and holds the api’s promotion to prod</span>
+              </span>
+            </span>
+            <span class="ac">
+              <a class="ib" aria-label="Open What It Wrote" href="#" title="Open What It Wrote">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"></path>
+                </svg>
+              </a>
+            </span>
+          </div>
+          <div class="rec" style="--cols: 44px 18px minmax(0,1fr) 52px" data-on="false">
+            <span class="tm">10:46</span>
+            <span class="fwf" aria-label="Lead" data-r="lead" role="img" title="Lead">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M4 14.25V2.25"></path>
+                <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+              </svg>
+            </span>
+            <span class="two2">
+              <span class="l1">
+                <svg style="color: var(--warning)" aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                  <circle cx="8" cy="8" r="5.75"></circle>
+                  <path d="m4 4 8 8"></path>
+                </svg>
+                <button class="hit clip" aria-pressed="false" title="Not run">Not run</button>
+                <span class="clip" style="flex: 1" title="read Logs instead, 50 of 2,140 lines">read Logs instead, 50 of 2,140 lines</span>
+              </span>
+              <span class="cl" data-keep="" title="az containerapp logs show -n ca-orders-np-eus-api -g rg-orders-containers-nonprod-eus-001 --tail 200"><span class="sx" data-keep="">az</span><span data-keep=""> containerapp logs show -n ca-orders-np-eus-api -g rg-orders-containers-nonprod-eus-001 --tail </span><span class="sn" data-keep="">200</span></span>
+            </span>
+            <span class="ac">
+              <a class="ib" aria-label="Open Logs" href="#" title="Open Logs">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"></path>
+                </svg>
+              </a>
+            </span>
+          </div>
+          <div class="rec" style="--cols: 44px 18px minmax(0,1fr) 52px" data-on="false">
+            <span class="tm">10:45</span>
+            <span class="fwf" aria-label="Lead" data-r="lead" role="img" title="Lead">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M4 14.25V2.25"></path>
+                <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+              </svg>
+            </span>
+            <span class="two2">
+              <span class="l1">
+                <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                  <circle cx="7" cy="7" r="4.5"></circle>
+                  <path d="m10.5 10.5 3 3"></path>
+                </svg>
+                <button class="hit clip" aria-pressed="false" title="Read 13 times">Read 13 times</button>
+                <span class="clip" style="flex: 1" title="Azure 8, API requests 2, files 2, certdb 1">Azure 8, API requests 2, files 2, certdb 1</span>
+              </span>
+            </span>
+            <span class="ac">
+              <button class="ib" aria-expanded="true" aria-label="Hide the Steps" title="Hide the Steps">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M3.5 6 8 10.5 12.5 6"></path>
+                </svg>
+              </button>
+              <a class="ib" aria-label="Look Back at It" href="#" title="Look Back at It">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"></path>
+                </svg>
+              </a>
+            </span>
+          </div>
+          <div class="sub2">
+            <a class="rl" href="#" title="Alerts: HTTP 5xx and App errors">
+              <span class="clip"><span style="color: var(--fg-strong)">Alerts</span> HTTP 5xx and App errors</span>
+              <time>10:45</time>
+            </a>
+            <a class="rl" href="#" title="api: failures by revision, 10:41 to 10:45">
+              <span class="clip"><span style="color: var(--fg-strong)">api</span> failures by revision, 10:41 to 10:45</span>
+              <time>10:45</time>
+            </a>
+            <a class="rl" href="#" title="Activity: 4 of 4 changes since 10:30">
+              <span class="clip"><span style="color: var(--fg-strong)">Activity</span> 4 of 4 changes since 10:30</span>
+              <time>10:45</time>
+            </a>
+            <a class="rl" href="#" title="Logs: 1 kind of error, 62 times">
+              <span class="clip"><span style="color: var(--fg-strong)">Logs</span> 1 kind of error, 62 times</span>
+              <time>10:46</time>
+            </a>
+            <a class="rl" href="#" title="Logs: 50 of 2,140 lines of r-0f3a2">
+              <span class="clip"><span style="color: var(--fg-strong)">Logs</span> 50 of 2,140 lines of r-0f3a2</span>
+              <time>10:47</time>
+            </a>
+            <a class="rl" href="#" title="Files: CertificateExpiryMapper.cs, Program.cs">
+              <span class="clip"><span style="color: var(--fg-strong)">Files</span> CertificateExpiryMapper.cs, Program.cs</span>
+              <time>10:47</time>
+            </a>
+            <a class="rl" href="#" title="App Configuration: Certificates:Issuer, empty in nonprod">
+              <span class="clip"><span style="color: var(--fg-strong)">App Configuration</span> Certificates:Issuer, empty in nonprod</span>
+              <time>10:48</time>
+            </a>
+            <a class="rl" href="#" title="App Configuration: its history, 3 of 3 changes">
+              <span class="clip"><span style="color: var(--fg-strong)">App Configuration</span> its history, 3 of 3 changes</span>
+              <time>10:48</time>
+            </a>
+            <a class="rl" href="#" title="Pipelines: runs #51941 and #51938">
+              <span class="clip"><span style="color: var(--fg-strong)">Pipelines</span> runs #51941 and #51938</span>
+              <time>10:49</time>
+            </a>
+            <a class="rl" href="#" title="certdb: 1 query, 41 rows match">
+              <span class="clip"><span style="color: var(--fg-strong)">certdb</span> 1 query, 41 rows match</span>
+              <time>10:49</time>
+            </a>
+            <a class="rl" href="#" title="API requests: GET /api/v1/certificates, nonprod: 500">
+              <span class="clip"><span style="color: var(--fg-strong)">API requests</span> GET /api/v1/certificates, nonprod: 500</span>
+              <time>10:50</time>
+            </a>
+            <a class="rl" href="#" title="API requests: GET /api/v1/certificates, dev: 200">
+              <span class="clip"><span style="color: var(--fg-strong)">API requests</span> GET /api/v1/certificates, dev: 200</span>
+              <time>10:50</time>
+            </a>
+            <a class="rl" href="#" title="Service Bus: 2 dead letters, names and errors">
+              <span class="clip"><span style="color: var(--fg-strong)">Service Bus</span> 2 dead letters, names and errors</span>
+              <time>10:51</time>
+            </a>
+          </div>
+        </section>
+        <section class="det" aria-label="Restored Certificates:Issuer">
+          <div class="sh">
+            <span class="fwf" aria-label="Lead" data-r="lead" role="img" title="Lead">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M4 14.25V2.25"></path>
+                <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+              </svg>
+            </span>
+            <h2 class="clip" title="Restored Certificates:Issuer">Restored Certificates:Issuer</h2>
+            <span class="n">11:01</span>
+          </div>
+          <pre class="code" style="overflow:hidden" data-keep=""><span class="sx" data-keep="">az</span><span data-keep=""> appconfig kv restore --name appcs-orders-np-eus-001 --key </span><span class="ss" data-keep="">"Certificates:Issuer"</span><span data-keep=""> --datetime </span><span class="ss" data-keep="">"2026-12-26T10:36:00Z"</span><span data-keep=""> --yes</span></pre>
+          <dl class="kv">
+            <dt>Does</dt>
+            <dd>Put back the value from 10:36</dd>
+            <dt>As</dt>
+            <dd>you, Contributor until 12:40</dd>
+            <dt>Asked</dt>
+            <dd>11:01, on the key</dd>
+            <dt>Answered</dt>
+            <dd>Restore, 11:02</dd>
+            <dt>Result</dt>
+            <dd>orders-ca-01. The failures stopped at 11:04</dd>
+            <dt>Undo</dt>
+            <dd>The same command with 10:38</dd>
+          </dl>
+          <div style="display: flex; gap: 8px">
+            <a class="btn sm" href="#">Open the Key</a>
+            <button class="btn ghost sm" title="Ask the Lead about this (⌥⌘I)">Ask the Lead</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+  <footer class="stat">
+    <span class="fsw" aria-label="Follow" data-on="false" data-r="lead" role="group">
+      <a class="ib" aria-label="Follow" href="#" title="Follow (⌃⌥F)">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M2.5 5.5V3.5A1 1 0 0 1 3.5 2.5H5.5M10.5 2.5H12.5A1 1 0 0 1 13.5 3.5V5.5M13.5 10.5V12.5A1 1 0 0 1 12.5 13.5H10.5M5.5 13.5H3.5A1 1 0 0 1 2.5 12.5V10.5">
+          </path>
+          <circle cx="8" cy="8" fill="currentColor" r="2.25" stroke="none"></circle>
+        </svg>
+      </a>
+      <a class="ib whm" aria-label="Who to Follow" href="#" title="Who to Follow">
+        <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+          <path d="M3.5 6 8 10.5 12.5 6"></path>
+        </svg>
+      </a>
+    </span>
+    <span class="path clip">Factory <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">What the agents did</span></span>
+    <span class="end"><span class="bi">14:05</span></span>
+  </footer>
+</div>

@@ -1,0 +1,26 @@
+{
+  "title": "Settings: how agents are followed",
+  "group": "azure-agents-followed",
+  "place": 320,
+  "ownStyles": true,
+  "rows": [
+    { "id": "the-rest-of-the-ide", "title": "The rest of the IDE" }
+  ],
+  "frames": [
+    {
+      "id": "follow-settings",
+      "title": "Settings: how agents are followed",
+      "caption": "Follow for agents in Azure, the database, requests, the browser and the terminal.",
+      "row": "the-rest-of-the-ide",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 724,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 784 },
+        { "id": "permissions", "title": "Permissions", "height": 1008 },
+        { "id": "notifications", "title": "Notifications", "height": 1076 }
+      ]
+    }
+  ]
+}

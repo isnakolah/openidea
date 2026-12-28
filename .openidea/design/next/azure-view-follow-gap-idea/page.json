@@ -1,0 +1,24 @@
+{
+  "title": "What if: the same trouble, read twice",
+  "group": "azure-agents-followed",
+  "place": 350,
+  "ownStyles": true,
+  "rows": [
+    { "id": "explorations", "title": "Explorations" }
+  ],
+  "frames": [
+    {
+      "id": "follow-gap-idea",
+      "title": "What if: the same trouble, read twice",
+      "caption": "An idea nobody has chosen yet. Follow for agents in Azure, the database, requests, the browser and the terminal.",
+      "row": "explorations",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 900,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 906 }
+      ]
+    }
+  ]
+}

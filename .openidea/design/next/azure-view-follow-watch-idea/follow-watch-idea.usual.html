@@ -1,0 +1,235 @@
+<div class="ide shell fz" style="min-height: 760px;position:relative;inset:auto;box-sizing:border-box;width:1440px;height:766px" data-theme="dark">
+  <div class="mid">
+    <main class="page" aria-label="Azure">
+      <div class="bar">
+        <nav aria-label="Views">
+          <a class="view" href="#">Board</a>
+          <button class="view">Standup</button>
+          <button class="view">Design</button>
+          <button class="view">Browser</button>
+          <button class="view">Factory</button>
+          <a class="view" aria-current="page" href="#">Azure</a>
+        </nav>
+      </div>
+      <div class="tabs">
+        <nav aria-label="Azure">
+          <a class="tab" aria-current="false" href="#">System</a>
+          <a class="tab" aria-current="false" href="#">Environments</a>
+          <a class="tab" aria-current="page" href="#">Resources</a>
+          <a class="tab" aria-current="false" href="#">Pipelines <span class="badge" title="Runs that wait for you or failed">2</span></a>
+          <a class="tab" aria-current="false" href="#">Alerts</a>
+          <a class="tab" aria-current="false" href="#">Logs</a>
+          <a class="tab" aria-current="false" href="#">Access</a>
+          <a class="tab" aria-current="false" href="#">Cost</a>
+        </nav>
+        <span style="flex: 1"></span>
+        <a class="ib" aria-label="Search Azure" href="#" title="Search Azure">
+          <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+            <circle cx="7" cy="7" r="4.5"></circle>
+            <path d="m10.5 10.5 3 3"></path>
+          </svg>
+        </a>
+        <a class="vpn" href="#" title="Connected. Private resources can be read"><span class="mk" aria-label="Connected" data-s="ok" role="img"></span>VPN</a>
+        <div class="time" aria-label="Time" data-past="false" role="group">
+          <button class="ib" aria-label="Pause" title="Pause">
+            <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+              <path d="M5.5 3.5v9M10.5 3.5v9"></path>
+            </svg>
+          </button>
+          <span class="mono">11:05:20</span>
+          <span>live</span>
+        </div>
+      </div>
+      <div class="body">
+        <nav class="crumbs" aria-label="Breadcrumb">
+          <a href="#">Resources</a>
+          <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+            <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+          </svg>
+          <span aria-current="page">App Configuration <span class="mono">appcs-orders-np-eus-001</span></span>
+        </nav>
+        <header class="head">
+          <div class="state">
+            <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+            <h1>App Configuration in nonprod is healthy</h1>
+            <span class="sub clip" title="Certificates:Issuer is back since 11:02">Certificates:Issuer is back since 11:02</span>
+            <span class="env" data-env="nonprod">nonprod</span>
+          </div>
+        </header>
+        <section class="sec" aria-label="Keys">
+          <div class="sh">
+            <h2>Keys</h2>
+            <span class="n">143</span>
+          </div>
+          <div class="tbl" style="--cols: 12px minmax(0,1fr) 168px 168px 168px 56px" aria-label="Keys" role="table">
+            <div class="tr th" role="row">
+              <span></span>
+              <span role="columnheader">Key</span>
+              <span role="columnheader">dev</span>
+              <span role="columnheader">nonprod</span>
+              <span role="columnheader">prod</span>
+              <span class="num" role="columnheader">Changed</span>
+            </div>
+            <div class="tr" role="row">
+              <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+              <span class="cel mono" role="cell"><span class="clip" title="Certificates:Issuer">Certificates:Issuer</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="orders-ca-01">orders-ca-01</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="orders-ca-01">orders-ca-01</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="orders-ca-01">orders-ca-01</span></span>
+              <span class="cel num" role="cell">11:02</span>
+            </div>
+            <div class="tr" role="row">
+              <span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="Certificates:IssuerName">Certificates:IssuerName</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="–">–</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="orders-ca-01">orders-ca-01</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="–">–</span></span>
+              <span class="cel num" role="cell">10:37</span>
+            </div>
+            <div class="tr" role="row">
+              <span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="Certificates:RotationDays">Certificates:RotationDays</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="14">14</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="14">14</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="30">30</span></span>
+              <span class="cel num" role="cell">12 Nov</span>
+            </div>
+            <div class="tr" role="row">
+              <span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="Certificates:ExpiryWarningDays">Certificates:ExpiryWarningDays</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="30">30</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="30">30</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="30">30</span></span>
+              <span class="cel num" role="cell">18 Dec</span>
+            </div>
+            <div class="tr" role="row">
+              <span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="Cache:TtlMinutes">Cache:TtlMinutes</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="5">5</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="15">15</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="60">60</span></span>
+              <span class="cel num" role="cell">12 Nov</span>
+            </div>
+            <div class="tr" role="row">
+              <span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="Import:MaxRows">Import:MaxRows</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="5000">5000</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="5000">5000</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="–">–</span></span>
+              <span class="cel num" role="cell">4 Dec</span>
+            </div>
+            <div class="tr" role="row">
+              <span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="Logging:LogLevel:Default">Logging:LogLevel:Default</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="Information">Information</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="Information">Information</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="Warning">Warning</span></span>
+              <span class="cel num" role="cell">2 Oct</span>
+            </div>
+            <div class="tr" role="row">
+              <span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="OpenTelemetry:SamplingRatio">OpenTelemetry:SamplingRatio</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="1.0">1.0</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="1.0">1.0</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="0.1">0.1</span></span>
+              <span class="cel num" role="cell">2 Oct</span>
+            </div>
+            <div class="tr" role="row">
+              <span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="ServiceBus:MaxConcurrentCalls">ServiceBus:MaxConcurrentCalls</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="2">2</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="4">4</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="16">16</span></span>
+              <span class="cel num" role="cell">2 Oct</span>
+            </div>
+            <div class="tr" role="row">
+              <span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="ServiceBus:Topic">ServiceBus:Topic</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="sbt-fulfilment">sbt-fulfilment</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="sbt-fulfilment">sbt-fulfilment</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="sbt-fulfilment">sbt-fulfilment</span></span>
+              <span class="cel num" role="cell">2 Oct</span>
+            </div>
+            <div class="tr" role="row">
+              <span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="ServiceBus:Subscription">ServiceBus:Subscription</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="sbts-orders">sbts-orders</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="sbts-orders">sbts-orders</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="sbts-orders">sbts-orders</span></span>
+              <span class="cel num" role="cell">2 Oct</span>
+            </div>
+            <div class="tr" role="row">
+              <span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="Sentinel">Sentinel</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="41">41</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="43">43</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="12">12</span></span>
+              <span class="cel num" role="cell">18 Dec</span>
+            </div>
+          </div>
+          <div class="float wf" style="left: 160px; top: 80px" aria-label="Alert me when" role="dialog">
+            <header>
+              <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                <path d="M4 11V7a4 4 0 0 1 8 0v4l1 1H3ZM6.75 13.75h2.5"></path>
+              </svg>
+              <span class="clip">Alert me when <span class="mono">Certificates:Issuer</span></span>
+            </header>
+            <div class="wl">
+              <span class="k">In nonprod</span>
+              <button class="dsel" aria-haspopup="listbox">is empty again<svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></button>
+            </div>
+            <div class="wl">
+              <span class="k">Until</span>
+              <button class="dsel" aria-haspopup="listbox">ORD-812 is delivered<svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></button>
+            </div>
+            <div class="wl">
+              <span class="k">Looks</span>
+              <button class="dsel" aria-haspopup="listbox">every 5 minutes<svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></button>
+              <span style="color: var(--fg-muted)">12 of 600 reads an hour</span>
+            </div>
+            <div class="wl">
+              <button class="tick" aria-checked="true" aria-label="The Lead finds out why first" role="checkbox">
+                <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                  <path d="m3.5 8.5 3 3 6-7"></path>
+                </svg>
+              </button>
+              <span>The Lead finds out why, then tells me</span>
+            </div>
+            <footer>
+              <button class="btn">Cancel</button>
+              <button class="btn primary">Watch It</button>
+            </footer>
+          </div>
+        </section>
+        <section class="sec" aria-label="History of Certificates:Issuer">
+          <div class="sh">
+            <h2>History of <span class="mono">Certificates:Issuer</span></h2>
+          </div>
+          <div class="tbl" style="--cols: 56px minmax(0,1fr) 88px 88px" aria-label="History" role="table">
+            <div class="tr" role="row"><span class="mono">11:02</span><span>Restored to orders-ca-01</span><a class="mono" href="#">you</a><span>–</span></div>
+            <div class="tr" role="row"><span class="mono">10:37</span><span>Emptied in nonprod</span><a class="mono" href="#">#51941</a><span>PR 8837</span></div>
+            <div class="tr" role="row"><span class="mono">18 Nov</span><span>Set to orders-ca-01</span><a class="mono" href="#">#50288</a><span>PR 8590</span></div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+  <footer class="stat">
+    <span class="fsw" aria-label="Follow" data-on="false" data-r="lead" role="group">
+      <a class="ib" aria-label="Follow" href="#" title="Follow (⌃⌥F)">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M2.5 5.5V3.5A1 1 0 0 1 3.5 2.5H5.5M10.5 2.5H12.5A1 1 0 0 1 13.5 3.5V5.5M13.5 10.5V12.5A1 1 0 0 1 12.5 13.5H10.5M5.5 13.5H3.5A1 1 0 0 1 2.5 12.5V10.5">
+          </path>
+          <circle cx="8" cy="8" fill="currentColor" r="2.25" stroke="none"></circle>
+        </svg>
+      </a>
+      <a class="ib whm" aria-label="Who to Follow" href="#" title="Who to Follow">
+        <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+          <path d="M3.5 6 8 10.5 12.5 6"></path>
+        </svg>
+      </a>
+    </span>
+    <span class="path clip">Azure <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">App Configuration</span></span>
+    <span class="end"><span class="bi">main</span></span>
+  </footer>
+</div>

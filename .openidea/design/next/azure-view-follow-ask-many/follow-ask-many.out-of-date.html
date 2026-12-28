@@ -1,0 +1,200 @@
+<div class="ide shell fz" style="min-height: 900px;position:relative;inset:auto;box-sizing:border-box;width:1440px;height:906px" data-theme="dark">
+  <div class="mid">
+    <main class="page" aria-label="Azure">
+      <div class="tabs">
+        <nav aria-label="Azure">
+          <button class="tab">System</button>
+          <button class="tab">Environments</button>
+          <button class="tab" aria-current="page">Resources</button>
+          <button class="tab">Pipelines</button>
+          <button class="tab">Alerts</button>
+          <button class="tab">Logs</button>
+        </nav>
+        <span style="flex: 1"></span>
+        <div class="time" aria-label="Time" role="group">
+          <button class="ib" aria-label="Pause" title="Pause">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M5.5 3.5v9M10.5 3.5v9"></path>
+            </svg>
+          </button>
+          <span class="mono">10:46:20</span>
+          <span class="wd">live</span>
+        </div>
+      </div>
+      <div class="body">
+        <nav class="crumbs" aria-label="Breadcrumb">
+          <span>Resources</span>
+          <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+            <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+          </svg>
+          <span aria-current="page">App Configuration <span class="mono">appcs-orders-np-eus-001</span></span>
+        </nav>
+        <header class="head">
+          <div class="state">
+            <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+            <h1>App Configuration in nonprod is healthy</h1>
+            <span class="sub clip facts" title="143 keys">143 keys</span>
+            <span class="env" data-env="nonprod">nonprod</span>
+          </div>
+        </header>
+        <section class="sec" aria-label="Keys">
+          <div class="sh">
+            <h2>Keys</h2>
+            <span class="n">143</span>
+          </div>
+          <div class="tbl" style="--cols: 12px minmax(0,1fr) 104px 104px 104px 72px" aria-label="Keys" role="table">
+            <div class="tr th" role="row">
+              <span></span>
+              <span role="columnheader">Key</span>
+              <span role="columnheader">dev</span>
+              <span role="columnheader">nonprod</span>
+              <span role="columnheader">prod</span>
+              <span class="num" role="columnheader">Changed</span>
+            </div>
+            <div class="tr" role="row">
+              <span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="Import:MaxRows">Import:MaxRows</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="5000">5000</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="8000">8000</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="–">–</span></span>
+              <span class="cel num" role="cell"><span class="clip" title="10:31">10:31</span></span>
+            </div>
+          </div>
+          <div class="chg" aria-label="Raise Import:MaxRows to 10000?" role="group">
+            <header>
+              <span class="fwf" aria-label="Lead" data-r="lead" role="img" title="Lead">
+                <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                  <path d="M4 14.25V2.25"></path>
+                  <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+                </svg>
+              </span>
+              <b class="clip" style="flex: 1">Raise Import:MaxRows to 10000?</b>
+              <button class="btn ghost" title="Show the next change">4 of 6</button>
+              <span class="env" data-env="nonprod">nonprod</span>
+            </header>
+            <footer>
+              <span class="clip" style="flex: 1">Out of date: Noor Bakr set it to 8000 at 10:31. Nothing ran</span>
+              <button class="btn">Dismiss</button>
+            </footer>
+          </div>
+          <div class="tbl" style="--cols: 12px minmax(0,1fr) 104px 104px 104px 72px" aria-label="Keys, more" role="table">
+            <div class="tr" role="row">
+              <span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="Cache:TtlMinutes">Cache:TtlMinutes</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="5">5</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="15">15</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="60">60</span></span>
+              <span class="cel num" role="cell"><span class="clip" title="12 Nov">12 Nov</span></span>
+            </div>
+            <div class="tr" role="row">
+              <span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="Certificates:Issuer">Certificates:Issuer</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="orders-ca-01">orders-ca-01</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="orders-ca-01">orders-ca-01</span></span>
+              <span class="cel mono" role="cell"><span class="clip" title="orders-ca-01">orders-ca-01</span></span>
+              <span class="cel num" role="cell"><span class="clip" title="26 Dec">26 Dec</span></span>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+    <aside class="lead" style="width: 320px" aria-label="Lead">
+      <header>
+        <span class="fwf" aria-hidden="true" data-r="lead">
+          <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+            <path d="M4 14.25V2.25"></path>
+            <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+          </svg>
+        </span>
+        <h2 style="flex: 1">Lead</h2>
+        <button class="ib" aria-label="More" title="More">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+          </svg>
+        </button>
+        <button class="ib" aria-label="Hide (⇧Esc)" title="Hide (⇧Esc)">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="m4 4 8 8M12 4l-8 8"></path>
+          </svg>
+        </button>
+      </header>
+      <div class="log">
+        <article>
+          <header>
+            <span class="fwf" aria-hidden="true" data-r="lead">
+              <svg aria-hidden="true" fill="none" height="13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="13">
+                <path d="M4 14.25V2.25"></path>
+                <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+              </svg>
+            </span>
+            <b>Lead</b>
+            <span>10:41</span>
+          </header>
+          <p class="read">Six things wait for a yes. None of them holds up another, so take them in any order.</p>
+        </article>
+      </div>
+      <div style="padding: 0 4px 4px">
+        <div class="rmh">
+          <span style="flex: 1">6 changes wait</span>
+          <button class="btn ghost sm" title="Answer the Next Change">Next</button>
+        </div>
+        <div class="queue" aria-label="Changes that wait" role="group">
+          <button class="rl" aria-current="false" title="Send 10% of prod to r-c41e7?">
+            <span class="mk" aria-label="Waits for you" data-s="wait" role="img"></span>
+            <span class="clip">Send 10% of prod to r-c41e7</span>
+            <span class="env" data-env="prod">prod</span>
+            <time>10:02</time>
+          </button>
+          <button class="rl" aria-current="false" title="Replay 2 dead letters?">
+            <span class="mk" aria-label="Waits for you" data-s="wait" role="img"></span>
+            <span class="clip">Replay 2 dead letters</span>
+            <span class="env" data-env="nonprod">nonprod</span>
+            <time>10:06</time>
+          </button>
+          <button class="rl" aria-current="false" title="Set the api’s limit back to 4 replicas?">
+            <span class="mk" aria-label="Waits for you" data-s="wait" role="img"></span>
+            <span class="clip">Set the api’s limit back to 4 replicas</span>
+            <span class="env" data-env="nonprod">nonprod</span>
+            <time>10:19</time>
+          </button>
+          <button class="rl" aria-current="step" title="Raise Import:MaxRows to 10000? Out of date">
+            <span class="mk" aria-label="Out of date" data-s="none" role="img"></span>
+            <span class="clip">Raise Import:MaxRows to 10000</span>
+            <span class="env" data-env="nonprod">nonprod</span>
+            <time>10:24</time>
+          </button>
+          <button class="rl" aria-current="false" title="Delete 37 untagged images?">
+            <span class="mk" aria-label="Waits for you" data-s="wait" role="img"></span>
+            <span class="clip">Delete 37 untagged images</span>
+            <span class="env" data-env="nonprod">nonprod</span>
+            <time>10:33</time>
+          </button>
+          <button class="rl" aria-current="false" title="Restart the api in dev?">
+            <span class="mk" aria-label="Waits for you" data-s="wait" role="img"></span>
+            <span class="clip">Restart the api in dev</span>
+            <span class="env" data-env="dev">dev</span>
+            <time>10:41</time>
+          </button>
+        </div>
+        <div class="told" style="padding: 0 8px; box-shadow: inset 0 1px 0 var(--border-content)" title="Contributor on nonprod, active through PIM until 12:30">
+          <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+            <circle cx="8" cy="8" r="5.5"></circle>
+            <path d="M8 5v3l2 1.5"></path>
+          </svg>
+          <span class="clip" style="flex: 1">Your role ends at 12:30. 2 need it</span>
+        </div>
+      </div>
+      <div class="ask">
+        <div class="field">
+          <input aria-label="Write to the Lead" placeholder="Write to the Lead" type="text">
+          <button class="ib" aria-label="Send (⌘↩)" title="Send (⌘↩)">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 13V3.5M4 7.5l4-4 4 4"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </aside>
+  </div>
+  <footer class="stat"><span class="fsw" aria-label="Follow" data-on="false" data-r="lead" role="group"><a class="ib" aria-label="Follow" href="#" title="Follow (⌃⌥F)"><svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16"><path d="M2.5 5.5V3.5A1 1 0 0 1 3.5 2.5H5.5M10.5 2.5H12.5A1 1 0 0 1 13.5 3.5V5.5M13.5 10.5V12.5A1 1 0 0 1 12.5 13.5H10.5M5.5 13.5H3.5A1 1 0 0 1 2.5 12.5V10.5"></path><circle cx="8" cy="8" fill="currentColor" r="2.25" stroke="none"></circle></svg></a><a class="ib whm" aria-label="Who to Follow" href="#" title="Who to Follow"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></a></span><span class="path clip">Azure <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">A change that waits</span></span><span class="end"><span class="bi" style="gap: 6px"><span class="mk" aria-hidden="true" data-s="wait"></span>6 changes wait</span><span class="bi">main</span></span></footer>
+</div>
