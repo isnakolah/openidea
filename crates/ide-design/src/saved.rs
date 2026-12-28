@@ -121,6 +121,8 @@ pub struct SavedBook {
     samples: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     foundations: Option<Foundations>,
+    #[serde(default, rename = "foundationsLeft", skip_serializing_if = "Vec::is_empty")]
+    foundations_left: Vec<DesignFoundationsLeft>,
     #[serde(flatten)]
     rest: Rest,
 }
@@ -464,6 +466,7 @@ impl SavedBook {
             capture: said(book.capture.clone()),
             samples: book.samples.clone(),
             foundations: book.foundations_read.then_some(Foundations::Read),
+            foundations_left: book.foundations_left.clone(),
             rest: at.kept(&book.unknown, ""),
         }
     }
@@ -485,6 +488,7 @@ impl SavedBook {
         book.built_by = self.built.unwrap_or_else(|| DesignBuiltBy::usual(book.capture.as_deref()));
         book.samples = self.samples;
         book.foundations_read = self.foundations.is_some();
+        book.foundations_left = self.foundations_left;
     }
 }
 

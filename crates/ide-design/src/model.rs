@@ -37,6 +37,17 @@ ipc! {
     }
 }
 ipc! { enum DesignKind { Colour, Type, Spacing, Component, Screen, Asset } }
+
+ipc! {
+    /// What the reading of the project's code left out of one kind.
+    struct DesignFoundationsLeft {
+        kind: DesignKind,
+        /// Over the limit: those the code uses least.
+        left: u32,
+        /// The privacy scan stopped them.
+        withheld: u32,
+    }
+}
 ipc! { enum DesignState { InUse, Proposed, Drawing, Retired } }
 ipc! { #[derive(Default)] enum CommentState { #[default] Open, Drawing, Changed, Resolved } }
 ipc! { enum ChoiceState { Open, Chosen } }
@@ -92,6 +103,9 @@ ipc! {
         /// The project's colours, type and spacing were read into the entries, also when it has none.
         #[serde(default, skip_serializing_if = "no")]
         foundations_read: bool,
+        /// The kinds of which the project has more than the book took.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        foundations_left: Vec<DesignFoundationsLeft>,
         /// The lines of the tokens in their files, by entry. Only worked out to be shown.
         #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
         token_lines: BTreeMap<String, u32>,

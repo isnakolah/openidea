@@ -26,13 +26,26 @@ export type DesignFoundations = {
 };
 ```
 
-## Two new fields of `DesignBook` (both `_Serialize` and `_Deserialize`)
+## Three new fields of `DesignBook` (both `_Serialize` and `_Deserialize`)
 
 ```ts
   /**  The project's colours, type and spacing were read into the entries, also when it has none. */
   foundationsRead?: boolean,
+  /**  The kinds of which the project has more than the book took. */
+  foundationsLeft?: DesignFoundationsLeft[],
   /**  The lines of the tokens in their files, by entry. Only worked out to be shown. */
   tokenLines?: { [key in string]: number },
+```
+
+```ts
+/**  What the reading of the project's code left out of one kind. */
+export type DesignFoundationsLeft = {
+  kind: DesignKind,
+  /**  Over the limit: those the code uses least. */
+  left: number,
+  /**  The privacy scan stopped them. */
+  withheld: number,
+};
 ```
 
 - Not `foundationsRead` and a section is empty: "Not read from the project yet." With it: there are none.
@@ -43,7 +56,8 @@ export type DesignFoundations = {
 
 ## In the files
 
-`book.json` gets `"foundations": "read"`. The entries have `"made": "capture"`.
+`book.json` gets `"foundations": "read"` and, when something was left out,
+`"foundationsLeft": [{ "kind": "colour", "left": 230, "withheld": 0 }]`. The entries have `"made": "capture"`.
 
 ## The command line
 

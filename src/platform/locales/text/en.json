@@ -18998,6 +18998,8 @@
   "This project has no typography tokens.": "This project has no typography tokens.",
   "This project has no spacing tokens.": "This project has no spacing tokens.",
   "Open {path}": "Open {path}",
+  "{shown} of {total}, the ones the code uses most.": "{shown} of {total}, the ones the code uses most.",
+  "{count} left out by the privacy scan.": "{count} left out by the privacy scan.",
   "Approve This Design": "Approve This Design",
   "Take Back the Approval": "Take Back the Approval",
   "Open the Story": "Open the Story",

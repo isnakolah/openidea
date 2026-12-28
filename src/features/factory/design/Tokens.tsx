@@ -9,6 +9,7 @@ import { Button, Spinner, tooltipAttrs } from "@/ui";
 import { Tag } from "../shared/ui";
 import { addFiles } from "./addFiles";
 import {
+  entriesOf,
   firstFamily,
   isCorner,
   isGenericFamily,
@@ -156,6 +157,21 @@ function useSpecimens(book: DesignBook): string[] {
   return specimensOf(book, project ?? "OpenIDEA");
 }
 
+/** Says that a section is not all the project has. */
+export function LeftOut({ book, kind }: { book: DesignBook; kind: DesignKind }) {
+  const tx = useTx();
+  const { left = 0, withheld: count = 0 } = book.foundationsLeft?.find((l) => l.kind === kind) ?? {};
+  if (!left && !count) return null;
+  const shown = entriesOf(book, kind).filter((e) => e.captured).length;
+  const total = shown + left;
+  return (
+    <p className={styles.leftOut}>
+      {left > 0 && <span>{tx`${shown} of ${total}, the ones the code uses most.`}</span>}
+      {count > 0 && <span>{tx`${count} left out by the privacy scan.`}</span>}
+    </p>
+  );
+}
+
 /** Typography or spacing in its groups; a group with nothing in it is left out. */
 export function TokenGroups({ book, kind, entries }: { book: DesignBook; kind: DesignKind; entries: DesignEntry[] }) {
   const tx = useTx();
@@ -240,6 +256,8 @@ export function Nothing({ book, kind }: { book: DesignBook; kind: DesignKind }) 
   const [why, setWhy] = useState<string | null>(null);
   const none = NONE[kind];
   if (!none) return <p className={styles.none}>{tx("Nothing here yet. It appears when a design is made or added.")}</p>;
+  // All there are were left out, and the line over this says so.
+  if (book.foundationsLeft?.some((l) => l.kind === kind)) return null;
   if (book.foundationsRead)
     return (
       <div className={styles.empty}>
