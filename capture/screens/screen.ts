@@ -40,6 +40,8 @@ export interface Screen {
   /** The file under `src/` that makes it: the frame becomes a component entry. */
   component?: string;
   open(page: Page): Promise<void>;
+  /** Once everything is loaded: puts right what depends on which part of the app came first. */
+  rest?(page: Page): Promise<void>;
   states: ScreenState[];
 }
 
@@ -49,6 +51,8 @@ declare global {
     // oxlint-disable-next-line typescript/no-explicit-any -- the module is known only where it is asked for
     load(path: string): Promise<any>;
     inpage: typeof InPage;
+    /** What had the focus since the page began, the last one last. */
+    hadFocus: Element[];
   }
 }
 

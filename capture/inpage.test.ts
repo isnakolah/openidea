@@ -53,11 +53,13 @@ describe("cutting a drawing out", () => {
       <p style="display: none">Gone</p>
       <p style="position: absolute; visibility: hidden">Hidden</p>
       <b data-at="0 0 0 0">No size</b>
+      <div style="position: absolute" data-kept-hidden>Behind</div>
+      <div style="position: absolute; width: 199px" data-content-width></div>
       <i aria-live="polite" data-at="0 0 1 1">Said aloud</i>
       <script>1</script>
     </div>`);
     expect(root.textContent!.replace(/\s+/g, " ").trim()).toBe("Shown");
-    expect(root.querySelector("script")).toBeNull();
+    expect(root.querySelector("script, [style*='199px']")).toBeNull();
   });
 
   it("keeps the place of a hidden thing that others stand beside", () => {

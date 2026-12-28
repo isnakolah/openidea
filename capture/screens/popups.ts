@@ -243,7 +243,9 @@ const editor: PopupScreen[] = [
     covers: [],
     async open(page) {
       await openWorkbench(page);
-      await openFromTree(page, "settings.gradle.kts");
+      const editor = await openFromTree(page, "settings.gradle.kts");
+      // It opens beside what has the focus.
+      await expect(editor.locator(".cm-content")).toBeFocused();
       await act(page, "navigate.selectIn");
       await menuOf(page, "Select In");
     },

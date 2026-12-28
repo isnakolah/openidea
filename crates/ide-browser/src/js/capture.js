@@ -347,9 +347,16 @@ const NEVER = new Set(["script", "noscript", "link", "meta", "style", "template"
 const isGrid = (display        ) => display.includes("grid") || display.includes("table");
 const outOfFlow = (style                     ) => style.position === "absolute" || style.position === "fixed";
 
+/** What has a size and is not drawn: a tab kept behind the shown one, and the measure of a list's widest row. */
+const isUnseen = (el         , style                     ) =>
+  style.getPropertyValue("content-visibility") === "hidden" ||
+  el.hasAttribute("data-kept-hidden") ||
+  el.hasAttribute("data-content-width");
+
 function isNothing(el         , style                     , parent                            )          {
   if (style.display === "none") return true;
   if (style.display === "contents" || ALWAYS.has(el.localName)) return false;
+  if (outOfFlow(style) && isUnseen(el, style)) return true;
   const box = el.getBoundingClientRect();
   const hidden = style.visibility === "hidden" && ![...el.querySelectorAll("*")].some(isShown);
   // A hidden thing still keeps its place among the others.

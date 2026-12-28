@@ -108,7 +108,14 @@ function scenes(registry: Registry, groups: readonly string[]): Screen[] {
         open: async (page: Page) => {
           await openScene(page, name);
           if (name === "Retro") await holdFocus(page.getByRole("heading", { name: "Looking back" }));
+        },
+        async rest(page) {
+          // The conversation stands at its end, also when the parts below it came late.
+          for (const toEnd of await page.getByRole("button", { name: "Jump to Latest" }).all())
+            // oxlint-disable-next-line no-await-in-loop -- there is one, or none
+            await toEnd.dispatchEvent("click");
           if (WRITES_TO_LEAD.has(name)) await holdFocus(page.getByRole("textbox", { name: "Message", exact: true }));
+          if (name === "Empty") await holdFocus(page.getByRole("button", { name: "New Task", exact: true }));
         },
         states: [USUAL],
       })),

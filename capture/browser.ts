@@ -54,6 +54,7 @@ export async function freshPage(browser: Browser, address: string, id: string, s
     // The empty page before the first address has no storage.
     if (location.protocol.startsWith("http")) localStorage.setItem("openidea.theme", JSON.stringify({ theme: "dark" }));
   });
+  await page.addInitScript(rememberFocus);
   await page.addInitScript(inpageScript());
   const open = new Set<Request>();
   page.on("request", (request) => open.add(request));
@@ -111,6 +112,20 @@ async function openPopup(page: Page, part: string): Promise<ElementHandle<Elemen
   }, part);
   return found.asElement() as ElementHandle<Element> | null;
 }
+
+/** What had the focus, the last one last. */
+const rememberFocus = () => {
+  const had: Element[] = (window.hadFocus = []);
+  document.addEventListener("focusin", (e) => had.push(e.target as Element), true);
+};
+
+/** An open popup keeps the focus it took. The page under it may ask for it later, when it is loaded. */
+const focusInside = (part: ElementHandle<Element>) =>
+  part.evaluate((root) => {
+    if (!root.matches("[data-popup], [role=dialog]") || root.contains(document.activeElement)) return;
+    const last = window.hadFocus.findLast((el) => el.isConnected && root.contains(el));
+    (last as HTMLElement | undefined)?.focus({ preventScroll: true });
+  });
 
 /** A centred dialog may stand or end between two pixels, where it is drawn otherwise than in the book. */
 const toWholePixels = (part: ElementHandle<Element>) =>
@@ -183,7 +198,11 @@ export async function draw(browser: Browser, address: string, screen: Screen, st
       style.textContent = css;
       document.head.append(style);
     }, STILL);
-    const spinner = await settled(page);
+    let spinner = await settled(page);
+    if (screen.rest) {
+      await screen.rest(page);
+      spinner = await settled(page);
+    }
     // From here on the clock says the same on every run, however long it took to get here.
     await page.clock.pauseAt(SHOWN_AT);
     await page.clock.runFor(100);
@@ -193,6 +212,7 @@ export async function draw(browser: Browser, address: string, screen: Screen, st
     const usual = page.locator(screen.orPopup && !(await page.locator(asked).count()) ? "#root" : asked).last();
     await usual.waitFor({ state: "visible" });
     const part = popup ?? ((await usual.elementHandle()) as ElementHandle<Element>);
+    await focusInside(part);
     await toWholePixels(part);
     const box = (await part.boundingBox())!;
     // Rounding down would wrap the last word of a part that is as wide as its text.

@@ -275,5 +275,12 @@ Written while the machine was in use elsewhere: **no test, type check or capture
   `cm__47f80b` (light). Without the new names their rules go to `earlier.css`, behind the theme's, and the gutter is white there.
 - Four scenes write in the conversation with the Lead, and the page beside it sometimes took the focus. The capture now holds
   it in the message box: CommentsResolved, LeadLong, MotionAsk, TaskTyping.
-- Not looked into, changed in one of the repeats: `checks`, `factory-proposal`, `setup-card`, `setup-tool`, `stuck`, `task-reword`,
-  `task-table`, `repos-board`, `factory-work/empty`, `tool-windows/project`, `editor-popups/select-in`.
+- `checks` and `stuck`: the drawing held the Work tab kept behind the shown one, measured at a chance moment. Nobody sees it, and it
+  is left out now, in 135 drawings, a fifth of all their text.
+- `setup-card`, `setup-tool`, `repos-board`: a popup that lost the focus to the page under it gets it back. `factory-work/empty`:
+  the focus is held on New Task. `select-in` waits for the editor to have the focus, beside which it opens.
+- `factory-proposal`: the conversation was not at its end. The capture goes there. **The app can do this too:** in `Talk.tsx` a scroll
+  event between two changes of size counts as reading further up. Not changed.
+- `tool-windows/project`: an unseen measure of the widest row, taken before the font was there, is left out.
+- `task-reword` has such a hidden tab too, which is probably its reason. `task-table` and the size in `page.json` of its page are not
+  explained: the first repeat's copy is gone.
