@@ -25553,5 +25553,17 @@
   "Later activity, at {laterAt}": "之后的活动，在 {laterAt}",
   "Requests and failed requests over the last 24 hours, in {steps} steps": "过去 24 小时的请求和失败请求，共 {steps} 段",
   "The higher the graph, the more happened. Drag along it, or click a mark to jump.": "图越高，发生的事越多。沿着图拖动，或点击标记跳转。",
-  "Time, over the last 24 hours. The graph shows how much happened": "时间，过去 24 小时。图显示发生了多少事"
+  "Time, over the last 24 hours. The graph shows how much happened": "时间，过去 24 小时。图显示发生了多少事",
+  "Families": "字体族",
+  "Sizes": "字号与尺寸",
+  "Weights": "字重",
+  "Line heights": "行高",
+  "Corners": "圆角",
+  "{family}, not installed here": "{family}，此处未安装",
+  "Not read from the project yet.": "尚未从项目中读取。",
+  "Read From the Project": "从项目中读取",
+  "This project has no colour tokens.": "此项目没有颜色变量。",
+  "This project has no typography tokens.": "此项目没有排版变量。",
+  "This project has no spacing tokens.": "此项目没有间距变量。",
+  "Open {path}": "打开 {path}"
 }

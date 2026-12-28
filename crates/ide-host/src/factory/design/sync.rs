@@ -763,7 +763,9 @@ pub async fn foundations(
     if let Some(factory) = factory
         && !factory.is_writer().await
     {
-        return Err(IdeError::unavailable("Another window of OpenIDEA runs this factory. Nothing was changed."));
+        return Err(IdeError::unavailable(
+            "Another OpenIDEA works on this factory now. Try again in a moment. Nothing was changed.",
+        ));
     }
     let desk = desk(paths);
     let mut memory = desk.work.lock().await;

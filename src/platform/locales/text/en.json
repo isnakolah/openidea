@@ -18986,5 +18986,17 @@
   "Later activity, at {laterAt}": "Later activity, at {laterAt}",
   "Requests and failed requests over the last 24 hours, in {steps} steps": "Requests and failed requests over the last 24 hours, in {steps} steps",
   "The higher the graph, the more happened. Drag along it, or click a mark to jump.": "The higher the graph, the more happened. Drag along it, or click a mark to jump.",
-  "Time, over the last 24 hours. The graph shows how much happened": "Time, over the last 24 hours. The graph shows how much happened"
+  "Time, over the last 24 hours. The graph shows how much happened": "Time, over the last 24 hours. The graph shows how much happened",
+  "Families": "Families",
+  "Sizes": "Sizes",
+  "Weights": "Weights",
+  "Line heights": "Line heights",
+  "Corners": "Corners",
+  "{family}, not installed here": "{family}, not installed here",
+  "Not read from the project yet.": "Not read from the project yet.",
+  "Read From the Project": "Read From the Project",
+  "This project has no colour tokens.": "This project has no colour tokens.",
+  "This project has no typography tokens.": "This project has no typography tokens.",
+  "This project has no spacing tokens.": "This project has no spacing tokens.",
+  "Open {path}": "Open {path}"
 }

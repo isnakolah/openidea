@@ -1523,6 +1523,14 @@ const own: FactoryClient = {
       repeated: false,
     };
   },
+  // The entries of the sample are its foundations.
+  foundations: async () => {
+    const scene = currentScene();
+    if (!scene?.design) return missing("design book");
+    const found = scene.design.entries.filter((e) => ["colour", "type", "spacing"].includes(e.kind)).length;
+    scene.design = { ...scene.design, foundationsRead: true };
+    return { found, new: 0, changed: 0, gone: 0, own: found, left: 0, withheld: 0 };
+  },
   skills: async () => currentScene()?.skills ?? [],
   search: async () => currentScene()?.hits ?? [],
   retros: async () => currentScene()?.retros ?? [],

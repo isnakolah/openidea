@@ -6,6 +6,7 @@ import type {
   DesignDrawing,
   DesignDrawingOf,
   DesignDrawRequest,
+  DesignFoundations,
   DesignRead,
   DesignVersion,
   FactoryAction,
@@ -96,6 +97,8 @@ export interface FactoryClient {
   draw(request: DesignDrawRequest): Promise<FactoryReceipt>;
   /** Asks a window to draw built screens, all without names; the job's number. */
   capture(wanted: { screens: string[]; find: boolean }): Promise<number>;
+  /** Reads the colours, type and spacing of the project's code into the book. */
+  foundations(): Promise<DesignFoundations>;
   skills(): Promise<Skill[]>;
   search(query: MemoryQuery): Promise<MemoryHit[]>;
   retros(): Promise<Retro[]>;
@@ -235,6 +238,7 @@ const hostClient: FactoryClient = {
   designDifference: (spot) => call(commands.factoryDesignDifference(spot)),
   draw: (request) => call(commands.factoryDesignDraw(request)),
   capture: (wanted) => call(commands.factoryDesignCapture(wanted)),
+  foundations: () => call(commands.factoryDesignFoundations()),
   skills: () => call(commands.factorySkills()),
   search: (query) => call(commands.factorySearch(query)),
   retros: () => call(commands.factoryRetros()),

@@ -14,7 +14,18 @@ import { CommentsPanel } from "./CommentsPanel";
 import { DesignEditor } from "./DesignEditor";
 import { forgetDrawings } from "./drawings";
 import { HistoryView } from "./HistoryView";
-import { framesOn, layOutBook, layOutOptions, stepComment, typeFacts, versionBefore } from "./model";
+import {
+  framesOn,
+  layOutBook,
+  layOutOptions,
+  spacingGroups,
+  specimensOf,
+  stepComment,
+  textFamilyOf,
+  typeGroups,
+  typeOf,
+  versionBefore,
+} from "./model";
 import { loadBook, moveFrames, openComment, openPage, setNarrow, showsOptions, useDesign, useSideList } from "./state";
 
 const host = vi.hoisted(() => ({
@@ -22,6 +33,7 @@ const host = vi.hoisted(() => ({
   design: vi.fn(),
   drawing: vi.fn(),
   drawingVersions: vi.fn(),
+  foundations: vi.fn(),
   snapshot: vi.fn(),
   task: vi.fn(),
 }));
@@ -383,8 +395,113 @@ it("finds the version a comment was about", () => {
   expect(versionBefore(checkout)?.digest).toBe("checkout-6");
 });
 
-it("reads the size and weight of a type style", () => {
-  expect(typeFacts("600 15px/20px Inter")).toEqual({ size: 15, weight: "semibold" });
-  expect(typeFacts("12px Inter")).toEqual({ size: 12, weight: "regular" });
-  expect(typeFacts("large")).toBeNull();
+const token = (kind: "type" | "spacing", name: string, value: string): DesignBook["entries"][number] => ({
+  ...book.entries[0]!,
+  id: name,
+  kind,
+  name,
+  value,
+  path: "src/styles/tokens.css",
+  captured: true,
+  versions: [],
+});
+const TYPE: readonly [string, string][] = [
+  ["fs-small", "11px"],
+  ["font-weight-strong", "600"],
+  ["font-mono", "Menlo, monospace"],
+  ["lh-text", "1.4"],
+  ["fs-large", "1.5rem"],
+  ["font-ui", "'Inter Variable', sans-serif"],
+  ["heading", "600 19px/24px Inter"],
+];
+/** The sample's book with the tokens of a style sheet in place of its own. */
+const withTokens = (): DesignBook => ({
+  ...book,
+  foundationsRead: true,
+  entries: [
+    ...book.entries.filter((e) => e.kind !== "type" && e.kind !== "spacing"),
+    ...TYPE.map(([name, value]) => token("type", name, value)),
+    token("spacing", "radius-card", "8px"),
+    token("spacing", "space-2", "8px"),
+    token("spacing", "space-1", "4px"),
+  ],
+  tokenLines: { "fs-large": 17 },
+});
+
+describe("the project's own tokens", () => {
+  it("tells what a type entry is by its value and its name", () => {
+    const of = (name: string, value: string) => typeOf(token("type", name, value));
+    expect(of("heading", "600 15px/20px Inter")).toEqual({ part: "style", px: 15, weight: 600, line: "20px" });
+    expect(of("text", "12px Inter")).toEqual({ part: "style", px: 12, weight: 400, line: undefined });
+    expect(of("fontSizeBody", "1rem")).toEqual({ part: "size", px: 16 });
+    expect(of("text-page", "clamp(20px, 4vw, 28px)")).toEqual({ part: "size", px: 28 });
+    expect(of("font-weight", "bold")).toEqual({ part: "weight", weight: 700 });
+    expect(of("lineHeightText", "18px")).toEqual({ part: "lineHeight", line: "18px" });
+    expect(of("font-ui", "Inter, sans-serif")).toEqual({ part: "family" });
+  });
+
+  it("puts them in groups, each in its order", () => {
+    const { entries, tokenLines } = withTokens();
+    const names = (groups: { title: string; entries: { name: string }[] }[]) =>
+      groups.map((g) => [g.title, ...g.entries.map((e) => e.name)]);
+    const of = (kind: string) => entries.filter((e) => e.kind === kind);
+    expect(names(typeGroups(of("type"), tokenLines))).toEqual([
+      ["Families", "font-mono", "font-ui"],
+      ["Sizes", "fs-large", "fs-small"],
+      ["Weights", "font-weight-strong"],
+      ["Line heights", "lh-text"],
+      ["Styles", "heading"],
+    ]);
+    expect(names(spacingGroups(of("spacing")))).toEqual([
+      ["Spacing", "space-1", "space-2"],
+      ["Corners", "radius-card"],
+    ]);
+  });
+
+  it("sets its words in the family of its text", () => {
+    expect(textFamilyOf(withTokens())).toBe("'Inter Variable', sans-serif");
+    expect(specimensOf(book, "Orders")).toContain("Checkout");
+    expect(specimensOf({ ...book, frames: [] }, "Orders")).toEqual(["Orders"]);
+  });
+
+  it("shows typography with the place of each, and a detail that leads there", async () => {
+    book = withTokens();
+    useDesign.setState({ view: "book", kind: "type" });
+    await show();
+    const sizes = screen.getByRole("region", { name: "Sizes" });
+    const large = within(sizes).getByRole("button", { name: /^fs-large/ });
+    expect(large).toHaveTextContent("1.5rem");
+    expect(within(sizes).getByRole("button", { name: "Open src/styles/tokens.css at line 17" })).toHaveTextContent(
+      "tokens.css:17",
+    );
+    fireEvent.click(large);
+    expect(large).toHaveAttribute("aria-pressed", "true");
+    const detail = screen.getByRole("complementary", { name: "fs-large" });
+    expect(within(detail).getByText("src/styles/tokens.css:17")).toBeTruthy();
+    expect(within(detail).queryByText("Earlier Drawings")).toBeNull();
+  });
+
+  it("reads them on a press, also without a factory, and says why it could not", async () => {
+    useFactory.setState({ factory: null });
+    const full = withTokens();
+    book = { ...book, entries: book.entries.filter((e) => e.kind !== "type") };
+    useDesign.setState({ view: "book", kind: "type" });
+    host.foundations.mockReset().mockRejectedValueOnce(new Error("No space left"));
+    await show();
+    expect(screen.getByText("Not read from the project yet.")).toBeTruthy();
+    expect(host.foundations).not.toHaveBeenCalled();
+    await press("Read From the Project");
+    expect(screen.getByText("No space left")).toBeTruthy();
+    host.foundations.mockImplementationOnce(async () => void (book = full));
+    await press("Read From the Project");
+    expect(screen.getByRole("region", { name: "Families" })).toBeTruthy();
+  });
+
+  it("says that a project has none once it was read", async () => {
+    book = { ...book, foundationsRead: true, entries: book.entries.filter((e) => e.kind !== "spacing") };
+    useDesign.setState({ view: "book", kind: "spacing" });
+    await show();
+    expect(screen.getByText("This project has no spacing tokens.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Read From the Project" })).toBeNull();
+  });
 });
