@@ -18986,5 +18986,20 @@
   "Later activity, at {laterAt}": "Later activity, at {laterAt}",
   "Requests and failed requests over the last 24 hours, in {steps} steps": "Requests and failed requests over the last 24 hours, in {steps} steps",
   "The higher the graph, the more happened. Drag along it, or click a mark to jump.": "The higher the graph, the more happened. Drag along it, or click a mark to jump.",
-  "Time, over the last 24 hours. The graph shows how much happened": "Time, over the last 24 hours. The graph shows how much happened"
+  "Time, over the last 24 hours. The graph shows how much happened": "Time, over the last 24 hours. The graph shows how much happened",
+  "Story": "Story",
+  "Starts when a Builder is free": "Starts when a Builder is free",
+  "{done} of {total} designs look as drawn": "{done} of {total} designs look as drawn",
+  "After #{number}": "After #{number}",
+  "Building {name}": "Building {name}",
+  "Nothing built yet. It is done when the design looks as drawn.": "Nothing built yet. It is done when the design looks as drawn.",
+  "Nothing built yet. It is done when both designs look as drawn.": "Nothing built yet. It is done when both designs look as drawn.",
+  "Nothing built yet. It is done when all {count} designs look as drawn.": "Nothing built yet. It is done when all {count} designs look as drawn.",
+  "Nothing built yet. Each sub-task is done when its designs look as drawn.": "Nothing built yet. Each sub-task is done when its designs look as drawn.",
+  "{name} looks as drawn": "{name} looks as drawn",
+  "{count} screen": "{count} screen",
+  "Compare with What Was Built": "Compare with What Was Built",
+  "{done} of {total} done, {designs} designs": "{done} of {total} done, {designs} designs",
+  "In its {total} sub-tasks.": "In its {total} sub-tasks.",
+  "Feature": "Feature"
 }
