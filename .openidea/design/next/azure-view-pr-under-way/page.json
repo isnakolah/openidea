@@ -1,0 +1,25 @@
+{
+  "title": "Review: the Lead has the comments",
+  "group": "azure-review",
+  "place": 190,
+  "ownStyles": true,
+  "rows": [
+    { "id": "comments-and-proof", "title": "Comments and proof" }
+  ],
+  "frames": [
+    {
+      "id": "pr-under-way",
+      "title": "Review: the Lead has the comments",
+      "caption": "One window to read a change and decide on it, for a finished task and for a pull request.",
+      "row": "comments-and-proof",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 900,
+      "states": [
+        { "id": "usual", "title": "Usual" },
+        { "id": "round-3-landed", "title": "Round 3 landed" }
+      ]
+    }
+  ]
+}

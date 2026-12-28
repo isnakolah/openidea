@@ -1,0 +1,24 @@
+{
+  "title": "Idea: try it here",
+  "group": "azure-review",
+  "place": 450,
+  "ownStyles": true,
+  "rows": [
+    { "id": "explorations", "title": "Explorations" }
+  ],
+  "frames": [
+    {
+      "id": "pr-try-idea",
+      "title": "Idea: try it here",
+      "caption": "An idea nobody has chosen yet. One window to read a change and decide on it, for a finished task and for a pull request.",
+      "row": "explorations",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 900,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

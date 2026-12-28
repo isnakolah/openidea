@@ -1,0 +1,24 @@
+{
+  "title": "Review: every way in",
+  "group": "azure-review",
+  "place": 260,
+  "ownStyles": true,
+  "rows": [
+    { "id": "in-the-rest-of-the-ide", "title": "In the rest of the IDE" }
+  ],
+  "frames": [
+    {
+      "id": "pr-entry",
+      "title": "Review: every way in",
+      "caption": "One window to read a change and decide on it, for a finished task and for a pull request.",
+      "row": "in-the-rest-of-the-ide",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1136,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1176 }
+      ]
+    }
+  ]
+}

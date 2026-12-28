@@ -209,3 +209,4 @@ before and now have their diff: `factory-commit/commit-left`, `factory-commit/co
 - Azure: Live in the board: 33 pages, 35 frames, 242 states, 8.5 MB, 37 s, two choices open; `Network` is in. 13 looked at.
 - Azure: Popups: 55 pages, 60 frames, 233 states, 15.6 MB, 44 s, five choices open; 12 looked at. Over 12 states a board stops: PopTabs, PopProject, PopCommit and PopData have opened submenus left out.
 - In boards whose code line `.el` is `display: flex`, blanks between two coloured words do not show ("publicsealedclass"). It is so in the board too; the text itself has them.
+- Azure: Review: 45 pages, 46 frames, 76 states, 2.3 MB, 16 s, one choice open; 12 looked at. With it every group of Coming Next is in.

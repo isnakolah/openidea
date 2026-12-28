@@ -1,0 +1,24 @@
+{
+  "title": "Review: the code is the IDE’s own",
+  "group": "azure-review",
+  "place": 130,
+  "ownStyles": true,
+  "rows": [
+    { "id": "reading-the-change", "title": "Reading the change" }
+  ],
+  "frames": [
+    {
+      "id": "pr-native",
+      "title": "Review: the code is the IDE’s own",
+      "caption": "One window to read a change and decide on it, for a finished task and for a pull request.",
+      "row": "reading-the-change",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1989,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 2029 }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "title": "Review: reading the change",
+  "group": "azure-review",
+  "place": 20,
+  "ownStyles": true,
+  "rows": [
+    { "id": "the-review-window", "title": "The review window" }
+  ],
+  "frames": [
+    {
+      "id": "pr-read",
+      "title": "Review: reading the change",
+      "caption": "One window to read a change and decide on it, for a finished task and for a pull request.",
+      "row": "the-review-window",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 960,
+      "states": [
+        { "id": "usual", "title": "Usual" },
+        { "id": "side-by-side", "title": "Side by side" },
+        { "id": "without-card", "title": "Without card" }
+      ]
+    }
+  ]
+}

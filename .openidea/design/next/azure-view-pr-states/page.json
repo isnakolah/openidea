@@ -1,0 +1,24 @@
+{
+  "title": "States, samples: what the window knows",
+  "group": "azure-review",
+  "place": 360,
+  "ownStyles": true,
+  "rows": [
+    { "id": "states-and-forms", "title": "States and forms" }
+  ],
+  "frames": [
+    {
+      "id": "pr-states",
+      "title": "States, samples: what the window knows",
+      "caption": "One window to read a change and decide on it, for a finished task and for a pull request.",
+      "row": "states-and-forms",
+      "x": 0,
+      "y": 0,
+      "width": 2152,
+      "height": 1536,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1584 }
+      ]
+    }
+  ]
+}

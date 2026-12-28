@@ -1,0 +1,24 @@
+{
+  "title": "Review: write a comment",
+  "group": "azure-review",
+  "place": 160,
+  "ownStyles": true,
+  "rows": [
+    { "id": "comments-and-proof", "title": "Comments and proof" }
+  ],
+  "frames": [
+    {
+      "id": "pr-comment",
+      "title": "Review: write a comment",
+      "caption": "One window to read a change and decide on it, for a finished task and for a pull request.",
+      "row": "comments-and-proof",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1168,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1208 }
+      ]
+    }
+  ]
+}

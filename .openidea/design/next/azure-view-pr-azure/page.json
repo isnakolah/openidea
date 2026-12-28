@@ -1,0 +1,24 @@
+{
+  "title": "Review: a teammate’s change, Azure DevOps",
+  "group": "azure-review",
+  "place": 220,
+  "ownStyles": true,
+  "rows": [
+    { "id": "a-teammate-s-pull-request", "title": "A teammate's pull request" }
+  ],
+  "frames": [
+    {
+      "id": "pr-azure",
+      "title": "Review: a teammate’s change, Azure DevOps",
+      "caption": "One window to read a change and decide on it, for a finished task and for a pull request.",
+      "row": "a-teammate-s-pull-request",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 980,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

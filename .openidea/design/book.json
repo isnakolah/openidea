@@ -14,7 +14,8 @@
     { "id": "azure-agents-followed", "title": "Azure: Agents, followed" },
     { "id": "game-studio", "title": "Game studio" },
     { "id": "azure-live-in-the-board", "title": "Azure: Live in the board" },
-    { "id": "azure-popups", "title": "Azure: Popups" }
+    { "id": "azure-popups", "title": "Azure: Popups" },
+    { "id": "azure-review", "title": "Azure: Review" }
   ],
   "built": "command",
   "capture": "pnpm design:capture --only {frames}",

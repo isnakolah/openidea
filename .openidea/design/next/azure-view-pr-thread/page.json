@@ -1,0 +1,25 @@
+{
+  "title": "Review: what became of a comment",
+  "group": "azure-review",
+  "place": 170,
+  "ownStyles": true,
+  "rows": [
+    { "id": "comments-and-proof", "title": "Comments and proof" }
+  ],
+  "frames": [
+    {
+      "id": "pr-thread",
+      "title": "Review: what became of a comment",
+      "caption": "One window to read a change and decide on it, for a finished task and for a pull request.",
+      "row": "comments-and-proof",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1740,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1780 },
+        { "id": "nothing", "title": "Nothing", "height": 1780 }
+      ]
+    }
+  ]
+}

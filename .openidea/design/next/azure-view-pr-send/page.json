@@ -1,0 +1,24 @@
+{
+  "title": "Review: sending the comments",
+  "group": "azure-review",
+  "place": 180,
+  "ownStyles": true,
+  "rows": [
+    { "id": "comments-and-proof", "title": "Comments and proof" }
+  ],
+  "frames": [
+    {
+      "id": "pr-send",
+      "title": "Review: sending the comments",
+      "caption": "One window to read a change and decide on it, for a finished task and for a pull request.",
+      "row": "comments-and-proof",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 900,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

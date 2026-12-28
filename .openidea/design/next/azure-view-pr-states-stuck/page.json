@@ -1,0 +1,24 @@
+{
+  "title": "States, samples: what stands in the way",
+  "group": "azure-review",
+  "place": 380,
+  "ownStyles": true,
+  "rows": [
+    { "id": "states-and-forms", "title": "States and forms" }
+  ],
+  "frames": [
+    {
+      "id": "pr-states-stuck",
+      "title": "States, samples: what stands in the way",
+      "caption": "One window to read a change and decide on it, for a finished task and for a pull request.",
+      "row": "states-and-forms",
+      "x": 0,
+      "y": 0,
+      "width": 2152,
+      "height": 1656,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1704 }
+      ]
+    }
+  ]
+}
