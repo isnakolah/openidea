@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { changes, difference, isSameDrawing, isSamePage, type Pixels } from "./compare.ts";
+import { changes, difference, isSameDrawing, isSamePage, movedRule, type Pixels } from "./compare.ts";
 
 const picture = (width: number, height: number, colour: (x: number, y: number) => number): Pixels => {
   const data: number[] = [];
@@ -88,4 +88,18 @@ it("says what is new, changed and gone", () => {
   ]);
   expect(changes(before, after)).toEqual({ new: ["d"], changed: ["c"], gone: ["a"] });
   expect(changes(before, after, () => true).changed).toEqual([]);
+});
+
+describe("the order of a sheet's rules", () => {
+  const rule = (name: string, gap = 1) => `.${name} {\n  gap: ${gap}px;\n}\n`;
+  const before = rule("base") + rule("old") + rule("theme");
+
+  it("is the same with rules that are new, changed or gone", () => {
+    expect(movedRule(before, rule("new") + rule("base", 2) + rule("theme") + rule("last"))).toBeNull();
+    expect(movedRule("", before)).toBeNull();
+  });
+
+  it("is another one when a shared rule moved", () => {
+    expect(movedRule(before, rule("theme") + rule("base"))).toBe(".theme {");
+  });
 });

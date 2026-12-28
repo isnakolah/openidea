@@ -1073,33 +1073,41 @@ fn is_group(head: &str) -> bool {
 
 /// Two readings of one sheet: `new` counts, and what only `old` has stays where it stood.
 pub(crate) fn merged(old: &[Item], new: Vec<Item>) -> Vec<Item> {
-    let mut out = new;
-    let mut after = 0;
-    let mut taken = Vec::new();
-    for item in old {
-        let same = |other: &Item| match (item, other) {
-            (Item::Block(a), Item::Block(b)) => a.head == b.head,
-            (Item::Line(a), Item::Line(b)) => a.split(':').next() == b.split(':').next(),
-            _ => false,
-        };
-        // A head may stand twice in one sheet: the second one is the second one.
-        let nth = taken.iter().filter(|other| same(other)).count();
-        taken.push(item.clone());
-        let at = out.iter().enumerate().filter(|(_, other)| same(other)).nth(nth).map(|(at, _)| at);
-        match at {
-            Some(at) => {
-                if let (Item::Block(before), Item::Block(now)) = (item, &mut out[at])
-                    && (is_group(&now.head) || now.head.starts_with(":root"))
-                {
-                    now.items = merged(&before.items, std::mem::take(&mut now.items));
-                }
-                after = at + 1;
-            }
-            None => {
-                out.insert(after, item.clone());
-                after += 1;
+    let same = |a: &Item, b: &Item| match (a, b) {
+        (Item::Block(a), Item::Block(b)) => a.head == b.head,
+        (Item::Line(a), Item::Line(b)) => a.split(':').next() == b.split(':').next(),
+        _ => false,
+    };
+    // A head may stand twice in one sheet, and `new` may have only one of them: equal rules find each other first.
+    let mut pairs: Vec<Option<usize>> = vec![None; old.len()];
+    let mut free = vec![true; new.len()];
+    for exact in [true, false] {
+        for (item, pair) in old.iter().zip(&mut pairs).filter(|(_, pair)| pair.is_none()) {
+            *pair = (0..new.len()).find(|&n| free[n] && if exact { *item == new[n] } else { same(item, &new[n]) });
+            if let Some(n) = *pair {
+                free[n] = false;
             }
         }
+    }
+    let mut now: Vec<Item> = new;
+    let mut behind: Vec<Vec<Item>> = vec![Vec::new(); now.len() + 1];
+    let mut after = 0;
+    for (item, pair) in old.iter().zip(pairs) {
+        let Some(n) = pair else {
+            behind[after].push(item.clone());
+            continue;
+        };
+        if let (Item::Block(before), Item::Block(now)) = (item, &mut now[n])
+            && (is_group(&now.head) || now.head.starts_with(":root"))
+        {
+            now.items = merged(&before.items, std::mem::take(&mut now.items));
+        }
+        after = n + 1;
+    }
+    let mut out = std::mem::take(&mut behind[0]);
+    for (item, more) in now.into_iter().zip(behind.into_iter().skip(1)) {
+        out.push(item);
+        out.extend(more);
     }
     out
 }
@@ -1181,6 +1189,13 @@ mod tests {
 
     fn set(names: &[&str]) -> BTreeSet<String> {
         names.iter().map(|name| (*name).to_owned()).collect()
+    }
+
+    #[test]
+    fn a_part_of_a_sheet_does_not_move_its_rules() {
+        let old = parse(".a{color:red}\n.base{gap:1px}\n.a{color:blue}\n.theme{gap:2px}").unwrap();
+        let part = parse(".a{color:blue}\n.theme{gap:2px}").unwrap();
+        assert_eq!(merged(&old, part), old);
     }
 
     #[test]

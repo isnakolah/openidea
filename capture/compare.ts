@@ -1,4 +1,5 @@
 /** Says whether two pictures, or two drawings, are the same one. */
+import { blocks } from "./rules.ts";
 
 /** More pixels than this part of a picture say that a cut is not like the screen. */
 export const MOST_DIFFERENT = 0.005;
@@ -104,4 +105,15 @@ export function changes(
   for (const file of before.keys()) if (!after.has(file)) found.gone.push(file);
   for (const list of Object.values(found) as string[][]) list.sort();
   return found;
+}
+
+/**
+ * The first of the rules two readings of a sheet share that stands in another order in `now`, or null. The later of
+ * two rules wins, so a rule that moved can draw every screen wrongly while the book still reads well.
+ */
+export function movedRule(before: string, now: string): string | null {
+  const [was, is] = [blocks(before), blocks(now)].map((rules) => new Set(rules)) as [Set<string>, Set<string>];
+  const kept = [...is].filter((rule) => was.has(rule));
+  const at = [...was].filter((rule) => is.has(rule)).findIndex((rule, i) => rule !== kept[i]);
+  return at < 0 ? null : kept[at]!.split("\n")[0]!;
 }
