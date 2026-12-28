@@ -51,6 +51,10 @@ pub(super) fn spread(state: &State, tasks: &[u32]) -> Vec<u32> {
 }
 
 fn name(state: &State, task: &TaskRecord) -> String {
+    // The parts of a design are in one repository: only their titles tell them apart.
+    if crate::design::builds(state, task.card.id) {
+        return task.card.title.clone();
+    }
     state.repository_name(task.repository())
 }
 
@@ -188,6 +192,20 @@ pub(super) fn split(c: &mut Change<'_>, id: u32) -> IdeResult<Vec<u32>> {
     talk::tell_lead(c, Some(id), &text);
     c.task = Some(id);
     Ok(made)
+}
+
+/// Makes `made`, which are on the board already, the parts of a task that is only worked on in them.
+pub(super) fn divide(c: &mut Change<'_>, id: u32, made: &[u32]) -> IdeResult<()> {
+    for part in made {
+        work::get_mut(c.state, *part)?.card.part_of = Some(id);
+        c.touch(*part);
+    }
+    let parent = work::get_mut(c.state, id)?;
+    parent.parts = made.to_vec();
+    parent.checks.clear();
+    parent.checks_locked = false;
+    c.touch(id);
+    Ok(())
 }
 
 /// Takes everything that is worked with away from a new parent. What was written so far is kept: the part

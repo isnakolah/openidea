@@ -3011,6 +3011,9 @@ fn twice(action: &FactoryAction) -> Twice {
         | A::DesignFrameRemove { .. }
         | A::DesignPutBack { .. }
         | A::DesignMakeTask { .. }
+        | A::DesignStory { .. }
+        | A::DesignApprove { .. }
+        | A::DesignTakeBack { .. }
         | A::DesignEntryFrom { .. }
         | A::DesignHold { .. }
         | A::DesignResolve { .. }

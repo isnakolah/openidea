@@ -177,7 +177,7 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         }
         A::DraftReview { .. } => only(role == Role::Reviewer, "Only a Reviewer drafts the comments of a review."),
 
-        A::AddTask { .. } | A::DesignMakeTask { .. } => only(
+        A::AddTask { .. } | A::DesignMakeTask { .. } | A::DesignApprove { .. } => only(
             lead && state.delegation.lead_may_add_tasks,
             if lead {
                 "The person adds tasks in this project. Describe it and ask them."
@@ -256,6 +256,7 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         | A::DesignPageRemove { .. }
         | A::DesignPagesOrder { .. }
         | A::DesignGroups { .. }
+        | A::DesignStory { .. }
         | A::DesignFramesMove { .. }
         | A::DesignFrameChange { .. }
         | A::DesignFrameRemove { .. }
@@ -270,6 +271,7 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
             lead || role == Role::Designer,
             "Only a Designer or the Lead draws. Leave a comment on the design instead.",
         ),
+        A::DesignTakeBack { .. } => only(false, "Only the person takes an approval back. Set the task aside instead."),
         A::DesignChoose { .. } | A::DesignMix { .. } => only(lead, "The Lead or the person chooses between designs."),
         A::DesignCompare { .. } => only(
             lead || matches!(role, Role::Tester | Role::Designer),
@@ -433,6 +435,8 @@ fn waits_for_resume(state: &State, action: &FactoryAction) -> bool {
         | A::DesignPutBack { .. }
         | A::DesignDraw { .. }
         | A::DesignMakeTask { .. }
+        | A::DesignStory { .. }
+        | A::DesignApprove { .. }
         | A::DesignOffer { .. }
         | A::DesignEntrySave { .. }
         | A::DesignEntryFrom { .. }

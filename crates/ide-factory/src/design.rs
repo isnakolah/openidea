@@ -10,6 +10,7 @@
 mod filling;
 mod removed;
 mod standing;
+mod stories;
 mod taken;
 mod task;
 
@@ -18,6 +19,7 @@ use crate::model::*;
 use crate::state::{Actor, State};
 use ide_core::error::ErrorKind;
 use ide_core::{IdeError, IdeResult};
+use ide_design::draw::one_line;
 use ide_design::names::comment_id;
 use ide_design::{FOLDER, Spot, free, is_id, slug};
 use std::collections::{BTreeSet, HashMap};
@@ -28,6 +30,10 @@ pub use filling::{
 pub use ide_design::{MOST_DRAWING, WHOLE_BOOK, digest};
 pub use removed::{note_firsts, removed, without_firsts};
 pub use standing::{arrived, shown, standing};
+pub use stories::{
+    KeptApproval, Known, PlannedStory, again, approval_id, approved, keep_story, left_out, make_kept, plan, shown_kept,
+};
+pub(crate) use stories::{MATCHES, builds, kind, line, of_task, on_card};
 pub(crate) use taken::AS_IT_WAS;
 pub use taken::{
     FIRST_PAGE, Gathered, GatheredDrawing, GatheredEntry, Redrawn, join_files, kind_of, name_of, not_read, take_files,
@@ -62,7 +68,13 @@ pub fn apply(change: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
         FactoryAction::DesignFrameRemove { frame, state } => remove_frame(change, &frame, state.as_deref())?,
         FactoryAction::DesignPutBack { page, frame } => removed::put_back(change, &page, &frame)?,
         FactoryAction::DesignDraw { page, frames } => draw(change, *page, frames)?,
-        FactoryAction::DesignMakeTask { page, size, again } => task::make(change, &page, size, again)?,
+        FactoryAction::DesignMakeTask { page, size, again } => {
+            let asked = DesignApprove { pages: vec![page], size, again, ..DesignApprove::default() };
+            stories::approve(change, &uuid::Uuid::new_v4().to_string(), &asked)?;
+        }
+        FactoryAction::DesignStory { group, story } => set_story(change, &group, &story)?,
+        FactoryAction::DesignApprove { id, approve } => stories::approve(change, &id, &approve)?,
+        FactoryAction::DesignTakeBack { approval } => stories::take_back(change, &approval)?,
         FactoryAction::DesignHold { frame, hold } => hold_frame(change, &frame, hold)?,
         FactoryAction::DesignComment { page, frame, frame_state, x, y, text } => {
             let id = comment(change, &page, frame, frame_state, (x, y), &text)?;
@@ -282,7 +294,17 @@ fn change_page(change: &mut Change<'_>, id: &str, to: DesignPageChange) -> IdeRe
         page.group = known_group(&change.state.design, Some(group))?;
         if page.group != before.group {
             page.place = last_place(&change.state.design, page.group.as_deref());
+            page.part = None;
         }
+    }
+    if let Some(part) = to.part {
+        let part = filled(&part);
+        let group = change.state.design.groups.iter().find(|g| Some(&g.id) == page.group.as_ref());
+        let known = |id: &String| group.is_some_and(|g| g.parts.iter().any(|p| p.id == *id));
+        if let Some(part) = part.as_ref().filter(|id| !known(id)) {
+            return Err(IdeError::not_found(format!("There is no part {part} in the group of {}", page.title)));
+        }
+        page.part = part;
     }
     if let Some(rows) = to.rows {
         page.rows = with_ids(rows, "row", |r| (&mut r.id, &mut r.title))?;
@@ -323,8 +345,19 @@ fn with_ids<T>(mut list: Vec<T>, what: &str, of: impl Fn(&mut T) -> (&mut String
 }
 
 fn set_groups(change: &mut Change<'_>, groups: Vec<DesignGroup>) -> IdeResult<()> {
-    let groups = with_ids(groups, "group", |g| (&mut g.id, &mut g.title))?;
+    let mut groups = with_ids(groups, "group", |g| (&mut g.id, &mut g.title))?;
     let book = &mut change.state.design;
+    for g in &mut groups {
+        let parts = std::mem::take(&mut g.parts);
+        g.parts = with_ids(parts, "part", |p| (&mut p.id, &mut p.title))?;
+        g.story = g.story.as_deref().and_then(one_line);
+        if let Some(there) = book.groups.iter().find(|there| there.id == g.id) {
+            g.story = g.story.take().or_else(|| there.story.clone());
+            if g.parts.is_empty() {
+                g.parts.clone_from(&there.parts);
+            }
+        }
+    }
     let full = book.groups.iter().filter(|g| !groups.iter().any(|now| now.id == g.id));
     for gone in full {
         if book.pages.iter().any(|p| p.group.as_ref() == Some(&gone.id)) {
@@ -334,7 +367,21 @@ fn set_groups(change: &mut Change<'_>, groups: Vec<DesignGroup>) -> IdeResult<()
             )));
         }
     }
+    for page in book.pages.iter_mut().filter(|p| p.part.is_some()) {
+        let group = groups.iter().find(|g| Some(&g.id) == page.group.as_ref());
+        page.part = page.part.take().filter(|part| group.is_some_and(|g| g.parts.iter().any(|p| p.id == *part)));
+    }
     book.groups = groups;
+    Ok(())
+}
+
+fn set_story(change: &mut Change<'_>, group: &str, text: &str) -> IdeResult<()> {
+    let book = &mut change.state.design;
+    if keep_story(book, group, text)? {
+        let title = book.groups.iter().find(|g| g.id == group).map(|g| g.title.clone()).unwrap_or_default();
+        note(change, format!("{} changed the story of {title}", voice(&change.author())));
+    }
+    change.made = Some(group.to_owned());
     Ok(())
 }
 
@@ -357,6 +404,9 @@ fn order_pages(change: &mut Change<'_>, pages: &[String], group: Option<String>)
     let others: Vec<usize> = others.collect();
     for (i, at) in order.into_iter().chain(others).enumerate() {
         let page = &mut book.pages[at];
+        if page.group != group {
+            page.part = None;
+        }
         page.group.clone_from(&group);
         page.place = (i + 1) as f64 * STEP;
     }
@@ -366,7 +416,9 @@ fn order_pages(change: &mut Change<'_>, pages: &[String], group: Option<String>)
 fn remove_page(change: &mut Change<'_>, id: &str) -> IdeResult<()> {
     let at = next_page(&change.state.design, id)?;
     let page = change.state.design.pages[at].clone();
-    if let Some(task) = task::open_task(change.state, &page) {
+    // A story of several designs goes on without it.
+    let open = task::open_task(change.state, &page).filter(|task| !stories::has_others(change.state, *task, id));
+    if let Some(task) = open {
         return Err(IdeError::invalid(format!("Set #{task} aside first.")));
     }
     let frames: Vec<String> =
@@ -1124,6 +1176,7 @@ fn compare(
         accepted: false,
     };
     change.state.design_local.built.insert(page.into(), built);
+    stories::settle_line(change, page, task);
     change.touch(task);
     change.made = Some(page.to_owned());
     Ok(())
@@ -1153,8 +1206,11 @@ fn accept(change: &mut Change<'_>, page: &str, candidate: String) -> IdeResult<(
     change.state.design_local.built.insert(page.into(), built);
     let title = change.state.design.pages[at].title.clone();
     note(change, format!("{} said {title} looks right", voice(&change.author())));
+    stories::settle_line(change, page, task);
     change.touch(task);
     change.made = Some(page.to_owned());
+    // It may have waited only for this.
+    standing::arrived(change);
     Ok(())
 }
 

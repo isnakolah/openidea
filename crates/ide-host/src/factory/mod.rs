@@ -946,6 +946,9 @@ pub fn is_design(action: &FactoryAction) -> bool {
             | A::DesignPutBack { .. }
             | A::DesignDraw { .. }
             | A::DesignMakeTask { .. }
+            | A::DesignStory { .. }
+            | A::DesignApprove { .. }
+            | A::DesignTakeBack { .. }
             | A::DesignHold { .. }
             | A::DesignComment { .. }
             | A::DesignReply { .. }

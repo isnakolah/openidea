@@ -1,11 +1,10 @@
-//! A page of Coming Next becomes a task: who builds it, and what its card says.
+//! The task that builds a page of Coming Next: whether there can be one, and what its card says.
 
-use super::{next_page, no_drawing, note, voice};
-use crate::change::Change;
+use super::{next_page, no_drawing};
 use crate::model::*;
 use crate::state::State;
+use ide_core::IdeError;
 use ide_core::error::ErrorKind;
-use ide_core::{IdeError, IdeResult};
 
 /// Up to this many frames are a task of medium size.
 const MEDIUM: usize = 3;
@@ -61,93 +60,85 @@ pub(super) fn wanted<'a>(book: &'a DesignBook, page: &DesignPage) -> Vec<&'a Des
     book.frames.iter().filter(counts).collect()
 }
 
-pub(super) fn make(change: &mut Change<'_>, page: &str, size: Option<TaskSize>, again: bool) -> IdeResult<()> {
-    let at = next_page(&change.state.design, page)?;
-    let book = &change.state.design;
-    let design = &book.pages[at];
-    if design.choice.as_ref().is_some_and(|c| c.state == ChoiceState::Open) {
-        return Err(IdeError::invalid("Choose an option first. A design with an open choice can't be built."));
+/// Why a page can't be approved now.
+pub(super) struct Stop {
+    pub why: DesignLeftOutWhy,
+    /// The task that builds it, or has built it.
+    pub number: Option<u32>,
+    pub says: IdeError,
+}
+
+impl Stop {
+    fn new(why: DesignLeftOutWhy, says: IdeError) -> Self {
+        Self { why, number: None, says }
     }
-    let frames = wanted(book, design);
-    if frames.is_empty() {
-        return Err(no_drawing(&design.title));
+}
+
+/// What the page itself still lacks, whoever may build it.
+pub(super) fn not_ready(book: &DesignBook, page: &DesignPage) -> Option<Stop> {
+    if let Err(says) = next_page(book, &page.id) {
+        return Some(Stop::new(DesignLeftOutWhy::Unreadable, says));
     }
-    if let Some(f) = frames.iter().find(|f| f.states.is_empty() || f.states.iter().any(|s| s.digest.is_none())) {
-        return Err(no_drawing(&f.title));
+    if page.choice.as_ref().is_some_and(|c| c.state == ChoiceState::Open) {
+        let says = IdeError::invalid("Choose an option first. A design with an open choice can't be built.");
+        return Some(Stop::new(DesignLeftOutWhy::Choice, says));
     }
-    if let Some(task) = open_task(change.state, design) {
-        return Err(builds_it(task));
+    let frames = wanted(book, page);
+    let empty = frames.iter().find(|f| f.states.is_empty() || f.states.iter().any(|s| s.digest.is_none()));
+    let missing = if frames.is_empty() { Some(&page.title) } else { empty.map(|f| &f.title) };
+    missing.map(|title| Stop::new(DesignLeftOutWhy::NoDrawing, no_drawing(title)))
+}
+
+pub(super) fn elsewhere() -> Stop {
+    let says = IdeError::new(ErrorKind::AlreadyExists, "Another copy of this project has a task for this design.");
+    Stop::new(DesignLeftOutWhy::Elsewhere, says)
+}
+
+/// The page in a project with a factory.
+pub(super) fn stop(state: &State, page: &DesignPage, again: bool) -> Option<Stop> {
+    if let Some(stop) = not_ready(&state.design, page) {
+        return Some(stop);
     }
-    if is_elsewhere(change.state, design) && !again {
-        return Err(IdeError::new(
-            ErrorKind::AlreadyExists,
-            "Another copy of this project has a task for this design.",
-        ));
+    if let Some(task) = own_task(state, page) {
+        let is_built = state.tasks[&task].card.state == TaskState::Done;
+        let (why, says) = if is_built {
+            let says = format!("#{task} has built this design already.");
+            (DesignLeftOutWhy::Built, IdeError::new(ErrorKind::AlreadyExists, says))
+        } else {
+            (DesignLeftOutWhy::Approved, builds_it(task))
+        };
+        return Some(Stop { why, number: Some(task), says });
     }
-    let card = card(book, design, &frames, size);
-    let title = design.title.clone();
-    let id = crate::engine::add_from_design(change, card)?;
-    let factory = word(change.state);
-    // The number stays here: in the files it would say nothing on another computer.
-    change.state.design.pages[at].task = Some(DesignTask { number: None, title: title.clone(), factory });
-    change.state.design_local.tasks.insert(page.into(), id);
-    change.state.design_local.built.remove(page);
-    note(change, format!("{} approved {title}: #{id}", voice(&change.author())));
-    Ok(())
+    (is_elsewhere(state, page) && !again).then(elsewhere)
 }
 
 fn titles(frame: &DesignFrame) -> String {
     frame.states.iter().map(|s| s.title.as_str()).collect::<Vec<_>>().join(", ")
 }
 
-fn card(book: &DesignBook, page: &DesignPage, frames: &[&DesignFrame], size: Option<TaskSize>) -> NewTask {
-    let mut goal = format!("Build the design “{}”.", page.title);
-    for caption in frames.iter().filter_map(|f| f.caption.as_ref()) {
-        goal.push('\n');
-        goal.push_str(caption);
-    }
-    let choice = page.choice.as_ref();
-    let chosen = choice.and_then(|c| c.options.iter().find(|o| Some(&o.letter) == c.chosen.as_ref()));
-    let mut includes = vec![match chosen {
-        Some(o) => format!("{}{}, {}", mark(&page.title), o.letter, o.title),
-        None => format!("Design of {}", page.title),
-    }];
-    let note = choice.and_then(|c| c.note.clone());
-    includes.extend(note.clone());
-    let is_built = |f: &DesignFrame| book.pages.iter().any(|p| p.id == f.page && p.shelf == DesignShelf::Built);
-    let on_built = |screen: &str| book.frames.iter().any(|f| f.id == screen && is_built(f));
-    for f in frames {
-        let screen = f.screen();
-        let new = if on_built(&screen) { "" } else { ", a new screen" };
-        includes.push(format!("{}: {}. It is {screen}{new}", f.title, titles(f)));
-    }
-    // What was asked about an option nobody builds has no part in it, and the note is there already.
-    let asked = book.comments.iter().filter(|c| {
-        c.page == page.id
-            && matches!(c.state, CommentState::Open | CommentState::Drawing)
-            && c.frame.as_ref().is_none_or(|id| frames.iter().any(|f| f.id == *id))
-    });
-    for text in asked.filter_map(|c| c.messages.first()).map(|m| &m.text).filter(|t| note.as_ref() != Some(*t)) {
-        includes.push(format!("Asked on the design: {text}"));
-    }
-    let mut checks: Vec<String> =
-        frames.iter().map(|f| format!("“{}” looks like its design in each state: {}", f.title, titles(f))).collect();
-    // Pictures are looked at by a person, and wait until it has landed.
-    if matches!(book.built_by, DesignBuiltBy::Browser | DesignBuiltBy::Command) {
-        let mut screens: Vec<String> = Vec::new();
-        for screen in frames.iter().map(|f| f.screen()) {
-            if !screens.contains(&screen) {
-                screens.push(screen);
-            }
-        }
-        checks.push(format!("The capture shows {} as built", screens.join(", ")));
-    }
+/// The acceptance line of each page. No two are alike: a line is found by its text.
+pub(super) fn acceptance(pages: &[&DesignPage]) -> Vec<String> {
+    let alike = |page: &DesignPage| pages.iter().filter(|p| p.title == page.title).count() > 1;
+    let name = |p: &DesignPage| if alike(p) { format!("{} ({})", p.title, p.id) } else { p.title.clone() };
+    pages.iter().map(|p| format!("“{}” looks as drawn", name(p))).collect()
+}
+
+/// What a task says that builds `pages`.
+pub(super) fn card(
+    book: &DesignBook,
+    title: &str,
+    sentence: Option<&str>,
+    pages: &[&DesignPage],
+    size: Option<TaskSize>,
+) -> NewTask {
+    let includes = pages.iter().flat_map(|page| of_page(book, page, pages.len() > 1)).collect();
+    let frames: usize = pages.iter().map(|p| wanted(book, p).len()).sum();
     NewTask {
-        title: page.title.clone(),
-        goal,
-        size: size.unwrap_or(if frames.len() <= MEDIUM { TaskSize::Medium } else { TaskSize::Large }),
+        title: title.to_owned(),
+        goal: sentence.map_or_else(|| format!("Build “{title}” as drawn."), str::to_owned),
+        size: size.unwrap_or(if frames <= MEDIUM { TaskSize::Medium } else { TaskSize::Large }),
         priority: TaskPriority::Normal,
-        checks,
+        checks: acceptance(pages),
         includes,
         excludes: Vec::new(),
         may_touch: Vec::new(),
@@ -159,4 +150,36 @@ fn card(book: &DesignBook, page: &DesignPage, frames: &[&DesignFrame], size: Opt
         fixes: Vec::new(),
         repository: None,
     }
+}
+
+/// What a task includes for one page. `among`: it builds others too.
+fn of_page(book: &DesignBook, page: &DesignPage, among: bool) -> Vec<String> {
+    let choice = page.choice.as_ref();
+    let chosen = choice.and_then(|c| c.options.iter().find(|o| Some(&o.letter) == c.chosen.as_ref()));
+    let mut includes = vec![match chosen {
+        Some(o) => format!("{}{}, {}", mark(&page.title), o.letter, o.title),
+        None => format!("Design of {}", page.title),
+    }];
+    let note = choice.and_then(|c| c.note.clone());
+    includes.extend(note.clone());
+    let is_built = |f: &DesignFrame| book.pages.iter().any(|p| p.id == f.page && p.shelf == DesignShelf::Built);
+    let on_built = |screen: &str| book.frames.iter().any(|f| f.id == screen && is_built(f));
+    let frames = wanted(book, page);
+    for f in &frames {
+        let screen = f.screen();
+        let new = if on_built(&screen) { "" } else { ", a new screen" };
+        includes.push(format!("{}: {}. It is {screen}{new}", f.title, titles(f)));
+        includes.extend(f.caption.clone());
+    }
+    // What was asked about an option nobody builds has no part in it, and the note is there already.
+    let asked = book.comments.iter().filter(|c| {
+        c.page == page.id
+            && matches!(c.state, CommentState::Open | CommentState::Drawing)
+            && c.frame.as_ref().is_none_or(|id| frames.iter().any(|f| f.id == *id))
+    });
+    let on = if among { page.title.as_str() } else { "the design" };
+    for text in asked.filter_map(|c| c.messages.first()).map(|m| &m.text).filter(|t| note.as_ref() != Some(*t)) {
+        includes.push(format!("Asked on {on}: {text}"));
+    }
+    includes
 }
