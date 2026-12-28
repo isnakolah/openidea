@@ -1,15 +1,21 @@
-<div class="Popup__popup Popup__surface Design__makeTask" style="overflow:hidden;position:relative;inset:auto;translate:none;box-sizing:border-box;width:420px;height:474px" aria-label="Approve" data-popup="" data-positioned="true" role="dialog">
+<div class="Popup__popup Popup__surface Design__makeTask" style="overflow:hidden;position:relative;inset:auto;translate:none;box-sizing:border-box;width:420px;height:476px" aria-label="Approve" data-popup="" data-positioned="true" role="dialog">
   <form>
-    <h3>New look for guests</h3>
-    <div class="ChoiceGroup__segmented" aria-label="Tasks" role="radiogroup">
+    <h3 class="new__boxTitle"><svg class="icons__icon icons__mono task-Details__ok" data-icon="ticket-story" aria-label="Story" height="14" width="14"></svg>New look for guests</h3>
+    <div class="new__boxStory">
+      <p>As a guest, I want every page to look and work like one place, so that I find my way without asking.</p>
+      <button class="Button__iconButton Button__is-small" aria-label="Change the Story" title="" type="button">
+        <svg class="icons__icon icons__mono" data-icon="edit" aria-hidden="true" height="16" width="16"></svg>
+      </button>
+    </div>
+    <div class="ChoiceGroup__segmented" aria-label="Stories" role="radiogroup">
       <button class="ChoiceGroup__segment ChoiceGroup__selected" aria-checked="true" role="radio" type="button">
-        <span class="ChoiceGroup__label"><span class="ChoiceGroup__text">One Task</span></span>
+        <span class="ChoiceGroup__label"><span class="ChoiceGroup__text">One Story</span></span>
       </button>
       <button class="ChoiceGroup__segment" aria-checked="false" role="radio" type="button">
         <span class="ChoiceGroup__label"><span class="ChoiceGroup__text">One for Each Design</span></span>
       </button>
     </div>
-    <p>One task with 5 sub-tasks, so each part can be looked at by itself.</p>
+    <p class="Design__none">One story with 5 sub-tasks, each looked at by itself.</p>
     <div class="Design__says new__says" style="overflow:hidden" role="group" tabindex="0">
       <section aria-label="Left out">
         <b>Left out · 3</b>
@@ -40,8 +46,8 @@
           </li>
         </ul>
       </section>
-      <section aria-label="Builds">
-        <b>Builds</b>
+      <section aria-label="Done when these look as drawn">
+        <b>Done when these look as drawn</b>
         <ul class="new__lines">
           <li>
             <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="14" width="14"></svg>
@@ -111,7 +117,6 @@
         </ul>
       </section>
     </div>
-    <button class="new__fold" aria-expanded="false" type="button"><svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="14" width="14"></svg>What the task will say</button>
     <div class="Design__makeTaskRow">
       <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Size" type="button">
         <span class="Select__value">Large</span>

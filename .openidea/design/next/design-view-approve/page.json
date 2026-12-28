@@ -6,17 +6,18 @@
     {
       "id": "approve",
       "title": "Approve",
-      "caption": "It names what is built and what is left out, with the way to mend it. The words of the task are there when asked for.",
+      "caption": "The story stands in front, and the designs are when it is done. Left out says what is missing, with the way to mend it. Without a story it can still be approved: the name then says it.",
       "x": 0,
       "y": 0,
       "width": 420,
-      "height": 274,
+      "height": 288,
       "becomes": "factory-design/design-make-task",
       "states": [
         { "id": "usual", "title": "Two designs", "from": "factory-design/design-make-task/usual" },
-        { "id": "big", "title": "48 designs", "height": 474, "from": "factory-design/design-make-task/usual" },
+        { "id": "big", "title": "48 designs", "height": 476, "from": "factory-design/design-make-task/usual" },
         { "id": "one-for-each", "title": "One for each design", "from": "factory-design/design-make-task/usual" },
-        { "id": "no-factory", "title": "No factory yet", "height": 312, "from": "factory-design/design-make-task/usual" }
+        { "id": "no-factory", "title": "No factory yet", "height": 330, "from": "factory-design/design-make-task/usual" },
+        { "id": "no-story", "title": "No story yet", "height": 298, "from": "factory-design/design-make-task/usual" }
       ]
     }
   ]

@@ -1,12 +1,12 @@
 {
   "title": "From approved to built",
   "group": "design-view",
-  "place": 60,
+  "place": 70,
   "frames": [
     {
       "id": "after",
       "title": "After Approve",
-      "caption": "The feature carries its task, each design its own way to Built. The approval can be taken back until work begins.",
+      "caption": "The feature carries its story's number and who picked it up, each design its own way to Built. The approval can be taken back until then.",
       "x": 0,
       "y": 0,
       "width": 1400,
