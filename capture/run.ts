@@ -26,7 +26,8 @@ import { takeIn, type Told } from "./taken.ts";
 const ROOT = fileURLToPath(new URL("..", import.meta.url)).replace(/\/$/, "");
 const DROP = path.join(ROOT, "target/design-capture");
 const BOOK = ".openidea/design";
-const BUILT = ["built", "styles", "fonts", "pictures", "icons.html"];
+const FOUNDATIONS = ["entries/colours.json", "entries/type.json", "entries/spacing.json"];
+const BUILT = ["built", "styles", "fonts", "pictures", "icons.html", ...FOUNDATIONS];
 const PAGES = 4;
 
 const { values: asked } = parseArgs({
@@ -293,6 +294,9 @@ async function main(): Promise<number> {
     // One private word keeps the whole page out, and then the book shows the older drawings of it.
     const out = new Set(refused.map(({ screen }) => screen?.split("/")[0]));
     const inBook = taken.filter(({ screen }) => !out.has(screen.id.split("/")[0]));
+    // Colours, type and spacing are read from the code itself; no screen has to be drawn for them.
+    const foundations = tool(target, "foundations", "--from", ROOT);
+    if (!foundations.good) failures.push({ screen: "foundations", why: firstLine(foundations.said) });
     const did = changes(before, builtFiles(target), asked.check ? isSameFile : undefined);
     // A picture of a canvas is not the same on every computer.
     if (asked.check)
@@ -313,6 +317,7 @@ async function main(): Promise<number> {
       list("New", spots(did.new));
       list("Changed", spots(did.changed));
       list("Gone", spots(did.gone));
+      if (foundations.good) console.log(foundations.said);
     }
     const largest = shots.toSorted((a, b) => b.size - a.size).slice(0, 10);
     list(

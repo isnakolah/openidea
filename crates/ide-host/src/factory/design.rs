@@ -23,7 +23,7 @@ pub use capture::{
 pub use drawings::Source;
 pub use gather::capture_command;
 pub(crate) use merge::is_comment;
-pub use sync::{filled, on_disk, put_back, start, sync, write_book};
+pub use sync::{filled, foundations, on_disk, put_back, start, sync, write_book};
 
 use super::runner::Running;
 use crate::ops::blocking;

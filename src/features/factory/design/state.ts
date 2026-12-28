@@ -346,6 +346,18 @@ export async function draw(request: DesignDrawRequest): Promise<FactoryReceipt |
   return receipt;
 }
 
+/** Reads the project's own colours, type and spacing into the book, also without a factory; `null`, or why not. */
+export async function readFoundations(): Promise<string | null> {
+  try {
+    await factoryClient().foundations();
+  } catch (e) {
+    return worded(e instanceof Error ? e.message : String(e));
+  }
+  if (useFactory.getState().factory) await refreshFactory();
+  await loadBook();
+  return null;
+}
+
 // ---------------------------------------------------------------------------
 // Filling Built
 

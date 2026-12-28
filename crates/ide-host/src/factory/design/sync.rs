@@ -13,7 +13,7 @@ use crate::ops::blocking;
 use ide_core::error::ErrorKind;
 use ide_core::{CancellationToken, IdeError, IdeResult};
 use ide_design::files::from_file;
-use ide_design::{Beginning, MOST_DRAWING, Read, digest, is_built_side, reread, written};
+use ide_design::{Beginning, DesignFoundations, MOST_DRAWING, Read, digest, is_built_side, reread, written};
 use ide_factory::design::{self as engine, drew, note};
 use ide_factory::{
     Actor, Change, DESIGN_FILES, DesignBook, DesignShelf, DesignStanding, DesignTrouble, Drawings, Factory,
@@ -723,6 +723,9 @@ pub async fn start(factory: &Factory, paths: &FactoryPaths, cancel: Cancellation
     if let Err(e) = blocking(move || landing::keep_own_files(&root, own)).await {
         tracing::debug!("factory: the lines of an earlier version: {}", e.message);
     }
+    let root = paths.root.clone();
+    let begins = !factory.read(|s| has_book(&s.design)).await?
+        && blocking(move || Ok(!root.join(FOLDER).join("book.json").exists())).await?;
     let desk = desk(paths);
     loop {
         let looked = {
@@ -737,7 +740,12 @@ pub async fn start(factory: &Factory, paths: &FactoryPaths, cancel: Cancellation
             let mut memory = desk.work.lock().await;
             if fill(factory, paths, &mut memory).await? == Looked::Done {
                 // Only now the record knows every page.
-                return made(factory, paths, &mut memory).await;
+                made(factory, paths, &mut memory).await?;
+                drop(memory);
+                if begins && let Err(e) = foundations(Some(factory), paths, &cancel).await {
+                    tracing::warn!("factory: the colours, type and spacing of the project: {}", e.message);
+                }
+                return Ok(());
             }
         }
         tokio::select! {
@@ -750,6 +758,39 @@ pub async fn start(factory: &Factory, paths: &FactoryPaths, cancel: Cancellation
 /// Makes the stories that were approved without a factory, and writes which designs have a task now.
 async fn made(factory: &Factory, paths: &FactoryPaths, memory: &mut Memory) -> IdeResult<()> {
     if approvals::make(factory, paths).await? { look(factory, paths, memory, None).await.map(drop) } else { Ok(()) }
+}
+
+/// Reads the project's own colours, type and spacing into the book's files, also without a factory. The
+/// record takes them in like a change from Git.
+pub async fn foundations(
+    factory: Option<&Factory>,
+    paths: &FactoryPaths,
+    cancel: &CancellationToken,
+) -> IdeResult<DesignFoundations> {
+    if let Some(factory) = factory
+        && !factory.is_writer().await
+    {
+        return Err(IdeError::unavailable(
+            "Another OpenIDEA works on this factory now. Try again in a moment. Nothing was changed.",
+        ));
+    }
+    let desk = desk(paths);
+    let mut memory = desk.work.lock().await;
+    if let Some(factory) = factory {
+        look_now(factory, paths, &mut memory).await?;
+    }
+    let (root, cancel) = (paths.root.clone(), cancel.clone());
+    let filled = blocking(move || {
+        if is_busy(&root) {
+            return Err(IdeError::unavailable(GIT_IS_BUSY));
+        }
+        ide_design::foundations::fill(&root, &root, &cancel)
+    })
+    .await?;
+    if let Some(factory) = factory {
+        look(factory, paths, &mut memory, None).await?;
+    }
+    Ok(filled)
 }
 
 /// Brings files and record in line. Call after a change of the book. While Git is busy the change is on

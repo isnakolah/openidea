@@ -625,6 +625,12 @@ fn take_in(job: &Job, said: Said) -> IdeResult<(Outcome, Left)> {
     if let Some(scheme) = said.scheme.filter(|_| order.themed && !order.check) {
         keep_scheme(&order.at, scheme)?;
     }
+    // Colours, type and spacing follow the code as the drawings do. Without them the drawings still count.
+    if !order.check
+        && let Err(e) = ide_design::foundations::fill(&order.at, &order.at, &CancellationToken::new())
+    {
+        tracing::warn!("factory: the colours, type and spacing of the project: {}", e.message);
+    }
     Ok((out, left))
 }
 
