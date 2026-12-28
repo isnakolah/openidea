@@ -133,7 +133,8 @@ fn read_github(
         let Some(items) = answer.get_mut("items").and_then(Value::as_array_mut).map(std::mem::take) else {
             return Ok(Read::Failed("GitHub's answer has no list of tickets".into()));
         };
-        cut |= items.len() >= MOST_FOUND;
+        // GitHub gives up on a slow search and answers with what it had.
+        cut |= items.len() >= MOST_FOUND || answer["incomplete_results"] == true;
         let asked = n == 2;
         for item in items {
             match found.iter_mut().find(|(known, _)| known["number"] == item["number"]) {
@@ -771,6 +772,18 @@ mod tests {
         let failed = |_: &str| Err(IdeError::internal("HTTP 403"));
         let read = read_github("ida/orders", Some("noor"), 0.0, &cancel, failed).unwrap();
         assert_eq!(read, Read::Failed("HTTP 403".into()));
+    }
+
+    #[test]
+    fn a_search_that_finds_nothing_is_an_answer_and_one_github_gave_up_on_is_cut() {
+        for incomplete in [false, true] {
+            let answer = json!({
+                "total_count": 0, "incomplete_results": incomplete, "search_type": "lexical", "items": []
+            });
+            let cancel = CancellationToken::new();
+            let read = read_github("ida/orders", Some("noor"), 0.0, &cancel, |_| Ok(answer.clone())).unwrap();
+            assert_eq!(read, Read::Tickets { tickets: vec![], cut: incomplete, total: None });
+        }
     }
 
     #[test]

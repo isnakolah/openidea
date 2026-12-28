@@ -56,6 +56,7 @@ pub mod upgrade;
 mod views;
 mod warm;
 pub mod web_server;
+pub mod work;
 mod xcode_env;
 
 pub use project::{OpenedProject, Project, history_retention, repository_root_of};
@@ -228,6 +229,8 @@ pub struct Host {
     warm: warm::WarmProjects,
     /// Opens the window of a checkout an agent works in that no window shows ([`mcp::shown`]).
     checkout_opener: parking_lot::RwLock<Option<CheckoutOpener>>,
+    /// Told when an agent may have started or stopped working ([`Host::set_work_observer`]).
+    work_observer: RwLock<Option<work::WorkObserver>>,
     /// The window end of the runs the Run tool window started ([`ops::run::RunClients`]).
     run_clients: ops::run::RunClients,
     /// Debug consoles and stops kept for a window that reattaches ([`ops::debug::DebugConsoles`]).
@@ -459,6 +462,7 @@ impl Host {
             open_locks: Default::default(),
             warm: Default::default(),
             checkout_opener: Default::default(),
+            work_observer: RwLock::default(),
             run_clients: Default::default(),
             debug_consoles: Default::default(),
             checkout_slots: checkout_ports::CheckoutSlots::new(&data_dir_for_slots),

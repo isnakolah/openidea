@@ -1,5 +1,5 @@
 //! Host resource metrics (`host_metrics`, `host_end_process`) for the Remote Host
-//! Resources status bar widget and popover dashboard.
+//! Resources status bar widget and popover dashboard, and whether the host works (`host_work`).
 
 use crate::Host;
 use ide_command::command;
@@ -278,7 +278,14 @@ pub async fn host_end_process(host: &Arc<Host>, pid: u32) -> IdeResult<bool> {
     host.blocking(move || Ok(memory::end_process_tree(std::process::id(), pid, Duration::from_secs(3)))).await
 }
 
-ide_command::domain!(host_metrics: host_metrics, host_end_process);
+/// What this host works on: the desktop asks its remote hosts, to keep the computer awake meanwhile.
+#[command(trust = always)]
+pub async fn host_work(host: &Arc<Host>) -> IdeResult<ide_core::work::Work> {
+    let h = host.clone();
+    host.blocking(move || Ok(h.work_in_progress())).await
+}
+
+ide_command::domain!(host_metrics: host_metrics, host_end_process, host_work);
 
 #[cfg(test)]
 mod tests {

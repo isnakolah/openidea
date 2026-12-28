@@ -100,6 +100,10 @@ async fn serves_projects_files_documents_search_and_runs() {
     let metrics = invoke(&peer, "host_metrics", json!({ "includeProcesses": true })).await.unwrap();
     assert!(metrics["cpuCores"].as_u64().unwrap() >= 1);
     assert_eq!(metrics["processes"][0]["label"], "Backend");
+    assert_eq!(
+        invoke(&peer, "host_work", json!({})).await.unwrap(),
+        json!({ "agents": false, "runs": false, "debugging": false, "builds": false })
+    );
     assert_eq!(invoke(&peer, "lsp_servers", json!({})).await.unwrap(), json!([]));
     invoke(&peer, "lsp_resend_diagnostics", json!({})).await.unwrap();
     let files = invoke(&peer, "find_files", json!({"query": "main", "limit": 10})).await.unwrap();

@@ -1790,6 +1790,7 @@ impl Host {
             &live_external,
         ));
         agents.start_swarms();
+        self.observe_agents(&agents);
         let settings = settings.clone();
         {
             let settings = settings.clone();

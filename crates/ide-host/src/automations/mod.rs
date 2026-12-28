@@ -551,6 +551,13 @@ impl AutomationService {
         }
     }
 
+    /// Whether an agent of a project without a window, or of a chat without a project, works.
+    pub(crate) fn agents_working(&self) -> bool {
+        let headless: Vec<_> = self.headless_agents.lock().values().cloned().collect();
+        let chat = self.chat_agents.lock().clone();
+        headless.iter().chain(chat.as_ref()).any(|agents| agents.is_working())
+    }
+
     /// Live local agent processes owned by headless retained project managers or the chat-only manager.
     pub fn running_agent_processes(&self) -> Vec<(Option<PathBuf>, ide_agent::AgentProcess)> {
         let headless: Vec<(PathBuf, Arc<AgentManager>)> =

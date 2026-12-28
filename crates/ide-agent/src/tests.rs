@@ -8985,6 +8985,35 @@ async fn an_opencode_child_keeps_its_request_and_its_agent_past_the_turn() {
     );
 }
 
+/// The fake agent asks for a permission in its first turn.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_task_that_waits_for_the_user_is_live_but_not_working() {
+    let tmp = tempfile::tempdir().unwrap();
+    let agent = Arc::new(FakeAgent::default());
+    let mgr = manager(tmp.path(), agent.clone());
+    assert!(!mgr.is_working());
+    let task = mgr
+        .create(NewAgentTask {
+            project_root: None,
+            prompt: text("Refuse late orders"),
+            provider: "claude".into(),
+            config: Vec::new(),
+            isolation: Isolation::Local,
+            base: None,
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    wait_for(&mgr, &task.id, AgentStatus::NeedsInput).await;
+    assert!(mgr.has_live_work());
+    assert!(!mgr.is_working());
+    let status = |status| mgr.task(&task.id).unwrap().state.lock().task.status = status;
+    status(AgentStatus::Running);
+    assert!(mgr.is_working());
+    status(AgentStatus::NeedsInput);
+    shut_down(&mgr, &agent).await;
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn opencode_children_end_with_their_agent() {
     for end in ["dies", "archived", "moved"] {

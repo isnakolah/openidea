@@ -26,6 +26,7 @@ mod game;
 mod game_macos;
 mod ipc_trace;
 mod jump_list;
+mod keep_awake;
 #[cfg(any(target_os = "linux", test))]
 mod linux_webkit;
 #[cfg(any(target_os = "linux", test))]
@@ -311,6 +312,7 @@ pub fn run() {
         let menu_state = menu::MenuState::default();
         menu::install(app.handle(), &menu_state, &state.recent.list());
         app.manage(state);
+        keep_awake::start(app.handle());
         mobile::start_if_paired(app.handle());
         {
             let state = app.state::<AppState>();
@@ -534,6 +536,7 @@ pub fn run() {
                 state.host.clear_workspace_edit_history_on_exit();
                 state.host.shutdown_notebooks_on_exit_with(reason);
             }
+            keep_awake::stop(app, restart);
             logging::flush_before_exit();
             // Cleanup must finish before update/restart replaces this process.
             if restart {

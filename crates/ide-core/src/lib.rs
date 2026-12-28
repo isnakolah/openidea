@@ -51,6 +51,7 @@ pub mod updates;
 pub mod utf8;
 pub mod version_managers;
 pub mod web_server_settings;
+pub mod work;
 pub mod workflow_settings;
 pub mod wsl;
 

@@ -13,12 +13,14 @@ import { TerminationOverlay } from "./termination";
 import { InvalidateCachesOverlay, registerInvalidateCachesActions } from "./InvalidateCaches";
 import { buildInfo } from "./host";
 import { KeymapReferenceOverlay } from "./KeymapReference";
+import { KeepAwakeStatus } from "./KeepAwakeStatus";
 import { LightEditStatus } from "./LightEditStatus";
 import { installAppearanceSync } from "./appearance";
 import { installLocaleSync, registerLocalizedActions } from "./locale";
 import { installMenuBridge } from "./menuBridge";
 import { NewProjectOverlay } from "./NewProject";
 import { NewModuleOverlay } from "./NewModule";
+import { followKeepAwake } from "@/platform/keepAwake";
 import { useProject } from "@/platform/project";
 import { projectActions, registerPowerSaveBanner } from "./projectActions";
 import { installAutoSync, settingsSyncActions } from "./settingsSync";
@@ -60,6 +62,15 @@ export function activate(): () => void {
       align: "left",
       priority: 20,
       component: LightEditStatus,
+      lightEdit: true,
+    }),
+    followKeepAwake(),
+    registerStatusItem({
+      id: "app.keepAwake",
+      title: "Keep the computer awake",
+      align: "right",
+      priority: -42,
+      component: KeepAwakeStatus,
       lightEdit: true,
     }),
     registerLocalizedActions(projectActions),

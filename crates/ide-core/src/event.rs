@@ -331,6 +331,8 @@ pub enum IdeEvent {
     WindowGroupsChanged,
     /// A project was loaded or unloaded for the MCP server without a window of its own.
     McpBackgroundProjectsChanged,
+    /// Whether this computer is kept awake, or why not, changed (`keep_awake_status`).
+    KeepAwakeChanged,
     /// A phone paired with this desktop, connected, disconnected or was removed.
     MobileDevicesChanged,
     /// The user signed in to or out of their OpenIDEA account.

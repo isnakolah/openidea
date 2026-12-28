@@ -47,6 +47,7 @@ dunce.workspace = true
 ide-clipboard.workspace = true
 ide-drag-out.workspace = true
 ide-fonts.workspace = true
+ide-keep-awake.workspace = true
 ide-vfs.workspace = true
 ide-workspace.workspace = true
 ide-language.workspace = true

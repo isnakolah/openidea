@@ -2360,6 +2360,17 @@ impl AgentManager {
         })
     }
 
+    /// Whether a task gets on by itself: it starts, answers, or has background tasks. One that
+    /// only waits for the user's answer does not.
+    pub fn is_working(&self) -> bool {
+        self.tasks.read().values().any(|task| {
+            let state = task.state.lock();
+            !state.background_tasks.is_empty()
+                || matches!(state.task.status, AgentStatus::Starting | AgentStatus::Running)
+                || (state.busy && state.task.status != AgentStatus::NeedsInput)
+        })
+    }
+
     /// Live local OS processes currently owned by tasks in this manager.
     pub fn running_processes(&self) -> Vec<AgentProcess> {
         let tasks: Vec<Arc<Task>> = self.tasks.read().values().cloned().collect();

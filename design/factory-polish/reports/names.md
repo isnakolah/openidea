@@ -28,7 +28,7 @@ Not found outside the design folders, so nothing to change: the names that becom
 | `Validate Pull Request` | 2 | `crates/ide-azure-devops/tests/fixtures/policy_evaluations.json` 1 (its emoji changed too), `crates/ide-azure-devops/tests/parse.rs` 1 |
 
 Not found outside the design folders: the names that become `build-deploy-fe`, `check-release`,
-`database-migrations`, `validate-pull-request-web`, `undo-migration`, `review-schema-change`,
+`migrate-schema`, `validate-pull-request-web`, `undo-migration`, `review-schema-change`,
 `bus-dead-letters`. The EF Core menu and docs texts, the Service Bus dead letter command and the plugin
 catalog are the product's own words and stay. No expected order or size had to change: the incident
 history sorts by time, and the texts are built from the same names the tests give.

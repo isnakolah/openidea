@@ -5202,6 +5202,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "ide-keep-awake"
+version = "0.1.63"
+dependencies = [
+ "core-foundation 0.10.1",
+ "ide-core",
+ "objc2 0.6.5",
+ "objc2-foundation 0.3.2",
+ "tempfile",
+ "tracing",
+]
+
+[[package]]
 name = "ide-language"
 version = "0.1.63"
 dependencies = [
@@ -8106,6 +8118,7 @@ dependencies = [
  "ide-host",
  "ide-http",
  "ide-jsonrpc",
+ "ide-keep-awake",
  "ide-language",
  "ide-mcp",
  "ide-pair",

@@ -146,6 +146,10 @@ impl AppState {
         let announce = global_sink.clone();
         host.set_background_projects_observer(Arc::new(move || announce.emit(IdeEvent::McpBackgroundProjectsChanged)));
         host.start_background_sweeper();
+        if ide_keep_awake::SUPPORTED {
+            let worker = app.clone();
+            host.set_work_observer(Arc::new(move || crate::keep_awake::work_changed(&worker)));
+        }
         let opener_app = app.clone();
         host.set_checkout_opener(Arc::new(move |root| crate::checkouts::open_behind(&opener_app, root)));
         crate::checkouts::start(&app);
@@ -267,10 +271,12 @@ impl AppState {
 /// Emits through `sink`, then refreshes the tray when automations changed: a run that
 /// ends in the background flips `keep_alive` with no window event to sync the icon. The
 /// refresh runs on a blocking thread, never inside the emit (the emitter may hold locks
-/// the refresh takes), and one refresh covers a burst of events.
+/// the refresh takes), and one refresh covers a burst of events. What keeps the computer awake
+/// hears of its events here too.
 fn with_tray_sync(app: AppHandle, sink: SharedSink, pending: Arc<std::sync::atomic::AtomicBool>) -> SharedSink {
     Arc::new(move |event| {
         let automations_changed = matches!(event, IdeEvent::AutomationsChanged);
+        crate::keep_awake::heard(&app, &event);
         sink.emit(event);
         if automations_changed && !pending.swap(true, std::sync::atomic::Ordering::SeqCst) {
             let (app, pending) = (app.clone(), pending.clone());

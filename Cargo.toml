@@ -54,6 +54,7 @@ ide-agent = { path = "crates/ide-agent" }
 ide-clipboard = { path = "crates/ide-clipboard" }
 ide-drag-out = { path = "crates/ide-drag-out" }
 ide-fonts = { path = "crates/ide-fonts" }
+ide-keep-awake = { path = "crates/ide-keep-awake" }
 ide-ssh = { path = "crates/ide-ssh" }
 ide-account = { path = "crates/ide-account" }
 ide-remote = { path = "crates/ide-remote" }

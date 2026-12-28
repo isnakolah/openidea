@@ -732,6 +732,7 @@ history_put_label                            always             project_host bin
 history_restore                              always             project_host bindings async
 host_end_process                             trusted            project_host bindings async
 host_metrics                                 always             project_host bindings async
+host_work                                    always             project_host bindings async
 http_answers                                 trusted            project_host bindings async
 http_arrivals                                trusted            project_host bindings async
 http_continue                                trusted            project_host bindings sync
@@ -817,6 +818,8 @@ jupyter_server_remove                        always             project_host bin
 jupyter_servers                              trusted            project_host bindings async
 jvm_class_kinds                              always             project_host bindings async
 jvm_file_presentations                       always             project_host bindings async
+keep_awake_set_lid                           outside_restricted desktop      bindings async
+keep_awake_status                            always             desktop      bindings async
 languages                                    always             desktop      bindings sync
 light_edit_open                              always             desktop      bindings async
 light_edit_open_untitled                     always             desktop      bindings async
