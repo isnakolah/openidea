@@ -377,7 +377,10 @@ test("a design that waits for a choice says so instead of opening the box", asyn
 test("a feature is approved from the keyboard, taken back and approved again", async ({ page }) => {
   const done = await open(page, "DesignNext");
   await row(page, /^For guests/).click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Approve", exact: true }).press("Enter");
+  // Letters move in a menu.
+  await expect(page.getByRole("menuitem", { name: "Approve", exact: true })).toBeVisible();
+  await page.keyboard.press("a");
+  await page.keyboard.press("Enter");
   // What can't be approved yet is named with the reason, and stays as it is.
   const left = approval(page).getByRole("region", { name: "Left out" });
   await expect(left.getByRole("listitem")).toHaveCount(2);
