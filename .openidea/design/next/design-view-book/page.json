@@ -1,0 +1,26 @@
+{
+  "title": "The book, filled",
+  "group": "design-view",
+  "place": 80,
+  "frames": [
+    {
+      "id": "book",
+      "title": "The book",
+      "caption": "The project says its own colours, typography and spacing, so they are there the first time the book opens. Each line of type is set in what it names; its words are the names of the project's own screens. The file it comes from is one click away.",
+      "x": 0,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "becomes": "factory-design/design-book",
+      "states": [
+        { "id": "usual", "title": "Typography", "from": "factory-design/design-book/usual" },
+        { "id": "chosen", "title": "One chosen", "from": "factory-design/design-book/usual" },
+        { "id": "colours", "title": "Colours", "from": "factory-design/design-book/usual" },
+        { "id": "spacing", "title": "Spacing", "from": "factory-design/design-book/usual" },
+        { "id": "not-read", "title": "Not read yet", "from": "factory-design/design-book/usual" },
+        { "id": "no-tokens", "title": "No tokens", "from": "factory-design/design-book/usual" },
+        { "id": "narrow", "title": "Narrow window", "width": 760, "from": "factory-design/design-book/usual" }
+      ]
+    }
+  ]
+}
