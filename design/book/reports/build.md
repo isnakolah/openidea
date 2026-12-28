@@ -257,3 +257,7 @@ Full capture of the product at 1112298128, then the System page alone.
   state: the computer kept awake, on the usual window. `factory-setup-page/setup-design` came with the scene.
 - 18 drawings are "not alike", one more than before: `windows/factory-design-read-only`, 1.2%, from pictures drawn smaller
   inside a drawing.
+- The first commit of it, 9d23e9d028, had the rules of `styles/editor.css` in a wrong order: a capture with `--only` after the full
+  one moved them, and 11 drawings with a code editor got a white gutter. Joining a part of a sheet now pairs equal rules first,
+  and the capture fails when shared rules of that sheet change their order. Captured in full again.
+- A repeat is not the same to the letter: about ten drawings change each time, in where the focus stood, the caret, a scroll place and what shows only then.

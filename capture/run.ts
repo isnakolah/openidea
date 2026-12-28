@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { chromium, type Browser, type Page } from "@playwright/test";
 import { differing, draw, freshPage, isAlike, pictureOf, proofPage, startServer } from "./browser.ts";
-import { changes, isSameDrawing, isSamePage } from "./compare.ts";
+import { changes, isSameDrawing, isSamePage, movedRule } from "./compare.ts";
 import { completeness, everything, floatingFiles, readRegistry, type Completeness, type LeftOut } from "./complete.ts";
 import { writeDrop, type Shot, type Taken } from "./drop.ts";
 import type { RawSheet } from "./inpage.ts";
@@ -284,6 +284,12 @@ async function main(): Promise<number> {
         cpSync(path.join(ROOT, BOOK), path.join(target, BOOK), { recursive: true });
     }
     const before = builtFiles(target);
+    // Its rules come in the order the parts of the editor load; the capture keeps the order the book has.
+    const editorSheet = () => {
+      const file = path.join(target, BOOK, "styles/editor.css");
+      return existsSync(file) ? readFileSync(file, "utf8") : "";
+    };
+    const editorBefore = editorSheet();
     const names = taken.map(({ screen }) => screen.id);
     const refused = takeIn(
       (some) => tool(target, "take", DROP, "--shelf", "built", ...(some ? ["--only", some.join(",")] : [])),
@@ -302,6 +308,8 @@ async function main(): Promise<number> {
     if (asked.check)
       for (const files of [did.new, did.changed, did.gone])
         files.splice(0, files.length, ...files.filter((file) => !file.startsWith("pictures/")));
+
+    const moved = movedRule(editorBefore, editorSheet());
 
     const unlike = await prove(browser, inBook, pictures, (spot, file) => tool(target, "show", spot, "--out", file));
 
@@ -325,6 +333,7 @@ async function main(): Promise<number> {
       largest.map(({ spot, size }) => `${(size / 1024).toFixed(0)} KB  ${spot}`),
     );
     list("Not alike, see target/design-capture/unlike", unlike);
+    list("In another order in styles/editor.css, from this rule on", moved ? [moved] : []);
     list("Drawn while something loads", loading.toSorted());
     list(
       "Not taken into the book",
@@ -336,7 +345,8 @@ async function main(): Promise<number> {
     );
     if (!only) sayCoverage(covered);
     const differs = asked.check && [did.new, did.changed, did.gone].some((files) => files.length);
-    return failures.length || refused.length || unlike.length || differs || (!only && covered.missing.length) ? 1 : 0;
+    const bad = failures.length || refused.length || unlike.length || moved || differs;
+    return bad || (!only && covered.missing.length) ? 1 : 0;
   } finally {
     await browser.close();
     await server.close();
