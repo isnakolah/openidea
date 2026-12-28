@@ -189,9 +189,9 @@ Every cargo call has `CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO
 - Dry run of Game (1 page), then of all (`--at azure-view=…`): 248 pages wanted, 247 converted, one stopped by the private check (`Network`).
 - Agent workbench: 1 page, 1 state, looked at.
 - Hover card: 2 pages, 2 states, looked at. Two long notes of the canvas are not in it (over 200 characters).
-- Azure: Agents, followed: 39 pages, 112 states, 3.1 MB; 12 looked at. `FollowMode` and `FollowCost` are not in `sorted.json` and stay out. Their sample names (certdb, CertificateExpiryMapper, appcs-orders-…) are on `origin/dogfood` already.
+- Azure: Agents, followed, the first time: 39 pages, 112 states. Its sample names were not all made up; it is replaced since by 41 pages, with `FollowMode` and `FollowCost`, see the later entry.
 - Game studio: 73 pages, 73 states, 5.8 MB, 468 s; 15 looked at. 21 drawings are over 96 KB, the largest 502 KB.
-- Held by the coordinator: every group of the Azure boards, until sample names in them are renamed. "Agents, followed" is converted again then.
+- The groups of the Azure boards were held until the sample names in them were renamed. All are in since.
 - `Network` was stopped for two things: addresses of a private network (10.30/10.40/10.50, made by the board's own script) and one host in a
   button, the storage account `storders…eus001` at `blob.core.windows.net` (the word "orders" inside it does not stand alone, so it is no sample).
 
@@ -214,3 +214,11 @@ before and now have their diff: `factory-commit/commit-left`, `factory-commit/co
 ## Leg 2: the Azure sources
 
 `design/azure-view` is replaced by round 2 (4da41f11e), 261 files, 21 MB, as they are but for one line: the link to the canvas in its README is taken out. In `design/README.md` only the line of azure-view.
+
+## Coming Next, whole
+
+250 pages, 258 frames, 741 states, eight choices open. A second conversion of all groups but Game studio (it takes 8 minutes) changed no file.
+
+States left out, because a board gets 12: PopTabs 1, PopProject 14, PopCommit 7, PopData 9. All are submenus opened, and two views ("Project View", "Data Source").
+
+The book: 2,450 files, 79 MB on disk, about 8 MB as git objects. Not run again since the first full checks: the whole workspace, the whole frontend suite, Playwright.
