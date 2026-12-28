@@ -244,10 +244,7 @@ fn a_design_is_built_once_it_is_whole_and_chosen() {
         options: vec![option("A", "By time"), option("B", "By table")],
     };
     act(&mut s, &designer(1), offer.clone()).unwrap();
-    assert_eq!(
-        refused(&mut s, &Actor::Person, make(&p, false)),
-        "Choose an option first. A design with an open choice can't be built."
-    );
+    assert_eq!(refused(&mut s, &Actor::Person, make(&p, false)), "Choose an option first.");
     let choose = FactoryAction::DesignChoose { page: p.clone(), option: "B".into(), note: None };
     act(&mut s, &Actor::Person, choose).unwrap();
     let task = made_task(&mut s, &p);

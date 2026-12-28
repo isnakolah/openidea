@@ -80,7 +80,7 @@ pub(super) fn not_ready(book: &DesignBook, page: &DesignPage) -> Option<Stop> {
         return Some(Stop::new(DesignLeftOutWhy::Unreadable, says));
     }
     if page.choice.as_ref().is_some_and(|c| c.state == ChoiceState::Open) {
-        let says = IdeError::invalid("Choose an option first. A design with an open choice can't be built.");
+        let says = IdeError::invalid("Choose an option first.");
         return Some(Stop::new(DesignLeftOutWhy::Choice, says));
     }
     let frames = wanted(book, page);

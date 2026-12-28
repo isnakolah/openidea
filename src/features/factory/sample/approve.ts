@@ -62,18 +62,23 @@ function whyOut(book: DesignBook, page: DesignPage, again: boolean): DesignLeftO
 
 const numberOf = (page: DesignPage) => page.approval?.story ?? page.task?.number ?? null;
 
+/** What the factory says (`stop` in `ide-factory/src/design/task.rs`), letter for letter. */
 function refusal(book: DesignBook, page: DesignPage, why: DesignLeftOutWhy): string {
   switch (why) {
     case "unreadable":
-      return "This page can't be read. Nothing on it was changed.";
+      return `This page can't be read. Fix .openidea/design/next/${page.id}/page.json first.`;
     case "choice":
-      return "Choose an option first. A design with an open choice can't be built.";
+      return "Choose an option first.";
     case "noDrawing":
       return `${undrawn(book, page)!.title} has no drawing yet.`;
     case "elsewhere":
       return "Another copy of this project has a task for this design.";
+    case "built":
+      return `#${numberOf(page) ?? ""} has built this design already.`;
     default:
-      return `#${numberOf(page) ?? ""} builds this design already.`;
+      return page.approval?.kept
+        ? "This design is approved already."
+        : `#${numberOf(page) ?? ""} builds this design already.`;
   }
 }
 
@@ -211,18 +216,22 @@ export function approveDesigns(scene: WithBook, { id, approve }: DesignApproveRe
   const book = scene.design;
   const unticked = new Set(approve.leaveOut);
   const asked = wantedOf(book, approve);
-  const why = new Map(asked.flatMap((w) => w.pages.map((p) => [p, whyOut(book, p, approve.again ?? false)] as const)));
+  if (!asked.length && approve.groups?.length) throw new Error("There are no designs in it yet.");
+  const why = new Map(
+    asked.flatMap((w) =>
+      w.pages.filter((p) => !unticked.has(p.id)).map((p) => [p, whyOut(book, p, approve.again ?? false)] as const),
+    ),
+  );
   const ready = [...why].filter(([, reason]) => reason === null);
   const [first] = why;
   if (!first) throw new Error("Tick at least one design.");
   if (!ready.length) throw new Error(refusal(book, first[0], first[1]!));
-  if (ready.every(([page]) => unticked.has(page.id))) throw new Error("Tick at least one design.");
 
   const kept = !scene.factory;
   const atMs = now();
   const stories: DesignApproved["stories"] = [];
   for (const each of asked) {
-    const pages = each.pages.filter((p) => why.get(p) === null && !unticked.has(p.id));
+    const pages = each.pages.filter((p) => why.get(p) === null);
     if (!pages.length) continue;
     const ids = pages.map((p) => p.id);
     const wanted = { ...each, pages, again: { ...each.again, pages: ids } };
@@ -242,7 +251,7 @@ export function approveDesigns(scene: WithBook, { id, approve }: DesignApproveRe
     stories.push({ approval, title: each.title, number, designs: ids });
   }
   const leftOut = [...why].flatMap(([p, reason]): DesignLeftOut[] =>
-    reason === null || unticked.has(p.id) ? [] : [{ page: p.id, title: p.title, why: reason, number: numberOf(p) }],
+    reason === null ? [] : [{ page: p.id, title: p.title, why: reason, number: numberOf(p) }],
   );
   const answer: DesignApproved = { stories, leftOut, kept };
   known.set(id, answer);
@@ -252,7 +261,7 @@ export function approveDesigns(scene: WithBook, { id, approve }: DesignApproveRe
 export function takeBackDesigns(scene: WithBook, approval: string): DesignTakenBack {
   const pages = scene.design.pages.filter((p) => p.approval?.id === approval);
   const [first] = pages;
-  if (!first?.approval) throw new Error("The sample has no such approval");
+  if (!first?.approval) throw new Error("This approval is not known any more.");
   const { story, canTakeBack } = first.approval;
   const isOf = (c: TaskCard) => story !== null && (c.id === story || c.partOf === story);
   const cards = scene.factory?.cards.filter(isOf) ?? [];
@@ -282,7 +291,7 @@ export function takeBackDesigns(scene: WithBook, approval: string): DesignTakenB
 /** Writes who wants a feature and why; an empty sentence removes it. */
 export function writeStory(scene: WithBook, group: string, story: string) {
   const { groups } = scene.design;
-  if (!groups.some((g) => g.id === group)) throw new Error(`The sample has no group ${group}`);
+  if (!groups.some((g) => g.id === group)) throw new Error(`There is no group ${group}`);
   const text = story.trim() || null;
   scene.design = { ...scene.design, groups: groups.map((g) => (g.id === group ? { ...g, story: text } : g)) };
   if (scene.factory) scene.factory = { ...scene.factory, revision: scene.factory.revision + 1 };

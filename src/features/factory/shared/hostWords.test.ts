@@ -289,6 +289,17 @@ describe("in Chinese", () => {
       "Only the capture changes what is built. Copy the frame to Coming Next and change it there.":
         "只有截取会更改已构建的内容。请将画框复制到“即将推出”，再在那里更改。",
       "#47 builds this design already.": "#47 已在构建此设计。",
+      "“Tip at checkout” looks as drawn": "“Tip at checkout”与设计稿一致",
+      "Build “Pay and tip” as drawn.": "按设计稿构建“Pay and tip”。",
+      "2 things differ from the design.": "有 2 处与设计不同。",
+      "One thing differs from the design.": "有 1 处与设计不同。",
+      "Held beside its design. Nothing differs.": "已与设计对照，没有差异。",
+      "This design is approved already.": "此设计已获批准。",
+      "#47 has built this design already.": "#47 已构建此设计。",
+      "Work has begun on #47.": "#47 的工作已开始。",
+      "Choose an option first.": "请先选择一个方案。",
+      "This approval is not known any more.": "此批准已不存在。",
+      "You took it back.": "你已收回。",
       "Set #47 aside first.": "请先搁置 #47。",
       "Card form has no drawing yet.": "“Card form”还没有绘图。",
       "This page can't be read. Fix .openidea/design/next/checkout/page.json first.":
