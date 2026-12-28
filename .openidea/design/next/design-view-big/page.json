@@ -1,7 +1,7 @@
 {
   "title": "A feature of 48 designs",
   "group": "design-view",
-  "place": 40,
+  "place": 30,
   "ownStyles": true,
   "frames": [
     {
@@ -13,8 +13,9 @@
       "width": 1400,
       "height": 828,
       "option": "A",
+      "becomes": "factory-design/design-states",
       "states": [
-        { "id": "usual", "title": "Usual" }
+        { "id": "usual", "title": "Usual", "from": "factory-design/design-next/usual" }
       ]
     },
     {
@@ -26,8 +27,9 @@
       "width": 1400,
       "height": 828,
       "option": "B",
+      "becomes": "factory-design/design-states",
       "states": [
-        { "id": "usual", "title": "Usual" }
+        { "id": "usual", "title": "Usual", "from": "factory-design/design-next/usual" }
       ]
     }
   ],

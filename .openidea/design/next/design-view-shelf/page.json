@@ -1,7 +1,7 @@
 {
   "title": "Opening Design",
   "group": "design-view",
-  "place": 30,
+  "place": 20,
   "ownStyles": true,
   "frames": [
     {
@@ -12,10 +12,11 @@
       "y": 0,
       "width": 1400,
       "height": 828,
+      "becomes": "factory-design/design-start",
       "states": [
-        { "id": "usual", "title": "Usual" },
-        { "id": "waits-for-you", "title": "Waits for you" },
-        { "id": "empty", "title": "Nothing yet" }
+        { "id": "usual", "title": "Usual", "from": "factory-design/design-next/usual" },
+        { "id": "waits-for-you", "title": "Waits for you", "from": "factory-design/design-next/usual" },
+        { "id": "empty", "title": "Nothing yet", "from": "factory-design/design-next/usual" }
       ]
     }
   ]
