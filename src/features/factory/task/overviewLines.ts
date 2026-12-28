@@ -13,6 +13,7 @@ import { isBrief, shownAs } from "./brief/model";
 import { canMove, firstWorkOf, isFirstWork, preparingLines } from "./firstWork/model";
 import { failedStep, flowsOf } from "./flows";
 import type { PageOf } from "./pageOf";
+import { isParent } from "./parts/model";
 import { currentCandidate } from "./places";
 import { stageOf, troubleOf, worksOf } from "./standing";
 import { columnOf } from "./ticketModel";
@@ -104,8 +105,21 @@ function failing(detail: TaskDetail): OverviewLine[] {
   ];
 }
 
-function plannedLine({ checks }: TaskDetail): OverviewLine {
-  const count = checks.length;
+/** When a story is done: its designs are what is to be reached. */
+function toBeDrawn({ card, story }: TaskDetail): string | null {
+  const count = story?.designs.length ?? 0;
+  if (count === 0) return null;
+  if (isParent(card)) return tx("Nothing built yet. Each sub-task is done when its designs look as drawn.");
+  if (count === 1) return tx("Nothing built yet. It is done when the design looks as drawn.");
+  return count === 2
+    ? tx("Nothing built yet. It is done when both designs look as drawn.")
+    : tx`Nothing built yet. It is done when all ${count} designs look as drawn.`;
+}
+
+function plannedLine(detail: TaskDetail): OverviewLine {
+  const drawn = toBeDrawn(detail);
+  if (drawn) return { mark: "waits", text: drawn };
+  const count = detail.checks.length;
   return {
     mark: "waits",
     text: count ? t("factory.overview.planned", { count }) : tx("Nothing built yet. It starts when a Builder is free."),
