@@ -148,6 +148,9 @@ enum Lid {
     Theirs,
 }
 
+/// The setting, "Also with the lid closed", and why it stays awake: what a look goes by.
+type Asked = (Setting, bool, Option<Reason>);
+
 pub struct KeepAwake<S: System> {
     system: S,
     /// Exists while sleep is switched off by this app, also across a crash.
@@ -159,7 +162,7 @@ pub struct KeepAwake<S: System> {
     /// Since when a hold for work has had none.
     idle_since: Option<Instant>,
     /// What was asked at the last look, and when. Looking runs programs, and changes come often.
-    looked: Option<((Setting, bool, Option<Reason>), Instant)>,
+    looked: Option<(Asked, Instant)>,
     /// The system refused, which is logged once.
     refused: bool,
 }

@@ -198,7 +198,7 @@ impl World {
             ["_apis", "wit", "workitems"] => {
                 let ids = asked("ids").unwrap();
                 let all = self.repositories.values().flatten().flat_map(|p| &p.items);
-                let named = all.filter(|i| ids.split(',').any(|id| i["id"].to_string() == id));
+                let named = all.filter(|i| ids.split(',').any(|id| id.parse::<u64>().is_ok_and(|id| i["id"] == id)));
                 return (200, json!({ "value": named.collect::<Vec<_>>() }));
             }
             [_, "_apis", "policy", "evaluations"] => return (200, json!({ "value": [] })),
