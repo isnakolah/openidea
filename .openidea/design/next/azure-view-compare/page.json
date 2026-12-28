@@ -1,0 +1,33 @@
+{
+  "title": "Compare anything with anything",
+  "group": "azure-live-in-the-board",
+  "place": 260,
+  "ownStyles": true,
+  "rows": [
+    { "id": "part-of-the-ide", "title": "Part of the IDE" }
+  ],
+  "frames": [
+    {
+      "id": "compare",
+      "title": "Compare anything with anything",
+      "caption": "The second round of the Azure view: one control for time, a menu on every live thing, and ten new screens.",
+      "row": "part-of-the-ide",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 702,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 746 },
+        { "id": "menu", "title": "Menu", "height": 746 },
+        { "id": "point", "title": "Point", "height": 746 },
+        { "id": "confirm", "title": "Confirm", "height": 746 },
+        { "id": "lead", "title": "Lead", "height": 746 },
+        { "id": "past", "title": "Past", "height": 746 },
+        { "id": "10-36", "title": "10:36", "height": 746 },
+        { "id": "r-8c1d4", "title": "R-8c1d4", "height": 746 },
+        { "id": "prod", "title": "Prod", "height": 788 },
+        { "id": "at-the-end", "title": "At the end", "height": 746 }
+      ]
+    }
+  ]
+}

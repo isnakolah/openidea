@@ -1,0 +1,30 @@
+{
+  "title": "A ticket's delivery: runs, gates, quality and where it runs",
+  "group": "azure-live-in-the-board",
+  "place": 100,
+  "ownStyles": true,
+  "rows": [
+    { "id": "run-and-react", "title": "Run and react" }
+  ],
+  "frames": [
+    {
+      "id": "delivery",
+      "title": "A ticket's delivery: runs, gates, quality and where it runs",
+      "caption": "The second round of the Azure view: one control for time, a menu on every live thing, and ten new screens.",
+      "row": "run-and-react",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1148,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1192 },
+        { "id": "menu", "title": "Menu", "height": 1192 },
+        { "id": "point", "title": "Point", "height": 1192 },
+        { "id": "confirm", "title": "Confirm", "height": 1192 },
+        { "id": "lead", "title": "Lead", "height": 1619 },
+        { "id": "past", "title": "Past", "height": 1192 },
+        { "id": "at-the-end", "title": "At the end", "height": 1192 }
+      ]
+    }
+  ]
+}

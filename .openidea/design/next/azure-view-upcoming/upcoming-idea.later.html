@@ -1,0 +1,392 @@
+<div class="ide shell" style="min-height: 846px;position:relative;inset:auto;box-sizing:border-box;width:1440px;height:890px" data-theme="dark">
+  <style>
+    .cal {
+      border: 1px solid var(--border-content);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    .dow {
+      display: grid;
+      grid-template-columns: repeat(7,minmax(0,1fr));
+      height: 24px;
+      align-items: center;
+      font-size: 11px;
+      color: var(--fg-muted);
+      padding: 0;
+    }
+    .dow span {
+      padding-left: 8px;
+    }
+    .week {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(7,minmax(0,1fr));
+      height: 88px;
+      border-top: 1px solid var(--border-content);
+    }
+    .cell {
+      border-left: 1px solid var(--border-content);
+      padding: 4px;
+      font-size: 12px;
+      color: var(--fg-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+    .cell:first-child {
+      border-left: 0;
+    }
+    .cell[data-p="past"] {
+      color: var(--fg-faint);
+    }
+    .cell[data-p="today"] {
+      background: var(--bg-tab-selected);
+    }
+    .cell[data-p="today"] .dn {
+      background: var(--accent);
+      color: var(--on-accent);
+      font-weight: 600;
+    }
+    .dn {
+      display: inline-flex;
+      align-items: center;
+      height: 20px;
+      padding: 0 6px;
+      border-radius: 4px;
+    }
+    .week>.ice {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(135deg,var(--bg-pressed) 0 4px,transparent 4px 8px);
+    }
+    .week>.frost {
+      position: absolute;
+      z-index: 1;
+      top: 4px;
+      height: 20px;
+      line-height: 20px;
+      padding: 0 6px;
+      border-radius: 4px;
+      background: var(--bg-island);
+      font-size: 12px;
+      color: var(--fg-secondary);
+      white-space: nowrap;
+    }
+    .sp2 {
+      position: absolute;
+      height: 2px;
+      background: var(--warning);
+      pointer-events: none;
+    }
+    .end2 {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      margin: -3px 0 0 -4px;
+      border-radius: 50%;
+      background: var(--warning);
+    }
+    .chp {
+      position: absolute;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      height: 24px;
+      padding: 0 8px;
+      border-radius: 4px;
+      background: var(--bg-popup);
+      box-shadow: inset 0 0 0 1px var(--border-strong);
+      font-size: 12px;
+      color: var(--fg-strong);
+    }
+  </style>
+  <div class="page">
+    <div class="bar">
+      <nav aria-label="Views">
+        <a class="view" href="#">Board</a>
+        <button class="view">Standup</button>
+        <button class="view">Design</button>
+        <button class="view">Browser</button>
+        <button class="view">Factory</button>
+        <a class="view" aria-current="page" href="#">Azure<i class="dot" aria-label="Nonprod is failing" role="img"></i></a>
+      </nav>
+    </div>
+    <div class="tabs">
+      <nav aria-label="Azure">
+        <a class="tab" aria-current="page" href="#">System</a>
+        <a class="tab late2" href="#">Environments</a>
+        <a class="tab late2" href="#">Resources</a>
+        <a class="tab" href="#">Pipelines <span class="badge" title="Runs that wait for you or failed">2</span></a>
+        <a class="tab" href="#">Alerts <span class="badge" title="Alerts firing">4</span></a>
+        <a class="tab late" href="#">Logs</a>
+        <a class="tab late" href="#">Access</a>
+        <a class="tab late" href="#">Cost</a>
+      </nav>
+      <span style="flex: 1"></span>
+      <button class="ib" aria-label="Search Azure" title="Search Everywhere, Azure tab (⇧⇧)">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="7" cy="7" r="4.5"></circle>
+          <path d="m10.5 10.5 3 3"></path>
+        </svg>
+      </button>
+      <a class="vpn" href="#" title="Connected. Private resources can be read">
+        <span class="mk" aria-label="Connected" data-s="ok" role="img"></span>
+        <span class="wd">VPN</span>
+      </a>
+      <div class="time" aria-label="Time" data-past="false" role="group">
+        <button class="ib" aria-label="Pause" title="Pause">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M5.5 3.5v9M10.5 3.5v9"></path>
+          </svg>
+        </button>
+        <span class="mono">10:58:00</span>
+        <span class="wd">live</span>
+      </div>
+      <a class="ib gear" aria-label="Azure settings" href="#" title="Azure settings">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="8" cy="8" r="2"></circle>
+          <path d="M8 1.75v2M8 12.25v2M1.75 8h2M12.25 8h2M3.6 3.6 5 5M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4"></path>
+        </svg>
+      </a>
+    </div>
+    <div class="body cu">
+      <nav class="crumbs" aria-label="Breadcrumb">
+        <a href="#">System</a>
+        <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+          <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+        </svg>
+        <span aria-current="page">Coming up</span>
+      </nav>
+      <header class="head">
+        <div class="state">
+          <span class="mk" aria-label="To watch" data-s="warn" role="img"></span>
+          <h1>5 need you in 7 days</h1>
+          <span class="sub clip facts" title="First: Config run empties the Issuer">First: Config run empties the Issuer</span>
+          <button class="btn primary">Let the Lead Fix It</button>
+        </div>
+        <div class="lead1" aria-label="The Lead says">
+          <span class="face" aria-hidden="true">
+            <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+              <path d="M4 14.25V2.25"></path>
+              <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+            </svg>
+          </span>
+          <span class="clip" aria-live="polite" title="Fix PR 8837’s file before you restore.">Fix PR 8837’s file before you restore.</span>
+          <div class="field tell" title="Quotes this page: Coming up, 10:58. ↩ sends">
+            <input aria-label="Tell the Lead" placeholder="Tell the Lead…" type="text">
+          </div>
+          <button class="ib" aria-label="Open the Lead’s window" aria-pressed="false" title="Open the Lead’s window">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <rect height="10" rx="1.5" width="12" x="2" y="3"></rect>
+              <path d="M10 3v10"></path>
+            </svg>
+          </button>
+        </div>
+      </header>
+      <section class="cal" aria-label="21 December to 24 January">
+        <div class="dow" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+        <div class="week">
+          <div class="cell" data-p="past"><span class="dn">21 Dec</span></div>
+          <div class="cell" data-p="past"><span class="dn">22</span></div>
+          <div class="cell" data-p="past"><span class="dn">23</span></div>
+          <div class="cell" data-p="past"><span class="dn">24</span></div>
+          <div class="cell" data-p="past"><span class="dn">25</span></div>
+          <div class="cell" data-p="today"><span class="dn">26</span></div>
+          <div class="cell" data-p="next">
+            <button class="dn" aria-pressed="false" title="Shows what has hit by 27 Dec, if nothing is done">27</button>
+          </div>
+          <button class="chp" style="left: calc(71.43% + 4px); width: calc(14.29% - 8px); top: 28px" aria-expanded="false" aria-haspopup="dialog" title="Config run empties the Issuer: The api fails again&#10;Shows it closer. Double-click opens Config">
+            <span class="mk" aria-label="To watch" data-s="warn" role="img"></span>
+            <span class="clip">Issuer emptied again</span>
+          </button>
+          <button class="chp" style="left: calc(71.43% + 4px); width: calc(14.29% - 8px); top: 56px" aria-expanded="false" aria-haspopup="dialog" title="Contributor on nonprod ends: Restores stop working&#10;Shows it closer. Double-click opens Access">
+            <span class="mk" aria-label="To watch" data-s="warn" role="img"></span>
+            <span class="clip">Contributor ends</span>
+          </button>
+        </div>
+        <div class="week">
+          <div class="cell" data-p="next">
+            <button class="dn" aria-pressed="false" title="Shows what has hit by 28 Dec, if nothing is done">28 Dec</button>
+          </div>
+          <div class="cell" data-p="next">
+            <button class="dn" aria-pressed="false" title="Shows what has hit by 29 Dec, if nothing is done">29</button>
+          </div>
+          <div class="cell" data-p="next">
+            <button class="dn" aria-pressed="false" title="Shows what has hit by 30 Dec, if nothing is done">30</button>
+          </div>
+          <div class="cell" data-p="next">
+            <button class="dn" aria-pressed="false" title="Shows what has hit by 31 Dec, if nothing is done">31</button>
+          </div>
+          <div class="cell" data-p="next">
+            <button class="dn" aria-pressed="false" title="Shows what has hit by 1 Jan, if nothing is done">1 Jan</button>
+          </div>
+          <div class="cell" data-p="next">
+            <button class="dn" aria-pressed="false" title="Shows what has hit by 2 Jan, if nothing is done">2</button>
+          </div>
+          <div class="cell" data-p="next">
+            <button class="dn" aria-pressed="false" title="Shows what has hit by 3 Jan, if nothing is done">3</button>
+          </div>
+          <span class="ice" style="left: 39.29%; right: 0"></span>
+          <span class="frost" style="left: calc(57.14% + 56px)" title="Prod frozen, 30 Dec 18:00 to 4 Jan 08:00">Prod frozen</span>
+          <span class="sp2" style="left: 41.43%; width: 58.57%; top: 67px" data-s="warn"></span>
+          <button class="chp" style="left: calc(28.57% + 4px); width: calc(14.29% - 8px); top: 28px" aria-expanded="false" aria-haspopup="dialog" title="bff waits for prod approval: Waits 5 days more&#10;Shows it closer. Double-click opens Pipelines">
+            <span class="mk" aria-label="To watch" data-s="warn" role="img"></span>
+            <span class="clip">Approve bff</span>
+          </button>
+          <button class="chp" style="left: calc(28.57% + 4px); width: calc(14.29% - 8px); top: 56px" aria-expanded="false" aria-haspopup="dialog" title="phrase-api-token expires, 4 Jan: Old texts stay&#10;Shows it closer. Double-click opens Config">
+            <span class="mk" aria-label="To watch" data-s="warn" role="img"></span>
+            <span class="clip">phrase-api-token</span>
+          </button>
+          <button class="chp" style="left: calc(42.86% + 4px); width: calc(14.29% - 8px); top: 28px" aria-expanded="false" aria-haspopup="dialog" title="Nonprod spend reaches 95%: The team gets a mail&#10;Shows it closer. Double-click opens Cost">
+            <span class="mk" aria-label="To watch" data-s="warn" role="img"></span>
+            <span class="clip">Nonprod at 95%</span>
+          </button>
+        </div>
+        <div class="week">
+          <div class="cell" data-p="next">
+            <button class="dn" aria-pressed="false" title="Shows what has hit by 4 Jan, if nothing is done">4 Jan</button>
+          </div>
+          <div class="cell" data-p="next">
+            <button class="dn" aria-pressed="false" title="Shows what has hit by 5 Jan, if nothing is done">5</button>
+          </div>
+          <div class="cell" data-p="next">
+            <button class="dn" aria-pressed="false" title="Shows what has hit by 6 Jan, if nothing is done">6</button>
+          </div>
+          <div class="cell" data-p="next">
+            <button class="dn" aria-pressed="false" title="Shows what has hit by 7 Jan, if nothing is done">7</button>
+          </div>
+          <div class="cell" data-p="next">
+            <button class="dn" aria-pressed="false" title="Shows what has hit by 8 Jan, if nothing is done">8</button>
+          </div>
+          <div class="cell" data-p="next">
+            <button class="dn" aria-pressed="false" title="Shows what has hit by 9 Jan, if nothing is done">9</button>
+          </div>
+          <div class="cell" data-p="next">
+            <button class="dn" aria-pressed="false" title="Shows what has hit by 10 Jan, if nothing is done">10</button>
+          </div>
+          <span class="ice" style="left: 0; width: 4.71%"></span>
+          <span class="sp2" style="left: 0.00%; width: 7.14%; top: 67px" data-s="warn"></span>
+          <span class="end2" style="left: 7.14%; top: 67px" data-s="warn" title="phrase-api-token expires 4 Jan"></span>
+          <button class="chp" style="left: calc(42.86% + 4px); width: calc(14.29% - 8px); top: 28px" aria-expanded="false" aria-haspopup="dialog" title="sp-orders-deploy secret expires: No pipeline deploys&#10;Shows it closer. Double-click opens Access">
+            <span class="mk" aria-label="To watch" data-s="warn" role="img"></span>
+            <span class="clip">sp-orders-deploy</span>
+          </button>
+        </div>
+        <div class="week">
+          <div class="cell" data-p="next">
+            <button class="dn" aria-pressed="false" title="Shows what has hit by 11 Jan, if nothing is done">11 Jan</button>
+          </div>
+          <div class="cell" data-p="next">
+            <button class="dn" aria-pressed="false" title="Shows what has hit by 12 Jan, if nothing is done">12</button>
+          </div>
+          <div class="cell" data-p="next">
+            <button class="dn" aria-pressed="false" title="Shows what has hit by 13 Jan, if nothing is done">13</button>
+          </div>
+          <div class="cell" data-p="next">
+            <button class="dn" aria-pressed="false" title="Shows what has hit by 14 Jan, if nothing is done">14</button>
+          </div>
+          <div class="cell" data-p="next">
+            <button class="dn" aria-pressed="false" title="Shows what has hit by 15 Jan, if nothing is done">15</button>
+          </div>
+          <div class="cell" data-p="next">
+            <button class="dn" aria-pressed="false" title="Shows what has hit by 16 Jan, if nothing is done">16</button>
+          </div>
+          <div class="cell" data-p="next">
+            <button class="dn" aria-pressed="false" title="Shows what has hit by 17 Jan, if nothing is done">17</button>
+          </div>
+          <span class="sp2" style="left: 12.86%; width: 37.14%; top: 67px" data-s="warn"></span>
+          <span class="end2" style="left: 50.00%; top: 67px" data-s="warn" title="TLS certificate expires 14 Jan"></span>
+          <button class="chp" style="left: calc(0.00% + 4px); width: calc(14.29% - 8px); top: 28px" aria-expanded="false" aria-haspopup="dialog" title="2 secrets reach 60 days: The 60-day rule is missed&#10;Shows it closer. Double-click opens Config">
+            <span class="mk" aria-label="To watch" data-s="warn" role="img"></span>
+            <span class="clip">2 secrets at 60 days</span>
+          </button>
+          <button class="chp" style="left: calc(0.00% + 4px); width: calc(14.29% - 8px); top: 56px" aria-expanded="false" aria-haspopup="dialog" title="TLS certificate expires, 14 Jan: Browsers refuse the site&#10;Shows it closer. Double-click opens Config">
+            <span class="mk" aria-label="To watch" data-s="warn" role="img"></span>
+            <span class="clip">TLS certificate</span>
+          </button>
+        </div>
+        <div class="week">
+          <div class="cell" data-p="next">
+            <button class="dn" aria-pressed="false" title="Shows what has hit by 18 Jan, if nothing is done">18 Jan</button>
+          </div>
+          <div class="cell" data-p="next">
+            <button class="dn" aria-pressed="false" title="Shows what has hit by 19 Jan, if nothing is done">19</button>
+          </div>
+          <div class="cell" data-p="next">
+            <button class="dn" aria-pressed="false" title="Shows what has hit by 20 Jan, if nothing is done">20</button>
+          </div>
+          <div class="cell" data-p="next">
+            <button class="dn" aria-pressed="false" title="Shows what has hit by 21 Jan, if nothing is done">21</button>
+          </div>
+          <div class="cell" data-p="next">
+            <button class="dn" aria-pressed="false" title="Shows what has hit by 22 Jan, if nothing is done">22</button>
+          </div>
+          <div class="cell" data-p="next">
+            <button class="dn" aria-pressed="false" title="Shows what has hit by 23 Jan, if nothing is done">23</button>
+          </div>
+          <div class="cell" data-p="next">
+            <button class="dn" aria-pressed="false" title="Shows what has hit by 24 Jan, if nothing is done">24</button>
+          </div>
+          <button class="chp" style="left: calc(28.57% + 4px); width: calc(14.29% - 8px); top: 28px" aria-expanded="false" aria-haspopup="dialog" title="Prod logs reach their cap: Logs stop daily&#10;Shows it closer. Double-click opens Logs">
+            <span class="mk" aria-label="To watch" data-s="warn" role="img"></span>
+            <span class="clip">Prod logs at cap</span>
+          </button>
+        </div>
+      </section>
+      <section class="ag" aria-label="Later">
+        <button class="fold" aria-expanded="true"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="m6 3.5 4.5 4.5L6 12.5"></path></svg>2 after 25 Jan</button>
+        <div aria-label="After 25 January" role="table">
+          <div class="ev" data-id="ingress" data-on="false" role="row">
+            <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+            <span class="by"><b>13 Mar</b><span class="sub">2027</span></span>
+            <button class="hit clip" aria-expanded="false" aria-haspopup="dialog" title="3 ingress certificates&#10;Shows it closer. Double-click opens Config">
+              3 ingress certificates
+            </button>
+            <span class="sub clip bk" title="They renew themselves">They renew themselves</span>
+            <span class="sub num hx"></span>
+            <span class="do"></span>
+            <span class="acts">
+              <button class="ib" aria-label="Ask the Lead about 3 ingress certificates" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for 3 ingress certificates" title="Actions for 3 ingress certificates">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="ev" data-id="entra" data-on="false" role="row">
+            <span class="mk" aria-label="Not yet" data-s="none" role="img" title="Not yet"></span>
+            <span class="by"><b>14 Mar</b><span class="sub">2027</span></span>
+            <button class="hit clip" aria-expanded="false" aria-haspopup="dialog" title="bff-entra-client-secret&#10;Shows it closer. Double-click opens Config">
+              bff-entra-client-secret
+            </button>
+            <span class="sub clip bk" title="Nobody can sign in to bff">Nobody can sign in to bff</span>
+            <span class="sub num hx"></span>
+            <span class="do"></span>
+            <span class="acts">
+              <button class="ib" aria-label="Ask the Lead about bff-entra-client-secret" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for bff-entra-client-secret" title="Actions for bff-entra-client-secret">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+  <footer class="stat" aria-label="Status bar">
+    <span class="path clip">Azure <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">Coming up</span></span>
+    <span class="end"><span class="bi">main</span></span>
+  </footer>
+</div>

@@ -1,0 +1,469 @@
+<div class="ide shell" style="min-height: 974px;position:relative;inset:auto;box-sizing:border-box;width:1440px;height:1018px" data-theme="dark">
+  <div class="page">
+    <div class="bar">
+      <nav aria-label="Views">
+        <a class="view" href="#">Board</a>
+        <button class="view">Standup</button>
+        <button class="view">Design</button>
+        <button class="view">Browser</button>
+        <button class="view">Factory</button>
+        <a class="view" aria-current="page" href="#">Azure<i class="dot" aria-label="Nonprod is failing" role="img"></i></a>
+      </nav>
+    </div>
+    <div class="tabs">
+      <nav aria-label="Azure">
+        <a class="tab" href="#">System</a>
+        <a class="tab" href="#">Environments</a>
+        <a class="tab" href="#">Resources</a>
+        <a class="tab" href="#">Pipelines <span class="badge" title="Runs that wait for you or failed">2</span></a>
+        <a class="tab" href="#">Alerts <span class="badge" title="Alerts firing">4</span></a>
+        <a class="tab" href="#">Logs</a>
+        <a class="tab late" href="#">Access</a>
+        <a class="tab late" href="#">Cost</a>
+      </nav>
+      <span style="flex: 1"></span>
+      <button class="ib" aria-label="Search Azure" title="Search Everywhere, Azure tab (⇧⇧)">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="7" cy="7" r="4.5"></circle>
+          <path d="m10.5 10.5 3 3"></path>
+        </svg>
+      </button>
+      <a class="vpn" href="#" title="Connected. Private resources can be read"><span class="mk" aria-label="Connected" data-s="ok" role="img"></span>VPN</a>
+      <a class="ib" aria-current="page" aria-label="Azure settings" href="#" title="Azure settings">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="8" cy="8" r="2"></circle>
+          <path d="M8 1.75v2M8 12.25v2M1.75 8h2M12.25 8h2M3.6 3.6 5 5M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4"></path>
+        </svg>
+      </a>
+    </div>
+    <div class="body">
+      <nav class="crumbs" aria-label="Breadcrumb">
+        <a href="#">Azure</a>
+        <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+          <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+        </svg>
+        <span aria-current="page">Settings</span>
+      </nav>
+      <header class="head">
+        <div class="state">
+          <span class="mk" aria-label="Waits for you" data-s="wait" role="img"></span>
+          <h1>3 environments found</h1>
+          <span class="sub clip facts" title="Check them, then save">Check them, then save</span>
+          <button class="btn primary">Save azure.toml</button>
+        </div>
+        <div class="lead1" aria-label="The Lead says">
+          <span class="face" aria-hidden="true">
+            <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+              <path d="M4 14.25V2.25"></path>
+              <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+            </svg>
+          </span>
+          <div class="field tell" title="Quotes this page: Azure settings, 10:58. ↩ sends">
+            <input aria-label="Tell the Lead" placeholder="Tell the Lead…" type="text">
+          </div>
+          <button class="ib" aria-label="Open the Lead’s window" aria-pressed="false" title="Open the Lead’s window">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <rect height="10" rx="1.5" width="12" x="2" y="3"></rect>
+              <path d="M10 3v10"></path>
+            </svg>
+          </button>
+        </div>
+      </header>
+      <div class="set">
+        <div class="col">
+          <section class="sec" aria-label="Set up">
+            <div class="tbl" role="list">
+              <div class="tr step" role="listitem">
+                <span class="mk" aria-label="Done" data-s="ok" role="img"></span>
+                <b>Azure CLI</b>
+                <span title="az 2.81.0">az 2.81.0</span>
+                <span class="end2"></span>
+              </div>
+              <div class="tr step" role="listitem">
+                <span class="mk" aria-label="Done" data-s="ok" role="img"></span>
+                <b>Sign in</b>
+                <span title="‹you›, ‹tenant›">‹you›, ‹tenant›</span>
+                <span class="end2"></span>
+              </div>
+              <div class="tr step" role="listitem">
+                <span class="mk" aria-label="Done" data-s="ok" role="img"></span>
+                <b>Environments</b>
+                <span title="3 found, 2 subscriptions skipped">3 found, 2 subscriptions skipped</span>
+                <span class="end2"></span>
+              </div>
+            </div>
+          </section>
+          <section class="sec" aria-label="Environments">
+            <div class="sh">
+              <h2 title="In the order a change reaches them">Environments</h2>
+              <span class="end">
+                <button class="btn ghost sm" title="One per subscription, or per environment word in the names of resource groups">Find Environments</button>
+              </span>
+            </div>
+            <div class="tbl" style="--cols: 12px 76px minmax(0,1fr) 168px 28px 40px 132px" aria-label="Environments" role="table">
+              <div class="tr th" role="row">
+                <span></span>
+                <span></span>
+                <span role="columnheader">Resource groups</span>
+                <span role="columnheader">Found by</span>
+                <span class="num" role="columnheader"></span>
+                <span class="c" role="columnheader" title="The confirm of every change says so">Prod</span>
+                <span></span>
+              </div>
+              <div class="tr" data-on="false" role="row">
+                <span class="mk" aria-label="Found" data-s="ok" role="img" title="Found"></span>
+                <button class="hit" title="Shows dev in the file"><span class="env" data-env="dev">dev</span></button>
+                <input class="cellin mono" aria-label="Resource groups of dev" title="rg-orders-containers-dev-eus-001" type="text" value="rg-orders-containers-dev-eus-001">
+                <span title="Found by the subscription’s name, in ‹dev subscription›">the subscription’s name</span>
+                <span class="num" title="Resources in it">40</span>
+                <span class="c">
+                  <button class="tick" aria-checked="false" aria-label="dev is prod" role="checkbox"></button>
+                </span>
+                <span class="acts">
+                  <button class="ib" aria-label="Move dev earlier" disabled="" title="Move Earlier">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M3.5 10 8 5.5 12.5 10"></path>
+                    </svg>
+                  </button>
+                  <button class="ib" aria-label="Move dev later" title="Move Later">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M3.5 6 8 10.5 12.5 6"></path>
+                    </svg>
+                  </button>
+                  <button class="ib" aria-label="Ask the Lead about dev" title="Ask the Lead (⌘L)">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                    </svg>
+                  </button>
+                  <button class="ib" aria-haspopup="menu" aria-label="Actions for dev" title="Actions for dev">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                    </svg>
+                  </button>
+                </span>
+              </div>
+              <div class="tr" data-on="false" role="row">
+                <span class="mk" aria-label="Found" data-s="ok" role="img" title="Found"></span>
+                <button class="hit" title="Shows nonprod in the file"><span class="env" data-env="nonprod">nonprod</span></button>
+                <input class="cellin mono" aria-label="Resource groups of nonprod" title="rg-orders-containers-nonprod-eus-001" type="text" value="rg-orders-containers-nonprod-eus-001">
+                <span title="Found by “nonprod” in the group, in ‹nonprod subscription›">“nonprod” in the group</span>
+                <span class="num" title="Resources in it">38</span>
+                <span class="c">
+                  <button class="tick" aria-checked="false" aria-label="nonprod is prod" role="checkbox"></button>
+                </span>
+                <span class="acts">
+                  <button class="ib" aria-label="Move nonprod earlier" title="Move Earlier">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M3.5 10 8 5.5 12.5 10"></path>
+                    </svg>
+                  </button>
+                  <button class="ib" aria-label="Move nonprod later" title="Move Later">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M3.5 6 8 10.5 12.5 6"></path>
+                    </svg>
+                  </button>
+                  <button class="ib" aria-label="Ask the Lead about nonprod" title="Ask the Lead (⌘L)">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                    </svg>
+                  </button>
+                  <button class="ib" aria-haspopup="menu" aria-label="Actions for nonprod" title="Actions for nonprod">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                    </svg>
+                  </button>
+                </span>
+              </div>
+              <div class="tr" data-on="false" role="row">
+                <span class="mk" aria-label="Found" data-s="ok" role="img" title="Found"></span>
+                <button class="hit" title="Shows prod in the file"><span class="env" data-env="prod">prod</span></button>
+                <input class="cellin mono" aria-label="Resource groups of prod" title="rg-orders-containers-prod-eus-001" type="text" value="rg-orders-containers-prod-eus-001">
+                <span title="Found by the subscription’s name, in ‹prod subscription›">the subscription’s name</span>
+                <span class="num" title="Resources in it">40</span>
+                <span class="c">
+                  <button class="tick" aria-checked="true" aria-label="prod is prod" role="checkbox">
+                    <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                      <path d="m3.5 8.5 3 3 6-7"></path>
+                    </svg>
+                  </button>
+                </span>
+                <span class="acts">
+                  <button class="ib" aria-label="Move prod earlier" title="Move Earlier">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M3.5 10 8 5.5 12.5 10"></path>
+                    </svg>
+                  </button>
+                  <button class="ib" aria-label="Move prod later" disabled="" title="Move Later">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M3.5 6 8 10.5 12.5 6"></path>
+                    </svg>
+                  </button>
+                  <button class="ib" aria-label="Ask the Lead about prod" title="Ask the Lead (⌘L)">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                    </svg>
+                  </button>
+                  <button class="ib" aria-haspopup="menu" aria-label="Actions for prod" title="Actions for prod">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                    </svg>
+                  </button>
+                </span>
+              </div>
+            </div>
+          </section>
+          <section class="sec" aria-label="Shared with the team">
+            <div class="sh">
+              <h2 title="In azure.toml, checked in with the project">Shared with the team</h2>
+            </div>
+            <div class="rows">
+              <div class="fr" data-on="false">
+                <span class="fl" title="While a page is open. Pause stops it">Read Azure every</span>
+                <div class="fc">
+                  <button class="pick" aria-pressed="false" title="">15 s</button>
+                  <button class="pick" aria-pressed="true" title="">30 s</button>
+                  <button class="pick" aria-pressed="false" title="">60 s</button>
+                  <button class="pick" aria-pressed="false" title="">120 s</button>
+                </div>
+              </div>
+              <div class="fr" data-on="false">
+                <span class="fl" title="Each role keeps its own limit">Activate roles for</span>
+                <div class="fc">
+                  <button class="pick" aria-pressed="false" title="">1 h</button>
+                  <button class="pick" aria-pressed="true" title="">2 h</button>
+                  <button class="pick" aria-pressed="false" title="">4 h</button>
+                  <button class="pick" aria-pressed="false" title="">8 h</button>
+                  <a class="sub" style="margin-left: auto" href="#">Access</a>
+                </div>
+              </div>
+              <div class="fr" data-on="false">
+                <span class="fl" title="{ticket} and {action} are filled in">Reason</span>
+                <div class="fc">
+                  <div class="field in">
+                    <input class="mono" aria-label="Reason sent when a role is activated" type="text" value="{ticket} · {action}">
+                  </div>
+                  <span class="sub clip" title="ORD-812 · Restore Certificates:Issuer">ORD-812 · Restore Certificates:Issuer</span>
+                </div>
+              </div>
+              <div class="fr" data-on="false">
+                <span class="fl" title="By name, outside the resource groups">Also show registries</span>
+                <div class="fc">
+                  <div class="field in">
+                    <input class="mono" aria-label="Registries to also show" type="text" value="acr-shared-d-eus, acrsharednpeus">
+                  </div>
+                </div>
+              </div>
+              <div class="fr" data-on="false">
+                <span class="fl" title="A pipeline of this project. Empty: OpenIDEA replays them itself">Replay dead letters with</span>
+                <div class="fc">
+                  <div class="field in">
+                    <input class="mono" aria-label="Pipeline that replays dead letters" type="text" value="bus-dead-letters">
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+          <section class="sec" aria-label="Only you, on this machine">
+            <div class="sh">
+              <h2 title="Kept in the settings of OpenIDEA, never in the project">Only you, on this machine</h2>
+            </div>
+            <div class="rows">
+              <div class="fr">
+                <span class="fl" title="Tokens come from the Azure CLI and are never stored">Signed in</span>
+                <div class="fc">
+                  <span class="clip">‹you›, ‹tenant›</span>
+                  <button class="btn sm" style="margin-left: auto">Sign In to Azure…</button>
+                  <button class="btn ghost sm">Use Another Account…</button>
+                </div>
+              </div>
+              <div class="fr">
+                <span class="fl" title="From the VPN connections of macOS">VPN</span>
+                <div class="fc">
+                  <button class="pick" aria-pressed="true" title="Connect VPN starts this one">‹company VPN›</button>
+                  <button class="pick" aria-pressed="false" title="Connect VPN starts this one">‹lab VPN›</button>
+                  <button class="pick" aria-pressed="false" title="Connect VPN starts this one">None</button>
+                  <button class="btn sm" style="margin-left: auto">Disconnect VPN</button>
+                </div>
+              </div>
+              <div class="fr">
+                <span class="fl" title="Settings › Notifications, group Azure">Azure notifications</span>
+                <div class="fc">
+                  <button class="pick" aria-pressed="true"><span class="mk" aria-hidden="true" data-s="bad"></span>Failing</button>
+                  <button class="pick" aria-pressed="true"><span class="mk" aria-hidden="true" data-s="wait"></span>Waits for you</button>
+                  <button class="pick" aria-pressed="false"><span class="mk" aria-hidden="true" data-s="warn"></span>To watch</button>
+                  <span class="sub">in</span>
+                  <button class="pick" aria-pressed="false" title="">dev</button>
+                  <button class="pick" aria-pressed="true" title="">nonprod</button>
+                  <button class="pick" aria-pressed="true" title="">prod</button>
+                </div>
+              </div>
+              <div class="fr">
+                <span class="fl" title="A failing prod still comes through">Quiet hours</span>
+                <div class="fc">
+                  <button class="pick" aria-pressed="true">On</button>
+                  <div class="field in short">
+                    <input class="mono" aria-label="Quiet from" type="text" value="19:00">
+                  </div>
+                  <span class="sub">to</span>
+                  <div class="field in short">
+                    <input class="mono" aria-label="Quiet until" type="text" value="08:00">
+                  </div>
+                </div>
+              </div>
+              <div class="fr">
+                <span class="fl">Before a role ends</span>
+                <div class="fc">
+                  <button class="pick" aria-pressed="true" title="">15 min</button>
+                  <button class="pick" aria-pressed="false" title="">30 min</button>
+                  <button class="pick" aria-pressed="false" title="">Off</button>
+                </div>
+              </div>
+              <div class="fr">
+                <span class="fl">Compare my machine with</span>
+                <div class="fc">
+                  <button class="pick" aria-pressed="false" title="">dev</button>
+                  <button class="pick" aria-pressed="true" title="">nonprod</button>
+                  <button class="pick" aria-pressed="false" title="">prod</button>
+                  <a class="sub" style="margin-left: auto" href="#">Your machine</a>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+        <div class="col">
+          <section class="sec" aria-label="azure.toml">
+            <div class="sh">
+              <h2 class="mono">.openidea/azure.toml</h2>
+              <span class="n">not written yet</span>
+              <span class="end">
+                <button class="ib" aria-label="Open azure.toml in the editor" title="Open in the Editor (F4)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for azure.toml" title="Actions for azure.toml">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <div class="file" aria-label="The file, line by line" role="group">
+              <button class="ln" aria-label="Line 1" data-keep="" data-new="true" data-on="false"><i data-keep="">1</i><span data-keep=""><span class="sp" data-keep="">version</span><span data-keep=""> = </span><span class="sn" data-keep="">1</span></span></button>
+              <button class="ln" aria-label="Line 2" data-keep="" data-new="true" data-on="false"><i data-keep="">2</i><span data-keep=""><span class="sp" data-keep="">subscription</span><span data-keep=""> = </span><span class="ss" data-keep="">"‹dev subscription›"</span></span></button>
+              <button class="ln" aria-label="Line 3" data-keep="" data-new="true" data-on="false"><i data-keep="">3</i><span data-keep=""><span class="sp" data-keep="">tenant</span><span data-keep=""> = </span><span class="ss" data-keep="">"‹tenant›"</span></span></button>
+              <button class="ln" aria-label="Line 4" data-keep="" data-new="true" data-on="false"><i data-keep="">4</i><span data-keep=""><span class="sp" data-keep="">refresh_seconds</span><span data-keep=""> = </span><span class="sn" data-keep="">30</span></span></button>
+              <button class="ln" aria-label="Line 5" data-keep="" data-new="true" data-on="false"><i data-keep="">5</i><span data-keep=""><span class="sp" data-keep="">registries</span><span data-keep=""> = </span><span class="ss" data-keep="">["acr-shared-d-eus", "acrsharednpeus"]</span></span></button>
+              <button class="ln" aria-label="Line 6" data-keep="" data-new="false" data-on="false"><i data-keep="">6</i><span data-keep=""><span data-keep=""> </span></span></button>
+              <button class="ln" aria-label="Line 7" data-keep="" data-new="true" data-on="false"><i data-keep="">7</i><span data-keep=""><span class="st" data-keep="">[[environment]]</span></span></button>
+              <button class="ln" aria-label="Line 8" data-keep="" data-new="true" data-on="false"><i data-keep="">8</i><span data-keep=""><span class="sp" data-keep="">name</span><span data-keep=""> = </span><span class="ss" data-keep="">"dev"</span></span></button>
+              <button class="ln" aria-label="Line 9" data-keep="" data-new="true" data-on="false"><i data-keep="">9</i><span data-keep=""><span class="sp" data-keep="">resource_groups</span><span data-keep=""> = </span><span class="ss" data-keep="">["rg-orders-containers-dev-eus-001"]</span></span></button>
+              <button class="ln" aria-label="Line 10" data-keep="" data-new="true" data-on="false"><i data-keep="">10</i><span data-keep=""><span class="sp" data-keep="">subscription</span><span data-keep=""> = </span><span class="ss" data-keep="">"‹dev subscription›"</span></span></button>
+              <button class="ln" aria-label="Line 11" data-keep="" data-new="false" data-on="false"><i data-keep="">11</i><span data-keep=""><span data-keep=""> </span></span></button>
+              <button class="ln" aria-label="Line 12" data-keep="" data-new="true" data-on="false"><i data-keep="">12</i><span data-keep=""><span class="st" data-keep="">[[environment]]</span></span></button>
+              <button class="ln" aria-label="Line 13" data-keep="" data-new="true" data-on="false"><i data-keep="">13</i><span data-keep=""><span class="sp" data-keep="">name</span><span data-keep=""> = </span><span class="ss" data-keep="">"nonprod"</span></span></button>
+              <button class="ln" aria-label="Line 14" data-keep="" data-new="true" data-on="false"><i data-keep="">14</i><span data-keep=""><span class="sp" data-keep="">resource_groups</span><span data-keep=""> = </span><span class="ss" data-keep="">["rg-orders-containers-nonprod-eus-001"]</span></span></button>
+              <button class="ln" aria-label="Line 15" data-keep="" data-new="true" data-on="false"><i data-keep="">15</i><span data-keep=""><span class="sp" data-keep="">subscription</span><span data-keep=""> = </span><span class="ss" data-keep="">"‹nonprod subscription›"</span></span></button>
+              <button class="ln" aria-label="Line 16" data-keep="" data-new="false" data-on="false"><i data-keep="">16</i><span data-keep=""><span data-keep=""> </span></span></button>
+              <button class="ln" aria-label="Line 17" data-keep="" data-new="true" data-on="false"><i data-keep="">17</i><span data-keep=""><span class="st" data-keep="">[[environment]]</span></span></button>
+              <button class="ln" aria-label="Line 18" data-keep="" data-new="true" data-on="false"><i data-keep="">18</i><span data-keep=""><span class="sp" data-keep="">name</span><span data-keep=""> = </span><span class="ss" data-keep="">"prod"</span></span></button>
+              <button class="ln" aria-label="Line 19" data-keep="" data-new="true" data-on="false"><i data-keep="">19</i><span data-keep=""><span class="sp" data-keep="">resource_groups</span><span data-keep=""> = </span><span class="ss" data-keep="">["rg-orders-containers-prod-eus-001"]</span></span></button>
+              <button class="ln" aria-label="Line 20" data-keep="" data-new="true" data-on="false"><i data-keep="">20</i><span data-keep=""><span class="sp" data-keep="">subscription</span><span data-keep=""> = </span><span class="ss" data-keep="">"‹prod subscription›"</span></span></button>
+              <button class="ln" aria-label="Line 21" data-keep="" data-new="true" data-on="false"><i data-keep="">21</i><span data-keep=""><span class="sp" data-keep="">prod</span><span data-keep=""> = </span><span class="sk" data-keep="">true</span></span></button>
+              <button class="ln" aria-label="Line 22" data-keep="" data-new="false" data-on="false"><i data-keep="">22</i><span data-keep=""><span data-keep=""> </span></span></button>
+              <button class="ln" aria-label="Line 23" data-keep="" data-new="true" data-on="false"><i data-keep="">23</i><span data-keep=""><span class="st" data-keep="">[pim]</span></span></button>
+              <button class="ln" aria-label="Line 24" data-keep="" data-new="true" data-on="false"><i data-keep="">24</i><span data-keep=""><span class="sp" data-keep="">default_hours</span><span data-keep=""> = </span><span class="sn" data-keep="">2</span></span></button>
+              <button class="ln" aria-label="Line 25" data-keep="" data-new="true" data-on="false"><i data-keep="">25</i><span data-keep=""><span class="sp" data-keep="">reason</span><span data-keep=""> = </span><span class="ss" data-keep="">"{ticket} · {action}"</span></span></button>
+              <button class="ln" aria-label="Line 26" data-keep="" data-new="false" data-on="false"><i data-keep="">26</i><span data-keep=""><span data-keep=""> </span></span></button>
+              <button class="ln" aria-label="Line 27" data-keep="" data-new="true" data-on="false"><i data-keep="">27</i><span data-keep=""><span class="st" data-keep="">[service_bus]</span></span></button>
+              <button class="ln" aria-label="Line 28" data-keep="" data-new="true" data-on="false"><i data-keep="">28</i><span data-keep=""><span class="sp" data-keep="">replay_pipeline</span><span data-keep=""> = </span><span class="ss" data-keep="">"bus-dead-letters"</span></span></button>
+            </div>
+          </section>
+          <section class="sec" aria-label="What this can read">
+            <div class="sh">
+              <h2>What this can read</h2>
+              <span class="end">
+                <button class="ib" aria-label="Read again" title="Read Again (⌘R)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M13 8a5 5 0 1 1-1.5-3.5M13 2v3h-3"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <div class="tbl" style="--cols: minmax(0,1fr) 40px 56px 40px 104px 52px" aria-label="What this can read" role="table">
+              <div class="tr th" role="row">
+                <span></span>
+                <span class="c" role="columnheader">Dev</span>
+                <span class="c" role="columnheader">Nonprod</span>
+                <span class="c" role="columnheader">Prod</span>
+                <span></span>
+                <span></span>
+              </div>
+              <div class="tr" role="row">
+                <a class="hit" href="#" title="ordersdb takes only Entra sign-in; the Database tool window has none yet. The Postgres page works">Database window</a>
+                <span class="c">
+                  <span class="mk" aria-label="ordersdb takes only Entra sign-in; the Database tool window has none yet. The Postgres page works" data-s="warn" role="img" title="ordersdb takes only Entra sign-in; the Database tool window has none yet. The Postgres page works">
+                  </span>
+                </span>
+                <span class="c">
+                  <span class="mk" aria-label="ordersdb takes only Entra sign-in; the Database tool window has none yet. The Postgres page works" data-s="warn" role="img" title="ordersdb takes only Entra sign-in; the Database tool window has none yet. The Postgres page works">
+                  </span>
+                </span>
+                <span class="c">
+                  <span class="mk" aria-label="ordersdb takes only Entra sign-in; the Database tool window has none yet. The Postgres page works" data-s="warn" role="img" title="ordersdb takes only Entra sign-in; the Database tool window has none yet. The Postgres page works">
+                  </span>
+                </span>
+                <span class="end2"></span>
+                <span class="acts">
+                  <button class="ib" aria-label="Ask the Lead about Database window" title="Ask the Lead (⌘L)">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                    </svg>
+                  </button>
+                  <button class="ib" aria-haspopup="menu" aria-label="Actions for Database window" title="Actions for Database window">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                    </svg>
+                  </button>
+                </span>
+              </div>
+              <div class="tr" role="row">
+                <a class="hit" href="#" title="Shared with another team: not readable with this sign-in">Shared Service Bus</a>
+                <span class="c">
+                  <span class="mk" aria-label="Shared with another team: not readable with this sign-in" data-s="warn" role="img" title="Shared with another team: not readable with this sign-in">
+                  </span>
+                </span>
+                <span class="c">
+                  <span class="mk" aria-label="Shared with another team: not readable with this sign-in" data-s="warn" role="img" title="Shared with another team: not readable with this sign-in">
+                  </span>
+                </span>
+                <span class="c">
+                  <span class="mk" aria-label="Shared with another team: not readable with this sign-in" data-s="warn" role="img" title="Shared with another team: not readable with this sign-in">
+                  </span>
+                </span>
+                <span class="end2"></span>
+                <span class="acts">
+                  <button class="ib" aria-label="Ask the Lead about Shared Service Bus" title="Ask the Lead (⌘L)">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                    </svg>
+                  </button>
+                  <button class="ib" aria-haspopup="menu" aria-label="Actions for Shared Service Bus" title="Actions for Shared Service Bus">
+                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                      <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                    </svg>
+                  </button>
+                </span>
+              </div>
+            </div>
+            <button class="fold" aria-expanded="false"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="m6 3.5 4.5 4.5L6 12.5"></path></svg>7 readable everywhere</button>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+  <footer class="stat" aria-label="Status bar">
+    <span class="path clip">Azure <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">Settings</span></span>
+    <span class="end"><span class="bi">main</span></span>
+  </footer>
+</div>

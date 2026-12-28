@@ -1,0 +1,358 @@
+<div class="ide shell" style="min-height: 718px;position:relative;inset:auto;box-sizing:border-box;width:1440px;height:762px" data-theme="dark">
+  <div class="page">
+    <div class="bar">
+      <nav aria-label="Views">
+        <a class="view" href="#">Board</a>
+        <button class="view">Standup</button>
+        <button class="view">Design</button>
+        <button class="view">Browser</button>
+        <button class="view">Factory</button>
+        <a class="view" aria-current="page" href="#">Azure<i class="dot" aria-label="Nonprod is failing" role="img"></i></a>
+      </nav>
+    </div>
+    <div class="tabs">
+      <nav aria-label="Azure">
+        <a class="tab" href="#">System</a>
+        <a class="tab" href="#">Environments</a>
+        <a class="tab" aria-current="page" href="#">Resources</a>
+        <a class="tab" href="#">Pipelines <span class="badge" title="Runs that wait for you or failed">2</span></a>
+        <a class="tab" href="#">Alerts <span class="badge" title="Alerts firing">4</span></a>
+        <a class="tab" href="#">Logs</a>
+        <a class="tab late" href="#">Access</a>
+        <a class="tab late" href="#">Cost</a>
+      </nav>
+      <span style="flex: 1"></span>
+      <button class="ib" aria-label="Search Azure" title="Search Everywhere, Azure tab (⇧⇧)">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="7" cy="7" r="4.5"></circle>
+          <path d="m10.5 10.5 3 3"></path>
+        </svg>
+      </button>
+      <a class="vpn" href="#" title="Connected. Private resources can be read"><span class="mk" aria-label="Connected" data-s="ok" role="img"></span>VPN</a>
+      <div class="time" aria-label="Time" data-past="false" role="group">
+        <button class="ib" aria-label="Pause" title="Pause">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M5.5 3.5v9M10.5 3.5v9"></path>
+          </svg>
+        </button>
+        <span class="mono">10:58:00</span>
+        <span>live</span>
+      </div>
+      <a class="ib" aria-label="Azure settings" href="#" title="Azure settings">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="8" cy="8" r="2"></circle>
+          <path d="M8 1.75v2M8 12.25v2M1.75 8h2M12.25 8h2M3.6 3.6 5 5M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4"></path>
+        </svg>
+      </a>
+    </div>
+    <div class="body">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 16px">
+        <nav class="crumbs" aria-label="Breadcrumb">
+          <a href="#">Resources</a>
+          <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+            <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+          </svg>
+          <span aria-current="page">Redis <span class="mono">redis-orders-np-eus</span></span>
+        </nav>
+        <nav class="here" aria-label="Neighbours"><a href="#"><span class="mk" aria-label="To watch" data-s="warn" role="img"></span>bff</a><a href="#"><span class="mk" aria-label="Failing" data-s="bad" role="img"></span>api</a><i></i><b><span class="mk" aria-label="Healthy" data-s="ok" role="img"></span>Redis</b></nav>
+      </div>
+      <header class="head">
+        <div class="state">
+          <span class="mk" aria-label="Healthy" data-s="ok" role="img"></span>
+          <h1>Redis in nonprod is healthy</h1>
+          <span class="sub clip facts" title="Standard C2, 2.5 GB · 212 sessions · 97% of reads found">Standard C2, 2.5 GB · 212 sessions · 97% of reads found</span>
+          <div style="display: flex; gap: 4px" aria-label="Environment" role="group">
+            <button class="pick" aria-pressed="false" title="Healthy, 96% found">
+              <span class="env" data-env="dev">dev</span>
+              <span class="mk" aria-label="Healthy" data-s="ok" role="img"></span>
+            </button>
+            <button class="pick" aria-pressed="true" title="Healthy, 97% found">
+              <span class="env" data-env="nonprod">nonprod</span>
+              <span class="mk" aria-label="Healthy" data-s="ok" role="img"></span>
+            </button>
+            <button class="pick" aria-pressed="false" title="Healthy, 98% found">
+              <span class="env" data-env="prod">prod</span>
+              <span class="mk" aria-label="Healthy" data-s="ok" role="img"></span>
+            </button>
+          </div>
+          <button class="ib" aria-haspopup="menu" aria-label="Actions for redis-orders-np-eus" title="Actions for redis-orders-np-eus">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="lead1" aria-label="The Lead says">
+          <span class="face" aria-hidden="true">
+            <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+              <path d="M4 14.25V2.25"></path>
+              <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+            </svg>
+          </span>
+          <span class="clip" aria-live="polite" title="Not part of the api’s failure: its calls here answer in 3 ms. Azure may patch it from 02:00 UTC tomorrow; sessions stay.">
+            Not part of the api’s failure: its calls here answer in 3 ms. Azure may patch it from 02:00 UTC tomorrow; sessions stay.
+          </span>
+          <div class="field tell" title="Quotes this page: Redis, nonprod, 10:58. ↩ sends">
+            <input aria-label="Tell the Lead" placeholder="Tell the Lead…" type="text">
+          </div>
+          <button class="ib" aria-label="Open the Lead’s window" aria-pressed="false" title="Open the Lead’s window">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <rect height="10" rx="1.5" width="12" x="2" y="3"></rect>
+              <path d="M10 3v10"></path>
+            </svg>
+          </button>
+        </div>
+      </header>
+      <div class="two">
+        <section class="sec" aria-label="Keys by prefix">
+          <div class="sh">
+            <h2 title="Counted with SCAN. Names and counts only, values are never read">Keys by prefix</h2>
+            <span class="n"></span>
+          </div>
+          <div class="tbl" style="--cols: minmax(0,1fr) 48px 64px 72px 216px 52px" aria-label="Keys by prefix" role="table">
+            <div class="tr th" role="row">
+              <span role="columnheader">Prefix</span>
+              <span class="num" role="columnheader">Keys</span>
+              <span class="num" role="columnheader">Size</span>
+              <span class="num" role="columnheader">Expires</span>
+              <span role="columnheader">Written at</span>
+              <span></span>
+            </div>
+            <div class="tr" role="row">
+              <button class="hit mono" title="orders-session:*, the bff’s sessions">orders-session:*</button>
+              <span class="num">212</span>
+              <span class="num">12.4 MB</span>
+              <span class="num">idle 8 h</span>
+              <span class="mono" title="CacheServiceCollectionExtensions.cs:18, the bff’s sessions">CacheServiceCollectionExtensions.cs:18</span>
+              <span class="acts">
+                <button class="ib" aria-label="Ask the Lead about orders-session:*" title="Ask the Lead (⌘L)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for orders-session:*" title="Actions for orders-session:*">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <div class="tr" role="row">
+              <button class="hit mono" title="customer:*, customers the api looked up, from ORD-790">customer:*</button>
+              <span class="num">1,240</span>
+              <span class="num">3.0 MB</span>
+              <span class="num">10 min</span>
+              <span class="mono" title="CustomerLookup.cs:27, customers the api looked up, from ORD-790">CustomerLookup.cs:27</span>
+              <span class="acts">
+                <button class="ib" aria-label="Ask the Lead about customer:*" title="Ask the Lead (⌘L)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for customer:*" title="Actions for customer:*">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <div class="tr" role="row">
+              <button class="hit mono" title="lock:certificate-expiry, keeps the job to one replica">lock:certificate-expiry</button>
+              <span class="num">1</span>
+              <span class="num">1 KB</span>
+              <span class="num">5 min</span>
+              <span class="mono" title="CertificateExpiryJob.cs:22, keeps the job to one replica">CertificateExpiryJob.cs:22</span>
+              <span class="acts">
+                <button class="ib" aria-label="Ask the Lead about lock:certificate-expiry" title="Ask the Lead (⌘L)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for lock:certificate-expiry" title="Actions for lock:certificate-expiry">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <div class="tr" role="row">
+              <button class="hit mono" title="data-protection, the bff’s key ring, kept on purpose">data-protection</button>
+              <span class="num">1</span>
+              <span class="num">4 KB</span>
+              <span class="num">never</span>
+              <span class="mono" title="Program.cs:31, the bff’s key ring, kept on purpose">Program.cs:31</span>
+              <span class="acts">
+                <button class="ib" aria-label="Ask the Lead about data-protection" title="Ask the Lead (⌘L)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for data-protection" title="Actions for data-protection">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+          </div>
+          <button class="fold" aria-expanded="false"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="m6 3.5 4.5 4.5L6 12.5"></path></svg>Slow commands: none over 10 ms in 24 hours</button>
+        </section>
+        <section class="sec" aria-label="If it goes">
+          <div class="sh">
+            <h2 title="What each app does when Redis does not answer">If it goes</h2>
+            <span class="n">last on 29 Nov 09:10: one timeout, 1 error</span>
+          </div>
+          <div class="tbl" style="--cols: 12px 48px 144px minmax(0,1fr) 52px" aria-label="If it goes" role="table">
+            <div class="tr th" role="row">
+              <span></span>
+              <span role="columnheader">App</span>
+              <span role="columnheader">Keeps here</span>
+              <span role="columnheader">Without it</span>
+              <span></span>
+            </div>
+            <div class="tr" role="row">
+              <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
+              <a class="hit" href="#" title="ca-orders-np-eus-bff">bff</a>
+              <span>Sessions</span>
+              <span title="Everyone signs in again: 212 sessions live only here">Everyone signs in again: 212 sessions live only here</span>
+              <span class="acts">
+                <button class="ib" aria-label="Ask the Lead about bff" title="Ask the Lead (⌘L)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for bff" title="Actions for bff">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <div class="tr" role="row">
+              <span class="mk" aria-label="Failing" data-s="bad" role="img" title="Failing"></span>
+              <a class="hit" href="#" title="ca-orders-np-eus-api">api</a>
+              <span>Customer lookups</span>
+              <span title="Works, slower: 120 ms from Postgres, 35 ms from here">Works, slower: 120 ms from Postgres, 35 ms from here</span>
+              <span class="acts">
+                <button class="ib" aria-label="Ask the Lead about api" title="Ask the Lead (⌘L)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for api" title="Actions for api">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+          </div>
+        </section>
+      </div>
+      <section class="sec" aria-label="Since 09:00">
+        <div class="sh">
+          <h2 title="Drag along any of them to set the time of the whole view">Since 09:00</h2>
+        </div>
+        <div class="meas" style="--n: 6">
+          <div class="mea" title="Of 2.5 GB">
+            <span class="clip">Memory</span>
+            <b>75 MB</b>
+            <svg aria-hidden="true" fill="none" preserveAspectRatio="none" viewBox="0 0 118 36">
+              <polyline style="stroke: var(--map-line)" points="118,29.7" stroke-width="1.5" vector-effect="non-scaling-stroke"></polyline>
+              <polyline style="stroke: var(--chart-1)" points="0,29.7 2,29.8 4,29.8 6,29.8 8,29.8 10,29.7 12,29.7 14,29.7 16,29.7 18,29.8 20,29.8 22,29.8 24,29.8 26,29.8 28,29.7 30,29.8 32,29.8 34,29.8 36,29.8 38,29.8 40,29.8 42,29.7 44,29.7 46,29.7 48,29.7 50,29.8 52,29.8 54,29.8 56,29.7 58,29.7 60,29.7 62,29.8 64,29.8 66,29.9 68,29.9 70,29.8 72,29.8 74,29.7 76,29.7 78,29.7 80,29.8 82,29.8 84,29.8 86,29.7 88,29.7 90,29.7 92,29.7 94,29.8 96,29.8 98,29.8 100,29.8 102,29.8 104,29.7 106,29.7 108,29.8 110,29.8 112,29.8 114,29.8 116,29.8 118,29.7 118,29.7" stroke-width="1.5" vector-effect="non-scaling-stroke">
+              </polyline>
+            </svg>
+            <input class="scrub" aria-label="Memory: time, from 09:00 to now" aria-valuetext="10:58, 75 MB" max="658" min="540" type="range" value="658">
+          </div>
+          <div class="mea" title="Hits of all reads. 21 misses a minute">
+            <span class="clip">Reads found</span>
+            <b>97%</b>
+            <svg aria-hidden="true" fill="none" preserveAspectRatio="none" viewBox="0 0 118 36">
+              <polyline style="stroke: var(--map-line)" points="118,8.2" stroke-width="1.5" vector-effect="non-scaling-stroke"></polyline>
+              <polyline style="stroke: var(--chart-1)" points="0,8.3 2,8.3 4,8.3 6,8.3 8,8.3 10,8.3 12,8.3 14,8.3 16,8.4 18,8.4 20,8.4 22,8.3 24,8.3 26,8.3 28,8.3 30,8.3 32,8.3 34,8.3 36,8.3 38,8.3 40,8.2 42,8.2 44,8.3 46,8.3 48,8.4 50,8.4 52,8.4 54,8.3 56,8.3 58,8.3 60,8.3 62,8.4 64,8.4 66,8.3 68,8.3 70,8.2 72,8.2 74,8.2 76,8.3 78,8.3 80,8.3 82,8.3 84,8.3 86,8.3 88,8.3 90,8.3 92,8.4 94,8.4 96,8.4 98,8.4 100,8.3 102,8.2 104,8.2 106,8.3 108,8.3 110,8.3 112,8.3 114,8.3 116,8.2 118,8.2 118,8.2" stroke-width="1.5" vector-effect="non-scaling-stroke">
+              </polyline>
+            </svg>
+            <input class="scrub" aria-label="Reads found: time, from 09:00 to now" aria-valuetext="10:58, 97%" max="658" min="540" type="range" value="658">
+          </div>
+          <div class="mea" title="">
+            <span class="clip">Commands</span>
+            <b>697/min</b>
+            <svg aria-hidden="true" fill="none" preserveAspectRatio="none" viewBox="0 0 118 36">
+              <polyline style="stroke: var(--map-line)" points="118,15.6" stroke-width="1.5" vector-effect="non-scaling-stroke"></polyline>
+              <polyline style="stroke: var(--chart-1)" points="0,16.2 2,16.2 4,15.9 6,15.5 8,15.3 10,15.4 12,15.7 14,16.0 16,16.0 18,15.7 20,15.2 22,14.8 24,14.6 26,14.9 28,15.3 30,15.7 32,15.8 34,15.7 36,15.4 38,15.2 40,15.3 42,15.7 44,16.1 46,16.3 48,16.2 50,15.7 52,15.2 54,14.9 56,14.9 58,15.2 60,15.6 62,15.7 64,15.5 66,15.1 68,14.9 70,14.9 72,15.3 74,15.8 76,16.2 78,16.3 80,16.1 82,15.6 84,15.3 86,15.3 88,15.5 90,15.8 92,15.9 94,15.7 96,15.3 98,14.8 100,14.6 102,14.8 104,15.3 106,15.7 108,16.0 110,15.9 112,15.6 114,15.4 116,15.3 118,15.6 118,15.6" stroke-width="1.5" vector-effect="non-scaling-stroke">
+              </polyline>
+            </svg>
+            <input class="scrub" aria-label="Commands: time, from 09:00 to now" aria-valuetext="10:58, 697/min" max="658" min="540" type="range" value="658">
+          </div>
+          <div class="mea" title="Of 2,000 allowed. 4 more since r-0f3a2 started at 10:41">
+            <span class="clip">Clients</span>
+            <b>22</b>
+            <svg aria-hidden="true" fill="none" preserveAspectRatio="none" viewBox="0 0 118 36">
+              <polyline style="stroke: var(--map-line)" points="118,17.4" stroke-width="1.5" vector-effect="non-scaling-stroke"></polyline>
+              <polyline style="stroke: var(--chart-1)" points="0,20.3 2,20.3 4,20.3 6,20.3 8,20.3 10,20.3 12,20.3 14,20.3 16,20.3 18,20.3 20,20.3 22,20.3 24,20.3 26,20.3 28,20.3 30,20.3 32,20.3 34,20.3 36,20.3 38,20.3 40,20.3 42,20.3 44,20.3 46,20.3 48,20.3 50,20.3 52,20.3 54,20.3 56,20.3 58,20.3 60,20.3 62,20.3 64,20.3 66,20.3 68,20.3 70,20.3 72,20.3 74,20.3 76,20.3 78,20.3 80,20.3 82,20.3 84,20.3 86,20.3 88,20.3 90,20.3 92,20.3 94,20.3 96,20.3 98,20.3 100,20.3 102,17.4 104,17.4 106,17.4 108,17.4 110,17.4 112,17.4 114,17.4 116,17.4 118,17.4 118,17.4" stroke-width="1.5" vector-effect="non-scaling-stroke">
+              </polyline>
+            </svg>
+            <input class="scrub" aria-label="Clients: time, from 09:00 to now" aria-valuetext="10:58, 22" max="658" min="540" type="range" value="658">
+          </div>
+          <div class="mea" title="">
+            <span class="clip">Server load</span>
+            <b>4%</b>
+            <svg aria-hidden="true" fill="none" preserveAspectRatio="none" viewBox="0 0 118 36">
+              <polyline style="stroke: var(--map-line)" points="118,30.2" stroke-width="1.5" vector-effect="non-scaling-stroke"></polyline>
+              <polyline style="stroke: var(--chart-1)" points="0,30.6 2,30.3 4,30.0 6,29.8 8,29.9 10,30.1 12,30.3 14,30.3 16,30.2 18,29.9 20,29.8 22,29.9 24,30.1 26,30.5 28,30.7 30,30.7 32,30.5 34,30.2 36,30.0 38,30.1 40,30.2 42,30.4 44,30.4 46,30.3 48,30.0 50,29.7 52,29.6 54,29.8 56,30.1 58,30.4 60,30.5 62,30.4 64,30.2 66,30.1 68,30.1 70,30.3 72,30.5 74,30.7 76,30.6 78,30.3 80,29.9 82,29.7 84,29.7 86,30.0 88,30.2 90,30.3 92,30.3 94,30.1 96,29.9 98,29.9 100,30.1 102,30.4 104,30.7 106,30.7 108,30.6 110,30.3 112,30.0 114,29.9 116,30.1 118,30.2 118,30.2" stroke-width="1.5" vector-effect="non-scaling-stroke">
+              </polyline>
+            </svg>
+            <input class="scrub" aria-label="Server load: time, from 09:00 to now" aria-valuetext="10:58, 4%" max="658" min="540" type="range" value="658">
+          </div>
+          <div class="mea" title="Keys dropped to make room">
+            <span class="clip">Evicted</span>
+            <b>0</b>
+            <svg aria-hidden="true" fill="none" preserveAspectRatio="none" viewBox="0 0 118 36">
+              <polyline style="stroke: var(--map-line)" points="118,33.0" stroke-width="1.5" vector-effect="non-scaling-stroke"></polyline>
+              <polyline style="stroke: var(--chart-1)" points="0,33.0 2,33.0 4,33.0 6,33.0 8,33.0 10,33.0 12,33.0 14,33.0 16,33.0 18,33.0 20,33.0 22,33.0 24,33.0 26,33.0 28,33.0 30,33.0 32,33.0 34,33.0 36,33.0 38,33.0 40,33.0 42,33.0 44,33.0 46,33.0 48,33.0 50,33.0 52,33.0 54,33.0 56,33.0 58,33.0 60,33.0 62,33.0 64,33.0 66,33.0 68,33.0 70,33.0 72,33.0 74,33.0 76,33.0 78,33.0 80,33.0 82,33.0 84,33.0 86,33.0 88,33.0 90,33.0 92,33.0 94,33.0 96,33.0 98,33.0 100,33.0 102,33.0 104,33.0 106,33.0 108,33.0 110,33.0 112,33.0 114,33.0 116,33.0 118,33.0 118,33.0" stroke-width="1.5" vector-effect="non-scaling-stroke">
+              </polyline>
+            </svg>
+            <input class="scrub" aria-label="Evicted: time, from 09:00 to now" aria-valuetext="10:58, 0" max="658" min="540" type="range" value="658">
+          </div>
+        </div>
+      </section>
+      <div class="two">
+        <section class="sec" aria-label="Failover and patching">
+          <div class="sh">
+            <h2>Failover and patching</h2>
+          </div>
+          <dl class="kv">
+            <dt>Copies</dt>
+            <dd class="clip" title="Primary and replica. The replica takes over by itself">Primary and replica. The replica takes over by itself</dd>
+            <dt>Last failover</dt>
+            <dd class="clip" title="13 Dec 02:10 UTC, for a patch, 8 s">13 Dec 02:10 UTC, for a patch, 8 s</dd>
+            <dt>Patched</dt>
+            <dd class="clip" title="Sundays 02:00 to 07:00 UTC, next tomorrow">Sundays 02:00 to 07:00 UTC, next tomorrow</dd>
+            <dt>Kept on disk</dt>
+            <dd class="clip" title="No. A full loss empties it">No. A full loss empties it</dd>
+          </dl>
+        </section>
+        <section class="sec" aria-label="Settings">
+          <div class="sh">
+            <h2>Settings</h2>
+          </div>
+          <dl class="kv">
+            <dt>Size</dt>
+            <dd class="clip">Standard C2, 2.5 GB</dd>
+            <dt>Network</dt>
+            <dd class="clip"><a href="#">Private endpoint</a>, public access off, TLS 1.2, port 6380</dd>
+            <dt>Sign-in</dt>
+            <dd class="clip">Access key. <a class="mono" href="#">redis-connection</a> is due for a new one on 11 Jan</dd>
+            <dt>Declared in</dt>
+            <dd>
+              <button class="jl" type="button">infra/redis/main.tf</button>
+            </dd>
+          </dl>
+        </section>
+      </div>
+    </div>
+  </div>
+  <footer class="stat" aria-label="Status bar">
+    <span class="path clip">Azure <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">Redis</span></span>
+    <span class="end"><span class="bi">main</span></span>
+  </footer>
+</div>

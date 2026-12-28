@@ -1,0 +1,320 @@
+<div class="ide shell" style="min-height: 822px;position:relative;inset:auto;box-sizing:border-box;width:1440px;height:866px" data-theme="dark">
+  <div class="page">
+    <div class="bar">
+      <nav aria-label="Views">
+        <a class="view" href="#">Board</a>
+        <button class="view">Standup</button>
+        <button class="view">Design</button>
+        <button class="view">Browser</button>
+        <button class="view">Factory</button>
+        <a class="view" aria-current="page" href="#">Azure<i class="dot" aria-label="Nonprod is failing" role="img"></i></a>
+      </nav>
+    </div>
+    <div class="tabs">
+      <nav aria-label="Azure">
+        <a class="tab" href="#">System</a>
+        <a class="tab" aria-current="page" href="#">Environments</a>
+        <a class="tab" href="#">Resources</a>
+        <a class="tab" href="#">Pipelines <span class="badge" title="Runs that wait for you or failed">2</span></a>
+        <a class="tab" href="#">Alerts <span class="badge" title="Alerts firing">4</span></a>
+        <a class="tab" href="#">Logs</a>
+        <a class="tab late" href="#">Access</a>
+        <a class="tab late" href="#">Cost</a>
+      </nav>
+      <span style="flex: 1"></span>
+      <button class="ib" aria-label="Search Azure" title="Search Everywhere, Azure tab (⇧⇧)">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="7" cy="7" r="4.5"></circle>
+          <path d="m10.5 10.5 3 3"></path>
+        </svg>
+      </button>
+      <a class="vpn" href="#" title="Connected. Private resources can be read"><span class="mk" aria-label="Connected" data-s="ok" role="img"></span>VPN</a>
+      <div class="time" aria-label="Time" data-past="false" role="group">
+        <button class="ib" aria-label="Pause" title="Pause">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M5.5 3.5v9M10.5 3.5v9"></path>
+          </svg>
+        </button>
+        <span class="mono">10:58:00</span>
+        <span>live</span>
+      </div>
+      <a class="ib" aria-label="Azure settings" href="#" title="Azure settings">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="8" cy="8" r="2"></circle>
+          <path d="M8 1.75v2M8 12.25v2M1.75 8h2M12.25 8h2M3.6 3.6 5 5M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4"></path>
+        </svg>
+      </a>
+    </div>
+    <div class="body">
+      <header class="head">
+        <nav class="crumbs" aria-label="Breadcrumb">
+          <a href="#">Environments</a>
+          <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+            <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+          </svg>
+          <span aria-current="page">My machine and nonprod</span>
+        </nav>
+        <div class="state">
+          <span class="mk" aria-label="Failing" data-s="bad" role="img"></span>
+          <h1>Nonprod fails, your machine does not</h1>
+          <span class="sub clip facts" title="Same commit 4e1c9d0. 1 difference explains it">Same commit 4e1c9d0. 1 difference explains it</span>
+          <button class="btn primary">Restore Issuer…</button>
+        </div>
+        <div class="lead1" aria-label="The Lead says">
+          <span class="face" aria-hidden="true">
+            <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+              <path d="M4 14.25V2.25"></path>
+              <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+            </svg>
+          </span>
+          <span class="clip" aria-live="polite" title="Your AppHost sets the Issuer, nonprod has none. Leave it out below and yours fails the same way.">
+            Your AppHost sets the Issuer, nonprod has none. Leave it out below and yours fails the same way.
+          </span>
+          <button class="btn sm" title="With the differences and the request. Reproduce it below first to send a repro too">Let the Lead Fix It</button>
+          <div class="field tell" title="Quotes this page: My machine and nonprod, 10:58. ↩ sends">
+            <input aria-label="Tell the Lead" placeholder="Tell the Lead…" type="text">
+          </div>
+          <button class="ib" aria-label="Open the Lead’s window" aria-pressed="false" title="Open the Lead’s window">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <rect height="10" rx="1.5" width="12" x="2" y="3"></rect>
+              <path d="M10 3v10"></path>
+            </svg>
+          </button>
+        </div>
+      </header>
+      <section class="sec" aria-label="Swap in my machine">
+        <div class="sh">
+          <h2 title="Your api takes the place of nonprod’s, for your requests only">Swap in my machine</h2>
+          <span class="n">off</span>
+          <span class="end">
+            <span class="n">Needs a switch the bff reads, and a dev tunnel</span>
+            <button class="btn sm">Swap In My api…</button>
+          </span>
+        </div>
+        <div class="swap">
+          <div class="smap" aria-label="Where your requests would go, dashed" role="group">
+            <svg class="wires" aria-hidden="true" fill="none" preserveAspectRatio="none" viewBox="0 0 1000 168">
+              <path style="stroke: var(--map-line)" d="M170 140H220V84H280M440 84H490V140H540M730 140H790V92H820M790 92V36H820M730 148H820" stroke-width="1.5" vector-effect="non-scaling-stroke">
+              </path>
+              <path style="stroke: var(--accent)" d="M170 20H220V76H280M440 76H490V20H540M730 20H820M766 20V76H820" stroke-dasharray="5 4" stroke-width="2" vector-effect="non-scaling-stroke">
+              </path>
+            </svg>
+            <a class="nb" style="left: 0%; top: 0px; width: 17%" data-n="" data-s="" href="#" title="Your requests, x-swap: ‹you›. Sent from HTTP Client, the browser or a flow, with your header. Opens HTTP Client">
+              <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+              <span><b>Your requests</b><i>x-swap: ‹you›</i></span>
+            </a>
+            <a class="nb" style="left: 0%; top: 120px; width: 17%" data-n="" data-s="" href="#" title="Everyone else, 400 a minute. Not touched by the swap. Opens Trace a Request">
+              <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
+              <span><b>Everyone else</b><i>400 a minute</i></span>
+            </a>
+            <a class="nb" style="left: 28%; top: 60px; width: 16%" data-n="" data-s="" href="#" title="bff, r-5d2c8, nonprod. It looks at the header and picks the api. Opens the app">
+              <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
+              <span><b>bff</b><i>r-5d2c8, nonprod</i></span>
+            </a>
+            <a class="nb" style="left: 54%; top: 0px; width: 19%" data-n="ghost" data-s="" href="#" title="api, my machine, localhost:5080, 4e1c9d0. The api you run here. Opens the editor">
+              <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+              <span><b>api, my machine</b><i>localhost:5080, 4e1c9d0</i></span>
+            </a>
+            <a class="nb" style="left: 54%; top: 120px; width: 19%" data-n="" data-s="bad" href="#" title="api, nonprod, r-0f3a2, 3.1% fail. Keeps everyone else’s requests. Opens the app">
+              <span class="mk" aria-label="Failing" data-s="bad" role="img" title="Failing"></span>
+              <span><b>api, nonprod</b><i>r-0f3a2, 3.1% fail</i></span>
+            </a>
+            <a class="nb" style="left: 82%; top: 0px; width: 18%" data-n="" data-s="" href="#" title="ordersdb, read-only for you. Nonprod’s Postgres. Opens Postgres">
+              <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
+              <span><b>ordersdb</b><i>read-only for you</i></span>
+            </a>
+            <a class="nb" style="left: 82%; top: 60px; width: 18%" data-n="" data-s="" href="#" title="Configuration, 143 keys, 6 secrets. Nonprod’s App Configuration and Key Vault. Opens Config">
+              <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
+              <span><b>Configuration</b><i>143 keys, 6 secrets</i></span>
+            </a>
+            <a class="nb" style="left: 82%; top: 120px; width: 18%" data-n="" data-s="" href="#" title="Service Bus, not reached by you. Your events go to the emulator on your machine. Opens Service Bus">
+              <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
+              <span><b>Service Bus</b><i>not reached by you</i></span>
+            </a>
+          </div>
+          <dl class="kv" style="grid-template-columns: 64px minmax(0,1fr)">
+            <dt>Who</dt>
+            <dd>Requests with your header, nobody else</dd>
+            <dt>Affected</dt>
+            <dd>0 of 400 requests a minute</dd>
+            <dt>Reads</dt>
+            <dd>Nonprod’s ordersdb, read-only</dd>
+            <dt>Events</dt>
+            <dd>Stay on your machine</dd>
+            <dt>Ends</dt>
+            <dd>After 1 hour, or when OpenIDEA closes</dd>
+          </dl>
+        </div>
+      </section>
+      <section class="sec" aria-label="What differs">
+        <div class="sh">
+          <h2>What differs</h2>
+          <span class="n">2</span>
+          <span class="end"><a href="#">Compare Environments</a></span>
+        </div>
+        <div class="tbl diff" aria-label="What differs" role="table">
+          <div class="tr th" role="row">
+            <span></span>
+            <span role="columnheader">What</span>
+            <span role="columnheader">My machine</span>
+            <span role="columnheader">Nonprod</span>
+            <span role="columnheader">So</span>
+            <span></span>
+          </div>
+          <div class="tr" role="row">
+            <span class="mk" aria-label="Explains the failure" data-s="bad" role="img" title="Explains the failure"></span>
+            <a class="hit mono" href="#" title="Certificates:Issuer">Certificates:Issuer</a>
+            <span title="set by the AppHost">set by the AppHost</span>
+            <span title="empty since 10:37, #51941">empty since 10:37, #51941</span>
+            <span title="Explains the 500s: line 41 trims it">Explains the 500s: line 41 trims it</span>
+            <span class="acts">
+              <button class="ib" aria-label="Restore… Certificates:Issuer" title="Restore…">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M5 3 2 6l3 3M2.5 6H10a3.5 3.5 0 0 1 0 7H6"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-label="Ask the Lead about Certificates:Issuer" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for Certificates:Issuer" title="Actions for Certificates:Issuer">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="tr" role="row">
+            <span class="mk" aria-label="Differs" data-s="warn" role="img" title="Differs"></span>
+            <a class="hit mono" href="#" title="ix_certificates_expires_at">ix_certificates_expires_at</a>
+            <span title="there">there</span>
+            <span title="dropped at 10:40">dropped at 10:40</span>
+            <span title="Lists are 40× slower there. Fails nothing">Lists are 40× slower there. Fails nothing</span>
+            <span class="acts">
+              <button class="ib" aria-label="Ask the Lead about ix_certificates_expires_at" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for ix_certificates_expires_at" title="Actions for ix_certificates_expires_at">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+        </div>
+        <button class="fold" aria-expanded="false"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="m6 3.5 4.5 4.5L6 12.5"></path></svg>5 the same, 1 local on purpose</button>
+      </section>
+      <div class="two">
+        <section class="sec" aria-label="Replay on My Machine">
+          <div class="sh">
+            <h2>Replay on My Machine</h2>
+            <a class="mono clip" href="#" title="GET /api/v1/certificates?expiringWithin=30, sent by the Tester at 10:46:12. Trace 4bf92f35…0e4736">
+              GET /api/v1/certificates
+            </a>
+            <span class="end">
+              <button class="pick" style="height: 24px" aria-pressed="false" title="Leaves the AppHost’s Issuer out for this run, as in nonprod">
+                Nonprod’s empty Issuer
+              </button>
+              <button class="ib" aria-label="Send Again" title="Send Again">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M13 8a5 5 0 1 1-1.5-3.5M13 2v3h-3"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-label="Copy as curl" title="Copy as curl, without the sign-in header">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M5.5 5.5h8v8h-8ZM10.5 5.5v-3h-8v8h3"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="tbl" style="--cols: 156px 12px minmax(0,1fr) 12px minmax(0,1fr)" aria-label="The same request in both places" role="table">
+            <div class="tr th" role="row">
+              <span role="columnheader">Step</span>
+              <span></span>
+              <span role="columnheader">My machine, 10:57:40</span>
+              <span></span>
+              <span role="columnheader">Nonprod, 10:46:12</span>
+            </div>
+            <div class="tr" role="row">
+              <span title="Answer">Answer</span>
+              <span class="mk" aria-label="Healthy" data-s="ok" role="img"></span>
+              <span class="hit" title="200 after 0.19 s">200 after 0.19 s</span>
+              <span class="mk" aria-label="Failing" data-s="bad" role="img"></span>
+              <span class="hit" title="500 after 1.92 s">500 after 1.92 s</span>
+            </div>
+            <div class="tr" role="row">
+              <span title="bff">bff</span>
+              <span class="mk" aria-label="Healthy" data-s="ok" role="img"></span>
+              <span class="hit" title="Passed to the local api">Passed to the local api</span>
+              <span class="mk" aria-label="To watch" data-s="warn" role="img"></span>
+              <span class="hit" title="Passed the 500 on">Passed the 500 on</span>
+            </div>
+            <div class="tr" role="row">
+              <span title="Certificates:Issuer">Certificates:Issuer</span>
+              <span class="mk" aria-label="Healthy" data-s="ok" role="img"></span>
+              <span class="hit" title="Set by the AppHost">Set by the AppHost</span>
+              <span class="mk" aria-label="To watch" data-s="warn" role="img"></span>
+              <span class="hit" title="Empty since 10:37">Empty since 10:37</span>
+            </div>
+            <div class="tr" role="row">
+              <span title="SELECT certificates">SELECT certificates</span>
+              <span class="mk" aria-label="Healthy" data-s="ok" role="img"></span>
+              <span class="hit" title="11 ms, index">11 ms, index</span>
+              <span class="mk" aria-label="To watch" data-s="warn" role="img"></span>
+              <span class="hit" title="1.61 s, reads every row">1.61 s, reads every row</span>
+            </div>
+            <div class="tr" role="row">
+              <span title="CertificateExpiryMapper">CertificateExpiryMapper</span>
+              <span class="mk" aria-label="Healthy" data-s="ok" role="img"></span>
+              <span class="hit" title="Maps ‹37› certificates">Maps ‹37› certificates</span>
+              <span class="mk" aria-label="Failing" data-s="bad" role="img"></span>
+              <span class="hit" title="Throws at line 41">Throws at line 41</span>
+            </div>
+          </div>
+        </section>
+        <section class="sec" aria-label="My machine">
+          <div class="sh">
+            <h2>My machine</h2>
+            <span class="n">running since 10:55</span>
+            <span class="end">
+              <button class="btn sm">Run with This Configuration…</button>
+              <button class="ib" aria-label="Stop Aspire" title="Stop Aspire">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M4 4h8v8H4Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-label="Restart api" title="Restart api">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M13 8a5 5 0 1 1-1.5-3.5M13 2v3h-3"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div style="border-top: 1px solid var(--border-content); padding-top: 6px">
+            <dl class="kv" style="grid-template-columns: 104px minmax(0,1fr)">
+              <dt>Runs</dt>
+              <dd class="clip" title="Orders.AppHost, profile nonprod-config">Orders.AppHost, profile nonprod-config</dd>
+              <dt>Configuration</dt>
+              <dd class="clip" title="Nonprod’s 143 keys, read live">Nonprod’s 143 keys, read live</dd>
+              <dt>Secrets</dt>
+              <dd class="clip" title="6 from Key Vault, read at start, not saved">6 from Key Vault, read at start, not saved</dd>
+              <dt>Database</dt>
+              <dd class="clip" title="ordersdb in a local Postgres 16">ordersdb in a local Postgres 16</dd>
+              <dt>Events</dt>
+              <dd class="clip" title="Local Service Bus emulator">Local Service Bus emulator</dd>
+            </dl>
+          </div>
+          <button class="fold" aria-expanded="false"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="m6 3.5 4.5 4.5L6 12.5"></path></svg>5 services running</button>
+          <button class="fold" aria-expanded="false"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="m6 3.5 4.5 4.5L6 12.5"></path></svg>api console</button>
+        </section>
+      </div>
+    </div>
+  </div>
+  <footer class="stat" aria-label="Status bar">
+    <span class="path clip">Azure <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">My machine and nonprod</span></span>
+    <span class="end"><span class="bi">main</span></span>
+  </footer>
+</div>

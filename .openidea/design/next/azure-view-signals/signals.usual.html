@@ -1,0 +1,1060 @@
+<div class="ide shell" style="min-height: 1760px;position:relative;inset:auto;box-sizing:border-box;width:1440px;height:1772px" data-theme="dark">
+  <div class="ide" style="flex: 1; min-width: 0; padding: 12px 16px 16px; border-radius: 10px; background: var(--bg-island); display: flex; flex-direction: column; gap: 12px" data-theme="dark">
+    <h1>Islands Dark</h1>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 24px">
+      <div style="display: flex; flex-direction: column; gap: 16px">
+        <section class="sec" style="gap: 6px" aria-label="State">
+          <h2>State</h2>
+          <div class="sub" style="display: grid; grid-template-columns: repeat(3,1fr); gap: 6px; color: var(--fg-strong)"><span style="display: flex; align-items: center; gap: 6px"><span class="mk" aria-hidden="true" data-s="bad"></span>Failing</span><span style="display: flex; align-items: center; gap: 6px"><span class="mk" aria-hidden="true" data-s="wait"></span>Waits for you</span><span style="display: flex; align-items: center; gap: 6px"><span class="mk" aria-hidden="true" data-s="warn"></span>To watch</span><span style="display: flex; align-items: center; gap: 6px"><span class="mk" aria-hidden="true" data-s="run"></span>Deploying</span><span style="display: flex; align-items: center; gap: 6px"><span class="mk" aria-hidden="true" data-s="none"></span>Not yet</span><span style="display: flex; align-items: center; gap: 6px"><span class="mk" aria-hidden="true" data-s="ok"></span>Healthy</span></div>
+        </section>
+        <section class="sec" style="gap: 6px" aria-label="Environment">
+          <h2>Environment</h2>
+          <div style="display: flex; gap: 6px">
+            <span class="env" data-env="local">local</span>
+            <span class="env" data-env="dev">dev</span>
+            <span class="env" data-env="nonprod">nonprod</span>
+            <span class="env" data-env="prod">prod</span>
+          </div>
+        </section>
+        <section class="sec" style="gap: 6px" aria-label="Kind of change">
+          <h2>Kind of change</h2>
+          <div style="display: flex; flex-wrap: wrap; gap: 6px"><span class="kind" data-k="deploy"><i class="kd" data-k="deploy"></i>Deploy</span><span class="kind" data-k="config"><i class="kd" data-k="config"></i>Config</span><span class="kind" data-k="database"><i class="kd" data-k="database"></i>Database</span><span class="kind" data-k="events"><i class="kd" data-k="events"></i>Events</span><span class="kind" data-k="infra"><i class="kd" data-k="infra"></i>Infra</span></div>
+        </section>
+        <section class="sec" style="gap: 6px" aria-label="On the map">
+          <h2>On the map</h2>
+          <div class="sub" style="display: grid; grid-template-columns: 40px 1fr 40px 1fr; gap: 4px 8px">
+            <span style="border-top: 2px solid var(--map-line); width: 40px; align-self: center"></span>
+            <span>Call</span>
+            <span style="border-top: 2px solid var(--danger); width: 40px; align-self: center"></span>
+            <span>Errors now</span>
+            <span style="border-top: 2px dashed var(--map-line); width: 40px; align-self: center"></span>
+            <span>Message</span>
+            <span style="border-top: 2px solid var(--warning); width: 40px; align-self: center"></span>
+            <span>Slow</span>
+            <span style="border-top: 2px dotted var(--map-line); width: 40px; align-self: center"></span>
+            <span>Image</span>
+            <span style="border-top: 3px solid var(--accent); width: 40px; align-self: center"></span>
+            <span>This request</span>
+          </div>
+        </section>
+        <section class="sec" style="gap: 6px" aria-label="Buttons">
+          <h2>Buttons</h2>
+          <div style="display: flex; align-items: center; gap: 6px">
+            <button class="btn primary">Restore Issuer…</button>
+            <button class="btn">Cancel</button>
+            <button class="btn" disabled="">Off</button>
+          </div>
+          <div style="display: flex; align-items: center; gap: 6px">
+            <button class="btn sm">Let the Lead Fix It</button>
+            <button class="btn ghost sm">Later</button>
+            <button class="ib" aria-label="Show Diff" title="Show Diff">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M5 2.5v7M1.5 6h7M7.5 13h7"></path>
+              </svg>
+            </button>
+            <button class="ib" aria-label="Lead’s window" aria-pressed="true" title="Lead’s window">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <rect height="10" rx="1.5" width="12" x="2" y="3"></rect>
+                <path d="M10 3v10"></path>
+              </svg>
+            </button>
+            <button class="ib" aria-label="Actions" title="Actions">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+              </svg>
+            </button>
+          </div>
+        </section>
+        <section class="sec" style="gap: 6px" aria-label="Number">
+          <h2>Number</h2>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px">
+            <div class="kpi"><span>api 5xx</span><span>was 0.1%</span><b><span class="mk" aria-label="Failing" data-s="bad" role="img"></span>3.1%</b><svg aria-hidden="true" fill="none" height="18" viewBox="0 0 56 18" width="56"><polyline style="stroke: var(--danger)" points="0,16 40,16 44,4 50,3 56,4" stroke-width="1.5"></polyline></svg></div>
+            <div class="kpi">
+              <span>Replicas</span>
+              <span></span>
+              <b>6 of 6</b>
+              <svg aria-hidden="true" fill="none" height="18" viewBox="0 0 56 18" width="56">
+                <polyline style="stroke: var(--map-line)" points="0,9 56,9" stroke-width="1.5"></polyline>
+              </svg>
+            </div>
+          </div>
+        </section>
+        <section class="sec" style="gap: 6px" aria-label="Row">
+          <h2>Row</h2>
+          <div class="tbl" style="--cols: 12px minmax(0,1fr) 96px 48px 24px" aria-label="Rows" role="table">
+            <div class="tr th" role="row">
+              <span></span>
+              <span role="columnheader">Name</span>
+              <span role="columnheader">24 h</span>
+              <span class="num" role="columnheader">5xx</span>
+              <span></span>
+            </div>
+            <div class="tr" role="row">
+              <span class="mk" aria-label="Failing" data-s="bad" role="img"></span>
+              <a class="hit mono" href="#" title="ca-orders-np-eus-api">ca-orders-np-eus-api</a>
+              <svg class="beat" aria-label="Failing now, 24 hours" fill="none" role="img" stroke-width="1.5" viewBox="0 0 96 12">
+                <title>Failing now, 24 hours</title>
+                <path style="stroke: var(--map-line)" d="M1 12v-4M3 12v-4M5 12v-4M7 12v-4M9 12v-4M11 12v-4M13 12v-4M15 12v-4M17 12v-4M19 12v-4M21 12v-4M23 12v-4M25 12v-4M27 12v-4M29 12v-4M31 12v-4M33 12v-4M35 12v-4M37 12v-4M39 12v-4M41 12v-4M43 12v-4M45 12v-4M47 12v-4M49 12v-4M51 12v-4M53 12v-4M55 12v-4M57 12v-4M59 12v-4M61 12v-4M63 12v-4M65 12v-4M67 12v-4M69 12v-4M71 12v-4M73 12v-4M75 12v-4M77 12v-4M79 12v-4M81 12v-4M83 12v-4M85 12v-4M87 12v-4M89 12v-4M91 12v-4M93 12v-4">
+                </path>
+                <path style="stroke: var(--warning)" d="M0 0"></path>
+                <path style="stroke: var(--danger)" d="M95 12v-12"></path>
+              </svg>
+              <span class="num">3.1%</span>
+              <span class="acts on">
+                <button class="ib" aria-label="Actions for ca-orders-np-eus-api" title="Actions">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <div class="tr" role="row">
+              <span class="mk" aria-label="To watch" data-s="warn" role="img"></span>
+              <a class="hit mono" href="#" title="ca-orders-np-eus-bff">ca-orders-np-eus-bff</a>
+              <svg class="beat" aria-label="To watch now, 24 hours" fill="none" role="img" stroke-width="1.5" viewBox="0 0 96 12">
+                <title>To watch now, 24 hours</title>
+                <path style="stroke: var(--map-line)" d="M1 12v-4M3 12v-4M5 12v-4M7 12v-4M9 12v-4M11 12v-4M13 12v-4M15 12v-4M17 12v-4M19 12v-4M21 12v-4M23 12v-4M25 12v-4M27 12v-4M29 12v-4M31 12v-4M33 12v-4M35 12v-4M37 12v-4M39 12v-4M41 12v-4M43 12v-4M45 12v-4M47 12v-4M49 12v-4M51 12v-4M53 12v-4M55 12v-4M57 12v-4M59 12v-4M61 12v-4M63 12v-4M65 12v-4M67 12v-4M69 12v-4M71 12v-4M73 12v-4M75 12v-4M77 12v-4M79 12v-4M81 12v-4M83 12v-4M85 12v-4M87 12v-4M89 12v-4M91 12v-4M93 12v-4">
+                </path>
+                <path style="stroke: var(--warning)" d="M95 12v-8"></path>
+                <path style="stroke: var(--danger)" d="M0 0"></path>
+              </svg>
+              <span class="num">0.9%</span>
+              <span class="acts on">
+                <button class="ib" aria-label="Actions for ca-orders-np-eus-bff" title="Actions">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <div class="tr" role="row">
+              <span class="mk" aria-label="Healthy" data-s="ok" role="img"></span>
+              <a class="hit mono" href="#" title="ca-orders-np-eus-fe">ca-orders-np-eus-fe</a>
+              <svg class="beat" aria-label="Healthy now, 24 hours" fill="none" role="img" stroke-width="1.5" viewBox="0 0 96 12">
+                <title>Healthy now, 24 hours</title>
+                <path style="stroke: var(--map-line)" d="M1 12v-4M3 12v-4M5 12v-4M7 12v-4M9 12v-4M11 12v-4M13 12v-4M15 12v-4M17 12v-4M19 12v-4M21 12v-4M23 12v-4M25 12v-4M27 12v-4M29 12v-4M31 12v-4M33 12v-4M35 12v-4M37 12v-4M39 12v-4M41 12v-4M43 12v-4M45 12v-4M47 12v-4M49 12v-4M51 12v-4M53 12v-4M55 12v-4M57 12v-4M59 12v-4M61 12v-4M63 12v-4M65 12v-4M67 12v-4M69 12v-4M71 12v-4M73 12v-4M75 12v-4M77 12v-4M79 12v-4M81 12v-4M83 12v-4M85 12v-4M87 12v-4M89 12v-4M91 12v-4M93 12v-4M95 12v-4">
+                </path>
+                <path style="stroke: var(--warning)" d="M0 0"></path>
+                <path style="stroke: var(--danger)" d="M0 0"></path>
+              </svg>
+              <span class="num">0.0%</span>
+              <span class="acts on">
+                <button class="ib" aria-label="Actions for ca-orders-np-eus-fe" title="Actions">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+          </div>
+          <button class="fold" aria-expanded="false"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="m6 3.5 4.5 4.5L6 12.5"></path></svg>9 healthy</button>
+        </section>
+        <section class="sec" style="gap: 6px" aria-label="You are here">
+          <h2>You are here</h2>
+          <div class="here"><a href="#"><span class="mk" aria-label="To watch" data-s="warn" role="img"></span>bff</a><i></i><b><span class="mk" aria-label="Failing" data-s="bad" role="img"></span>api</b><i></i><a href="#"><span class="mk" aria-label="To watch" data-s="warn" role="img"></span>Postgres</a></div>
+        </section>
+        <section class="sec" style="gap: 6px" aria-label="The Lead’s line">
+          <h2>The Lead’s line</h2>
+          <div class="lead1">
+            <span class="face" aria-hidden="true">
+              <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                <path d="M4 14.25V2.25"></path>
+                <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+              </svg>
+            </span>
+            <span class="clip" title="It is the empty Issuer.">It is the empty Issuer.</span>
+            <div class="field tell" style="width: 120px">
+              <input aria-label="Tell the Lead" placeholder="Tell the Lead…" type="text">
+            </div>
+            <button class="ib" aria-label="Open the Lead’s window" title="Open the Lead’s window">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <rect height="10" rx="1.5" width="12" x="2" y="3"></rect>
+                <path d="M10 3v10"></path>
+              </svg>
+            </button>
+          </div>
+        </section>
+        <section class="sec" style="gap: 6px" aria-label="Time">
+          <h2>Time</h2>
+          <div style="display: flex; gap: 8px">
+            <div class="time" data-past="false">
+              <button class="ib" aria-label="Pause" title="Pause">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M5.5 3.5v9M10.5 3.5v9"></path>
+                </svg>
+              </button>
+              <span class="mono">10:58:00</span>
+              live
+            </div>
+            <div class="time" data-past="true">
+              <button class="ib" aria-label="Play" title="Play">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M5 3.5v9L12.5 8Z"></path>
+                </svg>
+              </button>
+              <span class="mono">10:37</span>
+              <button class="btn sm">Back to Now</button>
+            </div>
+          </div>
+        </section>
+        <section class="sec" style="gap: 6px" aria-label="Nothing, loading">
+          <h2>Nothing, loading</h2>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: center">
+            <div class="empty" style="height: 24px"><span class="mk" aria-label="Healthy" data-s="ok" role="img"></span>Nothing is failing</div>
+            <span class="skel"></span>
+          </div>
+        </section>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 16px">
+        <section class="sec" style="gap: 6px" aria-label="Menu">
+          <h2>Menu</h2>
+          <div class="float menu" style="position: static" aria-label="api" role="menu">
+            <div class="mt"><span class="mk" aria-label="Failing" data-s="bad" role="img"></span>api</div>
+            <button class="mi" role="menuitem">
+              Open
+              <kbd>↩</kbd>
+            </button>
+            <button class="mi" aria-haspopup="menu" role="menuitem">
+              <span>Open In</span>
+              <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+              </svg>
+            </button>
+            <div class="msep" role="separator"></div>
+            <button class="mi" aria-haspopup="menu" role="menuitem">
+              <span>Go To</span>
+              <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+              </svg>
+            </button>
+            <div class="msep" role="separator"></div>
+            <button class="mi" role="menuitem">
+              Copy Name
+              <kbd>⌘C</kbd>
+            </button>
+            <button class="mi" role="menuitem">
+              Copy az Command
+              <kbd></kbd>
+            </button>
+            <div class="msep" role="separator"></div>
+            <button class="mi" role="menuitem">
+              Move Traffic…
+              <kbd></kbd>
+            </button>
+            <button class="mi" aria-disabled="true" role="menuitem" title="Needs Contributor on nonprod. Activate it in PIM">
+              Stop App…
+              <kbd></kbd>
+            </button>
+            <div class="msep" role="separator"></div>
+            <button class="mi" role="menuitem">
+              Ask the Lead
+              <kbd>⌘L</kbd>
+            </button>
+          </div>
+        </section>
+        <section class="sec" style="gap: 6px" aria-label="Point and say">
+          <h2>Point and say</h2>
+          <div class="float say" style="position: static">
+            <div class="quote"><span class="mk" aria-label="Failing" data-s="bad" role="img"></span><b>api</b><span class="clip">3.1% 5xx</span></div>
+            <div class="field" style="height: auto; padding: 6px 4px 6px 8px; align-items: flex-end">
+              <textarea aria-label="Say what you want" data-keep="" placeholder="Say what you want" rows="1"></textarea>
+              <button class="ib" aria-label="Send" title="Send">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 13V3.5M4 7.5l4-4 4 4"></path>
+                </svg>
+              </button>
+            </div>
+            <div style="display: flex; gap: 6px">
+              <button class="btn sm">Why?</button>
+              <button class="btn sm">Fix it</button>
+            </div>
+          </div>
+        </section>
+        <section class="sec" style="gap: 6px" aria-label="Problem">
+          <h2>Problem</h2>
+          <div class="problem">
+            <span class="mk" aria-label="To watch" data-s="warn" role="img"></span>
+            <div>
+              <b>Key Vault is behind a network rule</b>
+              <details>
+                <summary>Details</summary>
+                <pre class="code" data-keep="">Public network access is disabled.</pre>
+              </details>
+            </div>
+            <button class="btn sm">Connect VPN</button>
+          </div>
+        </section>
+        <section class="sec" style="gap: 6px" aria-label="Confirm">
+          <h2>Confirm</h2>
+          <div class="dlg" style="width: auto; max-width: none" aria-label="Confirm, as an example" role="group">
+            <div style="display: flex; align-items: center">
+              <h2 style="flex: 1">Restore Certificates:Issuer?</h2>
+              <span class="env" data-env="nonprod">nonprod</span>
+            </div>
+            <pre class="code" data-keep=""><span class="sf" data-keep="">az</span> appconfig kv restore <span class="sp" data-keep="">--key</span> <span class="ss" data-keep="">"Certificates:Issuer"</span> <span class="sp" data-keep="">--yes</span></pre>
+            <dl class="kv">
+              <dt>Does</dt>
+              <dd>Puts back the value from 10:36</dd>
+              <dt>Now</dt>
+              <dd>400 requests a minute, 12 fail</dd>
+              <dt>As</dt>
+              <dd>you, Contributor until 12:40</dd>
+              <dt>Undo</dt>
+              <dd>The same command with 10:38</dd>
+            </dl>
+            <footer>
+              <button class="btn">Cancel</button>
+              <button class="btn primary">Restore</button>
+            </footer>
+          </div>
+        </section>
+        <section class="sec" style="gap: 6px" aria-label="Choice and field">
+          <h2>Choice and field</h2>
+          <div style="display: flex; align-items: center; gap: 4px" aria-label="Branch" role="group">
+            <span class="sub" style="width: 72px">Branch</span>
+            <button class="pick" aria-pressed="true">main</button>
+            <button class="pick" aria-pressed="false">Another…</button>
+          </div>
+          <div style="display: flex; align-items: center; gap: 4px">
+            <span class="sub" style="width: 72px">Value</span>
+            <div class="field" style="flex: 1">
+              <input aria-label="Value" type="text" value="orders-ca-01">
+            </div>
+          </div>
+        </section>
+      </div>
+      <section class="sec" style="gap: 6px" aria-label="Charts that set the time">
+        <h2>Charts that set the time</h2>
+        <div class="meas" style="--n: 2">
+          <div class="mea">
+            <span class="clip">5xx</span>
+            <b><span class="mk" aria-label="Failing" data-s="bad" role="img" title="Failing"></span>3.1%</b>
+            <div class="plot">
+              <svg aria-hidden="true" fill="none" preserveAspectRatio="none" viewBox="0 0 118 36">
+                <polyline style="stroke: var(--danger)" points="0,32 101,32 103,8 118,9" stroke-width="1.5" vector-effect="non-scaling-stroke"></polyline>
+              </svg>
+              <input class="scrub" aria-label="Time, 5xx" aria-valuetext="10:41" max="658" min="540" type="range" value="641">
+            </div>
+          </div>
+          <div class="mea">
+            <span class="clip">Requests</span>
+            <b>400/min</b>
+            <div class="plot">
+              <svg aria-hidden="true" fill="none" preserveAspectRatio="none" viewBox="0 0 118 36">
+                <polyline style="stroke: var(--chart-1)" points="0,20 30,17 60,21 90,18 118,19" stroke-width="1.5" vector-effect="non-scaling-stroke"></polyline>
+              </svg>
+              <input class="scrub" aria-label="Time, Requests" aria-valuetext="10:41" max="658" min="540" type="range" value="641">
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="sec" style="gap: 6px" aria-label="List and detail">
+        <h2>List and detail</h2>
+        <div class="split" style="--side: 1fr">
+          <div class="tbl" style="--cols: 12px minmax(0,1fr)" aria-label="Keys" role="table">
+            <div class="tr" data-on="true" role="row">
+              <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
+              <button class="hit mono" aria-pressed="true" title="Certificates:Issuer">…:Issuer</button>
+            </div>
+            <div class="tr" role="row">
+              <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+              <button class="hit mono" aria-pressed="false" title="Certificates:RotationDays">…:RotationDays</button>
+            </div>
+          </div>
+          <div class="sec">
+            <h2>Issuer</h2>
+            <span class="sub">Empty since 10:37</span>
+          </div>
+        </div>
+      </section>
+      <section class="sec" style="gap: 6px" aria-label="Diff">
+        <h2>Diff</h2>
+        <pre class="code" data-keep=""><span class="dl" data-d="-" data-keep="">- "Certificates:Issuer": "orders-ca-01"</span><span class="dl" data-d="+" data-keep="">+ "Certificates:Issuer": ""</span></pre>
+      </section>
+      <section class="sec" style="gap: 6px" aria-label="News that asks">
+        <h2>News that asks</h2>
+        <div class="stat" style="border-radius: 6px; background: var(--bg-frame); overflow: hidden" aria-label="Status bar, as an example" role="group">
+          <span class="path clip">Azure <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">System</span></span>
+          <span class="end"></span>
+          <div class="pgs">
+            <div class="pge" role="status">
+              <a class="nm" href="#" title="bff waits for prod: #51904, since 08:21. Opens Delivery">
+                <span class="mk" aria-label="Waits for you" data-s="wait" role="img"></span>
+                <b>bff waits for prod</b>
+                <span class="w">#51904, since 08:21</span>
+              </a>
+              <button class="go">Approve…</button>
+              <button class="ib" aria-label="Dismiss" title="Dismiss. It stays in Notifications">
+                <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                  <path d="m4 4 8 8M12 4l-8 8"></path>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="sec" style="gap: 6px" aria-label="Closer: a click on a number">
+        <h2>Closer: a click on a number</h2>
+        <div class="float peek" style="position: static; width: auto" aria-label="api 5xx, closer" role="group">
+          <header>
+            <span class="mk" aria-label="Failing" data-s="bad" role="img" title="Failing"></span>
+            <h2>api 5xx</h2>
+            <b>3.1%</b>
+            <span style="margin-left: auto">was 0.1%</span>
+          </header>
+          <svg aria-hidden="true" fill="none" preserveAspectRatio="none" viewBox="0 0 296 64">
+            <path style="stroke: var(--border-content)" d="M0 63.5H296" vector-effect="non-scaling-stroke"></path>
+            <path style="stroke: var(--fg-muted)" d="M243 0V63M253 0V63" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"></path>
+            <polyline style="stroke: var(--danger)" points="0,60 253,60 256,12 275,9 296,11" stroke-width="1.5" vector-effect="non-scaling-stroke"></polyline>
+          </svg>
+          <dl class="kv">
+            <dt class="clip" title="GET /api/v1/certificates">GET /api/v1/certificates</dt>
+            <dd>212 failed</dd>
+          </dl>
+          <footer>
+            <a class="btn sm" href="#">Open<svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M3 8h9.5M8.5 4l4 4-4 4"></path></svg></a>
+            <span style="flex: 1"></span>
+            <button class="ib" aria-label="Pin to Band" title="Pin to Band">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M5.5 2h5M6.5 2v4L4.5 9h7l-2-3V2M8 9v5"></path>
+              </svg>
+            </button>
+            <button class="ib" aria-label="Alert Me When…" title="Alert Me When…">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M4 11V7a4 4 0 0 1 8 0v4l1 1H3ZM6.75 13.75h2.5"></path>
+              </svg>
+            </button>
+            <button class="ib" aria-label="Ask the Lead" title="Ask the Lead (⌘L)">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+              </svg>
+            </button>
+          </footer>
+        </div>
+      </section>
+      <section class="sec" style="gap: 6px" aria-label="A row that leaves the page">
+        <h2>A row that leaves the page</h2>
+        <div class="tbl" style="--cols: 12px minmax(0,1fr)" aria-label="A row under the pointer" role="table">
+          <div class="tr" style="background: var(--bg-hover)" role="row"><span class="mk" aria-label="Failing" data-s="bad" role="img" title="Failing"></span><a class="hit" href="#" title="Opens Trace a Request">HTTP 5xx<span class="out" style="display: inline-block" aria-hidden="true"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M3 8h9.5M8.5 4l4 4-4 4"></path></svg></span></a></div>
+        </div>
+      </section>
+      <section class="sec" style="gap: 6px" aria-label="Read earlier">
+        <h2>Read earlier</h2>
+        <div class="sh">
+          <h2>Apps</h2>
+          <span class="n">as read at 08:14</span>
+        </div>
+      </section>
+      <section class="sec" style="gap: 6px" aria-label="After, and a switch">
+        <h2>After, and a switch</h2>
+        <div style="display: flex; align-items: center; gap: 12px">
+          <div class="after" style="flex: 1; min-width: 0">
+            <span class="mk" aria-label="Done" data-s="ok" role="img" title="Done"></span>
+            <span class="clip">Contributor until 14:40</span>
+            <button class="ib" aria-label="Dismiss" title="Dismiss">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="m4 4 8 8M12 4l-8 8"></path>
+              </svg>
+            </button>
+          </div>
+          <span class="sw" aria-label="On" data-on="true" role="img"></span>
+          <span class="sw" aria-label="Off" data-on="false" role="img"></span>
+        </div>
+      </section>
+      <div style="grid-column: 1 / -1; min-width: 0">
+        <section class="sec" style="gap: 6px" aria-label="Stages">
+          <h2>Stages</h2>
+          <div class="stages">
+            <button class="stage" aria-pressed="false" data-s="ok">
+              <span>
+                <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+                <b>Build</b>
+                <span class="mono" style="margin-left: auto">10:28</span>
+              </span>
+              <span class="clip" style="display: block" title="4e1c9d0">4e1c9d0</span>
+            </button>
+            <button class="stage" aria-pressed="false" data-s="ok">
+              <span>
+                <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+                <b>Dev</b>
+                <span class="mono" style="margin-left: auto">10:36</span>
+              </span>
+              <span class="clip" style="display: block" title="r-4e1c9">r-4e1c9</span>
+            </button>
+            <button class="stage" aria-pressed="true" data-s="bad">
+              <span>
+                <span class="mk" aria-label="Failing" data-s="bad" role="img" title="Failing"></span>
+                <b>Nonprod</b>
+                <span class="mono" style="margin-left: auto">10:41</span>
+              </span>
+              <span class="clip" style="display: block" title="r-0f3a2">r-0f3a2</span>
+            </button>
+            <button class="stage" aria-pressed="false" data-s="none"><span><span class="mk" aria-label="Not yet" data-s="none" role="img" title="Not yet"></span><b>Prod</b>held<span class="mono" style="margin-left: auto"></span></span><span class="clip" style="display: block" title="by the Lead">by the Lead</span></button>
+          </div>
+        </section>
+      </div>
+      <div style="grid-column: 1 / -1; min-width: 0">
+        <section class="sec" style="gap: 6px" aria-label="The IDE around it">
+          <h2>The IDE around it</h2>
+          <div style="border-radius: 6px; background: var(--bg-frame)">
+            <div class="tbar">
+              <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+              <div class="grp">
+                <button class="gb" title="Project">orders<svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></button>
+                <button class="gb" title="Branch">main<svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></button>
+              </div>
+              <a class="gb" href="#" title="Work (⌘1)">Work<i class="dot" aria-label="Azure needs you" role="img"></i></a>
+              <span style="flex: 1"></span>
+              <button class="gb sq" aria-label="Search Everywhere" title="Search Everywhere (⇧⇧)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <circle cx="7" cy="7" r="4.5"></circle>
+                  <path d="m10.5 10.5 3 3"></path>
+                </svg>
+              </button>
+              <button class="gb sq" aria-label="Settings" title="Settings (⌘,)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <circle cx="8" cy="8" r="2"></circle>
+                  <path d="M8 1.75v2M8 12.25v2M1.75 8h2M12.25 8h2M3.6 3.6 5 5M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4"></path>
+                </svg>
+              </button>
+            </div>
+            <div class="stat">
+              <span class="clip" style="flex: 1; padding-left: 6px">orders › source › Api</span>
+              <a class="si" href="#" title="Azure"><span class="mk" aria-label="Failing" data-s="bad" role="img"></span>nonprod failing · 4 wait</a>
+              <button class="si">41:37</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+  <div class="ide" style="flex: 1; min-width: 0; padding: 12px 16px 16px; border-radius: 10px; background: var(--bg-island); display: flex; flex-direction: column; gap: 12px" data-theme="light">
+    <h1>Islands Light</h1>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 24px">
+      <div style="display: flex; flex-direction: column; gap: 16px">
+        <section class="sec" style="gap: 6px" aria-label="State">
+          <h2>State</h2>
+          <div class="sub" style="display: grid; grid-template-columns: repeat(3,1fr); gap: 6px; color: var(--fg-strong)"><span style="display: flex; align-items: center; gap: 6px"><span class="mk" aria-hidden="true" data-s="bad"></span>Failing</span><span style="display: flex; align-items: center; gap: 6px"><span class="mk" aria-hidden="true" data-s="wait"></span>Waits for you</span><span style="display: flex; align-items: center; gap: 6px"><span class="mk" aria-hidden="true" data-s="warn"></span>To watch</span><span style="display: flex; align-items: center; gap: 6px"><span class="mk" aria-hidden="true" data-s="run"></span>Deploying</span><span style="display: flex; align-items: center; gap: 6px"><span class="mk" aria-hidden="true" data-s="none"></span>Not yet</span><span style="display: flex; align-items: center; gap: 6px"><span class="mk" aria-hidden="true" data-s="ok"></span>Healthy</span></div>
+        </section>
+        <section class="sec" style="gap: 6px" aria-label="Environment">
+          <h2>Environment</h2>
+          <div style="display: flex; gap: 6px">
+            <span class="env" data-env="local">local</span>
+            <span class="env" data-env="dev">dev</span>
+            <span class="env" data-env="nonprod">nonprod</span>
+            <span class="env" data-env="prod">prod</span>
+          </div>
+        </section>
+        <section class="sec" style="gap: 6px" aria-label="Kind of change">
+          <h2>Kind of change</h2>
+          <div style="display: flex; flex-wrap: wrap; gap: 6px"><span class="kind" data-k="deploy"><i class="kd" data-k="deploy"></i>Deploy</span><span class="kind" data-k="config"><i class="kd" data-k="config"></i>Config</span><span class="kind" data-k="database"><i class="kd" data-k="database"></i>Database</span><span class="kind" data-k="events"><i class="kd" data-k="events"></i>Events</span><span class="kind" data-k="infra"><i class="kd" data-k="infra"></i>Infra</span></div>
+        </section>
+        <section class="sec" style="gap: 6px" aria-label="On the map">
+          <h2>On the map</h2>
+          <div class="sub" style="display: grid; grid-template-columns: 40px 1fr 40px 1fr; gap: 4px 8px">
+            <span style="border-top: 2px solid var(--map-line); width: 40px; align-self: center"></span>
+            <span>Call</span>
+            <span style="border-top: 2px solid var(--danger); width: 40px; align-self: center"></span>
+            <span>Errors now</span>
+            <span style="border-top: 2px dashed var(--map-line); width: 40px; align-self: center"></span>
+            <span>Message</span>
+            <span style="border-top: 2px solid var(--warning); width: 40px; align-self: center"></span>
+            <span>Slow</span>
+            <span style="border-top: 2px dotted var(--map-line); width: 40px; align-self: center"></span>
+            <span>Image</span>
+            <span style="border-top: 3px solid var(--accent); width: 40px; align-self: center"></span>
+            <span>This request</span>
+          </div>
+        </section>
+        <section class="sec" style="gap: 6px" aria-label="Buttons">
+          <h2>Buttons</h2>
+          <div style="display: flex; align-items: center; gap: 6px">
+            <button class="btn primary">Restore Issuer…</button>
+            <button class="btn">Cancel</button>
+            <button class="btn" disabled="">Off</button>
+          </div>
+          <div style="display: flex; align-items: center; gap: 6px">
+            <button class="btn sm">Let the Lead Fix It</button>
+            <button class="btn ghost sm">Later</button>
+            <button class="ib" aria-label="Show Diff" title="Show Diff">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M5 2.5v7M1.5 6h7M7.5 13h7"></path>
+              </svg>
+            </button>
+            <button class="ib" aria-label="Lead’s window" aria-pressed="true" title="Lead’s window">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <rect height="10" rx="1.5" width="12" x="2" y="3"></rect>
+                <path d="M10 3v10"></path>
+              </svg>
+            </button>
+            <button class="ib" aria-label="Actions" title="Actions">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+              </svg>
+            </button>
+          </div>
+        </section>
+        <section class="sec" style="gap: 6px" aria-label="Number">
+          <h2>Number</h2>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px">
+            <div class="kpi"><span>api 5xx</span><span>was 0.1%</span><b><span class="mk" aria-label="Failing" data-s="bad" role="img"></span>3.1%</b><svg aria-hidden="true" fill="none" height="18" viewBox="0 0 56 18" width="56"><polyline style="stroke: var(--danger)" points="0,16 40,16 44,4 50,3 56,4" stroke-width="1.5"></polyline></svg></div>
+            <div class="kpi">
+              <span>Replicas</span>
+              <span></span>
+              <b>6 of 6</b>
+              <svg aria-hidden="true" fill="none" height="18" viewBox="0 0 56 18" width="56">
+                <polyline style="stroke: var(--map-line)" points="0,9 56,9" stroke-width="1.5"></polyline>
+              </svg>
+            </div>
+          </div>
+        </section>
+        <section class="sec" style="gap: 6px" aria-label="Row">
+          <h2>Row</h2>
+          <div class="tbl" style="--cols: 12px minmax(0,1fr) 96px 48px 24px" aria-label="Rows" role="table">
+            <div class="tr th" role="row">
+              <span></span>
+              <span role="columnheader">Name</span>
+              <span role="columnheader">24 h</span>
+              <span class="num" role="columnheader">5xx</span>
+              <span></span>
+            </div>
+            <div class="tr" role="row">
+              <span class="mk" aria-label="Failing" data-s="bad" role="img"></span>
+              <a class="hit mono" href="#" title="ca-orders-np-eus-api">ca-orders-np-eus-api</a>
+              <svg class="beat" aria-label="Failing now, 24 hours" fill="none" role="img" stroke-width="1.5" viewBox="0 0 96 12">
+                <title>Failing now, 24 hours</title>
+                <path style="stroke: var(--map-line)" d="M1 12v-4M3 12v-4M5 12v-4M7 12v-4M9 12v-4M11 12v-4M13 12v-4M15 12v-4M17 12v-4M19 12v-4M21 12v-4M23 12v-4M25 12v-4M27 12v-4M29 12v-4M31 12v-4M33 12v-4M35 12v-4M37 12v-4M39 12v-4M41 12v-4M43 12v-4M45 12v-4M47 12v-4M49 12v-4M51 12v-4M53 12v-4M55 12v-4M57 12v-4M59 12v-4M61 12v-4M63 12v-4M65 12v-4M67 12v-4M69 12v-4M71 12v-4M73 12v-4M75 12v-4M77 12v-4M79 12v-4M81 12v-4M83 12v-4M85 12v-4M87 12v-4M89 12v-4M91 12v-4M93 12v-4">
+                </path>
+                <path style="stroke: var(--warning)" d="M0 0"></path>
+                <path style="stroke: var(--danger)" d="M95 12v-12"></path>
+              </svg>
+              <span class="num">3.1%</span>
+              <span class="acts on">
+                <button class="ib" aria-label="Actions for ca-orders-np-eus-api" title="Actions">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <div class="tr" role="row">
+              <span class="mk" aria-label="To watch" data-s="warn" role="img"></span>
+              <a class="hit mono" href="#" title="ca-orders-np-eus-bff">ca-orders-np-eus-bff</a>
+              <svg class="beat" aria-label="To watch now, 24 hours" fill="none" role="img" stroke-width="1.5" viewBox="0 0 96 12">
+                <title>To watch now, 24 hours</title>
+                <path style="stroke: var(--map-line)" d="M1 12v-4M3 12v-4M5 12v-4M7 12v-4M9 12v-4M11 12v-4M13 12v-4M15 12v-4M17 12v-4M19 12v-4M21 12v-4M23 12v-4M25 12v-4M27 12v-4M29 12v-4M31 12v-4M33 12v-4M35 12v-4M37 12v-4M39 12v-4M41 12v-4M43 12v-4M45 12v-4M47 12v-4M49 12v-4M51 12v-4M53 12v-4M55 12v-4M57 12v-4M59 12v-4M61 12v-4M63 12v-4M65 12v-4M67 12v-4M69 12v-4M71 12v-4M73 12v-4M75 12v-4M77 12v-4M79 12v-4M81 12v-4M83 12v-4M85 12v-4M87 12v-4M89 12v-4M91 12v-4M93 12v-4">
+                </path>
+                <path style="stroke: var(--warning)" d="M95 12v-8"></path>
+                <path style="stroke: var(--danger)" d="M0 0"></path>
+              </svg>
+              <span class="num">0.9%</span>
+              <span class="acts on">
+                <button class="ib" aria-label="Actions for ca-orders-np-eus-bff" title="Actions">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <div class="tr" role="row">
+              <span class="mk" aria-label="Healthy" data-s="ok" role="img"></span>
+              <a class="hit mono" href="#" title="ca-orders-np-eus-fe">ca-orders-np-eus-fe</a>
+              <svg class="beat" aria-label="Healthy now, 24 hours" fill="none" role="img" stroke-width="1.5" viewBox="0 0 96 12">
+                <title>Healthy now, 24 hours</title>
+                <path style="stroke: var(--map-line)" d="M1 12v-4M3 12v-4M5 12v-4M7 12v-4M9 12v-4M11 12v-4M13 12v-4M15 12v-4M17 12v-4M19 12v-4M21 12v-4M23 12v-4M25 12v-4M27 12v-4M29 12v-4M31 12v-4M33 12v-4M35 12v-4M37 12v-4M39 12v-4M41 12v-4M43 12v-4M45 12v-4M47 12v-4M49 12v-4M51 12v-4M53 12v-4M55 12v-4M57 12v-4M59 12v-4M61 12v-4M63 12v-4M65 12v-4M67 12v-4M69 12v-4M71 12v-4M73 12v-4M75 12v-4M77 12v-4M79 12v-4M81 12v-4M83 12v-4M85 12v-4M87 12v-4M89 12v-4M91 12v-4M93 12v-4M95 12v-4">
+                </path>
+                <path style="stroke: var(--warning)" d="M0 0"></path>
+                <path style="stroke: var(--danger)" d="M0 0"></path>
+              </svg>
+              <span class="num">0.0%</span>
+              <span class="acts on">
+                <button class="ib" aria-label="Actions for ca-orders-np-eus-fe" title="Actions">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+          </div>
+          <button class="fold" aria-expanded="false"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="m6 3.5 4.5 4.5L6 12.5"></path></svg>9 healthy</button>
+        </section>
+        <section class="sec" style="gap: 6px" aria-label="You are here">
+          <h2>You are here</h2>
+          <div class="here"><a href="#"><span class="mk" aria-label="To watch" data-s="warn" role="img"></span>bff</a><i></i><b><span class="mk" aria-label="Failing" data-s="bad" role="img"></span>api</b><i></i><a href="#"><span class="mk" aria-label="To watch" data-s="warn" role="img"></span>Postgres</a></div>
+        </section>
+        <section class="sec" style="gap: 6px" aria-label="The Lead’s line">
+          <h2>The Lead’s line</h2>
+          <div class="lead1">
+            <span class="face" aria-hidden="true">
+              <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                <path d="M4 14.25V2.25"></path>
+                <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+              </svg>
+            </span>
+            <span class="clip" title="It is the empty Issuer.">It is the empty Issuer.</span>
+            <div class="field tell" style="width: 120px">
+              <input aria-label="Tell the Lead" placeholder="Tell the Lead…" type="text">
+            </div>
+            <button class="ib" aria-label="Open the Lead’s window" title="Open the Lead’s window">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <rect height="10" rx="1.5" width="12" x="2" y="3"></rect>
+                <path d="M10 3v10"></path>
+              </svg>
+            </button>
+          </div>
+        </section>
+        <section class="sec" style="gap: 6px" aria-label="Time">
+          <h2>Time</h2>
+          <div style="display: flex; gap: 8px">
+            <div class="time" data-past="false">
+              <button class="ib" aria-label="Pause" title="Pause">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M5.5 3.5v9M10.5 3.5v9"></path>
+                </svg>
+              </button>
+              <span class="mono">10:58:00</span>
+              live
+            </div>
+            <div class="time" data-past="true">
+              <button class="ib" aria-label="Play" title="Play">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M5 3.5v9L12.5 8Z"></path>
+                </svg>
+              </button>
+              <span class="mono">10:37</span>
+              <button class="btn sm">Back to Now</button>
+            </div>
+          </div>
+        </section>
+        <section class="sec" style="gap: 6px" aria-label="Nothing, loading">
+          <h2>Nothing, loading</h2>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: center">
+            <div class="empty" style="height: 24px"><span class="mk" aria-label="Healthy" data-s="ok" role="img"></span>Nothing is failing</div>
+            <span class="skel"></span>
+          </div>
+        </section>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 16px">
+        <section class="sec" style="gap: 6px" aria-label="Menu">
+          <h2>Menu</h2>
+          <div class="float menu" style="position: static" aria-label="api" role="menu">
+            <div class="mt"><span class="mk" aria-label="Failing" data-s="bad" role="img"></span>api</div>
+            <button class="mi" role="menuitem">
+              Open
+              <kbd>↩</kbd>
+            </button>
+            <button class="mi" aria-haspopup="menu" role="menuitem">
+              <span>Open In</span>
+              <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+              </svg>
+            </button>
+            <div class="msep" role="separator"></div>
+            <button class="mi" aria-haspopup="menu" role="menuitem">
+              <span>Go To</span>
+              <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+              </svg>
+            </button>
+            <div class="msep" role="separator"></div>
+            <button class="mi" role="menuitem">
+              Copy Name
+              <kbd>⌘C</kbd>
+            </button>
+            <button class="mi" role="menuitem">
+              Copy az Command
+              <kbd></kbd>
+            </button>
+            <div class="msep" role="separator"></div>
+            <button class="mi" role="menuitem">
+              Move Traffic…
+              <kbd></kbd>
+            </button>
+            <button class="mi" aria-disabled="true" role="menuitem" title="Needs Contributor on nonprod. Activate it in PIM">
+              Stop App…
+              <kbd></kbd>
+            </button>
+            <div class="msep" role="separator"></div>
+            <button class="mi" role="menuitem">
+              Ask the Lead
+              <kbd>⌘L</kbd>
+            </button>
+          </div>
+        </section>
+        <section class="sec" style="gap: 6px" aria-label="Point and say">
+          <h2>Point and say</h2>
+          <div class="float say" style="position: static">
+            <div class="quote"><span class="mk" aria-label="Failing" data-s="bad" role="img"></span><b>api</b><span class="clip">3.1% 5xx</span></div>
+            <div class="field" style="height: auto; padding: 6px 4px 6px 8px; align-items: flex-end">
+              <textarea aria-label="Say what you want" data-keep="" placeholder="Say what you want" rows="1"></textarea>
+              <button class="ib" aria-label="Send" title="Send">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 13V3.5M4 7.5l4-4 4 4"></path>
+                </svg>
+              </button>
+            </div>
+            <div style="display: flex; gap: 6px">
+              <button class="btn sm">Why?</button>
+              <button class="btn sm">Fix it</button>
+            </div>
+          </div>
+        </section>
+        <section class="sec" style="gap: 6px" aria-label="Problem">
+          <h2>Problem</h2>
+          <div class="problem">
+            <span class="mk" aria-label="To watch" data-s="warn" role="img"></span>
+            <div>
+              <b>Key Vault is behind a network rule</b>
+              <details>
+                <summary>Details</summary>
+                <pre class="code" data-keep="">Public network access is disabled.</pre>
+              </details>
+            </div>
+            <button class="btn sm">Connect VPN</button>
+          </div>
+        </section>
+        <section class="sec" style="gap: 6px" aria-label="Confirm">
+          <h2>Confirm</h2>
+          <div class="dlg" style="width: auto; max-width: none" aria-label="Confirm, as an example" role="group">
+            <div style="display: flex; align-items: center">
+              <h2 style="flex: 1">Restore Certificates:Issuer?</h2>
+              <span class="env" data-env="nonprod">nonprod</span>
+            </div>
+            <pre class="code" data-keep=""><span class="sf" data-keep="">az</span> appconfig kv restore <span class="sp" data-keep="">--key</span> <span class="ss" data-keep="">"Certificates:Issuer"</span> <span class="sp" data-keep="">--yes</span></pre>
+            <dl class="kv">
+              <dt>Does</dt>
+              <dd>Puts back the value from 10:36</dd>
+              <dt>Now</dt>
+              <dd>400 requests a minute, 12 fail</dd>
+              <dt>As</dt>
+              <dd>you, Contributor until 12:40</dd>
+              <dt>Undo</dt>
+              <dd>The same command with 10:38</dd>
+            </dl>
+            <footer>
+              <button class="btn">Cancel</button>
+              <button class="btn primary">Restore</button>
+            </footer>
+          </div>
+        </section>
+        <section class="sec" style="gap: 6px" aria-label="Choice and field">
+          <h2>Choice and field</h2>
+          <div style="display: flex; align-items: center; gap: 4px" aria-label="Branch" role="group">
+            <span class="sub" style="width: 72px">Branch</span>
+            <button class="pick" aria-pressed="true">main</button>
+            <button class="pick" aria-pressed="false">Another…</button>
+          </div>
+          <div style="display: flex; align-items: center; gap: 4px">
+            <span class="sub" style="width: 72px">Value</span>
+            <div class="field" style="flex: 1">
+              <input aria-label="Value" type="text" value="orders-ca-01">
+            </div>
+          </div>
+        </section>
+      </div>
+      <section class="sec" style="gap: 6px" aria-label="Charts that set the time">
+        <h2>Charts that set the time</h2>
+        <div class="meas" style="--n: 2">
+          <div class="mea">
+            <span class="clip">5xx</span>
+            <b><span class="mk" aria-label="Failing" data-s="bad" role="img" title="Failing"></span>3.1%</b>
+            <div class="plot">
+              <svg aria-hidden="true" fill="none" preserveAspectRatio="none" viewBox="0 0 118 36">
+                <polyline style="stroke: var(--danger)" points="0,32 101,32 103,8 118,9" stroke-width="1.5" vector-effect="non-scaling-stroke"></polyline>
+              </svg>
+              <input class="scrub" aria-label="Time, 5xx" aria-valuetext="10:41" max="658" min="540" type="range" value="641">
+            </div>
+          </div>
+          <div class="mea">
+            <span class="clip">Requests</span>
+            <b>400/min</b>
+            <div class="plot">
+              <svg aria-hidden="true" fill="none" preserveAspectRatio="none" viewBox="0 0 118 36">
+                <polyline style="stroke: var(--chart-1)" points="0,20 30,17 60,21 90,18 118,19" stroke-width="1.5" vector-effect="non-scaling-stroke"></polyline>
+              </svg>
+              <input class="scrub" aria-label="Time, Requests" aria-valuetext="10:41" max="658" min="540" type="range" value="641">
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="sec" style="gap: 6px" aria-label="List and detail">
+        <h2>List and detail</h2>
+        <div class="split" style="--side: 1fr">
+          <div class="tbl" style="--cols: 12px minmax(0,1fr)" aria-label="Keys" role="table">
+            <div class="tr" data-on="true" role="row">
+              <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
+              <button class="hit mono" aria-pressed="true" title="Certificates:Issuer">…:Issuer</button>
+            </div>
+            <div class="tr" role="row">
+              <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+              <button class="hit mono" aria-pressed="false" title="Certificates:RotationDays">…:RotationDays</button>
+            </div>
+          </div>
+          <div class="sec">
+            <h2>Issuer</h2>
+            <span class="sub">Empty since 10:37</span>
+          </div>
+        </div>
+      </section>
+      <section class="sec" style="gap: 6px" aria-label="Diff">
+        <h2>Diff</h2>
+        <pre class="code" data-keep=""><span class="dl" data-d="-" data-keep="">- "Certificates:Issuer": "orders-ca-01"</span><span class="dl" data-d="+" data-keep="">+ "Certificates:Issuer": ""</span></pre>
+      </section>
+      <section class="sec" style="gap: 6px" aria-label="News that asks">
+        <h2>News that asks</h2>
+        <div class="stat" style="border-radius: 6px; background: var(--bg-frame); overflow: hidden" aria-label="Status bar, as an example" role="group">
+          <span class="path clip">Azure <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">System</span></span>
+          <span class="end"></span>
+          <div class="pgs">
+            <div class="pge" role="status">
+              <a class="nm" href="#" title="bff waits for prod: #51904, since 08:21. Opens Delivery">
+                <span class="mk" aria-label="Waits for you" data-s="wait" role="img"></span>
+                <b>bff waits for prod</b>
+                <span class="w">#51904, since 08:21</span>
+              </a>
+              <button class="go">Approve…</button>
+              <button class="ib" aria-label="Dismiss" title="Dismiss. It stays in Notifications">
+                <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                  <path d="m4 4 8 8M12 4l-8 8"></path>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="sec" style="gap: 6px" aria-label="Closer: a click on a number">
+        <h2>Closer: a click on a number</h2>
+        <div class="float peek" style="position: static; width: auto" aria-label="api 5xx, closer" role="group">
+          <header>
+            <span class="mk" aria-label="Failing" data-s="bad" role="img" title="Failing"></span>
+            <h2>api 5xx</h2>
+            <b>3.1%</b>
+            <span style="margin-left: auto">was 0.1%</span>
+          </header>
+          <svg aria-hidden="true" fill="none" preserveAspectRatio="none" viewBox="0 0 296 64">
+            <path style="stroke: var(--border-content)" d="M0 63.5H296" vector-effect="non-scaling-stroke"></path>
+            <path style="stroke: var(--fg-muted)" d="M243 0V63M253 0V63" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"></path>
+            <polyline style="stroke: var(--danger)" points="0,60 253,60 256,12 275,9 296,11" stroke-width="1.5" vector-effect="non-scaling-stroke"></polyline>
+          </svg>
+          <dl class="kv">
+            <dt class="clip" title="GET /api/v1/certificates">GET /api/v1/certificates</dt>
+            <dd>212 failed</dd>
+          </dl>
+          <footer>
+            <a class="btn sm" href="#">Open<svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M3 8h9.5M8.5 4l4 4-4 4"></path></svg></a>
+            <span style="flex: 1"></span>
+            <button class="ib" aria-label="Pin to Band" title="Pin to Band">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M5.5 2h5M6.5 2v4L4.5 9h7l-2-3V2M8 9v5"></path>
+              </svg>
+            </button>
+            <button class="ib" aria-label="Alert Me When…" title="Alert Me When…">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M4 11V7a4 4 0 0 1 8 0v4l1 1H3ZM6.75 13.75h2.5"></path>
+              </svg>
+            </button>
+            <button class="ib" aria-label="Ask the Lead" title="Ask the Lead (⌘L)">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+              </svg>
+            </button>
+          </footer>
+        </div>
+      </section>
+      <section class="sec" style="gap: 6px" aria-label="A row that leaves the page">
+        <h2>A row that leaves the page</h2>
+        <div class="tbl" style="--cols: 12px minmax(0,1fr)" aria-label="A row under the pointer" role="table">
+          <div class="tr" style="background: var(--bg-hover)" role="row"><span class="mk" aria-label="Failing" data-s="bad" role="img" title="Failing"></span><a class="hit" href="#" title="Opens Trace a Request">HTTP 5xx<span class="out" style="display: inline-block" aria-hidden="true"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M3 8h9.5M8.5 4l4 4-4 4"></path></svg></span></a></div>
+        </div>
+      </section>
+      <section class="sec" style="gap: 6px" aria-label="Read earlier">
+        <h2>Read earlier</h2>
+        <div class="sh">
+          <h2>Apps</h2>
+          <span class="n">as read at 08:14</span>
+        </div>
+      </section>
+      <section class="sec" style="gap: 6px" aria-label="After, and a switch">
+        <h2>After, and a switch</h2>
+        <div style="display: flex; align-items: center; gap: 12px">
+          <div class="after" style="flex: 1; min-width: 0">
+            <span class="mk" aria-label="Done" data-s="ok" role="img" title="Done"></span>
+            <span class="clip">Contributor until 14:40</span>
+            <button class="ib" aria-label="Dismiss" title="Dismiss">
+              <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                <path d="m4 4 8 8M12 4l-8 8"></path>
+              </svg>
+            </button>
+          </div>
+          <span class="sw" aria-label="On" data-on="true" role="img"></span>
+          <span class="sw" aria-label="Off" data-on="false" role="img"></span>
+        </div>
+      </section>
+      <div style="grid-column: 1 / -1; min-width: 0">
+        <section class="sec" style="gap: 6px" aria-label="Stages">
+          <h2>Stages</h2>
+          <div class="stages">
+            <button class="stage" aria-pressed="false" data-s="ok">
+              <span>
+                <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+                <b>Build</b>
+                <span class="mono" style="margin-left: auto">10:28</span>
+              </span>
+              <span class="clip" style="display: block" title="4e1c9d0">4e1c9d0</span>
+            </button>
+            <button class="stage" aria-pressed="false" data-s="ok">
+              <span>
+                <span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>
+                <b>Dev</b>
+                <span class="mono" style="margin-left: auto">10:36</span>
+              </span>
+              <span class="clip" style="display: block" title="r-4e1c9">r-4e1c9</span>
+            </button>
+            <button class="stage" aria-pressed="true" data-s="bad">
+              <span>
+                <span class="mk" aria-label="Failing" data-s="bad" role="img" title="Failing"></span>
+                <b>Nonprod</b>
+                <span class="mono" style="margin-left: auto">10:41</span>
+              </span>
+              <span class="clip" style="display: block" title="r-0f3a2">r-0f3a2</span>
+            </button>
+            <button class="stage" aria-pressed="false" data-s="none"><span><span class="mk" aria-label="Not yet" data-s="none" role="img" title="Not yet"></span><b>Prod</b>held<span class="mono" style="margin-left: auto"></span></span><span class="clip" style="display: block" title="by the Lead">by the Lead</span></button>
+          </div>
+        </section>
+      </div>
+      <div style="grid-column: 1 / -1; min-width: 0">
+        <section class="sec" style="gap: 6px" aria-label="The IDE around it">
+          <h2>The IDE around it</h2>
+          <div style="border-radius: 6px; background: var(--bg-frame)">
+            <div class="tbar">
+              <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+              <div class="grp">
+                <button class="gb" title="Project">orders<svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></button>
+                <button class="gb" title="Branch">main<svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="M3.5 6 8 10.5 12.5 6"></path></svg></button>
+              </div>
+              <a class="gb" href="#" title="Work (⌘1)">Work<i class="dot" aria-label="Azure needs you" role="img"></i></a>
+              <span style="flex: 1"></span>
+              <button class="gb sq" aria-label="Search Everywhere" title="Search Everywhere (⇧⇧)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <circle cx="7" cy="7" r="4.5"></circle>
+                  <path d="m10.5 10.5 3 3"></path>
+                </svg>
+              </button>
+              <button class="gb sq" aria-label="Settings" title="Settings (⌘,)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <circle cx="8" cy="8" r="2"></circle>
+                  <path d="M8 1.75v2M8 12.25v2M1.75 8h2M12.25 8h2M3.6 3.6 5 5M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4"></path>
+                </svg>
+              </button>
+            </div>
+            <div class="stat">
+              <span class="clip" style="flex: 1; padding-left: 6px">orders › source › Api</span>
+              <a class="si" href="#" title="Azure"><span class="mk" aria-label="Failing" data-s="bad" role="img"></span>nonprod failing · 4 wait</a>
+              <button class="si">41:37</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>

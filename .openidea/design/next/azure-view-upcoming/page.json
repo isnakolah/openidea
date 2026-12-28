@@ -1,0 +1,62 @@
+{
+  "title": "What will hurt next: by the day to act",
+  "group": "azure-live-in-the-board",
+  "place": 240,
+  "ownStyles": true,
+  "rows": [
+    { "id": "access-cost-settings", "title": "Access, cost, settings" },
+    { "id": "explorations", "title": "Explorations" }
+  ],
+  "frames": [
+    {
+      "id": "upcoming",
+      "title": "What will hurt next: by the day to act",
+      "caption": "The second round of the Azure view: one control for time, a menu on every live thing, and ten new screens.",
+      "row": "access-cost-settings",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 910,
+      "option": "A",
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 954 },
+        { "id": "peek", "title": "Peek", "height": 954 },
+        { "id": "menu", "title": "Menu", "height": 954 },
+        { "id": "point", "title": "Point", "height": 954 },
+        { "id": "confirm", "title": "Confirm", "height": 954 },
+        { "id": "lead", "title": "Lead", "height": 954 },
+        { "id": "ahead", "title": "Ahead", "height": 954 },
+        { "id": "later", "title": "Later", "height": 954 },
+        { "id": "at-the-end", "title": "At the end", "height": 954 }
+      ]
+    },
+    {
+      "id": "upcoming-idea",
+      "title": "Idea: what will hurt next, as a calendar",
+      "row": "explorations",
+      "x": 0,
+      "y": 1114,
+      "width": 1440,
+      "height": 846,
+      "option": "B",
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 890 },
+        { "id": "peek", "title": "Peek", "height": 890 },
+        { "id": "menu", "title": "Menu", "height": 890 },
+        { "id": "point", "title": "Point", "height": 890 },
+        { "id": "confirm", "title": "Confirm", "height": 890 },
+        { "id": "lead", "title": "Lead", "height": 890 },
+        { "id": "ahead", "title": "Ahead", "height": 890 },
+        { "id": "later", "title": "Later", "height": 890 },
+        { "id": "at-the-end", "title": "At the end", "height": 890 }
+      ]
+    }
+  ],
+  "choice": {
+    "question": "How is what will hurt next shown?",
+    "options": [
+      { "letter": "A", "title": "An agenda", "tradeoff": "Reads faster and has the actions in sight. Gaps and crowded weeks are harder to see." },
+      { "letter": "B", "title": "A calendar", "tradeoff": "Five weeks, which show gaps and crowding better. The actions are one click away." }
+    ]
+  }
+}

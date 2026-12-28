@@ -1,0 +1,30 @@
+{
+  "title": "Postgres: ordersdb",
+  "group": "azure-live-in-the-board",
+  "place": 130,
+  "ownStyles": true,
+  "rows": [
+    { "id": "each-resource-one-page", "title": "Each resource, one page" }
+  ],
+  "frames": [
+    {
+      "id": "postgres",
+      "title": "Postgres: ordersdb",
+      "caption": "The second round of the Azure view: one control for time, a menu on every live thing, and ten new screens.",
+      "row": "each-resource-one-page",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1028,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1072 },
+        { "id": "menu", "title": "Menu", "height": 1072 },
+        { "id": "point", "title": "Point", "height": 1072 },
+        { "id": "confirm", "title": "Confirm", "height": 1072 },
+        { "id": "lead", "title": "Lead", "height": 1613 },
+        { "id": "past", "title": "Past", "height": 1072 },
+        { "id": "at-the-end", "title": "At the end", "height": 1072 }
+      ]
+    }
+  ]
+}

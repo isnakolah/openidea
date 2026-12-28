@@ -1,0 +1,506 @@
+<div class="ide shell" style="min-height: 678px;position:relative;inset:auto;box-sizing:border-box;width:1440px;height:722px" data-theme="dark">
+  <div class="page">
+    <div class="bar">
+      <nav aria-label="Views">
+        <a class="view" href="#">Board</a>
+        <button class="view">Standup</button>
+        <button class="view">Design</button>
+        <button class="view">Browser</button>
+        <button class="view">Factory</button>
+        <a class="view" aria-current="page" href="#">Azure<i class="dot" aria-label="Nonprod is failing" role="img"></i></a>
+      </nav>
+    </div>
+    <div class="tabs">
+      <nav aria-label="Azure">
+        <a class="tab" href="#">System</a>
+        <a class="tab" href="#">Environments</a>
+        <a class="tab" aria-current="page" href="#">Resources</a>
+        <a class="tab" href="#">Pipelines <span class="badge" title="Runs that wait for you or failed">2</span></a>
+        <a class="tab" href="#">Alerts <span class="badge" title="Alerts firing">4</span></a>
+        <a class="tab" href="#">Logs</a>
+        <a class="tab late" href="#">Access</a>
+        <a class="tab late" href="#">Cost</a>
+      </nav>
+      <span style="flex: 1"></span>
+      <button class="ib" aria-label="Search Azure" title="Search Everywhere, Azure tab (⇧⇧)">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="7" cy="7" r="4.5"></circle>
+          <path d="m10.5 10.5 3 3"></path>
+        </svg>
+      </button>
+      <a class="vpn" href="#" title="Connected. Private resources can be read"><span class="mk" aria-label="Connected" data-s="ok" role="img"></span>VPN</a>
+      <div class="time" aria-label="Time" data-past="false" role="group">
+        <button class="ib" aria-label="Pause" title="Pause">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M5.5 3.5v9M10.5 3.5v9"></path>
+          </svg>
+        </button>
+        <span class="mono">10:58:00</span>
+        <span>live</span>
+      </div>
+      <a class="ib" aria-label="Azure settings" href="#" title="Azure settings">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="8" cy="8" r="2"></circle>
+          <path d="M8 1.75v2M8 12.25v2M1.75 8h2M12.25 8h2M3.6 3.6 5 5M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4"></path>
+        </svg>
+      </a>
+    </div>
+    <div class="body">
+      <header class="head">
+        <div class="state">
+          <span class="mk" aria-label="Failing" data-s="bad" role="img"></span>
+          <h1>Nonprod: 1 of 38 is failing</h1>
+          <span class="sub clip facts" title="5 to watch · $1,213 in December, 95% of the budget forecast">
+            5 to watch · $1,213 in December, 95% of the budget forecast
+          </span>
+          <div style="display: flex; gap: 4px" aria-label="Environment" role="group">
+            <button class="pick" aria-pressed="false" title="40 resources"><span class="env" data-env="dev">dev</span><span class="mk" aria-label="Healthy" data-s="ok" role="img"></span>40</button>
+            <button class="pick" aria-pressed="true" title="38 resources, 1 failing, 5 to watch"><span class="env" data-env="nonprod">nonprod</span><span class="mk" aria-label="Failing" data-s="bad" role="img"></span>1 failing</button>
+            <button class="pick" aria-pressed="false" title="40 resources"><span class="env" data-env="prod">prod</span><span class="mk" aria-label="Healthy" data-s="ok" role="img"></span>40</button>
+            <button class="pick" aria-pressed="false" title="Every environment beside the others">Side by Side</button>
+          </div>
+          <button class="btn primary">Restore Issuer…</button>
+        </div>
+        <div class="lead1" aria-label="The Lead says">
+          <span class="face" aria-hidden="true">
+            <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+              <path d="M4 14.25V2.25"></path>
+              <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+            </svg>
+          </span>
+          <span class="clip" aria-live="polite" title="Four of the six are one cause, the empty Issuer. Postgres and Storage are each their own.">
+            Four of the six are one cause, the empty Issuer. Postgres and Storage are each their own.
+          </span>
+          <button class="btn sm">Move Traffic…</button>
+          <div class="field tell" title="Quotes this page: Resources, nonprod, 10:58. ↩ sends">
+            <input aria-label="Tell the Lead" placeholder="Tell the Lead…" type="text">
+          </div>
+          <button class="ib" aria-label="Open the Lead’s window" aria-pressed="false" title="Open the Lead’s window">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <rect height="10" rx="1.5" width="12" x="2" y="3"></rect>
+              <path d="M10 3v10"></path>
+            </svg>
+          </button>
+        </div>
+      </header>
+      <section class="sec" aria-label="Resources">
+        <div class="sh">
+          <h2>All</h2>
+          <span class="n">38</span>
+          <span class="end">
+            <div class="field" style="width: 240px; height: 24px">
+              <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+                <circle cx="7" cy="7" r="4.5"></circle>
+                <path d="m10.5 10.5 3 3"></path>
+              </svg>
+              <input aria-label="Filter by name, kind, group or file" placeholder="Filter" type="search">
+            </div>
+          </span>
+        </div>
+        <div class="tbl inv" aria-label="Resources" role="table">
+          <div class="tr th" role="row">
+            <span></span>
+            <span role="columnheader">Name</span>
+            <span role="columnheader">State</span>
+            <span role="columnheader">Now</span>
+            <span role="columnheader">24 h</span>
+            <span role="columnheader" title="Bold: since you last looked, 10:31">Changed</span>
+            <span class="file" role="columnheader">Declared in</span>
+            <span class="num" role="columnheader" title="So far this month">Dec</span>
+            <span></span>
+          </div>
+          <div class="tr" role="row">
+            <span class="mk" aria-label="Failing" data-s="bad" role="img" title="Failing"></span>
+            <a class="hit" data-keep="" href="#" title="api · ca-orders-np-eus-api&#10;Container App in rg-orders-containers-nonprod-eus-001&#10;Used by bff"><b>api</b><span class="mono">ca-orders-np-eus-api</span></a>
+            <span>Failing</span>
+            <span class="lit" title="3.1% answer 500 since 10:41">3.1% answer 500 since 10:41</span>
+            <svg class="beat" aria-label="Healthy for 24 hours until 10:41" fill="none" role="img" stroke-width="1.5" viewBox="0 0 96 12">
+              <title>Healthy for 24 hours until 10:41</title>
+              <path style="stroke: var(--map-line)" d="M1 12v-4M3 12v-4M5 12v-4M7 12v-4M9 12v-4M11 12v-4M13 12v-4M15 12v-4M17 12v-4M19 12v-4M21 12v-4M23 12v-4M25 12v-4M27 12v-4M29 12v-4M31 12v-4M33 12v-4M35 12v-4M37 12v-4M39 12v-4M41 12v-4M43 12v-4M45 12v-4M47 12v-4M49 12v-4M51 12v-4M53 12v-4M55 12v-4M57 12v-4M59 12v-4M61 12v-4M63 12v-4M65 12v-4M67 12v-4M69 12v-4M71 12v-4M73 12v-4M75 12v-4M77 12v-4M79 12v-4M81 12v-4M83 12v-4M85 12v-4M87 12v-4M89 12v-4M91 12v-4M93 12v-4">
+              </path>
+              <path style="stroke: var(--warning)" d="M0 0"></path>
+              <path style="stroke: var(--danger)" d="M95 12v-12"></path>
+            </svg>
+            <span class="fresh" title="Changed 10:41 by run #51938, since you last looked">10:41 #51938</span>
+            <span class="file mono" title="infra/containerapps/api.tf">containerapps/api.tf</span>
+            <span class="num">$196</span>
+            <span class="acts">
+              <a class="ib" aria-label="Open In Logs ca-orders-np-eus-api" href="#" title="Open In Logs">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 4h11M2.5 8h11M2.5 12h7"></path>
+                </svg>
+              </a>
+              <button class="ib" aria-label="Open a Console… ca-orders-np-eus-api" title="Open a Console…">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2 3.5h12v9H2ZM4.5 6l2 2-2 2M8.5 10h3"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-label="Ask the Lead about ca-orders-np-eus-api" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for ca-orders-np-eus-api" title="Actions for ca-orders-np-eus-api">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="tr" role="row">
+            <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
+            <a class="hit" data-keep="" href="#" title="bff · ca-orders-np-eus-bff&#10;Container App in rg-orders-containers-nonprod-eus-001&#10;Used by fe, tests, people"><b>bff</b><span class="mono">ca-orders-np-eus-bff</span></a>
+            <span>To watch</span>
+            <span class="lit" title="0.9% 5xx, all passed on from the api">0.9% 5xx, all passed on from the api</span>
+            <svg class="beat" aria-label="Healthy for 24 hours until this half hour" fill="none" role="img" stroke-width="1.5" viewBox="0 0 96 12">
+              <title>Healthy for 24 hours until this half hour</title>
+              <path style="stroke: var(--map-line)" d="M1 12v-4M3 12v-4M5 12v-4M7 12v-4M9 12v-4M11 12v-4M13 12v-4M15 12v-4M17 12v-4M19 12v-4M21 12v-4M23 12v-4M25 12v-4M27 12v-4M29 12v-4M31 12v-4M33 12v-4M35 12v-4M37 12v-4M39 12v-4M41 12v-4M43 12v-4M45 12v-4M47 12v-4M49 12v-4M51 12v-4M53 12v-4M55 12v-4M57 12v-4M59 12v-4M61 12v-4M63 12v-4M65 12v-4M67 12v-4M69 12v-4M71 12v-4M73 12v-4M75 12v-4M77 12v-4M79 12v-4M81 12v-4M83 12v-4M85 12v-4M87 12v-4M89 12v-4M91 12v-4M93 12v-4">
+              </path>
+              <path style="stroke: var(--warning)" d="M95 12v-8"></path>
+              <path style="stroke: var(--danger)" d="M0 0"></path>
+            </svg>
+            <span title="Changed 08:20 by run #51904">08:20 #51904</span>
+            <span class="file mono" title="infra/containerapps/bff.tf">containerapps/bff.tf</span>
+            <span class="num">$117</span>
+            <span class="acts">
+              <a class="ib" aria-label="Open In Logs ca-orders-np-eus-bff" href="#" title="Open In Logs">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 4h11M2.5 8h11M2.5 12h7"></path>
+                </svg>
+              </a>
+              <a class="ib" aria-label="Open a Console… ca-orders-np-eus-bff" href="#" title="Open a Console…">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2 3.5h12v9H2ZM4.5 6l2 2-2 2M8.5 10h3"></path>
+                </svg>
+              </a>
+              <button class="ib" aria-label="Ask the Lead about ca-orders-np-eus-bff" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for ca-orders-np-eus-bff" title="Actions for ca-orders-np-eus-bff">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="tr" role="row">
+            <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
+            <a class="hit" data-keep="" href="#" title="Postgres · psql-orders-np-eus&#10;Postgres server in rg-orders-data-nonprod-eus-001&#10;Used by api"><b>Postgres</b><span class="mono">psql-orders-np-eus</span></a>
+            <span>To watch</span>
+            <span class="lit" title="1 query 40× slower since 10:40">1 query 40× slower since 10:40</span>
+            <svg class="beat" aria-label="Healthy for 24 hours until this half hour" fill="none" role="img" stroke-width="1.5" viewBox="0 0 96 12">
+              <title>Healthy for 24 hours until this half hour</title>
+              <path style="stroke: var(--map-line)" d="M1 12v-4M3 12v-4M5 12v-4M7 12v-4M9 12v-4M11 12v-4M13 12v-4M15 12v-4M17 12v-4M19 12v-4M21 12v-4M23 12v-4M25 12v-4M27 12v-4M29 12v-4M31 12v-4M33 12v-4M35 12v-4M37 12v-4M39 12v-4M41 12v-4M43 12v-4M45 12v-4M47 12v-4M49 12v-4M51 12v-4M53 12v-4M55 12v-4M57 12v-4M59 12v-4M61 12v-4M63 12v-4M65 12v-4M67 12v-4M69 12v-4M71 12v-4M73 12v-4M75 12v-4M77 12v-4M79 12v-4M81 12v-4M83 12v-4M85 12v-4M87 12v-4M89 12v-4M91 12v-4M93 12v-4">
+              </path>
+              <path style="stroke: var(--warning)" d="M95 12v-8"></path>
+              <path style="stroke: var(--danger)" d="M0 0"></path>
+            </svg>
+            <span class="fresh" title="Changed 10:40 by run #51938, since you last looked">10:40 #51938</span>
+            <span class="file mono" title="infra/postgres/main.tf">postgres/main.tf</span>
+            <span class="num">$313</span>
+            <span class="acts">
+              <a class="ib" aria-label="Open In Database psql-orders-np-eus" href="#" title="Open In Database">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M3 4c0-2 10-2 10 0s-10 2-10 0v8c0 2 10 2 10 0V4M3 8c0 2 10 2 10 0"></path>
+                </svg>
+              </a>
+              <button class="ib" aria-label="Pin to Band psql-orders-np-eus" title="Pin to Band">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M5.5 2.5h5M6.5 2.5v4L4.5 9h7l-2-2.5v-4M8 9v4.5"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-label="Ask the Lead about psql-orders-np-eus" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for psql-orders-np-eus" title="Actions for psql-orders-np-eus">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="tr" role="row">
+            <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
+            <a class="hit" data-keep="" href="#" title="Service Bus · sb-orders-np-eus&#10;Service Bus namespace in rg-orders-data-nonprod-eus-001&#10;Used by api"><b>Service Bus</b><span class="mono">sb-orders-np-eus</span></a>
+            <span>To watch</span>
+            <span class="lit" title="2 dead letters since 10:49">2 dead letters since 10:49</span>
+            <svg class="beat" aria-label="Healthy for 24 hours until this half hour" fill="none" role="img" stroke-width="1.5" viewBox="0 0 96 12">
+              <title>Healthy for 24 hours until this half hour</title>
+              <path style="stroke: var(--map-line)" d="M1 12v-4M3 12v-4M5 12v-4M7 12v-4M9 12v-4M11 12v-4M13 12v-4M15 12v-4M17 12v-4M19 12v-4M21 12v-4M23 12v-4M25 12v-4M27 12v-4M29 12v-4M31 12v-4M33 12v-4M35 12v-4M37 12v-4M39 12v-4M41 12v-4M43 12v-4M45 12v-4M47 12v-4M49 12v-4M51 12v-4M53 12v-4M55 12v-4M57 12v-4M59 12v-4M61 12v-4M63 12v-4M65 12v-4M67 12v-4M69 12v-4M71 12v-4M73 12v-4M75 12v-4M77 12v-4M79 12v-4M81 12v-4M83 12v-4M85 12v-4M87 12v-4M89 12v-4M91 12v-4M93 12v-4">
+              </path>
+              <path style="stroke: var(--warning)" d="M95 12v-8"></path>
+              <path style="stroke: var(--danger)" d="M0 0"></path>
+            </svg>
+            <span title="Changed 9 Dec by run #50411">9 Dec #50411</span>
+            <span class="file mono" title="infra/servicebus/main.tf">servicebus/main.tf</span>
+            <span class="num">$39</span>
+            <span class="acts">
+              <button class="ib" aria-label="Pin to Band sb-orders-np-eus" title="Pin to Band">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M5.5 2.5h5M6.5 2.5v4L4.5 9h7l-2-2.5v-4M8 9v4.5"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-label="Ask the Lead about sb-orders-np-eus" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for sb-orders-np-eus" title="Actions for sb-orders-np-eus">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="tr" role="row">
+            <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
+            <a class="hit" data-keep="" href="#" title="Exports · st-orders-np-eus-001&#10;Storage account in rg-orders-data-nonprod-eus-001&#10;Used by api"><b>Exports</b><span class="mono">st-orders-np-eus-001</span></a>
+            <span>To watch</span>
+            <span class="lit" title="29,390 exports past their 30 days">29,390 exports past their 30 days</span>
+            <svg class="beat" aria-label="To watch for 24 hours" fill="none" role="img" stroke-width="1.5" viewBox="0 0 96 12">
+              <title>To watch for 24 hours</title>
+              <path style="stroke: var(--map-line)" d="M0 0"></path>
+              <path style="stroke: var(--warning)" d="M1 12v-8M3 12v-8M5 12v-8M7 12v-8M9 12v-8M11 12v-8M13 12v-8M15 12v-8M17 12v-8M19 12v-8M21 12v-8M23 12v-8M25 12v-8M27 12v-8M29 12v-8M31 12v-8M33 12v-8M35 12v-8M37 12v-8M39 12v-8M41 12v-8M43 12v-8M45 12v-8M47 12v-8M49 12v-8M51 12v-8M53 12v-8M55 12v-8M57 12v-8M59 12v-8M61 12v-8M63 12v-8M65 12v-8M67 12v-8M69 12v-8M71 12v-8M73 12v-8M75 12v-8M77 12v-8M79 12v-8M81 12v-8M83 12v-8M85 12v-8M87 12v-8M89 12v-8M91 12v-8M93 12v-8M95 12v-8">
+              </path>
+              <path style="stroke: var(--danger)" d="M0 0"></path>
+            </svg>
+            <span title="Changed 2 Dec by run #49812">2 Dec #49812</span>
+            <span class="file mono" title="infra/storage/main.tf">storage/main.tf</span>
+            <span class="num"></span>
+            <span class="acts">
+              <button class="ib" aria-label="Pin to Band st-orders-np-eus-001" title="Pin to Band">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M5.5 2.5h5M6.5 2.5v4L4.5 9h7l-2-2.5v-4M8 9v4.5"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-label="Ask the Lead about st-orders-np-eus-001" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for st-orders-np-eus-001" title="Actions for st-orders-np-eus-001">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="tr" role="row">
+            <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
+            <a class="hit" data-keep="" href="#" title="App Configuration · appcs-orders-np-eus-001&#10;App Configuration store in rg-orders-data-nonprod-eus-001&#10;Used by api, bff"><b>App Configuration</b><span class="mono">appcs-orders-np-eus-001</span></a>
+            <span>To watch</span>
+            <span class="lit" title="Certificates:Issuer empty since 10:37">Certificates:Issuer empty since 10:37</span>
+            <svg class="beat" aria-label="Healthy for 24 hours until this half hour" fill="none" role="img" stroke-width="1.5" viewBox="0 0 96 12">
+              <title>Healthy for 24 hours until this half hour</title>
+              <path style="stroke: var(--map-line)" d="M1 12v-4M3 12v-4M5 12v-4M7 12v-4M9 12v-4M11 12v-4M13 12v-4M15 12v-4M17 12v-4M19 12v-4M21 12v-4M23 12v-4M25 12v-4M27 12v-4M29 12v-4M31 12v-4M33 12v-4M35 12v-4M37 12v-4M39 12v-4M41 12v-4M43 12v-4M45 12v-4M47 12v-4M49 12v-4M51 12v-4M53 12v-4M55 12v-4M57 12v-4M59 12v-4M61 12v-4M63 12v-4M65 12v-4M67 12v-4M69 12v-4M71 12v-4M73 12v-4M75 12v-4M77 12v-4M79 12v-4M81 12v-4M83 12v-4M85 12v-4M87 12v-4M89 12v-4M91 12v-4M93 12v-4">
+              </path>
+              <path style="stroke: var(--warning)" d="M95 12v-8"></path>
+              <path style="stroke: var(--danger)" d="M0 0"></path>
+            </svg>
+            <span class="fresh" title="Changed 10:37 by run #51941, since you last looked">10:37 #51941</span>
+            <span class="file mono" title="infra/appconfig/main.tf">appconfig/main.tf</span>
+            <span class="num">$34</span>
+            <span class="acts">
+              <button class="ib" aria-label="Pin to Band appcs-orders-np-eus-001" title="Pin to Band">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M5.5 2.5h5M6.5 2.5v4L4.5 9h7l-2-2.5v-4M8 9v4.5"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-label="Ask the Lead about appcs-orders-np-eus-001" title="Ask the Lead (⌘L)">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                </svg>
+              </button>
+              <button class="ib" aria-haspopup="menu" aria-label="Actions for appcs-orders-np-eus-001" title="Actions for appcs-orders-np-eus-001">
+                <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                  <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="tr fam" role="row">
+            <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+              <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+            </svg>
+            <span data-keep=""><button class="hit" aria-expanded="false" title="Show Apps">Apps</button><span class="n">2 of 4</span><a class="up mem mono" href="#" title="ca-orders-np-eus-fe">ca-orders-np-eus-fe</a><button class="up mem mono" title="cae-orders-np-eus">cae-orders-np-eus</button></span>
+            <span class="st"><span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>Healthy</span>
+            <span title="Usual load">Usual load</span>
+            <svg class="beat" aria-label="All healthy for 24 hours" fill="none" role="img" stroke-width="1.5" viewBox="0 0 96 12">
+              <title>All healthy for 24 hours</title>
+              <path style="stroke: var(--map-line)" d="M1 12v-4M3 12v-4M5 12v-4M7 12v-4M9 12v-4M11 12v-4M13 12v-4M15 12v-4M17 12v-4M19 12v-4M21 12v-4M23 12v-4M25 12v-4M27 12v-4M29 12v-4M31 12v-4M33 12v-4M35 12v-4M37 12v-4M39 12v-4M41 12v-4M43 12v-4M45 12v-4M47 12v-4M49 12v-4M51 12v-4M53 12v-4M55 12v-4M57 12v-4M59 12v-4M61 12v-4M63 12v-4M65 12v-4M67 12v-4M69 12v-4M71 12v-4M73 12v-4M75 12v-4M77 12v-4M79 12v-4M81 12v-4M83 12v-4M85 12v-4M87 12v-4M89 12v-4M91 12v-4M93 12v-4M95 12v-4">
+              </path>
+              <path style="stroke: var(--warning)" d="M0 0"></path>
+              <path style="stroke: var(--danger)" d="M0 0"></path>
+            </svg>
+            <span></span>
+            <span class="file"></span>
+            <span class="num">$78</span>
+            <span></span>
+          </div>
+          <div class="tr fam" role="row">
+            <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+              <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+            </svg>
+            <span data-keep=""><button class="hit" aria-expanded="false" title="Show Redis">Redis</button><span class="n">1</span><a class="up mem mono" href="#" title="redis-orders-np-eus">redis-orders-np-eus</a></span>
+            <span class="st"><span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>Healthy</span>
+            <span title="Hit rate 97% · 212 sessions">Hit rate 97% · 212 sessions</span>
+            <svg class="beat" aria-label="All healthy for 24 hours" fill="none" role="img" stroke-width="1.5" viewBox="0 0 96 12">
+              <title>All healthy for 24 hours</title>
+              <path style="stroke: var(--map-line)" d="M1 12v-4M3 12v-4M5 12v-4M7 12v-4M9 12v-4M11 12v-4M13 12v-4M15 12v-4M17 12v-4M19 12v-4M21 12v-4M23 12v-4M25 12v-4M27 12v-4M29 12v-4M31 12v-4M33 12v-4M35 12v-4M37 12v-4M39 12v-4M41 12v-4M43 12v-4M45 12v-4M47 12v-4M49 12v-4M51 12v-4M53 12v-4M55 12v-4M57 12v-4M59 12v-4M61 12v-4M63 12v-4M65 12v-4M67 12v-4M69 12v-4M71 12v-4M73 12v-4M75 12v-4M77 12v-4M79 12v-4M81 12v-4M83 12v-4M85 12v-4M87 12v-4M89 12v-4M91 12v-4M93 12v-4M95 12v-4">
+              </path>
+              <path style="stroke: var(--warning)" d="M0 0"></path>
+              <path style="stroke: var(--danger)" d="M0 0"></path>
+            </svg>
+            <span></span>
+            <span class="file"></span>
+            <span class="num">$130</span>
+            <span></span>
+          </div>
+          <div class="tr fam" role="row">
+            <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+              <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+            </svg>
+            <span data-keep=""><button class="hit" aria-expanded="false" title="Show Configuration">Configuration</button><span class="n">1 of 2</span><a class="up mem mono" href="#" title="kv-orders-np-eus-001">kv-orders-np-eus-001</a></span>
+            <span class="st"><span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>Healthy</span>
+            <span title="6 of 6 resolve · 1 denied write">6 of 6 resolve · 1 denied write</span>
+            <svg class="beat" aria-label="All healthy for 24 hours" fill="none" role="img" stroke-width="1.5" viewBox="0 0 96 12">
+              <title>All healthy for 24 hours</title>
+              <path style="stroke: var(--map-line)" d="M1 12v-4M3 12v-4M5 12v-4M7 12v-4M9 12v-4M11 12v-4M13 12v-4M15 12v-4M17 12v-4M19 12v-4M21 12v-4M23 12v-4M25 12v-4M27 12v-4M29 12v-4M31 12v-4M33 12v-4M35 12v-4M37 12v-4M39 12v-4M41 12v-4M43 12v-4M45 12v-4M47 12v-4M49 12v-4M51 12v-4M53 12v-4M55 12v-4M57 12v-4M59 12v-4M61 12v-4M63 12v-4M65 12v-4M67 12v-4M69 12v-4M71 12v-4M73 12v-4M75 12v-4M77 12v-4M79 12v-4M81 12v-4M83 12v-4M85 12v-4M87 12v-4M89 12v-4M91 12v-4M93 12v-4M95 12v-4">
+              </path>
+              <path style="stroke: var(--warning)" d="M0 0"></path>
+              <path style="stroke: var(--danger)" d="M0 0"></path>
+            </svg>
+            <span></span>
+            <span class="file"></span>
+            <span class="num">$5</span>
+            <span></span>
+          </div>
+          <div class="tr fam" role="row">
+            <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+              <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+            </svg>
+            <span data-keep=""><button class="hit" aria-expanded="false" title="Show Registry">Registry</button><span class="n">1</span><a class="up mem mono" href="#" title="acrsharednpeus">acrsharednpeus</a></span>
+            <span class="st"><span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>Healthy</span>
+            <span title="No high finding runs">No high finding runs</span>
+            <svg class="beat" aria-label="All healthy for 24 hours" fill="none" role="img" stroke-width="1.5" viewBox="0 0 96 12">
+              <title>All healthy for 24 hours</title>
+              <path style="stroke: var(--map-line)" d="M1 12v-4M3 12v-4M5 12v-4M7 12v-4M9 12v-4M11 12v-4M13 12v-4M15 12v-4M17 12v-4M19 12v-4M21 12v-4M23 12v-4M25 12v-4M27 12v-4M29 12v-4M31 12v-4M33 12v-4M35 12v-4M37 12v-4M39 12v-4M41 12v-4M43 12v-4M45 12v-4M47 12v-4M49 12v-4M51 12v-4M53 12v-4M55 12v-4M57 12v-4M59 12v-4M61 12v-4M63 12v-4M65 12v-4M67 12v-4M69 12v-4M71 12v-4M73 12v-4M75 12v-4M77 12v-4M79 12v-4M81 12v-4M83 12v-4M85 12v-4M87 12v-4M89 12v-4M91 12v-4M93 12v-4M95 12v-4">
+              </path>
+              <path style="stroke: var(--warning)" d="M0 0"></path>
+              <path style="stroke: var(--danger)" d="M0 0"></path>
+            </svg>
+            <span class="fresh">10:40 #51938</span>
+            <span class="file"></span>
+            <span class="num">$78</span>
+            <span></span>
+          </div>
+          <div class="tr fam" role="row">
+            <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+              <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+            </svg>
+            <span data-keep=""><button class="hit" aria-expanded="false" title="Show Network">Network</button><span class="n">13</span></span>
+            <span class="st"><span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>Healthy</span>
+            <span title="All in use">All in use</span>
+            <svg class="beat" aria-label="All healthy for 24 hours" fill="none" role="img" stroke-width="1.5" viewBox="0 0 96 12">
+              <title>All healthy for 24 hours</title>
+              <path style="stroke: var(--map-line)" d="M1 12v-4M3 12v-4M5 12v-4M7 12v-4M9 12v-4M11 12v-4M13 12v-4M15 12v-4M17 12v-4M19 12v-4M21 12v-4M23 12v-4M25 12v-4M27 12v-4M29 12v-4M31 12v-4M33 12v-4M35 12v-4M37 12v-4M39 12v-4M41 12v-4M43 12v-4M45 12v-4M47 12v-4M49 12v-4M51 12v-4M53 12v-4M55 12v-4M57 12v-4M59 12v-4M61 12v-4M63 12v-4M65 12v-4M67 12v-4M69 12v-4M71 12v-4M73 12v-4M75 12v-4M77 12v-4M79 12v-4M81 12v-4M83 12v-4M85 12v-4M87 12v-4M89 12v-4M91 12v-4M93 12v-4M95 12v-4">
+              </path>
+              <path style="stroke: var(--warning)" d="M0 0"></path>
+              <path style="stroke: var(--danger)" d="M0 0"></path>
+            </svg>
+            <span></span>
+            <span class="file"></span>
+            <span class="num"></span>
+            <span></span>
+          </div>
+          <div class="tr fam" role="row">
+            <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+              <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+            </svg>
+            <span data-keep=""><button class="hit" aria-expanded="false" title="Show Identities">Identities</button><span class="n">4</span></span>
+            <span class="st"><span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>Healthy</span>
+            <span title="api: Key Vault not yet, ORD-807">api: Key Vault not yet, ORD-807</span>
+            <svg class="beat" aria-label="All healthy for 24 hours" fill="none" role="img" stroke-width="1.5" viewBox="0 0 96 12">
+              <title>All healthy for 24 hours</title>
+              <path style="stroke: var(--map-line)" d="M1 12v-4M3 12v-4M5 12v-4M7 12v-4M9 12v-4M11 12v-4M13 12v-4M15 12v-4M17 12v-4M19 12v-4M21 12v-4M23 12v-4M25 12v-4M27 12v-4M29 12v-4M31 12v-4M33 12v-4M35 12v-4M37 12v-4M39 12v-4M41 12v-4M43 12v-4M45 12v-4M47 12v-4M49 12v-4M51 12v-4M53 12v-4M55 12v-4M57 12v-4M59 12v-4M61 12v-4M63 12v-4M65 12v-4M67 12v-4M69 12v-4M71 12v-4M73 12v-4M75 12v-4M77 12v-4M79 12v-4M81 12v-4M83 12v-4M85 12v-4M87 12v-4M89 12v-4M91 12v-4M93 12v-4M95 12v-4">
+              </path>
+              <path style="stroke: var(--warning)" d="M0 0"></path>
+              <path style="stroke: var(--danger)" d="M0 0"></path>
+            </svg>
+            <span></span>
+            <span class="file"></span>
+            <span class="num"></span>
+            <span></span>
+          </div>
+          <div class="tr fam" role="row">
+            <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+              <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+            </svg>
+            <span data-keep=""><button class="hit" aria-expanded="false" title="Show Alert rules">Alert rules</button><span class="n">7</span></span>
+            <span class="st"><span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>Healthy</span>
+            <span title="3 fire · 1 off here">3 fire · 1 off here</span>
+            <svg class="beat" aria-label="All healthy for 24 hours" fill="none" role="img" stroke-width="1.5" viewBox="0 0 96 12">
+              <title>All healthy for 24 hours</title>
+              <path style="stroke: var(--map-line)" d="M1 12v-4M3 12v-4M5 12v-4M7 12v-4M9 12v-4M11 12v-4M13 12v-4M15 12v-4M17 12v-4M19 12v-4M21 12v-4M23 12v-4M25 12v-4M27 12v-4M29 12v-4M31 12v-4M33 12v-4M35 12v-4M37 12v-4M39 12v-4M41 12v-4M43 12v-4M45 12v-4M47 12v-4M49 12v-4M51 12v-4M53 12v-4M55 12v-4M57 12v-4M59 12v-4M61 12v-4M63 12v-4M65 12v-4M67 12v-4M69 12v-4M71 12v-4M73 12v-4M75 12v-4M77 12v-4M79 12v-4M81 12v-4M83 12v-4M85 12v-4M87 12v-4M89 12v-4M91 12v-4M93 12v-4M95 12v-4">
+              </path>
+              <path style="stroke: var(--warning)" d="M0 0"></path>
+              <path style="stroke: var(--danger)" d="M0 0"></path>
+            </svg>
+            <span></span>
+            <span class="file"></span>
+            <span class="num"></span>
+            <span></span>
+          </div>
+          <div class="tr fam" role="row">
+            <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+              <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+            </svg>
+            <span data-keep=""><button class="hit" aria-expanded="false" title="Show Logs and dashboards">Logs and dashboards</button><span class="n">3</span><a class="up mem mono" href="#" title="appi-orders-np-eus">appi-orders-np-eus</a><a class="up mem mono" href="#" title="log-orders-nonprod-eus-001">log-orders-nonprod-eus-001</a><button class="up mem mono" title="ag-orders-nonprod">ag-orders-nonprod</button></span>
+            <span class="st"><span class="mk" aria-label="Healthy" data-s="ok" role="img" title="Healthy"></span>Healthy</span>
+            <span title="Usual intake">Usual intake</span>
+            <svg class="beat" aria-label="All healthy for 24 hours" fill="none" role="img" stroke-width="1.5" viewBox="0 0 96 12">
+              <title>All healthy for 24 hours</title>
+              <path style="stroke: var(--map-line)" d="M1 12v-4M3 12v-4M5 12v-4M7 12v-4M9 12v-4M11 12v-4M13 12v-4M15 12v-4M17 12v-4M19 12v-4M21 12v-4M23 12v-4M25 12v-4M27 12v-4M29 12v-4M31 12v-4M33 12v-4M35 12v-4M37 12v-4M39 12v-4M41 12v-4M43 12v-4M45 12v-4M47 12v-4M49 12v-4M51 12v-4M53 12v-4M55 12v-4M57 12v-4M59 12v-4M61 12v-4M63 12v-4M65 12v-4M67 12v-4M69 12v-4M71 12v-4M73 12v-4M75 12v-4M77 12v-4M79 12v-4M81 12v-4M83 12v-4M85 12v-4M87 12v-4M89 12v-4M91 12v-4M93 12v-4M95 12v-4">
+              </path>
+              <path style="stroke: var(--warning)" d="M0 0"></path>
+              <path style="stroke: var(--danger)" d="M0 0"></path>
+            </svg>
+            <span></span>
+            <span class="file"></span>
+            <span class="num">$222</span>
+            <span></span>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+  <button class="scrim" aria-label="Close"></button>
+  <div class="float say" style="left: 300px; top: 200px" aria-label="Tell the Lead" role="group">
+    <div class="quote">
+      <span class="mk" aria-label="Failing" data-s="bad" role="img"></span>
+      <b class="clip" title="ca-orders-np-eus-api">ca-orders-np-eus-api</b>
+      <span class="clip" title="3.1% answer 500 since 10:41">3.1% answer 500 since 10:41</span>
+    </div>
+    <div class="field" style="height: auto; padding: 6px 4px 6px 8px; align-items: flex-end">
+      <textarea id="float" aria-label="Say what you want" data-keep="" placeholder="Say what you want" rows="2"></textarea>
+      <button class="ib" aria-label="Send to the Lead" title="Send (⌘↩)">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <path d="M8 13V3.5M4 7.5l4-4 4 4"></path>
+        </svg>
+      </button>
+    </div>
+    <div style="display: flex; gap: 6px">
+      <button class="btn sm">Why?</button>
+      <button class="btn sm">Fix it</button>
+      <button class="btn sm">Watch it</button>
+    </div>
+  </div>
+  <footer class="stat" aria-label="Status bar">
+    <span class="path clip">Azure <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">Resources</span></span>
+    <span class="end"><span class="bi">main</span></span>
+  </footer>
+</div>

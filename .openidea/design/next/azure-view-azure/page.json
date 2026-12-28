@@ -1,0 +1,54 @@
+{
+  "title": "Azure view of the whole Orders system",
+  "group": "azure-live-in-the-board",
+  "place": 20,
+  "ownStyles": true,
+  "rows": [
+    { "id": "the-system-live", "title": "The system, live" },
+    { "id": "explorations", "title": "Explorations" }
+  ],
+  "frames": [
+    {
+      "id": "azure",
+      "title": "Azure view of the whole Orders system",
+      "caption": "The second round of the Azure view: one control for time, a menu on every live thing, and ten new screens.",
+      "row": "the-system-live",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1132,
+      "option": "A",
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1176 },
+        { "id": "azure-view-at-10-36-a-suspect-s-menu-in-the-past", "title": "Azure view at 10:36: a suspect's menu in the past", "height": 1176 },
+        { "id": "peek", "title": "Peek", "height": 1176 },
+        { "id": "menu", "title": "Menu", "height": 1176 },
+        { "id": "point", "title": "Point", "height": 1176 },
+        { "id": "confirm", "title": "Confirm", "height": 1176 },
+        { "id": "lead", "title": "Lead", "height": 1584 },
+        { "id": "at-the-end", "title": "At the end", "height": 1176 }
+      ]
+    },
+    {
+      "id": "azure-idea",
+      "title": "Idea: the system as lanes of time",
+      "row": "explorations",
+      "x": 0,
+      "y": 1744,
+      "width": 1440,
+      "height": 758,
+      "option": "B",
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 802 },
+        { "id": "at-the-end", "title": "At the end", "height": 802 }
+      ]
+    }
+  ],
+  "choice": {
+    "question": "How is the whole system shown?",
+    "options": [
+      { "letter": "A", "title": "A map", "tradeoff": "Shows who calls whom. When something happened is on the time control, not on the map." },
+      { "letter": "B", "title": "Lanes of time", "tradeoff": "One lane per part, with a red line from the cause to what it broke. It loses who calls whom." }
+    ]
+  }
+}

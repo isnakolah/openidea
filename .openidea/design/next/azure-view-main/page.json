@@ -1,0 +1,31 @@
+{
+  "title": "Factory board with the live Azure band",
+  "group": "azure-live-in-the-board",
+  "place": 10,
+  "ownStyles": true,
+  "rows": [
+    { "id": "the-system-live", "title": "The system, live" }
+  ],
+  "frames": [
+    {
+      "id": "main",
+      "title": "Factory board with the live Azure band",
+      "caption": "The second round of the Azure view: one control for time, a menu on every live thing, and ten new screens.",
+      "row": "the-system-live",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1102,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1146 },
+        { "id": "factory-board-with-a-lot-live", "title": "Factory board with a lot live", "height": 1146 },
+        { "id": "menu", "title": "Menu", "height": 1146 },
+        { "id": "point", "title": "Point", "height": 1146 },
+        { "id": "confirm", "title": "Confirm", "height": 1146 },
+        { "id": "lead", "title": "Lead", "height": 1419 },
+        { "id": "past", "title": "Past", "height": 1146 },
+        { "id": "at-the-end", "title": "At the end", "height": 1146 }
+      ]
+    }
+  ]
+}

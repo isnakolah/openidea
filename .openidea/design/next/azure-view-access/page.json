@@ -1,0 +1,33 @@
+{
+  "title": "Access: PIM roles, groups and who can do what",
+  "group": "azure-live-in-the-board",
+  "place": 200,
+  "ownStyles": true,
+  "rows": [
+    { "id": "access-cost-settings", "title": "Access, cost, settings" }
+  ],
+  "frames": [
+    {
+      "id": "access",
+      "title": "Access: PIM roles, groups and who can do what",
+      "caption": "The second round of the Azure view: one control for time, a menu on every live thing, and ten new screens.",
+      "row": "access-cost-settings",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1062,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1106 },
+        { "id": "menu", "title": "Menu", "height": 1106 },
+        { "id": "point", "title": "Point", "height": 1106 },
+        { "id": "confirm", "title": "Confirm", "height": 1106 },
+        { "id": "lead", "title": "Lead", "height": 1359 },
+        { "id": "signed-out", "title": "Signed out", "height": 1106 },
+        { "id": "waiting", "title": "Waiting", "height": 1106 },
+        { "id": "not-allowed", "title": "Not allowed", "height": 1106 },
+        { "id": "just-activated", "title": "Just activated", "height": 1106 },
+        { "id": "at-the-end", "title": "At the end", "height": 1106 }
+      ]
+    }
+  ]
+}

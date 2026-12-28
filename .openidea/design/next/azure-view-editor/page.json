@@ -1,0 +1,35 @@
+{
+  "title": "Azure in the editor",
+  "group": "azure-live-in-the-board",
+  "place": 270,
+  "ownStyles": true,
+  "rows": [
+    { "id": "part-of-the-ide", "title": "Part of the IDE" }
+  ],
+  "frames": [
+    {
+      "id": "editor",
+      "title": "Azure in the editor",
+      "caption": "The second round of the Azure view: one control for time, a menu on every live thing, and ten new screens.",
+      "row": "part-of-the-ide",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1124,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1134 },
+        { "id": "menu", "title": "Menu", "height": 1134 },
+        { "id": "point", "title": "Point", "height": 1134 },
+        { "id": "confirm", "title": "Confirm", "height": 1134 },
+        { "id": "lead", "title": "Lead", "height": 1134 },
+        { "id": "nothing", "title": "Nothing", "height": 1134 },
+        { "id": "config-key", "title": "Config key", "height": 1134 },
+        { "id": "secret", "title": "Secret", "height": 1134 },
+        { "id": "is-it-live", "title": "Is it live", "height": 1134 },
+        { "id": "intentions", "title": "Intentions", "height": 1134 },
+        { "id": "infra", "title": "Infra", "height": 1134 },
+        { "id": "usages", "title": "Usages" }
+      ]
+    }
+  ]
+}

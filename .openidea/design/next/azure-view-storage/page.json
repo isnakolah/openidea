@@ -1,0 +1,30 @@
+{
+  "title": "Storage: containers, growth and a rule that never ran",
+  "group": "azure-live-in-the-board",
+  "place": 180,
+  "ownStyles": true,
+  "rows": [
+    { "id": "each-resource-one-page", "title": "Each resource, one page" }
+  ],
+  "frames": [
+    {
+      "id": "storage",
+      "title": "Storage: containers, growth and a rule that never ran",
+      "caption": "The second round of the Azure view: one control for time, a menu on every live thing, and ten new screens.",
+      "row": "each-resource-one-page",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 918,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 962 },
+        { "id": "menu", "title": "Menu", "height": 962 },
+        { "id": "point", "title": "Point", "height": 962 },
+        { "id": "confirm", "title": "Confirm", "height": 962 },
+        { "id": "lead", "title": "Lead", "height": 1363 },
+        { "id": "past", "title": "Past", "height": 962 },
+        { "id": "at-the-end", "title": "At the end", "height": 962 }
+      ]
+    }
+  ]
+}

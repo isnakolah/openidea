@@ -1,0 +1,25 @@
+{
+  "title": "The kit in a small window",
+  "group": "azure-live-in-the-board",
+  "place": 320,
+  "ownStyles": true,
+  "rows": [
+    { "id": "every-state", "title": "Every state" }
+  ],
+  "frames": [
+    {
+      "id": "narrow",
+      "title": "The kit in a small window",
+      "caption": "The second round of the Azure view: one control for time, a menu on every live thing, and ten new screens.",
+      "row": "every-state",
+      "x": 0,
+      "y": 0,
+      "width": 2800,
+      "height": 1138,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1170 },
+        { "id": "at-the-end", "title": "At the end", "height": 1170 }
+      ]
+    }
+  ]
+}

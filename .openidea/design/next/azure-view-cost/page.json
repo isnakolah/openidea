@@ -1,0 +1,29 @@
+{
+  "title": "Cost: spend, forecast and what to save",
+  "group": "azure-live-in-the-board",
+  "place": 210,
+  "ownStyles": true,
+  "rows": [
+    { "id": "access-cost-settings", "title": "Access, cost, settings" }
+  ],
+  "frames": [
+    {
+      "id": "cost",
+      "title": "Cost: spend, forecast and what to save",
+      "caption": "The second round of the Azure view: one control for time, a menu on every live thing, and ten new screens.",
+      "row": "access-cost-settings",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1102,
+      "states": [
+        { "id": "usual", "title": "Usual", "height": 1146 },
+        { "id": "menu", "title": "Menu", "height": 1146 },
+        { "id": "point", "title": "Point", "height": 1146 },
+        { "id": "confirm", "title": "Confirm", "height": 1146 },
+        { "id": "lead", "title": "Lead", "height": 1355 },
+        { "id": "at-the-end", "title": "At the end", "height": 1146 }
+      ]
+    }
+  ]
+}

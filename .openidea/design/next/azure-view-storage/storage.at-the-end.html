@@ -1,0 +1,430 @@
+<div class="ide shell" style="min-height: 918px;position:relative;inset:auto;box-sizing:border-box;width:1440px;height:962px" data-theme="dark">
+  <div class="page">
+    <div class="bar">
+      <nav aria-label="Views">
+        <a class="view" href="#">Board</a>
+        <button class="view">Standup</button>
+        <button class="view">Design</button>
+        <button class="view">Browser</button>
+        <button class="view">Factory</button>
+        <a class="view" aria-current="page" href="#">Azure<i class="dot" aria-label="Nonprod is failing" role="img"></i></a>
+      </nav>
+    </div>
+    <div class="tabs">
+      <nav aria-label="Azure">
+        <a class="tab" href="#">System</a>
+        <a class="tab" href="#">Environments</a>
+        <a class="tab" aria-current="page" href="#">Resources</a>
+        <a class="tab" href="#">Pipelines <span class="badge" title="Runs that wait for you or failed">2</span></a>
+        <a class="tab" href="#">Alerts <span class="badge" title="Alerts firing">4</span></a>
+        <a class="tab" href="#">Logs</a>
+        <a class="tab late" href="#">Access</a>
+        <a class="tab late" href="#">Cost</a>
+      </nav>
+      <span style="flex: 1"></span>
+      <button class="ib" aria-label="Search Azure" title="Search Everywhere, Azure tab (⇧⇧)">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="7" cy="7" r="4.5"></circle>
+          <path d="m10.5 10.5 3 3"></path>
+        </svg>
+      </button>
+      <a class="vpn" href="#" title="Connected. Private resources can be read"><span class="mk" aria-label="Connected" data-s="ok" role="img"></span>VPN</a>
+      <div class="time" aria-label="Time" data-past="false" role="group">
+        <button class="ib" aria-label="Pause" title="Pause">
+          <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+            <path d="M5.5 3.5v9M10.5 3.5v9"></path>
+          </svg>
+        </button>
+        <span class="mono">10:58:30</span>
+        <span>live</span>
+      </div>
+      <a class="ib" aria-label="Azure settings" href="#" title="Azure settings">
+        <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+          <circle cx="8" cy="8" r="2"></circle>
+          <path d="M8 1.75v2M8 12.25v2M1.75 8h2M12.25 8h2M3.6 3.6 5 5M11 11l1.4 1.4M12.4 3.6 11 5M5 11l-1.4 1.4"></path>
+        </svg>
+      </a>
+    </div>
+    <div class="body">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 16px">
+        <nav class="crumbs" aria-label="Breadcrumb">
+          <a href="#">Resources</a>
+          <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+            <path d="m6 3.5 4.5 4.5L6 12.5"></path>
+          </svg>
+          <span aria-current="page">Storage Account <span class="mono">st-orders-np-eus-001</span></span>
+        </nav>
+        <nav class="here" aria-label="Neighbours"><a href="#"><span class="mk" aria-label="Failing" data-s="bad" role="img"></span>api</a><a href="#"><span class="mk" aria-label="Failing" data-s="bad" role="img"></span>Pipelines</a><i></i><b><span class="mk" aria-label="To watch" data-s="warn" role="img"></span>Storage</b></nav>
+      </div>
+      <header class="head">
+        <div class="state">
+          <span class="mk" aria-label="To watch" data-s="warn" role="img"></span>
+          <h1>Storage in nonprod: a clean-up rule never ran</h1>
+          <span class="sub clip facts" title="29,390 exports are past their 30 days · 1.9 GB more a day">29,390 exports are past their 30 days · 1.9 GB more a day</span>
+          <div style="display: flex; gap: 4px" aria-label="Environment" role="group">
+            <button class="pick" aria-pressed="false" title="Healthy">
+              <span class="env" data-env="dev">dev</span>
+              <span class="mk" aria-label="Healthy" data-s="ok" role="img"></span>
+            </button>
+            <button class="pick" aria-pressed="true" title="One rule never ran">
+              <span class="env" data-env="nonprod">nonprod</span>
+              <span class="mk" aria-label="To watch" data-s="warn" role="img"></span>
+            </button>
+            <button class="pick" aria-pressed="false" title="Healthy">
+              <span class="env" data-env="prod">prod</span>
+              <span class="mk" aria-label="Healthy" data-s="ok" role="img"></span>
+            </button>
+          </div>
+          <button class="btn primary">Let the Lead Fix It</button>
+          <button class="ib" aria-haspopup="menu" aria-label="Actions for st-orders-np-eus-001" title="Actions for st-orders-np-eus-001">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="lead1" aria-label="The Lead says">
+          <span class="face" aria-hidden="true">
+            <svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="14">
+              <path d="M4 14.25V2.25"></path>
+              <path d="M4 2.75H12.5L10.25 5.75L12.5 8.75H4Z" fill="currentColor"></path>
+            </svg>
+          </span>
+          <span class="clip" aria-live="polite" title="The rule’s prefix misses an s. Dev and prod have it right. It costs cents; the exports name certificate holders, so they should go.">
+            The rule’s prefix misses an s. Dev and prod have it right. It costs cents; the exports name certificate holders, so they should go.
+          </span>
+          <div class="field tell" title="Quotes this page: Storage, nonprod, 10:58. ↩ sends">
+            <input aria-label="Tell the Lead" placeholder="Tell the Lead…" type="text">
+          </div>
+          <button class="ib" aria-label="Open the Lead’s window" aria-pressed="false" title="Open the Lead’s window">
+            <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+              <rect height="10" rx="1.5" width="12" x="2" y="3"></rect>
+              <path d="M10 3v10"></path>
+            </svg>
+          </button>
+        </div>
+      </header>
+      <div class="two">
+        <section class="sec" aria-label="Growth of certificate-exports">
+          <div class="sh">
+            <h2>certificate-exports, 90 days</h2>
+            <span class="end" style="gap: 12px"><span class="key"><i></i>146 GB now</span><span class="key"><i class="was"></i>57 GB had the rule run</span></span>
+          </div>
+          <div class="grow">
+            <svg aria-hidden="true" fill="none" height="128" preserveAspectRatio="none" viewBox="0 0 90 128" width="100%">
+              <path style="stroke: var(--border-content)" d="M0 127.5H90M0 87.5H90M0 47.5H90M0 7.5H90" stroke-width="1" vector-effect="non-scaling-stroke"></path>
+              <path style="fill: var(--warning)" d="M46,77.6 L46,77.6 48,74.5 50,71.5 52,68.5 54,65.4 56,62.4 58,59.3 60,56.3 62,53.3 64,50.2 66,47.2 68,44.1 70,41.1 72,38.1 74,35.0 76,32.0 78,28.9 80,25.9 82,22.9 84,19.8 86,16.8 88,13.7 90,10.7 L90,81.9 88,81.9 86,81.9 84,81.9 82,81.9 80,81.9 78,81.9 76,81.9 74,81.9 72,81.9 70,81.9 68,81.9 66,81.9 64,81.9 62,83.5 60,85.1 58,86.7 56,88.3 54,89.9 52,91.5 50,93.1 48,94.7 46,96.3 Z" fill-opacity="0.14">
+              </path>
+              <polyline style="stroke: var(--chart-before)" points="46,96.3 48,94.7 50,93.1 52,91.5 54,89.9 56,88.3 58,86.7 60,85.1 62,83.5 64,81.9 66,81.9 68,81.9 70,81.9 72,81.9 74,81.9 76,81.9 78,81.9 80,81.9 82,81.9 84,81.9 86,81.9 88,81.9 90,81.9" stroke-dasharray="4 3" stroke-width="1.5" vector-effect="non-scaling-stroke">
+              </polyline>
+              <polyline style="stroke: var(--chart-1)" points="0,121.1 2,119.2 4,117.5 6,116.1 8,114.6 10,113.2 12,111.7 14,110.3 16,108.8 18,107.4 20,105.9 22,104.5 24,103.0 26,101.6 28,100.2 30,98.7 32,97.3 34,95.8 36,92.8 38,89.7 40,86.7 42,83.7 44,80.6 46,77.6 48,74.5 50,71.5 52,68.5 54,65.4 56,62.4 58,59.3 60,56.3 62,53.3 64,50.2 66,47.2 68,44.1 70,41.1 72,38.1 74,35.0 76,32.0 78,28.9 80,25.9 82,22.9 84,19.8 86,16.8 88,13.7 90,10.7" stroke-linejoin="round" stroke-width="2" vector-effect="non-scaling-stroke">
+              </polyline>
+            </svg>
+            <span class="made" style="left: 51.1%"></span>
+            <span class="lab" style="left: calc(51.1% + 6px); top: 0">Rule made 12 Nov</span>
+            <span class="lab" style="left: 0; top: 8px">150 GB</span>
+            <span class="lab" style="left: 0; top: 48px">100</span>
+            <span class="lab" style="left: 0; top: 88px">50</span>
+          </div>
+          <div class="ticks"><span>27 Sep</span><span>27 Oct</span><span>26 Nov</span><span>26 Dec</span></div>
+        </section>
+        <section class="sec" aria-label="The rule that never ran">
+          <div class="sh">
+            <h2>delete-exports-30d</h2>
+            <span class="n">its prefix matches no container</span>
+            <span class="end">
+              <button class="jl" type="button">nonprod.tfvars:14</button>
+            </span>
+          </div>
+          <div class="code lns" style="overflow:hidden" data-keep=""><div class="del" data-keep="">- <span class="sp" data-keep="">prefix</span> = <span class="ss" data-keep="">"certificate-export/"</span></div><div class="add" data-keep="">+ <span class="sp" data-keep="">prefix</span> = <span class="ss" data-keep="">"certificate-export<b data-keep="">s</b>/"</span></div></div>
+          <div class="tbl" style="--cols: minmax(0,1fr) 120px 80px 80px" aria-label="Dry run of the rule" role="table">
+            <div class="tr th" role="row">
+              <span role="columnheader" title="Counted from the inventory of 06:00. Nothing is deleted">Dry run</span>
+              <span class="num" role="columnheader">Deletes</span>
+              <span class="num" role="columnheader">Frees</span>
+              <span class="num" role="columnheader">Keeps</span>
+            </div>
+            <div class="tr" role="row"><span>As it is</span><span class="num">0 blobs</span><span class="num">0 GB</span><span class="num">146 GB</span></div>
+            <div class="tr" role="row">
+              <span style="color: var(--fg-strong)">With the fix</span>
+              <span class="num" style="color: var(--fg-strong)">29,390 blobs</span>
+              <span class="num" style="color: var(--fg-strong)">89 GB</span>
+              <span class="num" style="color: var(--fg-strong)">57 GB</span>
+            </div>
+          </div>
+        </section>
+      </div>
+      <div class="two">
+        <section class="sec" aria-label="Containers">
+          <div class="sh">
+            <h2>Containers</h2>
+            <span class="n" title="Azure lists the blobs once a day. Sizes come from that list">as of 06:00</span>
+          </div>
+          <div class="tbl" style="--cols: 12px minmax(0,1fr) 40px 144px 64px 56px 52px" aria-label="Containers" role="table">
+            <div class="tr th" role="row">
+              <span></span>
+              <span role="columnheader">Name</span>
+              <span role="columnheader">Tier</span>
+              <span role="columnheader">Rule</span>
+              <span class="num" role="columnheader">Size</span>
+              <span class="num" role="columnheader">Blobs</span>
+              <span></span>
+            </div>
+            <div class="tr" style="background: var(--bg-hover)" role="row">
+              <span class="mk" aria-label="To watch" data-s="warn" role="img" title="To watch"></span>
+              <button class="hit mono" aria-pressed="true" title="certificate-exports, written by CertificateExportJob.cs:58">certificate-exports</button>
+              <span>Hot</span>
+              <span title="30 days, never ran">30 days, never ran</span>
+              <span class="num">146 GB</span>
+              <span class="num">48,210</span>
+              <span class="acts">
+                <button class="ib" aria-label="Ask the Lead about certificate-exports" title="Ask the Lead (⌘L)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for certificate-exports" title="Actions for certificate-exports">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+          </div>
+          <button class="fold" aria-expanded="false"><svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12"><path d="m6 3.5 4.5 4.5L6 12.5"></path></svg>4 healthy</button>
+        </section>
+        <section class="sec" aria-label="Blobs by prefix">
+          <div class="sh">
+            <h2 class="mono clip">certificate-exports</h2>
+            <span class="end">
+              <span class="sub">written by</span>
+              <button class="jl" type="button">CertificateExportJob.cs:58</button>
+            </span>
+          </div>
+          <div class="tbl" style="--cols: 136px minmax(0,1fr) 72px 72px" aria-label="Blobs by prefix" role="table">
+            <div class="tr th" role="row">
+              <span role="columnheader">Prefix</span>
+              <span role="columnheader">Past 30 days, then younger</span>
+              <span class="num" role="columnheader">Past</span>
+              <span class="num" role="columnheader">Size</span>
+            </div>
+            <div class="tr" role="row">
+              <span class="mono" title="2026/12/">2026/12/</span>
+              <span class="age" aria-label="49.4 GB" role="img" title="49.4 GB">
+                <i style="width: 0.0%; background: var(--warning)"></i>
+                <i style="width: 86.7%; background: var(--chart-1)"></i>
+              </span>
+              <span class="num">–</span>
+              <span class="num">49.4 GB</span>
+            </div>
+            <div class="tr" role="row">
+              <span class="mono" title="2026/11/">2026/11/</span>
+              <span class="age" aria-label="57.0 GB, 49.4 GB past 30 days" role="img" title="57.0 GB, 49.4 GB past 30 days">
+                <i style="width: 86.7%; background: var(--warning)"></i>
+                <i style="width: 13.3%; background: var(--chart-1)"></i>
+              </span>
+              <span class="num">49.4 GB</span>
+              <span class="num">57.0 GB</span>
+            </div>
+            <div class="tr" role="row">
+              <span class="mono" title="2026/10/">2026/10/</span>
+              <span class="age" aria-label="28.0 GB, 28.0 GB past 30 days" role="img" title="28.0 GB, 28.0 GB past 30 days">
+                <i style="width: 49.1%; background: var(--warning)"></i>
+                <i style="width: 0.0%; background: var(--chart-1)"></i>
+              </span>
+              <span class="num">28.0 GB</span>
+              <span class="num">28.0 GB</span>
+            </div>
+            <div class="tr" role="row">
+              <span class="mono" title="2026/09/">2026/09/</span>
+              <span class="age" aria-label="11.6 GB, 11.6 GB past 30 days" role="img" title="11.6 GB, 11.6 GB past 30 days">
+                <i style="width: 20.4%; background: var(--warning)"></i>
+                <i style="width: 0.0%; background: var(--chart-1)"></i>
+              </span>
+              <span class="num">11.6 GB</span>
+              <span class="num">11.6 GB</span>
+            </div>
+          </div>
+        </section>
+      </div>
+      <section class="sec" aria-label="Since 09:00">
+        <div class="sh">
+          <h2 title="Drag along any of them to set the time of the whole view">Since 09:00</h2>
+        </div>
+        <div class="meas" style="--n: 6">
+          <div class="mea" title="">
+            <span class="clip">Requests</span>
+            <b>41/min</b>
+            <svg aria-hidden="true" fill="none" preserveAspectRatio="none" viewBox="0 0 118 36">
+              <polyline style="stroke: var(--map-line)" points="118,14.2" stroke-width="1.5" vector-effect="non-scaling-stroke"></polyline>
+              <polyline style="stroke: var(--chart-1)" points="0,15.1 2,15.8 4,16.4 6,16.3 8,15.5 10,14.3 12,13.5 14,13.5 16,14.4 18,15.6 20,16.5 22,16.7 24,16.2 26,15.4 28,15.0 30,15.3 32,16.2 34,17.0 36,17.2 38,16.6 40,15.4 42,14.2 44,13.7 46,14.0 48,14.9 50,15.7 52,16.0 54,15.6 56,14.8 58,14.3 60,14.6 62,15.6 64,16.8 66,17.5 68,17.4 70,16.5 72,15.4 74,14.6 76,14.6 78,15.2 80,15.9 82,16.1 84,15.6 86,14.6 88,13.8 90,13.6 92,14.3 94,15.6 96,16.7 98,17.1 100,16.7 102,15.9 104,15.2 106,15.1 108,15.7 110,16.5 112,16.9 114,16.5 116,15.4 118,14.2 118,14.2" stroke-width="1.5" vector-effect="non-scaling-stroke">
+              </polyline>
+            </svg>
+            <input class="scrub" aria-label="Requests: time, from 09:00 to now" aria-valuetext="10:58, 41/min" max="658" min="540" type="range" value="658">
+          </div>
+          <div class="mea" title="">
+            <span class="clip">Written</span>
+            <b>1.6 MB/min</b>
+            <svg aria-hidden="true" fill="none" preserveAspectRatio="none" viewBox="0 0 118 36">
+              <polyline style="stroke: var(--map-line)" points="118,16.4" stroke-width="1.5" vector-effect="non-scaling-stroke"></polyline>
+              <polyline style="stroke: var(--chart-1)" points="0,18.0 2,19.1 4,19.3 6,18.5 8,17.5 10,17.1 12,17.6 14,19.1 16,20.7 18,21.5 20,21.0 22,19.7 24,18.1 26,17.2 28,17.4 30,18.3 32,19.2 34,19.3 36,18.4 38,17.1 40,16.1 42,16.2 44,17.4 46,19.1 48,20.5 50,20.8 52,20.1 54,18.9 56,18.1 58,18.2 60,19.1 62,20.1 64,20.5 66,19.7 68,18.1 70,16.5 72,15.8 74,16.3 76,17.7 78,19.1 80,19.7 82,19.3 84,18.3 86,17.6 88,17.8 90,18.9 92,20.4 94,21.3 96,21.1 98,19.8 100,18.1 102,16.9 104,16.7 106,17.5 108,18.6 110,19.2 112,18.8 114,17.7 116,16.6 118,16.4 118,16.4" stroke-width="1.5" vector-effect="non-scaling-stroke">
+              </polyline>
+            </svg>
+            <input class="scrub" aria-label="Written: time, from 09:00 to now" aria-valuetext="10:58, 1.6 MB/min" max="658" min="540" type="range" value="658">
+          </div>
+          <div class="mea" title="">
+            <span class="clip">Read</span>
+            <b>1.9 MB/min</b>
+            <svg aria-hidden="true" fill="none" preserveAspectRatio="none" viewBox="0 0 118 36">
+              <polyline style="stroke: var(--map-line)" points="118,18.7" stroke-width="1.5" vector-effect="non-scaling-stroke"></polyline>
+              <polyline style="stroke: var(--chart-1)" points="0,20.6 2,20.7 4,19.7 6,18.5 8,17.8 10,18.1 12,19.2 14,20.1 16,20.2 18,19.2 20,17.5 22,16.0 24,15.6 26,16.4 28,17.8 30,19.2 32,19.6 34,19.0 36,18.0 38,17.4 40,17.8 42,19.1 44,20.5 46,21.2 48,20.8 50,19.3 52,17.5 54,16.5 56,16.6 58,17.6 60,18.6 62,19.0 64,18.4 66,17.3 68,16.4 70,16.4 72,17.6 74,19.4 76,20.8 78,21.1 80,20.3 82,18.9 84,17.8 86,17.6 88,18.4 90,19.3 92,19.8 94,19.1 96,17.7 98,16.2 100,15.5 102,16.1 104,17.6 106,19.2 108,20.1 110,19.8 112,18.8 114,17.9 116,17.8 118,18.7 118,18.7" stroke-width="1.5" vector-effect="non-scaling-stroke">
+              </polyline>
+            </svg>
+            <input class="scrub" aria-label="Read: time, from 09:00 to now" aria-valuetext="10:58, 1.9 MB/min" max="658" min="540" type="range" value="658">
+          </div>
+          <div class="mea" title="">
+            <span class="clip">Answer time</span>
+            <b>11 ms</b>
+            <svg aria-hidden="true" fill="none" preserveAspectRatio="none" viewBox="0 0 118 36">
+              <polyline style="stroke: var(--map-line)" points="118,22.8" stroke-width="1.5" vector-effect="non-scaling-stroke"></polyline>
+              <polyline style="stroke: var(--chart-1)" points="0,23.4 2,22.9 4,22.3 6,22.0 8,22.1 10,22.5 12,22.8 14,22.9 16,22.7 18,22.3 20,22.0 22,22.1 24,22.6 26,23.2 28,23.6 30,23.7 32,23.3 34,22.8 36,22.4 38,22.5 40,22.8 42,23.1 44,23.2 46,22.9 48,22.3 50,21.9 52,21.7 54,22.0 56,22.6 58,23.1 60,23.3 62,23.2 64,22.8 66,22.5 68,22.6 70,22.9 72,23.4 74,23.6 76,23.4 78,22.9 80,22.3 82,21.9 84,21.9 86,22.3 88,22.7 90,23.0 92,22.9 94,22.5 96,22.2 98,22.2 100,22.6 102,23.2 104,23.6 106,23.7 108,23.4 110,22.9 112,22.4 114,22.2 116,22.5 118,22.8 118,22.8" stroke-width="1.5" vector-effect="non-scaling-stroke">
+              </polyline>
+            </svg>
+            <input class="scrub" aria-label="Answer time: time, from 09:00 to now" aria-valuetext="10:58, 11 ms" max="658" min="540" type="range" value="658">
+          </div>
+          <div class="mea" title="Requests without a role or from outside the network">
+            <span class="clip">Refused</span>
+            <b>0</b>
+            <svg aria-hidden="true" fill="none" preserveAspectRatio="none" viewBox="0 0 118 36">
+              <polyline style="stroke: var(--map-line)" points="118,33.0" stroke-width="1.5" vector-effect="non-scaling-stroke"></polyline>
+              <polyline style="stroke: var(--chart-1)" points="0,33.0 2,33.0 4,33.0 6,33.0 8,33.0 10,33.0 12,33.0 14,33.0 16,33.0 18,33.0 20,33.0 22,33.0 24,33.0 26,33.0 28,33.0 30,33.0 32,33.0 34,33.0 36,33.0 38,33.0 40,33.0 42,33.0 44,33.0 46,33.0 48,33.0 50,33.0 52,33.0 54,33.0 56,33.0 58,33.0 60,33.0 62,33.0 64,33.0 66,33.0 68,33.0 70,33.0 72,33.0 74,33.0 76,33.0 78,33.0 80,33.0 82,33.0 84,33.0 86,33.0 88,33.0 90,33.0 92,33.0 94,33.0 96,33.0 98,33.0 100,33.0 102,33.0 104,33.0 106,33.0 108,33.0 110,33.0 112,33.0 114,33.0 116,33.0 118,33.0 118,33.0" stroke-width="1.5" vector-effect="non-scaling-stroke">
+              </polyline>
+            </svg>
+            <input class="scrub" aria-label="Refused: time, from 09:00 to now" aria-valuetext="10:58, 0" max="658" min="540" type="range" value="658">
+          </div>
+          <div class="mea" title="">
+            <span class="clip">Available</span>
+            <b>100%</b>
+            <svg aria-hidden="true" fill="none" preserveAspectRatio="none" viewBox="0 0 118 36">
+              <polyline style="stroke: var(--map-line)" points="118,7.5" stroke-width="1.5" vector-effect="non-scaling-stroke"></polyline>
+              <polyline style="stroke: var(--chart-1)" points="0,7.5 2,7.5 4,7.5 6,7.5 8,7.5 10,7.5 12,7.5 14,7.5 16,7.5 18,7.5 20,7.5 22,7.5 24,7.5 26,7.5 28,7.5 30,7.5 32,7.5 34,7.5 36,7.5 38,7.5 40,7.5 42,7.5 44,7.5 46,7.5 48,7.5 50,7.5 52,7.5 54,7.5 56,7.5 58,7.5 60,7.5 62,7.5 64,7.5 66,7.5 68,7.5 70,7.5 72,7.5 74,7.5 76,7.5 78,7.5 80,7.5 82,7.5 84,7.5 86,7.5 88,7.5 90,7.5 92,7.5 94,7.5 96,7.5 98,7.5 100,7.5 102,7.5 104,7.5 106,7.5 108,7.5 110,7.5 112,7.5 114,7.5 116,7.5 118,7.5 118,7.5" stroke-width="1.5" vector-effect="non-scaling-stroke">
+              </polyline>
+            </svg>
+            <input class="scrub" aria-label="Available: time, from 09:00 to now" aria-valuetext="10:58, 100%" max="658" min="540" type="range" value="658">
+          </div>
+        </div>
+      </section>
+      <div class="two">
+        <section class="sec" aria-label="Who can read it">
+          <div class="sh">
+            <h2>Who can read the blobs</h2>
+            <span class="end"><a href="#">Access</a></span>
+          </div>
+          <div class="tbl" style="--cols: 12px minmax(0,1fr) 216px 52px" aria-label="Who can read the blobs" role="table">
+            <div class="tr th" role="row"><span></span><span role="columnheader">Who</span><span role="columnheader">Role</span><span></span></div>
+            <div class="tr" role="row">
+              <span class="no" aria-label="names and sizes only" role="img" title="names and sizes only">–</span>
+              <a class="hit" href="#" title="You">You</a>
+              <span title="No role on the data">No role on the data</span>
+              <span class="acts">
+                <button class="ib" aria-label="Ask the Lead about You" title="Ask the Lead (⌘L)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for You" title="Actions for You">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <div class="tr" role="row">
+              <span class="yes" aria-label="reads and writes" role="img" title="reads and writes">
+                <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                  <path d="m3.5 8.5 3 3 6-7"></path>
+                </svg>
+              </span>
+              <a class="hit" href="#" title="id-orders-np-api">id-orders-np-api</a>
+              <span title="Storage Blob Data Contributor">Storage Blob Data Contributor</span>
+              <span class="acts">
+                <button class="ib" aria-label="Ask the Lead about id-orders-np-api" title="Ask the Lead (⌘L)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for id-orders-np-api" title="Actions for id-orders-np-api">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <div class="tr" role="row">
+              <span class="yes" aria-label="reads and writes" role="img" title="reads and writes">
+                <svg aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="12">
+                  <path d="m3.5 8.5 3 3 6-7"></path>
+                </svg>
+              </span>
+              <a class="hit" href="#" title="sp-orders-deploy">sp-orders-deploy</a>
+              <span title="Storage Blob Data Contributor">Storage Blob Data Contributor</span>
+              <span class="acts">
+                <button class="ib" aria-label="Ask the Lead about sp-orders-deploy" title="Ask the Lead (⌘L)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for sp-orders-deploy" title="Actions for sp-orders-deploy">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+            <div class="tr" role="row">
+              <span class="no" aria-label="names and sizes only" role="img" title="names and sizes only">–</span>
+              <a class="hit" href="#" title="grp-orders-developers">grp-orders-developers</a>
+              <span title="Reader, no role on the data">Reader, no role on the data</span>
+              <span class="acts">
+                <button class="ib" aria-label="Ask the Lead about grp-orders-developers" title="Ask the Lead (⌘L)">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5Z"></path>
+                  </svg>
+                </button>
+                <button class="ib" aria-haspopup="menu" aria-label="Actions for grp-orders-developers" title="Actions for grp-orders-developers">
+                  <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 16 16" width="16">
+                    <path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"></path>
+                  </svg>
+                </button>
+              </span>
+            </div>
+          </div>
+        </section>
+        <section class="sec" aria-label="Settings">
+          <div class="sh">
+            <h2>Settings</h2>
+          </div>
+          <dl class="kv">
+            <dt>Kind</dt>
+            <dd class="clip">StorageV2, locally redundant, hot</dd>
+            <dt>Public access</dt>
+            <dd class="clip">Off for blobs and for the account</dd>
+            <dt>Network</dt>
+            <dd class="clip"><a href="#">Private endpoint</a> only, HTTPS, TLS 1.2</dd>
+            <dt>Account keys</dt>
+            <dd class="clip">Off. Sign-in is Microsoft Entra only</dd>
+            <dt>Undelete</dt>
+            <dd class="clip">7 days</dd>
+            <dt>Declared in</dt>
+            <dd>
+              <button class="jl" type="button">infra/storage/main.tf</button>
+            </dd>
+          </dl>
+        </section>
+      </div>
+    </div>
+  </div>
+  <footer class="stat" aria-label="Status bar">
+    <span class="path clip">Azure <span aria-hidden="true">›</span> <span style="color: var(--fg-strong)">Storage Account</span></span>
+    <span class="end"><span class="bi">main</span></span>
+  </footer>
+</div>
