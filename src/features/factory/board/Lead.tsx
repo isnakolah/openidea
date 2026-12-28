@@ -6,7 +6,7 @@ import { useTx } from "@/platform/i18n";
 import type { FactorySnapshot } from "@/platform/ipc";
 import { Button, Icon, IconButton, tooltipAttrs } from "@/ui";
 import { Fold } from "@/ui/motion";
-import { notifications } from "@/workbench/contributions";
+import { notifications, usePaneShown } from "@/workbench/contributions";
 import { useActiveInput } from "../place/context";
 import { WorkTalk } from "../place/Conversation";
 import { usePlanning } from "../place/planning";
@@ -22,6 +22,8 @@ import { Unread } from "../shared/Unread";
 import { useFactory } from "../store";
 import { Inspecting } from "./Inspecting";
 import { isFixed, lead, leadAway } from "./model";
+import { PausedState, PauseTools } from "./Paused";
+import { useAsLeadLine, usePaused } from "./pausedState";
 import { RestartLead } from "./Restart";
 import { BOARD } from "./tabs";
 import { AwayRecap } from "./Update";
@@ -35,6 +37,9 @@ export function LeadTitle() {
   const planning = usePlanning();
   const away = !!factory && leadAway(factory);
   const still = away || !!factory?.paused;
+  const shown = usePaneShown();
+  useAsLeadLine(shown);
+  const said = usePaused(factory, shown);
   return (
     <span className={styles.who}>
       <i data-tone={still ? "warn" : "good"} aria-hidden="true" />
@@ -42,13 +47,18 @@ export function LeadTitle() {
       {planning ? (
         <small>{tx("only reads until you start")}</small>
       ) : (
-        <small
-          {...tooltipAttrs(
-            "One conversation for the whole board. It stays as it is when you change tab, task or worktree",
+        <>
+          {(away || !said) && (
+            <small
+              {...tooltipAttrs(
+                "One conversation for the whole board. It stays as it is when you change tab, task or worktree",
+              )}
+            >
+              {away ? tx("not answering") : factory?.paused ? tx("paused") : tx("the whole board")}
+            </small>
           )}
-        >
-          {away ? tx("not answering") : factory?.paused ? tx("paused") : tx("the whole board")}
-        </small>
+          {said && <PausedState said={said} />}
+        </>
       )}
     </span>
   );
@@ -58,6 +68,7 @@ export function LeadHeader() {
   const tx = useTx();
   const factory = useFactory((s) => s.factory);
   const planning = usePlanning();
+  const said = usePaused(factory, usePaneShown());
   if (planning) {
     const { reading } = planning;
     return (
@@ -72,15 +83,10 @@ export function LeadHeader() {
     );
   }
   if (!factory || isFixed(factory)) return null;
-  const { paused } = factory;
   return (
     <>
       {lead(factory)?.state === "working" && <FollowButton to={{ lead: true }} called={tx("Lead")} />}
-      <IconButton
-        icon={paused ? "resume" : "pause"}
-        title={paused ? "Resume the Factory" : "Pause the Factory"}
-        onClick={() => void executeAction(paused ? "factory.resume" : "factory.pause")}
-      />
+      <PauseTools paused={factory.paused} said={said} />
     </>
   );
 }

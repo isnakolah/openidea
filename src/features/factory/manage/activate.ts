@@ -28,6 +28,7 @@ import { followNetwork } from "./repositories/model";
 import { openHit } from "./search";
 import { iconOfSection, partOf } from "./sections";
 import { registerSkills, useSkills } from "./Skills";
+import { sourceActions } from "./sourceActions";
 import { registerSources } from "./Sources";
 import { SpendStatus } from "./SpendStatus";
 import {
@@ -196,6 +197,7 @@ export function activateManage(): () => void {
       if (s.factory?.projectId !== before.factory?.projectId)
         useSkills.setState({ skills: null, error: null, open: null });
     }),
+    registerActions(sourceActions),
     registerActions([
       factoryAction({
         id: "factory.limits.open",

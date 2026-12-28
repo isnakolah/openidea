@@ -49,8 +49,16 @@ board as they are found. OpenIDEA reads:
 
 - branches and worktrees, and the Git history
 - build files, documents and skills
-- issues and pull requests on GitHub, pull requests in Azure DevOps and tickets in Jira, where you are signed in
+- your tickets on GitHub, in Azure DevOps and in Jira, where you are signed in
 - earlier conversations with agents about this project on this computer
+
+Only tickets that are yours or related to you are asked for: assigned to you, opened by you, waiting for your review,
+or with a mention or a comment of yours. In Jira these are the tickets assigned to you and those you follow. Closed ones
+on GitHub are read 30 days back. Tickets of other people are not fetched, and neither is a ticket nobody has. For Jira
+their number is asked for, so that you see how many there are.
+
+To leave a tracker out, click the fact **Tickets** and then **Leave Out GitHub**, for example. Nothing is asked of it any
+more and its tickets leave the board. **Read GitHub Again** in the same place takes it back.
 
 Then it makes a copy of the main branch in a folder beside the project, builds it, runs its tests there and removes the
 copy.
@@ -93,7 +101,7 @@ If nothing says what should come first, the page says **One question left**. Tel
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | In **Planned**, plain edge | The team's. The order is on the card, and its checks are drafted.                                                             |
 | Dashed edge                | Whoever has it now. Your open branches, conversations, pull requests and uncommitted work are yours until you hand them over. |
-| Of somebody else           | Theirs. The team leaves it alone. Tickets of other people are not shown.                                                      |
+| Of somebody else           | Theirs. The team leaves it alone. Tickets of other people that are not related to you are not shown.                          |
 
 Branches nobody touched for 60 days and that name no ticket are only counted.
 

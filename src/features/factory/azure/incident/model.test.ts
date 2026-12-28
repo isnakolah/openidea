@@ -32,7 +32,7 @@ const incident = (over: Partial<Incident> = {}): Incident => ({
   startedBy: null,
   lead: "person",
   resolvedAt: null,
-  notes: [{ id: "n1", at: iso("10:56"), who: "person", text: "Held deploy-app-configuration" }],
+  notes: [{ id: "n1", at: iso("10:56"), who: "person", text: "Held deploy-configuration" }],
   actions: [
     {
       id: "a1",
@@ -48,7 +48,7 @@ const incident = (over: Partial<Incident> = {}): Incident => ({
     { id: "h1", what: "Deploys to prod", env: "prod", by: "lead", since: iso("10:52"), releasedAt: null },
     {
       id: "h2",
-      what: "deploy-app-configuration",
+      what: "deploy-configuration",
       env: "nonprod",
       by: "person",
       since: iso("10:55"),
@@ -109,7 +109,7 @@ const run: AdoRun = {
   id: 51941,
   number: "51941",
   definitionId: 7,
-  definitionName: "deploy-app-configuration",
+  definitionName: "deploy-configuration",
   status: "completed",
   result: "succeeded",
   sourceBranch: "refs/heads/main",
@@ -217,17 +217,17 @@ describe("the timeline", () => {
     );
     expect(events.map((e) => [e.kind, e.title])).toEqual([
       ["config", "Certificates:Issuer (nonprod) changed"],
-      ["run", "Run 51941 of deploy-app-configuration"],
+      ["run", "Run 51941 of deploy-configuration"],
       ["config", "Db:Password (nonprod) changed"],
       ["change", "Create or Update Container App"],
       ["deploy", "ca-orders-np-eus-api--r-0f3a2 of api created"],
       ["alert", "HTTP 5xx fired"],
       ["hold", "Held: Deploys to prod"],
-      ["hold", "Held: deploy-app-configuration"],
+      ["hold", "Held: deploy-configuration"],
       ["incident", "Incident started"],
-      ["note", "Held deploy-app-configuration"],
+      ["note", "Held deploy-configuration"],
       ["action", "Done: Restore Certificates:Issuer"],
-      ["hold", "Released: deploy-app-configuration"],
+      ["hold", "Released: deploy-configuration"],
     ]);
     expect(events[0]!.detail).toBe("Set to an empty value");
     expect(events[2]!.detail).toBe("Value hidden: it looks secret");
@@ -284,13 +284,13 @@ describe("the write-up", () => {
     expect(text).toContain(
       "212 of 6800 requests failed with 500 or more since it started (3.1%, against 0.1% before).",
     );
-    expect(text).toContain("- 10:37 Run 51941 of deploy-app-configuration — main");
+    expect(text).toContain("- 10:37 Run 51941 of deploy-configuration — main");
     expect(text).toContain("- [x] Restore Certificates:Issuer (You, done 10:58)");
     expect(text).toContain("- [ ] Guard the mapper (Builder)");
-    expect(text).toContain("- deploy-app-configuration: held from 10:55 to 11:10");
+    expect(text).toContain("- deploy-configuration: held from 10:55 to 11:10");
     expect(text).toContain("- Deploys to prod: held since 10:52");
     expect(text).toContain("## Follow-ups\n\n- Guard the mapper (Builder)");
-    expect(text).toContain("- 10:56 You: Held deploy-app-configuration");
+    expect(text).toContain("- 10:56 You: Held deploy-configuration");
   });
 
   it("says plainly when there was no traffic", () => {

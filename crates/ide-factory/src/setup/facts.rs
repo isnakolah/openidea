@@ -171,8 +171,8 @@ impl SetupFacts {
         };
         let counts = TicketCounts {
             tracker: tracker.into(),
-            mine: of(&|t| t.merged.is_none() && t.open && t.mine),
-            others: of(&|t| t.merged.is_none() && t.open && !t.mine),
+            mine: of(&|t| t.merged.is_none() && t.open && t.is_related()),
+            others: of(&|t| t.merged.is_none() && t.open && !t.is_related()),
             pull_requests: of(&|t| t.merged.is_some() && t.open),
             read: of(&|t| t.merged.is_none()),
             total,

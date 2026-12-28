@@ -32,7 +32,7 @@ const alert = (id: string, extra: Partial<AzFiredAlert> = {}): AzFiredAlert => (
 const approval = (id: string, extra: Partial<AdoApproval> = {}): AdoApproval => ({
   id,
   status: "pending",
-  pipelineName: "build-deploy-code-bff",
+  pipelineName: "build-deploy-bff",
   runId: 51904,
   stageName: "Deploy_prod",
   createdOn: at(157),
@@ -86,15 +86,15 @@ describe("rolesEndingSoon", () => {
 describe("waitsOf", () => {
   it("lists alerts by severity, then approvals oldest first, then roles that end", () => {
     const waits = waitsOf({
-      firing: [alert("a", { severity: "Sev2" }), alert("b", { severity: "Sev0", name: "App errors" })],
+      firing: [alert("a", { severity: "Sev2" }), alert("b", { severity: "Sev0", name: "API errors" })],
       approvals: [approval("new", { createdOn: at(5) }), approval("old")],
       roles: [role("r", 10), role("long", 200)],
       label: (env) => env.toUpperCase(),
       now: NOW,
     });
     expect(waits.map((w) => w.key)).toEqual(["alert b", "alert a", "approval old", "approval new", "role r"]);
-    expect(waits[0]).toMatchObject({ state: "failing", title: "App errors · NONPROD", route: { tab: "alerts" } });
-    expect(waits[2]).toMatchObject({ state: "waits", title: "Approve build-deploy-code-bff · Deploy_prod" });
+    expect(waits[0]).toMatchObject({ state: "failing", title: "API errors · NONPROD", route: { tab: "alerts" } });
+    expect(waits[2]).toMatchObject({ state: "waits", title: "Approve build-deploy-bff · Deploy_prod" });
     expect(waits[2]!.detail).toContain("2 h 37 min");
     expect(waits[4]).toMatchObject({ state: "watch", title: "Contributor on rg-np", detail: "Ends in 10 min" });
   });
@@ -121,8 +121,8 @@ describe("ruleRows", () => {
   it("puts one rule's environments side by side, the firing rows first", () => {
     const rows = ruleRows(
       [
-        rule("App silent", "dev"),
-        rule("App silent", "nonprod"),
+        rule("API silent", "dev"),
+        rule("API silent", "nonprod"),
         rule("HTTP 5xx", "dev"),
         rule("HTTP 5xx", "nonprod"),
         rule("HTTP 5xx", "prod", false),
@@ -131,7 +131,7 @@ describe("ruleRows", () => {
       [alert("x"), alert("y")],
       ["dev", "nonprod", "prod"],
     );
-    expect(rows.map((r) => r.name)).toEqual(["HTTP 5xx", "App silent", "Shared"]);
+    expect(rows.map((r) => r.name)).toEqual(["HTTP 5xx", "API silent", "Shared"]);
     expect(rows[0]!.cells.map((c) => c?.state ?? null)).toEqual(["quiet", "firing", "off"]);
     expect(rows[0]!.cells[1]!.firing).toBe(2);
     expect(rows[1]!.cells.map((c) => c?.state ?? null)).toEqual(["quiet", "quiet", null]);
@@ -141,9 +141,9 @@ describe("ruleRows", () => {
   it("shares a row among the copies of a rule named for each environment", () => {
     const rows = ruleRows(
       [
-        rule("alert-app-errors-dev", "dev"),
-        rule("alert-app-errors-nonprod", "nonprod"),
-        rule("alert-app-errors-prod", "prod"),
+        rule("alert-api-errors-dev", "dev"),
+        rule("alert-api-errors-nonprod", "nonprod"),
+        rule("alert-api-errors-prod", "prod"),
         rule("prod-db-cpu", "prod"),
         rule("alert-only-dev", "dev"),
         rule("exception-alert-d-eus", "dev"),
@@ -153,15 +153,15 @@ describe("ruleRows", () => {
       ["dev", "nonprod", "prod"],
     );
     expect(rows.map((r) => r.name)).toEqual([
-      "alert-app-errors",
+      "alert-api-errors",
       "alert-only-dev",
       "exception-alert-eus",
       "prod-db-cpu",
     ]);
     expect(rows[0]!.cells.map((c) => c?.rule.name ?? null)).toEqual([
-      "alert-app-errors-dev",
-      "alert-app-errors-nonprod",
-      "alert-app-errors-prod",
+      "alert-api-errors-dev",
+      "alert-api-errors-nonprod",
+      "alert-api-errors-prod",
     ]);
   });
 });
@@ -175,9 +175,9 @@ describe("approvalsByGate", () => {
         approval("p"),
         approval("np", { stageName: "Deploy nonprod" }),
         approval("label", { stageName: "Release to Production" }),
-        approval("pipeline", { stageName: "approve-promotion", pipelineName: "deploy-prod" }),
+        approval("pipeline", { stageName: "approve-release", pipelineName: "deploy-prod" }),
         approval("dev", { stageName: "dev" }),
-        approval("none", { stageName: "approve", pipelineName: "daily-build" }),
+        approval("none", { stageName: "approve", pipelineName: "scheduled-build" }),
       ],
       envs,
     );

@@ -25,7 +25,7 @@ const run = (id: number, over: Partial<AdoRun> = {}): AdoRun => ({
   id,
   number: `20261226.${id}`,
   definitionId: 1,
-  definitionName: "build-deploy-code-api",
+  definitionName: "build-deploy-api",
   status: "completed",
   result: "succeeded",
   sourceBranch: "main",
@@ -94,7 +94,7 @@ function waitingAtProd(): AdoTimelineRecord[] {
 const approval = (over: Partial<AdoApproval> = {}): AdoApproval => ({
   id: "approval-1",
   status: "pending",
-  pipelineName: "build-deploy-code-api",
+  pipelineName: "build-deploy-api",
   runId: 51938,
   stageName: "Deploy_prod",
   createdOn: "2026-12-26T10:42:00Z",
@@ -247,7 +247,7 @@ describe("where a change runs", () => {
     const older = api(1, "2026-12-26T10:00:00Z", "failed");
     const newer = api(2, "2026-12-26T11:00:00Z", "succeeded");
     const bff = {
-      run: run(3, { definitionId: 2, definitionName: "build-deploy-code-bff" }),
+      run: run(3, { definitionId: 2, definitionName: "build-deploy-bff" }),
       records: [stage("Deploy_dev", 1, { state: "inProgress", result: null, finishedAt: null })],
     };
     const of = (...all: { run: AdoRun; records: AdoTimelineRecord[] }[]) =>
@@ -281,7 +281,7 @@ describe("the Azure chip", () => {
       deliveryOf(input({ runs: [run(51938, { result: "failed" })], timelines: new Map([[51938, build]]) })),
     );
     expect(failed).toMatchObject({ env: "dev", state: "failing", before: true });
-    expect(chipText(failed!)).toBe("build-deploy-code-api #51938 failed before it reached dev");
+    expect(chipText(failed!)).toBe("build-deploy-api #51938 failed before it reached dev");
     const running = chipOf(
       deliveryOf(input({ runs: [run(51938, { status: "inProgress", result: null })], timelines: new Map() })),
     );

@@ -605,6 +605,7 @@ factory_hosts                                always             project_host bin
 factory_keep_running                         trusted            project_host bindings async
 factory_kept                                 always             project_host bindings async
 factory_kinds                                always             project_host bindings async
+factory_leave_out_source                     trusted            project_host bindings async
 factory_models                               trusted            project_host bindings async
 factory_network                              always             project_host bindings async
 factory_new_repository                       outside_project    project_host bindings async

@@ -83,7 +83,7 @@ describe("silence plans", () => {
 
   it("names rules when their ids are unknown, and never silences a whole scope", () => {
     const byName = silence(
-      { scopes: [RG("rg-dev")], ruleIds: [], ruleNames: ["App errors"], resourceGroup: "rg-dev", label: "x" },
+      { scopes: [RG("rg-dev")], ruleIds: [], ruleNames: ["API errors"], resourceGroup: "rg-dev", label: "x" },
       start,
       30,
     );
@@ -116,15 +116,15 @@ describe("silence plans", () => {
 describe("alert groups", () => {
   it("groups two hundred alerts by rule and environment, prod and the worst first", () => {
     const fires = [
-      ...Array.from({ length: 150 }, (_, i) => alert("App errors", "dev", { target: i % 2 ? "ca-api" : "ca-bff" })),
+      ...Array.from({ length: 150 }, (_, i) => alert("API errors", "dev", { target: i % 2 ? "ca-api" : "ca-bff" })),
       ...Array.from({ length: 45 }, () => alert("HTTP 5xx", "dev", { severity: "Sev1" })),
-      ...Array.from({ length: 5 }, () => alert("App errors", "prod", { state: "acknowledged" })),
+      ...Array.from({ length: 5 }, () => alert("API errors", "prod", { state: "acknowledged" })),
     ];
-    const groups = firingGroups(fires, [rule("App errors", "dev"), rule("App errors", "prod")], envs);
+    const groups = firingGroups(fires, [rule("API errors", "dev"), rule("API errors", "prod")], envs);
     expect(groups.map((g) => [g.rule, g.env, g.alerts.length])).toEqual([
-      ["App errors", "prod", 5],
+      ["API errors", "prod", 5],
       ["HTTP 5xx", "dev", 45],
-      ["App errors", "dev", 150],
+      ["API errors", "dev", 150],
     ]);
     expect(groups[0]!.acknowledged).toBe(5);
     expect(groups[2]!.targets).toEqual(["ca-api", "ca-bff"]);

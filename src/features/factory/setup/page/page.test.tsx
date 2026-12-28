@@ -589,6 +589,14 @@ describe("the facts", () => {
     });
   });
 
+  it("compares the person's tickets with all only where all were counted", () => {
+    const github = { tracker: "GitHub", mine: 4, others: 0, pullRequests: 1, read: 6, total: null };
+    expect(says({ facts: facts({ tickets: [github] }) }).tickets).toBe("Tickets: GitHub, 4 for you");
+    const left = setup().sources.map((s) => ({ ...s, state: "skipped" as const, detail: "You left it out" }));
+    const sources = left.filter((s) => s.id === "github");
+    expect(says({ facts: facts({ tickets: [] }), sources }).tickets).toBe("Tickets: GitHub, You left it out");
+  });
+
   it("says what is wrong", () => {
     const missing = { name: ".NET 9", said: "This computer has no .NET SDK.", install: null };
     const failing = tried({ state: "failed", passed: 309, total: 311 });

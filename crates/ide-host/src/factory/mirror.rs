@@ -34,7 +34,7 @@ pub struct Pulls {
     /// `None` is home.
     pub repository: Option<RepositoryId>,
     at: AdoRepoRef,
-    /// As they were last read. `None` when that never worked: what the board has of them stays.
+    /// As they were last read. `None` when that never worked or is not wanted: what the board has of them stays.
     pub all: Option<Vec<AdoPrSummary>>,
 }
 
@@ -164,16 +164,21 @@ fn last_move(key: &str, status: &str, events: &[JiraActivity], me: Option<&str>)
 }
 
 /// The recent pull requests of each repository that is on Azure DevOps; the others are left out.
+/// With `asks` false nothing is asked for, and the board keeps the pull requests it has.
 pub async fn pull_requests(
     host: &Arc<Host>,
     places: &[(Option<RepositoryId>, Places)],
+    asks: bool,
     cancel: &CancellationToken,
 ) -> Vec<Pulls> {
     let mut out = Vec::new();
     for (repository, places) in places {
         let (services, root) = (host.clone(), places.root.clone());
         let Ok((client, at)) = super::blocking(move || review::ado(&services, &root)).await else { continue };
-        out.push(pulls(&client, at, repository.clone(), cancel).await);
+        out.push(match asks {
+            true => pulls(&client, at, repository.clone(), cancel).await,
+            false => Pulls { repository: repository.clone(), at, all: None },
+        });
     }
     out
 }

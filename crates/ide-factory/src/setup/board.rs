@@ -236,7 +236,7 @@ pub(super) fn settle(e: &Evidence, f: &mut FoundTask) {
             _ => TaskState::Planned,
         }
     };
-    let others = |t: &TicketFact| !t.mine && t.assignee.is_some();
+    let others = |t: &TicketFact| !t.mine && (t.assignee.is_some() || !t.is_related());
     let yours = match (&found, pull) {
         (_, Some(p)) if p.mine => true,
         (_, Some(p)) if others(p) || p.asks_review => false,

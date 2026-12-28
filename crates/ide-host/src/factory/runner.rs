@@ -28,9 +28,10 @@ use ide_factory::files::{self, Commands};
 use ide_factory::limits::{self, SpendReport};
 use ide_factory::line::Start;
 use ide_factory::repositories::elsewhere;
+use ide_factory::setup::{leaves_out, source};
 use ide_factory::state::{Effect, EffectKind, EffectOutcome, TaskRecord};
 use ide_factory::{
-    Actor, DeliveryState, DesignBuiltBy, DesignShelf, Factory, FactoryAction, FactoryPaths, FactoryRequest,
+    Actor, Change, DeliveryState, DesignBuiltBy, DesignShelf, Factory, FactoryAction, FactoryPaths, FactoryRequest,
     LandingMode, Member, MemberState, Message, MessageKind, Network, OutsideReading, PlanWindow, PullRequest,
     PullRequestState, RepositoryId, Role, StartKind, State, TaskState, WorkspaceState, engine, secrets,
 };
@@ -1039,10 +1040,11 @@ impl Running {
         let host = self.host()?;
         let root = self.places.root.clone();
         let named = super::blocking(move || Ok(review::workflow(&root).is_some_and(|w| w.jira.is_some()))).await?;
-        if !named {
+        if !named || self.is_left_out(source::JIRA).await? {
             *self.outside.lock() = None;
             // The person's own work is followed all the same.
-            let prs = mirror::pull_requests(&host, &[(None, self.places.clone())], &self.stop).await;
+            let asks = !self.is_left_out(source::AZURE).await?;
+            let prs = mirror::pull_requests(&host, &[(None, self.places.clone())], asks, &self.stop).await;
             return erase(self.follow_work(&host, &prs)).await;
         }
         let first = {
@@ -1067,6 +1069,11 @@ impl Running {
         read
     }
 
+    /// Whether the person left the tracker out, so that nothing is asked of it.
+    async fn is_left_out(&self, id: &'static str) -> IdeResult<bool> {
+        self.factory.read(move |s| leaves_out(&s.sources, id)).await
+    }
+
     pub fn outside(&self) -> Option<OutsideReading> {
         self.outside.lock().clone()
     }
@@ -1082,7 +1089,8 @@ impl Running {
     }
 
     async fn mirror_tickets(&self, host: &Arc<Host>) -> IdeResult<()> {
-        let prs = mirror::pull_requests(host, &self.all_places().await, &self.stop).await;
+        let asks = !self.is_left_out(source::AZURE).await?;
+        let prs = mirror::pull_requests(host, &self.all_places().await, asks, &self.stop).await;
         let mirrored = erase(self.mirror_with(host, &prs)).await;
         // What was done on the tickets the board has is found without Jira, too.
         self.follow_work(host, &prs).await?;
@@ -1126,7 +1134,12 @@ impl Running {
             self.factory.read(move |s| engine::mirror::unchanged(s, &tickets)).await?
         };
         if !same {
-            self.factory.record(move |c| engine::mirror::sync(c, tickets)).await?;
+            let sync = move |c: &mut Change<'_>| match leaves_out(&c.state.sources, source::JIRA) {
+                // Left out by the person while it was read.
+                true => Ok(()),
+                false => engine::mirror::sync(c, tickets),
+            };
+            self.factory.record(sync).await?;
         }
         Ok(())
     }
@@ -1202,6 +1215,9 @@ impl Running {
     /// Puts the pull requests that ask for the person's review on the board, and follows the
     /// reviews that are there. Only where the team's own work goes out by pull request.
     async fn watch_requests(&self) -> IdeResult<()> {
+        if self.is_left_out(source::AZURE).await? {
+            return Ok(());
+        }
         let host = self.host()?;
         let read = |s: &State| (review::by_pull_request(s, None), engine::reviewing::followed(s));
         let (looks, open) = self.factory.read(read).await?;
@@ -5280,6 +5296,25 @@ mod tests {
         assert_eq!(git_in(&remote, &["rev-parse", "refs/heads/factory/shop-1"]), tip);
         assert_eq!(whole(&shop.p), before);
         assert_eq!(git_in(&shop.p.dir.path().join("orders.git"), &["for-each-ref"]), own);
+    }
+
+    #[cfg(all(unix, debug_assertions))]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn azure_devops_is_asked_nothing_while_it_is_left_out() {
+        let (shop, _there, _, azure) = azure("runner-left-out").await;
+        let asked = || azure.asked().iter().filter(|path| path.contains("/pullrequests")).count();
+        let leave_out = async |out: bool| {
+            let change = move |c: &mut Change<'_>| engine::sources::set_left_out(c, source::AZURE, out);
+            shop.running.factory.record(change).await.unwrap();
+        };
+        leave_out(true).await;
+        erase(shop.running.mirror_jira()).await.unwrap();
+        erase(shop.running.watch_requests()).await.unwrap();
+        assert_eq!(asked(), 0, "{:?}", azure.asked());
+
+        leave_out(false).await;
+        erase(shop.running.mirror_jira()).await.unwrap();
+        assert!(asked() > 0);
     }
 
     #[cfg(all(unix, debug_assertions))]

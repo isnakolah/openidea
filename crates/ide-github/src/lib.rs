@@ -130,6 +130,27 @@ pub fn availability(root: &Path) -> GhAvailability {
     }
 }
 
+/// Who is signed in to `host` (github.com when `None`); `Ok(None)`: nobody. Asks nothing of a repository.
+pub fn login(root: &Path, host: Option<&str>) -> IdeResult<Option<String>> {
+    let mut args = vec!["api"];
+    if let Some(host) = host {
+        if !is_host(host) {
+            return Err(IdeError::invalid(format!("not a GitHub host: {host}")));
+        }
+        args.extend(["--hostname", host]);
+    }
+    args.extend(["user", "--jq", ".login"]);
+    let out = process::run(command(root, &args)?, QUICK, None)?;
+    if out.success {
+        return Ok(Some(out.stdout.trim().to_owned()).filter(|login| !login.is_empty()));
+    }
+    let said = if out.stderr.trim().is_empty() { &out.stdout } else { &out.stderr };
+    match classify_failure(said) {
+        GhAvailability::NotLoggedIn { .. } => Ok(None),
+        _ => Err(failure(&out.stderr, &out.stdout)),
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub enum PrStateFilter {

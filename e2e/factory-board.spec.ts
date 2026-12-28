@@ -119,10 +119,28 @@ test("the arrows walk the cards, and the dots hold the rest", async ({ page }) =
 
 test("a paused factory says so and goes on", async ({ page }) => {
   const done = await open(page, "Paused");
-  await expect(page.getByText("The factory is paused.")).toBeVisible();
+  const line = page.locator("[data-toolwindow=agents] header").first();
+  await expect(line.getByText("paused", { exact: true })).toBeVisible();
   await expect(page.getByText("Factory paused")).toBeVisible();
-  await page.getByRole("button", { name: "Resume", exact: true }).click();
-  await expect(page.getByText("The factory is paused.")).toHaveCount(0);
+  await expect(page.locator("[data-paused-sign]")).toHaveCount(0);
+  await line.getByRole("button", { name: "Resume the Factory" }).press("Enter");
+  await expect(line.getByText("the whole board")).toBeVisible();
+  await expect(line.getByRole("button", { name: "Pause the Factory" })).toBeFocused();
+  done();
+});
+
+test("a paused factory says so over the page while the Lead's window is hidden", async ({ page }) => {
+  const done = await open(page, "Paused");
+  const lead = page.locator("[data-toolwindow=agents]");
+  const sign = page.locator("[data-paused-sign]").filter({ visible: true });
+  await lead.getByRole("button", { name: "Hide", exact: true }).click();
+  await expect(sign.getByText("Paused", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "More Pages" }).click();
+  await page.getByRole("menuitem", { name: "Plan", exact: true }).click();
+  await expect(sign).toBeVisible();
+  await sign.getByRole("button", { name: "Resume the Factory" }).click();
+  await expect(sign).toHaveCount(0);
+  await expect(page.getByText("Factory paused")).toHaveCount(0);
   done();
 });
 
@@ -392,7 +410,8 @@ test("the board shows whole columns in a narrow window, and names the ones out o
 
 test("a paused board says what stopped, and its cards stay readable", async ({ page }) => {
   const done = await open(page, "Paused");
-  await expect(page.getByText(/^The factory is paused\..*Stopped: \d+ agents?\./)).toBeVisible();
+  const state = page.locator("[data-toolwindow=agents] header [data-paused-state]");
+  await expect(state).toHaveAttribute("data-tooltip", /^The factory is paused\.[^]*Stopped: \d+ agents?\./);
   await expect(card(page, 49)).toContainText("Paused");
   await expect(card(page, 49)).toHaveCSS("opacity", "1");
   done();

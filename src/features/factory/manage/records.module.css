@@ -336,7 +336,7 @@ div.entry div.detail > [role="cell"] {
   }
 
   .sources {
-    --columns: 150px minmax(0, 1fr) 80px 24px 20px;
+    --columns: 150px minmax(0, 1fr) 80px 24px 24px 20px;
   }
 
   .sources [role="row"] > :nth-child(3) {
@@ -387,7 +387,7 @@ div.entry div.detail > [role="cell"] {
 
   /* What it reads is under the name of the source. */
   .sources {
-    --columns: minmax(0, 1fr) 80px 24px 20px;
+    --columns: minmax(0, 1fr) 80px 24px 24px 20px;
   }
 
   .sources [role="columnheader"]:nth-child(2) {

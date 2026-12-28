@@ -7,6 +7,7 @@ import type { FactorySnapshot } from "@/platform/ipc";
 import { CountText, IconButton, Menu, mo, MotionGroup, tooltipAttrs, type MenuItem } from "@/ui";
 import { useContributions, usePaneShown, type EditorInput } from "@/workbench/contributions";
 import { useFactory } from "../store";
+import { PausedSign } from "./Paused";
 import { keepPage, setView, useBoardView } from "./view";
 import {
   leftPage,
@@ -181,6 +182,7 @@ export function WorkBar({
           ))}
         </nav>
         <div ref={slot} className={styles.own} />
+        <PausedSign factory={factory} />
         <IconButton
           ref={moreButton}
           icon="more"

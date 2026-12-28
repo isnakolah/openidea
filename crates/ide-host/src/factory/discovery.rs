@@ -29,12 +29,12 @@ use ide_core::error::ErrorKind;
 use ide_core::{CancellationToken, IdeError, IdeEvent, IdeResult};
 use ide_factory::setup::{
     ADDED, DocFact, Evidence, FIRST_QUESTION, LEFT_OUT, Machine, NoteFact, Review, Rules, TEAM_AGENT, TicketFact,
-    added_path, is_secret_file, source, ticket_changes, understand, understanding_prompt,
+    added_path, is_left_out, is_secret_file, leaves_out, source, ticket_changes, understand, understanding_prompt,
 };
 use ide_factory::{
     BriefLine, ExternalMode, Factory, FactoryHost, FactoryKind, FactoryPaths, FactorySnapshot, FollowedFile, GitState,
     HostKind, Message, MessageKind, Setup, SetupCommand, SetupEdit, SetupFile, SetupStart, SkillSource, Source,
-    SourceState,
+    SourceState, engine,
 };
 use ide_workspace::workflow;
 use parking_lot::Mutex;
@@ -335,7 +335,7 @@ fn read_again(sources: &mut [Source], external: ExternalMode, now_ms: f64) {
             SourceState::Done => {
                 CHANGES.contains(&s.id.as_str()) && s.last_ms.is_none_or(|read| now_ms - read > FRESH_MS)
             }
-            SourceState::Skipped => s.detail != LEFT_OUT,
+            SourceState::Skipped => !is_left_out(s),
             _ => false,
         };
         if again {
@@ -636,6 +636,7 @@ impl Discovery {
             &[source::COMMITS, source::GITHUB, source::JIRA, source::AZURE, source::DOCS, source::NOTES];
         let known = factory.read(|s| s.sources.clone()).await?;
         let wanted: Vec<String> = match only {
+            Some(id) if leaves_out(&known, id) => return Err(IdeError::unavailable(LEFT_OUT)),
             Some(id) if AGAIN.contains(&id) || known.iter().any(|s| s.id == id && added_path(id).is_some()) => {
                 vec![id.into()]
             }
@@ -646,11 +647,8 @@ impl Discovery {
                 });
             }
             None => {
-                let left_out = |id: &str| {
-                    known.iter().any(|s| s.id == id && s.state == SourceState::Skipped && s.detail == LEFT_OUT)
-                };
                 let added = known.iter().map(|s| s.id.as_str()).filter(|id| added_path(id).is_some());
-                AGAIN.iter().copied().chain(added).filter(|id| !left_out(id)).map(str::to_owned).collect()
+                AGAIN.iter().copied().chain(added).filter(|id| !leaves_out(&known, id)).map(str::to_owned).collect()
             }
         };
         let wants = |id: &str| wanted.iter().any(|w| w == id);
@@ -724,6 +722,10 @@ impl Discovery {
                     .filter_map(|t| Some((t.card.id, t.card.external.as_ref()?.label.clone())))
                     .collect();
                 for (id, provider, state, detail, count) in outcome {
+                    // Left out by the person while it was read.
+                    if leaves_out(&c.state.sources, id) {
+                        continue;
+                    }
                     let of =
                         |all: &[TicketFact]| all.iter().filter(|t| t.provider == provider).cloned().collect::<Vec<_>>();
                     // The first reading has nothing to compare with.
@@ -786,6 +788,12 @@ impl Discovery {
             .await?;
         let newest = commits.and_then(Result::ok).into_iter().flatten().map(|c| c.at_ms).fold(old_commit, f64::max);
         write_sources(paths, &Kept { tickets, newest_commit_ms: newest, read_ms: Some(now) })
+    }
+
+    /// Leaves the tracker `id` out of the factory that runs, or with `out` false has it read again.
+    /// Reads nothing itself.
+    pub async fn leave_out_source(&self, factory: &Factory, id: String, out: bool) -> IdeResult<()> {
+        factory.record(move |c| engine::sources::set_left_out(c, &id, out)).await
     }
 
     /// The documents, the notes in the code and what the person added, compared with what was read before.

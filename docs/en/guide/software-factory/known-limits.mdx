@@ -81,12 +81,18 @@ description: "What the software factory can't do yet."
 
 - **Pull requests are opened only in Azure DevOps.** Elsewhere finished work is merged into the branch, or you decide each
   time.
-- **Reading a project** uses GitHub when the `gh` command is signed in, the pull requests of Azure DevOps with the work items
-  they name, and Jira. A sign-in that exists only in the `az` command is not used. Other trackers are not read.
+- **Reading a project** uses GitHub when the `gh` command is signed in, Azure DevOps, and Jira. A sign-in that exists only in
+  the `az` command is not used. Other trackers are not read.
+- **Only your own tickets** are read. On GitHub at most 100 open ones, 100 closed in the last 30 days and 100 that wait for
+  your review, in the repository of the remote `origin`: a fork does not show the issues of the project it came from. In Azure
+  DevOps the newest 50 active and 50 completed pull requests you opened, as many you review, and the work items the newest 40
+  of them name. A work item without a pull request of yours is not found.
 - **Past sessions** are read for Claude Code and Codex. For other agents only their dates are known, if at all.
 - **Failing tests by name** are known for .NET, Jest, Vitest and Cargo. A command that installs a missing tool is known for .NET.
 - **Connected sources** are read again about every 15 minutes, only while the project is open in a window. Jira and Azure
-  DevOps cards on the board are read every minute.
+  DevOps cards on the board are read every 3 minutes. A tracker you left out is not read at all.
+- **Leaving a tracker out of a running factory** sets its cards aside, except those with work begun and those that are done.
+  The pull requests of the team's own tasks are still followed.
 
 ## Run and build in a worktree
 

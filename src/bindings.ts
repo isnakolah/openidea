@@ -1796,6 +1796,11 @@ export const commands = {
 	factoryKept: () => typedError<boolean, IdeError>(__TAURI_INVOKE("factory_kept")),
 	factoryKinds: () => typedError<FactoryKind[], IdeError>(__TAURI_INVOKE("factory_kinds")),
 	/**
+	 *  Leaves a tracker out of the factory, so that nothing is asked of it and its cards leave the board,
+	 *  or takes it back. Work that was begun stays either way.
+	 */
+	factoryLeaveOutSource: (source: string, out: boolean) => typedError<null, IdeError>(__TAURI_INVOKE("factory_leave_out_source", { source, out })),
+	/**
 	 *  The models the agents of the team offer with this account, by what the agents say themselves: one that was not asked
 	 *  lately is started once without a prompt. `again` asks anew.
 	 */
@@ -5877,6 +5882,9 @@ export type AdoWorkItem = {
 	state: string,
 	/**  The item's page. */
 	webUrl: string,
+	/**  `None`: nobody, or the item could not be read. */
+	assignedTo: AdoIdentity | null,
+	createdBy: AdoIdentity | null,
 };
 
 /**  A file a command acted on (`sync`, `reconcile`, `integrate`, `edit`…). */
@@ -30633,6 +30641,8 @@ export type SetupDesign = {
 
 /**  A correction to the review before it is accepted. */
 export type SetupEdit = { type: "correct"; correction: string; apply: boolean | null } | { type: "answer"; question: string; option: number } | { type: "accept"; task: string; accepted: boolean } | { type: "editTask"; task: string; title: string; size: TaskSize; priority: TaskPriority } | { type: "setLimits"; limits: Limits } | { type: "setTeam"; team: RoleSetup[] } | { type: "setDelegation"; delegation: Delegation } | { type: "setPlan"; plan: Plan } | { type: "setKind"; kind: string } | { type: "skip"; source: string } | 
+/**  Has a source that was skipped read again. */
+{ type: "bringBack"; source: string } | 
 /**  Leaves a correction to the Lead. */
 { type: "unsure"; correction: string } | 
 /**  A correction the person makes on their own. */

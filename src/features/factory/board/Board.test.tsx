@@ -440,14 +440,14 @@ it("keeps the work under way flat while paused, and a review the person can do a
   for (const id of [50, 60, 61]) expect(card(id).parentElement!.className).not.toContain("still");
 });
 
-it("goes on in the board once the paused note is gone with its button", async () => {
+it("goes on in the board once the sign of the pause is gone with its button", async () => {
   orders("Paused");
   vi.spyOn(actions, "executeAction").mockImplementation(async () => (await change({ type: "resume" })) !== null);
   render(<BoardEditor />);
-  const resume = screen.getByRole("button", { name: "Resume" });
+  const resume = screen.getByRole("button", { name: "Resume the Factory" });
   act(() => resume.focus());
   await act(async () => void fireEvent.click(resume));
-  await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Resume" })).toBeNull());
+  await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Resume the Factory" })).toBeNull());
   expect(document.activeElement?.closest("[data-card]")).not.toBeNull();
 });
 

@@ -703,7 +703,7 @@ mod tests {
         let source = r#"
 var builder = DistributedApplication.CreateBuilder(args);
 var pg = builder.AddPostgres("postgres").WithDataVolume();
-var db = pg.AddDatabase("certdb");
+var db = pg.AddDatabase("ordersdb");
 var secret = builder.AddParameter("issuer-secret", secret: true);
 // builder.AddRedis("old-cache");
 var bus = builder.AddAzureServiceBus("servicebus").RunAsEmulator();
@@ -721,7 +721,7 @@ builder.Build().Run();
             names,
             vec![
                 ("postgres", "postgres"),
-                ("certdb", "database"),
+                ("ordersdb", "database"),
                 ("servicebus", "serviceBus"),
                 ("api", "project"),
                 ("mail", "container"),
@@ -797,7 +797,7 @@ builder.Build().Run();
                     json!(1920.5),
                     json!("ca-orders-np-eus-bff"),
                     json!("4bf92f35"),
-                    json!(r#"{"X-OrganizationId":"org-1","Authorization":"Bearer x","Db:Password":"p"}"#),
+                    json!(r#"{"X-CustomerId":"org-1","Authorization":"Bearer x","Db:Password":"p"}"#),
                 ],
                 vec![
                     json!("2026-12-26T10:46:12Z"),
@@ -815,7 +815,7 @@ builder.Build().Run();
         assert_eq!(r.method, "GET");
         assert_eq!(r.role, "ca-orders-np-eus-bff");
         assert_eq!(r.url, "https://bff.example/api/v1/certificates?expiringWithin=30&code=***");
-        assert_eq!(r.dimensions, vec![AzKv { key: "X-OrganizationId".into(), value: "org-1".into() }]);
+        assert_eq!(r.dimensions, vec![AzKv { key: "X-CustomerId".into(), value: "org-1".into() }]);
         assert_eq!(r.duration_ms, 1920.5);
         assert!(parse_replay("x", &KqlTable::default()).is_none());
         assert_eq!(method_of("delete /x"), "DELETE");

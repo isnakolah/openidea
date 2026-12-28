@@ -18,8 +18,8 @@ export interface PlanRow {
   meta?: string | null;
   tone?: "ok" | "bad" | "warn";
   url?: string | null;
-  /** Takes the row away. */
-  off?: { tip: string; run: () => void };
+  /** Takes the row away, or what its `icon` says. */
+  off?: { tip: string; icon?: IconName; run: () => void };
 }
 
 export interface PlanAct {
@@ -162,7 +162,14 @@ function Row({ row }: { row: PlanRow }) {
       <span className={clsx(styles.words, code && styles.code)}>{words}</span>
       {meta && <span className={clsx(styles.meta, tone === "bad" && styles.bad)}>{meta}</span>}
       {off && (
-        <IconButton icon="close" size="small" iconSize={12} className={styles.off} title={off.tip} onClick={off.run} />
+        <IconButton
+          icon={off.icon ?? "close"}
+          size="small"
+          iconSize={off.icon ? 14 : 12}
+          className={styles.off}
+          title={off.tip}
+          onClick={off.run}
+        />
       )}
     </li>
   );

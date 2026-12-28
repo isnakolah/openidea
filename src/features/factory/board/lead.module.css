@@ -33,7 +33,7 @@
   white-space: nowrap;
 }
 
-.who > small {
+.who small {
   min-width: 0;
   overflow: hidden;
   color: var(--fg-muted);
@@ -41,6 +41,26 @@
   font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The word stays whole; the reason after it is cut where the line is narrow. */
+.state {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+
+.state > small:first-child {
+  flex: none;
+}
+
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 .plan {

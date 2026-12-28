@@ -99,6 +99,20 @@ facts! {
         opening: String,
     }
 }
+/// Why a ticket is the person's or related to them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Tie {
+    Assigned,
+    Author,
+    /// Asked to review it.
+    Reviewer,
+    /// Mentioned in it, or commented on it: GitHub's search doesn't say which.
+    Involved,
+    /// Jira has them among those who follow it.
+    Following,
+}
+
 facts! {
     struct TicketFact {
         /// "GitHub", "Jira", "Azure DevOps".
@@ -123,8 +137,10 @@ facts! {
         refs: Vec<String>,
         /// Who it is assigned to; who opened it, for a pull request. `None`: nobody, or not known.
         assignee: Option<String>,
-        /// Assigned to the person, or opened by them.
+        /// Theirs to do: assigned to the person, or a pull request they opened.
         mine: bool,
+        /// See [`TicketFact::is_related`].
+        ties: Vec<Tie>,
         /// The board's column for its state.
         column: Option<TaskState>,
         comments: Option<u32>,
@@ -186,6 +202,14 @@ facts! {
     }
 }
 
+impl TicketFact {
+    /// The one test of what belongs on the person's board: they are assigned, opened it, were asked
+    /// to review it, are mentioned in it or commented on it. A ticket nobody has is not theirs.
+    pub fn is_related(&self) -> bool {
+        self.mine || !self.ties.is_empty()
+    }
+}
+
 impl Evidence {
     /// Forgets what came from `source`, because the person left it out.
     pub fn forget(&mut self, source: &str) {
@@ -226,6 +250,8 @@ pub mod source {
     pub const AZURE: &str = "azure";
     /// The agent that reads the result for understanding; optional.
     pub const AGENT: &str = "agent";
+    /// Those that are asked over the network, each with the provider its tickets name.
+    pub const TRACKERS: &[(&str, &str)] = &[(GITHUB, "GitHub"), (JIRA, "Jira"), (AZURE, "Azure DevOps")];
     pub const ALL: &[(&str, &str)] = &[
         (COMMITS, "Commits"),
         (WORKTREES, "Worktrees"),
@@ -244,6 +270,32 @@ pub mod source {
 pub const ADDED: &str = "added:";
 /// The detail of a source the person left out.
 pub const LEFT_OUT: &str = "You left it out";
+
+/// The person left it out, as opposed to a source that could not be used.
+pub fn is_left_out(source: &Source) -> bool {
+    source.state == SourceState::Skipped && source.detail == LEFT_OUT
+}
+
+/// Whether the person left the source `id` out, so that nothing is asked of it.
+pub fn leaves_out(sources: &[Source], id: &str) -> bool {
+    sources.iter().any(|s| s.id == id && is_left_out(s))
+}
+
+/// Leaves a source out. What was read of it is the caller's to forget.
+pub fn leave_out(source: &mut Source) {
+    source.state = SourceState::Skipped;
+    source.detail = LEFT_OUT.into();
+    source.read = 0;
+    source.total = None;
+}
+
+/// Has a source that was left out read again.
+pub fn bring_back(source: &mut Source) {
+    if is_left_out(source) {
+        source.state = SourceState::Waiting;
+        source.detail = String::new();
+    }
+}
 
 /// The added folder or file a source stands for.
 pub fn added_path(source: &str) -> Option<&str> {

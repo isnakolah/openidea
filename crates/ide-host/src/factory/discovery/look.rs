@@ -119,7 +119,7 @@ fn names_tickets(root: &Path) -> bool {
         || branches.unwrap_or_default().lines().any(|name| !super::trackers::branch_keys(name).is_empty())
 }
 
-fn origin(root: &Path) -> String {
+pub(super) fn origin(root: &Path) -> String {
     git::text(root, &["config", "--get", "remote.origin.url"]).unwrap_or_default().trim().to_owned()
 }
 
@@ -127,7 +127,27 @@ fn origin(root: &Path) -> String {
 fn github_server(url: &str) -> Option<String> {
     let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
     let server = rest.split(['/', ':']).next()?.rsplit('@').next()?.to_lowercase();
-    (server == "github.com" || server.starts_with("github.")).then_some(server)
+    // `github.com-work` is what people with two accounts call it in their SSH settings.
+    if server == "ssh.github.com" || server.starts_with("github.com-") {
+        return Some("github.com".into());
+    }
+    server.starts_with("github.").then_some(server)
+}
+
+/// The server and `ida/orders` of a remote on GitHub.
+pub(super) fn github_repository(url: &str) -> Option<(String, String)> {
+    let server = github_server(url)?;
+    let path = match url.split_once("://") {
+        Some((_, rest)) => rest.split_once('/')?.1,
+        None => url.split_once([':', '/'])?.1,
+    };
+    let path = path.trim_matches('/');
+    let (owner, name) = path.strip_suffix(".git").unwrap_or(path).split_once('/')?;
+    // It goes into a search, where anything else would ask for something else.
+    let is_name = |part: &str| {
+        !part.is_empty() && part.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+    };
+    (is_name(owner) && is_name(name)).then(|| (server, format!("{owner}/{name}")))
 }
 
 fn azure_organization(root: &Path) -> Option<String> {
@@ -256,6 +276,34 @@ mod tests {
         assert_eq!(github_server("https://github.example.org/ida/orders").as_deref(), Some("github.example.org"));
         for url in ["", "../orders", "https://example.org/github.com/orders"] {
             assert_eq!(github_server(url), None, "{url}");
+        }
+    }
+
+    #[test]
+    fn a_github_repository_is_the_one_origin_names() {
+        for url in [
+            "git@github.com:ida/orders.git",
+            "https://github.com/ida/orders",
+            "https://ida@github.com/ida/orders.git/",
+            "ssh://git@github.com:22/ida/orders.git",
+            "ssh://git@ssh.github.com:443/ida/orders.git",
+            "git@github.com-work:ida/orders.git",
+        ] {
+            let found = github_repository(url);
+            assert_eq!(found, Some(("github.com".into(), "ida/orders".into())), "{url}");
+        }
+        assert_eq!(
+            github_repository("https://github.example.org/ida/web.shop"),
+            Some(("github.example.org".into(), "ida/web.shop".into()))
+        );
+        for url in [
+            "",
+            "https://github.com/ida",
+            "https://github.com/ida/orders/tree/main",
+            "https://github.com/ida/orders+is:open",
+            "https://dev.azure.com/example/orders/_git/orders",
+        ] {
+            assert_eq!(github_repository(url), None, "{url}");
         }
     }
 

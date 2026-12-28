@@ -9,7 +9,7 @@ import styles from "./work.module.css";
 export function GoingHome({ factory }: { factory: FactorySnapshot }) {
   const tx = useTx();
   const { total, asking } = workNow(factory);
-  // Paused, nothing goes on, and the line over the board says so.
+  // Paused, nothing goes on, and the Lead's line says so.
   if (isFixed(factory) || factory.paused || (total === 0 && asking === 0)) return null;
   // A server goes on by itself.
   const awake = total > 0 && factory.host.kind === "thisComputer";

@@ -583,6 +583,8 @@ export const SENTENCES: readonly Rule[] = [
   "You changed it yourself",
   "You included it",
   "You left it out",
+  "You left {tracker} out",
+  "Only a tracker can be left out",
   "You discarded it",
   "It has its own task",
   "Not part of this task",

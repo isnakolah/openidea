@@ -6,6 +6,7 @@ import { t, tx, useTx } from "@/platform/i18n";
 import type { FollowedFile, Setup, SetupCommand, SetupFacts, TriedCommand } from "@/platform/ipc";
 import { notifications } from "@/workbench/contributions";
 import { worded } from "../../shared/hostWords";
+import { isLeftOut, TRACKERS } from "../../shared/trackers";
 import { branchesSaid, finishOf, leftFolders } from "../page/factList";
 import { either, listed, seconds, useProjectName } from "../page/names";
 import { addsSite, isUnaccepted, startSetup, teamCards, type FactId } from "../store";
@@ -312,7 +313,9 @@ function Tickets({ setup, anchor, onClose }: FactProps) {
   const tx = useTx();
   const counts = setup.facts?.tickets ?? [];
   const fixed = !isUnaccepted(setup);
-  if (!counts.length && !setup.reading)
+  const trackers = setup.sources.filter((s) => TRACKERS[s.id]);
+  const out = trackers.filter(isLeftOut);
+  if (!counts.length && !setup.reading && !out.length)
     return (
       <PlanPopover
         title={tx("Tickets")}
@@ -333,8 +336,20 @@ function Tickets({ setup, anchor, onClose }: FactProps) {
     const path = await choosePath({ directory: false, allowDirectory: true, title: tx("Read as Well") });
     if (path && (await change({ type: "addSource", path }))) await readAgain(setup);
   };
-  const rows = counts.flatMap(({ tracker, mine, others, pullRequests }): PlanRow[] => [
-    { id: `${tracker}:mine`, icon: "ticket", text: tx`${tracker}, yours or followed`, meta: String(mine) },
+  const leaveOut = (source: string | undefined): Pick<PlanRow, "off"> => {
+    const name = source && TRACKERS[source];
+    if (fixed || !name) return {};
+    const run = () => void executeAction("factory.setup.source.leaveOut", { source });
+    return { off: { tip: tx`Leave Out ${name}`, icon: "hide", run } };
+  };
+  const read = counts.flatMap(({ tracker, mine, others, pullRequests }): PlanRow[] => [
+    {
+      id: `${tracker}:mine`,
+      icon: "ticket",
+      text: tx`${tracker}, yours or related to you`,
+      meta: String(mine),
+      ...leaveOut(trackers.find((s) => TRACKERS[s.id] === tracker)?.id),
+    },
     ...(others
       ? [
           {
@@ -356,12 +371,36 @@ function Tickets({ setup, anchor, onClose }: FactProps) {
         ]
       : []),
   ]);
+  const isCounted = (id: string) => counts.some((c) => c.tracker === TRACKERS[id]);
+  // Left out before it is read, nothing of it is fetched.
+  const coming = trackers.filter((s) => setup.reading && !isCounted(s.id) && /^(waiting|reading)$/.test(s.state));
+  const rows: PlanRow[] = [
+    ...read,
+    ...coming.map((s): PlanRow => {
+      const meta = s.state === "reading" ? tx("reading it") : null;
+      return { id: s.id, icon: "ticket", text: TRACKERS[s.id]!, meta, ...leaveOut(s.id) };
+    }),
+    ...out.map((s): PlanRow => {
+      const name = TRACKERS[s.id]!;
+      const run = () => void executeAction("factory.setup.source.bringBack", { source: s.id });
+      return {
+        id: s.id,
+        icon: "ticket",
+        text: name,
+        meta: worded(s.detail),
+        off: fixed ? undefined : { tip: tx`Read ${name} Again`, icon: "eye", run },
+      };
+    }),
+  ];
   const names = either(counts.map((c) => c.tracker));
+  const notShown = tx("Tickets of other people are not shown, and the team never takes one.");
   return (
     <PlanPopover
       title={tx("Tickets")}
       anchor={anchor}
-      say={`${tx("Tickets of other people are not shown, and the team never takes one.")} ${tx`Nothing is written to ${names} before you hand a ticket over.`}`}
+      say={
+        counts.length ? `${notShown} ${tx`Nothing is written to ${names} before you hand a ticket over.`}` : notShown
+      }
       rows={rows}
       acts={
         fixed

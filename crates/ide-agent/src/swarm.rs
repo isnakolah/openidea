@@ -3086,7 +3086,7 @@ mod tests {
     fn member_names_are_lowercase_roles() {
         assert!(valid_name("api"));
         assert!(valid_name("tester-2"));
-        assert!(valid_name("db_migrations"));
+        assert!(valid_name("migrate_database"));
         for bad in ["", "Api", "1api", "api-", "all", "coordinator", "you", "a b", "x".repeat(33).as_str()] {
             assert!(!valid_name(bad), "{bad:?}");
         }

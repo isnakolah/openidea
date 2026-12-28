@@ -4281,6 +4281,10 @@ pub enum SetupEdit {
     Skip {
         source: String,
     },
+    /// Has a source that was skipped read again.
+    BringBack {
+        source: String,
+    },
     /// Leaves a correction to the Lead.
     Unsure {
         correction: String,

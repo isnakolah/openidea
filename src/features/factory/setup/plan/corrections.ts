@@ -6,7 +6,8 @@ import { openExternalUrl } from "@/platform/openUrl";
 import { notifications } from "@/workbench/contributions";
 import { factoryClient } from "../../client";
 import { worded } from "../../shared/hostWords";
-import { editSetup, loadSetup, teamCards, useSetup } from "../store";
+import { TRACKERS } from "../../shared/trackers";
+import { editSetup, loadSetup, startSetup, teamCards, useSetup } from "../store";
 import { isFinished } from "./foundCard";
 
 export function tell(title: string, undo?: () => unknown): void {
@@ -130,6 +131,33 @@ export async function notPart({ id: task, title }: FoundTask, { id: evidence, te
       () => void change({ type: "correct", correction: `apart:${task}:${evidence}`, apply: true }),
     );
 }
+
+/** Nothing is asked of the tracker any more, and its cards leave the plan. */
+export async function leaveSourceOut(source: string): Promise<void> {
+  const name = TRACKERS[source] ?? source;
+  if (await change({ type: "skip", source }))
+    tell(tx`${name} is left out. Nothing is asked of it.`, () => void readSourceAgain(source));
+}
+
+/** Takes a tracker back that was left out, and reads it. */
+export async function readSourceAgain(source: string): Promise<void> {
+  if (!(await change({ type: "bringBack", source }))) return;
+  await readingOver();
+  const { setup } = useSetup.getState();
+  if (setup?.sources.some((s) => s.id === source && s.state === "waiting"))
+    await startSetup({ idea: setup.idea, kind: setup.kind.id, sources: null, host: null });
+}
+
+/** One reading at a time: what is asked for during one is read after it. */
+const readingOver = (): Promise<void> =>
+  new Promise((done) => {
+    if (!useSetup.getState().setup?.reading) return done();
+    const off = useSetup.subscribe(({ setup }) => {
+      if (setup?.reading) return;
+      off();
+      done();
+    });
+  });
 
 let protecting: Promise<unknown> = Promise.resolve();
 

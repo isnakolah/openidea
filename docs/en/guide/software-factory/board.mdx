@@ -86,7 +86,7 @@ You never link work to a ticket yourself. OpenIDEA finds conversations with agen
 that name the ticket, also those of others, and links them with the reason. The ticket's page lists them, and its card says
 who is on it. When a task of the team names no ticket, the Lead looks for the one it is about.
 
-Jira and Azure DevOps are read every minute. A card that changed gets a blue line until you open it, and says who changed
+Jira and Azure DevOps are read every 3 minutes. A card that changed gets a blue line until you open it, and says who changed
 what. **Updates** at the top shows only those cards. The menu that says when Jira was last read has **Read Now** and **Mark
 Everything as Seen**.
 
@@ -327,5 +327,9 @@ or a ticket says so:
 **Pause the Factory** starts nothing new. Members at work have up to 20 seconds to end their turn, then they are stopped. The
 files they changed stay in their worktrees. When a member had to be stopped, its task says so: what it was in the middle of,
 such as a running command, is cut off.
+
+The line at the top of the **Lead** tool window says **pausing** until everyone has stopped, then **paused**, with the reason
+if there is one. Point at it for the rest: how many agents stopped, and how many of your own runs go on. **Resume the Factory**
+is in the same line. While that window is hidden or shows another conversation, both are beside the views of the **Work** tab.
 
 **Resume the Factory** goes on from the last saved step of each task.

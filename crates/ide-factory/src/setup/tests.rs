@@ -58,6 +58,7 @@ fn issue(label: &str, title: &str, open: bool) -> TicketFact {
         state: if open { "Open" } else { "Closed" }.into(),
         open,
         done: !open,
+        ties: vec![Tie::Author],
         ..Default::default()
     }
 }
@@ -411,6 +412,54 @@ fn a_skipped_source_leaves_nothing_behind() {
     edit(&mut r, SetupEdit::Skip { source: source::GITHUB.into() });
     assert!(r.setup.found.iter().all(|f| f.title != "From GitHub"));
     assert_eq!(r.source(source::GITHUB).unwrap().state, SourceState::Skipped);
+    assert!(leaves_out(&r.setup.sources, source::GITHUB) && !leaves_out(&r.setup.sources, source::JIRA));
+}
+
+#[test]
+fn a_source_that_was_left_out_can_be_read_again() {
+    let mut r = review(Evidence::default());
+    edit(&mut r, SetupEdit::Skip { source: source::GITHUB.into() });
+    edit(&mut r, SetupEdit::BringBack { source: source::GITHUB.into() });
+    assert!(!leaves_out(&r.setup.sources, source::GITHUB));
+    let github = r.source(source::GITHUB).unwrap();
+    assert_eq!((github.state, github.detail.as_str()), (SourceState::Waiting, ""));
+
+    // One that could not be used was not left out by anybody.
+    let jira = r.source(source::JIRA).unwrap();
+    (jira.state, jira.detail) = (SourceState::Skipped, "No Jira site is set for this project".into());
+    edit(&mut r, SetupEdit::BringBack { source: source::JIRA.into() });
+    assert_eq!(r.source(source::JIRA).unwrap().state, SourceState::Skipped);
+}
+
+#[test]
+fn only_tickets_that_are_the_persons_or_related_to_them_become_cards() {
+    let nobodys = |t: TicketFact| TicketFact { ties: vec![], ..t };
+    let merged = |t: TicketFact| TicketFact { open: false, done: true, merged: Some(true), ..t };
+    let related = |ties: Vec<Tie>| TicketFact { ties, ..Default::default() }.is_related();
+    assert!(TicketFact { mine: true, ..Default::default() }.is_related());
+    for tie in [Tie::Assigned, Tie::Author, Tie::Reviewer, Tie::Involved, Tie::Following] {
+        assert!(related(vec![tie]), "{tie:?}");
+    }
+    assert!(!related(vec![]), "a ticket nobody has is not the person's");
+
+    let tickets = vec![
+        TicketFact { ties: vec![Tie::Involved], ..issue("#1", "Show allergens", true) },
+        nobodys(issue("#2", "Split the bill", true)),
+        nobodys(issue("#3", "Print receipts", false)),
+        issue("#4", "Refund report", false),
+        merged(nobodys(pull("#5", "Dark theme", "dark-theme"))),
+        merged(pull("#6", "Table plan", "table-plan")),
+        TicketFact { assignee: Some("Noor Bakr".into()), ..nobodys(issue("#7", "Opening hours", true)) },
+    ];
+    let mut facts = SetupFacts::unknown();
+    facts.count_tickets("GitHub", &tickets, None);
+    let counts = &facts.tickets[0];
+    assert_eq!((counts.mine, counts.others), (1, 2));
+
+    let r = review(Evidence { tickets, ..Default::default() });
+    let mut titles: Vec<&str> = r.setup.found.iter().map(|f| f.title.as_str()).collect();
+    titles.sort_unstable();
+    assert_eq!(titles, ["Refund report", "Show allergens", "Table plan"]);
 }
 
 #[test]

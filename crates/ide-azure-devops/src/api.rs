@@ -107,6 +107,36 @@ pub fn search_criteria(scope: AdoPrScope, me: &str) -> Vec<(&'static str, String
     }
 }
 
+/// What somebody is to a pull request.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PrRole {
+    Author,
+    Reviewer,
+}
+
+/// `searchCriteria` for the pull requests of `who`, the active or the completed ones.
+pub fn criteria_of(role: PrRole, who: &str, completed: bool) -> Vec<(&'static str, String)> {
+    let key = match role {
+        PrRole::Author => "searchCriteria.creatorId",
+        PrRole::Reviewer => "searchCriteria.reviewerId",
+    };
+    let status = if completed { "completed" } else { "active" };
+    vec![("searchCriteria.status", status.into()), (key, who.into())]
+}
+
+/// The newest `top` pull requests in which the signed-in user has `role`.
+pub async fn pr_list_of_me(
+    client: &AdoClient,
+    repo: &AdoRepoRef,
+    role: PrRole,
+    completed: bool,
+    top: u32,
+    cancel: &CancellationToken,
+) -> IdeResult<Vec<AdoPrSummary>> {
+    let c = connection(client, repo, cancel).await?;
+    listed(client, &c, criteria_of(role, &c.me.id, completed), (0, top), cancel).await
+}
+
 /// One page of the repository's pull requests in `query.scope`, newest first.
 pub async fn pr_list(
     client: &AdoClient,
@@ -115,9 +145,18 @@ pub async fn pr_list(
     cancel: &CancellationToken,
 ) -> IdeResult<Vec<AdoPrSummary>> {
     let c = connection(client, repo, cancel).await?;
-    let mut params = search_criteria(query.scope, &c.me.id);
-    params.push(("$top", query.top.clamp(1, MAX_TOP).to_string()));
-    params.push(("$skip", query.skip.to_string()));
+    listed(client, &c, search_criteria(query.scope, &c.me.id), (query.skip, query.top), cancel).await
+}
+
+async fn listed(
+    client: &AdoClient,
+    c: &AdoConnection,
+    mut params: Vec<(&'static str, String)>,
+    (skip, top): (u32, u32),
+    cancel: &CancellationToken,
+) -> IdeResult<Vec<AdoPrSummary>> {
+    params.push(("$top", top.clamp(1, MAX_TOP).to_string()));
+    params.push(("$skip", skip.to_string()));
     let (list, _): (wire::List<wire::PullRequest>, _) = client
         .get(&[&c.project_id, "_apis", "git", "repositories", &c.repo_id, "pullrequests"], &params, cancel)
         .await?;
@@ -336,7 +375,9 @@ pub async fn pr_changes(
     Ok(out)
 }
 
-/// The work items linked to the pull request, with their title, type and state.
+const WORK_ITEM_FIELDS: &str = "System.Title,System.WorkItemType,System.State,System.AssignedTo,System.CreatedBy";
+
+/// The work items linked to the pull request, with their title, type, state and people.
 pub async fn pr_work_items(
     client: &AdoClient,
     repo: &AdoRepoRef,
@@ -353,7 +394,7 @@ pub async fn pr_work_items(
     }
     let query = vec![
         ("ids", ids.iter().map(u32::to_string).collect::<Vec<_>>().join(",")),
-        ("fields", "System.Title,System.WorkItemType,System.State".to_owned()),
+        ("fields", WORK_ITEM_FIELDS.to_owned()),
         ("errorPolicy", "omit".to_owned()),
     ];
     let items =
@@ -379,6 +420,8 @@ pub fn work_items(c: &AdoConnection, ids: &[u32], items: Vec<wire::WorkItem>) ->
                 kind: f.kind,
                 state: f.state,
                 web_url: format!("{base}/_workitems/edit/{id}"),
+                assigned_to: f.assigned_to.map(AdoIdentity::from),
+                created_by: f.created_by.map(AdoIdentity::from),
             }
         })
         .collect()
@@ -780,6 +823,18 @@ pub async fn pr_create(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn asks_only_for_the_pull_requests_of_one_person() {
+        assert_eq!(
+            criteria_of(PrRole::Author, "ida", false),
+            vec![("searchCriteria.status", "active".into()), ("searchCriteria.creatorId", "ida".into())]
+        );
+        assert_eq!(
+            criteria_of(PrRole::Reviewer, "ida", true),
+            vec![("searchCriteria.status", "completed".into()), ("searchCriteria.reviewerId", "ida".into())]
+        );
+    }
 
     #[test]
     fn maps_scopes_to_search_criteria() {
