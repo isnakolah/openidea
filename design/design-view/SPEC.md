@@ -290,3 +290,108 @@ Approve, Choose, Take Back the Approval, Open the Story and Change the Story are
 10. **Who picked it up and when**, and who approved and when, readable from the design.
 11. **Differences left open** per design after the capture.
 12. Old data: a project with one task per design keeps working; those designs show their own number, and their feature takes its standing from them.
+
+## 8. The book, filled — `design-view-book/book`
+
+States: usual (Typography), chosen, colours, spacing, not-read, no-tokens, narrow. The Book view's Foundations come from
+the project's own tokens, so they are there the first time the book opens, also in a book made by the capture.
+
+### What is shown
+
+- **List**: the section is called **Typography** everywhere ("Type" goes: list, strip, search headings, detail). Counts as today. One section at a time, as built.
+- **Where it comes from**: every entry shows file and line, short: `tokens.css:17`. The whole path is in the tooltip and in the detail's From.
+- **State tag**: a foundation shows a tag only when it is not in use (Proposed, Drawing, Retired); "In use" on every line says nothing.
+- **Colours**: the existing cards: swatch, name, value and place. Order of the file.
+- **Typography**, five groups in this order; an empty group is left out:
+  1. **Families**: a card each: one line at 30 px in that family, its letters and digits below, name, first family of the value.
+  2. **Sizes**: a line each, set in its own size, largest first.
+  3. **Weights**: a line each at 19 px in its weight, lightest first.
+  4. **Line heights**: a card each: the same few lines at 13 px, tightest first.
+  5. **Styles**: tokens that are a whole `font` value, set as they are, largest first; value "19/24 semibold".
+- Lines are set in the project's text family: the family token whose name has `text`, `body`, `ui`, `sans` or `base` as a word, else the first that is not monospace, else the system font. **[D]**
+- **Specimen words** are the names of the project's built screens in the book's order, one per line, starting again when they run out; line heights take the first six joined by commas. No built screens: the project's name. **[D]**
+- A size above 48 px is drawn at 48 px; its value stays true. A family this computer lacks is drawn in the fallback, and its value ends with "not installed here". **[D]**
+- **Spacing**: groups Spacing (a bar of the true length, at most the column's width), **Corners** (names with `radius`; a corner drawn at its value), **Sizes** (names with `size`, a bar). Smallest first.
+- "Foundations in use" above Parts stays; its type facts open Typography.
+
+### Controls
+
+| | |
+| --- | --- |
+| Click, Enter or Space on a line or card | opens the detail at the right; again closes it (as `EntryCard`) |
+| Double click | Open on the Canvas, as built |
+| Tab | line, then its place, then the next line |
+| `tokens.css:17` on a line | opens the file at that line in the editor. On a card it is plain text; the way there is From in the detail |
+| Detail | as built: Value, Used in, From (now a link), Open on the Canvas, Comment. No Earlier Drawings for a token |
+| Find in the Book | finds names, values and paths, as built; Typography results keep their groups |
+| Right click | nothing new |
+
+Room under 560 px (narrow window, or a detail beside it): name and value go under the specimen and the place is left out; it is in the detail. The list is the strip of icons, as built.
+
+### When there is nothing
+
+- **Not read yet** (reading was stopped or failed, or the book is older): "Not read from the project yet." and the button **Read From the Project**. It reads all three foundations at once. While it reads: spinner in the button, disabled. If it fails: the reason in place of the line, the button stays. Book only to read: the button is disabled with the existing reason.
+- **Read, and there is none**: "This project has no typography tokens." (colour, spacing likewise) and the existing **Add Designs…**, which takes a CSS or token file.
+- "Nothing here yet. It appears when a design is made or added." stays for Components, Screens and Assets only.
+
+### What counts as typography
+
+First match wins. A name is split into words at `-`, `_`, `.` and capitals, so `context` is not `text` and `prototype` is not `type`. References (`var(--…)`, `{…}`) are followed first; a value that stays unresolved is left out. JSON tokens: `$type` decides before the name.
+
+1. The value is a colour → Colours, whatever the name. This includes `color-mix()` and `light-dark()`.
+2. The value is a `font` shorthand (size and family) → **Style**. A JSON token of `$type: typography` too.
+3. A word `font`, `family`, `typeface` and the value is a list of families → **Family**. Icon fonts (`icon`, `icons`) are left out.
+4. A word `weight`, or `font` with a value of 1 to 1000, `normal`, `bold` → **Weight**.
+5. `leading`, `lh`, or `line` + `height`; a plain number or a length → **Line height**.
+6. `fs`, `font`, `text`, `type`, or `size` with one of them; a length → **Size**. `rem` and `em` are drawn at 16 px to one. `clamp()`: its largest value.
+7. Letter spacing (`tracking`, `letter`) and anything else with these words is left out for now. **[D]**
+8. Then spacing, by today's words.
+
+Two tokens with one value stay two lines. The first value of a name counts, as today; other themes are not shown.
+
+### Texts
+
+| Text | |
+| --- | --- |
+| Typography | new |
+| Colours | existing |
+| Spacing | existing |
+| Families | new |
+| Sizes | new |
+| Weights | new |
+| Line heights | new |
+| Styles | existing |
+| Corners | new |
+| {family}, not installed here | new |
+| Open {path} at line {line} | existing |
+| Not read from the project yet. | new |
+| Read From the Project | new |
+| This project has no typography tokens. | new |
+| This project has no colour tokens. | new |
+| This project has no spacing tokens. | new |
+| Add Designs… | existing |
+| Value | existing |
+| Used in | existing |
+| From | existing (`factory.from`) |
+| Type → Typography | `factory.design.type` changes its text, in every locale that has it |
+
+### New parts, and what they are made from
+
+| New | Made from |
+| --- | --- |
+| Token line | `EntryPicture` and `Fact` ideas of `BookView.tsx`, `Book.module.css` `.link` for the place |
+| Family and line-height cards | `EntryCard` (`.card`, `.name`, `.facts`) |
+| Groups | the `section` + `h3` of `BookView`; the grouping itself in `model.ts` beside `KINDS`, tested there |
+| Nothing-yet line | `.none` and `Button` |
+
+### For the backend: what it does not give today
+
+1. **Reading into a book that exists.** `gather::project` runs only when a project has no book (`sync.rs`: `look` with `first`, and the beginning). A book made by the capture must get its foundations too: once on opening, without a press, and by Read From the Project.
+2. **Reading again** when a token file changed: values follow the file, new tokens come, gone ones become Retired only if a design uses them, else they go. Entries a person or agent made or changed by hand are never touched. Same token, same id. **[D]**
+3. **What a type entry is**: family, size, weight, line height or style, with its parts (family, px, weight, line height). Today only a value; `fontOf` in `Picture.tsx` puts it into `font`, which is valid for a whole shorthand only, so a lone `13px` or a family is drawn wrong.
+4. **The line** of the token in its file; today the path alone.
+5. **Whether it was read**, when, and why not: "not read" and "none" look the same today.
+6. **The rules above.** `kind_of_token` finds words anywhere in a name, and misses `--fs-*` and `--lh-*`, which are OpenIDEA's own sizes and line heights, and `color-mix()`.
+7. **A limit per kind.** `MOST_TOKENS` is 200 for all together, in file order: a project with many colours loses its typography. Give each kind its own.
+8. **Used in**: which built screens and components use a token. Without it the detail leaves the line out; it never says "not used".
+9. Where the tokens are is the reader's to find; no setting. Tests, generated and vendored files are left out as today.
