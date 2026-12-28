@@ -2,7 +2,6 @@
   "title": "From approved to built",
   "group": "design-view",
   "place": 60,
-  "ownStyles": true,
   "frames": [
     {
       "id": "after",

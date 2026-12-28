@@ -2,7 +2,6 @@
   "title": "A feature of 48 designs",
   "group": "design-view",
   "place": 30,
-  "ownStyles": true,
   "frames": [
     {
       "id": "big-canvas",

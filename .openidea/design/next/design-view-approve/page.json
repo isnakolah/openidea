@@ -2,7 +2,6 @@
   "title": "Approve a feature",
   "group": "design-view",
   "place": 40,
-  "ownStyles": true,
   "frames": [
     {
       "id": "approve",

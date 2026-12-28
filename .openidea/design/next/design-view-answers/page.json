@@ -2,7 +2,6 @@
   "title": "Approve always answers",
   "group": "design-view",
   "place": 50,
-  "ownStyles": true,
   "frames": [
     {
       "id": "answers",

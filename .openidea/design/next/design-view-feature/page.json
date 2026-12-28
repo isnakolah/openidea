@@ -2,7 +2,6 @@
   "title": "A feature at a go",
   "group": "design-view",
   "place": 10,
-  "ownStyles": true,
   "frames": [
     {
       "id": "feature",

@@ -2,7 +2,6 @@
   "title": "Opening Design",
   "group": "design-view",
   "place": 20,
-  "ownStyles": true,
   "frames": [
     {
       "id": "shelf",
