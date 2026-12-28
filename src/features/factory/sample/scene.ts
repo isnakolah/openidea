@@ -37,6 +37,7 @@ import { runScenes } from "./scenes/run";
 import { setupScenes } from "./scenes/setup";
 import { setupPageScenes } from "./scenes/setupPage";
 import { standupScenes } from "./scenes/standup";
+import { storiesScenes } from "./scenes/stories";
 import { taskScenes } from "./scenes/task";
 import { taskPageScenes } from "./scenes/taskPage";
 import { wrongRepositoryScenes } from "./scenes/wrongRepository";
@@ -82,6 +83,7 @@ export const sceneGroups: readonly Scenes[] = [
   briefScenes,
   partsScenes,
   wrongRepositoryScenes,
+  besideLead(storiesScenes, Object.keys(storiesScenes)),
 ];
 
 const scenes: Scenes = Object.assign({}, ...sceneGroups);
