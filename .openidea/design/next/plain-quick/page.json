@@ -17,6 +17,7 @@
         { "id": "ask-for-changes", "title": "Ask for changes", "from": "factory-browser/browser/usual" },
         { "id": "keeping", "title": "Keeping it", "from": "factory-browser/browser/usual" },
         { "id": "suite-fails", "title": "The suite fails", "from": "factory-browser/browser/usual" },
+        { "id": "at-its-limit", "title": "At its limit", "from": "factory-browser/browser/usual" },
         { "id": "narrow", "title": "Narrow window", "width": 760, "height": 860, "from": "factory-browser/browser/usual" }
       ]
     },
@@ -33,10 +34,26 @@
         { "id": "usual", "title": "Being built", "height": 828, "from": "factory-board/board/usual" },
         { "id": "ready", "title": "Ready", "height": 828, "from": "factory-board/board/usual" },
         { "id": "build-fails", "title": "The build fails", "height": 828, "from": "factory-board/board/usual" },
+        { "id": "suite-fails", "title": "The suite fails", "height": 828, "from": "factory-board/board/usual" },
+        { "id": "at-its-limit", "title": "At its limit", "height": 828, "from": "factory-board/board/usual" },
         { "id": "kept", "title": "Kept", "from": "factory-board/board/usual" },
         { "id": "dropped", "title": "Dropped", "from": "factory-board/board/usual" },
         { "id": "tested-properly", "title": "Tested properly", "height": 828, "from": "factory-board/board/usual" },
         { "id": "narrow", "title": "Narrow window", "width": 760, "height": 828, "from": "factory-board/board/usual" }
+      ]
+    },
+    {
+      "id": "limit",
+      "title": "Its limit",
+      "caption": "One number for every quick task, among the limits. At it the Builder stops and asks; everything else keeps going.",
+      "x": 0,
+      "y": 1928,
+      "width": 1400,
+      "height": 828,
+      "becomes": "factory-factory/factory-limits",
+      "states": [
+        { "id": "usual", "title": "Usual", "from": "factory-factory/factory-limits/usual" },
+        { "id": "edit", "title": "Edit", "from": "factory-factory/factory-limits/usual" }
       ]
     }
   ]
