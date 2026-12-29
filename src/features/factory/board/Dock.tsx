@@ -3,8 +3,7 @@ import clsx from "clsx";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTx } from "@/platform/i18n";
 import { registerKeyClaim } from "@/platform/keymap";
-import { executeAction } from "@/platform/actions";
-import type { Decision, FactorySnapshot, Fault, TaskCard, TaskDetail } from "@/platform/ipc";
+import type { Decision, FactorySnapshot, TaskCard, TaskDetail } from "@/platform/ipc";
 import { previewColors } from "@/editor/lineTokens";
 import { Button, Icon, StatusMark, tooltipAttrs } from "@/ui";
 import { mo, MotionGroup } from "@/ui/motion";
@@ -23,7 +22,8 @@ import { showFirstWork } from "../task/firstWork/open";
 import { openTask } from "../task/open";
 import { useBrowserView } from "./browserModel";
 import { holdsNothing, isFixed, needYou, needYouText } from "./model";
-import { canBeSeen, openFault, placeOfFault, quickAsk, useSeeing } from "./quickRun";
+import { SeeResult, WhereItFailed } from "./QuickParts";
+import { canBeSeen, quickAsk } from "./quickRun";
 import { isPutOff, laterIn, putOff, showWait, useOutsideWaits, useWaits, waitsOf, type Wait } from "./waits";
 import styles from "./dock.module.css";
 
@@ -196,11 +196,11 @@ function Open({ wait, project, onLeave, onStay }: OpenProps) {
       {(wait.why || fault) && (
         <p>
           {wait.why && <LinkedText>{wait.why}</LinkedText>}
-          {fault && task !== null && <Where task={task} fault={fault} said={wait.why ?? ""} />}
+          {fault && task !== null && <WhereItFailed task={task} fault={fault} said={wait.why ?? ""} />}
         </p>
       )}
       {watched && quick && fault?.code && <CodeLine code={fault.code} path={fault.file ?? ""} />}
-      {task !== null && canBeSeen(quick) && !watched && decision && <See task={task} question={decision.id} />}
+      {task !== null && canBeSeen(quick) && !watched && decision && <SeeResult task={task} question={decision.id} />}
       {decision && task !== null && isFirstWork(decision) ? (
         <div className={styles.answers}>
           <Button
@@ -258,29 +258,6 @@ function Open({ wait, project, onLeave, onStay }: OpenProps) {
   );
 }
 
-/** The place that failed, which opens it, and what is wrong there. */
-function Where({ task, fault, said }: { task: number; fault: Fault; said: string }) {
-  const place = placeOfFault(fault);
-  return (
-    <>
-      {place && (
-        <>
-          {said && " "}
-          <button
-            type="button"
-            className={styles.where}
-            onClick={() => void openFault(task, fault)}
-            {...tooltipAttrs(fault.file ?? undefined, undefined, true)}
-          >
-            {place}
-          </button>
-        </>
-      )}
-      {fault.text && !said.includes(fault.text) && ` ${fault.text}`}
-    </>
-  );
-}
-
 /** The line that failed, as the editor colours it. */
 function CodeLine({ code, path }: { code: string; path: string }) {
   const tx = useTx();
@@ -298,22 +275,6 @@ function CodeLine({ code, path }: { code: string; path: string }) {
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a long line is scrolled with the arrows
     <div className={styles.code} role="group" aria-label={tx("The line that failed")} tabIndex={0}>
       {tokenSpans(text, 0, text.length, known?.(0, text.length) ?? null)}
-    </div>
-  );
-}
-
-/** Shows the result; the keyboard goes on at the first answer. */
-function See({ task, question }: { task: number; question: string }) {
-  const { label, icon } = useSeeing();
-  return (
-    <div className={styles.see}>
-      <Button
-        size="small"
-        icon={icon}
-        onClick={() => void executeAction("factory.task.seeRunning", { task, question })}
-      >
-        {label}
-      </Button>
     </div>
   );
 }
