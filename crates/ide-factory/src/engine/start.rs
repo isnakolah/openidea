@@ -234,7 +234,7 @@ pub(crate) fn leave(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
     if c.state.book.person_chooses.is_some() { work::set_aside(c, id, LEFT) } else { Ok(()) }
 }
 
-/// After a start without tasks the person chooses each of them, and the Lead hears of the one they chose.
+/// The person took a card back. After a start without tasks that is how they choose it.
 pub(super) fn chosen(c: &mut Change<'_>, id: u32) {
     if c.state.book.person_chooses.is_some() {
         ask_for_checks(c, id);

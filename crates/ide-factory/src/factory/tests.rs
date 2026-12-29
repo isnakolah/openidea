@@ -417,6 +417,7 @@ async fn work_of_the_person_is_handed_over_without_its_branch() {
     f.act(Actor::Person, hand("r5", 4)).await.unwrap();
     let s = state(&f).await;
     assert_eq!(s.tasks[&4].start_commit, None);
+    assert!(!to_lead(&s).iter().any(|t| t.contains("before you write its checks")), "they were drafted with them");
     assert!(said(&s, Some(4)).iter().any(|t| t.starts_with("It starts in its own copy.")));
 }
 

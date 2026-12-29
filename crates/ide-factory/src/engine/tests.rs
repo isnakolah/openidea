@@ -3574,6 +3574,9 @@ fn a_handed_over_ticket_is_the_teams_work_for_that_ticket() {
     assert_eq!(w.is(id), TaskState::Planned);
     assert_eq!(w.state.tasks.len(), 1);
     assert!(w.you(FactoryAction::HandToTeam { task: id, repository: None }).is_err());
+    // The Lead is told once to write them.
+    assert_eq!(told_lead(&w, &format!("The person gave the team #{id} ")), 1);
+    assert_eq!(told_lead(&w, "before you write its checks"), 1);
     check(&w.state);
 }
 
