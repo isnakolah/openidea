@@ -5,7 +5,7 @@ use crate::common;
 use ide_agent::CustomAgentInput;
 use ide_factory::{
     Actor, CandidateState, DesignBuiltBy, Factory, FactoryAction, FactoryRequest, GrantState, NewTask, Role, Setup,
-    State, TaskPriority, TaskSize, TaskState,
+    State, TaskPriority, TaskSize, TaskState, TaskWay,
 };
 use ide_host::Host;
 use serde_json::json;
@@ -89,6 +89,11 @@ async function build(s, id, text) {
   const name = "src/" + path.basename(file) + ".test.sh";
   fs.writeFileSync(path.join(s.cwd, name), `grep -qx ${content} ${file}\n`);
   const checks = [...text.matchAll(/^- \[(\S+)\]/gm)].map((m) => m[1]);
+  if (!checks.length) {
+    // A quick task: nothing is asked of it but the work.
+    await board(s, "board_built", { note: "Wrote " + file });
+    return;
+  }
   const bare = await board(s, "board_built", { note: "Wrote " + file });
   if (!bare.failed) throw new Error("handed over without naming its tests");
   await board(s, "board_built", { note: "Wrote " + file, person: "The word is there.", tests: checks.map((check) => ({ check, test: name })) });
@@ -334,6 +339,45 @@ async fn add(factory: &Factory, title: &str) -> u32 {
     receipt.task.expect("the new card's number")
 }
 
+async fn add_quick(factory: &Factory, title: &str) -> u32 {
+    let task = NewTask {
+        title: title.into(),
+        goal: "The file says so".into(),
+        size: TaskSize::Small,
+        priority: TaskPriority::Normal,
+        checks: vec![],
+        includes: vec![],
+        excludes: vec![],
+        may_touch: vec!["src/**".into()],
+        after: vec![],
+        parent: None,
+        from_message: None,
+        findings: false,
+        person_judges: vec![],
+        fixes: vec![],
+        repository: None,
+        way: Some(TaskWay::Quick),
+    };
+    let request = FactoryRequest { id: format!("add {title}"), action: FactoryAction::AddTask { task } };
+    let receipt = factory.act(Actor::Person, request).await.unwrap();
+    receipt.task.expect("the new card's number")
+}
+
+/// Gives the answer `option` to what `task` asks.
+async fn decide(shop: &Shop, factory: &Factory, task: u32, option: &str) {
+    let asks = move |s: &State| s.waiting().any(|d| d.task == Some(task));
+    let state = until(shop, factory, "the question", asks).await;
+    let asked = state.waiting().find(|d| d.task == Some(task)).unwrap();
+    let action = FactoryAction::Decide {
+        decision: asked.id.clone(),
+        revision: asked.revision,
+        option: option.into(),
+        note: None,
+    };
+    let request = FactoryRequest { id: format!("{option} {}", asked.id), action };
+    factory.act(Actor::Person, request).await.unwrap();
+}
+
 async fn until(shop: &Shop, factory: &Factory, what: &str, mut f: impl FnMut(&State) -> bool + Send) -> State {
     let deadline = tokio::time::Instant::now() + Duration::from_secs(90);
     loop {
@@ -447,6 +491,76 @@ async fn work_becomes_a_version_without_the_person() {
     let commits = git(&shop.root, &["log", "main", "--first-parent", "--format=%s"]);
     assert_eq!(commits.lines().count(), 4, "one commit for each version and no other: {commits}");
     assert!(state.decisions.is_empty(), "{:?}", state.decisions);
+    end(host).await;
+}
+
+/// From the box to the product with one Builder and one look of the person.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_quick_task_lands_once_the_person_keeps_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let shop = Shop::new(dir.path());
+    let host = shop.host().await;
+    shop.activate(&host).await;
+    host.automations.start(&host);
+    let factory = host.factory.required(&host, "main").await.unwrap();
+    let main = git(&shop.root, &["rev-parse", "main"]);
+
+    let title = "write src/a.txt good";
+    let task = add_quick(&factory, title).await;
+    until(&shop, &factory, "the look", |s| s.tasks[&task].card.state == TaskState::NeedsYou).await;
+    assert_eq!(git(&shop.root, &["rev-parse", "main"]), main, "nothing lands before the person has seen it");
+    let turns = shop.turns();
+    assert!(turns.contains("Builder board_built") && !turns.contains("Tester"), "{turns}");
+
+    decide(&shop, &factory, task, "keep").await;
+    let state = until(&shop, &factory, "the version", done(task)).await;
+    let card = &state.tasks[&task];
+    let candidate = card.candidates.last().unwrap();
+    assert_eq!((candidate.state, card.candidates.len()), (CandidateState::Integrated, 1));
+    let made = git(&shop.root, &["log", "--format=%s", &format!("{}..{}", candidate.base, candidate.commit)]);
+    assert_eq!(made, title);
+    assert_eq!(std::fs::read_to_string(shop.root.join("src/a.txt")).unwrap(), "good\n");
+    assert!(card.uses.iter().all(|s| s.role == Role::Builder), "{:?}", card.uses);
+    assert!(!shop.turns().contains("Tester"), "{}", shop.turns());
+    end(host).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_dropped_quick_task_comes_back_with_undo() {
+    let dir = tempfile::tempdir().unwrap();
+    let shop = Shop::new(dir.path());
+    let host = shop.host().await;
+    shop.activate(&host).await;
+    host.automations.start(&host);
+    let factory = host.factory.required(&host, "main").await.unwrap();
+    let task = add_quick(&factory, "write src/a.txt good").await;
+    let asks = |s: &State| s.tasks[&task].card.state == TaskState::NeedsYou;
+    let state = until(&shop, &factory, "the look", asks).await;
+    let commit = state.tasks[&task].candidates[0].commit.clone();
+    let workspace = state.tasks[&task].workspace.clone();
+    let (folder, branch) = (workspace.path.unwrap().0, workspace.branch.unwrap());
+
+    decide(&shop, &factory, task, "drop").await;
+    let kept = |s: &State| {
+        let quick = s.tasks[&task].quick.as_ref().unwrap();
+        quick.dropped.as_ref().is_some_and(|d| d.tip.is_some())
+    };
+    let state = until(&shop, &factory, "the drop", kept).await;
+    assert!(!folder.exists());
+    assert_eq!(git(&shop.root, &["for-each-ref", &format!("refs/heads/{branch}")]), "");
+    let change = state.changes.iter().rev().find(|c| c.task == Some(task) && c.undoable).unwrap().id.clone();
+    let undo = FactoryRequest { id: "undo".into(), action: FactoryAction::UndoChange { change } };
+    factory.act(Actor::Person, undo).await.unwrap();
+
+    let is_back = |s: &State| {
+        let task = &s.tasks[&task];
+        task.card.state == TaskState::NeedsYou && task.quick.as_ref().unwrap().dropped.is_none()
+    };
+    until(&shop, &factory, "the undo", is_back).await;
+    assert_eq!(git(&folder, &["rev-parse", "HEAD"]), commit);
+    assert_eq!(git(&folder, &["branch", "--show-current"]), branch);
+    decide(&shop, &factory, task, "keep").await;
+    until(&shop, &factory, "the version", done(task)).await;
     end(host).await;
 }
 

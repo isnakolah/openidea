@@ -1375,7 +1375,9 @@ impl Running {
                 | EffectKind::OpenPullRequest { .. }
                 | EffectKind::PushUpdate { .. }
                 | EffectKind::Recommit { .. }
-                | EffectKind::SwitchBranch { .. },
+                | EffectKind::SwitchBranch { .. }
+                | EffectKind::DropWork
+                | EffectKind::BringWorkBack,
                 Some(task),
             ) => Some(self.commits_of(task).await),
             _ => None,
@@ -1584,13 +1586,17 @@ impl Running {
             EffectKind::DropWork => {
                 let record = self.record_of(effect.task).await?;
                 let places = self.places_in(record.card.repository.as_deref()).await?;
-                let (tip, saved) = blocking_step(move || quick::drop_work(&places, &record)).await?;
+                let repository = record.card.repository.clone();
+                let rules = self.factory.read(move |s| s.terms(repository.as_deref()).commit).await?;
+                let (tip, saved) = blocking_step(move || quick::drop_work(&places, &record, &rules)).await?;
+                self.sampler.lock().disk_changed();
                 Ok(EffectOutcome::WorkDropped { tip, saved })
             }
             EffectKind::BringWorkBack => {
                 let record = self.record_of(effect.task).await?;
                 let places = self.places_in(record.card.repository.as_deref()).await?;
                 let workspace = blocking_step(move || quick::bring_back(&places, &record)).await?;
+                self.sampler.lock().disk_changed();
                 Ok(EffectOutcome::Workspace { workspace })
             }
             EffectKind::ForgetBranch => {
@@ -3239,7 +3245,7 @@ impl Running {
             let (Ok(host), Ok(agents)) = (running.host(), running.agents_now()) else { return };
             let (factory, places) = (&running.factory, &running.places);
             let look = usage::Look { host: &host, agents: &agents, factory, places, sessions: Vec::new() };
-            if let Err(e) = erase(look.note(&name, &session, paid, true)).await {
+            if let Err(e) = erase(look.note(&running.watch, &name, &session, paid, true)).await {
                 tracing::debug!("factory: what {name} used: {}", e.message);
             }
         });

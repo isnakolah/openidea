@@ -920,19 +920,28 @@ pub async fn clean_up(
     request: &str,
 ) -> IdeResult<CleanupReceipt> {
     let wanted = wanted.into();
+    let only = wanted.task;
     let state = factory.read(State::clone).await?;
     let open: Vec<PathBuf> =
         host.projects().iter().map(|p| p.root.clone()).filter(|r| !same(r, &places.root)).collect();
     let data = places.data.clone();
     let (places, request) = (places.clone(), request.to_owned());
-    let (receipt, builds, workspaces, left) = host
+    let (receipt, builds, workspaces, left, forgotten) = host
         .blocking(move || {
             let receipt = clean(&places, &state, wanted, &open, &request)?;
             let (builds, workspaces) = gone(&places, &state, &receipt);
             let left = moved::gone(&places, &state);
-            Ok((receipt, builds, workspaces, left))
+            let forgotten = forget_dropped(&places, &state, only);
+            Ok((receipt, builds, workspaces, left, forgotten))
         })
         .await?;
+    if !forgotten.is_empty() {
+        let noted = factory.record(|c| {
+            ide_factory::engine::quick::forgotten(c, &forgotten);
+            Ok(())
+        });
+        noted.await?;
+    }
     if !builds.is_empty() || !workspaces.is_empty() || !left.is_empty() {
         let reclaimed = factory
             .record(move |change| {
@@ -965,6 +974,29 @@ pub async fn clean_up(
         .await?;
     }
     Ok(receipt)
+}
+
+/// Lets go of what dropped tasks had kept for an Undo; `only` that task when it is given. Returns those
+/// that have nothing any more.
+fn forget_dropped(places: &Places, state: &State, only: Option<u32>) -> Vec<u32> {
+    let is_kept = |t: &&TaskRecord| t.quick.as_ref().and_then(|q| q.dropped.as_ref()).is_some_and(|d| d.tip.is_some());
+    let kept = state.tasks.values().filter(is_kept).filter(|t| only.is_none_or(|id| id == t.card.id));
+    let forget = |t: &TaskRecord| -> IdeResult<()> {
+        let at = places.of_task(state, t)?;
+        let under = names::task_refs(&at, t.card.id);
+        for name in git::text(&at.root, &["for-each-ref", "--format=%(refname)", &under])?.lines() {
+            git::text(&at.root, &["update-ref", "-d", name])?;
+        }
+        Ok(())
+    };
+    kept.filter_map(|t| match forget(t) {
+        Ok(()) => Some(t.card.id),
+        Err(e) => {
+            tracing::warn!("factory: what #{} had when it was dropped stays: {}", t.card.id, e.message);
+            None
+        }
+    })
+    .collect()
 }
 
 /// What the record still claims and the disk no longer has: runnable copies this cleanup took,
@@ -1900,6 +1932,29 @@ pub(super) mod tests {
         p.state.repositories[0].root = None;
         assert!(home.of(&p.state, Some("payments")).unwrap_err().message.contains("no folder"));
         assert_eq!(ids(&p.state), [None]);
+    }
+
+    #[test]
+    fn a_cleanup_lets_go_of_what_was_dropped() {
+        let mut p = project();
+        let home = home_of_factory(&p);
+        let head = git_in(&p.root, &["rev-parse", "HEAD"]);
+        for id in [1, 2, 12] {
+            git_in(&p.root, &["update-ref", &names::dropped_ref(&home, id), &head]);
+            git_in(&p.root, &["update-ref", &names::candidate_ref(&home, id, "A"), &head]);
+            let mut task = TaskRecord::new(id, "Refuse late orders", 0.0);
+            let dropped = ide_factory::state::Dropped { tip: Some(head.clone()), ..Default::default() };
+            // The last one is on the board.
+            let dropped = (id != 12).then_some(dropped);
+            task.quick = Some(ide_factory::state::Quick { dropped, ..Default::default() });
+            p.state.tasks.insert(id, task);
+        }
+        let refs = || git_in(&p.root, &["for-each-ref", "--format=%(refname)", "refs/openidea/factory/task-1/"]);
+        assert_eq!(forget_dropped(&home, &p.state, Some(2)), [2]);
+        assert_eq!(refs().lines().count(), 2, "an Undo of another task goes on");
+        assert_eq!(forget_dropped(&home, &p.state, None), [1, 2]);
+        assert_eq!(refs(), "");
+        assert!(git::commit_of(&p.root, &names::candidate_ref(&home, 12, "A")).unwrap().is_some());
     }
 
     #[test]
