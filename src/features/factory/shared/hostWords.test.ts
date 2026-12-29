@@ -1417,3 +1417,10 @@ describe("several repositories", () => {
     ).toBe("这台机器最多有 2 名构建者，而 notify 将需要 3 名。请先在限制中更改。");
   });
 });
+
+it("says in Chinese that a quick task could not land, with the reason as it came", () => {
+  setLocale("zh");
+  expect(worded("It could not land in main. What now?")).toBe("无法合入 main。接下来怎么办？");
+  expect(worded("It could not land in main. Nothing landed.")).toBe("无法合入 main。没有合入任何内容。");
+  expect(worded("Nothing has landed. the runner was gone.")).toBe("没有合入任何内容。the runner was gone。");
+});

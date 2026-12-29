@@ -80,6 +80,10 @@ export const landsByPullRequest = (factory: Pick<FactorySnapshot, "delegation">)
 export const landsHere = (card: TaskCard, factory: Pick<FactorySnapshot, "delegation">) =>
   !landsByPullRequest(factory) && !isElsewhere(card) && !card.pullRequest;
 
+/** The branch its work lands in: that of its own repository. */
+export const landsIn = (card: TaskCard, factory: Pick<FactorySnapshot, "delegation" | "repositories">): string =>
+  factory.repositories?.find((r) => r.id === repositoryId(card))?.terms.branch ?? factory.delegation.branch;
+
 /** The project has Jira, so that a task can be missing there. */
 export const hasJira = (factory: Pick<FactorySnapshot, "sources" | "cards">) =>
   factory.sources.some((s) => s.id === "jira" && s.state !== "skipped") ||

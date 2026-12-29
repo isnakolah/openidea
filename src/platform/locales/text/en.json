@@ -19155,5 +19155,8 @@
   "{failed} of {total} fail": "{failed} of {total} fail",
   "{about}: {answer}. It is on its way into {branch}.": "{about}: {answer}. It is on its way into {branch}.",
   "{about}: {answer}. The Builder goes on with it.": "{about}: {answer}. The Builder goes on with it.",
-  "{about}: {answer}. The Lead writes its checks first.": "{about}: {answer}. The Lead writes its checks first."
+  "{about}: {answer}. The Lead writes its checks first.": "{about}: {answer}. The Lead writes its checks first.",
+  "It could not land in {branch}. What now?": "It could not land in {branch}. What now?",
+  "It could not land in {branch}. Nothing landed.": "It could not land in {branch}. Nothing landed.",
+  "Nothing has landed. {why}.": "Nothing has landed. {why}."
 }

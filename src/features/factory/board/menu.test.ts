@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as actions from "@/platform/actions";
-import type { TaskCard } from "@/platform/ipc";
+import type { FactorySnapshot, TaskCard } from "@/platform/ipc";
 import * as urls from "@/platform/openUrl";
 import type { MenuItem } from "@/ui";
 import { provideNotificationService, type notifications } from "@/workbench/contributions";
 import { workScenes } from "../sample/board";
 import { draftedReview } from "../sample/review";
-import { card as makeCard } from "../sample/table";
+import { quickScenes } from "../sample/scenes/quick";
+import { card as makeCard, decision } from "../sample/table";
 import { currentScene, setScene } from "../sample/scene";
 import * as store from "../store";
 import { useFactory } from "../store";
@@ -256,4 +257,47 @@ it("says what an answer to a quick task does, and leaves a drop to the notice th
   notify.mockClear();
   sayAnswered(ask, { id: "drop", label: "Drop" }, true);
   expect(notify).not.toHaveBeenCalled();
+});
+
+it("tells of no Lead when a quick task's Builder is stuck, and of nobody going on when it is set aside", async () => {
+  const scene = quickScenes.QuickReady!();
+  const { cards } = scene.factory!;
+  const stuck = decision("d9", "I can't get any further with #56 on my own. What should I do?", 1, {
+    task: 56,
+    kind: "stuck",
+    options: [
+      { id: "retry", label: "Try Again", detail: null, recommended: false },
+      { id: "stop", label: "Set Aside", detail: null, recommended: false },
+    ],
+  });
+  setScene({ ...scene, factory: { ...scene.factory!, decisions: [stuck] } });
+  useFactory.setState({ factory: currentScene()!.factory });
+  const notify = vi.fn<ReturnType<typeof notifications>["notify"]>();
+  provideNotificationService({ notify });
+  const card = cards.find((c) => c.id === 56)!;
+  row(cardMenu(card, { ...context, ask: stuck }), "Try Again").run!();
+  await vi.waitFor(() => expect(notify).toHaveBeenCalled());
+  expect(notify.mock.lastCall![0].title).toBe("#56: Try Again. The Builder goes on with it.");
+  notify.mockClear();
+  sayAnswered(stuck, { id: "stop", label: "Set Aside" }, true);
+  expect(notify).not.toHaveBeenCalled();
+  setScene(null);
+});
+
+it("names the branch of the task's own repository when it is kept", () => {
+  const factory = quickScenes.QuickReady!().factory!;
+  const notify = vi.fn<ReturnType<typeof notifications>["notify"]>();
+  provideNotificationService({ notify });
+  const said = (repository: string | null) => {
+    const cards = factory.cards.map((c) => (c.id === 56 ? { ...c, repository } : c));
+    const repositories = [
+      { id: "home", home: true, terms: { branch: "main" } },
+      { id: "payments", home: false, terms: { branch: "develop" } },
+    ] as FactorySnapshot["repositories"];
+    useFactory.setState({ factory: { ...factory, cards, repositories } });
+    sayAnswered({ id: "result-56-A", task: 56 }, { id: "keep", label: "Keep" }, true);
+    return notify.mock.lastCall![0].title;
+  };
+  expect(said("payments")).toMatch(/Keep\. It is on its way into develop\.$/);
+  expect(said(null)).toMatch(/Keep\. It is on its way into main\.$/);
 });

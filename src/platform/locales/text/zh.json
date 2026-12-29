@@ -25719,5 +25719,8 @@
   "{failed} of {total} fail": "{total} 个中有 {failed} 个失败",
   "{about}: {answer}. It is on its way into {branch}.": "{about}：{answer}。正在合入 {branch}。",
   "{about}: {answer}. The Builder goes on with it.": "{about}：{answer}。构建者继续处理。",
-  "{about}: {answer}. The Lead writes its checks first.": "{about}：{answer}。负责人先编写其检查项。"
+  "{about}: {answer}. The Lead writes its checks first.": "{about}：{answer}。负责人先编写其检查项。",
+  "It could not land in {branch}. What now?": "无法合入 {branch}。接下来怎么办？",
+  "It could not land in {branch}. Nothing landed.": "无法合入 {branch}。没有合入任何内容。",
+  "Nothing has landed. {why}.": "没有合入任何内容。{why}。"
 }

@@ -24,6 +24,7 @@ export const SENTENCES: readonly Rule[] = [
   "The build fails after {n} tries",
   "1 test fails with it in {branch}. Nothing landed.",
   "{n} tests fail with it in {branch}. Nothing landed.",
+  "It could not land in {branch}. Nothing landed.",
   "Stopped at about {tokens} tokens",
   "Running the whole suite",
   "Running the whole suite: {n} so far",
@@ -168,6 +169,7 @@ export const SENTENCES: readonly Rule[] = [
   "It does not build. Try again?",
   "1 of {n} tests fails with it in {branch}. What now?",
   "{n} of {m} tests fail with it in {branch}. What now?",
+  "It could not land in {branch}. What now?",
   "It has used about {tokens} tokens. Go on?",
   "{title} is ready. Open its pull request?",
   "The pull request of “{title}” was abandoned. What now?",
@@ -179,6 +181,7 @@ export const SENTENCES: readonly Rule[] = [
   // Why the factory asks
   "One Builder built it. Nobody has tested it.",
   "Nothing has landed.",
+  "Nothing has landed. {why}.",
   "The Builder stopped there. What is built so far is kept.",
   // What an answer to a quick task does
   "The whole suite runs once, then it lands in {branch}.",
