@@ -106,8 +106,12 @@ function finishSaid(delegation: Delegation): string {
 function branchSaid({ facts, delegation: { branch } }: Setup, read: boolean): Said {
   const known = facts?.branch;
   if (!known) return { value: read ? branch : null };
-  const { here, ahead } = known;
-  if (here === branch) return { value: branch };
+  const { main, here, ahead } = known;
+  if (here === branch) {
+    if (here === main) return { value: branch };
+    const meta = ahead ? t("factory.setup.mainIsBehind", { branch: main, count: ahead }) : tx("you work here");
+    return { value: branch, meta };
+  }
   return {
     value: branch,
     meta: ahead ? t("factory.setup.youAreAhead", { branch: here, count: ahead }) : tx`you are on ${here}`,

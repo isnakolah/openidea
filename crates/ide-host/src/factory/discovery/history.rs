@@ -101,13 +101,72 @@ pub(super) fn main_branch(
     })
 }
 
-/// The branch the setup proposes for the factory to work from. The person may choose another.
+/// The branch the setup proposes for the factory to work from: the one the person works on when
+/// others are cut from it and merged into it, as from a main branch, else the main one.
 pub(super) fn proposed_branch(
     root: &Path,
     program: Option<&Path>,
     cancel: &CancellationToken,
 ) -> IdeResult<Option<String>> {
-    main_branch(root, program, cancel)
+    let Some(main) = main_branch(root, program, cancel)? else { return Ok(None) };
+    let here = here(root, program, &main, cancel)?;
+    Ok(Some(if is_worked_from(root, program, &main, &here, cancel)? { here } else { main }))
+}
+
+/// Branches that have to be cut from one, or merged into it, for it to be worked from.
+const FEWEST_BRANCHES: usize = 2;
+
+/// Whether `here` has all of `main`, and other branches begin or end in what it has beyond that. A
+/// branch that only points to one of its own commits says nothing: a stack of changes has those, too.
+fn is_worked_from(
+    root: &Path,
+    program: Option<&Path>,
+    main: &str,
+    here: &str,
+    cancel: &CancellationToken,
+) -> IdeResult<bool> {
+    let ask = |args: &[&str]| match git(root, program, args, cancel) {
+        Ok(text) => Ok(Some(text)),
+        Err(e) if e.kind == ide_core::error::ErrorKind::Cancelled => Err(e),
+        Err(_) => Ok(None),
+    };
+    let (main, here) = (format!("refs/heads/{main}"), format!("refs/heads/{here}"));
+    if here == main || ask(&["merge-base", "--is-ancestor", &main, &here])?.is_none() {
+        return Ok(false);
+    }
+    let line = ask(&["rev-list", "--first-parent", &format!("{main}..{here}"), "--"])?.unwrap_or_default();
+    let own: HashSet<&str> = line.lines().collect();
+    let Some(first) = line.lines().last() else { return Ok(false) };
+    const FORMAT: &str = "--format=%(refname) %(objectname)";
+    let (of, into, not) = (format!("--contains={first}"), format!("--merged={here}"), format!("--no-merged={main}"));
+    let cut = ask(&["for-each-ref", FORMAT, &of, "refs/heads/"])?.unwrap_or_default();
+    let merged = ask(&["for-each-ref", FORMAT, &into, &not, "refs/heads/"])?.unwrap_or_default();
+    let all: HashSet<(&str, &str)> = cut
+        .lines()
+        .chain(merged.lines())
+        .filter_map(|l| l.rsplit_once(' '))
+        .filter(|(name, _)| *name != here)
+        .collect();
+    let (on_line, others): (Vec<_>, Vec<_>) = all.into_iter().partition(|(_, commit)| own.contains(commit));
+    if others.len() < FEWEST_BRANCHES {
+        return Ok(false);
+    }
+    // `here` was cut from the older of those it runs through, and the others are that one's.
+    let since = |name: &str| -> IdeResult<Option<u64>> {
+        let log = ask(&["log", "--walk-reflogs", "--date=unix", "--format=%gd", name, "--"])?.unwrap_or_default();
+        let oldest = log.lines().last().and_then(|l| l.rsplit_once("@{"));
+        Ok(oldest.and_then(|(_, at)| at.trim_end_matches('}').parse().ok()))
+    };
+    if on_line.is_empty() {
+        return Ok(true);
+    }
+    let Some(mine) = since(&here)? else { return Ok(false) };
+    for (name, _) in on_line {
+        if since(name)?.is_none_or(|theirs| theirs <= mine) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 /// The branch the person works on; `main` when none is checked out, or before its first commit.

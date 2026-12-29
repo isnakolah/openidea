@@ -21202,6 +21202,7 @@
   "Pick a branch": "请选择一个分支",
   "There is no branch {branch} here": "此处没有分支 {branch}",
   "The branch the team works from": "团队工作所基于的分支",
+  "you work here": "你在此工作",
   "you are on {here}": "你在 {here} 上",
   "Tickets of another repository left the board, {n} in all, because nothing says they are yours. The setup as it was is kept in {file}. To get them back, quit OpenIDEA, copy that file over setup.json beside it and open the project again. They then stay until the tickets are read again.": "来自另一个仓库的 {n} 个工单已离开看板，因为没有任何信息表明它们与你有关。原来的设置保存在 {file}。如需恢复，请退出 OpenIDEA，用该文件覆盖同一文件夹中的 setup.json，然后重新打开项目。之后它们会保留，直到再次读取工单。",
   "I am looking at the branches and worktrees": "我正在查看分支和工作树",

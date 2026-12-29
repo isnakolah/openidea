@@ -1673,22 +1673,28 @@ fn read_branches(open: &Open, git: Option<&Path>, cancel: &CancellationToken, te
     let root = open.root.as_path();
     open.step(Step::Branches, 0.0, "Branches and worktrees");
     tell();
-    let proposed = history::proposed_branch(root, git, cancel)?;
-    // A chosen one may be gone.
-    let chosen = open.review.lock().as_ref().and_then(|r| r.chosen_branch().map(str::to_owned));
-    let chosen = match chosen {
+    // What was chosen, or read before, stays; only a first reading proposes. It may be gone, though.
+    let kept = open.review.lock().as_ref().and_then(|r| {
+        let read = Some(r.evidence.project.branch.as_str()).filter(|b| !b.is_empty());
+        r.chosen_branch().or(read).map(str::to_owned)
+    });
+    let kept = match kept {
         Some(name) => git::commit_of(root, &git::branch_ref(&name))?.map(|_| name),
         None => None,
     };
-    let branch = chosen.or_else(|| proposed.clone());
+    let branch = match kept {
+        Some(name) => Some(name),
+        None => history::proposed_branch(root, git, cancel)?,
+    };
     let state = look::git_state(root, branch.is_some());
     let here = match &branch {
         Some(main) => history::here(root, git, main, cancel)?,
         None => String::new(),
     };
-    let known = match (&branch, proposed) {
+    let known = match (&branch, history::main_branch(root, git, cancel)?) {
         (Some(branch), Some(main)) => {
-            let ahead = if here == *branch { 0 } else { history::ahead(root, git, branch, &here, cancel)? };
+            let than = if here == *branch { &main } else { branch };
+            let ahead = history::ahead(root, git, than, &here, cancel)?;
             Some(SetupBranch { main, here: here.clone(), ahead })
         }
         _ => None,

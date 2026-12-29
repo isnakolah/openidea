@@ -2689,11 +2689,12 @@ ipc! {
 ipc! {
     /// The branches the factory may work from; the chosen one is [`Delegation::branch`].
     struct SetupBranch {
-        /// The one that is proposed.
+        /// The main one.
         main: String,
         /// The one the person works on.
         here: String,
-        /// Commits it has that the chosen one has not; 0 also while that is not counted.
+        /// Commits it has that the chosen one has not, or the main one when it is the chosen one;
+        /// 0 also while that is not counted.
         ahead: u32,
     }
 }

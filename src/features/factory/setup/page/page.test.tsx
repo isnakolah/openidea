@@ -689,7 +689,10 @@ describe("the facts", () => {
     await act(async () => fireEvent.click(item(/^daily/)));
     expect(client.setupEdit).toHaveBeenCalledWith(now.revision, { type: "setBranch", branch: "daily" });
     await waitFor(() => expect(client.setupStart).toHaveBeenCalledOnce());
-    expect(says(next)).toMatchObject({ branch: "Branch: daily", finish: "Finished work: Merged into daily" });
+    expect(says(next)).toMatchObject({
+      branch: "Branch: daily, you work here; main is 1,204 commits behind",
+      finish: "Finished work: Merged into daily",
+    });
   });
 
   it("offers a tracker the project does not name, and reads it only when it is added", async () => {

@@ -1166,9 +1166,10 @@ fn a_tracker_the_project_does_not_name_is_offered_and_its_old_tickets_go() {
     let added = |open: &Open| open.review.lock().as_ref().unwrap().has_added(source::JIRA);
     assert!(!open.wanted(source::JIRA) && !added(&open));
 
-    d.edit(&repo.paths(), 0, SetupEdit::BringBack { source: source::JIRA.into() }).unwrap();
+    d.edit(&repo.paths(), open.setup().unwrap().revision, SetupEdit::BringBack { source: source::JIRA.into() })
+        .unwrap();
     assert!(open.wanted(source::JIRA) && added(&open));
-    d.edit(&repo.paths(), 0, SetupEdit::Skip { source: source::JIRA.into() }).unwrap();
+    d.edit(&repo.paths(), open.setup().unwrap().revision, SetupEdit::Skip { source: source::JIRA.into() }).unwrap();
     assert!(!open.wanted(source::JIRA) && !added(&open));
 }
 
@@ -1214,15 +1215,102 @@ fn a_branch_is_under_way_only_by_what_the_persons_own_branch_has_not() {
     assert_eq!(history::here(&repo.root(), None, "main", &cancel).unwrap(), "main", "on no branch");
 }
 
-#[test]
-fn the_main_branch_is_proposed_wherever_the_person_is() {
+/// `daily` is cut from main, has one branch merged into it and another that starts from it.
+fn worked_from_daily() -> Repo {
     let repo = Repo::new();
-    let proposed = || history::proposed_branch(&repo.root(), None, &CancellationToken::new()).unwrap();
-    assert_eq!(proposed(), None);
     repo.commit("README.md", "Orders");
     repo.git(&["checkout", "-q", "-b", "daily"]);
     repo.commit("src/menu.ts", "Show the menu");
-    assert_eq!(proposed().as_deref(), Some("main"));
+    repo.git(&["checkout", "-q", "-b", "tips"]);
+    repo.commit("src/tips.ts", "Count the tips");
+    repo.git(&["checkout", "-q", "daily"]);
+    repo.git(&["merge", "-q", "--no-ff", "-m", "Merge tips", "tips"]);
+    repo.git(&["checkout", "-q", "-b", "receipts"]);
+    repo.commit("src/receipts.ts", "Print receipts");
+    repo.git(&["checkout", "-q", "daily"]);
+    repo
+}
+
+fn proposed(repo: &Repo) -> Option<String> {
+    history::proposed_branch(&repo.root(), None, &CancellationToken::new()).unwrap()
+}
+
+#[test]
+fn a_branch_that_others_are_cut_from_and_merged_into_is_proposed() {
+    let repo = worked_from_daily();
+    assert_eq!(proposed(&repo).as_deref(), Some("daily"));
+    repo.git(&["checkout", "-q", "receipts"]);
+    assert_eq!(proposed(&repo).as_deref(), Some("main"), "nothing starts from that one");
+    // It has all that was merged into `daily` with it, but `daily` was there first.
+    repo.git(&["checkout", "-q", "-b", "printer", "daily"]);
+    repo.commit("src/printer.ts", "Find the printer");
+    repo.git(&["checkout", "-q", "receipts"]);
+    assert_eq!(proposed(&repo).as_deref(), Some("main"), "cut from the branch that is worked from");
+    repo.git(&["checkout", "-q", "daily"]);
+    let later = Command::new("git")
+        .arg("-C")
+        .arg(repo.root())
+        .args(["branch", "idle"])
+        .env("GIT_COMMITTER_DATE", "@4000000000 +0000")
+        .status();
+    assert!(later.unwrap().success());
+    repo.commit("src/table.ts", "Number the tables");
+    assert_eq!(proposed(&repo).as_deref(), Some("daily"), "one that was only cut is no reason against it");
+    repo.git(&["checkout", "-q", "main"]);
+    repo.commit("src/logo.ts", "Our logo");
+    repo.git(&["checkout", "-q", "daily"]);
+    assert_eq!(proposed(&repo).as_deref(), Some("main"), "it lacks what is on main");
+}
+
+#[test]
+fn a_feature_branch_is_not_proposed() {
+    let repo = Repo::new();
+    assert_eq!(proposed(&repo), None);
+    repo.commit("README.md", "Orders");
+    // Two that are merged into main, which the new branch has with it.
+    for name in ["menu", "tips"] {
+        repo.git(&["checkout", "-q", "-b", name]);
+        repo.commit(&format!("src/{name}.ts"), name);
+        repo.git(&["checkout", "-q", "main"]);
+        repo.git(&["merge", "-q", "--no-ff", "-m", "Merge it", name]);
+    }
+    repo.git(&["checkout", "-q", "-b", "stack-1"]);
+    assert_eq!(proposed(&repo).as_deref(), Some("main"), "just cut");
+    // Changes that stand on each other.
+    for name in ["stack-2", "stack-3", "stack-4"] {
+        repo.commit(&format!("src/{name}.ts"), name);
+        repo.git(&["checkout", "-q", "-b", name]);
+    }
+    assert_eq!(proposed(&repo).as_deref(), Some("main"));
+}
+
+#[test]
+fn only_the_first_reading_proposes_a_branch() {
+    let repo = worked_from_daily();
+    let d = discovery();
+    let open = opened(&d, &repo);
+    let read = || {
+        read_branches(&open, None, &CancellationToken::new(), &|| {}).unwrap();
+        let setup = open.setup().unwrap();
+        (setup.delegation.branch, setup.facts.unwrap().branch.unwrap())
+    };
+    let known = |ahead: u32| SetupBranch { main: "main".into(), here: "daily".into(), ahead };
+    assert_eq!(read(), ("daily".to_owned(), known(3)));
+    open.ended(Ok(())).unwrap();
+    d.edit(&repo.paths(), 0, SetupEdit::SetBranch { branch: "main".into() }).unwrap();
+    assert_eq!(read().0, "main", "it was chosen");
+
+    // A setup from before there was a choice.
+    let other = worked_from_daily();
+    let d = discovery();
+    let open = opened(&d, &other);
+    open.change(|r, _| {
+        r.evidence.project.branch = "main".into();
+        Ok(())
+    })
+    .unwrap();
+    read_branches(&open, None, &CancellationToken::new(), &|| {}).unwrap();
+    assert_eq!(open.setup().unwrap().delegation.branch, "main");
 }
 
 #[cfg(unix)]

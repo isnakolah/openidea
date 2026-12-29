@@ -31,7 +31,7 @@ const WAITS = [styles.short, styles.long, styles.middle];
 const SAME = 8;
 const AWAY = 4;
 
-/** The proposed branch, the one the person is on, and the chosen one when it is neither. */
+/** The main branch, the one the person is on, and the chosen one when it is neither. */
 function branchItems({ facts, delegation, reading }: Setup): MenuItem[] {
   const now = delegation.branch;
   const names = [facts?.branch?.main ?? now, facts?.branch?.here ?? now, now];
