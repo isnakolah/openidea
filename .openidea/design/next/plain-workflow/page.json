@@ -6,7 +6,7 @@
     {
       "id": "one",
       "title": "One fact",
-      "caption": "The steps in the order they happen, each with who does it. Quick and With Checks fill them in. You look stays on while nobody else tests. This is the one I would build.",
+      "caption": "The steps in the order they happen, each with who does it. Quick and With Checks fill them in. You look stays on while nobody else tests.",
       "x": 0,
       "y": 0,
       "width": 1400,
@@ -58,6 +58,10 @@
     "options": [
       { "letter": "A", "title": "One Workflow fact", "tradeoff": "The whole way in one short list, and no way that contradicts itself. A press more to change only where it lands." },
       { "letter": "B", "title": "Two facts", "tradeoff": "Finished work stays as it is. Two answers must agree, so some rows are off and he has to find out why." }
-    ]
+    ],
+    "chosen": "A",
+    "by": "Lead",
+    "note": "The person said: build both of them. The Lead read it as this option.",
+    "at": "2026-12-29T09:20:00Z"
   }
 }

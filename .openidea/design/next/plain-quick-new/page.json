@@ -20,7 +20,7 @@
     {
       "id": "start",
       "title": "Every task starts quick",
-      "caption": "Say it and press Enter. The long form is one press away. This is the one I would build.",
+      "caption": "Say it and press Enter. The long form is one press away.",
       "x": 0,
       "y": 948,
       "width": 1400,
@@ -37,6 +37,10 @@
     "options": [
       { "letter": "A", "title": "Chosen for each task", "tradeoff": "Always plain what it costs. One more choice every time, before he has seen anything." },
       { "letter": "B", "title": "Every task starts quick", "tradeoff": "One line and go; he raises it when he has seen it. A risky change starts without checks unless he opens them or it touches what is only his." }
-    ]
+    ],
+    "chosen": "B",
+    "by": "Lead",
+    "note": "The person said: build both of them. The Lead read it as this option.",
+    "at": "2026-12-29T09:20:00Z"
   }
 }
