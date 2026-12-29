@@ -1609,7 +1609,8 @@ mod tests {
             for word in outside {
                 assert!(!plain.contains(word), "{of:?} hears of {word}: {plain}");
             }
-            let changes: [fn(&mut State); 3] = [
+            let changes: [fn(&mut State); 4] = [
+                |s| s.repositories.push(super::super::review::tests::payments(None)),
                 |s| s.delegation.landing = LandingMode::PullRequest { target: None },
                 |s| s.sources.push(ide_factory::setup::waiting(source::JIRA)),
                 |s| {
@@ -1664,8 +1665,11 @@ mod tests {
 
         // The Lead has to know that it can choose one.
         let lead = state.members.iter().find(|m| m.role == Role::Lead).unwrap().clone();
-        let (with, now) = said(&state, &lead);
-        let mut home = state.clone();
+        // Pull requests at home too: their words are not what the other repository adds.
+        let mut both = state.clone();
+        both.delegation.landing = LandingMode::PullRequest { target: None };
+        let (with, now) = said(&both, &lead);
+        let mut home = both.clone();
         home.repositories.clear();
         let (without, before) = said(&home, &lead);
         assert_ne!(now, before);
