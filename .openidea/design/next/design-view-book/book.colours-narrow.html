@@ -1,0 +1,716 @@
+<div class="ToolWindows__frame" style="--project-color:#e08855;--project-color-end:#e9806f;--project-gradient-x:28px;--project-tint:color-mix( in srgb, #e08855 22%, transparent );--project-fade-height:300px;--project-gradient:radial-gradient( 600px 300px at 28px 0, color-mix( in srgb, #e08855 22%, transparent ), transparent );box-sizing:border-box;width:760px;height:2000px">
+  <nav class="ToolWindows__stripe ToolWindows__stripeSideLeft" style="--stripe-button-w: 56px;overflow:hidden" aria-label="Tool windows" aria-orientation="vertical" role="toolbar">
+    <div class="ToolWindows__stripeGroup">
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-keyshortcuts="⌘1" aria-label="Project" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon">
+            <svg class="icons__icon icons__mono" data-icon="toolwindow-project@20" aria-hidden="true" height="20" width="20"></svg>
+          </span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-keyshortcuts="⌘0" aria-label="Commit" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon">
+            <svg class="icons__icon icons__mono" data-icon="toolwindow-commit@20" aria-hidden="true" height="20" width="20"></svg>
+          </span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot ToolWindows__stripeSlotEnd"></div>
+    </div>
+    <div class="ToolWindows__stripeSeparator" role="separator"></div>
+    <div class="ToolWindows__stripeGroup">
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-keyshortcuts="⌘7" aria-label="Structure" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon">
+            <svg class="icons__icon icons__mono" data-icon="toolwindow-structure@20" aria-hidden="true" height="20" width="20"></svg>
+          </span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot ToolWindows__stripeSlotEnd"></div>
+    </div>
+    <button class="ToolWindows__stripeButton ToolWindows__stripeMore" aria-expanded="false" aria-haspopup="menu" aria-label="More Tool Windows" type="button">
+      <svg class="icons__icon icons__mono" data-icon="more-horizontal@20" aria-hidden="true" height="20" width="20"></svg>
+    </button>
+    <div class="ToolWindows__stripeSpacer"></div>
+    <div class="ToolWindows__stripeGroup">
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-keyshortcuts="⌥F12" aria-label="Terminal" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon">
+            <svg class="icons__icon icons__mono" data-icon="toolwindow-terminal@20" aria-hidden="true" height="20" width="20"></svg>
+          </span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-keyshortcuts="⌘6" aria-label="Problems" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon">
+            <svg class="icons__icon icons__mono" data-icon="toolwindow-problems@20" aria-hidden="true" height="20" width="20"></svg>
+          </span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-label="API Runs" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon"><svg class="icons__icon icons__mono" data-icon="api-flow" aria-hidden="true" height="20" width="20"></svg></span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-keyshortcuts="⌘9" aria-label="Git" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon"><svg class="icons__icon icons__mono" data-icon="toolwindow-git@20" aria-hidden="true" height="20" width="20"></svg></span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot ToolWindows__stripeSlotEnd"></div>
+    </div>
+  </nav>
+  <div class="ToolWindows__stripeHandle" aria-label="Resize tool window bar" aria-orientation="vertical" role="separator" tabindex="0"></div>
+  <div class="ToolWindows__grid ToolWindows__widescreen" style="--tw-left: 0px; --gap-left: 0px; --tw-right: 0px; --gap-right: 0px; --tw-bottom: 0px; --gap-bottom: 0px;">
+    <div class="ToolWindows__island ToolWindows__editorIsland">
+      <div class="workbench-EditorArea__area BackgroundImage__surface BackgroundImage__glassClear" data-editor-area="">
+        <div class="view-EditorArea__area">
+          <div class="view-EditorArea__paneFrame view-EditorArea__paneFrameSingle">
+            <section class="view-EditorArea__pane" aria-label="Editor" data-focus-active="" data-focus-scope="">
+              <div class="src-ui-Tabs__strip src-ui-Tabs__editor view-EditorArea__tabs">
+                <div class="src-ui-Tabs__scroller" style="overflow:hidden" aria-label="Editor tabs" role="tablist">
+                  <div class="src-ui-Tabs__tab src-ui-Tabs__selected src-ui-Tabs__apart src-ui-Tabs__stuck" style="--tab-tint-strength: var(--file-tint-strength); --stuck-left: 0px;">
+                    <button class="src-ui-Tabs__tabButton" aria-selected="true" role="tab" tabindex="0" type="button">
+                      <svg class="icons__icon icons__mono src-ui-Tabs__tabIcon" data-icon="board-columns" aria-hidden="true" height="14" width="14"></svg>
+                      <span class="src-ui-Tabs__tabLabel">Work</span>
+                    </button>
+                  </div>
+                </div>
+                <div class="src-ui-Tabs__trailing"></div>
+              </div>
+              <div class="view-EditorArea__body">
+                <div class="view-EditorArea__content" role="tabpanel">
+                  <div class="view-EditorArea__kind view-EditorArea__kept" data-shown="focus focus-visible" tabindex="-1">
+                    <div class="AgentsFrame__frame">
+                      <div class="work__host">
+                        <div class="work__bar">
+                          <nav class="work__views" style="--all: 70px; --least: 70px;" aria-label="Views">
+                            <button class="work__view" aria-current="page" type="button"><span class="work__mark" aria-hidden="true"></span>Design</button>
+                          </nav>
+                          <div class="work__own">
+                            <div class="Design__bar Design__inTab" aria-label="Design book" role="toolbar">
+                              <button class="Button__iconButton Button__is-normal" aria-label="Show Names in the List" aria-pressed="true" title="" type="button">
+                                <svg class="icons__icon icons__mono" data-icon="layout" aria-hidden="true" height="16" width="16"></svg>
+                              </button>
+                              <div class="ChoiceGroup__segmented" aria-label="View" role="radiogroup">
+                                <button class="ChoiceGroup__segment ChoiceGroup__selected" aria-checked="true" role="radio" tabindex="0" type="button">
+                                  <span class="ChoiceGroup__label"><span class="ChoiceGroup__text">Book</span></span>
+                                </button>
+                                <button class="ChoiceGroup__segment" aria-checked="false" role="radio" type="button">
+                                  <span class="ChoiceGroup__label"><span class="ChoiceGroup__text">Canvas</span></span>
+                                </button>
+                                <button class="ChoiceGroup__segment" aria-checked="false" role="radio" type="button">
+                                  <span class="ChoiceGroup__label"><span class="ChoiceGroup__text">History</span></span>
+                                </button>
+                              </div>
+                              <span class="Design__grow"></span>
+                              <button class="Button__iconButton Button__is-normal" aria-label="Find in the Book" title="" type="button">
+                                <svg class="icons__icon icons__mono" data-icon="search" aria-hidden="true" height="16" width="16"></svg>
+                              </button>
+                              <button class="Button__iconButton Button__is-normal" aria-label="Add Designs…" title="" type="button">
+                                <svg class="icons__icon icons__mono" data-icon="plus" aria-hidden="true" height="16" width="16"></svg>
+                              </button>
+                              <span class="Design__fact">504 entries</span>
+                            </div>
+                          </div>
+                          <button class="Button__iconButton Button__is-normal" aria-expanded="false" aria-haspopup="menu" aria-label="More Pages" title="" type="button">
+                            <svg class="icons__icon icons__mono" data-icon="more" aria-hidden="true" height="16" width="16"></svg>
+                          </button>
+                        </div>
+                      </div>
+                      <div class="AgentsFrame__view">
+                        <div class="view-EditorArea__placeView">
+                          <div class="Design__design">
+                            <div class="Design__body">
+                              <nav class="Design__list Design__narrow" style="overflow:hidden" aria-label="Sections of the design book">
+                                <div class="Design__group" aria-label="Foundations" role="group">
+                                  <button class="Design__item Design__itemOn" aria-current="true" aria-label="Colours, 420" type="button">
+                                    <svg class="icons__icon icons__mono" data-icon="eyedropper" aria-hidden="true" height="14" width="14"></svg>
+                                  </button>
+                                  <button class="Design__item" aria-label="Typography, 18" type="button">
+                                    <svg class="icons__icon icons__mono" data-icon="text-lines" aria-hidden="true" height="14" width="14"></svg>
+                                  </button>
+                                  <button class="Design__item" aria-label="Spacing, 48" type="button">
+                                    <svg class="icons__icon icons__mono" data-icon="align-left" aria-hidden="true" height="14" width="14"></svg>
+                                  </button>
+                                </div>
+                                <div class="Design__group" aria-label="Parts" role="group">
+                                  <button class="Design__item" aria-label="Components, 7" type="button">
+                                    <svg class="icons__icon icons__mono" data-icon="module-outline" aria-hidden="true" height="14" width="14"></svg>
+                                  </button>
+                                  <button class="Design__item" aria-label="Screens, 5 + 1" type="button">
+                                    <svg class="icons__icon icons__mono" data-icon="mobile" aria-hidden="true" height="14" width="14"></svg>
+                                    <i class="Design__dot"></i>
+                                  </button>
+                                  <button class="Design__item" aria-label="Assets, 5" type="button">
+                                    <svg class="icons__icon icons__mono" data-icon="image" aria-hidden="true" height="14" width="14"></svg>
+                                  </button>
+                                </div>
+                              </nav>
+                              <div class="Design__stage">
+                                <div class="Book__book">
+                                  <div class="Book__entries new__room" style="overflow:hidden">
+                                    <div class="new__sheet">
+                                      <header class="new__head">
+                                        <h2>Colours</h2>
+                                        <span class="new__quiet">420 tokens</span>
+                                        <span class="new__quiet">
+                                          from
+                                          <button class="Book__link" aria-label="Open src/styles/tokens.css" type="button">3 files</button>
+                                        </span>
+                                        <span class="Design__grow"></span>
+                                        <button class="Chip__surface Chip__chip Chip__interactive" aria-pressed="false" type="button"><svg class="icons__icon icons__mono" data-icon="warning" aria-hidden="true" height="12" width="12"></svg>Nearly the same 14</button>
+                                        <button class="Chip__surface Chip__chip Chip__interactive" aria-pressed="false" type="button"><svg class="icons__icon icons__mono" data-icon="warning" aria-hidden="true" height="12" width="12"></svg>Hard to read 11</button>
+                                        <button class="Chip__surface Chip__chip Chip__interactive" aria-pressed="false" type="button">Not used 142</button>
+                                      </header>
+                                      <p class="new__sum">228 colours under 420 names.</p>
+                                      <section class="new__part" aria-label="Surfaces">
+                                        <h3>Surfaces<small>77 names, 40 colours</small></h3>
+                                        <div class="new__scene">
+                                          <div class="new__layer" style="background:#26282c;color:#d1d3d9;border-radius:10px;padding:0 8px 8px">
+                                            <button class="new__layerName" type="button"><span>frame</span><small>#26282c</small></button>
+                                            <div class="new__beside">
+                                              <div class="new__layer" style="background:#191a1c;color:#d1d3d9;flex:1;border-radius:10px">
+                                                <button class="new__layerName" type="button"><span>island</span><small>#191a1c</small></button>
+                                                <div class="new__stack">
+                                                  <div class="new__layer" style="background:#2e2f30;color:#d1d3d9;border-radius:4px">
+                                                    <button class="new__layerName" type="button"><span>hover</span><small>#2e2f30</small></button>
+                                                  </div>
+                                                  <div class="new__layer" style="background:#2a4371;color:#d1d3d9;border-radius:4px">
+                                                    <button class="new__layerName" type="button"><span>selected</span><small>#2a4371</small></button>
+                                                  </div>
+                                                  <div class="new__layer" style="background:#33353b;color:#d1d3d9;border-radius:4px">
+                                                    <button class="new__layerName" type="button"><span>tree-selected-inactive</span><small>#33353b</small></button>
+                                                  </div>
+                                                  <div class="new__layer" style="background:#233558;color:#d1d3d9;border-radius:4px">
+                                                    <button class="new__layerName" type="button"><span>tab-selected</span><small>#233558</small></button>
+                                                  </div>
+                                                </div>
+                                              </div>
+                                              <div class="new__layer" style="background:#191a1c;color:#d1d3d9;flex:1.3;border-radius:10px">
+                                                <button class="new__layerName" type="button"><span>editor</span><small>#191a1c</small></button>
+                                                <div class="new__layer" style="background:#1f2024;color:#d1d3d9;">
+                                                  <button class="new__layerName" type="button"><span>current-line</span><small>#1f2024</small></button>
+                                                </div>
+                                                <div class="new__layer" style="background:#214283;color:#d1d3d9;">
+                                                  <button class="new__layerName" type="button"><span>editor-selection</span><small>#214283</small></button>
+                                                </div>
+                                                <div class="new__layer" style="background:#212326;color:#d1d3d9;margin:8px;border-radius:8px">
+                                                  <button class="new__layerName" type="button"><span>elev</span><small>#212326</small></button>
+                                                  <div class="new__layer" style="background:#191a1c;color:#d1d3d9;border-radius:4px;box-shadow:inset 0 0 0 1px #40434a">
+                                                    <button class="new__layerName" type="button"><span>field</span><small>#191a1c</small></button>
+                                                  </div>
+                                                </div>
+                                              </div>
+                                              <div class="new__layer" style="background:#26282c;color:#d1d3d9;flex:1;border-radius:8px;box-shadow:0 0 0 1px #33353b">
+                                                <button class="new__layerName" type="button"><span>popup</span><small>#26282c</small></button>
+                                                <div class="new__layer" style="background:#26282c;color:#d1d3d9;margin:0 8px;border-radius:4px">
+                                                  <button class="new__layerName" type="button"><span>control</span><small>#26282c</small></button>
+                                                </div>
+                                                <div class="new__layer" style="background:#33353b;color:#d1d3d9;margin:8px;border-radius:6px">
+                                                  <button class="new__layerName" type="button"><span>tooltip</span><small>#33353b</small></button>
+                                                </div>
+                                              </div>
+                                            </div>
+                                          </div>
+                                        </div>
+                                        <div class="new__crows">
+                                          <button class="new__crow" aria-label="bg-hover: #2e2f30, 2,682 uses" aria-pressed="false" type="button">
+                                            <i class="new__dab" style="background:#2e2f30"></i>
+                                            <span class="new__cname">hover</span>
+                                            <span class="new__cvalue">#2e2f30</span>
+                                            <span class="new__cuses">2,682</span>
+                                          </button>
+                                          <button class="new__crow" aria-label="bg-island, bg-field, bg-editor, bg-app, bg-input, bg-dialog, bg-editor-gutter, bg-checkbox, bg-toggle-off, bg-console: #191a1c, 2,106 uses" aria-pressed="false" type="button"><i class="new__dab" style="background:#191a1c"></i><span class="new__cname">island<small>field, editor +7</small></span><span class="new__cvalue">#191a1c</span><span class="new__cuses">2,106</span></button>
+                                          <button class="new__crow" aria-label="bg-elev, bg-editor-inline: #212326, 1,476 uses" aria-pressed="false" type="button"><i class="new__dab" style="background:#212326"></i><span class="new__cname">elev<small>editor-inline</small></span><span class="new__cvalue">#212326</span><span class="new__cuses">1,476</span></button>
+                                          <button class="new__crow" aria-label="bg-popup, bg-frame, bg-control, bg-popup-inline, bg-message-dialog, bg-popup-advertiser, bg-tab-selected-inactive, bg-backdrop, bg-stripe: #26282c, 1,077 uses" aria-pressed="false" type="button"><i class="new__dab" style="background:#26282c"></i><span class="new__cname">popup<small>frame, control +6</small></span><span class="new__cvalue">#26282c</span><span class="new__cuses">1,077</span></button>
+                                          <button class="new__crow" aria-label="bg-selected, bg-tree-selected, bg-list-selected: #2a4371, 992 uses" aria-pressed="false" type="button"><i class="new__dab" style="background:#2a4371"></i><span class="new__cname">selected<small>tree-selected, list-selected</small></span><span class="new__cvalue">#2a4371</span><span class="new__cuses">992</span></button>
+                                        </div>
+                                        <button class="Button__button Button__ghost Button__small new__fold2" type="button"><svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>35 more</button>
+                                      </section>
+                                      <section class="new__part" aria-label="Text">
+                                        <h3>Text<small>34 names, 18 colours</small></h3>
+                                        <div class="new__trows">
+                                          <button class="new__trow" aria-label="fg, fg-emphasis, fg-tooltip, fg-stripe-tooltip on bg-island: 11.6 to 1, reads well" aria-pressed="false" type="button"><span class="new__sample" style="background:#191a1c;color:#d1d3d9">Find in Files</span><span class="new__cname">fg<small>emphasis, tooltip +1</small></span><span class="new__on"></span><span class="new__cvalue">#d1d3d9</span><span class="new__ratio">11.6<small>reads well</small></span></button>
+                                          <button class="new__trow" aria-label="fg-strong on bg-island: 13.3 to 1, reads well" aria-pressed="false" type="button"><span class="new__sample" style="background:#191a1c;color:#dfe1e5">TableService.ts</span><span class="new__cname">strong</span><span class="new__on"></span><span class="new__cvalue">#dfe1e5</span><span class="new__ratio">13.3<small>reads well</small></span></button>
+                                          <button class="new__trow" aria-label="fg-secondary, fg-stripe-label on bg-island: 6.8 to 1, reads well" aria-pressed="false" type="button"><span class="new__sample" style="background:#191a1c;color:#9fa2a8">3 files changed</span><span class="new__cname">secondary<small>stripe-label</small></span><span class="new__on"></span><span class="new__cvalue">#9fa2a8</span><span class="new__ratio">6.8<small>reads well</small></span></button>
+                                          <button class="new__trow" aria-label="fg-muted, fg-deprecated on bg-island: 5.4 to 1, reads well" aria-pressed="false" type="button"><span class="new__sample" style="background:#191a1c;color:#8c8f95">Updated 5 minutes ago</span><span class="new__cname">muted<small>deprecated</small></span><span class="new__on"></span><span class="new__cvalue">#8c8f95</span><span class="new__ratio">5.4<small>reads well</small></span></button>
+                                          <button class="new__trow" aria-label="fg-editor on bg-editor: 9.4 to 1, reads well" aria-pressed="false" type="button"><span class="new__sample" style="background:#191a1c;color:#bcbec4">holds.create(table)</span><span class="new__cname">editor</span><span class="new__on">on bg-editor</span><span class="new__cvalue">#bcbec4</span><span class="new__ratio">9.4<small>reads well</small></span></button>
+                                          <button class="new__trow" aria-label="fg-faint on bg-island: 2.9 to 1, too faint" aria-pressed="false" type="button"><span class="new__sample" style="background:#191a1c;color:#5f6269">No description</span><span class="new__cname">faint</span><span class="new__on"></span><span class="new__cvalue">#5f6269</span><span class="new__ratio new__warn">2.9<small>too faint</small></span></button>
+                                          <button class="new__trow" aria-label="fg-subtle, fg-toggle-off on bg-island: 3.8 to 1, large text only" aria-pressed="false" type="button"><span class="new__sample" style="background:#191a1c;color:#73767c">main</span><span class="new__cname">subtle<small>toggle-off</small></span><span class="new__on"></span><span class="new__cvalue">#73767c</span><span class="new__ratio new__warn">3.8<small>large text only</small></span></button>
+                                          <button class="new__trow" aria-label="fg-icon on bg-island: 11.3 to 1, reads well" aria-pressed="false" type="button"><span class="new__sample" style="background:#191a1c;color:#ced0d6">Run Debug Stop</span><span class="new__cname">icon</span><span class="new__on"></span><span class="new__cvalue">#ced0d6</span><span class="new__ratio">11.3<small>reads well</small></span></button>
+                                          <button class="new__trow" aria-label="fg-list-match, fg-on-agent, fg-search-match on bg-list-match: 6.3 to 1, reads well" aria-pressed="false" type="button"><span class="new__sample" style="background:#ba9752;color:#191a1c">Service</span><span class="new__cname">list-match<small>on-agent, search-match</small></span><span class="new__on">on bg-list-match</span><span class="new__cvalue">#191a1c</span><span class="new__ratio">6.3<small>reads well</small></span></button>
+                                        </div>
+                                        <button class="Button__button Button__ghost Button__small new__fold2" type="button"><svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>9 more</button>
+                                      </section>
+                                      <section class="new__part" aria-label="Borders">
+                                        <h3>Borders<small>22 names, 11 colours</small></h3>
+                                        <div class="new__frames">
+                                          <button class="new__frameBox" style="background:#191a1c;box-shadow:inset 0 0 0 1px #33353b" aria-label="border-content, border-popup, border-tooltip, border-stripe-tooltip" type="button">
+                                            <span>content</span>
+                                            <small>#33353b</small>
+                                          </button>
+                                          <button class="new__frameBox" style="background:#191a1c;box-shadow:inset 0 0 0 1px #40434a" aria-label="border-strong, border-button, border-window, border-tab-selected-inactive" type="button">
+                                            <span>strong</span>
+                                            <small>#40434a</small>
+                                          </button>
+                                          <button class="new__frameBox" style="background:#191a1c;box-shadow:inset 0 0 0 1px #26282c" aria-label="border, border-editor-tabs, border-gutter" type="button">
+                                            <span>border</span>
+                                            <small>#26282c</small>
+                                          </button>
+                                          <button class="new__frameBox" style="background:#191a1c;box-shadow:inset 0 0 0 1px #2e4d89" aria-label="border-tab-selected, border-feedback-info" type="button">
+                                            <span>tab-selected</span>
+                                            <small>#2e4d89</small>
+                                          </button>
+                                          <button class="new__frameBox" style="background:#191a1c;box-shadow:inset 0 0 0 1px #694820" aria-label="border-feedback-warning" type="button">
+                                            <span>feedback-warning</span>
+                                            <small>#694820</small>
+                                          </button>
+                                          <button class="new__frameBox" style="background:#191a1c;box-shadow:inset 0 0 0 1px #80383e" aria-label="border-feedback-error" type="button">
+                                            <span>feedback-error</span>
+                                            <small>#80383e</small>
+                                          </button>
+                                          <button class="new__frameBox" style="background:#191a1c;box-shadow:inset 0 0 0 1px #29583c" aria-label="border-feedback-success" type="button">
+                                            <span>feedback-success</span>
+                                            <small>#29583c</small>
+                                          </button>
+                                          <button class="new__frameBox" style="background:#191a1c;box-shadow:inset 0 0 0 1px #5f6269" aria-label="border-checkbox, border-toggle" type="button">
+                                            <span>checkbox</span>
+                                            <small>#5f6269</small>
+                                          </button>
+                                          <button class="new__frameBox" style="background:#191a1c;box-shadow:inset 0 0 0 1px #323438" aria-label="border-right-margin, border-indent-guide" type="button">
+                                            <span>right-margin</span>
+                                            <small>#323438</small>
+                                          </button>
+                                          <button class="new__frameBox" style="background:#191a1c;box-shadow:inset 0 0 0 1px #394d3f" aria-label="border-doc-comment-guide" type="button">
+                                            <span>doc-comment-guide</span>
+                                            <small>#394d3f</small>
+                                          </button>
+                                          <button class="new__frameBox" style="background:#191a1c;box-shadow:inset 0 0 0 1px #4e5157" aria-label="border-indent-guide-active" type="button">
+                                            <span>indent-guide-active</span>
+                                            <small>#4e5157</small>
+                                          </button>
+                                        </div>
+                                      </section>
+                                      <section class="new__part" aria-label="Accent and feedback">
+                                        <h3>Accent and feedback<small>15 names, 12 colours</small></h3>
+                                        <div class="new__banners">
+                                          <div class="new__banner" style="background:#56272b;box-shadow:inset 0 0 0 1px #80383e">
+                                            <span style="color:#f57e84"><svg class="icons__icon icons__mono" data-icon="warning" aria-hidden="true" height="16" width="16"></svg></span>
+                                            <span style="color:#d1d3d9">The build failed</span>
+                                            <span class="Design__grow"></span>
+                                            <small style="color:#f57e84">danger</small>
+                                          </div>
+                                          <div class="new__banner" style="background:#44321d;box-shadow:inset 0 0 0 1px #694820">
+                                            <span style="color:#d59637"><svg class="icons__icon icons__mono" data-icon="warning" aria-hidden="true" height="16" width="16"></svg></span>
+                                            <span style="color:#d1d3d9">2 files changed on disk</span>
+                                            <span class="Design__grow"></span>
+                                            <small style="color:#d59637">warning</small>
+                                          </div>
+                                          <div class="new__banner" style="background:#203b2a;box-shadow:inset 0 0 0 1px #29583c">
+                                            <span style="color:#6db083"><svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="16" width="16"></svg></span>
+                                            <span style="color:#d1d3d9">24 tests passed</span>
+                                            <span class="Design__grow"></span>
+                                            <small style="color:#6db083">success</small>
+                                          </div>
+                                          <div class="new__banner" style="background:#233558;box-shadow:inset 0 0 0 1px #2e4d89">
+                                            <span style="color:#548af7"><svg class="icons__icon icons__mono" data-icon="info" aria-hidden="true" height="16" width="16"></svg></span>
+                                            <span style="color:#d1d3d9">A new version is ready</span>
+                                            <span class="Design__grow"></span>
+                                            <small style="color:#548af7">info</small>
+                                          </div>
+                                        </div>
+                                        <div class="new__accents" style="background:#191a1c">
+                                          <span class="new__press" style="background:#3871e1;color:#ffffff">Commit</span>
+                                          <span style="color:#71a1fe">Show the log</span>
+                                          <span style="color:#92b7ff;text-decoration:underline">Show the log</span>
+                                          <span class="new__press" style="background:#191a1c;color:#d1d3d9;box-shadow:0 0 0 2px #3871e1">main</span>
+                                          <span class="new__press" style="background:linear-gradient(color-mix(in srgb, #3871e1 16%, transparent),color-mix(in srgb, #3871e1 16%, transparent)),#191a1c;color:#d1d3d9">
+                                            accent-soft
+                                          </span>
+                                          <span style="color:#d1d3d9;text-decoration:underline wavy #fa6675">tabel</span>
+                                          <span style="color:#d1d3d9;text-decoration:underline wavy #f2c55c">unused</span>
+                                        </div>
+                                        <div class="new__crows">
+                                          <button class="new__crow" aria-label="accent, focus-ring, accent-hover: #3871e1, 3,163 uses" aria-pressed="false" type="button"><i class="new__dab" style="background:#3871e1"></i><span class="new__cname">accent<small>focus-ring, accent-hover</small></span><span class="new__cvalue">#3871e1</span><span class="new__cuses">3,163</span></button>
+                                          <button class="new__crow" aria-label="danger: #f57e84, 1,463 uses" aria-pressed="false" type="button">
+                                            <i class="new__dab" style="background:#f57e84"></i>
+                                            <span class="new__cname">danger</span>
+                                            <span class="new__cvalue">#f57e84</span>
+                                            <span class="new__cuses">1,463</span>
+                                          </button>
+                                          <button class="new__crow" aria-label="link: #71a1fe, 1,327 uses" aria-pressed="false" type="button">
+                                            <i class="new__dab" style="background:#71a1fe"></i>
+                                            <span class="new__cname">link</span>
+                                            <span class="new__cvalue">#71a1fe</span>
+                                            <span class="new__cuses">1,327</span>
+                                          </button>
+                                          <button class="new__crow" aria-label="warning: #d59637, 1,182 uses" aria-pressed="false" type="button">
+                                            <i class="new__dab" style="background:#d59637"></i>
+                                            <span class="new__cname">warning</span>
+                                            <span class="new__cvalue">#d59637</span>
+                                            <span class="new__cuses">1,182</span>
+                                          </button>
+                                          <button class="new__crow" aria-label="success: #6db083, 818 uses" aria-pressed="false" type="button">
+                                            <i class="new__dab" style="background:#6db083"></i>
+                                            <span class="new__cname">success</span>
+                                            <span class="new__cvalue">#6db083</span>
+                                            <span class="new__cuses">818</span>
+                                          </button>
+                                          <button class="new__crow" aria-label="info, focus-ring-bar: #548af7, 488 uses" aria-pressed="false" type="button"><i class="new__dab" style="background:#548af7"></i><span class="new__cname">info<small>focus-ring-bar</small></span><span class="new__cvalue">#548af7</span><span class="new__cuses">488</span></button>
+                                        </div>
+                                        <button class="Button__button Button__ghost Button__small new__fold2" type="button"><svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>6 more</button>
+                                      </section>
+                                      <section class="new__part" aria-label="Syntax">
+                                        <h3>Syntax<small>94 names, 39 colours</small></h3>
+                                        <div class="new__code" style="background:#191a1c;color:#bcbec4">
+                                          <div class="new__cl">
+                                            <span class="new__ln" style="color:#4b5059">1</span>
+                                            <span><span style="color:#5f826b">/** Holds a table until the guest has paid. */</span></span>
+                                          </div>
+                                          <div class="new__cl"><span class="new__ln" style="color:#4b5059">2</span><span><span style="color:#b3ae60">@Injectable</span>()</span></div>
+                                          <div class="new__cl">
+                                            <span class="new__ln" style="color:#4b5059">3</span>
+                                            <span><span style="color:#cf8e6d">export class </span><span style="color:#bcbec4">TableService</span> {</span>
+                                          </div>
+                                          <div class="new__cl"><span class="new__ln" style="color:#4b5059">4</span><span style="padding-inline-start:2ch"><span style="color:#cf8e6d">readonly </span><span style="color:#c77dbb">minutes</span> = <span style="color:#2aacb8">15</span>;</span></div>
+                                          <div class="new__cl"><span class="new__ln" style="color:#4b5059">5</span><span style="padding-inline-start:2ch"><span style="color:#cf8e6d">async </span><span style="color:#56a8f5">hold</span>(<span style="color:#bcbec4">table</span>: <span style="color:#bcbec4">Table</span>, <span style="color:#bcbec4">guest</span> = <span style="color:#6aab73">"Noor"</span>): <span style="color:#bcbec4">Promise</span>&lt;<span style="color:#bcbec4">Hold</span>&gt; {</span></div>
+                                          <div class="new__cl">
+                                            <span class="new__ln" style="color:#4b5059">6</span>
+                                            <span style="padding-inline-start:4ch"><span style="color:#7a7e85">// Free again when the time is over.</span></span>
+                                          </div>
+                                          <div class="new__cl"><span class="new__ln" style="color:#4b5059">7</span><span style="padding-inline-start:4ch"><span style="color:#cf8e6d">return this</span>.<span style="color:#c77dbb">holds</span>.<span style="color:#bcbec4">create</span>({ table, guest, until: <span style="color:#bcbec4">later</span>(<span style="color:#c77dbb">MINUTE</span> * <span style="color:#cf8e6d">this</span>.<span style="color:#c77dbb">minutes</span>) });</span></div>
+                                          <div class="new__cl"><span class="new__ln" style="color:#4b5059">8</span><span style="padding-inline-start:2ch">}</span></div>
+                                          <div class="new__cl"><span class="new__ln" style="color:#4b5059">9</span><span>}</span></div>
+                                        </div>
+                                        <div class="new__crows">
+                                          <button class="new__crow" aria-label="syn-property, syn-constant, syn-php-variable, syn-python-class-attribute, syn-python-constant, syn-python-property, syn-scala-enum-entry, syn-scala-val, syn-scala-var, syn-sql-column: #c77dbb, 289 uses" aria-pressed="false" type="button"><i class="new__dab" style="background:#c77dbb"></i><span class="new__cname">property<small>constant, php-variable +7</small></span><span class="new__cvalue">#c77dbb</span><span class="new__cuses">289</span></button>
+                                          <button class="new__crow" aria-label="syn-type, syn-variable, syn-punct, syn-function-call, syn-global, syn-param, syn-attribute, syn-namespace, syn-python-annotation, syn-python-braces, syn-python-brackets, syn-python-global-variable, syn-python-instance-attribute, syn-python-local-variable, syn-python-method-call, syn-python-parentheses, syn-python-type-parameter, syn-scala-class, syn-scala-enum, syn-scala-implicit-parameter, syn-scala-local-variable, syn-scala-object, syn-scala-pattern-variable, syn-scala-trait, syn-scala-type-alias, syn-sql-table: #bcbec4, 260 uses" aria-pressed="false" type="button"><i class="new__dab" style="background:#bcbec4"></i><span class="new__cname">type<small>variable, punct +23</small></span><span class="new__cvalue">#bcbec4</span><span class="new__cuses">260</span></button>
+                                          <button class="new__crow" aria-label="syn-string, syn-markup-code, syn-sql-string: #6aab73, 205 uses" aria-pressed="false" type="button"><i class="new__dab" style="background:#6aab73"></i><span class="new__cname">string<small>markup-code, sql-string</small></span><span class="new__cvalue">#6aab73</span><span class="new__cuses">205</span></button>
+                                          <button class="new__crow" aria-label="syn-keyword, syn-escape, syn-markup-heading, syn-python-format, syn-sql-keyword: #cf8e6d, 203 uses" aria-pressed="false" type="button"><i class="new__dab" style="background:#cf8e6d"></i><span class="new__cname">keyword<small>escape, markup-heading +2</small></span><span class="new__cvalue">#cf8e6d</span><span class="new__cuses">203</span></button>
+                                          <button class="new__crow" aria-label="syn-number, syn-sql-number, syn-sql-parameter: #2aacb8, 197 uses" aria-pressed="false" type="button"><i class="new__dab" style="background:#2aacb8"></i><span class="new__cname">number<small>sql-number, sql-parameter</small></span><span class="new__cvalue">#2aacb8</span><span class="new__cuses">197</span></button>
+                                          <button class="new__crow" aria-label="syn-function, syn-php-function-call, syn-python-nested-function: #56a8f5, 196 uses" aria-pressed="false" type="button"><i class="new__dab" style="background:#56a8f5"></i><span class="new__cname">function<small>php-function-call, python-nested-function</small></span><span class="new__cvalue">#56a8f5</span><span class="new__cuses">196</span></button>
+                                          <button class="new__crow" aria-label="syn-comment, syn-sql-comment: #7a7e85, 188 uses" aria-pressed="false" type="button"><i class="new__dab" style="background:#7a7e85"></i><span class="new__cname">comment<small>sql-comment</small></span><span class="new__cvalue">#7a7e85</span><span class="new__cuses">188</span></button>
+                                          <button class="new__crow" aria-label="syn-annotation, syn-decorator: #b3ae60, 187 uses" aria-pressed="false" type="button"><i class="new__dab" style="background:#b3ae60"></i><span class="new__cname">annotation<small>decorator</small></span><span class="new__cvalue">#b3ae60</span><span class="new__cuses">187</span></button>
+                                          <button class="new__crow" aria-label="syn-shell-command: #c57633, 171 uses" aria-pressed="false" type="button">
+                                            <i class="new__dab" style="background:#c57633"></i>
+                                            <span class="new__cname">shell-command</span>
+                                            <span class="new__cvalue">#c57633</span>
+                                            <span class="new__cuses">171</span>
+                                          </button>
+                                          <button class="new__crow" aria-label="syn-tag: #d5b778, 76 uses" aria-pressed="false" type="button">
+                                            <i class="new__dab" style="background:#d5b778"></i>
+                                            <span class="new__cname">tag</span>
+                                            <span class="new__cvalue">#d5b778</span>
+                                            <span class="new__cuses">76</span>
+                                          </button>
+                                        </div>
+                                        <button class="Button__button Button__ghost Button__small new__fold2" type="button"><svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>29 more</button>
+                                      </section>
+                                      <section class="new__part" aria-label="Version control">
+                                        <h3>Version control<small>19 colours</small></h3>
+                                        <div class="new__vc" style="background:#191a1c;color:#bcbec4">
+                                          <div class="new__files"><span style="color:#70aeff">TableService.ts<small>modified</small></span><span style="color:#73bd79">Hold.ts<small>added</small></span><span style="color:#6f737a">OldHold.ts<small>deleted</small></span><span style="color:#de6a66">package.json<small>conflict</small></span><span style="color:#e88f89">notes.md<small>untracked</small></span><span style="color:#d69a6b">.env.local<small>ignored</small></span></div>
+                                          <div class="new__diff">
+                                            <div class="new__dl" style="background:#385570">
+                                              <i style="background:#375fad"></i>
+                                              <span style="padding-inline-start:2ch">readonly minutes = 15;</span>
+                                              <small>diff-modified</small>
+                                            </div>
+                                            <div class="new__dl"><i></i><span style="padding-inline-start:2ch">async hold(table: Table) {</span><small></small></div>
+                                            <div class="new__dl" style="background:#294436">
+                                              <i style="background:#549159"></i>
+                                              <span style="padding-inline-start:4ch">await this.free(table);</span>
+                                              <small>diff-inserted</small>
+                                            </div>
+                                            <div class="new__dl" style="background:#484a4a">
+                                              <i style="background:#868a91"></i>
+                                              <span style="padding-inline-start:4ch">this.log(table);</span>
+                                              <small>diff-deleted</small>
+                                            </div>
+                                            <div class="new__dl" style="background:#45302b"><i></i><span style="padding-inline-start:4ch">return this.holds;</span><small>diff-conflict</small></div>
+                                          </div>
+                                        </div>
+                                        <div class="new__crows">
+                                          <button class="new__crow" aria-label="vcs-added: #73bd79, 34 uses" aria-pressed="false" type="button">
+                                            <i class="new__dab" style="background:#73bd79"></i>
+                                            <span class="new__cname">vcs-added</span>
+                                            <span class="new__cvalue">#73bd79</span>
+                                            <span class="new__cuses">34</span>
+                                          </button>
+                                          <button class="new__crow" aria-label="vcs-modified: #70aeff, 29 uses" aria-pressed="false" type="button">
+                                            <i class="new__dab" style="background:#70aeff"></i>
+                                            <span class="new__cname">vcs-modified</span>
+                                            <span class="new__cvalue">#70aeff</span>
+                                            <span class="new__cuses">29</span>
+                                          </button>
+                                          <button class="new__crow" aria-label="vcs-deleted: #6f737a, 20 uses" aria-pressed="false" type="button">
+                                            <i class="new__dab" style="background:#6f737a"></i>
+                                            <span class="new__cname">vcs-deleted</span>
+                                            <span class="new__cvalue">#6f737a</span>
+                                            <span class="new__cuses">20</span>
+                                          </button>
+                                          <button class="new__crow" aria-label="diff-deleted: #484a4a, 17 uses" aria-pressed="false" type="button">
+                                            <i class="new__dab" style="background:#484a4a"></i>
+                                            <span class="new__cname">diff-deleted</span>
+                                            <span class="new__cvalue">#484a4a</span>
+                                            <span class="new__cuses">17</span>
+                                          </button>
+                                        </div>
+                                        <button class="Button__button Button__ghost Button__small new__fold2" type="button"><svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>15 more</button>
+                                      </section>
+                                      <section class="new__part" aria-label="Terminal">
+                                        <h3>Terminal<small>32 names, 30 colours</small></h3>
+                                        <div class="new__strips">
+                                          <div class="new__strip new__stripHead">
+                                            <span></span>
+                                            <div>
+                                              <small>black</small>
+                                              <small>red</small>
+                                              <small>green</small>
+                                              <small>yellow</small>
+                                              <small>blue</small>
+                                              <small>magenta</small>
+                                              <small>cyan</small>
+                                              <small>white</small>
+                                            </div>
+                                          </div>
+                                          <div class="new__strip">
+                                            <span class="new__cname">ansi</span>
+                                            <div>
+                                              <button style="background:#000000" aria-label="ansi-black, #000000" type="button"></button>
+                                              <button style="background:#f0524f" aria-label="ansi-red, #f0524f" type="button"></button>
+                                              <button style="background:#5c962c" aria-label="ansi-green, #5c962c" type="button"></button>
+                                              <button style="background:#a68a0d" aria-label="ansi-yellow, #a68a0d" type="button"></button>
+                                              <button style="background:#3993d4" aria-label="ansi-blue, #3993d4" type="button"></button>
+                                              <button style="background:#a771bf" aria-label="ansi-magenta, #a771bf" type="button"></button>
+                                              <button style="background:#00a3a3" aria-label="ansi-cyan, #00a3a3" type="button"></button>
+                                              <button style="background:#808080" aria-label="ansi-white, #808080" type="button"></button>
+                                            </div>
+                                          </div>
+                                          <div class="new__strip">
+                                            <span class="new__cname">ansi-bright</span>
+                                            <div>
+                                              <button style="background:#595959" aria-label="ansi-bright-black, #595959" type="button"></button>
+                                              <button style="background:#ff4050" aria-label="ansi-bright-red, #ff4050" type="button"></button>
+                                              <button style="background:#4fc414" aria-label="ansi-bright-green, #4fc414" type="button"></button>
+                                              <button style="background:#e5bf00" aria-label="ansi-bright-yellow, #e5bf00" type="button"></button>
+                                              <button style="background:#1fb0ff" aria-label="ansi-bright-blue, #1fb0ff" type="button"></button>
+                                              <button style="background:#ed7eed" aria-label="ansi-bright-magenta, #ed7eed" type="button"></button>
+                                              <button style="background:#00e5e5" aria-label="ansi-bright-cyan, #00e5e5" type="button"></button>
+                                              <button style="background:#ffffff" aria-label="ansi-bright-white, #ffffff" type="button"></button>
+                                            </div>
+                                          </div>
+                                          <div class="new__strip">
+                                            <span class="new__cname">terminal-ansi</span>
+                                            <div>
+                                              <button style="background:#000000" aria-label="terminal-ansi-black, #000000" type="button"></button>
+                                              <button style="background:#f27481" aria-label="terminal-ansi-red, #f27481" type="button"></button>
+                                              <button style="background:#6bcc62" aria-label="terminal-ansi-green, #6bcc62" type="button"></button>
+                                              <button style="background:#e0ce70" aria-label="terminal-ansi-yellow, #e0ce70" type="button"></button>
+                                              <button style="background:#5594fa" aria-label="terminal-ansi-blue, #5594fa" type="button"></button>
+                                              <button style="background:#c092fa" aria-label="terminal-ansi-magenta, #c092fa" type="button"></button>
+                                              <button style="background:#47ccbd" aria-label="terminal-ansi-cyan, #47ccbd" type="button"></button>
+                                              <button style="background:#ced0d6" aria-label="terminal-ansi-white, #ced0d6" type="button"></button>
+                                            </div>
+                                          </div>
+                                          <div class="new__strip">
+                                            <span class="new__cname">terminal-ansi-bright</span>
+                                            <div>
+                                              <button style="background:#4e5157" aria-label="terminal-ansi-bright-black, #4e5157" type="button"></button>
+                                              <button style="background:#ff6b7a" aria-label="terminal-ansi-bright-red, #ff6b7a" type="button"></button>
+                                              <button style="background:#67ff59" aria-label="terminal-ansi-bright-green, #67ff59" type="button"></button>
+                                              <button style="background:#ffec1a" aria-label="terminal-ansi-bright-yellow, #ffec1a" type="button"></button>
+                                              <button style="background:#3399ff" aria-label="terminal-ansi-bright-blue, #3399ff" type="button"></button>
+                                              <button style="background:#d970ff" aria-label="terminal-ansi-bright-magenta, #d970ff" type="button"></button>
+                                              <button style="background:#40ffe9" aria-label="terminal-ansi-bright-cyan, #40ffe9" type="button"></button>
+                                              <button style="background:#ffffff" aria-label="terminal-ansi-bright-white, #ffffff" type="button"></button>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </section>
+                                      <section class="new__part" aria-label="Agents">
+                                        <h3>Agents<small>6 colours</small></h3>
+                                        <div class="new__accents" style="background:#191a1c"><span class="new__agent" style="color:#b3ae60"><i style="background:#b3ae60"></i>Lead<small>role-lead</small></span><span class="new__agent" style="color:#2aa395"><i style="background:#2aa395"></i>Builder<small>role-builder</small></span><span class="new__agent" style="color:#6db083"><i style="background:#6db083"></i>Tester<small>role-tester</small></span><span class="new__agent" style="color:#c77dbb"><i style="background:#c77dbb"></i>Reviewer<small>role-reviewer</small></span><span class="new__agent" style="color:#d97757"><i style="background:#d97757"></i>Claude<small>agent-claude</small></span><span class="new__agent" style="color:#dfe1e5"><i style="background:#dfe1e5"></i>Another agent<small>agent-default</small></span></div>
+                                      </section>
+                                      <section class="new__part" aria-label="Sets">
+                                        <h3>Sets<small>57 names, 48 colours</small></h3>
+                                        <div class="new__strips">
+                                          <div class="new__strip">
+                                            <span class="new__cname">repo-color<small>14</small></span>
+                                            <div>
+                                              <button style="background:#865762" aria-label="repo-color-1, #865762" type="button"></button>
+                                              <button style="background:#436946" aria-label="repo-color-2, #436946" type="button"></button>
+                                              <button style="background:#5b53af" aria-label="repo-color-3, #5b53af" type="button"></button>
+                                              <button style="background:#825845" aria-label="repo-color-4, #825845" type="button"></button>
+                                              <button style="background:#389895" aria-label="repo-color-5, #389895" type="button"></button>
+                                              <button style="background:#826a41" aria-label="repo-color-6, #826a41" type="button"></button>
+                                              <button style="background:#88458a" aria-label="repo-color-7, #88458a" type="button"></button>
+                                              <button style="background:#947259" aria-label="repo-color-8, #947259" type="button"></button>
+                                              <button style="background:#178e63" aria-label="repo-color-9, #178e63" type="button"></button>
+                                              <button style="background:#583d7a" aria-label="repo-color-10, #583d7a" type="button"></button>
+                                              <button style="background:#227985" aria-label="repo-color-11, #227985" type="button"></button>
+                                              <button style="background:#875887" aria-label="repo-color-12, #875887" type="button"></button>
+                                              <button style="background:#8c7b58" aria-label="repo-color-13, #8c7b58" type="button"></button>
+                                              <button style="background:#5a5d6b" aria-label="repo-color-14, #5a5d6b" type="button"></button>
+                                            </div>
+                                          </div>
+                                          <div class="new__strip">
+                                            <span class="new__cname">project-color<small>9</small></span>
+                                            <div>
+                                              <button style="background:#e08855" aria-label="project-color-1, #e08855" type="button"></button>
+                                              <button style="background:#b08b14" aria-label="project-color-2, #b08b14" type="button"></button>
+                                              <button style="background:#a1a359" aria-label="project-color-3, #a1a359" type="button"></button>
+                                              <button style="background:#3b92b8" aria-label="project-color-4, #3b92b8" type="button"></button>
+                                              <button style="background:#3574f0" aria-label="project-color-5, #3574f0" type="button"></button>
+                                              <button style="background:#c84d8f" aria-label="project-color-6, #c84d8f" type="button"></button>
+                                              <button style="background:#955ae0" aria-label="project-color-7, #955ae0" type="button"></button>
+                                              <button style="background:#24a394" aria-label="project-color-8, #24a394" type="button"></button>
+                                              <button style="background:#5fad65" aria-label="project-color-9, #5fad65" type="button"></button>
+                                            </div>
+                                          </div>
+                                          <div class="new__strip">
+                                            <span class="new__cname">project-color-end<small>9</small></span>
+                                            <div>
+                                              <button style="background:#e9806f" aria-label="project-color-1-end, #e9806f" type="button"></button>
+                                              <button style="background:#bb7f19" aria-label="project-color-2-end, #bb7f19" type="button"></button>
+                                              <button style="background:#87aa59" aria-label="project-color-3-end, #87aa59" type="button"></button>
+                                              <button style="background:#6183ec" aria-label="project-color-4-end, #6183ec" type="button"></button>
+                                              <button style="background:#7a64f0" aria-label="project-color-5-end, #7a64f0" type="button"></button>
+                                              <button style="background:#a956cf" aria-label="project-color-6-end, #a956cf" type="button"></button>
+                                              <button style="background:#a84de0" aria-label="project-color-7-end, #a84de0" type="button"></button>
+                                              <button style="background:#279ccd" aria-label="project-color-8-end, #279ccd" type="button"></button>
+                                              <button style="background:#3d968b" aria-label="project-color-9-end, #3d968b" type="button"></button>
+                                            </div>
+                                          </div>
+                                          <div class="new__strip">
+                                            <span class="new__cname">gh-avatar<small>8</small></span>
+                                            <div>
+                                              <button style="background:#5e8adf" aria-label="gh-avatar-0, #5e8adf" type="button"></button>
+                                              <button style="background:#c75450" aria-label="gh-avatar-1, #c75450" type="button"></button>
+                                              <button style="background:#4f9a62" aria-label="gh-avatar-2, #4f9a62" type="button"></button>
+                                              <button style="background:#b97e2f" aria-label="gh-avatar-3, #b97e2f" type="button"></button>
+                                              <button style="background:#8f62c8" aria-label="gh-avatar-4, #8f62c8" type="button"></button>
+                                              <button style="background:#3d9ba3" aria-label="gh-avatar-5, #3d9ba3" type="button"></button>
+                                              <button style="background:#b9578e" aria-label="gh-avatar-6, #b9578e" type="button"></button>
+                                              <button style="background:#6e7b8a" aria-label="gh-avatar-7, #6e7b8a" type="button"></button>
+                                            </div>
+                                          </div>
+                                          <div class="new__strip">
+                                            <span class="new__cname">file-color<small>7</small></span>
+                                            <div>
+                                              <button style="background:#3b92b8" aria-label="file-color-blue, #3b92b8" type="button"></button>
+                                              <button style="background:#5fad65" aria-label="file-color-green, #5fad65" type="button"></button>
+                                              <button style="background:#e08855" aria-label="file-color-orange, #e08855" type="button"></button>
+                                              <button style="background:#e06c88" aria-label="file-color-rose, #e06c88" type="button"></button>
+                                              <button style="background:#955ae0" aria-label="file-color-violet, #955ae0" type="button"></button>
+                                              <button style="background:#d4b106" aria-label="file-color-yellow, #d4b106" type="button"></button>
+                                              <button style="background:#8c8c8c" aria-label="file-color-gray, #8c8c8c" type="button"></button>
+                                            </div>
+                                          </div>
+                                          <div class="new__strip">
+                                            <span class="new__cname">db-color<small>6</small></span>
+                                            <div>
+                                              <button style="background:#e5534b" aria-label="db-color-red, #e5534b" type="button"></button>
+                                              <button style="background:#e08855" aria-label="db-color-orange, #e08855" type="button"></button>
+                                              <button style="background:#d4b106" aria-label="db-color-yellow, #d4b106" type="button"></button>
+                                              <button style="background:#5fad65" aria-label="db-color-green, #5fad65" type="button"></button>
+                                              <button style="background:#3b92b8" aria-label="db-color-blue, #3b92b8" type="button"></button>
+                                              <button style="background:#955ae0" aria-label="db-color-violet, #955ae0" type="button"></button>
+                                            </div>
+                                          </div>
+                                          <div class="new__strip">
+                                            <span class="new__cname">flame<small>4</small></span>
+                                            <div>
+                                              <button style="background:color-mix(in srgb, #d59637 45%, #212326)" aria-label="flame-1, #72572e" type="button"></button>
+                                              <button style="background:color-mix(in srgb, #d59637 32%, #212326)" aria-label="flame-2, #5b482b" type="button"></button>
+                                              <button style="background:color-mix(in srgb, #f57e84 36%, #212326)" aria-label="flame-3, #6d4448" type="button"></button>
+                                              <button style="background:color-mix(in srgb, #f57e84 26%, #212326)" aria-label="flame-4, #583b3e" type="button"></button>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </section>
+                                      <section class="new__part" aria-label="Other">
+                                        <h3>Other<small>64 names, 49 colours</small></h3>
+                                        <div class="new__crows">
+                                          <button class="new__crow" aria-label="scrollbar-thumb: white 20 %, 204 uses" aria-pressed="false" type="button">
+                                            <i class="new__dab" style="background:linear-gradient(#ffffff33,#ffffff33),#191a1c"></i>
+                                            <span class="new__cname">scrollbar-thumb</span>
+                                            <span class="new__cvalue">white 20 %</span>
+                                            <span class="new__cuses">204</span>
+                                          </button>
+                                          <button class="new__crow" aria-label="scrollbar-thumb-hover: white 35 %, 114 uses" aria-pressed="false" type="button">
+                                            <i class="new__dab" style="background:linear-gradient(#ffffff59,#ffffff59),#191a1c"></i>
+                                            <span class="new__cname">scrollbar-thumb-hover</span>
+                                            <span class="new__cvalue">white 35 %</span>
+                                            <span class="new__cuses">114</span>
+                                          </button>
+                                          <button class="new__crow" aria-label="traffic-close: #ff5f57, 47 uses" aria-pressed="false" type="button">
+                                            <i class="new__dab" style="background:#ff5f57"></i>
+                                            <span class="new__cname">traffic-close</span>
+                                            <span class="new__cvalue">#ff5f57</span>
+                                            <span class="new__cuses">47</span>
+                                          </button>
+                                          <button class="new__crow" aria-label="caret, icon-color: #ced0d6, 12 uses" aria-pressed="false" type="button"><i class="new__dab" style="background:#ced0d6"></i><span class="new__cname">caret<small>icon-color</small></span><span class="new__cvalue">#ced0d6</span><span class="new__cuses">12</span></button>
+                                          <button class="new__crow" aria-label="control-off: #5f6269, 10 uses" aria-pressed="false" type="button">
+                                            <i class="new__dab" style="background:#5f6269"></i>
+                                            <span class="new__cname">control-off</span>
+                                            <span class="new__cvalue">#5f6269</span>
+                                            <span class="new__cuses">10</span>
+                                          </button>
+                                          <button class="new__crow" aria-label="chart-series-secondary, coverage-partial: #d59637, 8 uses" aria-pressed="false" type="button"><i class="new__dab" style="background:#d59637"></i><span class="new__cname">chart-series-secondary<small>coverage-partial</small></span><span class="new__cvalue">#d59637</span><span class="new__cuses">8</span></button>
+                                          <button class="new__crow" aria-label="gh-tag-fg, git-blame-author, git-blame-date, git-blame-issue, git-blame-subject: #868a91, 6 uses" aria-pressed="false" type="button"><i class="new__dab" style="background:#868a91"></i><span class="new__cname">gh-tag-fg<small>git-blame-author, git-blame-date +2</small></span><span class="new__cvalue">#868a91</span><span class="new__cuses">6</span></button>
+                                          <button class="new__crow" aria-label="trace-code, git-branch-changed, git-head-tags, match: #3871e1, 6 uses" aria-pressed="false" type="button"><i class="new__dab" style="background:#3871e1"></i><span class="new__cname">trace-code<small>git-branch-changed, git-head-tags +1</small></span><span class="new__cvalue">#3871e1</span><span class="new__cuses">6</span></button>
+                                        </div>
+                                        <button class="Button__button Button__ghost Button__small new__fold2" type="button"><svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>41 more</button>
+                                      </section>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="ToolWindows__stageLine"></div>
+  </div>
+  <div class="ToolWindows__stripeHandle ToolWindows__stripeHandleRight" aria-label="Resize right tool window bar" aria-orientation="vertical" role="separator" tabindex="0">
+  </div>
+  <nav class="ToolWindows__stripe ToolWindows__stripeSideRight" style="--stripe-button-w: 56px;overflow:hidden" aria-label="Right tool windows" aria-orientation="vertical" role="toolbar">
+    <div class="ToolWindows__stripeGroup">
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-label="Notifications" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon"><svg class="icons__icon icons__mono" data-icon="bell@20" aria-hidden="true" height="20" width="20"></svg></span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-label="Agents" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon">
+            <svg class="icons__icon icons__mono" data-icon="toolwindow-agents@20" aria-hidden="true" height="20" width="20"></svg>
+          </span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-label="Endpoints" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon">
+            <svg class="icons__icon icons__mono" data-icon="toolwindow-endpoints@20" aria-hidden="true" height="20" width="20"></svg>
+          </span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot ToolWindows__stripeSlotEnd"></div>
+    </div>
+    <div class="ToolWindows__stripeSpacer"></div>
+    <div class="ToolWindows__stripeGroup">
+      <div class="ToolWindows__stripeSlot ToolWindows__stripeSlotEnd"></div>
+    </div>
+  </nav>
+</div>

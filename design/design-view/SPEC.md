@@ -293,17 +293,19 @@ Approve, Choose, Take Back the Approval, Open the Story and Change the Story are
 
 ## 8. The Book's foundations — `design-view-book/book`
 
-States: usual (Spacing), off-the-scale, chosen, typography, colours, no-scale, not-read, no-tokens, narrow. They replace the
+States: **Spacing** usual, off-the-scale, chosen, narrow, no-scale. **Colours** colours, colours-nearly-the-same, colours-chosen,
+colours-narrow. **Typography** typography, typography-no-line-height, typography-chosen, typography-narrow. For all: not-read, no-tokens. They replace the
 built `factory-design/foundations`. Drawn with openidea's own tokens. A list of tokens is not a design: each section shows a
 **system**, and where it is not kept.
 
 ### 8.1 The frame all three share
 
 - **Column**: at most 1040 px wide, at the left beside the list. The window's rest stays empty; the detail stays at the right edge.
-- **Head**: section name, how many tokens, "from `tokens.css`" (link, opens the file), then the filters and the switch. From several files: "from 3 files", the tooltip names them. The place is on no row or card any more.
-- **One picture per value.** Tokens with the same value share one tile or line: picture, value large, then their names with how often the code uses each, most used first. More than 5 names (colours: 3): "4 more" opens them in place.
+- **Head**: section name, how many tokens, "from `tokens.css`" (link, opens the file), then the filters and the switch. Under it one line that says how the system stands (texts in 8.8). From several files: "from 3 files", the tooltip names them. The place is on no row or card any more.
+- **One picture per value.** Tokens with the same value share one tile or line: picture, value large, then their names with how often the code uses each, most used first. More than 5 names: "4 more" opens them in place. A colour's line shows 3 names and "+7"; all are in the tooltip and the detail.
+- **Folding**: a group shows its most used values; "28 more" under it opens the rest in place, and stays open until the book is left.
 - **Names** lose what the heading already says (`radius-small` is "small" under Corners). The whole name is in the tooltip and the label.
-- Uses are written "2,175 uses", "1 use", "Not used". Until the number is there (8.8), leave it and its bar out; never show 0 for unknown.
+- Uses are written "2,175 uses", "1 use", "Not used". Until the number is there (8.9), leave it and its bar out; never show 0 for unknown.
 - Proposed, Drawing and Retired keep their tag beside the name.
 
 ### 8.2 Spacing
@@ -332,19 +334,66 @@ openidea now: 48 tokens = 6 steps + 24 others (16 on, 8 off: 5, 5, 9, 10 ×4, 14
 
 **Groups**: tokens with the same first word, two or more. The heading is all the words they share, leaving each at least one of its own ("Agent chat", "Combo pad"). Largest group first, then by name. Single ones stand last under "Other" with their whole names.
 
-**Roles of colours**, by first word: `bg`, `background`, `surface` Backgrounds; `fg`, `text`, `foreground` Text; `border`, `line`, `divider` Borders; `accent`, `link`, `focus`, `info`, `success`, `warning`, `danger`, `error`, `wave`, `control` Accents and states; `syn`, `syntax`, `code` Syntax; `vcs`, `diff`, `gutter` Version control; `ansi`, `terminal` Terminal; the rest Other. In that order. When Other would hold more than half (names like `teal-700`), group by first word as spacing does. **[D]**
+### 8.4 Colours — all of them, not the 120 most used
 
-### 8.4 Typography and Colours
+Order of the groups, each with its picture first and its values under it, most used first. A name belongs to the first group that fits, by its words.
 
-- **Typography**: Families as tiles (one line at 30 px, letters, the family's name; system stacks share "System font"). Sizes and Weights as lines: value, specimen, names. Line heights as tiles, Styles as lines as built. Everything else of the built section stays: specimen words, order, "not installed here".
-- **Colours**: groups by role; a tile per colour: swatch, value, names. Most used first. Heading "42 names, 24 colours" when they differ. "120 of 420, the ones the code uses most." moves into the head.
-- Not redesigned here: contrast of text on backgrounds, light beside dark, a type scale in ratios.
+| Group | Names | Shown as | Values under it |
+| --- | --- | --- | --- |
+| Surfaces | `bg`, `background`, `surface` | the layers, one in another | 8, then "more" |
+| Text | `fg`, `text`, `foreground` | its own lines (below) | 9, then "more" |
+| Borders | `border`, `line`, `divider`, `outline` | a box with that border | all |
+| Accent and feedback | `accent`, `primary`, `link`, `focus`, `danger`, `error`, `warning`, `success`, `info`, `wave` | four messages, a button, links, a field in focus, the wavy lines | 6 |
+| Syntax | `syn`, `syntax`, `token`, `code` | a piece of code in them | 10 |
+| Version control | `vcs`, `diff`, `gutter` | changed files, a diff with its marks | 4 |
+| Terminal | `ansi` | strips of eight, plain over bright, per family | none: the strips are all |
+| Agents | `role`, `agent` | a dot and the name in the colour | none |
+| Sets | a stem with a number in it and 4 or more members, or 4 or more under one `…-color-` | a strip per set, in the order of the numbers | none |
+| Other | the rest | no picture | 8 |
 
-### 8.5 The detail
+`syn` and `ansi` go before Sets, Sets before all others. When Other would hold more than half (`teal-700`, `sand-100`), group by first word, each group a strip from light to dark. **[D]**
 
-As built, with: a large demonstration (spacing: the distance between two blocks at 4× and in true size; corner: a block with that corner; colour and type as built), **Value**, **Scale** (the step, or "Off the scale, between space-2 (8) and space-3 (12)", each a link), **Same value** (links; left out when none), **Uses** ("3 in the code"), Used in, **From** with the line. Below the smallest or above the largest step: "below space-0-5 (2)", "above space-4 (16)".
+- **Pictures use what is there.** Every layer, message or word is left out when the project lacks its token; a picture with fewer than 2 parts is not drawn. Each part is a button that opens its colour.
+- **Layers**: outermost the surface named `frame`, `app`, `body` or `canvas`; in it `island`, `panel`, `card` or `editor`; on those the states (`hover`, `selected`) as rows; then `popup`, `menu`, `dialog`, `tooltip`. At most 14, the most used.
+- **Code**: the sample is ours, one per project language of the three we have words for (TypeScript, C#, Java), else TypeScript. **[D]** It never wraps; it is cut at the edge and scrolls sideways.
+- **Text lines**: a sample in that colour on the surface it stands on, name, "on accent" when that is not the base, value, and the contrast: "11.1 reads well". One line per value.
+- **The surface a text stands on**: `fg-on-X` → `X`; else the surface with the same rest (`fg-tooltip` → `bg-tooltip`); else the base. **The base**: the most used surface with a word `app`, `body`, `base`, `page`, `canvas`, `background`, `island`, `editor`; none: the most used.
+- **Contrast** as WCAG 2 has it. 4.5 and more "reads well"; from 3 "large text only"; below "too faint". A mark, never a refusal: a line number may be faint.
+- **With transparency**: always painted over the base; the value says "white 9 %". Contrast counts the painted result.
 
-### 8.6 Controls
+**Nearly the same**: two opaque values of one group whose names begin with the same word and whose distance in OKLab is under 0.015, but not 0. The less used one is marked, with the more used one as its neighbour; one token has one neighbour, the nearest. Not in Terminal, Sets and numbered syntax colours. The filter shows them as two halves that touch, so the eye judges.
+
+Filters: "Nearly the same 14", "Hard to read 11" (Text below 4.5), "Not used 142". One at a time; groups without a match go. "Not used" shows value lines only, no pictures, and is absent while uses are not known.
+
+openidea now: 420 names, 228 colours.
+
+### 8.5 Typography
+
+1. **Roles**, a tile each, most used size first. A specimen set in **all** tokens of the role, the name, its facts ("13 / 22 · JetBrains Mono · 400, 700"), uses, its tokens. Code is a wide tile with coloured code.
+2. **Sizes**, one ramp: value and names in a narrow column at the left, the same words right beside it. Largest first; one line per size.
+3. **Families**, a tile each: "Aa" at 48 px, letters, family, what it is for, its weights, its tokens, "Installed here" or in the warning colour "Not installed here, drawn in Georgia". Families that are only the system's are one tile.
+4. **Weights**: the same words in each. **Line heights**: a paragraph with its lines drawn in.
+
+**How a role is found.** Take the type words from a name (`font`, `fs`, `size`, `text`, `lh`, `line`, `height`, `leading`, `fw`, `weight`, `family`): what is left is the role (`fs-code`, `lh-code`, `fw-code` → Code; `agent-chat-line-height` → Agent chat). Then:
+
+- A further word on a weight or line height is a variant of the role that has the rest (`fw-code-bold` → Code; `…-phone` → Agent chat).
+- `mono` joins the role `code`, `editor` or `terminal`, the first there is. A family used by no role with a size stands as a role of its own only if it is not generic.
+- What a role lacks comes from the base: size, family and weight of the role `ui`, `body`, `base` or `text`; none: the most used size, `textFamilyOf`, 400. What is borrowed is said in the tooltip ("Size from UI").
+- Whole styles (`font` shorthands) are roles as they are. A lone weight or line height with no such role (`matched-brace-weight`) is only in its own section. No roles at all: the section is left out.
+- Specimen: words of the product. OpenIDEA has none for a foreign project, so there it is the names of the built screens, as now; code roles use the code sample.
+- What a family is for: the roles that use it, by name. The drawn "Interface" is "UI, Small, Tiny". **[D]**
+
+Filter: **"No line height 6"**: roles with a size and no line height of their own, neither a token nor in a style. That is where text sits differently from place to place.
+
+openidea now: 10 roles, 4 sizes under 7 names, 4 families under 5, 3 weights, 3 line heights.
+
+### 8.6 The detail
+
+As built, with: a large demonstration (spacing: the distance between two blocks at 4× and in true size; corner: a block with that corner; colour and type as built), **Value**, **Scale** (the step, or "Off the scale, between space-2 (8) and space-3 (12)", each a link), **Same value** (links; left out when none), **Uses** ("3 in the code"), Used in, **From** with the line. Colours: the colour (a text on the four most used surfaces, with each contrast), Value, **Contrast**, **Reads well** (the next more readable text colour), Same value, **Nearly the same**. A role: its specimen, then Size, Line height, Weights, Family, each with its token; **Same size**.
+
+Below the smallest or above the largest step: "below space-0-5 (2)", "above space-4 (16)".
+
+### 8.7 Controls
 
 | | |
 | --- | --- |
@@ -352,7 +401,7 @@ As built, with: a large demonstration (spacing: the distance between two blocks 
 | Double click | Open on the Canvas, as built |
 | Hover or cursor on a row | the icon button "Open the File" at its end; tooltip `src/styles/tokens.css:436`, opens that line |
 | F4 | the same from the keyboard |
-| Tab | head (link, chips, switch), then one stop each for the scale, the groups, the corners, the sizes |
+| Tab | head (link, chips, switch), then one stop for each group: its picture, then its values |
 | Left, Right | along the scale and tiles; Up, Down through rows and names, across groups; Home, End |
 | Escape | closes the detail, then clears the filter |
 | Find in the Book | filters names, values and paths in place; groups stay; headings count what is left |
@@ -361,7 +410,7 @@ Under 560 px of room: one column, no bars under the steps, names of a line under
 
 Not read yet, and none: as built, under the head.
 
-### 8.7 Texts and parts
+### 8.8 Texts and parts
 
 | Text | |
 | --- | --- |
@@ -388,10 +437,8 @@ Not read yet, and none: as built, under the head.
 | {names} names, {count} sizes | new |
 | {names} names, {count} colours | new |
 | No scale is named here. These are the values in use. | new |
-| Backgrounds | new |
 | Text | existing |
 | Borders | new |
-| Accents and states | new |
 | Syntax | existing |
 | Version control | new |
 | Terminal | existing |
@@ -408,16 +455,56 @@ Not read yet, and none: as built, under the head.
 | Open {path} at line {line} | existing |
 | Not read from the project yet. | existing |
 | This project has no spacing tokens. | existing |
+| {steps} steps. Of {others} others, {on} are on the scale. | new |
+| {count} are between the steps. | new |
+| {colours} colours under {names} names. | new |
+| {roles} roles in {sizes} sizes and {families} families. | new |
+| Nearly the same | new |
+| Hard to read | new |
+| Surfaces | new |
+| Accent and feedback | new |
+| Agents | existing |
+| Sets | new |
+| on {surface} | existing |
+| reads well | new |
+| large text only | new |
+| too faint | new |
+| {colour} {percent} % | new |
+| Contrast | new |
+| {ratio}, too faint for text | new |
+| Reads well | new |
+| from {name} ({ratio}) | new |
+| Nearly the same as {name} | new |
+| Roles | new |
+| No line height | new |
+| Size | existing |
+| Line height | new |
+| Line heights | existing |
+| Weights | existing |
+| Family | new |
+| Families | existing |
+| Same size | new |
+| {part} from {role} | new |
+| Installed here | new |
+| Not installed here, drawn in {family} | new |
+| Of this computer | new |
+| This project has no colour tokens. | existing |
+| This project has no typography tokens. | existing |
 
 | New | Made from |
 | --- | --- |
 | Head, column | `BookView.tsx`, `.link`, `Chip`, `ChoiceGroup` |
 | Scale, tiles, rows | `Tokens.tsx`: replaces `Line`, `SpacingMark` and `Card`; `IconButton` with `edit-source` |
-| Rules | `model.ts` beside `spacingGroups`: `scaleOf`, `stepOf`, `tokenGroups`, `byValue`, `roleOf`, each tested with openidea's names and with a project without a scale |
+| Colour pictures, text lines, pairs | new file `ColourSystem.tsx`; code by `src/ui/tokenSpans.tsx`; painting over the base with `color-mix` or worked out in `model.ts` |
+| Roles, ramp, families | new file `TypeSystem.tsx`, from today's `TokenGroups`, `FamilyCard`, `useSpecimens`, `fontOf` |
+| Rules | a new `foundations.ts` beside `model.ts`: `scaleOf`, `stepOf`, `tokenGroups`, `byValue`, `colourGroupOf`, `surfaceOf`, `contrastOf`, `nearlyTheSame`, `typeRoles`, each tested with openidea's names and with a project without a scale |
 
-### 8.8 For the backend
+### 8.9 For the backend
 
 1. **Uses per token.** `find` in `crates/ide-design/src/foundations.rs` counts them and throws them away after ranking. The page needs them by entry, as `tokenLines` is given: `tokenUses?: { [entry]: number }` on `DesignBook`. Not in the book's files: they change with every line of code. Absent = not known.
 2. What it counts is `var(--name)`. Uses in SCSS (`$name`), JSON tokens and code that reads a token by its name are missed; for those files give no number instead of 0.
 3. **Whether a token names a step or only equals it** (`var(--space-2)` or `8px`): the reading follows references and forgets them. Not needed for this page; it is needed for the next one, that offers to put a token back on the scale.
-4. Nothing else changes: what counts as typography or spacing is as built (`kind_of`).
+4. **All tokens of a kind.** `MOST` holds 120 colours, 60 type and 60 spacing; openidea has 420 colours. Raise it to 600, 120 and 200, keep the ranking for what is over, and keep `foundationsLeft`: the head says "600 of 900, the ones the code uses most." The book's file grows by about 300 lines once. The page must stay quick with 600: pictures are plain elements, folded values are not in the page.
+5. The line of a token in more files than one: openidea's colours come from 3 (`tokenLines` has them today; the head needs only the paths).
+6. Contrast, distance, roles and groups are worked out on the page, not by the host.
+7. Nothing else changes: what counts as typography or spacing is as built (`kind_of`).
