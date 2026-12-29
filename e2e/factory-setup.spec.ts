@@ -230,7 +230,7 @@ test("a factory starts without tasks, and the plan waits on the board", async ({
 test("narrow, the start without tasks is in the menu only", async ({ page }) => {
   const done = await open(page, "SetupReady", 900);
   await expect(button(page, "Start Without Tasks")).toBeHidden();
-  await work(page).getByRole("button", { name: "More Actions" }).click();
+  await work(page).getByRole("button", { name: "More Actions", exact: true }).click();
   await expect(page.getByRole("menuitem", { name: /^Start Without Tasks/ })).toBeVisible();
   await nothingCut(page);
   done();
