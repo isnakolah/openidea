@@ -385,7 +385,7 @@ test("a new task keeps its words when it is closed, and the search gives the key
   const done = await open(page, "Main");
   const add = page.getByRole("button", { name: "New Task" });
   await add.click();
-  const title = page.getByRole("textbox", { name: "Title" });
+  const title = page.getByRole("textbox", { name: "What do you want?" });
   await title.fill("Tips for the kitchen");
   await page.keyboard.press("Escape");
   await expect(title).toHaveCount(0);

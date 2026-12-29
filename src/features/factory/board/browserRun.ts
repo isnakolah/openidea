@@ -1,6 +1,7 @@
 /** Starting a result, and taking it from the member that drives it. */
 import { executeAction, executeActionOrThrow, getAction } from "@/platform/actions";
 import { tx } from "@/platform/i18n";
+import { commands, type RunConfig } from "@/platform/ipc";
 import { runConfigurationChecks, useBrowserPages, useWebRunConfigs } from "@/workbench/contributions";
 import { act, loadTask, refused, useFactory } from "../store";
 import { lookAt, ofProject, useBrowserView, type Look, type Shown } from "./browserModel";
@@ -16,9 +17,10 @@ export function look(): Look | null {
   return lookAt({ factory, details, web: useWebRunConfigs.getState().configs, pages, view: useBrowserView.getState() });
 }
 
-export function choose(shown: Shown) {
+/** `compared`: the quick task whose copy this is looked at beside. */
+export function choose(shown: Shown, compared: number | null = null) {
   const project = useFactory.getState().factory?.projectId ?? null;
-  useBrowserView.setState({ project, chosen: shown });
+  useBrowserView.setState({ project, chosen: shown, compared });
 }
 
 export async function watch(shown: Shown | null) {
@@ -26,16 +28,56 @@ export async function watch(shown: Shown | null) {
   await openWorkView("browser");
 }
 
+/** Shows one of the two copies of a quick task's product: its own, or the main checkout's. */
+export async function compare(task: number, shown: Shown): Promise<void> {
+  if (look()?.running.includes(shown)) choose(shown, task);
+  else await start(shown, task);
+}
+
+/** What this window runs for a task: the folder and the configuration. */
+const started = new Map<number, { place: string; config: string }>();
+
+async function runThere(task: number, config: RunConfig | undefined, onExit?: () => void): Promise<void> {
+  const { workspace } = await loadTask(task);
+  if (!workspace.path || !config) throw new Error(tx("Its worktree is not there any more."));
+  started.set(task, { place: workspace.path, config: config.id });
+  await executeActionOrThrow("run.runConfig", { config, place: workspace.path, onExit });
+}
+
+/** Runs a product without a page from the task's folder. */
+export async function startThere(task: number, config: RunConfig): Promise<void> {
+  try {
+    await runThere(task, config);
+  } catch (e) {
+    refused("The result did not start", e);
+  }
+}
+
+/** Stops what this window started for `task`; what an agent runs there is not touched. */
+export async function stopStarted(task: number): Promise<void> {
+  const own = started.get(task);
+  if (!own) return;
+  started.delete(task);
+  try {
+    const runs = (await commands.runList()).filter(
+      (r) => r.running && r.root === own.place && r.configId === own.config,
+    );
+    await Promise.all(runs.map((r) => executeAction("run.stopProcess", r.id)));
+  } catch {
+    // Nothing runs that can be read: the host stops what is left in the folder it takes away.
+  }
+}
+
 let turn = 0;
 
 /** Runs the result of a task in its worktree, or the merged one in the project, without opening a tab. */
-export async function start(shown: Shown): Promise<void> {
+export async function start(shown: Shown, compared: number | null = null): Promise<void> {
   const configs = ofProject(useWebRunConfigs.getState().configs);
   const web = configs.find((c) => c.running) ?? configs[0];
   if (!web) return;
   const mine = ++turn;
   const done = () => turn === mine && useBrowserView.setState({ starting: null });
-  choose(shown);
+  choose(shown, compared);
   useBrowserView.setState({ starting: shown });
   setTimeout(done, STARTED_MS);
   try {
@@ -43,18 +85,13 @@ export async function start(shown: Shown): Promise<void> {
       await executeActionOrThrow("run.startInBackground", { id: web.id });
       return;
     }
-    const { workspace } = await loadTask(shown);
     const config = runConfigurationChecks()
       ?.configurations()
       .find((c) => c.id === web.id);
-    if (!workspace.path || !config) throw new Error(tx("Its worktree is not there any more."));
-    await executeActionOrThrow("run.runConfig", {
-      // The factory's own browser shows it.
-      config: { ...config, params: { ...config.params, opensIn: "none" } },
-      place: workspace.path,
-      // Refused, or over before it served a page: nothing to wait for.
-      onExit: () => void done(),
-    });
+    // The factory's own browser shows it.
+    const own = config && { ...config, params: { ...config.params, opensIn: "none" } };
+    // Refused, or over before it served a page: nothing to wait for.
+    await runThere(shown, own, () => void done());
   } catch (e) {
     done();
     refused("The result did not start", e);

@@ -11,7 +11,10 @@ import { PopupDocument } from "@/ui/popupDocument";
 import { notifications } from "@/workbench/contributions";
 import { ErrorBoundary } from "@/workbench/ErrorBoundary";
 import { sayAnswered } from "../board/answered";
+import { useBrowserView } from "../board/browserModel";
 import { holdsNothing, isFixed } from "../board/model";
+import { SeeResult, WhereItFailed } from "../board/QuickParts";
+import { canBeSeen, quickAsk } from "../board/quickRun";
 import { setDraft, useFactory } from "../store";
 import { isFirstWork } from "../task/firstWork/model";
 import { showFirstWork } from "../task/firstWork/open";
@@ -145,6 +148,12 @@ function Question({ decision: asked, anchor }: Asked) {
   const [changed, setChanged] = useState(false);
   const [busy, setBusy] = useState(false);
   const now = useNow();
+  const { task } = decision;
+  const card = factory && [...factory.cards, ...factory.setAside].find((c) => c.id === task);
+  const quick = quickAsk(decision, card ?? undefined);
+  const fault = decision.fault ?? null;
+  // Its result runs in front of the person already.
+  const watched = useBrowserView((s) => task !== null && s.watching === task);
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -160,7 +169,7 @@ function Question({ decision: asked, anchor }: Asked) {
   const choose = async (option: DecisionOption, note: string | null) => {
     if (busy) return;
     setBusy(true);
-    const card = anchor.closest<HTMLElement>("[data-card]")?.dataset.card;
+    const name = anchor.closest<HTMLElement>("[data-card]")?.dataset.card;
     const outcome = await answerDecision(decision, option.id, note);
     setBusy(false);
     if (outcome === "failed") return;
@@ -178,14 +187,12 @@ function Question({ decision: asked, anchor }: Asked) {
       });
     else {
       if (note !== null) setDraft(draftOf(decision, option), "");
-      sayAnswered(decision, option);
+      sayAnswered(decision, option, quick !== null);
     }
     if (useAsked.getState().asked?.decision.id === asked.id) close();
-    focusCard(card, anchor);
+    focusCard(name, anchor);
   };
 
-  const { task } = decision;
-  const card = factory && [...factory.cards, ...factory.setAside].find((c) => c.id === task);
   const off =
     factory && isFixed(factory)
       ? factory.host.connected
@@ -235,9 +242,12 @@ function Question({ decision: asked, anchor }: Asked) {
       <h3 ref={heading} tabIndex={-1} data-autofocus="">
         <LinkedText>{decision.question}</LinkedText>
       </h3>
-      {decision.why && (
+      {(decision.why || fault) && (
         <p>
-          <LinkedText>{decision.why}</LinkedText>
+          {decision.why && <LinkedText>{decision.why}</LinkedText>}
+          {fault && task !== null && (
+            <WhereItFailed task={task} fault={fault} said={decision.why ?? ""} onOpen={close} />
+          )}
         </p>
       )}
       {decision.recommendation && (
@@ -281,6 +291,7 @@ function Question({ decision: asked, anchor }: Asked) {
           Show What It Changes
         </Button>
       )}
+      {task !== null && canBeSeen(quick) && !watched && <SeeResult task={task} question={decision.id} onOpen={close} />}
       {off && <p role="status">{off}</p>}
       {isFirstWork(decision) && task !== null ? (
         <div className={styles.answers}>

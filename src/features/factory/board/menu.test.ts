@@ -246,3 +246,14 @@ it("has the tasks that hold the Builders for the keyboard, and opens one", () =>
   expect(run).toHaveBeenCalledWith("factory.task.open", { task: 49 });
   run.mockRestore();
 });
+
+it("says what an answer to a quick task does, and leaves a drop to the notice that has its Undo", () => {
+  const notify = vi.fn<ReturnType<typeof notifications>["notify"]>();
+  provideNotificationService({ notify });
+  const ask = { id: "result-56-A", task: 56 };
+  sayAnswered(ask, { id: "changes", label: "Ask for Changes" }, true);
+  expect(notify.mock.lastCall![0].title).toBe("#56: Ask for Changes. The Builder goes on with it.");
+  notify.mockClear();
+  sayAnswered(ask, { id: "drop", label: "Drop" }, true);
+  expect(notify).not.toHaveBeenCalled();
+});

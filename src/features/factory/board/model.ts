@@ -19,13 +19,14 @@ import type { RepositoryId, WithRepositories } from "../shared/repositoryTypes";
 import { ticketOf } from "../shared/ticketSummary";
 import { familyOf, isParent, underParents, type Family } from "../task/parts/model";
 
-/** A column of the board. A card that needs the person stays in the one its work has come to. */
+/** A column of the board. A card that needs the person stays in the one its work has come to, a quick one in Building. */
 export type Column = Exclude<TaskState, "needsYou">;
 
 export const COLUMNS: readonly Column[] = ["planned", "building", "testing", "review", "done"];
 
-export function columnOf(card: Pick<TaskCard, "state" | "waitsIn" | "pullRequest">): Column {
-  if (card.state !== "needsYou") return card.state;
+export function columnOf(card: Pick<TaskCard, "state" | "waitsIn" | "pullRequest" | "quick">): Column {
+  // Nobody tests a quick task: while it is in Testing the whole suite runs on it.
+  if (card.state !== "needsYou" && !(card.quick && card.state === "testing")) return card.state;
   const at = card.waitsIn;
   return at && at !== "needsYou" ? at : card.pullRequest ? "review" : "building";
 }
@@ -559,3 +560,14 @@ export const leadAway = (factory: Pick<FactorySnapshot, "members">) => lead(fact
 /** People on a task now; the Lead watches over everything and is not counted. */
 export const atWork = (factory: Pick<FactorySnapshot, "members">) =>
   factory.members.filter((m) => m.state === "working" && m.role !== "lead").length;
+
+/** As long as a title gets. */
+const LONGEST = 80;
+
+/** `text` as a title: whole, or cut after a word. */
+export function titleFrom(text: string): string {
+  if (text.length <= LONGEST) return text;
+  const at = text.slice(0, LONGEST + 1).lastIndexOf(" ");
+  // Half of a character is none.
+  return at > 0 ? text.slice(0, at).trimEnd() : text.slice(0, LONGEST).replace(/[\uD800-\uDBFF]$/, "");
+}

@@ -5,17 +5,39 @@ import { notifications } from "@/workbench/contributions";
 import { aboutTask, plainNames, taskName } from "../shared/names";
 import { useFactory } from "../store";
 
-/** "ORD-733: Add It. The Lead has it." `option`: as the button had it, in the person's language. */
-export function sayAnswered({ id, task }: Pick<Decision, "id" | "task">, option: Pick<DecisionOption, "id" | "label">) {
+type Option = Pick<DecisionOption, "id" | "label">;
+
+/** "#56: Keep. It is on its way into main." No Lead is told of a quick task, unless it is to be tested properly. */
+function quickly(about: string, answer: string, option: string): string {
+  if (option === "keep") {
+    const branch = useFactory.getState().factory?.delegation.branch ?? "main";
+    return tx`${about}: ${answer}. It is on its way into ${branch}.`;
+  }
+  if (option === "test") return tx`${about}: ${answer}. The Lead writes its checks first.`;
+  return tx`${about}: ${answer}. The Builder goes on with it.`;
+}
+
+/**
+ * "ORD-733: Add It. The Lead has it." `option`: as the button had it, in the person's language. `quick`: a quick task
+ * asked.
+ */
+export function sayAnswered({ id, task }: Pick<Decision, "id" | "task">, option: Option, quick = false) {
   // That opens the merge and decides nothing.
   if (option.id === "open" && id.startsWith("merge-")) return;
+  // Said once its branch and folder are gone, with the Undo.
+  if (quick && option.id === "drop") return;
   const answer = plainNames(option.label).replace(/[.。]$/, "");
   const about = task === null ? useFactory.getState().factory?.title : taskName(task);
   // "Allow for ORD-733 Only" names it already.
   const named = !about || aboutTask(about, answer) === answer;
   notifications().notify({
     level: "info",
-    title: named ? tx`${answer}. The Lead has it.` : tx`${about}: ${answer}. The Lead has it.`,
+    title:
+      quick && about
+        ? quickly(about, answer, option.id)
+        : named
+          ? tx`${answer}. The Lead has it.`
+          : tx`${about}: ${answer}. The Lead has it.`,
     verbatim: true,
     userInitiated: true,
     system: false,

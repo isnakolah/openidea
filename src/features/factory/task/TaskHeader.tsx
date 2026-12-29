@@ -57,6 +57,8 @@ function useShownViews(detail: TaskDetail, factory: FactorySnapshot, view: TaskV
   useWork(detail);
   const tried = !!currentCandidate(detail) && worksOf(detail).some((w) => w.state !== "notRun");
   return views.flatMap((v) => {
+    // Nobody checks a quick task.
+    if (v.id === "checks" && detail.card.quick) return [];
     const count = v.count?.(detail, factory) ?? null;
     return v.id === view || (count !== null && (v.id !== "checks" || tried)) ? [{ ...v, count }] : [];
   });

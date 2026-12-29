@@ -75,7 +75,8 @@ export function Overview({ page, trouble }: { page: PageOf; trouble: ReactNode }
           {first && factory && <FirstWork key={first.repository.id} ask={first} factory={factory} />}
           <WrongRepository page={page} />
           <TicketCard page={page} />
-          <CheckList page={page} />
+          {/* A quick task was agreed in one line. */}
+          {!card?.quick && <CheckList page={page} />}
           {detail && <Agreed detail={detail} />}
           {detail?.findings && (
             <section className={styles.section} aria-label={tx("What it found")}>

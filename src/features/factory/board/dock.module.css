@@ -143,6 +143,8 @@
 }
 
 .dock h5:focus-visible,
+.where:focus-visible,
+.code:focus-visible,
 .about > button:focus-visible,
 .off:focus-visible,
 .shut:focus-visible {
@@ -156,6 +158,37 @@
   color: var(--fg-secondary);
   line-height: 17px;
   text-wrap: pretty;
+}
+
+.where {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+}
+
+.where:hover {
+  text-decoration: underline;
+}
+
+.code {
+  margin-top: 4px;
+  padding: 4px 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-radius: var(--radius-small);
+  background: var(--bg-editor);
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  line-height: 18px;
+  white-space: pre;
+}
+
+.see {
+  display: flex;
+  margin-top: 6px;
 }
 
 .open .changed {

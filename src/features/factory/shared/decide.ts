@@ -2,6 +2,7 @@
 import { executeAction } from "@/platform/actions";
 import { t, tx } from "@/platform/i18n";
 import type { Decision, DecisionOption } from "@/platform/ipc";
+import { stopStarted } from "../board/browserRun";
 import { factoryClient } from "../client";
 import { leadsToPage, showAsked } from "../task/brief/open";
 import { loadTask, refreshFactory, useFactory } from "../store";
@@ -32,6 +33,8 @@ export async function answerDecision(
     await showAsked(decision.task);
     return "opened";
   }
+  // Its folder goes with it, and what runs there would hold on to it.
+  if (option === "drop" && decision.task !== null) await stopStarted(decision.task);
   try {
     await factoryClient().act({ type: "decide", decision: decision.id, revision: decision.revision, option, note });
     await readAgain(decision.task);
