@@ -138,20 +138,47 @@ it." · Go On "About 150k more, then it asks again."
 - Several tests: "3 of 312 tests fail with it in main. What now?", the first one named. **[D]**
 - After an answer the focus goes to the next question, else to the card, as today.
 
+### The badge's popup
+
+The product's own popup of a question, over the badge, for all four questions. From the top: the head as today (bell, number, title, how long it waits, close);
+the question; the why, with `{file:line}` as a link in **build-fails** and **suite-fails**; "See It Running" in **ready** and **at-its-limit** ("See the Changes" where nothing runs);
+then the card's answers in the order of the table, the first one primary.
+
+- The failing line itself is not here, only its link. The line stands in the result view.
+- The link and "See It Running" close the popup and answer nothing. The link opens the file at the line; See It Running puts the focus on the question's first answer beside the result.
+- Ask for Changes opens the words field in the popup, placeholder "Say what should change."
+- Escape and close answer nothing and return the focus to the badge. After an answer the focus goes to the card's name.
+
+### What the board says after an answer
+
+One notice after an answer in the popup or the card's menu, in place of "The Lead has it." In Agents nothing is said, as today: the question goes and the card shows the rest.
+
+| Answer | Notice |
+| --- | --- |
+| Keep | {ref}: Keep. It is on its way into {branch}. |
+| Ask for Changes | {ref}: Ask for Changes. The Builder goes on with it. |
+| Try Again | {ref}: Try Again. The Builder goes on with it. |
+| Go On | {ref}: Go On. The Builder goes on with it. |
+| Test It Properly | {ref}: Test It Properly. The Lead writes its checks first. |
+| Drop | none of its own: "{title} is dropped." with Undo follows when the folder is gone |
+
+Keep says no more than that because the notice of section 5 tells how it ended. Only Test It Properly names the Lead: it is the only answer that wakes it.
+
 ## 5. See it and decide
 
 `plain-quick/result`. The Browser view of Work, with Agents beside it.
 
 - **See It Running** starts the result from the task's own folder and opens this view. The bar has one new control after the
-  size: `branch` icon and `#56`, tooltip "#56, in its own folder. Choose main to compare." Its menu lists `#56` and "Main checkout", the running one
+  size: `branch` icon and `#56`, tooltip "#56, in its own folder. Choose main to compare." Its accessible name is "Which copy runs: {name}". Its menu lists `#56` and "Main checkout", the running one
   ticked. No "Tried here" column: nobody tried anything.
+- The action's description, in the keymap and in Search Everywhere: "Runs what the open quick task built, from its own folder. Where nothing runs, its changes open."
 - While it starts, and when it does not start, the view says what it says today. The question can be answered either way.
 - **usual**: the running page, and the question "ready" beside it. The focus goes to the first answer when he came by the question, else to the page. **[D]**
 - **ask-for-changes**: the answers make way for the words field, placeholder "Say what should change.", with "Send" and
   "Cancel". The focus is in the field; Escape or Cancel returns it to Ask for Changes; what was written is kept. Send: the Builder goes on and
   the page stays as it is until the next hand-over, then reloads.
 - **keeping**: the question goes. The bar shows a live dot and "The whole suite runs: 211 of 312". Nothing can be pressed for it. He may leave the view.
-- **suite-fails**: the question of section 4, and under its "Why" the failing line, coloured as code. It never wraps; it is cut and scrolls sideways.
+- **suite-fails**: the question of section 4, and under its "Why" the failing line, coloured as code. It never wraps; it is cut and scrolls sideways, also from the keyboard. Its accessible name is "The line that failed".
 - **at-its-limit**: what is built so far runs, if it builds; else the view says that it did not start.
 - **narrow** (760, Agents hidden): the page alone. The status bar says "{title} is ready." "Nobody has tested it." with the action "Keep It?", which
   opens Agents on the question with the focus on its first answer.
@@ -160,7 +187,7 @@ it." · Go On "About 150k more, then it asks again."
 
 1. `main` with the task's commit is made aside, as today; `main` has not moved.
 2. The project's whole test command runs once on it.
-3. It passes: `main` moves and the task is Done. The notice (**kept**): "{title} landed as Version 8." "312 tests pass." with "Restore Version 7", the product's own restore. Folder and branch are cleaned as after any landing.
+3. It passes: `main` moves and the task is Done. The notice (**kept**): "{title} landed as Version 8." "312 tests pass." ("1 test passes." for one) with "Restore Version 7", the product's own restore. Folder and branch are cleaned as after any landing.
 4. It fails: **suite-fails**, on the card and in the result. `main` never moved.
 5. The same lines changed in `main`: the product's merge question, as for any task. **[D]**
 6. The project has no tests: it is built once in their place; the notice's second line is "It builds." With neither tests nor a build command, Keep merges and the notice has no second line.
