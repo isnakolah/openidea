@@ -89,13 +89,17 @@ for (const [scene, theme] of [
     const done = await open(page, scene);
     await expect(page.getByRole("heading", { name: "Ready to start" })).toBeVisible();
     await expect(button(page, /^Start on \d+ Tasks?/)).toBeVisible();
-    await expect(page.locator("[data-fact]")).toHaveCount(10);
+    await expect(page.locator("[data-fact]")).toHaveCount(11);
     // The three groups stand beside each other, each fact in a row of 26 px.
-    const [build, tests, finish] = await Promise.all(
-      ["build", "tests", "finish"].map(async (id) => (await fact(page, id).boundingBox())!),
+    const [build, tests, branch, finish, follow] = await Promise.all(
+      ["build", "tests", "branch", "finish", "follow"].map(async (id) => (await fact(page, id).boundingBox())!),
     );
     expect(tests!.y - build!.y).toBe(26);
-    expect(finish!.y).toBe(build!.y);
+    expect(branch!.y).toBe(build!.y);
+    expect(follow!.y).toBe(build!.y);
+    expect(branch!.x).toBeGreaterThan(build!.x);
+    expect(follow!.x).toBeGreaterThan(branch!.x);
+    expect([finish!.x, finish!.y - branch!.y]).toEqual([branch!.x, 26]);
     await nothingCut(page);
     done();
   });
@@ -104,9 +108,16 @@ test("facts are reached and corrected with the keyboard", async ({ page }) => {
   const done = await open(page, "SetupReady");
   await fact(page, "build").focus();
   await page.keyboard.press("ArrowRight");
-  await expect(fact(page, "finish")).toBeFocused();
+  await expect(fact(page, "branch")).toBeFocused();
   await page.keyboard.press("Enter");
   const menu = page.getByRole("menu");
+  await expect(menu.getByRole("menuitemcheckbox", { name: "main" })).toBeChecked();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(fact(page, "branch")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(fact(page, "finish")).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(menu).toContainText("When Every Check Passes");
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
@@ -164,7 +175,8 @@ test("after the start the strip shows what was found, until it is dismissed", as
   const strip = page.getByRole("region", { name: "The start", exact: true });
   await expect(strip).toContainText("Your files and branches are as they were.");
   await strip.getByRole("button", { name: "What Was Found" }).click();
-  await expect(strip.getByRole("listitem")).toHaveCount(10);
+  await expect(strip.getByRole("listitem")).toHaveCount(11);
+  await expect(strip.getByRole("listitem", { name: "Branch: main", exact: true })).toBeVisible();
   await strip.getByRole("button", { name: "Dismiss" }).click();
   await expect(strip).toHaveCount(0);
   done();
