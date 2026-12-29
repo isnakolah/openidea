@@ -557,8 +557,9 @@ impl FactoryService {
         Ok(running)
     }
 
-    /// Accepts the open review and starts the factory.
-    pub async fn activate(&self, host: &Arc<Host>, window: &str, revision: u32) -> IdeResult<()> {
+    /// Accepts the open review and starts the factory; `without_tasks`, nothing begins before the person
+    /// chooses or creates a task.
+    pub async fn activate(&self, host: &Arc<Host>, window: &str, revision: u32, without_tasks: bool) -> IdeResult<()> {
         let paths = self.paths(host, window)?;
         {
             let _one = self.opening.lock().await;
@@ -567,7 +568,7 @@ impl FactoryService {
             }
             undo_start::finish_cut_off(host, &paths).await?;
             Owner::claim(host, &paths)?;
-            let factory = match self.discovery.accept(host, window, &paths, revision).await {
+            let factory = match self.discovery.accept(host, window, &paths, revision, without_tasks).await {
                 Ok(factory) => factory,
                 Err(e) => {
                     Owner::give_up(&paths);

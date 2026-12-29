@@ -94,9 +94,11 @@ fn at_work(state: &State) -> bool {
     state.tasks.values().any(open)
 }
 
-/// The plan is approved and not delivered yet, and somebody is there to go on with it.
+/// The plan is approved and not delivered yet, and somebody is there to go on with it. Where the person
+/// chooses the tasks, nobody is.
 fn unfinished(state: &State) -> bool {
     !state.paused
+        && state.book.person_chooses.is_none()
         && state.plan.approved_ms.is_some()
         && state.plan.met.is_none()
         && !state.plan.outcome.trim().is_empty()
@@ -129,6 +131,7 @@ fn to_judge(state: &State) -> Vec<String> {
 /// Whether the team still has a goal to go for, also while its board is empty.
 pub fn goes_on(state: &State) -> bool {
     !state.paused
+        && state.book.person_chooses.is_none()
         && state.plan.approved_ms.is_some()
         && state.plan.met.is_none()
         && !state.plan.outcome.trim().is_empty()

@@ -64,6 +64,7 @@ export const SENTENCES: readonly Rule[] = [
   "You set it aside.",
   "You declined it.",
   "You took it back.",
+  "The factory started without tasks.",
   "You stopped reviewing it",
   "The plan changed.",
   "You said yes. Publishing itself is done by you, not by the factory.",
@@ -799,6 +800,7 @@ export const SENTENCES: readonly Rule[] = [
   "There are more than {n} files here. Leave out what is no source with a .gitignore first",
   // The start of the team, and taking it back
   "You started the team.",
+  "The factory is running. No task is started. Hand a card to the team or create a task.",
   "Write the checks of #{id}: it can't start without them.",
   "Write the checks of #{id} from its ticket: it can't start without them.",
   "The commit {commit} that #{id} goes on from is not on this computer any more. Fetch its branch, then start the task again.",

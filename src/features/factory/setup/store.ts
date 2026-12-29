@@ -186,8 +186,8 @@ export async function cancelReading(): Promise<void> {
 
 let accepting = false;
 
-/** Accepts the review as it is shown. True once the factory runs. */
-export async function acceptSetup(): Promise<boolean> {
+/** Accepts the review as it is shown. `withoutTasks`: nothing is started. True once the factory runs. */
+export async function acceptSetup(withoutTasks = false): Promise<boolean> {
   if (accepting) return false;
   accepting = true;
   try {
@@ -200,7 +200,7 @@ export async function acceptSetup(): Promise<boolean> {
       return false;
     }
     const done = await request(async () => {
-      await factoryClient().activate(setup.revision);
+      await factoryClient().activate(setup.revision, withoutTasks);
       return true;
     });
     if (!done) return false;

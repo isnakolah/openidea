@@ -65,8 +65,8 @@ afterEach(() => {
 function startsTwo(meanwhile: () => Promise<unknown> = async () => {}) {
   const { answers } = currentScene()!;
   const start = answers!.activate!;
-  answers!.activate = async (revision) => {
-    await start(revision);
+  answers!.activate = async (revision, withoutTasks) => {
+    await start(revision, withoutTasks);
     currentScene()!.factory = twoAtWork(currentScene()!.factory!);
     changed(1);
     await meanwhile();

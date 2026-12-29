@@ -1,7 +1,7 @@
 //! The first record of a factory, from the accepted review, and what was written into the
 //! agreement's files by hand.
 
-use super::{members_of, talk, work};
+use super::{members_of, parts, talk, work};
 use crate::change::Change;
 use crate::files::Card;
 use crate::limits;
@@ -10,8 +10,11 @@ use crate::state::{EffectKind, State, TaskRecord};
 use ide_core::{IdeError, IdeResult};
 use std::collections::BTreeSet;
 
-/// The record an accepted review begins with.
-pub(crate) fn begin(title: &str, setup: &Setup, now: f64) -> State {
+/// Why a card of the plan waits after a start without tasks. The board finds such a card by these words.
+const LEFT: &str = "The factory started without tasks.";
+
+/// The record an accepted review begins with. `without_tasks`: the plan's open cards are set aside.
+pub(crate) fn begin(title: &str, setup: &Setup, without_tasks: bool, now: f64) -> State {
     let mut state = State::new(&setup.id, title, &setup.kind.id);
     state.external = setup.external;
     state.plan = Plan { revision: 1, approved_ms: Some(now), changes: Vec::new(), met: None, ..setup.plan.clone() };
@@ -29,7 +32,10 @@ pub(crate) fn begin(title: &str, setup: &Setup, now: f64) -> State {
     state.alive_ms = now;
     let found = numbered(setup);
     for (id, found) in &found {
-        if let Some(task) = taken_over(*id, found, now) {
+        if let Some(mut task) = taken_over(*id, found, now) {
+            if without_tasks && !task.is_mirror() && task.card.state != TaskState::Done {
+                work::set_hold(&mut task, now, Some((HoldReason::SetAside, LEFT.into())));
+            }
             state.tasks.insert(*id, task);
         }
         state.next_task = state.next_task.max(id + 1);
@@ -216,12 +222,61 @@ pub(super) fn hand_over_own(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
     Ok(())
 }
 
-/// What the first change says and causes.
-pub(crate) fn activated(c: &mut Change<'_>, setup: &Setup) {
+/// Whether a start without tasks set it aside, or the story it is a part of, and nobody chose it since.
+pub(crate) fn is_left(state: &State, task: &TaskRecord) -> bool {
+    let left = |t: &TaskRecord| t.is_aside() && t.card.hold.as_ref().is_some_and(|h| h.text == LEFT);
+    let whole = task.card.part_of.and_then(|p| state.tasks.get(&p));
+    left(task) || task.is_aside() && whole.is_some_and(left)
+}
+
+/// A story approved before a start without tasks waits for the person like the cards of the plan.
+pub(crate) fn leave(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
+    if c.state.book.person_chooses.is_some() { work::set_aside(c, id, LEFT) } else { Ok(()) }
+}
+
+/// After a start without tasks the person chooses each of them, and the Lead hears of the one they chose.
+pub(super) fn chosen(c: &mut Change<'_>, id: u32) {
+    if c.state.book.person_chooses.is_some() {
+        ask_for_checks(c, id);
+    }
+}
+
+/// The person gave the team a card that can't start before the Lead writes its checks: the Lead is told.
+/// Where the person chooses the tasks it is asked for nothing else.
+pub(super) fn ask_for_checks(c: &mut Change<'_>, id: u32) {
+    let Some(task) = c.state.tasks.get(&id) else { return };
+    let waits = task.card.state == TaskState::Planned && !task.is_aside() && !task.is_mirror();
+    if !waits || !task.checks.is_empty() || parts::is_parent(task) {
+        return;
+    }
+    let mut text =
+        format!("The person gave the team #{id} “{}”. It can't start before you write its checks.", task.card.title);
+    let mut unsure = Vec::new();
+    if let Some(open) = &mut c.state.book.person_chooses {
+        text.push_str(" They choose the tasks themselves: add no other one, and leave the rest of the board as it is.");
+        unsure = std::mem::take(open);
+    }
+    if !unsure.is_empty() {
+        text.push_str(&format!(
+            "\nThe project's history left this open and the person could not tell. Look into it only where it matters \
+             for #{id}:\n{}",
+            unsure.join("\n")
+        ));
+    }
+    talk::tell_lead(c, Some(id), &text);
+}
+
+/// What the first change says and causes. A start `without_tasks` asks nothing of anybody.
+pub(crate) fn activated(c: &mut Change<'_>, setup: &Setup, without_tasks: bool) {
     let inspects = c.state.external == ExternalMode::Inspect;
     if !inspects {
         talked(c, setup);
-        talk::say(c, None, MessageKind::Notice, "Factory", "You started the team.");
+        let text = if without_tasks {
+            "The factory is running. No task is started. Hand a card to the team or create a task."
+        } else {
+            "You started the team."
+        };
+        talk::say(c, None, MessageKind::Notice, "Factory", text);
     }
     let found = numbered(setup);
     for (id, found) in &found {
@@ -248,6 +303,10 @@ pub(crate) fn activated(c: &mut Change<'_>, setup: &Setup) {
     // What the person could not tell comes before the plan: it may change which cards there are.
     let unsure: Vec<String> =
         setup.corrections.iter().filter(|k| k.unsure).map(|k| unsure_line(c.state, setup, k)).collect();
+    if without_tasks {
+        c.state.book.person_chooses = Some(unsure);
+        return;
+    }
     if !unsure.is_empty() {
         talk::tell_lead(
             c,

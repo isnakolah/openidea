@@ -247,6 +247,11 @@
   .head h1 {
     margin-right: auto;
   }
+
+  /* The menu has it too. */
+  .head .without {
+    display: none;
+  }
 }
 
 .grow {
@@ -285,14 +290,6 @@
   font-size: var(--fs-small);
   line-height: 17px;
   overflow-wrap: anywhere;
-}
-
-/* As a disabled button looks. */
-.head .cant,
-.head .cant:not(:disabled):hover {
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--border-content);
-  color: var(--fg-faint);
 }
 
 .spin {

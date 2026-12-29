@@ -452,10 +452,11 @@ pub async fn factory_new_repository(host: &Arc<Host>, root: PathBuf) -> IdeResul
     discovery::begin_new(host, root).await
 }
 
-/// Accepts the review as read at `revision`: writes the agreement and starts the factory.
+/// Accepts the review as read at `revision`: writes the agreement and starts the factory. With
+/// `without_tasks` no task is started and the Lead is asked for nothing; the person chooses or creates tasks later.
 #[command(trust = trusted)]
-pub async fn factory_activate(host: &Arc<Host>, window: &str, revision: u32) -> IdeResult<()> {
-    host.factory.activate(host, window, revision).await
+pub async fn factory_activate(host: &Arc<Host>, window: &str, revision: u32, without_tasks: bool) -> IdeResult<()> {
+    host.factory.activate(host, window, revision, without_tasks).await
 }
 
 /// What undoing the start would remove and what stays. Changes nothing.

@@ -723,7 +723,7 @@ pub(crate) fn render(state: &State, written: &HashMap<String, Vec<String>>) -> F
 
 /// The files that accepting this review would write, exactly.
 pub fn preview(root: &Path, setup: &Setup) -> Vec<SetupFile> {
-    let state = crate::engine::begin(&title_of(root), setup, crate::factory::now_ms());
+    let state = crate::engine::begin(&title_of(root), setup, false, crate::factory::now_ms());
     agreement(&state, &HashMap::new(), &Commands::of(setup))
         .into_iter()
         .map(|(path, text)| {

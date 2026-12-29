@@ -10,6 +10,9 @@ import { plainNames, taskTitle } from "../shared/names";
 import { focusCard } from "./menu";
 import styles from "./board.module.css";
 
+/** What the host says of a card that waits since a start without tasks: the team never had it. */
+const LEFT_AT_START = "The factory started without tasks.";
+
 export function SetAside({ cards, fixed }: { cards: readonly TaskCard[]; fixed: boolean }) {
   const tx = useTx();
   const [open, setOpen] = useState(false);
@@ -66,7 +69,7 @@ export function SetAside({ cards, fixed }: { cards: readonly TaskCard[]; fixed: 
                 <span>{plainNames(worded(c.hold?.text || c.line))}</span>
               </button>
               <Button size="small" data-take-back="" disabled={fixed} onClick={() => void takeBack(c.id, i)}>
-                Take Back
+                {c.hold?.text === LEFT_AT_START ? tx("Hand to Team") : tx("Take Back")}
               </Button>
             </li>
           ))}

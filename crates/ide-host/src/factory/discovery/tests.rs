@@ -894,7 +894,7 @@ async fn the_start_leaves_the_tickets_site_where_the_board_reads_it() {
         let shown = setup.files.iter().find(|f| f.path == workflow::FILE).expect("the person sees it before the start");
         assert_eq!((shown.exists, text().as_deref()), (own.is_some(), own), "nothing is written before the start");
 
-        let factory = activated(&repo.paths(), repo.places(), setup.clone()).await.unwrap();
+        let factory = activated(&repo.paths(), repo.places(), setup.clone(), false).await.unwrap();
         assert_eq!(text().as_ref(), Some(&shown.text));
         assert!(shown.text.starts_with(own.unwrap_or("version = 1").trim_end()));
         let jira = workflow::Workflow::load(&repo.root()).unwrap().unwrap().jira.unwrap();
@@ -903,7 +903,10 @@ async fn the_start_leaves_the_tickets_site_where_the_board_reads_it() {
         assert_eq!((noted.before.as_deref(), &noted.text), (own, &shown.text));
 
         // A second start is refused and leaves the list of the first.
-        assert_eq!(activated(&repo.paths(), repo.places(), setup).await.err().unwrap().kind, ErrorKind::AlreadyExists);
+        assert_eq!(
+            activated(&repo.paths(), repo.places(), setup, false).await.err().unwrap().kind,
+            ErrorKind::AlreadyExists
+        );
         assert_eq!(made::read(&repo.paths().data).unwrap().site.as_ref(), Some(&noted));
         drop(factory);
         assert!(noted.take_back(&repo.root()).unwrap());
@@ -1237,7 +1240,7 @@ async fn nothing_starts_without_a_repository_or_a_first_commit() {
         let (open, revision) = ready(&d, &repo);
         let paths = repo.paths();
         let before = (open.setup(), files(&paths.root), files(&paths.data));
-        let refused = d.accept(&host, "main", &paths, revision).await.err().unwrap();
+        let refused = d.accept(&host, "main", &paths, revision, false).await.err().unwrap();
         assert_eq!((refused.kind, refused.message.as_str()), (ErrorKind::Unavailable, why));
         assert_eq!((open.setup(), files(&paths.root), files(&paths.data)), before, "nothing is written");
         assert!(!repo.places().worktrees.exists());
@@ -1265,7 +1268,7 @@ async fn a_build_that_does_not_stop_ends_later_and_changes_nothing_of_the_start(
     until("the build", || copy.join("begun").exists()).await;
 
     let revision = open.setup().unwrap().revision;
-    let factory = d.accept(&host, "main", &paths, revision).await.unwrap();
+    let factory = d.accept(&host, "main", &paths, revision, false).await.unwrap();
     assert!(copy.exists() && !late.is_finished(), "the start did not wait for it");
     let made = made::read(&places.data).unwrap();
     assert!(made.folder, "the folder was made for the copy, so an undo takes it out");

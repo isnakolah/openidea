@@ -54,7 +54,7 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(crate) use access::THIS_TASK;
 pub use access::use_access;
 pub use review::{by_pull_request, may_go_out, seen as review_seen, text as pull_request_text};
-pub(crate) use start::{activated, adopt, begin, edited_by_hand, say_once};
+pub(crate) use start::{activated, adopt, begin, edited_by_hand, is_left, leave, say_once};
 pub use talk::{hold_back, is_persons, lead_failed};
 pub use team::{
     allowed_setup, held, is_refused, members_of, model_refused, models_allowed, no_model, refused_in, waits_for_model,
@@ -112,6 +112,9 @@ pub struct Book {
     pub briefed: BTreeMap<u32, TaskState>,
     /// The edition of the default team it has taken over.
     pub team_edition: u32,
+    /// The factory started without tasks: the person chooses each, and the Lead is not asked for more work.
+    /// Holds what the person could not tell in the review, until the Lead first hears of a card.
+    pub person_chooses: Option<Vec<String>>,
     /// When the Lead was last asked for more work ([`goal`]).
     pub fed: Option<goal::Fed>,
     /// What the team learned ([`learn`]), oldest first.

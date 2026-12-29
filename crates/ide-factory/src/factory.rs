@@ -538,10 +538,16 @@ impl Factory {
     /// Writes the accepted setup and opens the factory. Refused while the record of one that was
     /// turned off is kept: see [`Self::kept`].
     pub async fn activate(paths: FactoryPaths, setup: Setup) -> IdeResult<Self> {
-        Self::activate_at(paths, setup, Arc::new(now_ms)).await
+        Self::activate_at(paths, setup, false, Arc::new(now_ms)).await
     }
 
-    async fn activate_at(paths: FactoryPaths, setup: Setup, clock: Clock) -> IdeResult<Self> {
+    /// [`Self::activate`] that starts nothing: the open cards stay with the person, and the Lead is asked
+    /// for nothing before they choose or create a task.
+    pub async fn activate_without_tasks(paths: FactoryPaths, setup: Setup) -> IdeResult<Self> {
+        Self::activate_at(paths, setup, true, Arc::new(now_ms)).await
+    }
+
+    async fn activate_at(paths: FactoryPaths, setup: Setup, without_tasks: bool, clock: Clock) -> IdeResult<Self> {
         let exists = || IdeError::new(ErrorKind::AlreadyExists, "This project already has a factory");
         let data = paths.data.clone();
         let lock = blocking(move || WriterLock::take(&data)).await??.ok_or_else(exists)?;
@@ -567,9 +573,9 @@ impl Factory {
         })
         .await??;
         let now = clock();
-        let mut state = engine::begin(&files::title_of(&paths.root), &setup, now);
+        let mut state = engine::begin(&files::title_of(&paths.root), &setup, without_tasks, now);
         let mut c = Change::new(&mut state, &Actor::Person, now);
-        engine::activated(&mut c, &setup);
+        engine::activated(&mut c, &setup, without_tasks);
         engine::settle(&mut c);
         let Change { effects, .. } = c;
         state.revision = 1;

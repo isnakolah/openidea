@@ -842,11 +842,30 @@ async fn a_team_without_a_card_is_not_started() {
     let app = shop.host().await;
     shop.review(&app, json!([card("write src/a.txt good", "you")]));
     app.automations.start(&app);
-    let refused = ops::factory_activate(&app, "main", 1).await.unwrap_err();
+    let refused = ops::factory_activate(&app, "main", 1, false).await.unwrap_err();
     assert_eq!(refused.message, "Hand a card to the team first.");
     assert!(app.factory.of(&app, "main").await.unwrap().is_none());
     assert!(!shop.root.join(".openidea/factory").exists());
     assert_eq!(git(&shop.root, &["for-each-ref", "--format=%(refname)"]), "refs/heads/main");
+    end(app).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_factory_starts_without_a_card_for_the_team() {
+    use ide_host::ops::factory as ops;
+    let dir = tempfile::tempdir().unwrap();
+    let shop = Shop::new(dir.path());
+    let app = shop.host().await;
+    shop.review(&app, json!([card("write src/a.txt good", "you")]));
+    app.automations.start(&app);
+    ops::factory_activate(&app, "main", 1, true).await.unwrap();
+    let factory = app.factory.required(&app, "main").await.unwrap();
+    assert!(shop.root.join(".openidea/factory").exists());
+    let (tasks, told) = factory
+        .read(|s| (s.tasks.len(), s.messages.iter().filter(|m| !m.deliveries.is_empty()).count()))
+        .await
+        .unwrap();
+    assert_eq!((tasks, told), (0, 0));
     end(app).await;
 }
 
@@ -869,7 +888,7 @@ async fn undoing_the_start_leaves_the_project_as_it_was() {
     let app = shop.host().await;
     shop.review(&app, json!([card("write src/a.txt good", "team"), ticket()]));
     app.automations.start(&app);
-    ops::factory_activate(&app, "main", 1).await.unwrap();
+    ops::factory_activate(&app, "main", 1, false).await.unwrap();
     let factory = app.factory.required(&app, "main").await.unwrap();
     // The ticket is on the board as the person's, and the board knows where to read it again.
     let theirs = factory.read(|s| s.tasks[&2].card.clone()).await.unwrap();
