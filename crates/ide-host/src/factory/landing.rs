@@ -589,7 +589,7 @@ impl Merged<'_> {
             return Ok(None);
         }
         let (output, project) = (ran.output.clone(), self.project.to_path_buf());
-        super::blocking(move || Ok(Some(quick::fault(&output, &project)))).await
+        super::blocking(move || Ok(quick::fault(&output, &project))).await
     }
 
     /// How the tests ended on the branch before. `None`: it does not build, so they say nothing.
@@ -2442,6 +2442,11 @@ mod tests {
         let (checked, _) = shop().checks(Some(builds), None).await;
         let Checked::Broke { fault, failed, .. } = checked else { panic!("it does not build") };
         assert_eq!((fault.unwrap().text.as_deref(), failed), (Some("not one"), None));
+
+        // With nothing to show, the question gives the reason instead.
+        let (checked, _) = shop().checks(None, Some("grep -q one a.txt")).await;
+        let Checked::Broke { fault, .. } = checked else { panic!("its tests fail") };
+        assert_eq!(fault, None);
     }
 
     #[cfg(unix)]

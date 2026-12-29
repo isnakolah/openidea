@@ -52,7 +52,7 @@ pub(super) async fn build(running: &Arc<Running>, task: u32, cancel: &Cancellati
     let (at, command, stop) = (dir.clone(), line.clone(), cancel.clone());
     let (ran, found, commit) = super::blocking(move || {
         let ran = checks::run(&at, &command, confine::check(&places, &at).as_ref(), checks::TIMEOUT, &stop)?;
-        let found = if ran.passed() { Fault::default() } else { fault(&ran.output, &at) };
+        let found = (!ran.passed()).then(|| fault(&ran.output, &at)).flatten().unwrap_or_default();
         Ok((ran, found, git::head(&at)?))
     })
     .await?;
@@ -114,8 +114,9 @@ struct Named<'a> {
     rest: &'a str,
 }
 
-/// Where a build or a suite failed, read from its output. Names only files that are in `root`.
-pub(super) fn fault(output: &str, root: &Path) -> Fault {
+/// Where a build or a suite failed, read from its output. Names only files that are in `root`. `None`
+/// when the output tells neither a place nor what is wrong.
+pub(super) fn fault(output: &str, root: &Path) -> Option<Fault> {
     let output = checks::plain(output);
     let lines: Vec<&str> = output.lines().collect();
     let (place, text) = match checks::failing(&output).into_iter().next() {
@@ -136,7 +137,8 @@ pub(super) fn fault(output: &str, root: &Path) -> Fault {
         text.lines().nth(*line as usize).and_then(shown)
     });
     let (file, line) = place.unzip();
-    Fault { file, line, text: text.and_then(|t| shown(&secrets::mask(&t))), code }
+    let text = text.and_then(|t| shown(&secrets::mask(&t)));
+    (file.is_some() || text.is_some()).then_some(Fault { file, line, text, code })
 }
 
 /// One line of at most [`SHOWN`] characters; `None` when nothing is in it.
@@ -693,7 +695,7 @@ mod tests {
             (&dotnet, "src/Late.cs", "The name 'open' does not exist"),
             (python, "orders/late.py", "NameError: name 'open' is not defined"),
         ] {
-            let found = fault(output, dir.path());
+            let found = fault(output, dir.path()).unwrap();
             assert_eq!((found.file.as_deref(), found.line), (Some(file), Some(2)), "{output}");
             assert_eq!(found.text.as_deref(), Some(said), "{output}");
             assert_eq!(found.code.as_deref(), Some("return open;"), "{output}");
@@ -715,7 +717,7 @@ mod tests {
             (vitest, "src/late.test.ts", "refuses: expected true to be false"),
             (dotnet, "src/Late.cs", "Refuses: It was taken"),
         ] {
-            let found = fault(output, dir.path());
+            let found = fault(output, dir.path()).unwrap();
             assert_eq!((found.file.as_deref(), found.line), (Some(file), Some(2)), "{output}");
             assert_eq!(found.text.as_deref(), Some(said), "{output}");
         }
@@ -732,10 +734,9 @@ mod tests {
             "Listening on localhost:3000",
             "",
         ] {
-            let found = fault(output, dir.path());
-            assert_eq!((found.file, found.line, found.code), (None, None, None), "{output}");
+            assert_eq!(fault(output, dir.path()), None, "{output}");
         }
-        let linker = fault("error: linking with `cc` failed\n", dir.path());
+        let linker = fault("error: linking with `cc` failed\n", dir.path()).unwrap();
         assert_eq!(linker.text.as_deref(), Some("linking with `cc` failed"));
     }
 
