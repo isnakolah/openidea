@@ -81,10 +81,24 @@ describe("the steps", () => {
     expect(step(quick, "suite", { tests: undefined }).note).toBe("Once, with it in main");
   });
 
-  it("keeps the last step that makes a ticket's task more than quick", () => {
-    const one = withStep(withStep(byPull, "test", false), "checks", false);
-    expect(step(one, "commits").fixed).toBe("Each task needs a ticket here, so none is quick.");
-    expect(step(byPull, "commits").fixed).toBeNull();
+  it("has every step on by pull request, and none can be taken off", () => {
+    const partly = { ...byPull, steps: { checks: false, commits: true, test: false } };
+    for (const delegation of [byPull, partly, withLanding(quick, { type: "pullRequest", target: null })]) {
+      expect(on(delegation)).toEqual(["ask", "checks", "build", "commits", "test", "look", "suite", "lands"]);
+      expect(chosenOf(delegation)).toBe("withChecks");
+      expect(agentsOf(delegation)).toBe(4);
+      for (const id of ["checks", "commits", "test"] as const) {
+        expect(step(delegation, id).fixed).toBe("A pull request needs every step.");
+        expect(withStep(delegation, id, false).steps).toEqual(full.steps);
+      }
+    }
+  });
+
+  it("puts every step on when it lands by pull request, and keeps them on the way back", () => {
+    const out = withLanding(withStep(full, "commits", false), { type: "pullRequest", target: null });
+    expect(out.steps).toEqual(full.steps);
+    expect(withWay(out, "quick").steps).toEqual(full.steps);
+    expect(withLanding(out, { type: "merge" }).steps).toEqual(full.steps);
   });
 
   it("tells only the ones a task takes, and who reviews a pull request", () => {

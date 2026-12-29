@@ -11420,7 +11420,6 @@
   "Waits": "Waits",
   "Waits for you": "Waits for you",
   "Waits for a free Builder": "Waits for a free Builder",
-  "Waits for you before it goes to {branch}": "Waits for you before it goes to {branch}",
   "Waits for your answer": "Waits for your answer",
   "Ways to finish the proof": "Ways to finish the proof",
   "What": "What",
@@ -13649,7 +13648,6 @@
   "Run them here: they are tried on this computer, and you keep the IDE open until they end. {place} records the result.": "Run them here: they are tried on this computer, and you keep the IDE open until they end. {place} records the result.",
   "Please run checks {numbers} on my computer. I keep the IDE open.": "Please run checks {numbers} on my computer. I keep the IDE open.",
   "The missing runner is installed. Please run checks {numbers} again.": "The missing runner is installed. Please run checks {numbers} again.",
-  "Goes to {branch} by itself once it works": "Goes to {branch} by itself once it works",
   "the team": "the team",
   "Playing it now": "Playing it now",
   "Playing it now: {test}": "Playing it now: {test}",
@@ -19106,5 +19104,6 @@
   "Type {most} or less": "Type {most} or less",
   "The limits are changed.": "The limits are changed.",
   "New starts wait at a limit. Nothing that runs is stopped, but a quick task asks at its own.": "New starts wait at a limit. Nothing that runs is stopped, but a quick task asks at its own.",
-  "Everything the project needs is counted: the IDE with its language servers and index, and in every worktree the agents, runs, tests, builds and terminals. At a limit, new starts wait in line. Nothing that runs is stopped, but a quick task asks at its own.": "Everything the project needs is counted: the IDE with its language servers and index, and in every worktree the agents, runs, tests, builds and terminals. At a limit, new starts wait in line. Nothing that runs is stopped, but a quick task asks at its own."
+  "Everything the project needs is counted: the IDE with its language servers and index, and in every worktree the agents, runs, tests, builds and terminals. At a limit, new starts wait in line. Nothing that runs is stopped, but a quick task asks at its own.": "Everything the project needs is counted: the IDE with its language servers and index, and in every worktree the agents, runs, tests, builds and terminals. At a limit, new starts wait in line. Nothing that runs is stopped, but a quick task asks at its own.",
+  "A pull request needs every step.": "A pull request needs every step."
 }

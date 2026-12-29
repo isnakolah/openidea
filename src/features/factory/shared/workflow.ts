@@ -26,10 +26,11 @@ export interface WorkflowFacts {
 const QUICK: WorkSteps = { checks: false, commits: false, test: false };
 const WITH_CHECKS: WorkSteps = { checks: true, commits: true, test: true };
 
-/** A factory that is older than these steps takes all of them. */
-const workOf = ({ steps }: Delegation): WorkSteps => steps ?? WITH_CHECKS;
 /** Finished work goes out as a pull request, and each task needs a ticket. */
 export const goesOut = ({ landing }: Delegation): boolean => landing?.type === "pullRequest";
+/** A pull request takes all of them, whatever is stored, and so does a factory that is older than these steps. */
+const workOf = (delegation: Delegation): WorkSteps =>
+  goesOut(delegation) ? WITH_CHECKS : (delegation.steps ?? WITH_CHECKS);
 /** Where nobody tests it, the person looks, whatever is stored. */
 export const looks = (delegation: Delegation): boolean =>
   goesOut(delegation) || !delegation.autoLand || !workOf(delegation).test;
@@ -39,7 +40,7 @@ export const into = ({ landing, branch }: Delegation): string =>
 
 export function isQuick(delegation: Delegation): boolean {
   const { checks, commits, test } = workOf(delegation);
-  return !checks && !commits && !test && !goesOut(delegation);
+  return !checks && !commits && !test;
 }
 
 /** Why no task is quick here. */
@@ -65,9 +66,7 @@ export function stepsOf({ delegation, tests, jira }: WorkflowFacts): WorkflowSte
     fixed: null,
     ...more,
   });
-  /** By pull request, the step that would leave a quick task stays. */
-  const last = (id: StepId, isOn: boolean) =>
-    out && isOn && !Object.values(workOf(withStep(delegation, id, false))).some(Boolean) ? ticketNeeded() : null;
+  const needed = out ? tx("A pull request needs every step.") : null;
   const suite =
     tests === undefined
       ? tx`Once, with it in ${branch}`
@@ -83,11 +82,11 @@ export function stepsOf({ delegation, tests, jira }: WorkflowFacts): WorkflowSte
     step("ask", tx("You ask"), out && jira ? tx("A ticket in Jira") : tx("On the board"), { tick: false, fixed: "" }),
     step("checks", tx("Checks first"), tx("The Lead writes what must be true"), {
       on: checks,
-      fixed: last("checks", checks),
+      fixed: needed,
     }),
     step("build", tx("Build"), tx("A Builder, in a folder and branch of its own"), { fixed: "" }),
-    step("commits", tx("Clean commits"), tx("A Committer"), { on: commits, fixed: last("commits", commits) }),
-    step("test", tx("Test"), tx("A Tester, in another copy"), { on: test }),
+    step("commits", tx("Clean commits"), tx("A Committer"), { on: commits, fixed: needed }),
+    step("test", tx("Test"), tx("A Tester, in another copy"), { on: test, fixed: needed }),
     step("look", tx("You look"), tx("It runs in front of you"), { on: looks(delegation), fixed: look }),
     step("suite", tx("Whole suite"), suite, { fixed: "" }),
     step("lands", tx("Lands"), out ? tx`Pull request to ${branch}` : tx`In ${branch}`, { tick: false, fixed: "" }),
@@ -126,13 +125,14 @@ export function agentsOf(delegation: Delegation): number {
 /** Sets every tick and keeps where it lands. */
 export const withWay = (delegation: Delegation, way: TaskWay): Delegation => ({
   ...delegation,
-  steps: way === "quick" ? QUICK : WITH_CHECKS,
+  steps: way === "quick" && !goesOut(delegation) ? QUICK : WITH_CHECKS,
   autoLand: goesOut(delegation) && delegation.autoLand,
 });
 
 /** Turns one step on or off, with the steps that are tied to it. A step without a tick stays as it is. */
 export function withStep(delegation: Delegation, step: StepId, on: boolean): Delegation {
   const now = workOf(delegation);
+  if (goesOut(delegation)) return { ...delegation, steps: now };
   switch (step) {
     case "checks":
       // A Tester goes through the checks.
@@ -152,9 +152,10 @@ export function withStep(delegation: Delegation, step: StepId, on: boolean): Del
   }
 }
 
-/** Another place to land. Coming back from pull requests, the person looks. */
+/** Another place to land. A pull request puts every step on; coming back from it they stay on, and the person looks. */
 export const withLanding = (delegation: Delegation, to: LandingMode): Delegation => ({
   ...delegation,
   landing: to,
+  steps: to.type === "pullRequest" ? WITH_CHECKS : workOf(delegation),
   autoLand: to.type === "pullRequest" || (!goesOut(delegation) && delegation.autoLand),
 });

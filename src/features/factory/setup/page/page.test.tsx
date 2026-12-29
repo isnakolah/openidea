@@ -761,6 +761,10 @@ describe("the facts", () => {
       await press(/^Workflow/);
       expect(radio("Quick")).toBeDisabled();
       expect(radio("With Checks")).toHaveFocus();
+      for (const name of ["Checks first", "Clean commits", "Test", "You look"]) {
+        expect(tick(name)).toBeChecked();
+        expect(tick(name)).toBeDisabled();
+      }
     });
 
     it.each([

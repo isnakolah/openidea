@@ -17719,7 +17719,6 @@
   "Waits": "等待",
   "Waits for you": "等待你",
   "Waits for a free Builder": "等待空闲的构建者",
-  "Waits for you before it goes to {branch}": "进入 {branch} 之前等待你确认",
   "Waits for your answer": "等待你回答",
   "Waits for {lock}, held by {owner}": "等待 {lock}，该锁由 {owner} 持有",
   "Warehouse": "仓库",
@@ -20241,7 +20240,6 @@
   "Run them here: they are tried on this computer, and you keep the IDE open until they end. {place} records the result.": "在这里运行：检查会在这台计算机上进行，结束前请保持 IDE 打开。结果由 {place} 记录。",
   "Please run checks {numbers} on my computer. I keep the IDE open.": "请在我的计算机上运行检查 {numbers}。我会保持 IDE 打开。",
   "The missing runner is installed. Please run checks {numbers} again.": "缺少的运行器已安装。请重新运行检查 {numbers}。",
-  "Goes to {branch} by itself once it works": "确认可用后自动进入 {branch}",
   "the team": "团队",
   "Playing it now": "正在试玩",
   "Playing it now: {test}": "正在试玩：{test}",
@@ -25672,5 +25670,6 @@
   "Type {most} or less": "请输入 {most} 或更小的数",
   "The limits are changed.": "限制已更改。",
   "New starts wait at a limit. Nothing that runs is stopped, but a quick task asks at its own.": "达到限制时，新的启动会等待。正在运行的不会被停止，但快速任务达到自己的限制时会询问你。",
-  "Everything the project needs is counted: the IDE with its language servers and index, and in every worktree the agents, runs, tests, builds and terminals. At a limit, new starts wait in line. Nothing that runs is stopped, but a quick task asks at its own.": "项目所需的一切都计算在内：IDE 及其语言服务器和索引，以及每个工作树中的智能体、运行、测试、构建和终端。达到限制时，新的启动会排队等待。正在运行的不会被停止，但快速任务达到自己的限制时会询问你。"
+  "Everything the project needs is counted: the IDE with its language servers and index, and in every worktree the agents, runs, tests, builds and terminals. At a limit, new starts wait in line. Nothing that runs is stopped, but a quick task asks at its own.": "项目所需的一切都计算在内：IDE 及其语言服务器和索引，以及每个工作树中的智能体、运行、测试、构建和终端。达到限制时，新的启动会排队等待。正在运行的不会被停止，但快速任务达到自己的限制时会询问你。",
+  "A pull request needs every step.": "拉取请求需要每个步骤。"
 }
