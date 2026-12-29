@@ -209,7 +209,7 @@ One fact **Workflow** replaces "Finished work", at its place. Accessible name "W
 | With Checks | With checks | you look, into main |
 | With Checks, You look off **[D]** | With checks | into main by itself |
 | by pull request (**jira-and-pull-requests**) | With checks | by pull request to main |
-| any other mix **[D]** | Your own steps | as above |
+| any other mix, not by pull request **[D]** | Your own steps | you look, into main |
 
 Pressing it opens a dialog under it, 460 wide (**open**, **open-with-checks**, **ticket-required**), title for readers "Workflow".
 Top: the choice "Quick" / "With Checks" and "1 agent for a task" or "4 agents for a task" (Lead if Checks first, Builder, Committer, Tester: those that are on).
@@ -223,7 +223,7 @@ Then the steps:
 | Clean commits | A Committer | off | on |
 | Test | A Tester, in another copy | off | on |
 | You look | It runs in front of you | on, fixed | on |
-| Whole suite | `npm test`, once, with it in main | on, fixed | on, fixed |
+| Whole suite | `npm test`, once, with it in main (see below) | on, fixed | on, fixed |
 | Lands | | menu: "In main", "Pull request to main" | same menu |
 
 - Quick / With Checks sets all ticks as in the table and keeps where it lands. Changing a tick so that neither fits leaves both unchosen. **[D]**
@@ -231,7 +231,13 @@ Then the steps:
 - You look is fixed on while Test is off, with the tooltip "Nobody else looks at a quick task". **It cannot be switched off for a quick task.**
 - A task is quick when Checks first, Clean commits and Test are all off.
 - "Pull request to main" is off while the workflow is Quick: "Each task needs a ticket there. Choose With Checks first." Off as today where pull requests cannot be opened, with today's words. **[D]**
-- **ticket-required**: "Quick" is off, tooltip "Each task needs a ticket here, so none is quick."
+- **By pull request every step is fixed on**: Checks first, Clean commits, Test and You look, in the dialog and in the Team page's
+  edit, whatever is stored. The four have one tooltip: "A pull request needs every step." It is the only reason given there, also for You look.
+  "With Checks" stays chosen, with 4 agents, and the fact reads "With checks". Choosing "Pull request to main" turns all of them on;
+  going back to "In main" leaves them on and changeable.
+- **ticket-required** shows that. "Quick" is off, tooltip "Each task needs a ticket here, so none is quick." Only where it lands can be changed.
+- The note of Whole suite is "{command}, once, with it in {branch}"; "Once, with it in {branch}" while the command is not known; "A build, once, with it in {branch}" where there are no tests.
+- The menu of Lands has the accessible name "Where it lands".
 - Focus: on the chosen one of Quick / With Checks. Arrows move in it, Tab goes down the steps, Escape closes and returns to the fact. A change is saved at once, as for other facts; if it is refused, the tick goes back and the usual notice says why.
 - Narrow: the dialog keeps 12 px to the window's edges and its notes are cut, whole in their tooltip. **[D]**
 
@@ -244,14 +250,14 @@ A part "Workflow" stands above the team; the row "Finished work" goes. At its ri
 
 - **usual**, **with-checks**, **jira-and-pull-requests**: the steps that are on, in order, with arrows between them; the names and notes above, except Lands: note "In main". By pull request the last step is "Pull request", note "To main, reviewed by people", and You ask has "On the board, or a ticket in Jira". Narrow: they wrap.
 - **edit** (the page's Edit): the list with ticks in place of the steps. Saved with Save, dropped with Cancel, as the rest of the page.
-- With Quick, the Committer's "Works on" is "Full tasks". "Comes to you" has "Work that is ready to land" in place of "Opening a pull request", and "Push fixes to an open pull request" is not listed, unless it lands by pull request.
+- With Quick, the Committer's "Works on" is "Full tasks". "Comes to you" has "Work that is ready to land", while You look is on, in place of "Opening a pull request", and "Push fixes to an open pull request" is not listed, unless it lands by pull request.
 
 A change applies to tasks made after it. Tasks on the board keep the way they started. **[D]**
 
 ### Its limit: `plain-quick/limit`
 
 - **usual**: row "Quick task" after "Testers", limit "150k tokens", no bar. The line of the head: "New starts wait at a limit. Nothing that runs is stopped, but a quick task asks at its own."
-- **edit**: a number field "150" with the unit "k tokens", accessible name "Tokens for a quick task, in thousands". Whole numbers from 10; empty is refused, there is always a cap. **[D]** It applies at once, also to a task that runs.
+- **edit**: a number field "150" with the unit "k tokens", accessible name "Tokens for a quick task, in thousands". Whole numbers from 10; empty is refused, there is always a cap. **[D]** Its tooltip and help: "A quick task that needs more asks you." Below 10, or empty: "Type {n} or more: a quick task always has a limit". Too much: "Type {n} or less". It applies at once, also to a task that runs.
 
 - The notice after changing the limits: "The limits are changed." Nothing follows it.
 - The help of the limits: "Everything the project needs is counted: the IDE with its language servers and index, and in every worktree the agents, runs, tests, builds and terminals. At a limit, new starts wait in line. Nothing that runs is stopped, but a quick task asks at its own."
