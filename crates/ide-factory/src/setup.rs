@@ -971,8 +971,22 @@ impl Review {
         Ok(())
     }
 
-    /// Whether the review may be accepted as it was read at `revision`.
+    /// Whether the review may be accepted as it was read at `revision`, with a card for the team to start on.
     pub fn acceptable(&self, revision: u32) -> IdeResult<()> {
+        self.acceptable_without_tasks(revision)?;
+        if self.setup.idea.is_none() && !self.setup.found.iter().any(|f| f.whose == FoundWhose::Team && f.accepted) {
+            let asks = self.setup.questions.iter().any(|q| q.id == FIRST_QUESTION);
+            return Err(IdeError::invalid(if asks {
+                "Tell the Lead what should come first."
+            } else {
+                "Hand a card to the team first."
+            }));
+        }
+        Ok(())
+    }
+
+    /// [`Self::acceptable`] for a start that gives the team nothing yet.
+    pub fn acceptable_without_tasks(&self, revision: u32) -> IdeResult<()> {
         self.at(revision)?;
         if self.setup.external != ExternalMode::None {
             return Err(IdeError::unavailable(
@@ -992,14 +1006,6 @@ impl Review {
         }
         if let Some(c) = self.setup.corrections.iter().find(|c| c.required && c.answer.is_none() && !c.unsure) {
             return Err(IdeError::invalid(format!("Needs your answer first: {}", c.question)));
-        }
-        if self.setup.idea.is_none() && !self.setup.found.iter().any(|f| f.whose == FoundWhose::Team && f.accepted) {
-            let asks = self.setup.questions.iter().any(|q| q.id == FIRST_QUESTION);
-            return Err(IdeError::invalid(if asks {
-                "Tell the Lead what should come first."
-            } else {
-                "Hand a card to the team first."
-            }));
         }
         Ok(())
     }

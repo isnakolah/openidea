@@ -32,7 +32,7 @@ impl Place {
     }
 
     async fn activate(&self, setup: Setup) -> Factory {
-        Factory::activate_at(self.paths(), setup, self.clock()).await.unwrap()
+        Factory::activate_at(self.paths(), setup, false, self.clock()).await.unwrap()
     }
 
     async fn open(&self) -> Factory {
@@ -194,7 +194,7 @@ async fn an_accepted_review_becomes_a_factory_and_opens_again() {
     );
     assert!(before.tasks[&2].card.line.contains("Nothing recorded shows"));
     assert!(before.versions.is_empty(), "no version is invented for old work");
-    let error = Factory::activate_at(place.paths(), review, place.clock()).await.err().unwrap();
+    let error = Factory::activate_at(place.paths(), review, false, place.clock()).await.err().unwrap();
     assert_eq!(error.kind, ErrorKind::AlreadyExists);
     f.close().await.unwrap();
     drop(f);
@@ -274,6 +274,102 @@ async fn only_what_the_person_gave_the_team_is_the_teams() {
     assert!(cards.iter().all(|c| ["051", "055", "057"].iter().any(|n| c.starts_with(n))), "{cards:?}");
 }
 
+/// What the Lead was told.
+fn to_lead(s: &State) -> Vec<&str> {
+    let told = |m: &&Message| m.deliveries.iter().any(|d| d.member.as_deref() == Some("Lead"));
+    s.messages.iter().filter(told).map(|m| m.text.as_str()).collect()
+}
+
+#[tokio::test]
+async fn a_start_without_tasks_starts_nothing_until_the_person_chooses() {
+    let place = Place::new();
+    let mine = |f: FoundTask| FoundTask { whose: FoundWhose::You, checks: vec![], ..f };
+    let ticket = FoundTask {
+        key: Some("ORD-806".into()),
+        status: Some("In Progress".into()),
+        assignee: Some("Ida Holm".into()),
+        sources: vec![ExternalRef {
+            provider: "Jira".into(),
+            label: "ORD-806".into(),
+            url: Some("https://jira.example.org/browse/ORD-806".into()),
+            state: Some("In Progress".into()),
+            pending: None,
+        }],
+        column: TaskState::Building,
+        ..found("Refund report", FoundState::Started)
+    };
+    let own = FoundTask {
+        work: Some(branch("csv-export", 6, 0)),
+        column: TaskState::Building,
+        ..found("CSV export", FoundState::Started)
+    };
+    let mut review = setup(vec![
+        found("Pay", FoundState::ToDo),
+        mine(ticket),
+        mine(own),
+        mine(found("Rename the menu", FoundState::ToDo)),
+        found("Sign in", FoundState::Verified),
+    ]);
+    review.corrections = vec![Correction {
+        id: "k".into(),
+        kind: CorrectionKind::Merge,
+        tasks: vec!["Pay".into(), "CSV export".into()],
+        question: "Are these the same?".into(),
+        evidence: vec!["Both change orders.ts".into()],
+        required: true,
+        answer: None,
+        unsure: true,
+    }];
+    let f = Factory::activate_at(place.paths(), review, true, place.clock()).await.unwrap();
+    assert!(place.file(".openidea/factory").is_dir());
+
+    let quiet = |s: &State| {
+        assert_eq!(s.tasks.keys().copied().collect::<Vec<_>>(), [1, 2, 3, 5]);
+        assert!(s.tasks[&1].is_aside() && s.tasks[&1].card.state == TaskState::Planned, "the plan's card is kept");
+        assert!(s.tasks[&2].card.mirror.is_some() && s.tasks[&3].card.own.is_some());
+        assert_eq!(s.tasks[&5].card.state, TaskState::Done);
+        assert!(s.tasks.values().all(|t| t.holder().is_none()));
+        assert_eq!(to_lead(s), [""; 0]);
+    };
+    let s = state(&f).await;
+    quiet(&s);
+    let notice = "The factory is running. No task is started. Hand a card to the team or create a task.";
+    assert_eq!(said(&s, None).iter().filter(|t| **t == notice).count(), 1);
+    assert!(!said(&s, None).contains(&"You started the team."));
+    let starts = |e: &Effect| matches!(e.kind, EffectKind::StartWork { .. } | EffectKind::Wake { .. });
+    assert!(!f.take_effects().await.unwrap().iter().any(starts));
+
+    // Neither the time nor a restart makes the Lead look for work.
+    place.later(31.0 * 60_000.0);
+    f.tick().await.unwrap();
+    quiet(&state(&f).await);
+    f.close().await.unwrap();
+    drop(f);
+    let f = place.open().await;
+    place.later(HOUR);
+    f.tick().await.unwrap();
+    quiet(&state(&f).await);
+    assert!(!f.take_effects().await.unwrap().iter().any(starts));
+
+    // A card with its checks begins, and the Lead has nothing to do for it.
+    f.act(Actor::Person, ask("r1", add("Opening hours"))).await.unwrap();
+    f.act(Actor::Person, ask("r2", FactoryAction::TakeBack { task: 1 })).await.unwrap();
+    let s = state(&f).await;
+    assert_eq!(s.tasks[&6].card.state, TaskState::Building);
+    assert!(!s.tasks[&1].is_aside());
+    assert_eq!(to_lead(&s), [""; 0]);
+
+    // One without is the Lead's to describe: that one, with what the person could not tell, once.
+    f.act(Actor::Person, ask("r3", FactoryAction::HandToTeam { task: 3, repository: None })).await.unwrap();
+    let bare = FactoryAction::AddTask { task: NewTask { checks: vec![], ..new_task("Gift cards") } };
+    f.act(Actor::Person, ask("r4", bare)).await.unwrap();
+    let s = state(&f).await;
+    let [first, second] = to_lead(&s)[..] else { panic!("{:?}", to_lead(&s)) };
+    assert!(first.contains("#3 “CSV export”") && first.contains("add no other one"), "{first}");
+    assert!(first.contains("Are these the same?"), "{first}");
+    assert!(second.contains("#7 “Gift cards”") && !second.contains("Are these the same?"), "{second}");
+}
+
 #[tokio::test]
 async fn work_of_the_person_is_handed_over_without_its_branch() {
     let place = Place::new();
@@ -321,6 +417,7 @@ async fn work_of_the_person_is_handed_over_without_its_branch() {
     f.act(Actor::Person, hand("r5", 4)).await.unwrap();
     let s = state(&f).await;
     assert_eq!(s.tasks[&4].start_commit, None);
+    assert!(!to_lead(&s).iter().any(|t| t.contains("before you write its checks")), "they were drafted with them");
     assert!(said(&s, Some(4)).iter().any(|t| t.starts_with("It starts in its own copy.")));
 }
 
@@ -532,7 +629,7 @@ async fn two_processes_have_one_writer_and_the_other_follows() {
     let error = reader.act(lead(), ask("r2", add("Two"))).await.unwrap_err();
     assert_eq!(error.kind, ErrorKind::Unavailable);
     assert!(reader.take_effects().await.unwrap().is_empty());
-    assert!(Factory::activate_at(place.paths(), setup(vec![]), place.clock()).await.is_err());
+    assert!(Factory::activate_at(place.paths(), setup(vec![]), false, place.clock()).await.is_err());
     drop(writer);
     reader.act(lead(), ask("r2", add("Two"))).await.unwrap();
     assert!(reader.is_writer().await);
@@ -877,7 +974,7 @@ async fn a_factory_that_was_turned_off_is_kept_and_goes_on_later() {
     let kept = Factory::kept(&place.paths()).await.unwrap().unwrap();
     assert_eq!((kept.title.as_str(), kept.tasks, kept.done), ("root", 1, 0));
     // A new setup doesn't write over it.
-    let again = Factory::activate_at(place.paths(), setup(vec![]), place.clock()).await.err().unwrap();
+    let again = Factory::activate_at(place.paths(), setup(vec![]), false, place.clock()).await.err().unwrap();
     assert!(again.kind == ErrorKind::AlreadyExists && again.message.contains("kept"), "{}", again.message);
 
     let f = Factory::turn_on_at(place.paths(), place.clock()).await.unwrap();

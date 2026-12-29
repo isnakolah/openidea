@@ -72,6 +72,15 @@ function ofTeam(found: FoundTask, id: number, place: number): TaskCard {
   });
 }
 
+const leftAtStart = (of: TaskCard): TaskCard => ({
+  ...of,
+  state: "planned",
+  next: false,
+  line: "",
+  people: [],
+  hold: { reason: "setAside", text: "The factory started without tasks.", sinceMs: now() },
+});
+
 /** What stays with whoever has it, and what was finished before. */
 function ofOthers(found: FoundTask, id: number, order: number): TaskCard {
   const { title, size, priority, key = null, status, assignee = null, column = "planned", work = null } = found;
@@ -149,13 +158,15 @@ export function twoAtWork(factory: FactorySnapshot): FactorySnapshot {
   };
 }
 
-/** The factory a moment after the start. */
-function started(setup: Setup): FactorySnapshot {
+/** The factory a moment after the start. `withoutTasks`: what the plan had for the team is set aside. */
+function started(setup: Setup, withoutTasks: boolean): FactorySnapshot {
   const base = orders();
   const team = teamIn(setup);
   let next = 70;
+  const planned = team.map((f, i) => ofTeam(f, f.number ?? NUMBERS[f.id] ?? next++, i));
+  const setAside = withoutTasks ? planned.map(leftAtStart) : [];
   const cards = [
-    ...team.map((f, i) => ofTeam(f, f.number ?? NUMBERS[f.id] ?? next++, i)),
+    ...(withoutTasks ? [] : planned),
     ...setup.found
       .filter((f) => f.accepted && !team.includes(f))
       .map((f, i) => {
@@ -163,7 +174,7 @@ function started(setup: Setup): FactorySnapshot {
         return ofOthers(f, earlier ? 39 - Number(earlier[1]) : (NUMBERS[f.id] ?? f.number ?? next++), team.length + i);
       }),
   ];
-  const first = cards[0];
+  const first = withoutTasks ? undefined : cards[0];
   const name = first ? (first.ticket ?? `#${first.id}`) : null;
   const tree = first && { worktree: treeOf(first.ticket ?? `task-${first.id}`), branch: `task/${name}` };
   const said = setup.talk?.find((l) => l.who === "Lead" && !l.pending)?.text;
@@ -179,7 +190,7 @@ function started(setup: Setup): FactorySnapshot {
     columns: columns({ building: 3, testing: 2 }),
     flow: { state: "flowing", doneToday: 0, sentBack: 0, typicalMs: null, stuck: [] },
     cards,
-    setAside: [],
+    setAside,
     decisions: [],
     grants: [],
     versions: [],
@@ -208,7 +219,14 @@ function started(setup: Setup): FactorySnapshot {
     },
     leadTalk: [
       ...(said ? [message("start-1", "Lead", now(), said, { kind: "told" })] : []),
-      event("start-2", "15:12", "You started the team.", { atMs: now() }),
+      event(
+        "start-2",
+        "15:12",
+        withoutTasks
+          ? "The factory is running. No task is started. Hand a card to the team or create a task."
+          : "You started the team.",
+        { atMs: now() },
+      ),
       ...(name
         ? [
             message(
@@ -463,7 +481,7 @@ export function setupWay(kase: SetupCase, from: number | null | "started"): Way 
   const replaced: Replaced = { apart: new Map(), merged: new Map(), first: new Map() };
 
   const setup = from === null ? null : { ...setupAt(kase, step), acceptedMs: isStarted ? now() : null };
-  const factory = isStarted ? started(setup!) : null;
+  const factory = isStarted ? started(setup!, false) : null;
 
   /** The scene while it is the one that is shown. */
   const mine = () => {
@@ -560,13 +578,13 @@ export function setupWay(kase: SetupCase, from: number | null | "started"): Way 
     async setupRepository() {
       hasGit = true;
     },
-    async activate() {
+    async activate(_revision, withoutTasks) {
       const scene = mine();
       if (!scene?.setup) throw new Error("This project has no review");
       change({ acceptedMs: now() });
-      scene.factory = started(scene.setup);
+      scene.factory = started(scene.setup, withoutTasks);
       scene.tasks = {};
-      scene.beside = pagesOf(scene.setup, scene.factory.cards);
+      scene.beside = pagesOf(scene.setup, [...scene.factory.cards, ...scene.factory.setAside]);
     },
     async undoStartPreview() {
       const { factory: running } = mine() ?? {};

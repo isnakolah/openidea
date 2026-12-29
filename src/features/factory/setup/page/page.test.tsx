@@ -415,28 +415,41 @@ describe("the head of the plan", () => {
     expect(document.activeElement).toBe(button(/^Start on 2 Tasks/));
     client.activate.mockResolvedValue(undefined);
     await go();
-    expect(client.activate).toHaveBeenCalledExactlyOnceWith(7);
+    expect(client.activate).toHaveBeenCalledExactlyOnceWith(7, false);
   });
 
-  it("can't start without a card for the team, and says why", async () => {
-    const menu = found("menu", "Menu photos", { whose: "you", column: "building" });
-    await show(setup({ found: [menu] }));
-    expect(screen.getByRole("heading", { name: "Nothing for the team" })).toBeTruthy();
-    const off = (why: string) => {
-      const start = button("Start");
-      expect(start.getAttribute("aria-disabled")).toBe("true");
-      expect(start.getAttribute("aria-description")).toBe(why);
-      expect(start.getAttribute("data-tooltip")).toBe(why);
-      fireEvent.click(start);
-    };
-    off("Hand a card to the team to start.");
-    // There is none to hand over.
-    await act(async () => useSetup.setState({ setup: setup({ found: [] }) }));
-    off("Tell the Lead what should come first.");
-    await act(async () => useSetup.setState({ setup: setup({ found: [], talk: [asked] }) }));
+  it("starts without a task beside the start on the plan, from the button and the menu", async () => {
+    await show(setup({ revision: 7 }));
+    const without = button("Start Without Tasks");
+    expect(without).not.toHaveAttribute("data-setup-go");
+    expect(without.getAttribute("data-tooltip")).toBe(
+      "The factory starts. No task is started; you choose or create them on the board.",
+    );
+    client.activate.mockRejectedValue(new Error("The disk is full"));
+    await press("Start Without Tasks");
+    expect(client.activate).toHaveBeenLastCalledWith(7, true);
+    await press("More Actions");
+    await act(async () => void fireEvent.click(screen.getByRole("menuitem", { name: /^Start Without Tasks/ })));
+    expect(client.activate).toHaveBeenCalledTimes(2);
+    expect(client.activate).toHaveBeenLastCalledWith(7, true);
+  });
+
+  it.each([
+    ["only the person's cards", [found("menu", "Menu photos", { whose: "you", column: "building" })]],
+    ["no card at all", []],
+  ])("starts the factory where the plan has %s", async (_, cards) => {
+    await show(setup({ revision: 7, found: cards }));
+    expect(screen.getByRole("heading", { name: "Ready to start" })).toBeTruthy();
+    expect(document.activeElement).toBe(button(/^Start the Factory/));
+    expect(screen.queryByRole("button", { name: "Start Without Tasks" })).toBeNull();
+    client.activate.mockResolvedValue(undefined);
+    await go();
+    expect(client.activate).toHaveBeenCalledExactlyOnceWith(7, true);
+  });
+
+  it("keeps the answer to the open question first, and starts beside it", async () => {
+    await show(setup({ revision: 7, found: [], talk: [asked] }));
     expect(screen.getByRole("heading", { name: "One question left" })).toBeTruthy();
-    off("Tell the Lead what should come first.");
-    // The stroke goes to the one thing that helps.
     const open = vi.fn();
     provideToolWindowService({ show: open } as never);
     expect(button(/^Answer the Lead/)).toHaveAttribute("data-setup-go");
@@ -444,11 +457,14 @@ describe("the head of the plan", () => {
     expect(open).toHaveBeenCalled();
     expect(client.activate).not.toHaveBeenCalled();
     provideToolWindowService(undefined as never);
+    client.activate.mockResolvedValue(undefined);
+    await press("Start the Factory");
+    expect(client.activate).toHaveBeenCalledExactlyOnceWith(7, true);
   });
 
-  it("asks for no card to be handed over where all of them are somebody else's", async () => {
-    await show(setup({ found: [found("refund", "Refund report", { whose: "other", column: "building" })] }));
-    expect(button("Start").getAttribute("aria-description")).toBe("Tell the Lead what should come first.");
+  it("offers no start while the project is read", async () => {
+    await show(setup({ reading: true, found: [] }));
+    expect(screen.queryByRole("button", { name: /^Start/ })).toBeNull();
   });
 
   it("says before the start what becomes of the person's branches", async () => {

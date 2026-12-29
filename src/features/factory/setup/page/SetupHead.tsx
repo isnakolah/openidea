@@ -12,7 +12,6 @@ import { writeToLead } from "../../place/Conversation";
 import { worded } from "../../shared/hostWords";
 import { isNowhere, landOn } from "../../shared/pageFocus";
 import { FilesDialog } from "../Review";
-import { isFinished, isOthers } from "../plan/foundCard";
 import {
   acceptSetup,
   addsSite,
@@ -47,11 +46,6 @@ interface Said {
   whole?: boolean;
 }
 
-/** What puts a first card into the plan: there is one to hand over, or the Lead is told of one. */
-const canHand = ({ found }: Setup): boolean => found.some((f) => f.accepted && !isFinished(f) && !isOthers(f));
-const howToPlan = (setup: Setup): string =>
-  canHand(setup) ? tx("Hand a card to the team to start.") : tx("Tell the Lead what should come first.");
-
 function startAdds(setup: Setup, made: boolean): string {
   if (addsSite(setup))
     return made
@@ -62,13 +56,12 @@ function startAdds(setup: Setup, made: boolean): string {
     : tx("Nothing is changed yet. Starting adds one folder, .openidea/factory.");
 }
 
-function saidOf(setup: Setup, phase: SetupPhase, team: number, project: string, made: boolean): Said {
+function saidOf(setup: Setup, phase: SetupPhase, project: string, made: boolean): Said {
   if (phase === "reading")
     return { title: tx`Reading ${project}`, sub: setup.progress ? worded(setup.progress) : tx("Starting to read") };
   if (setup.error) return { title: tx("Reading stopped"), sub: worded(setup.error), wrong: true };
   if (phase === "stopped") return { title: tx("Stopped"), sub: tx("What was read is kept.") };
   if (phase === "question") return { title: tx("One question left"), sub: tx("The Lead asks what should come first.") };
-  if (!team) return { title: tx("Nothing for the team"), sub: howToPlan(setup) };
   return {
     title: tx("Ready to start"),
     sub: `${startAdds(setup, made)} ${branchesSaid(setup.delegation)}`,
@@ -99,10 +92,11 @@ export function SetupHead({ setup }: { setup: Setup }) {
   const lacks = git && gitSaid(git, look, first.picked);
   const said: Said = lacks
     ? { title: lacks.text, sub: lacks.more, wrong: true }
-    : saidOf(setup, phase, team, project, repositoryMade);
-  const whyNot = phase === "question" ? tx("Tell the Lead what should come first.") : howToPlan(setup);
-  // Only words to the Lead go on from here.
-  const asksLead = !git && !failed && (phase === "question" || (phase === "ready" && !team && !canHand(setup)));
+    : saidOf(setup, phase, project, repositoryMade);
+  // The answer to the open question comes before a start without tasks.
+  const asksLead = !git && !failed && phase === "question";
+  const canStart = !git && !failed && (phase === "ready" || phase === "question");
+  const startsNothing = tx("The factory starts. No task is started; you choose or create them on the board.");
   const share = Math.min(1, Math.max(0, setup.share ?? 0));
 
   // The button that had the focus is another one now, or none.
@@ -153,8 +147,8 @@ export function SetupHead({ setup }: { setup: Setup }) {
       <Spinner size={12} />
     </span>
   );
-  const start = async () => {
-    if (await acceptSetup()) {
+  const start = async (withoutTasks: boolean) => {
+    if (await acceptSetup(withoutTasks)) {
       // The start lands on the board, also where Work was closed or covered meanwhile.
       await executeAction("factory.board.open");
       return;
@@ -270,33 +264,34 @@ export function SetupHead({ setup }: { setup: Setup }) {
             <Kbd binding="Meta+Enter" className={styles.keys} />
           </Button>
         ) : (
-          (phase === "ready" || phase === "question") &&
-          (team === 0 ? (
-            <Button
-              key="none"
-              variant="primary"
-              className={styles.cant}
-              // Not `disabled`: the keyboard reaches the reason too.
-              aria-disabled
-              data-tooltip-focus=""
-              aria-description={whyNot}
-              {...tooltipAttrs(whyNot, undefined, true)}
-            >
-              Start
-            </Button>
-          ) : (
-            <Button
-              key="start"
-              variant="primary"
-              {...FIRST}
-              {...GO}
-              {...press(start)}
-              {...tooltipAttrs(tx("Start the team"), undefined, true)}
-            >
-              {t("factory.setup.start", { count: team })}
-              <Kbd binding="Meta+Enter" className={styles.keys} />
-            </Button>
-          ))
+          canStart && (
+            <>
+              {(team > 0 || asksLead) && (
+                <Button
+                  key="without"
+                  variant="ghost"
+                  className={clsx(team > 0 && styles.without)}
+                  {...press(() => start(true))}
+                  {...tooltipAttrs(startsNothing, undefined, true)}
+                >
+                  {team > 0 ? tx("Start Without Tasks") : tx("Start the Factory")}
+                </Button>
+              )}
+              {!asksLead && (
+                <Button
+                  key="start"
+                  variant="primary"
+                  {...FIRST}
+                  {...GO}
+                  {...press(() => start(team === 0))}
+                  {...tooltipAttrs(team > 0 ? tx("Start the team") : startsNothing, undefined, true)}
+                >
+                  {team > 0 ? t("factory.setup.start", { count: team }) : tx("Start the Factory")}
+                  <Kbd binding="Meta+Enter" className={styles.keys} />
+                </Button>
+              )}
+            </>
+          )
         )}
       </header>
       {problem && (
@@ -327,6 +322,17 @@ export function SetupHead({ setup }: { setup: Setup }) {
         items={
           more
             ? [
+                ...(canStart && team > 0
+                  ? [
+                      {
+                        label: "Start Without Tasks",
+                        hint: startsNothing,
+                        disabled: busy || going,
+                        run: () => void start(true),
+                      },
+                      { kind: "separator" as const },
+                    ]
+                  : []),
                 { label: "Read Again", disabled: busy || going, run: () => void readAgain() },
                 {
                   label: "Show the Files It Adds…",

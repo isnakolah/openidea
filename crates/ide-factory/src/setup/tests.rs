@@ -754,6 +754,7 @@ fn a_project_without_open_work_asks_what_comes_first() {
     assert_eq!(r.setup.questions[0].id, FIRST_QUESTION);
     assert_eq!(r.setup.questions[0].options[0], "Add tests for Billing");
     assert!(r.acceptable(r.setup.revision).is_err());
+    assert!(r.acceptable_without_tasks(r.setup.revision).is_ok());
     assert_eq!(refused(&mut r, SetupEdit::Add { title: "  ".into() }), ErrorKind::InvalidInput);
 
     let line = SetupLine {
@@ -1318,6 +1319,7 @@ fn a_stopped_review_can_not_be_accepted() {
     let refused = r.acceptable(r.setup.revision).unwrap_err();
     assert_eq!(refused.kind, IdeError::unavailable("").kind);
     assert_eq!(refused.message, "The reading was stopped. Go on with it, or read again, before starting.");
+    assert_eq!(r.acceptable_without_tasks(r.setup.revision).unwrap_err().message, refused.message);
 
     r.setup.stopped = false;
     conclude(&mut r);

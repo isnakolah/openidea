@@ -571,19 +571,24 @@ impl Discovery {
     }
 
     /// Accepts the review as it was read at `revision`, as a whole: the project's files and the
-    /// record are written by [`Factory::activate`].
+    /// record are written by [`Factory::activate`]. `without_tasks`: nothing is started.
     pub async fn accept(
         &self,
         host: &Arc<Host>,
         window: &str,
         paths: &FactoryPaths,
         revision: u32,
+        without_tasks: bool,
     ) -> IdeResult<Factory> {
         let open = self.open(paths)?;
         let mut review = {
             let slot = open.review.lock();
             let review = slot.as_ref().ok_or_else(|| IdeError::not_found("No setup is open for this project"))?;
-            review.acceptable(revision)?;
+            if without_tasks {
+                review.acceptable_without_tasks(revision)?;
+            } else {
+                review.acceptable(revision)?;
+            }
             review.clone()
         };
         // An idea gets its repository from the start itself.
@@ -600,7 +605,7 @@ impl Discovery {
         if review.setup.idea.is_some() {
             begin(host, paths, &review.setup).await?;
         }
-        let factory = activated(paths, super::places_of(host, paths), review.setup).await?;
+        let factory = activated(paths, super::places_of(host, paths), review.setup, without_tasks).await?;
         let _ = std::fs::remove_file(paths.data.join(OFF));
         keep_sources(paths, &review.evidence.tickets)?;
         open.change(|r, _| {
@@ -999,7 +1004,7 @@ fn edited(r: &mut Review, revision: u32, mut edit: SetupEdit, rules: &Rules<'_>,
 /// Starts the factory. The Jira site goes into the workflow file in two steps: what will be written
 /// and what the file held is noted first, so that undoing the start takes out exactly that, also
 /// when the app ends between the two. [`finish_site`] does the second step, then or at the next open.
-async fn activated(paths: &FactoryPaths, places: Places, mut setup: Setup) -> IdeResult<Factory> {
+async fn activated(paths: &FactoryPaths, places: Places, mut setup: Setup, without_tasks: bool) -> IdeResult<Factory> {
     let read = setup.clone();
     let (site, held) = blocking(move || {
         let site = trackers::site_change(&places.root, &read);
@@ -1010,7 +1015,11 @@ async fn activated(paths: &FactoryPaths, places: Places, mut setup: Setup) -> Id
     // The file may have changed since the review was read.
     setup.files.retain(|f| f.path != workflow::FILE);
     setup.files.extend(site.map(trackers::workflow_file));
-    let started = Factory::activate(paths.clone(), setup).await;
+    let started = if without_tasks {
+        Factory::activate_without_tasks(paths.clone(), setup).await
+    } else {
+        Factory::activate(paths.clone(), setup).await
+    };
     match &started {
         Ok(factory) => finish_site(paths, factory).await,
         // Then the list is that of the factory that is there.

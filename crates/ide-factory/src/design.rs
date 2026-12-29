@@ -418,7 +418,11 @@ fn remove_page(change: &mut Change<'_>, id: &str) -> IdeResult<()> {
     let at = next_page(&change.state.design, id)?;
     let page = change.state.design.pages[at].clone();
     // A story of several designs goes on without it.
-    let open = task::open_task(change.state, &page).filter(|task| !stories::has_others(change.state, *task, id));
+    let holds = |task: &u32| {
+        !stories::has_others(change.state, *task, id)
+            && !crate::engine::is_left(change.state, &change.state.tasks[task])
+    };
+    let open = task::open_task(change.state, &page).filter(holds);
     if let Some(task) = open {
         return Err(IdeError::invalid(format!("Set #{task} aside first.")));
     }

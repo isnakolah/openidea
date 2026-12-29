@@ -24,12 +24,12 @@ pub(crate) fn word_from(seed: &[u8]) -> String {
 }
 
 /// The task of this factory that was made from the page, unless it was set aside: that one counts as if
-/// it had not been made.
+/// it had not been made. One that waits since a start without tasks still builds it.
 pub fn own_task(state: &State, page: &DesignPage) -> Option<u32> {
     let local = &state.design_local;
     let ours = page.task.as_ref().is_some_and(|t| !local.word.is_empty() && t.factory == local.word);
     let id = local.tasks.get(&page.id).filter(|_| ours)?;
-    state.tasks.get(id).filter(|t| !t.is_aside()).map(|t| t.card.id)
+    state.tasks.get(id).filter(|t| !t.is_aside() || crate::engine::is_left(state, t)).map(|t| t.card.id)
 }
 
 /// [`own_task`] while it is not done.

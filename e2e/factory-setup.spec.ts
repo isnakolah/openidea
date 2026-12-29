@@ -210,12 +210,37 @@ test("on another computer the missing agent is installed there", async ({ page }
   done();
 });
 
-test("where nothing is planned the Lead asks, and Start is off with the reason", async ({ page }) => {
+test("where nothing is planned the Lead asks, and the factory can start all the same", async ({ page }) => {
   const done = await open(page, "SetupNothing");
   await expect(page.getByRole("heading", { name: "One question left" })).toBeVisible();
-  const start = page.getByRole("button", { name: "Start", exact: true });
-  await expect(start).toHaveAttribute("aria-disabled", "true");
-  await expect(start).toHaveAttribute("aria-description", "Tell the Lead what should come first.");
+  await expect(button(page, "Start the Factory")).toBeEnabled();
+  done();
+});
+
+test("a factory starts without tasks, and the plan waits on the board", async ({ page }) => {
+  const done = await open(page, "SetupReady", 1720);
+  await button(page, "Start Without Tasks").click();
+  await expect(page.getByRole("button", { name: /^Set aside \d+/ })).toBeVisible();
+  await expect(work(page)).toHaveCount(0);
+  await page.getByRole("button", { name: /^Set aside \d+/ }).click();
+  await expect(page.locator("[data-take-back]").first()).toHaveText("Hand to Team");
+  done();
+});
+
+test("narrow, the start without tasks is in the menu only", async ({ page }) => {
+  const done = await open(page, "SetupReady", 900);
+  await expect(button(page, "Start Without Tasks")).toBeHidden();
+  await work(page).getByRole("button", { name: "More Actions" }).click();
+  await expect(page.getByRole("menuitem", { name: /^Start Without Tasks/ })).toBeVisible();
+  await nothingCut(page);
+  done();
+});
+
+test("an empty plan starts the factory from the keyboard", async ({ page }) => {
+  const done = await open(page, "SetupNoTeam");
+  await expect(button(page, /^Start the Factory/)).toBeFocused();
+  await page.keyboard.press("Meta+Enter");
+  await expect(work(page)).toHaveCount(0);
   done();
 });
 

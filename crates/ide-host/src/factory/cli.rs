@@ -289,7 +289,8 @@ async fn answer(
             Ok((value(&setup), review(&setup)))
         }
         Command::Activate { revision } => {
-            let _: Value = ask(call, "factory_activate", json!({ "revision": revision })).await?;
+            let _: Value =
+                ask(call, "factory_activate", json!({ "revision": revision, "withoutTasks": false })).await?;
             let mut text = "The factory is on. Its files are in .openidea/factory.\n".to_owned();
             if !service {
                 text.push_str(ASLEEP);

@@ -309,6 +309,22 @@ it("goes on from what was set aside to the next one, and from the last one to it
   await vi.waitFor(() => expect(document.activeElement).toBe(card(41)));
 });
 
+it("hands over what waits since a start without tasks", async () => {
+  const main = orders();
+  const hold = { reason: "setAside" as const, text: "The factory started without tasks.", sinceMs: 1 };
+  const setAside = [{ ...main.cards.find((c) => c.id === 49)!, id: 39, title: "Gift cards", hold }];
+  const factory = { ...main, setAside };
+  setScene({ factory });
+  useFactory.setState({ factory });
+  render(<BoardEditor />);
+  fireEvent.click(screen.getByRole("button", { name: "Set aside 1" }));
+  expect(screen.queryByRole("button", { name: "Take Back" })).toBeNull();
+  const aside = document.querySelector<HTMLElement>("[data-take-back]")!;
+  expect(aside).toHaveTextContent("Hand to Team");
+  await act(async () => void fireEvent.click(aside));
+  await vi.waitFor(() => expect(card(39)).toBeTruthy());
+});
+
 it("opens the comments of a card from their mark", () => {
   const run = vi.spyOn(actions, "executeAction").mockResolvedValue(undefined as never);
   orders();

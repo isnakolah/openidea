@@ -691,6 +691,21 @@ fn an_answer_to_an_older_question_is_refused() {
 }
 
 #[test]
+fn the_lead_is_told_once_of_a_card_the_person_made_without_checks() {
+    let mut w = World::new(1, 1);
+    let bare = NewTask { checks: vec![], ..new_task("Gift cards") };
+    let id: u32 = w.you(FactoryAction::AddTask { task: bare }).unwrap().unwrap().parse().unwrap();
+    assert_eq!(w.task(id).card.hold.as_ref().unwrap().text, "Its checks are not written yet.");
+    assert_eq!(told_lead(&w, &format!("#{id} “Gift cards”")), 1);
+    assert_eq!(told_lead(&w, "add no other one"), 0, "the Lead still plans here");
+    assert!(w.effects.iter().any(|e| matches!(&e.kind, EffectKind::Wake { member, .. } if member == "Lead")));
+    // What has its checks, and what the Lead made, needs no word.
+    w.you(FactoryAction::AddTask { task: new_task("Opening hours") }).unwrap();
+    w.add(NewTask { checks: vec![], ..new_task("Receipts") });
+    assert_eq!(told_lead(&w, "before you write its checks"), 1);
+}
+
+#[test]
 fn order_links_and_places_decide_what_starts() {
     let mut w = World::new(2, 1);
     let a = w.add(NewTask { may_touch: vec!["src/pay/**".into()], ..new_task("A") });
@@ -3559,6 +3574,9 @@ fn a_handed_over_ticket_is_the_teams_work_for_that_ticket() {
     assert_eq!(w.is(id), TaskState::Planned);
     assert_eq!(w.state.tasks.len(), 1);
     assert!(w.you(FactoryAction::HandToTeam { task: id, repository: None }).is_err());
+    // The Lead is told once to write them.
+    assert_eq!(told_lead(&w, &format!("The person gave the team #{id} ")), 1);
+    assert_eq!(told_lead(&w, "before you write its checks"), 1);
     check(&w.state);
 }
 

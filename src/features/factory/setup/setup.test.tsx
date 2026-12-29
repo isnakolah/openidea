@@ -83,7 +83,7 @@ describe("edits by revision", () => {
     client.activate.mockRejectedValue(stale());
     client.setup.mockResolvedValue(historyRead({ corrections: [], revision: 8 }));
     expect(await acceptSetup()).toBe(false);
-    expect(client.activate).toHaveBeenCalledExactlyOnceWith(7);
+    expect(client.activate).toHaveBeenCalledExactlyOnceWith(7, false);
     expect(useSetup.getState().setup?.revision).toBe(8);
   });
 
@@ -125,7 +125,7 @@ describe("accepting", () => {
     client.activate.mockResolvedValue(undefined);
     void editSetup({ type: "first", task: "menu" });
     expect(await acceptSetup()).toBe(true);
-    expect(client.activate).toHaveBeenCalledExactlyOnceWith(8);
+    expect(client.activate).toHaveBeenCalledExactlyOnceWith(8, false);
   });
 
   it("asks an existing project for no goal: its first card says it", () => {

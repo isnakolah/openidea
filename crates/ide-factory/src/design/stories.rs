@@ -240,7 +240,9 @@ pub fn make_kept(change: &mut Change<'_>, kept: &KeptApproval) -> IdeResult<Opti
         }
     }
     let approved = Approved { id: kept.id.clone(), by: kept.by.clone(), at_ms: kept.at_ms, size: kept.size };
-    make(change, &story, approved).map(Some)
+    let id = make(change, &story, approved)?;
+    crate::engine::leave(change, id)?;
+    Ok(Some(id))
 }
 
 /// The pages of a big story by the parts of its group, in the order of the rows. Empty when it has no
@@ -355,7 +357,7 @@ pub(super) fn take_back(change: &mut Change<'_>, approval: &str) -> IdeResult<()
     let id = story_of(change.state, approval)?;
     change.task = Some(id);
     let task = &change.state.tasks[&id];
-    if task.is_aside() {
+    if task.is_aside() && !crate::engine::is_left(change.state, task) {
         return Ok(());
     }
     if has_begun(change.state, id) {

@@ -81,7 +81,8 @@ export interface FactoryClient {
   setupFirstCommit(): Promise<FirstCommitFile[]>;
   /** Makes the project a repository where it is none, and commits `files`. */
   setupRepository(files: string[], message: string): Promise<void>;
-  activate(revision: number): Promise<void>;
+  /** Starts the factory from the review. `withoutTasks`: nothing begins before a card is handed over or created. */
+  activate(revision: number, withoutTasks: boolean): Promise<void>;
   /** What undoing the start would remove and leave, or why it can't be undone any more. */
   undoStartPreview(): Promise<StartUndo>;
   undoStart(): Promise<void>;
@@ -237,7 +238,7 @@ const hostClient: FactoryClient = {
   setupAsk: async (text) => void (await call(commands.factorySetupAsk(text))),
   setupFirstCommit: () => call(commands.factorySetupFirstCommit()),
   setupRepository: async (files, message) => void (await call(commands.factorySetupRepository(files, message))),
-  activate: async (revision) => void (await call(commands.factoryActivate(revision))),
+  activate: async (revision, withoutTasks) => void (await call(commands.factoryActivate(revision, withoutTasks))),
   undoStartPreview: () => orBefore(call(commands.factoryUndoStartPreview()), noUndo),
   undoStart: async () => void (await call(commands.factoryUndoStart())),
   kinds: () => call(commands.factoryKinds()),

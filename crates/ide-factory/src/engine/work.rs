@@ -778,6 +778,9 @@ fn put_on_board(c: &mut Change<'_>, new: NewTask, from_design: bool) -> IdeResul
     } else {
         format!("#{id} starts when its turn comes and there is room.")
     });
+    if c.is_person() && !from_design {
+        super::start::ask_for_checks(c, id);
+    }
     Ok(())
 }
 
@@ -1917,7 +1920,14 @@ pub(super) fn set_aside(c: &mut Change<'_>, id: u32, reason: &str) -> IdeResult<
     let task = get(c.state, id)?;
     if task.is_aside() && task.card.state != TaskState::Done {
         c.task = Some(id);
-        return Ok(());
+        if !super::start::is_left(c.state, task) {
+            return Ok(());
+        }
+        // Until now it only waited to be chosen.
+        let since = task.card.hold.as_ref().map_or(0.0, |h| h.since_ms);
+        for one in parts::went_with(c.state, id, since).into_iter().chain([id]) {
+            bring_back(c, one);
+        }
     }
     let open = parts::open_parts(c.state, id);
     let with = format!("With {}.", super::outside::called(get(c.state, id)?));
@@ -2018,6 +2028,9 @@ pub(super) fn take_back(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
     }
     if c.is_lead() && aside {
         decide::did(c, Some(id), &format!("Took #{id} back"), "", None, Some(Undo::TakenBack { task: id, reason }));
+    }
+    if c.is_person() && aside {
+        super::start::chosen(c, id);
     }
     Ok(())
 }

@@ -319,6 +319,31 @@ fn a_kept_approval_becomes_its_story_once() {
 }
 
 #[test]
+fn a_kept_approval_waits_after_a_start_without_tasks() {
+    let mut s = state();
+    let [tip, _] = pay(&mut s);
+    let story = plan(Known::Files(&s.design, &[]), &feature()).unwrap().remove(0);
+    let kept = KeptApproval { id: "kept".into(), by: "You".into(), at_ms: 7.0, story, size: None, again: false };
+    s.book.person_chooses = Some(Vec::new());
+    let id = make_kept(&mut Change::new(&mut s, &Actor::Host, NOW), &kept).unwrap().unwrap();
+    assert!(s.tasks[&id].is_aside());
+    // Its design is approved all the same, and can't be approved twice.
+    let page = as_shown(&s, &tip);
+    let approval = page.approval.unwrap();
+    assert_eq!((page.standing, approval.story, approval.can_take_back), (Some(DesignStanding::Task), Some(id), true));
+
+    let mut chosen = s.clone();
+    act(&mut chosen, &Actor::Person, FactoryAction::TakeBack { task: id }).unwrap();
+    assert!(!chosen.tasks[&id].is_aside());
+
+    act(&mut s, &Actor::Person, FactoryAction::DesignTakeBack { approval: "kept".into() }).unwrap();
+    assert!(s.tasks[&id].is_aside() && as_shown(&s, &tip).approval.is_none());
+    // One approved after the start goes to the team.
+    let later = numbers(&approve(&mut s, "two", feature()))[0];
+    assert!(!s.tasks[&later].is_aside());
+}
+
+#[test]
 fn a_comparison_passes_the_line_of_its_design() {
     let mut s = state();
     let [tip, split] = pay(&mut s);

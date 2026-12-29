@@ -44,6 +44,7 @@ pub(super) fn hand_over(c: &mut Change<'_>, id: u32, repository: Option<&str>) -
     if repository.is_none() {
         brief::begin(c, id);
     }
+    start::ask_for_checks(c, id);
     Ok(())
 }
 
