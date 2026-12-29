@@ -115,6 +115,11 @@ function scenes(registry: Registry, groups: readonly string[]): Screen[] {
             // oxlint-disable-next-line no-await-in-loop -- there is one, or none
             await toEnd.dispatchEvent("click");
           if (WRITES_TO_LEAD.has(name)) await holdFocus(page.getByRole("textbox", { name: "Message", exact: true }));
+          // The caret stands behind the words, wherever it was when they came.
+          if (name === "MotionAsk") await page.keyboard.press("End");
+          if (name === "NoMatch") await holdFocus(page.locator("[data-work-tools] input").first());
+          if (name === "FactoryReword")
+            await holdFocus(page.getByRole("textbox", { name: "Wording of the rule", exact: true }));
           if (name === "Empty") await holdFocus(page.getByRole("button", { name: "New Task", exact: true }));
         },
         states: [USUAL],

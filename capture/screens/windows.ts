@@ -55,10 +55,17 @@ async function openWelcome(at: Page, projects: string[]) {
 
 const WELCOME: Size = { width: 800, height: 650 };
 
-/** Approve is off, so a click would wait for it. The notice stays while the pointer is on it. */
+/** In the head of the page: the features in the tree have one too. */
+const approveOf = (at: Page) =>
+  at
+    .locator("header")
+    .filter({ has: at.getByRole("heading", { level: 2 }) })
+    .getByRole("button", { name: /^Approve/ });
+
+/** Without a factory the box says that the approval is kept. */
 async function pressApprove(at: Page) {
-  await at.getByRole("button", { name: "Approve" }).last().press("Enter");
-  await at.getByRole("button", { name: "Open the Board" }).hover();
+  await approveOf(at).press("Enter");
+  await expect(at.getByRole("dialog", { name: "Approve", exact: true })).toContainText("The approval is kept.");
 }
 
 /** The status bar's sign while agents work. The setting itself is on the page System. */
@@ -141,10 +148,10 @@ export const windowScreens: Screen[] = [
     async (at) => {
       await openScene(at, "SetupDesign");
       await at.getByRole("tab", { name: "Design" }).click();
-      await act(at, "factory.design.open", { page: "checkout-tip" });
-      await expect(at.getByRole("button", { name: "Approve" }).last()).toBeVisible();
+      await act(at, "factory.design.open", { page: "pay-place" });
+      await expect(approveOf(at)).toBeVisible();
     },
-    { states: [{ id: "usual", title: "Approve pressed", pointer: true, do: pressApprove }] },
+    { part: FLOATING, states: [{ id: "usual", title: "Approve pressed", do: pressApprove }] },
   ),
   page("factory-manage", "Software Factory, Factory", (at) => openScene(at, "Factory"), {
     covers: ["editorKind:factory.manage"],

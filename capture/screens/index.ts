@@ -1,5 +1,6 @@
 /** Every screen of the Built shelf, in the order of its pages. */
 import type { LeftOut, Registry } from "../complete.ts";
+import { designScreens } from "./design.ts";
 import { dialogScreens } from "./dialogs.ts";
 import { editorScreens } from "./editors.ts";
 import { partScreens } from "./parts.ts";
@@ -11,6 +12,7 @@ import { windowScreens } from "./windows.ts";
 /** The ones with a recipe of their own. */
 export const written: Screen[] = [
   ...windowScreens,
+  ...designScreens,
   ...editorScreens,
   ...dialogScreens,
   ...popupScreens,

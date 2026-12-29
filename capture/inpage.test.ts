@@ -62,6 +62,19 @@ describe("cutting a drawing out", () => {
     expect(root.querySelector("script, [style*='199px']")).toBeNull();
   });
 
+  it("comes out the same whatever was drawn before it", () => {
+    const { root } = drawn(`<div><input type="radio" name="_r_2f_"><input type="radio" name="_r_2f_">
+      <input type="radio" name="_r_3a_"><input type="radio" name="size">
+      <div class="cm-cursorLayer" style="z-index: 150; animation-name: cm-blink2; animation-duration: 1200ms"></div></div>`);
+    expect([...root.querySelectorAll("input")].map((one) => one.name)).toEqual([
+      "choice-1",
+      "choice-1",
+      "choice-2",
+      "size",
+    ]);
+    expect(root.querySelector("[style*='z-index']")!.getAttribute("style")).not.toContain("cm-blink");
+  });
+
   it("keeps the place of a hidden thing that others stand beside", () => {
     const { root } = drawn(`<div><b style="visibility: hidden">Wide</b><b>Shown</b></div>`);
     expect(root.querySelectorAll("b")).toHaveLength(2);

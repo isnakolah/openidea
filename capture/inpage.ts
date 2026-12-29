@@ -345,6 +345,9 @@ const NEVER = new Set(["script", "noscript", "link", "meta", "style", "template"
 const isGrid = (display: string) => display.includes("grid") || display.includes("table");
 const outOfFlow = (style: CSSStyleDeclaration) => style.position === "absolute" || style.position === "fixed";
 
+/** The caret of the code editor changes between two names of its blinking each time it moves. */
+const BLINK = /\s*animation-name:\s*cm-blink2?\s*;?/;
+
 /** What has a size and is not drawn: a tab kept behind the shown one, and the measure of a list's widest row. */
 const isUnseen = (el: Element, style: CSSStyleDeclaration) =>
   style.getPropertyValue("content-visibility") === "hidden" ||
@@ -567,9 +570,21 @@ export function cutOut(root: Element, options: CutOptions): RawDrawing {
   const copy = copyOf(root, cut, view, null) ?? emptyLike(root);
   markShown(cut);
   fitOuter(root, copy, options, cut);
+  nameChoices(copy);
   const outer = withShells(root, copy, cut, options.window !== undefined);
   if (options.window !== undefined) outer.setAttribute("data-window", String(Math.round(options.window)));
   return { html: outer.outerHTML, pictures: [...cut.pictures.values()] };
+}
+
+/** React numbers the names of radio buttons by what else was drawn before. They get names that come out the same. */
+function nameChoices(root: Element) {
+  const names = new Map<string, string>();
+  for (const el of root.querySelectorAll("[name]")) {
+    const name = el.getAttribute("name")!;
+    if (!/^(?:_r_\w+_|«r\w+»|:r\w+:)$/.test(name)) continue;
+    if (!names.has(name)) names.set(name, `choice-${names.size + 1}`);
+    el.setAttribute("name", names.get(name)!);
+  }
 }
 
 /** Lines of the editor and of a terminal: a blank in them shows whatever their styles say. */
@@ -680,7 +695,7 @@ function copyAttributes(el: Element, copy: Element, cut: Cut) {
     // A picture's address is written once the picture is taken.
     if (name.startsWith("on") || name.includes(":") || name === "src" || name === "poster") continue;
     if (name === "class") copy.setAttribute(name, renamed(value, cut.names).split(/\s+/).filter(Boolean).join(" "));
-    else if (name === "style") addStyle(copy, wholePixels(withPictures(value, cut.pictures)));
+    else if (name === "style") addStyle(copy, wholePixels(withPictures(value.replace(BLINK, ""), cut.pictures)));
     else if (name === "id") {
       if (cut.keepIds || cut.ids.has(value)) copy.id = value;
     } else if (POINTERS.includes(name)) {

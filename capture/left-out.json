@@ -256,8 +256,6 @@
   "file:src/features/factory/design/BookView.tsx": "later: a scene may show it; which one is not confirmed.",
   "file:src/features/factory/design/BuiltBy.tsx": "later: a scene may show it; which one is not confirmed.",
   "file:src/features/factory/design/CanvasView.tsx": "later: a scene may show it; which one is not confirmed.",
-  "file:src/features/factory/design/MakeTask.tsx": "later: a scene may show it; which one is not confirmed.",
-  "file:src/features/factory/design/Overview.tsx": "later: a scene may show it; which one is not confirmed.",
   "file:src/features/factory/design/PageTree.tsx": "later: a scene may show it; which one is not confirmed.",
   "file:src/features/factory/manage/EditDialog.tsx": "later: a scene may show it; which one is not confirmed.",
   "file:src/features/factory/manage/LimitsPopup.tsx": "later: a scene may show it; which one is not confirmed.",
