@@ -46,6 +46,10 @@ impl World {
     }
 
     fn suite_fails(&mut self) {
+        self.merge_fails(Some(fault()), Some((3, 312)));
+    }
+
+    fn merge_fails(&mut self, fault: Option<Fault>, failed: Option<(u32, u32)>) {
         let e = self.take(|k| matches!(k, EffectKind::Integrate { .. })).expect("nothing to integrate");
         self.end(
             &e,
@@ -54,8 +58,8 @@ impl World {
                 proof: vec![proof("suite")],
                 conflict: false,
                 files: vec![],
-                fault: Some(fault()),
-                failed: Some((3, 312)),
+                fault,
+                failed,
             },
         );
     }
@@ -111,7 +115,7 @@ fn a_quick_task_is_built_looked_at_and_kept() {
     assert_eq!(w.options(), ["keep", "changes", "test", "drop"]);
     let card = w.card_of(id).unwrap();
     assert_eq!((card.line.as_str(), card.waits_in), ("", Some(TaskState::Building)));
-    assert_eq!(card.quick, Some(QuickCard { tokens: 0.0, cap: 150_000.0, suite: None }));
+    assert_eq!(card.quick, Some(QuickCard { tokens: 0.0, cap: 150_000.0, worked_ms: 0.0, suite: None }));
     let testers = |m: &&Message| m.deliveries.iter().any(|d| d.to.starts_with("Tester"));
     assert_eq!(w.state.messages.iter().filter(testers).count(), 0);
 
@@ -267,6 +271,79 @@ fn a_failed_suite_lands_nothing_until_it_is_kept_again() {
     w.answer("keep", None).unwrap();
     w.land(id);
     assert_eq!((w.is(id), w.state.versions.len()), (TaskState::Done, 1));
+}
+
+#[test]
+fn a_failure_without_a_place_keeps_its_reason() {
+    for fault in [None, Some(Fault::default())] {
+        let mut w = World::new(1, 1);
+        w.ready();
+        w.answer("keep", None).unwrap();
+        w.merge_fails(fault, None);
+        let d = w.decision();
+        assert_eq!((d.why.as_deref(), d.fault), (Some("Nothing has landed. The suite fails."), None));
+    }
+    let mut w = World::new(1, 1);
+    let id = w.wish(quick("Blue buttons"));
+    w.start_all();
+    for _ in 0..2 {
+        w.as_host(|c| build_failed(c, id, Fault::default(), proof("build"))).unwrap();
+    }
+    let d = w.decision();
+    assert_eq!((d.fault, d.proof.len()), (None, 1));
+}
+
+#[test]
+fn its_time_is_the_time_its_builder_worked() {
+    let mut w = World::new(1, 1);
+    let id = w.wish(quick("Blue buttons"));
+    let turn = |started_ms: f64, ended_ms: Option<f64>| TurnUse {
+        number: 1,
+        started_ms,
+        ended_ms,
+        state: TaskState::Building,
+        again: false,
+        tokens: None,
+        cost_usd: None,
+        model_ms: 0.0,
+        tool_ms: 0.0,
+        wait_ms: 0.0,
+        tools: vec![],
+        calls: vec![],
+        left_out: 0,
+    };
+    let by = |role: Role, turns: Vec<TurnUse>| SessionUse {
+        session: format!("{role:?} {}", turns[0].started_ms),
+        member: "Builder 1".into(),
+        role,
+        provider: "claude".into(),
+        model: None,
+        turns,
+        context: None,
+        loaded: vec![],
+    };
+    let mut shows = |state: TaskState, since_ms: f64, uses: Vec<SessionUse>| {
+        let t = w.state.tasks.get_mut(&id).unwrap();
+        (t.card.state, t.card.since_ms, t.uses) = (state, since_ms, uses);
+        // As it is after a restart.
+        let kept = serde_json::to_string(&w.state.tasks[&id]).unwrap();
+        w.state.tasks.insert(id, serde_json::from_str(&kept).unwrap());
+        w.card_of(id).unwrap().quick.unwrap().worked_ms
+    };
+    let first = || by(Role::Builder, vec![turn(100.0, Some(400.0))]);
+    let (ready, building) = (TaskState::NeedsYou, TaskState::Building);
+    // How long it waits for the person doesn't count.
+    assert_eq!(shows(ready, 400.0, vec![first()]), 300.0);
+    // The turn that handed it over has not ended yet.
+    assert_eq!(shows(ready, 350.0, vec![by(Role::Builder, vec![turn(100.0, None)])]), 250.0);
+    // The second round: what runs now is told by the card's own time.
+    let second = |ended| by(Role::Builder, vec![turn(1000.0, ended)]);
+    assert_eq!(shows(building, 1000.0, vec![first(), second(None)]), 300.0);
+    assert_eq!(shows(ready, 1200.0, vec![first(), second(Some(1200.0))]), 500.0);
+    // The app was closed in the first turn, and nobody else's turns count.
+    let cut = by(Role::Builder, vec![turn(100.0, None)]);
+    let lead = by(Role::Lead, vec![turn(500.0, Some(900.0))]);
+    assert_eq!(shows(ready, 1200.0, vec![cut, lead, second(Some(1200.0))]), 200.0);
 }
 
 #[test]

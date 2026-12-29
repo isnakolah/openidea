@@ -97,6 +97,11 @@ ipc! {
         /// Where the Builder stops and the person is asked.
         #[specta(type = Num)]
         cap: f64,
+        /// How long its Builder worked on it, over all its rounds, until the card came to its present
+        /// state. While it is being built, the time since then comes on top.
+        #[serde(default)]
+        #[specta(type = Num)]
+        worked_ms: f64,
         /// While it is being kept.
         suite: Option<SuiteProgress>,
     }

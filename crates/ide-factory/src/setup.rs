@@ -152,7 +152,7 @@ impl Review {
         let idea = start.idea.as_deref().map(str::trim).filter(|i| !i.is_empty()).map(scrub);
         let wanted = start.kind.clone().or_else(|| idea.as_deref().map(|i| kind_of_idea(i).to_owned()));
         let kind = pick_kind(kinds, wanted.as_deref())?;
-        let sources = {
+        let sources: Vec<Source> = {
             // An idea has no history to read; an agent only works out what the person wants.
             source::ALL
                 .iter()
@@ -166,6 +166,7 @@ impl Review {
                 })
                 .collect()
         };
+        let delegation = default_delegation("", "main", &ProjectFacts::default(), has_tracker(&sources, &[]));
         let design = design::way(&kind, None);
         let mut edits = Vec::new();
         if let Some(kind) = &start.kind {
@@ -184,7 +185,7 @@ impl Review {
                 kind,
                 host,
                 plan: empty_plan(),
-                delegation: default_delegation("", "main", &ProjectFacts::default()),
+                delegation,
                 team: default_team(),
                 limits: default_limits(&machine),
                 files: Vec::new(),
@@ -485,7 +486,7 @@ impl Review {
         setup.untouched = untouched(e);
         setup.questions = questions(setup, e, &self.understood);
         let branch = if e.project.branch.is_empty() { "main" } else { e.project.branch.as_str() };
-        setup.delegation = default_delegation("", branch, &e.project);
+        setup.delegation = default_delegation("", branch, &e.project, has_tracker(&setup.sources, &e.tickets));
         setup.limits = default_limits(&self.machine);
         setup.team = default_team();
         setup.model_picks = models::fit(&mut setup.team, TEAM_AGENT, &self.models);
@@ -1378,7 +1379,13 @@ pub fn default_limits(m: &Machine) -> Limits {
     }
 }
 
-fn default_delegation(goal: &str, branch: &str, p: &ProjectFacts) -> Delegation {
+/// Whether the project's work is, or may be, in tickets: one that could not be read may well be there.
+fn has_tracker(sources: &[Source], tickets: &[TicketFact]) -> bool {
+    let tracks = |s: &Source| [source::JIRA, source::AZURE].contains(&s.id.as_str());
+    !tickets.is_empty() || sources.iter().any(|s| tracks(s) && s.state != SourceState::Skipped)
+}
+
+fn default_delegation(goal: &str, branch: &str, p: &ProjectFacts, tracker: bool) -> Delegation {
     let may_change =
         if p.areas.is_empty() { vec!["**".into()] } else { p.areas.iter().map(|a| format!("{a}/**")).collect() };
     Delegation {
@@ -1407,8 +1414,8 @@ fn default_delegation(goal: &str, branch: &str, p: &ProjectFacts) -> Delegation 
         // Nothing of the factory is in the project's history yet, and it stays so.
         own_files: OwnFiles::KeptOut,
         knowledge_files: OwnFiles::KeptOut,
-        // Where a pull request is needed each task takes every step.
-        steps: if p.pull_requests { WorkSteps::default() } else { WorkSteps::QUICK },
+        // Where a pull request is needed each task takes every step. With a tracker that is only the start.
+        steps: if p.pull_requests || tracker { WorkSteps::default() } else { WorkSteps::QUICK },
     }
 }
 

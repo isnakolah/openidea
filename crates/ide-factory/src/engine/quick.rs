@@ -92,7 +92,22 @@ fn cap(state: &State, quick: &Quick) -> f64 {
 }
 
 pub(super) fn card(state: &State, task: &TaskRecord) -> Option<QuickCard> {
-    task.quick.as_ref().map(|q| QuickCard { tokens: q.tokens, cap: cap(state, q), suite: q.suite })
+    task.quick.as_ref().map(|q| QuickCard {
+        tokens: q.tokens,
+        cap: cap(state, q),
+        worked_ms: worked_ms(task),
+        suite: q.suite,
+    })
+}
+
+/// The turns of its Builder until it came to its present state.
+fn worked_ms(task: &TaskRecord) -> f64 {
+    let turns = || task.uses.iter().filter(|s| s.role == Role::Builder).flat_map(|s| &s.turns);
+    let last = turns().map(|t| t.started_ms).fold(0.0, f64::max);
+    let until = task.card.since_ms;
+    // The end of a turn is not known when the app was closed in it, or when it has just handed over.
+    let known = turns().filter(|t| t.ended_ms.is_some() || t.started_ms >= last);
+    known.map(|t| (t.ended_ms.unwrap_or(until).min(until) - t.started_ms).max(0.0)).sum()
 }
 
 /// The line under its title where it differs from that of any other task.
@@ -152,7 +167,7 @@ pub fn build_failed(c: &mut Change<'_>, task: u32, fault: Fault, proof: Proof) -
     stop(c, task);
     let mut d = decide::blank(DecisionKind::Stuck, Some(task), "It does not build. Try again?".into());
     d.id = numbered(c.state, BUILD, task);
-    d.fault = Some(fault);
+    d.fault = told(Some(fault));
     d.proof = vec![proof];
     d.options = vec![
         decide::option(decide::RETRY, "Try Again", "One more try, with the error in front of it.", true),
@@ -186,6 +201,11 @@ pub(super) struct Failure {
     pub fault: Option<Fault>,
     /// How many tests failed, of how many.
     pub failed: Option<(u32, u32)>,
+}
+
+/// One that names no place and says nothing is none.
+fn told(fault: Option<Fault>) -> Option<Fault> {
+    fault.filter(|f| f.file.is_some() || f.text.is_some())
 }
 
 /// The merged result failed: nothing landed, and the person says how it goes on. Nobody else is asked.
@@ -226,11 +246,12 @@ pub(super) fn not_landed(
     };
     let mut d = decide::blank(DecisionKind::Stuck, Some(task), question);
     d.id = format!("{SUITE}{task}-{candidate}");
-    d.why = Some(match &failure.fault {
+    let fault = told(failure.fault);
+    d.why = Some(match &fault {
         Some(_) => "Nothing has landed.".into(),
         None => format!("Nothing has landed. {reason}."),
     });
-    d.fault = failure.fault;
+    d.fault = fault;
     d.proof = proof;
     d.options = vec![changes(true), test_it(), drop_it()];
     ask(c, task, d, line);

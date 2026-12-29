@@ -22,6 +22,8 @@ struct WorkSteps { checks: bool, commits: bool, test: bool }   // Default: all t
 struct QuickCard {
     #[specta(type = Num)] tokens: f64,
     #[specta(type = Num)] cap: f64,          // the limit plus what "Go On" gave
+    #[serde(default)] #[specta(type = Num)] worked_ms: f64,   // the Builder's turns over all rounds, until the card's `since_ms`.
+                                             // The card's time: `workedMs`, and while it is being built plus `now - sinceMs`
     suite: Option<SuiteProgress>,            // while it is being kept
 }
 struct SuiteProgress { done: u32, total: Option<u32> }

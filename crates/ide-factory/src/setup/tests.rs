@@ -579,7 +579,6 @@ fn a_refresh_says_what_changed() {
 fn a_project_on_azure_devops_suggests_landing_by_pull_request() {
     let plain = review(Evidence::default());
     assert_eq!(plain.setup.delegation.landing, LandingMode::Merge);
-    assert_eq!(plain.setup.delegation.steps, WorkSteps::QUICK);
     let project = ProjectFacts { pull_requests: true, ..Default::default() };
     let mut r = review(Evidence { project, ..Default::default() });
     assert_eq!(r.setup.delegation.landing, LandingMode::PullRequest { target: None });
@@ -591,6 +590,38 @@ fn a_project_on_azure_devops_suggests_landing_by_pull_request() {
     delegation.landing = LandingMode::Merge;
     edit(&mut r, SetupEdit::SetDelegation { delegation });
     assert_eq!(r.setup.delegation.landing, LandingMode::Merge);
+}
+
+#[test]
+fn a_project_starts_quick_only_without_a_tracker_and_pull_requests() {
+    let with = |jira: SourceState, evidence: Evidence| {
+        let mut r = review(evidence);
+        for id in [source::JIRA, source::AZURE] {
+            r.source(id).unwrap().state = SourceState::Skipped;
+        }
+        r.source(source::JIRA).unwrap().state = jira;
+        conclude(&mut r);
+        r
+    };
+    let steps = |jira, evidence| with(jira, evidence).setup.delegation.steps;
+    assert_eq!(steps(SourceState::Skipped, Evidence::default()), WorkSteps::QUICK);
+    for jira in [SourceState::Done, SourceState::NotSignedIn, SourceState::Failed] {
+        assert_eq!(steps(jira, Evidence::default()), WorkSteps::default());
+    }
+    let tickets = vec![jira("ORD-123", "Refuse late orders")];
+    assert_eq!(steps(SourceState::Skipped, Evidence { tickets, ..Default::default() }), WorkSteps::default());
+    let project = ProjectFacts { pull_requests: true, ..Default::default() };
+    assert_eq!(steps(SourceState::Skipped, Evidence { project, ..Default::default() }), WorkSteps::default());
+
+    // Only the start: the person may choose it where work is merged here.
+    let mut r = with(SourceState::Done, Evidence::default());
+    let delegation = Delegation { steps: WorkSteps::QUICK, ..r.setup.delegation.clone() };
+    edit(&mut r, SetupEdit::SetDelegation { delegation });
+    assert_eq!(r.setup.delegation.steps, WorkSteps::QUICK);
+
+    let start = SetupStart { idea: Some("A page of opening hours".into()), kind: None, sources: None, host: None };
+    let idea = Review::new(&start, host(), Machine::default(), &kinds()).unwrap();
+    assert_eq!(idea.setup.delegation.steps, WorkSteps::QUICK);
 }
 
 fn conclude(r: &mut Review) {
