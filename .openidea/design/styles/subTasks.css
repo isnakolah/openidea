@@ -84,6 +84,14 @@
 .subTasks__bad {
   color: var(--danger);
 }
+.subTasks__count {
+  flex: none;
+  min-width: 34px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
 .subTasks__where {
   display: flex;
   flex: none;

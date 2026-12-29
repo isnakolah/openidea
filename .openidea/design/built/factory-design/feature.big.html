@@ -1,0 +1,762 @@
+<div class="ToolWindows__frame" style="--project-color:#e08855;--project-color-end:#e9806f;--project-gradient-x:28px;--project-tint:color-mix( in srgb, #e08855 22%, transparent );--project-fade-height:300px;--project-gradient:radial-gradient( 600px 300px at 28px 0, color-mix( in srgb, #e08855 22%, transparent ), transparent );box-sizing:border-box;width:1400px;height:828px">
+  <nav class="ToolWindows__stripe ToolWindows__stripeSideLeft" style="--stripe-button-w: 56px;overflow:hidden" aria-label="Tool windows" aria-orientation="vertical" role="toolbar">
+    <div class="ToolWindows__stripeGroup">
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-keyshortcuts="⌘1" aria-label="Project" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon">
+            <svg class="icons__icon icons__mono" data-icon="toolwindow-project@20" aria-hidden="true" height="20" width="20"></svg>
+          </span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-keyshortcuts="⌘0" aria-label="Commit" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon">
+            <svg class="icons__icon icons__mono" data-icon="toolwindow-commit@20" aria-hidden="true" height="20" width="20"></svg>
+          </span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot ToolWindows__stripeSlotEnd"></div>
+    </div>
+    <div class="ToolWindows__stripeSeparator" role="separator"></div>
+    <div class="ToolWindows__stripeGroup">
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-keyshortcuts="⌘7" aria-label="Structure" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon">
+            <svg class="icons__icon icons__mono" data-icon="toolwindow-structure@20" aria-hidden="true" height="20" width="20"></svg>
+          </span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot ToolWindows__stripeSlotEnd"></div>
+    </div>
+    <button class="ToolWindows__stripeButton ToolWindows__stripeMore" aria-expanded="false" aria-haspopup="menu" aria-label="More Tool Windows" type="button">
+      <svg class="icons__icon icons__mono" data-icon="more-horizontal@20" aria-hidden="true" height="20" width="20"></svg>
+    </button>
+    <div class="ToolWindows__stripeSpacer"></div>
+    <div class="ToolWindows__stripeGroup">
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-keyshortcuts="⌥F12" aria-label="Terminal" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon">
+            <svg class="icons__icon icons__mono" data-icon="toolwindow-terminal@20" aria-hidden="true" height="20" width="20"></svg>
+          </span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-keyshortcuts="⌘6" aria-label="Problems" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon">
+            <svg class="icons__icon icons__mono" data-icon="toolwindow-problems@20" aria-hidden="true" height="20" width="20"></svg>
+          </span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-label="API Runs" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon"><svg class="icons__icon icons__mono" data-icon="api-flow" aria-hidden="true" height="20" width="20"></svg></span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-keyshortcuts="⌘9" aria-label="Git" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon"><svg class="icons__icon icons__mono" data-icon="toolwindow-git@20" aria-hidden="true" height="20" width="20"></svg></span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot ToolWindows__stripeSlotEnd"></div>
+    </div>
+  </nav>
+  <div class="ToolWindows__stripeHandle" aria-label="Resize tool window bar" aria-orientation="vertical" role="separator" tabindex="0"></div>
+  <div class="ToolWindows__grid ToolWindows__widescreen" style="--tw-left: 0px; --gap-left: 0px; --tw-right: 0px; --gap-right: 0px; --tw-bottom: 0px; --gap-bottom: 0px;">
+    <div class="ToolWindows__island ToolWindows__editorIsland">
+      <div class="workbench-EditorArea__area BackgroundImage__surface BackgroundImage__glassClear" data-editor-area="">
+        <div class="view-EditorArea__area">
+          <div class="view-EditorArea__paneFrame view-EditorArea__paneFrameSingle">
+            <section class="view-EditorArea__pane" aria-label="Editor" data-focus-active="" data-focus-scope="">
+              <div class="src-ui-Tabs__strip src-ui-Tabs__editor view-EditorArea__tabs">
+                <div class="src-ui-Tabs__scroller" style="overflow:hidden" aria-label="Editor tabs" role="tablist">
+                  <div class="src-ui-Tabs__tab src-ui-Tabs__selected src-ui-Tabs__apart src-ui-Tabs__stuck" style="--tab-tint-strength: var(--file-tint-strength); --stuck-left: 0px;">
+                    <button class="src-ui-Tabs__tabButton" aria-selected="true" role="tab" tabindex="0" type="button">
+                      <svg class="icons__icon icons__mono src-ui-Tabs__tabIcon" data-icon="board-columns" aria-hidden="true" height="14" width="14"></svg>
+                      <span class="src-ui-Tabs__tabLabel">Work</span>
+                    </button>
+                  </div>
+                </div>
+                <div class="src-ui-Tabs__trailing"></div>
+              </div>
+              <div class="view-EditorArea__body">
+                <div class="view-EditorArea__content" role="tabpanel">
+                  <div class="view-EditorArea__kind view-EditorArea__kept">
+                    <div class="AgentsFrame__frame">
+                      <div class="work__host">
+                        <div class="work__bar">
+                          <nav class="work__views" style="--all: 340px; --least: 134px;" aria-label="Views">
+                            <button class="work__view" type="button">Board</button>
+                            <button class="work__view" type="button">Standup</button>
+                            <button class="work__view" aria-current="page" type="button"><span class="work__mark" aria-hidden="true"></span>Design</button>
+                            <button class="work__view" type="button">Browser</button>
+                            <button class="work__view" type="button">Factory</button>
+                          </nav>
+                          <div class="work__own">
+                            <div class="Design__bar Design__inTab" aria-label="Design book" role="toolbar">
+                              <button class="Button__iconButton Button__is-normal" aria-label="Show Only Icons in the List" aria-pressed="false" title="" type="button">
+                                <svg class="icons__icon icons__mono" data-icon="layout" aria-hidden="true" height="16" width="16"></svg>
+                              </button>
+                              <div class="ChoiceGroup__segmented" aria-label="View" role="radiogroup">
+                                <button class="ChoiceGroup__segment" aria-checked="false" role="radio" type="button">
+                                  <span class="ChoiceGroup__label"><span class="ChoiceGroup__text">Book</span></span>
+                                </button>
+                                <button class="ChoiceGroup__segment ChoiceGroup__selected" aria-checked="true" role="radio" tabindex="0" type="button">
+                                  <span class="ChoiceGroup__label"><span class="ChoiceGroup__text">Canvas</span></span>
+                                </button>
+                                <button class="ChoiceGroup__segment" aria-checked="false" role="radio" type="button">
+                                  <span class="ChoiceGroup__label"><span class="ChoiceGroup__text">History</span></span>
+                                </button>
+                              </div>
+                              <span class="Design__asSegments">
+                                <div class="ChoiceGroup__segmented" aria-label="Built or Coming Next" role="radiogroup">
+                                  <button class="ChoiceGroup__segment" aria-checked="false" role="radio" type="button">
+                                    <span class="ChoiceGroup__label"><span class="ChoiceGroup__text">Built · 3</span></span>
+                                  </button>
+                                  <button class="ChoiceGroup__segment ChoiceGroup__selected" aria-checked="true" role="radio" tabindex="0" type="button">
+                                    <span class="ChoiceGroup__label"><span class="ChoiceGroup__text">Coming Next · 21</span></span>
+                                  </button>
+                                </div>
+                              </span>
+                              <span class="Design__grow"></span>
+                              <button class="Button__iconButton Button__is-normal" aria-label="Design Comments" aria-pressed="false" title="" type="button">
+                                <svg class="icons__icon icons__mono" data-icon="toolwindow-comments" aria-hidden="true" height="16" width="16"></svg>
+                              </button>
+                            </div>
+                          </div>
+                          <button class="Button__iconButton Button__is-normal" aria-expanded="false" aria-haspopup="menu" aria-label="More Pages" title="" type="button">
+                            <svg class="icons__icon icons__mono" data-icon="more" aria-hidden="true" height="16" width="16"></svg>
+                          </button>
+                        </div>
+                      </div>
+                      <div class="AgentsFrame__view">
+                        <div class="view-EditorArea__placeView">
+                          <div class="Design__design">
+                            <div class="Design__body">
+                              <nav class="Design__list Design__withPages" aria-label="Designs">
+                                <div class="Design__pages">
+                                  <div class="Design__filter" aria-label="Show only" role="toolbar">
+                                    <button class="Chip__chip Chip__surface Chip__interactive" aria-pressed="false" title="Can be approved" type="button"><span class="Chip__label"><span class="Design__chip"><span class="StatusMark__mark StatusMark__neutral" aria-label="Can be approved" data-status="neutral" role="img"><svg class="icons__icon icons__mono" data-icon="status-neutral@12" aria-hidden="true" height="12" width="12"></svg></span>17</span></span></button>
+                                    <button class="Chip__chip Chip__surface Chip__interactive" aria-pressed="false" title="Waits for you" type="button"><span class="Chip__label"><span class="Design__chip"><span class="StatusMark__mark StatusMark__needsYou" aria-label="Waits for you" data-status="needsYou" role="img"><svg class="icons__icon icons__mono" data-icon="status-needs-you@12" aria-hidden="true" height="12" width="12"></svg></span>1</span></span></button>
+                                    <button class="Chip__chip Chip__surface Chip__interactive" aria-pressed="false" title="Being built" type="button"><span class="Chip__label"><span class="Design__chip"><span class="StatusMark__mark StatusMark__progress" aria-label="Being built" data-status="progress" role="img"><svg class="icons__icon icons__mono" data-icon="status-progress@12" aria-hidden="true" height="12" width="12"></svg></span>1</span></span></button>
+                                    <button class="Chip__chip Chip__surface Chip__interactive" aria-pressed="false" title="Built" type="button"><span class="Chip__label"><span class="Design__chip"><span class="StatusMark__mark StatusMark__done" aria-label="Built" data-status="done" role="img"><svg class="icons__icon icons__mono" data-icon="status-done@12" aria-hidden="true" height="12" width="12"></svg></span>1</span></span></button>
+                                    <span class="Design__grow"></span>
+                                    <button class="Button__iconButton Button__is-small" aria-label="Find in Designs" title="" type="button">
+                                      <svg class="icons__icon icons__mono" data-icon="search" aria-hidden="true" height="16" width="16"></svg>
+                                    </button>
+                                  </div>
+                                  <div class="Design__tree" style="height: 606px;" data-shown="focus-within">
+                                    <div class="Tree__wrap">
+                                      <div class="Tree__tree Scrollbar__hideNative" style="overflow:hidden" aria-label="Designs" aria-multiselectable="true" data-shown="focus focus-within" role="tree" tabindex="0">
+                                        <div class="Tree__sizer" style="height: 606px;">
+                                          <div class="Tree__row Tree__selected Tree__lead" style="top: 4px; height: 26px; padding-left: calc(0px + 0 * var(--tree-indent, 10px));" aria-expanded="true" aria-label="For guests, 19 designs, 1 is being built" aria-level="1" aria-posinset="1" aria-selected="true" aria-setsize="23" data-row="0" role="treeitem">
+                                            <span class="Tree__chevron" data-tree-toggle="true"><svg class="icons__icon" data-icon="chevron-down" aria-hidden="true" height="16" width="16"></svg></span>
+                                            <span class="StatusMark__mark StatusMark__progress" aria-label="1 is being built" data-status="progress" role="img">
+                                              <svg class="icons__icon icons__mono" data-icon="status-progress@12" aria-hidden="true" height="12" width="12"></svg>
+                                            </span>
+                                            <span class="Design__itemName Design__current">For guests</span>
+                                            <span class="Design__itemEnd">0/19</span>
+                                            <button class="Button__iconButton Button__is-small Design__stepShown" aria-label="Approve" title="" type="button">
+                                              <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="16" width="16"></svg>
+                                            </button>
+                                          </div>
+                                          <div class="Tree__row Design__pageRow" style="top: 30px; height: 26px; padding-left: calc(0px + 0 * var(--tree-indent, 10px));" aria-label="Email confirmation, Being built by #47" aria-level="1" aria-posinset="2" aria-selected="false" aria-setsize="23" data-row="1" role="treeitem">
+                                            <span class="Tree__chevron" data-tree-toggle="true"></span>
+                                            <span class="StatusMark__mark StatusMark__progress" aria-label="Being built by #47" data-status="progress" role="img">
+                                              <svg class="icons__icon icons__mono" data-icon="status-progress@12" aria-hidden="true" height="12" width="12"></svg>
+                                            </span>
+                                            <span class="Design__itemName">Email confirmation</span>
+                                          </div>
+                                          <div class="Tree__row Design__pageRow" style="top: 56px; height: 26px; padding-left: calc(0px + 0 * var(--tree-indent, 10px));" aria-label="Where Pay goes, B is chosen" aria-level="1" aria-posinset="3" aria-selected="false" aria-setsize="23" data-row="2" role="treeitem">
+                                            <span class="Tree__chevron" data-tree-toggle="true"></span>
+                                            <span class="StatusMark__mark StatusMark__todo" aria-label="B is chosen" data-status="todo" role="img">
+                                              <svg class="icons__icon icons__mono" data-icon="status-todo@12" aria-hidden="true" height="12" width="12"></svg>
+                                            </span>
+                                            <span class="Design__itemName">Where Pay goes</span>
+                                          </div>
+                                          <div class="Tree__row Design__pageRow" style="top: 82px; height: 26px; padding-left: calc(0px + 0 * var(--tree-indent, 10px));" aria-label="Tip at checkout, Not drawn yet" aria-level="1" aria-posinset="4" aria-selected="false" aria-setsize="23" data-row="3" role="treeitem">
+                                            <span class="Tree__chevron" data-tree-toggle="true"></span>
+                                            <span class="StatusMark__mark StatusMark__neutral" aria-label="Not drawn yet" data-status="neutral" role="img">
+                                              <svg class="icons__icon icons__mono" data-icon="status-neutral@12" aria-hidden="true" height="12" width="12"></svg>
+                                            </span>
+                                            <span class="Design__itemName">Tip at checkout</span>
+                                          </div>
+                                          <div class="Tree__row Design__pageRow" style="top: 108px; height: 26px; padding-left: calc(0px + 0 * var(--tree-indent, 10px));" aria-label="Cart, Drawn" aria-level="1" aria-posinset="5" aria-selected="false" aria-setsize="23" data-row="4" role="treeitem">
+                                            <span class="Tree__chevron" data-tree-toggle="true"></span>
+                                            <span class="StatusMark__mark StatusMark__neutral" aria-label="Drawn" data-status="neutral" role="img">
+                                              <svg class="icons__icon icons__mono" data-icon="status-neutral@12" aria-hidden="true" height="12" width="12"></svg>
+                                            </span>
+                                            <span class="Design__itemName">Cart</span>
+                                          </div>
+                                          <div class="Tree__row Design__pageRow" style="top: 134px; height: 26px; padding-left: calc(0px + 0 * var(--tree-indent, 10px));" aria-label="Table, Drawn" aria-level="1" aria-posinset="6" aria-selected="false" aria-setsize="23" data-row="5" role="treeitem">
+                                            <span class="Tree__chevron" data-tree-toggle="true"></span>
+                                            <span class="StatusMark__mark StatusMark__neutral" aria-label="Drawn" data-status="neutral" role="img">
+                                              <svg class="icons__icon icons__mono" data-icon="status-neutral@12" aria-hidden="true" height="12" width="12"></svg>
+                                            </span>
+                                            <span class="Design__itemName">Table</span>
+                                          </div>
+                                          <div class="Tree__row Design__pageRow" style="top: 160px; height: 26px; padding-left: calc(0px + 0 * var(--tree-indent, 10px));" aria-label="Guests, Drawn" aria-level="1" aria-posinset="7" aria-selected="false" aria-setsize="23" data-row="6" role="treeitem">
+                                            <span class="Tree__chevron" data-tree-toggle="true"></span>
+                                            <span class="StatusMark__mark StatusMark__neutral" aria-label="Drawn" data-status="neutral" role="img">
+                                              <svg class="icons__icon icons__mono" data-icon="status-neutral@12" aria-hidden="true" height="12" width="12"></svg>
+                                            </span>
+                                            <span class="Design__itemName">Guests</span>
+                                          </div>
+                                          <div class="Tree__row Design__pageRow" style="top: 186px; height: 26px; padding-left: calc(0px + 0 * var(--tree-indent, 10px));" aria-label="Allergens, Drawn" aria-level="1" aria-posinset="8" aria-selected="false" aria-setsize="23" data-row="7" role="treeitem">
+                                            <span class="Tree__chevron" data-tree-toggle="true"></span>
+                                            <span class="StatusMark__mark StatusMark__neutral" aria-label="Drawn" data-status="neutral" role="img">
+                                              <svg class="icons__icon icons__mono" data-icon="status-neutral@12" aria-hidden="true" height="12" width="12"></svg>
+                                            </span>
+                                            <span class="Design__itemName">Allergens</span>
+                                          </div>
+                                          <div class="Tree__row Design__pageRow" style="top: 212px; height: 26px; padding-left: calc(0px + 0 * var(--tree-indent, 10px));" aria-label="Voucher, Drawn" aria-level="1" aria-posinset="9" aria-selected="false" aria-setsize="23" data-row="8" role="treeitem">
+                                            <span class="Tree__chevron" data-tree-toggle="true"></span>
+                                            <span class="StatusMark__mark StatusMark__neutral" aria-label="Drawn" data-status="neutral" role="img">
+                                              <svg class="icons__icon icons__mono" data-icon="status-neutral@12" aria-hidden="true" height="12" width="12"></svg>
+                                            </span>
+                                            <span class="Design__itemName">Voucher</span>
+                                          </div>
+                                          <div class="Tree__row Design__pageRow" style="top: 238px; height: 26px; padding-left: calc(0px + 0 * var(--tree-indent, 10px));" aria-label="Card, Drawn" aria-level="1" aria-posinset="10" aria-selected="false" aria-setsize="23" data-row="9" role="treeitem">
+                                            <span class="Tree__chevron" data-tree-toggle="true"></span>
+                                            <span class="StatusMark__mark StatusMark__neutral" aria-label="Drawn" data-status="neutral" role="img">
+                                              <svg class="icons__icon icons__mono" data-icon="status-neutral@12" aria-hidden="true" height="12" width="12"></svg>
+                                            </span>
+                                            <span class="Design__itemName">Card</span>
+                                          </div>
+                                          <div class="Tree__row Design__pageRow" style="top: 264px; height: 26px; padding-left: calc(0px + 0 * var(--tree-indent, 10px));" aria-label="Receipt, Drawn" aria-level="1" aria-posinset="11" aria-selected="false" aria-setsize="23" data-row="10" role="treeitem">
+                                            <span class="Tree__chevron" data-tree-toggle="true"></span>
+                                            <span class="StatusMark__mark StatusMark__neutral" aria-label="Drawn" data-status="neutral" role="img">
+                                              <svg class="icons__icon icons__mono" data-icon="status-neutral@12" aria-hidden="true" height="12" width="12"></svg>
+                                            </span>
+                                            <span class="Design__itemName">Receipt</span>
+                                          </div>
+                                          <div class="Tree__row Design__pageRow" style="top: 290px; height: 26px; padding-left: calc(0px + 0 * var(--tree-indent, 10px));" aria-label="Thank you, Drawn" aria-level="1" aria-posinset="12" aria-selected="false" aria-setsize="23" data-row="11" role="treeitem">
+                                            <span class="Tree__chevron" data-tree-toggle="true"></span>
+                                            <span class="StatusMark__mark StatusMark__neutral" aria-label="Drawn" data-status="neutral" role="img">
+                                              <svg class="icons__icon icons__mono" data-icon="status-neutral@12" aria-hidden="true" height="12" width="12"></svg>
+                                            </span>
+                                            <span class="Design__itemName">Thank you</span>
+                                          </div>
+                                          <div class="Tree__row Design__pageRow" style="top: 316px; height: 26px; padding-left: calc(0px + 0 * var(--tree-indent, 10px));" aria-label="Cart, Drawn" aria-level="1" aria-posinset="13" aria-selected="false" aria-setsize="23" data-row="12" role="treeitem">
+                                            <span class="Tree__chevron" data-tree-toggle="true"></span>
+                                            <span class="StatusMark__mark StatusMark__neutral" aria-label="Drawn" data-status="neutral" role="img">
+                                              <svg class="icons__icon icons__mono" data-icon="status-neutral@12" aria-hidden="true" height="12" width="12"></svg>
+                                            </span>
+                                            <span class="Design__itemName">Cart</span>
+                                          </div>
+                                          <div class="Tree__row Design__pageRow" style="top: 342px; height: 26px; padding-left: calc(0px + 0 * var(--tree-indent, 10px));" aria-label="Table, Drawn" aria-level="1" aria-posinset="14" aria-selected="false" aria-setsize="23" data-row="13" role="treeitem">
+                                            <span class="Tree__chevron" data-tree-toggle="true"></span>
+                                            <span class="StatusMark__mark StatusMark__neutral" aria-label="Drawn" data-status="neutral" role="img">
+                                              <svg class="icons__icon icons__mono" data-icon="status-neutral@12" aria-hidden="true" height="12" width="12"></svg>
+                                            </span>
+                                            <span class="Design__itemName">Table</span>
+                                          </div>
+                                          <div class="Tree__row Design__pageRow" style="top: 368px; height: 26px; padding-left: calc(0px + 0 * var(--tree-indent, 10px));" aria-label="Guests, Drawn" aria-level="1" aria-posinset="15" aria-selected="false" aria-setsize="23" data-row="14" role="treeitem">
+                                            <span class="Tree__chevron" data-tree-toggle="true"></span>
+                                            <span class="StatusMark__mark StatusMark__neutral" aria-label="Drawn" data-status="neutral" role="img">
+                                              <svg class="icons__icon icons__mono" data-icon="status-neutral@12" aria-hidden="true" height="12" width="12"></svg>
+                                            </span>
+                                            <span class="Design__itemName">Guests</span>
+                                          </div>
+                                          <div class="Tree__row Design__pageRow" style="top: 394px; height: 26px; padding-left: calc(0px + 0 * var(--tree-indent, 10px));" aria-label="Allergens, Drawn" aria-level="1" aria-posinset="16" aria-selected="false" aria-setsize="23" data-row="15" role="treeitem">
+                                            <span class="Tree__chevron" data-tree-toggle="true"></span>
+                                            <span class="StatusMark__mark StatusMark__neutral" aria-label="Drawn" data-status="neutral" role="img">
+                                              <svg class="icons__icon icons__mono" data-icon="status-neutral@12" aria-hidden="true" height="12" width="12"></svg>
+                                            </span>
+                                            <span class="Design__itemName">Allergens</span>
+                                          </div>
+                                          <div class="Tree__row Design__pageRow" style="top: 420px; height: 26px; padding-left: calc(0px + 0 * var(--tree-indent, 10px));" aria-label="Voucher, Drawn" aria-level="1" aria-posinset="17" aria-selected="false" aria-setsize="23" data-row="16" role="treeitem">
+                                            <span class="Tree__chevron" data-tree-toggle="true"></span>
+                                            <span class="StatusMark__mark StatusMark__neutral" aria-label="Drawn" data-status="neutral" role="img">
+                                              <svg class="icons__icon icons__mono" data-icon="status-neutral@12" aria-hidden="true" height="12" width="12"></svg>
+                                            </span>
+                                            <span class="Design__itemName">Voucher</span>
+                                          </div>
+                                          <div class="Tree__row Design__pageRow" style="top: 446px; height: 26px; padding-left: calc(0px + 0 * var(--tree-indent, 10px));" aria-label="Card, Drawn" aria-level="1" aria-posinset="18" aria-selected="false" aria-setsize="23" data-row="17" role="treeitem">
+                                            <span class="Tree__chevron" data-tree-toggle="true"></span>
+                                            <span class="StatusMark__mark StatusMark__neutral" aria-label="Drawn" data-status="neutral" role="img">
+                                              <svg class="icons__icon icons__mono" data-icon="status-neutral@12" aria-hidden="true" height="12" width="12"></svg>
+                                            </span>
+                                            <span class="Design__itemName">Card</span>
+                                          </div>
+                                          <div class="Tree__row Design__pageRow" style="top: 472px; height: 26px; padding-left: calc(0px + 0 * var(--tree-indent, 10px));" aria-label="Receipt, Drawn" aria-level="1" aria-posinset="19" aria-selected="false" aria-setsize="23" data-row="18" role="treeitem">
+                                            <span class="Tree__chevron" data-tree-toggle="true"></span>
+                                            <span class="StatusMark__mark StatusMark__neutral" aria-label="Drawn" data-status="neutral" role="img">
+                                              <svg class="icons__icon icons__mono" data-icon="status-neutral@12" aria-hidden="true" height="12" width="12"></svg>
+                                            </span>
+                                            <span class="Design__itemName">Receipt</span>
+                                          </div>
+                                          <div class="Tree__row Design__pageRow" style="top: 498px; height: 26px; padding-left: calc(0px + 0 * var(--tree-indent, 10px));" aria-label="Thank you, Drawn" aria-level="1" aria-posinset="20" aria-selected="false" aria-setsize="23" data-row="19" role="treeitem">
+                                            <span class="Tree__chevron" data-tree-toggle="true"></span>
+                                            <span class="StatusMark__mark StatusMark__neutral" aria-label="Drawn" data-status="neutral" role="img">
+                                              <svg class="icons__icon icons__mono" data-icon="status-neutral@12" aria-hidden="true" height="12" width="12"></svg>
+                                            </span>
+                                            <span class="Design__itemName">Thank you</span>
+                                          </div>
+                                          <div class="Tree__row" style="top: 524px; height: 26px; padding-left: calc(0px + 0 * var(--tree-indent, 10px));" aria-expanded="true" aria-label="For staff, 2 designs, 1 waits for your choice" aria-level="1" aria-posinset="21" aria-selected="false" aria-setsize="23" data-row="20" role="treeitem">
+                                            <span class="Tree__chevron" data-tree-toggle="true"><svg class="icons__icon" data-icon="chevron-down" aria-hidden="true" height="16" width="16"></svg></span>
+                                            <span class="StatusMark__mark StatusMark__needsYou" aria-label="1 waits for your choice" data-status="needsYou" role="img">
+                                              <svg class="icons__icon icons__mono" data-icon="status-needs-you@12" aria-hidden="true" height="12" width="12"></svg>
+                                            </span>
+                                            <span class="Design__itemName Design__current">For staff</span>
+                                            <span class="Design__itemEnd">1/2</span>
+                                            <button class="Button__iconButton Button__is-small Design__stepShown" aria-label="Choose" title="" type="button">
+                                              <svg class="icons__icon icons__mono" data-icon="scale" aria-hidden="true" height="16" width="16"></svg>
+                                            </button>
+                                          </div>
+                                          <div class="Tree__row Design__pageRow" style="top: 550px; height: 26px; padding-left: calc(0px + 0 * var(--tree-indent, 10px));" aria-label="Staff view, Waits for your choice" aria-level="1" aria-posinset="22" aria-selected="false" aria-setsize="23" data-row="21" role="treeitem">
+                                            <span class="Tree__chevron" data-tree-toggle="true"></span>
+                                            <span class="StatusMark__mark StatusMark__needsYou" aria-label="Waits for your choice" data-status="needsYou" role="img">
+                                              <svg class="icons__icon icons__mono" data-icon="status-needs-you@12" aria-hidden="true" height="12" width="12"></svg>
+                                            </span>
+                                            <span class="Design__itemName">Staff view</span>
+                                          </div>
+                                          <div class="Tree__row Design__pageRow" style="top: 576px; height: 26px; padding-left: calc(0px + 0 * var(--tree-indent, 10px));" aria-label="Table plan, Built by #43. Waits for the capture" aria-level="1" aria-posinset="23" aria-selected="false" aria-setsize="23" data-row="22" role="treeitem">
+                                            <span class="Tree__chevron" data-tree-toggle="true"></span>
+                                            <span class="StatusMark__mark StatusMark__done" aria-label="Built by #43. Waits for the capture" data-status="done" role="img">
+                                              <svg class="icons__icon icons__mono" data-icon="status-done@12" aria-hidden="true" height="12" width="12"></svg>
+                                            </span>
+                                            <span class="Design__itemName">Table plan</span>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+                              </nav>
+                              <div class="Design__stage">
+                                <div class="Design__canvasColumn">
+                                  <header class="Design__pageHead">
+                                    <span class="Design__crumbs">
+                                      <span class="Design__crumb">
+                                        <button class="Design__link" type="button">Coming Next</button>
+                                        <svg class="icons__icon" data-icon="chevron-right" aria-hidden="true" height="12" width="12"></svg>
+                                      </span>
+                                      <h2>For guests</h2>
+                                    </span>
+                                    <span class="Design__stands">
+                                      <span class="StatusMark__mark StatusMark__progress" aria-label="1 is being built" data-status="progress" role="img">
+                                        <svg class="icons__icon icons__mono" data-icon="status-progress@14" aria-hidden="true" height="14" width="14"></svg>
+                                      </span>
+                                      <span class="Design__standWords">1 is being built</span>
+                                    </span>
+                                    <span class="Design__beside">0 of 19 built</span>
+                                    <span class="Design__grow"></span>
+                                    <span class="Design__steps">
+                                      <button class="Button__button Button__primary Button__small" type="button"><span>Approve</span></button>
+                                      <button class="Button__iconButton Button__is-small" aria-label="Open the Story" title="" type="button">
+                                        <svg class="icons__icon icons__mono" data-icon="open-in-tool-window" aria-hidden="true" height="16" width="16"></svg>
+                                      </button>
+                                    </span>
+                                  </header>
+                                  <div class="Design__story">
+                                    <svg class="icons__icon icons__mono" data-icon="ticket-story" aria-hidden="true" height="14" width="14"></svg>
+                                    <p>As a guest, I want to tip while I pay, so that nobody has to ask.</p>
+                                    <button class="Button__iconButton Button__is-small" aria-label="Change the Story" title="" type="button">
+                                      <svg class="icons__icon icons__mono" data-icon="edit" aria-hidden="true" height="16" width="16"></svg>
+                                    </button>
+                                  </div>
+                                  <div class="Canvas__canvas" style="background-size: 20px 20px; background-position: 0px 0px;" aria-label="Design canvas, For guests" role="region" tabindex="0">
+                                    <div class="Canvas__world" style="transform: translate(0px, 0px) scale(1);">
+                                      <div class="Canvas__drawing" style="left: 32px; top: 38px; width: 62px; height: 84px;">
+                                        <span class="Canvas__paper">
+                                          <span class="Picture__crop" style="width: 62px; height: 84px;">
+                                            <span class="Picture__frame" style="width: 62px; height: 53px;">
+                                              <span class="Picture__none">
+                                                <div class="Feedback__empty" style="overflow:hidden">
+                                                  <div class="Feedback__emptyTitle">This drawing can't be shown</div>
+                                                  <div class="Feedback__emptyBody">This drawing is not kept here.</div>
+                                                </div>
+                                              </span>
+                                            </span>
+                                          </span>
+                                        </span>
+                                      </div>
+                                      <div class="Canvas__drawing" style="left: 102px; top: 38px; width: 62px; height: 84px;">
+                                        <span class="Canvas__paper">
+                                          <span class="Picture__crop" style="width: 62px; height: 84px;">
+                                            <span class="Picture__frame" style="width: 62px; height: 53px;">
+                                              <span class="Picture__none">
+                                                <div class="Feedback__empty" style="overflow:hidden">
+                                                  <div class="Feedback__emptyTitle">This drawing can't be shown</div>
+                                                  <div class="Feedback__emptyBody">This drawing is not kept here.</div>
+                                                </div>
+                                              </span>
+                                            </span>
+                                          </span>
+                                        </span>
+                                      </div>
+                                      <div class="Canvas__drawing" style="left: 172px; top: 38px; width: 62px; height: 84px;">
+                                        <span class="Canvas__paper">
+                                          <span class="Picture__crop" style="width: 62px; height: 84px;">
+                                            <span class="Picture__frame" style="width: 62px; height: 53px;">
+                                              <span class="Picture__none">
+                                                <div class="Feedback__empty" style="overflow:hidden">
+                                                  <div class="Feedback__emptyTitle">This drawing can't be shown</div>
+                                                  <div class="Feedback__emptyBody">This drawing is not kept here.</div>
+                                                </div>
+                                              </span>
+                                            </span>
+                                          </span>
+                                        </span>
+                                      </div>
+                                      <div class="Canvas__drawing" style="left: 242px; top: 38px; width: 62px; height: 84px;">
+                                        <span class="Canvas__paper">
+                                          <span class="Picture__crop" style="width: 62px; height: 84px;">
+                                            <span class="Picture__frame" style="width: 62px; height: 53px;">
+                                              <span class="Picture__none">
+                                                <div class="Feedback__empty" style="overflow:hidden">
+                                                  <div class="Feedback__emptyTitle">This drawing can't be shown</div>
+                                                  <div class="Feedback__emptyBody">This drawing is not kept here.</div>
+                                                </div>
+                                              </span>
+                                            </span>
+                                          </span>
+                                        </span>
+                                      </div>
+                                      <div class="Canvas__drawing" style="left: 312px; top: 38px; width: 62px; height: 84px;">
+                                        <span class="Canvas__paper">
+                                          <span class="Picture__crop" style="width: 62px; height: 84px;">
+                                            <span class="Picture__frame" style="width: 62px; height: 53px;">
+                                              <span class="Picture__none">
+                                                <div class="Feedback__empty" style="overflow:hidden">
+                                                  <div class="Feedback__emptyTitle">This drawing can't be shown</div>
+                                                  <div class="Feedback__emptyBody">This drawing is not kept here.</div>
+                                                </div>
+                                              </span>
+                                            </span>
+                                          </span>
+                                        </span>
+                                      </div>
+                                      <div class="Canvas__drawing" style="left: 382px; top: 38px; width: 62px; height: 84px;">
+                                        <span class="Canvas__paper">
+                                          <span class="Picture__crop" style="width: 62px; height: 84px;">
+                                            <span class="Picture__frame" style="width: 62px; height: 53px;">
+                                              <span class="Picture__none">
+                                                <div class="Feedback__empty" style="overflow:hidden">
+                                                  <div class="Feedback__emptyTitle">This drawing can't be shown</div>
+                                                  <div class="Feedback__emptyBody">This drawing is not kept here.</div>
+                                                </div>
+                                              </span>
+                                            </span>
+                                          </span>
+                                        </span>
+                                      </div>
+                                      <div class="Canvas__drawing" style="left: 452px; top: 38px; width: 62px; height: 84px;">
+                                        <span class="Canvas__paper">
+                                          <span class="Picture__crop" style="width: 62px; height: 84px;">
+                                            <span class="Picture__frame" style="width: 62px; height: 53px;">
+                                              <span class="Picture__none">
+                                                <div class="Feedback__empty" style="overflow:hidden">
+                                                  <div class="Feedback__emptyTitle">This drawing can't be shown</div>
+                                                  <div class="Feedback__emptyBody">This drawing is not kept here.</div>
+                                                </div>
+                                              </span>
+                                            </span>
+                                          </span>
+                                        </span>
+                                      </div>
+                                      <div class="Canvas__drawing" style="left: 522px; top: 38px; width: 62px; height: 84px;">
+                                        <span class="Canvas__paper">
+                                          <span class="Picture__crop" style="width: 62px; height: 84px;">
+                                            <span class="Picture__frame" style="width: 62px; height: 53px;">
+                                              <span class="Picture__none">
+                                                <div class="Feedback__empty" style="overflow:hidden">
+                                                  <div class="Feedback__emptyTitle">This drawing can't be shown</div>
+                                                  <div class="Feedback__emptyBody">This drawing is not kept here.</div>
+                                                </div>
+                                              </span>
+                                            </span>
+                                          </span>
+                                        </span>
+                                      </div>
+                                      <div class="Canvas__drawing" style="left: 32px; top: 170px; width: 62px; height: 84px;">
+                                        <span class="Canvas__paper">
+                                          <span class="Picture__crop" style="width: 62px; height: 84px;">
+                                            <span class="Picture__frame" style="width: 62px; height: 53px;">
+                                              <span class="Picture__none">
+                                                <div class="Feedback__empty" style="overflow:hidden">
+                                                  <div class="Feedback__emptyTitle">This drawing can't be shown</div>
+                                                  <div class="Feedback__emptyBody">This drawing is not kept here.</div>
+                                                </div>
+                                              </span>
+                                            </span>
+                                          </span>
+                                        </span>
+                                      </div>
+                                      <div class="Canvas__drawing" style="left: 102px; top: 170px; width: 62px; height: 84px;">
+                                        <span class="Canvas__paper">
+                                          <span class="Picture__crop" style="width: 62px; height: 84px;">
+                                            <span class="Picture__frame" style="width: 62px; height: 53px;">
+                                              <span class="Picture__none">
+                                                <div class="Feedback__empty" style="overflow:hidden">
+                                                  <div class="Feedback__emptyTitle">This drawing can't be shown</div>
+                                                  <div class="Feedback__emptyBody">This drawing is not kept here.</div>
+                                                </div>
+                                              </span>
+                                            </span>
+                                          </span>
+                                        </span>
+                                      </div>
+                                      <div class="Canvas__drawing" style="left: 172px; top: 170px; width: 62px; height: 84px;">
+                                        <span class="Canvas__paper">
+                                          <span class="Picture__crop" style="width: 62px; height: 84px;">
+                                            <span class="Picture__frame" style="width: 62px; height: 53px;">
+                                              <span class="Picture__none">
+                                                <div class="Feedback__empty" style="overflow:hidden">
+                                                  <div class="Feedback__emptyTitle">This drawing can't be shown</div>
+                                                  <div class="Feedback__emptyBody">This drawing is not kept here.</div>
+                                                </div>
+                                              </span>
+                                            </span>
+                                          </span>
+                                        </span>
+                                      </div>
+                                      <div class="Canvas__drawing" style="left: 242px; top: 170px; width: 62px; height: 84px;">
+                                        <span class="Canvas__paper">
+                                          <span class="Picture__crop" style="width: 62px; height: 84px;">
+                                            <span class="Picture__frame" style="width: 62px; height: 53px;">
+                                              <span class="Picture__none">
+                                                <div class="Feedback__empty" style="overflow:hidden">
+                                                  <div class="Feedback__emptyTitle">This drawing can't be shown</div>
+                                                  <div class="Feedback__emptyBody">This drawing is not kept here.</div>
+                                                </div>
+                                              </span>
+                                            </span>
+                                          </span>
+                                        </span>
+                                      </div>
+                                      <div class="Canvas__drawing" style="left: 312px; top: 170px; width: 62px; height: 84px;">
+                                        <span class="Canvas__paper">
+                                          <span class="Picture__crop" style="width: 62px; height: 84px;">
+                                            <span class="Picture__frame" style="width: 62px; height: 53px;">
+                                              <span class="Picture__none">
+                                                <div class="Feedback__empty" style="overflow:hidden">
+                                                  <div class="Feedback__emptyTitle">This drawing can't be shown</div>
+                                                  <div class="Feedback__emptyBody">This drawing is not kept here.</div>
+                                                </div>
+                                              </span>
+                                            </span>
+                                          </span>
+                                        </span>
+                                      </div>
+                                      <div class="Canvas__drawing" style="left: 382px; top: 170px; width: 62px; height: 84px;">
+                                        <span class="Canvas__paper">
+                                          <span class="Picture__crop" style="width: 62px; height: 84px;">
+                                            <span class="Picture__frame" style="width: 62px; height: 53px;">
+                                              <span class="Picture__none">
+                                                <div class="Feedback__empty" style="overflow:hidden">
+                                                  <div class="Feedback__emptyTitle">This drawing can't be shown</div>
+                                                  <div class="Feedback__emptyBody">This drawing is not kept here.</div>
+                                                </div>
+                                              </span>
+                                            </span>
+                                          </span>
+                                        </span>
+                                      </div>
+                                      <div class="Canvas__drawing" style="left: 452px; top: 170px; width: 62px; height: 84px;">
+                                        <span class="Canvas__paper">
+                                          <span class="Picture__crop" style="width: 62px; height: 84px;">
+                                            <span class="Picture__frame" style="width: 62px; height: 53px;">
+                                              <span class="Picture__none">
+                                                <div class="Feedback__empty" style="overflow:hidden">
+                                                  <div class="Feedback__emptyTitle">This drawing can't be shown</div>
+                                                  <div class="Feedback__emptyBody">This drawing is not kept here.</div>
+                                                </div>
+                                              </span>
+                                            </span>
+                                          </span>
+                                        </span>
+                                      </div>
+                                      <div class="Canvas__drawing" style="left: 522px; top: 170px; width: 62px; height: 84px;">
+                                        <span class="Canvas__paper">
+                                          <span class="Picture__crop" style="width: 62px; height: 84px;">
+                                            <span class="Picture__frame" style="width: 62px; height: 53px;">
+                                              <span class="Picture__none">
+                                                <div class="Feedback__empty" style="overflow:hidden">
+                                                  <div class="Feedback__emptyTitle">This drawing can't be shown</div>
+                                                  <div class="Feedback__emptyBody">This drawing is not kept here.</div>
+                                                </div>
+                                              </span>
+                                            </span>
+                                          </span>
+                                        </span>
+                                      </div>
+                                      <div class="Canvas__drawing" style="left: 32px; top: 302px; width: 62px; height: 84px;">
+                                        <span class="Canvas__paper">
+                                          <span class="Picture__crop" style="width: 62px; height: 84px;">
+                                            <span class="Picture__frame" style="width: 62px; height: 53px;">
+                                              <div style="width: 248px; height: 212px; transform: scale(0.25);display:block;box-sizing:border-box;width:248px;height:212px;transform-origin:0px 0px;background:url(book:pictures/c5fe9fd404b0ba25627c74d100769c69.png) 0px 0px/248px 212px no-repeat" inert="" sandbox="" scrolling="no" title="Narrow, 375">
+                                              </div>
+                                            </span>
+                                          </span>
+                                        </span>
+                                      </div>
+                                      <div class="Canvas__drawing" style="left: 102px; top: 302px; width: 62px; height: 84px;">
+                                        <span class="Canvas__paper">
+                                          <span class="Picture__crop" style="width: 62px; height: 84px;">
+                                            <span class="Picture__frame" style="width: 62px; height: 71px;">
+                                              <div style="width: 300px; height: 344px; transform: scale(0.206667);display:block;box-sizing:border-box;width:300px;height:344px;transform-origin:0px 0px;background:url(book:pictures/42e5fe73a821223958db85dfe610cf95.png) 0px 0px/300px 348px no-repeat" inert="" sandbox="" scrolling="no" title="Checkout">
+                                              </div>
+                                            </span>
+                                          </span>
+                                        </span>
+                                      </div>
+                                      <div class="Canvas__drawing" style="left: 172px; top: 302px; width: 62px; height: 84px;">
+                                        <span class="Canvas__paper">
+                                          <span class="Picture__crop" style="width: 62px; height: 84px;">
+                                            <span class="Picture__frame" style="width: 62px; height: 87px;">
+                                              <div style="width: 300px; height: 420px; transform: scale(0.206667);display:block;box-sizing:border-box;width:300px;height:420px;transform-origin:0px 0px;background:url(book:pictures/d3853447274d5701c2889ea6742972eb.png) 0px 0px/300px 421px no-repeat" inert="" sandbox="" scrolling="no" title="Checkout">
+                                              </div>
+                                            </span>
+                                          </span>
+                                        </span>
+                                      </div>
+                                    </div>
+                                    <div></div>
+                                    <div></div>
+                                    <div></div>
+                                    <div></div>
+                                    <div></div>
+                                    <div></div>
+                                    <div></div>
+                                    <div></div>
+                                    <div></div>
+                                    <div></div>
+                                    <div></div>
+                                    <div></div>
+                                    <div></div>
+                                    <div></div>
+                                    <div></div>
+                                    <div></div>
+                                    <div></div>
+                                    <div></div>
+                                    <div></div>
+                                    <div>
+                                      <section>
+                                        <h3 class="Canvas__rowTitle" style="left: 32px; top: 14px;">On a phone</h3>
+                                        <button class="Canvas__picture" style="left: 32px; top: 38px; width: 62px; height: 84px;" aria-description="Drawn" aria-label="Cart" data-place="phone-0" type="button">
+                                        </button>
+                                        <button class="Canvas__picture" style="left: 102px; top: 38px; width: 62px; height: 84px;" aria-description="Drawn" aria-label="Table" data-place="phone-1" type="button">
+                                        </button>
+                                        <button class="Canvas__picture" style="left: 172px; top: 38px; width: 62px; height: 84px;" aria-description="Drawn" aria-label="Guests" data-place="phone-2" type="button">
+                                        </button>
+                                        <button class="Canvas__picture" style="left: 242px; top: 38px; width: 62px; height: 84px;" aria-description="Drawn" aria-label="Allergens" data-place="phone-3" type="button">
+                                        </button>
+                                        <button class="Canvas__picture" style="left: 312px; top: 38px; width: 62px; height: 84px;" aria-description="Drawn" aria-label="Voucher" data-place="phone-4" type="button">
+                                        </button>
+                                        <button class="Canvas__picture" style="left: 382px; top: 38px; width: 62px; height: 84px;" aria-description="Drawn" aria-label="Card" data-place="phone-5" type="button">
+                                        </button>
+                                        <button class="Canvas__picture" style="left: 452px; top: 38px; width: 62px; height: 84px;" aria-description="Drawn" aria-label="Receipt" data-place="phone-6" type="button">
+                                        </button>
+                                        <button class="Canvas__picture" style="left: 522px; top: 38px; width: 62px; height: 84px;" aria-description="Drawn" aria-label="Thank you" data-place="phone-7" type="button">
+                                        </button>
+                                      </section>
+                                      <section>
+                                        <h3 class="Canvas__rowTitle" style="left: 32px; top: 146px;">On a tablet</h3>
+                                        <button class="Canvas__picture" style="left: 32px; top: 170px; width: 62px; height: 84px;" aria-description="Drawn" aria-label="Cart" data-place="tablet-0" type="button">
+                                        </button>
+                                        <button class="Canvas__picture" style="left: 102px; top: 170px; width: 62px; height: 84px;" aria-description="Drawn" aria-label="Table" data-place="tablet-1" type="button">
+                                        </button>
+                                        <button class="Canvas__picture" style="left: 172px; top: 170px; width: 62px; height: 84px;" aria-description="Drawn" aria-label="Guests" data-place="tablet-2" type="button">
+                                        </button>
+                                        <button class="Canvas__picture" style="left: 242px; top: 170px; width: 62px; height: 84px;" aria-description="Drawn" aria-label="Allergens" data-place="tablet-3" type="button">
+                                        </button>
+                                        <button class="Canvas__picture" style="left: 312px; top: 170px; width: 62px; height: 84px;" aria-description="Drawn" aria-label="Voucher" data-place="tablet-4" type="button">
+                                        </button>
+                                        <button class="Canvas__picture" style="left: 382px; top: 170px; width: 62px; height: 84px;" aria-description="Drawn" aria-label="Card" data-place="tablet-5" type="button">
+                                        </button>
+                                        <button class="Canvas__picture" style="left: 452px; top: 170px; width: 62px; height: 84px;" aria-description="Drawn" aria-label="Receipt" data-place="tablet-6" type="button">
+                                        </button>
+                                        <button class="Canvas__picture" style="left: 522px; top: 170px; width: 62px; height: 84px;" aria-description="Drawn" aria-label="Thank you" data-place="tablet-7" type="button">
+                                        </button>
+                                      </section>
+                                      <section>
+                                        <h3 class="Canvas__rowTitle" style="left: 32px; top: 278px;">Other</h3>
+                                        <button class="Canvas__picture" style="left: 32px; top: 302px; width: 62px; height: 84px;" aria-description="Being built by #47" aria-label="Email confirmation" data-place="email" type="button">
+                                          <span class="Canvas__marks">
+                                            <span class="Canvas__badge">
+                                              <span class="StatusMark__mark StatusMark__progress" aria-label="Being built by #47" data-status="progress" role="img">
+                                                <svg class="icons__icon icons__mono" data-icon="status-progress@12" aria-hidden="true" height="12" width="12"></svg>
+                                              </span>
+                                            </span>
+                                          </span>
+                                        </button>
+                                        <button class="Canvas__picture" style="left: 102px; top: 302px; width: 62px; height: 84px;" aria-description="B is chosen" aria-label="Where Pay goes" data-place="pay-place" type="button">
+                                          <span class="Canvas__marks">
+                                            <span class="Canvas__badge">
+                                              <span class="StatusMark__mark StatusMark__todo" aria-label="B is chosen" data-status="todo" role="img">
+                                                <svg class="icons__icon icons__mono" data-icon="status-todo@12" aria-hidden="true" height="12" width="12"></svg>
+                                              </span>
+                                            </span>
+                                          </span>
+                                        </button>
+                                        <button class="Canvas__picture" style="left: 172px; top: 302px; width: 62px; height: 84px;" aria-description="Not drawn yet" aria-label="Tip at checkout" data-place="checkout-tip" type="button">
+                                        </button>
+                                      </section>
+                                    </div>
+                                    <div class="Canvas__tools" data-canvas-ui="">
+                                      <div aria-label="Canvas tools" aria-orientation="horizontal" role="toolbar">
+                                        <button class="Canvas__tool Canvas__toolOn" aria-label="Select and move" aria-pressed="true" tabindex="0" type="button">
+                                          <svg aria-hidden="true" height="16" viewBox="0 0 14 16" width="14">
+                                            <path d="M1 1l12 6-5.5 1.5L5 14z"></path>
+                                          </svg>
+                                        </button>
+                                        <button class="Button__iconButton Button__is-large" aria-keyshortcuts="C" aria-label="Comment" aria-pressed="false" title="" type="button">
+                                          <svg class="icons__icon icons__mono" data-icon="comment-add" aria-hidden="true" height="16" width="16"></svg>
+                                        </button>
+                                        <button class="Button__iconButton Button__is-large" aria-label="Add Designs…" title="" type="button">
+                                          <svg class="icons__icon icons__mono" data-icon="plus" aria-hidden="true" height="16" width="16"></svg>
+                                        </button>
+                                        <i class="Canvas__divider" aria-hidden="true"></i>
+                                        <button class="Button__button Button__ghost Button__small" aria-expanded="false" aria-haspopup="menu" aria-label="Zoom, 100 %" type="button">100 %</button>
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="ToolWindows__stageLine"></div>
+  </div>
+  <div class="ToolWindows__stripeHandle ToolWindows__stripeHandleRight" aria-label="Resize right tool window bar" aria-orientation="vertical" role="separator" tabindex="0">
+  </div>
+  <nav class="ToolWindows__stripe ToolWindows__stripeSideRight" style="--stripe-button-w: 56px;overflow:hidden" aria-label="Right tool windows" aria-orientation="vertical" role="toolbar">
+    <div class="ToolWindows__stripeGroup">
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-label="Notifications" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon"><svg class="icons__icon icons__mono" data-icon="bell@20" aria-hidden="true" height="20" width="20"></svg></span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-label="Agents" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon">
+            <svg class="icons__icon icons__mono" data-icon="toolwindow-agents@20" aria-hidden="true" height="20" width="20"></svg>
+          </span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot">
+        <button class="ToolWindows__stripeButton" aria-label="Endpoints" aria-pressed="false" type="button">
+          <span class="ToolWindows__stripeIcon">
+            <svg class="icons__icon icons__mono" data-icon="toolwindow-endpoints@20" aria-hidden="true" height="20" width="20"></svg>
+          </span>
+        </button>
+      </div>
+      <div class="ToolWindows__stripeSlot ToolWindows__stripeSlotEnd"></div>
+    </div>
+    <div class="ToolWindows__stripeSpacer"></div>
+    <div class="ToolWindows__stripeGroup">
+      <div class="ToolWindows__stripeSlot ToolWindows__stripeSlotEnd"></div>
+    </div>
+  </nav>
+</div>

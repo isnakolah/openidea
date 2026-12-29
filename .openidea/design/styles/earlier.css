@@ -1,0 +1,14 @@
+/* Rules the product no longer has and Coming Next still uses. The capture keeps them. */
+.Design__standing {
+  display: inline-flex;
+  flex: 0 1 auto;
+  min-width: 14px;
+  max-width: 50%;
+  overflow: hidden;
+  white-space: nowrap;
+}
+@container pages (max-width: 200px) {
+  .Design__standing > span > span {
+    display: none;
+  }
+}

@@ -271,8 +271,7 @@ Its tests and type checks pass. **Whether the repeat is clean is not known yet.*
   condition (`@media`) that had nothing in common. Both are mended.
 - CodeMirror's own three classes were called after all their rules, and parts of the editor (blame, SQL in strings) add rules as
   they load. They are now `cm__base`, `cm__light` and `cm__dark`. The sheet had 13, 5 and 7 readings of them, 1,785 of its 2,508 rules.
-- To do with the next full capture: the 10 drawings of `next/design-view-board` name two of the old ones, `cm__703463` (base) and
-  `cm__47f80b` (light). Without the new names their rules go to `earlier.css`, behind the theme's, and the gutter is white there.
+- The 10 drawings of `next/design-view-board` have the new names too: `cm__base` for `cm__703463`, `cm__light` for `cm__47f80b`.
 - Four scenes write in the conversation with the Lead, and the page beside it sometimes took the focus. The capture now holds
   it in the message box: CommentsResolved, LeadLong, MotionAsk, TaskTyping.
 - `checks` and `stuck`: the drawing held the Work tab kept behind the shown one, measured at a chance moment. Nobody sees it, and it
@@ -296,3 +295,16 @@ Its tests and type checks pass. **Whether the repeat is clean is not known yet.*
   writing there is still a moment without a lock.
 
 Reading the colours, type and spacing from the code now reads the book after the code, for the same reason.
+
+## Built with the reworked Design page
+
+Full capture of the product at 26c86bdd24: 539 screens, 566 states, none failed.
+
+- New: the stories on the board and their pages (`factory-stories`, 5), and on `factory-design` the shelf, a feature, its
+  approval, a big one's approval, what an approval answers, and the foundations in the Book (6 screens, 17 states).
+- `windows/factory-design-read-only` shows the box of Approve now. Before the start Approve is no longer off: the approval is kept.
+- Four more drawings changed by chance and are steadied: made-up names of radio buttons, the blinking of the editor's caret,
+  where the caret stands (`motion-ask`), and the focus (`factory-reword`, `no-match`).
+- 24 drawings are "not alike", 0.6% to 2.4%. Seven are new in that list: five of the new states, `design-change` and
+  `design-choose`. In those that were looked at it is the softer look of pictures drawn smaller. `factory-design-read-only` left the list.
+- `styles/earlier.css` has one label of the Design page that the product no longer has and `next/design-view-feature` still uses.

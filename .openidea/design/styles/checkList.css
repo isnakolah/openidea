@@ -169,3 +169,26 @@ button.checkList__row:hover:not([aria-disabled]), button.checkList__row[data-sho
 .checkList__before .checkList__did {
   padding: 0 10px 0 0;
 }
+.checkList__picture {
+  flex: none;
+  width: 44px;
+  height: 52px;
+  margin-block: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-small);
+  background: var(--bg-elev);
+  box-shadow: 0 0 0 1px var(--border-content);
+}
+.checkList__name {
+  color: var(--link);
+  font-weight: inherit;
+}
+.checkList__design:hover:not([aria-disabled]) .checkList__name, .checkList__design[data-shown~="hover"]:not([aria-disabled]) .checkList__name {
+  text-decoration: underline;
+}
+.checkList__screens {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}

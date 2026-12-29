@@ -123,6 +123,109 @@
 .Book__retired {
   align-self: flex-start;
 }
+.Book__leftOut {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  margin: 0 0 var(--space-2);
+  color: var(--fg-secondary);
+  font-size: 11px;
+  line-height: 15px;
+}
+.Book__entries > .Book__leftOut {
+  margin: 0;
+}
+.Book__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.Book__scale {
+  display: flex;
+  flex-direction: column;
+}
+.Book__token {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  border-bottom: 1px solid var(--border-content);
+}
+.Book__tokenOn {
+  background: var(--bg-selected);
+}
+.Book__see {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) 160px 96px;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 34px;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+}
+.Book__specimen, .Book__tokenName, .Book__tokenValue, .Book__family {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Book__tokenValue {
+  color: var(--fg-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.Book__from {
+  flex: none;
+  width: 96px;
+  overflow: hidden;
+  color: var(--fg-secondary);
+  font-size: 11px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Book__pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 10px;
+}
+.Book__family {
+  font-size: 30px;
+  line-height: 38px;
+}
+.Book__letters {
+  color: var(--fg-secondary);
+  font-size: 15px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+.Book__lead {
+  display: block;
+}
+.Book__length {
+  display: block;
+  max-width: 100%;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--link);
+}
+.Book__corner {
+  display: block;
+  width: 28px;
+  height: 24px;
+  border-top: 2px solid var(--link);
+  border-left: 2px solid var(--link);
+}
+.Book__shown {
+  display: flex;
+  align-items: center;
+  min-height: 72px;
+  overflow: hidden;
+}
 .Book__detail {
   display: flex;
   flex: none;
@@ -237,6 +340,18 @@
     z-index: 1;
     max-width: 100%;
     box-shadow: var(--shadow-popup);
+  }
+}
+@container (max-width: 560px) {
+  .Book__see {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-0-5) var(--space-3);
+  }
+  .Book__specimen {
+    grid-column: 1 / -1;
+  }
+  .Book__from {
+    display: none;
   }
 }
 .Book__history {

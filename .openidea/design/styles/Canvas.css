@@ -410,3 +410,57 @@
   min-width: 0;
   color: var(--fg-secondary);
 }
+.Canvas__section {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 24px;
+}
+.Canvas__section > :not(.Canvas__title) {
+  flex: none;
+}
+.Canvas__section b {
+  font-size: 15px;
+}
+.Canvas__section > .Canvas__sectionGrow {
+  flex: 1;
+}
+.Canvas__count {
+  color: var(--fg-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.Canvas__picture {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+}
+.Canvas__picture:hover, .Canvas__picture[data-shown~="hover"] {
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.Canvas__picture:focus-visible, .Canvas__picture[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.Canvas__marks {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.Canvas__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--bg-island);
+}
+.Canvas__optionLetter {
+  color: var(--fg);
+}

@@ -207,9 +207,86 @@
       "x": 26640,
       "y": 0,
       "width": 420,
-      "height": 402,
+      "height": 180,
       "states": [
         { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "shelf",
+      "title": "All of Coming Next",
+      "x": 27140,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" },
+        { "id": "waits-for-you", "title": "Only what waits for you" }
+      ]
+    },
+    {
+      "id": "feature",
+      "title": "A feature",
+      "x": 28620,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" },
+        { "id": "story", "title": "With its story" },
+        { "id": "big", "title": "With many designs" },
+        { "id": "approved", "title": "Approved" }
+      ]
+    },
+    {
+      "id": "approve",
+      "title": "Approve",
+      "x": 30100,
+      "y": 0,
+      "width": 420,
+      "height": 309,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "approve-big",
+      "title": "Approve a big feature",
+      "x": 30600,
+      "y": 0,
+      "width": 420,
+      "height": 397,
+      "states": [
+        { "id": "usual", "title": "Usual" },
+        { "id": "one-for-each", "title": "One for each design" }
+      ]
+    },
+    {
+      "id": "answers",
+      "title": "What an approval answers",
+      "x": 31100,
+      "y": 0,
+      "width": 1400,
+      "height": 900,
+      "states": [
+        { "id": "usual", "title": "On the board" },
+        { "id": "taken-back", "title": "Taken back" },
+        { "id": "choose-first", "title": "A choice is open" }
+      ]
+    },
+    {
+      "id": "foundations",
+      "title": "Foundations in the Book",
+      "x": 32580,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Typography" },
+        { "id": "colours", "title": "Colours" },
+        { "id": "spacing", "title": "Spacing" },
+        { "id": "not-read", "title": "Not read yet" },
+        { "id": "none", "title": "The project has none" }
       ]
     }
   ]

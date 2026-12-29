@@ -1,0 +1,7 @@
+/* src/features/factory/shared/StoryMark.module.css */
+.StoryMark__mark {
+  --icon-color: var(--success);
+  display: flex;
+  flex: none;
+  color: var(--success);
+}

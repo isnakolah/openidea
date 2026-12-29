@@ -185,7 +185,7 @@ button.Design__fact:hover, button.Design__fact[data-shown~="hover"] {
   color: var(--fg);
 }
 .Design__withPages {
-  width: 232px;
+  width: 264px;
   padding: 0;
   overflow: hidden;
   container-name: pages;
@@ -229,8 +229,31 @@ button.Design__fact:hover, button.Design__fact[data-shown~="hover"] {
 .Design__current {
   font-weight: 600;
 }
-.Design__pageRow > svg {
-  margin-inline-start: var(--space-1-5);
+.Design__pageRow {
+  padding-inline-start: 22px;
+}
+.Design__stepShown {
+  flex: none;
+}
+.Design__different {
+  align-items: center;
+  gap: var(--space-0-5);
+  color: var(--warning);
+}
+.Design__filter {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-0-5);
+  height: 36px;
+  padding: 0 var(--space-2);
+  border-bottom: 1px solid var(--border-content);
+  font-variant-numeric: tabular-nums;
+}
+.Design__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
 }
 .Design__frameRow > svg {
   margin-inline-start: var(--space-4);
@@ -243,25 +266,12 @@ button.Design__fact:hover, button.Design__fact[data-shown~="hover"] {
   display: inline-flex;
   flex: none;
 }
-.Design__standing {
-  display: inline-flex;
-  flex: 0 1 auto;
-  min-width: 14px;
-  max-width: 50%;
-  overflow: hidden;
-  white-space: nowrap;
-}
 .Design__tree .Design__step {
   display: none;
   flex: none;
 }
 .Design__tree [data-row]:hover .Design__step, .Design__tree [data-row][data-shown~="hover"] .Design__step, .Design__tree:focus-within .Design__stepLead, .Design__tree[data-shown~="focus-within"] .Design__stepLead, .Design__tree .Design__stepOpen {
   display: inline-flex;
-}
-@container pages (max-width: 200px) {
-  .Design__standing > span > span {
-    display: none;
-  }
 }
 .Design__narrow {
   width: 44px;
@@ -305,6 +315,81 @@ button.Design__fact:hover, button.Design__fact[data-shown~="hover"] {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.Design__crumbs {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  white-space: nowrap;
+}
+.Design__crumb {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.Design__crumb > button {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.Design__crumb > svg {
+  flex: none;
+  color: var(--fg-secondary);
+}
+.Design__who {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 18px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.Design__story {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 32px;
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-4);
+  border-bottom: 1px solid var(--border-content);
+}
+.Design__story > svg {
+  flex: none;
+}
+.Design__story p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.Design__quiet {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg-secondary);
+  font: inherit;
+  text-align: start;
+}
+.Design__quiet:hover, .Design__quiet[data-shown~="hover"] {
+  color: var(--fg);
+}
+.Design__storyField {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--bg-field);
+  box-shadow: inset 0 0 0 1px var(--border-button);
+  color: inherit;
+  font: inherit;
+  resize: none;
+}
+.Design__storyField:focus, .Design__storyField[data-shown~="focus"] {
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--focus-ring), 0 0 0 1px var(--focus-ring);
+}
 .Design__stands {
   display: inline-flex;
   gap: var(--space-1-5);
@@ -327,7 +412,7 @@ button.Design__fact:hover, button.Design__fact[data-shown~="hover"] {
   flex: none;
   gap: var(--space-1-5);
 }
-.Design__steps > [aria-disabled], .Design__step[aria-disabled] {
+.Design__steps > [aria-disabled], .Design__step[aria-disabled], .Design__stepShown[aria-disabled] {
   opacity: 0.5;
 }
 .Design__standWords {
@@ -422,7 +507,66 @@ button.Design__fact:hover, button.Design__fact[data-shown~="hover"] {
   color: var(--fg-secondary);
   font-weight: 600;
 }
-.Design__says p {
+.Design__boxTitle, .Design__boxStory, .Design__wait {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.Design__makeTask .Design__boxTitle {
+  align-items: center;
+}
+.Design__boxStory p {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.Design__boxTitle > svg, .Design__wait > svg {
+  flex: none;
+  color: var(--fg-muted);
+}
+.Design__lines {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.Design__lines > li:not(.Design__part), .Design__partHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 26px;
+}
+.Design__part > .Design__lines {
+  padding-inline-start: 22px;
+}
+.Design__lines .Design__beside {
+  flex: none;
+}
+.Design__pick {
+  flex: 1;
+  min-width: 0;
+}
+.Design__leftName {
+  display: flex;
+  flex: 1;
+  gap: var(--space-2);
+  min-width: 0;
+  white-space: nowrap;
+}
+.Design__fold {
+  display: inline-flex;
+  flex: none;
+  padding: var(--space-0-5);
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg-secondary);
+}
+.Design__folded > svg {
+  transform: rotate(90deg);
+}
+.Design__refused {
+  color: var(--danger);
   overflow-wrap: anywhere;
 }
 .Design__makeTaskRow {
@@ -440,6 +584,9 @@ button.Design__fact:hover, button.Design__fact[data-shown~="hover"] {
   }
   .Design__withPages {
     width: 184px;
+  }
+  .Design__crumb {
+    display: none;
   }
 }
 @container (max-width: 560px) {

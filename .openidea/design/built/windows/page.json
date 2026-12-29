@@ -75,8 +75,8 @@
       "title": "Software Factory, Design before the start",
       "x": 7172,
       "y": 0,
-      "width": 1400,
-      "height": 900,
+      "width": 420,
+      "height": 224,
       "states": [
         { "id": "usual", "title": "Approve pressed" }
       ]
@@ -84,7 +84,7 @@
     {
       "id": "factory-manage",
       "title": "Software Factory, Factory",
-      "x": 8652,
+      "x": 7672,
       "y": 0,
       "width": 1400,
       "height": 900,
@@ -95,7 +95,7 @@
     {
       "id": "welcome",
       "title": "Welcome",
-      "x": 10132,
+      "x": 9152,
       "y": 0,
       "width": 800,
       "height": 650,
@@ -108,7 +108,7 @@
     {
       "id": "welcome-first",
       "title": "Welcome, before the first project",
-      "x": 11012,
+      "x": 10032,
       "y": 0,
       "width": 800,
       "height": 650,
