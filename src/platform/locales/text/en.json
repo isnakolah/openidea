@@ -19093,7 +19093,6 @@
   "Whole suite": "Whole suite",
   "{tests}, once, with it in {branch}": "{tests}, once, with it in {branch}",
   "A build, once, with it in {branch}": "A build, once, with it in {branch}",
-  "In {branch}": "In {branch}",
   "Quick": "Quick",
   "With checks": "With checks",
   "Your own steps": "Your own steps",

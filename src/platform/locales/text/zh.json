@@ -25659,7 +25659,6 @@
   "Whole suite": "完整测试套件",
   "{tests}, once, with it in {branch}": "{tests}，合入 {branch} 后运行一次",
   "A build, once, with it in {branch}": "合入 {branch} 后构建一次",
-  "In {branch}": "在 {branch} 中",
   "Quick": "快速",
   "With checks": "带检查",
   "Your own steps": "你自己的步骤",
