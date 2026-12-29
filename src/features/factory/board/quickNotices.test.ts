@@ -12,7 +12,7 @@ vi.mock("@/workbench/contributions", async (original) => ({
   notifications: () => ({ notify, expire }),
 }));
 
-const quick = { tokens: 64_000, cap: 150_000, suite: null };
+const quick = { tokens: 64_000, cap: 150_000, suite: null, workedMs: 0 };
 const hours = card(56, { title: "Opening hours", state: "testing", quick });
 const base = tableForTwo();
 const board = (over: Partial<FactorySnapshot> = {}) => ({ ...base, cards: [hours], decisions: [], ...over });

@@ -101,7 +101,7 @@ it("lists the last steps and finds the newest recording", () => {
 
 it("has one copy of a quick task in front, also beside the main checkout", () => {
   const factory = tableForTwo();
-  const quick = { tokens: 1, cap: 2, suite: null };
+  const quick = { tokens: 1, cap: 2, suite: null, workedMs: 0 };
   const cards = factory.cards.map((c) => (c.id === 46 ? { ...c, quick } : c));
   const copy = (shown: number | "merged" | null, compared: number | null) =>
     copyOf({ ...factory, cards }, { shown }, compared)?.id ?? null;
