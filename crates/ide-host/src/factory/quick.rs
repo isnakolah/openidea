@@ -1,5 +1,6 @@
 //! What the host does for a quick task: the build at the hand-over, and Drop with its Undo.
 
+use super::committer::{self, Uncommitted};
 use super::git;
 use super::resources::Places;
 use super::runner::{Running, Stopped};
@@ -9,7 +10,7 @@ use ide_core::{CancellationToken, IdeError, IdeResult, IpcPath};
 use ide_factory::engine::quick as record;
 use ide_factory::line::Start;
 use ide_factory::{
-    Fault, Proof, ProofKind, StartKind, State, TaskRecord, TaskState, Workspace, WorkspaceState, secrets,
+    CommitRules, Fault, Proof, ProofKind, StartKind, State, TaskRecord, TaskState, Workspace, WorkspaceState, secrets,
 };
 use regex_lite::Regex;
 use std::path::{Component, Path, PathBuf};
@@ -246,8 +247,13 @@ fn place_of_test(lines: &[&str], name: &str, root: &Path) -> Option<(String, u32
 const TRAILER: &str = "Factory-Dropped";
 
 /// Keeps the last commit of the task and what is in none, then removes its folder and branch. Answers
-/// both. Cut off at any point and asked again, it goes on.
-pub(super) fn drop_work(places: &Places, task: &TaskRecord) -> Result<(Option<String>, Option<String>), Stopped> {
+/// both. What `rules` leave out of a commit, such as a secret, goes with the folder. Cut off at any
+/// point and asked again, it goes on.
+pub(super) fn drop_work(
+    places: &Places,
+    task: &TaskRecord,
+    rules: &CommitRules,
+) -> Result<(Option<String>, Option<String>), Stopped> {
     let (root, id) = (&places.root, task.card.id);
     let hidden = names::dropped_ref(places, id);
     let branch = task.workspace.branch.as_deref();
@@ -267,7 +273,7 @@ pub(super) fn drop_work(places: &Places, task: &TaskRecord) -> Result<(Option<St
     let (tip, saved) = match there {
         Some(top) => {
             may_drop(places, top, branch)?;
-            put_away(places, top, id, &hidden)?
+            put_away(places, top, task, rules, &hidden)?
         }
         None => {
             let kept = kept(root, &hidden, id)?;
@@ -348,12 +354,19 @@ fn may_drop(places: &Places, top: &Path, branch: Option<&str>) -> Result<(), Sto
 }
 
 /// Keeps what is in the folder under `hidden` and moves the folder out of the way.
-fn put_away(places: &Places, top: &Path, id: u32, hidden: &str) -> Result<(String, Option<String>), Stopped> {
+fn put_away(
+    places: &Places,
+    top: &Path,
+    task: &TaskRecord,
+    rules: &CommitRules,
+    hidden: &str,
+) -> Result<(String, Option<String>), Stopped> {
+    let id = task.card.id;
     let index = places.data.join(format!("drop-{id}.index"));
     let hold = || -> Result<(String, Option<String>), Stopped> {
         let tip = git::head(top)?;
-        let tree = all_of(top, &index)?;
-        let saved = if tree == git::tree(top, &tip)? { None } else { Some(commit(top, &tree, &tip, id)?) };
+        let all = all_of(top, task, rules, &index)?;
+        let saved = if all.tree == git::tree(top, &tip)? { None } else { Some(commit(top, &all.tree, &tip, id)?) };
         let keeps = saved.as_deref().unwrap_or(&tip);
         git::text(&places.root, &["update-ref", hidden, keeps])?;
         if git::commit_of(&places.root, hidden)?.as_deref() != Some(keeps) {
@@ -362,9 +375,12 @@ fn put_away(places: &Places, top: &Path, id: u32, hidden: &str) -> Result<(Strin
         let away = aside(top);
         std::fs::rename(top, &away).map_err(IdeError::from)?;
         // Somebody may have written there until now.
-        let same = git::head(&away).is_ok_and(|head| head == tip) && all_of(&away, &index).is_ok_and(|t| t == tree);
+        let same = git::head(&away).is_ok_and(|head| head == tip)
+            && all_of(&away, task, rules, &index).is_ok_and(|now| now == all);
         if !same {
             std::fs::rename(&away, top).map_err(IdeError::from)?;
+            // It may have what was written there between the look and the copy. All is in the folder.
+            git::text(&places.root, &["update-ref", "-d", hidden])?;
             return Err(IdeError::unavailable("Something was written in its folder just now").into());
         }
         Ok((tip, saved))
@@ -374,23 +390,17 @@ fn put_away(places: &Places, top: &Path, id: u32, hidden: &str) -> Result<(Strin
     done
 }
 
-/// The tree with every file of the folder that Git does not ignore, committed or not.
-fn all_of(top: &Path, index: &Path) -> Result<String, Stopped> {
-    let at = Some(index);
-    git::bytes(top, &["read-tree", "HEAD"], at, None)?;
-    git::bytes(top, &["-c", "core.safecrlf=false", "add", "-A", "--", ":/"], at, None)?;
-    let tree = String::from_utf8_lossy(&git::bytes(top, &["write-tree"], at, None)?).trim().to_owned();
+/// What is in no commit, as [`committer::uncommitted`] keeps it.
+fn all_of(top: &Path, task: &TaskRecord, rules: &CommitRules, index: &Path) -> Result<Uncommitted, Stopped> {
+    let all = committer::uncommitted(top, task, rules, index)?;
     // Git keeps only the number of a commit for a repository inside, not what is in it.
-    let changes = git::text(top, &["diff-tree", "-r", "-z", "--no-renames", "HEAD", &tree])?;
-    let mut parts = changes.split('\0');
-    while let (Some(what), Some(path)) = (parts.next(), parts.next()) {
-        if what.split(' ').nth(1) == Some(git::MODULE) {
-            return Err(Stopped::because(format!(
-                "{path} is a repository of its own, and what is in it can't be kept. Move it somewhere else first"
-            )));
-        }
+    match all.modules.first() {
+        Some(path) => Err(Stopped::because(format!(
+            "{} is a repository of its own, and what is in it can't be kept. Move it somewhere else first",
+            secrets::mask(path)
+        ))),
+        None => Ok(all),
     }
-    Ok(tree)
 }
 
 fn commit(top: &Path, tree: &str, on: &str, id: u32) -> IdeResult<String> {
@@ -498,6 +508,10 @@ mod tests {
         (p, places, at, tip)
     }
 
+    fn drop_now(places: &Places, task: &TaskRecord) -> Result<(Option<String>, Option<String>), Stopped> {
+        drop_work(places, task, &CommitRules::default())
+    }
+
     fn dropped(p: &Project, tip: Option<String>, saved: Option<String>) -> TaskRecord {
         let mut task = p.state.tasks[&1].clone();
         let branch = task.workspace.branch.take();
@@ -515,7 +529,7 @@ mod tests {
     fn what_was_dropped_comes_back_as_it_was() {
         let (p, places, at, tip) = quick();
         let before = git_in(&at, &["status", "--porcelain"]);
-        let (kept, saved) = drop_work(&places, &p.state.tasks[&1]).unwrap();
+        let (kept, saved) = drop_now(&places, &p.state.tasks[&1]).unwrap();
         assert_eq!(kept.as_deref(), Some(tip.as_str()));
         assert!(!at.exists() && !aside(&at).exists() && branches(&p).is_empty());
         assert!(!git_in(&p.root, &["worktree", "list"]).contains("t-1"));
@@ -523,7 +537,7 @@ mod tests {
         assert!(files.contains("src/new.ts") && !files.contains("src/gone.ts") && !files.contains(".env.local"));
 
         // Asked again after it was cut off, it says the same.
-        let again = drop_work(&places, &p.state.tasks[&1]).unwrap();
+        let again = drop_now(&places, &p.state.tasks[&1]).unwrap();
         assert_eq!(again, (kept.clone(), saved.clone()));
 
         let task = dropped(&p, kept, saved);
@@ -540,14 +554,41 @@ mod tests {
     }
 
     #[test]
+    fn what_no_commit_may_have_is_not_kept() {
+        let (p, places, at, tip) = quick();
+        let secret = ["f2Lm9Pz4", "Rt8Wn3Vb"].concat();
+        let line = format!("const token: string = \"{secret}\";\n");
+        write(&at, "src/key.ts", &line);
+        write(&at, "src/late.ts", &format!("two\n{line}"));
+        write(&at, "orders.pem", "a certificate\n");
+        write(&at, "tmp/notes.txt", "a note\n");
+        let (kept, saved) = drop_now(&places, &p.state.tasks[&1]).unwrap();
+        assert_eq!((kept.as_deref(), at.exists()), (Some(tip.as_str()), false));
+
+        let hidden = names::dropped_ref(&places, 1);
+        assert_eq!(git::commit_of(&p.root, &hidden).unwrap(), saved);
+        let changed = git_in(&p.root, &["diff", "--name-status", "--no-renames", &tip, &hidden]);
+        assert_eq!(changed.lines().collect::<Vec<_>>(), ["D\tsrc/gone.ts", "A\tsrc/new.ts"]);
+        // Not in the store either, where no ref leads to it.
+        let all = ["cat-file", "--batch-all-objects", "--batch", "--unordered"];
+        let store = git::bytes(&p.root, &all, None, None).unwrap();
+        assert!(!String::from_utf8_lossy(&store).contains(&secret));
+
+        let folder = bring_back(&places, &dropped(&p, kept, saved)).unwrap().path.unwrap().0;
+        assert_eq!(std::fs::read_to_string(folder.join("src/late.ts")).unwrap(), "one\n");
+        assert!(folder.join("src/new.ts").exists() && !folder.join("src/gone.ts").exists());
+        assert!(["src/key.ts", "orders.pem", "tmp/notes.txt"].iter().all(|f| !folder.join(f).exists()));
+    }
+
+    #[test]
     fn a_drop_that_was_cut_off_goes_on() {
         // The folder was put aside and half deleted.
         let (p, places, at, tip) = quick();
-        let id = 1;
-        let (_, saved) = put_away(&places, &at, id, &names::dropped_ref(&places, id)).unwrap();
+        let (task, rules) = (&p.state.tasks[&1], CommitRules::default());
+        let (_, saved) = put_away(&places, &at, task, &rules, &names::dropped_ref(&places, 1)).unwrap();
         assert!(!at.exists() && aside(&at).exists() && saved.is_some());
         std::fs::remove_dir_all(aside(&at).join("src")).unwrap();
-        assert_eq!(drop_work(&places, &p.state.tasks[&1]).unwrap(), (Some(tip), saved));
+        assert_eq!(drop_now(&places, &p.state.tasks[&1]).unwrap(), (Some(tip), saved));
         assert!(!aside(&at).exists() && branches(&p).is_empty());
     }
 
@@ -558,16 +599,16 @@ mod tests {
         write(&at, "src/late.ts", "one\n");
         let tip = commit(&at, "Refuse late orders");
         let places = places(&p);
-        assert_eq!(drop_work(&places, &p.state.tasks[&1]).unwrap(), (Some(tip.clone()), None));
+        assert_eq!(drop_now(&places, &p.state.tasks[&1]).unwrap(), (Some(tip.clone()), None));
         assert_eq!(git::commit_of(&p.root, &names::dropped_ref(&places, 1)).unwrap(), Some(tip.clone()));
-        assert_eq!(drop_work(&places, &p.state.tasks[&1]).unwrap(), (Some(tip), None));
+        assert_eq!(drop_now(&places, &p.state.tasks[&1]).unwrap(), (Some(tip), None));
     }
 
     #[test]
     fn a_task_without_a_folder_has_nothing_to_keep() {
         let p = project();
         let task = TaskRecord::new(7, "Refuse late orders", 0.0);
-        assert_eq!(drop_work(&places(&p), &task).unwrap(), (None, None));
+        assert_eq!(drop_now(&places(&p), &task).unwrap(), (None, None));
     }
 
     #[test]
@@ -575,7 +616,7 @@ mod tests {
         let (mut p, places, at, tip) = quick();
         git_in(&at, &["branch", "-m", "late-orders"]);
         p.state.tasks.get_mut(&1).unwrap().workspace.branch = Some("late-orders".into());
-        drop_work(&places, &p.state.tasks[&1]).unwrap();
+        drop_now(&places, &p.state.tasks[&1]).unwrap();
         assert!(!at.exists());
         assert_eq!(git::commit_of(&p.root, "refs/heads/late-orders").unwrap(), Some(tip));
     }
@@ -584,7 +625,7 @@ mod tests {
     fn what_can_not_be_kept_is_not_dropped() {
         let (p, places, at, _) = quick();
         let stays = |said: &str| {
-            let stopped = drop_work(&places, &p.state.tasks[&1]).unwrap_err();
+            let stopped = drop_now(&places, &p.state.tasks[&1]).unwrap_err();
             assert!(stopped.for_good && stopped.message.contains(said), "{stopped:?}");
             assert!(at.join("src/new.ts").exists() && branches(&p).contains("factory/1"));
         };
@@ -606,7 +647,7 @@ mod tests {
         let (mut p, places, _, _) = quick();
         let task = p.state.tasks.get_mut(&1).unwrap();
         task.workspace.path = Some(IpcPath(p.root.clone()));
-        let stopped = drop_work(&places, task).unwrap_err();
+        let stopped = drop_now(&places, task).unwrap_err();
         assert!(stopped.for_good && p.root.join(".git").exists(), "{stopped:?}");
     }
 
@@ -615,7 +656,7 @@ mod tests {
         let (p, places, _, _) = quick();
         assert!(bring_back(&places, &dropped(&p, None, None)).unwrap_err().for_good);
         assert!(bring_back(&places, &dropped(&p, Some("1".repeat(40)), None)).unwrap_err().for_good);
-        let (tip, saved) = drop_work(&places, &p.state.tasks[&1]).unwrap();
+        let (tip, saved) = drop_now(&places, &p.state.tasks[&1]).unwrap();
         git_in(&p.root, &["branch", "factory/1", "main"]);
         let stopped = bring_back(&places, &dropped(&p, tip, saved)).unwrap_err();
         assert!(stopped.for_good && stopped.message.contains("another branch factory/1"), "{stopped:?}");

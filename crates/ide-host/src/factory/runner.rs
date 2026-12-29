@@ -1586,7 +1586,9 @@ impl Running {
             EffectKind::DropWork => {
                 let record = self.record_of(effect.task).await?;
                 let places = self.places_in(record.card.repository.as_deref()).await?;
-                let (tip, saved) = blocking_step(move || quick::drop_work(&places, &record)).await?;
+                let repository = record.card.repository.clone();
+                let rules = self.factory.read(move |s| s.terms(repository.as_deref()).commit).await?;
+                let (tip, saved) = blocking_step(move || quick::drop_work(&places, &record, &rules)).await?;
                 self.sampler.lock().disk_changed();
                 Ok(EffectOutcome::WorkDropped { tip, saved })
             }

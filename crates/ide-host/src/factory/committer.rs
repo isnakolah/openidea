@@ -50,8 +50,9 @@ use ide_factory::commits::{self, Changed, Grouped, Scope};
 use ide_factory::engine::{self, commits as record, rules};
 use ide_factory::repositories::elsewhere;
 use ide_factory::{
-    CandidateFacts, CommitFallback, CommitGroup, CommitRules, CommitSheet, CommitState, Factory, FactoryAction,
-    LeftDecision, LeftReason, Message, MessageKind, Role, RoleSetup, State, TaskRecord, TaskState, secrets, usage,
+    CandidateFacts, CommitFallback, CommitFileState, CommitGroup, CommitRules, CommitSheet, CommitState, Factory,
+    FactoryAction, LeftDecision, LeftReason, Message, MessageKind, Role, RoleSetup, State, TaskRecord, TaskState,
+    secrets, usage,
 };
 use parking_lot::Mutex;
 use snapshot::{Asked, Past, Place, Taken, which_branch};
@@ -391,6 +392,49 @@ pub fn secret_on_the_way(
 /// Whether the file at `path` in the checkout at `top` is exactly `entry`.
 pub(super) fn has_exactly(top: &Path, path: &str, entry: &git::Entry) -> IdeResult<bool> {
     folder::is(top, path, entry)
+}
+
+/// What the work in a folder that is in no commit would be as one commit.
+#[derive(Debug, PartialEq)]
+pub(super) struct Uncommitted {
+    pub tree: String,
+    /// Repositories inside this one. They are not in the tree.
+    pub modules: BTreeSet<String>,
+    /// Of every file that differs, also of those that are left out.
+    pub digest: String,
+}
+
+/// The tree a commit of all that is in no commit would have. What the rules leave out has the version
+/// of the last commit there, and a secret is not written into the repository's store. The person's own
+/// edits do count: nothing else has them once the folder is gone.
+pub(super) fn uncommitted(
+    top: &Path,
+    record: &TaskRecord,
+    rules: &CommitRules,
+    index: &Path,
+) -> IdeResult<Uncommitted> {
+    let head = git::head(top)?;
+    let new = git::bytes(top, &["ls-files", "-z", "--others", "--exclude-standard"], None, None)?;
+    let known = git::differences(top, &["--no-renames", &head, "--"], None)?.into_iter().map(|d| d.path);
+    let paths: BTreeSet<String> = known.chain(git::parts(&new)).collect();
+    let (mut changed, modules, digest) = snapshot::own(top, &head, &paths)?;
+    let is_gone = |c: &Changed| c.file.state == CommitFileState::Deleted;
+    // One that is too large to be read was not searched for secrets.
+    changed.retain(|c| is_gone(c) || c.bytes <= commits::LARGEST_COPY);
+    changed.retain(|c| c.file.state != CommitFileState::Added || !git::made_by_ide(&c.file.path));
+    let decided = record::decided(record, &snapshot::in_folder(top, record.sheet_included.keys())?);
+    let mut kept = commits::sort(changed, rules, &decided, &record.not_secret).open;
+    kept.retain(|c| c.secrets.is_empty());
+
+    let (gone, there): (Vec<_>, Vec<_>) = kept.iter().partition(|c| is_gone(c));
+    let at = Some(index);
+    git::bytes(top, &["read-tree", &head], at, None)?;
+    let nothing = snapshot::nothing(&head);
+    snapshot::set_entries(top, at, gone.iter().map(|c| (&c.file.path, &nothing)))?;
+    let add = ["-c", "core.safecrlf=false", "update-index", "--add", "--remove", "--replace", "-z", "--stdin"];
+    git::bytes(top, &add, at, Some(&git::listed(there.iter().map(|c| c.file.path.as_str()))))?;
+    let tree = String::from_utf8_lossy(&git::bytes(top, &["write-tree"], at, None)?).trim().to_owned();
+    Ok(Uncommitted { tree, modules, digest })
 }
 
 /// Removes what was kept of a task's folder, once the folder is cleaned up.
