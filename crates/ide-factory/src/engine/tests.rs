@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 mod on_word;
+mod quick;
 mod repositories;
 mod stories;
 
@@ -221,6 +222,8 @@ impl World {
                     | EffectKind::PushUpdate { .. }
                     | EffectKind::CleanUp { .. }
                     | EffectKind::PrepareTry { .. }
+                    | EffectKind::DropWork
+                    | EffectKind::BringWorkBack
             )
         });
     }
@@ -373,7 +376,8 @@ pub(crate) fn check(state: &State) {
             assert!(shown, "#{id}: “{}” passed without proof", k.text);
         }
         if t.started_ms.is_some() {
-            assert!(t.checks_locked, "#{id} started with open checks");
+            // Of one the person wanted tested properly they are still being written.
+            assert!(t.checks_locked || t.checks.is_empty(), "#{id} started with open checks");
         }
         for l in t.links.iter().filter(|l| !l.removed) {
             let other = &state.tasks[&l.task.unwrap()];
@@ -812,7 +816,7 @@ impl World {
         self.report(id, &[]).unwrap();
         let e = self.take(|k| matches!(k, EffectKind::Integrate { .. })).expect("nothing to integrate");
         let (reason, proof, files) = ("it conflicts".to_owned(), vec![proof("diff")], vec!["src/a.ts".to_owned()]);
-        self.end(&e, EffectOutcome::Rejected { reason, proof, conflict: true, files });
+        self.end(&e, EffectOutcome::Rejected { reason, proof, conflict: true, files, fault: None, failed: None });
     }
 }
 
@@ -1762,6 +1766,8 @@ fn a_merged_result_that_fails_goes_back() {
             proof: vec![],
             conflict: false,
             files: vec![],
+            fault: None,
+            failed: None,
         },
     );
     assert_eq!((w.is(id), w.state.versions.len()), (TaskState::Building, 0));
@@ -2218,6 +2224,8 @@ fn any_sequence_keeps_the_rules() {
                                 proof: vec![],
                                 conflict: false,
                                 files: vec![],
+                                fault: None,
+                                failed: None,
                             },
                             (EffectKind::Integrate { .. }, _) => {
                                 EffectOutcome::Integrated { landing: landing(&format!("l{}", w.count), w.now) }
@@ -2275,6 +2283,8 @@ fn what_passes_alone_and_fails_merged_counts_as_an_attempt() {
                 proof: vec![],
                 conflict: false,
                 files: vec![],
+                fault: None,
+                failed: None,
             },
         );
         assert_eq!(w.task(id).attempts, attempt);
@@ -4269,7 +4279,8 @@ fn the_same_files_need_no_second_test() {
     // It conflicts with what landed meanwhile; merging the branch changes no file of the task.
     let e = w.take(|k| matches!(k, EffectKind::Integrate { .. })).unwrap();
     let reason = "it conflicts".to_owned();
-    w.end(&e, EffectOutcome::Rejected { reason, proof: vec![], conflict: true, files: vec![] });
+    let (fault, failed) = (None, None);
+    w.end(&e, EffectOutcome::Rejected { reason, proof: vec![], conflict: true, files: vec![], fault, failed });
     w.start_all();
     assert_eq!(w.is(id), TaskState::Building);
     hand_over(&mut w, "two", "t1");

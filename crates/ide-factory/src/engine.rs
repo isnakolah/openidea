@@ -333,6 +333,7 @@ pub fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
         A::Decide { decision, revision, option, note } => decide::decide(c, &decision, revision, &option, note),
         A::UndoChange { change } => decide::undo(c, &change),
         A::SetDelegation { delegation } => {
+            policy::workflow_holds(&delegation)?;
             c.state.delegation = delegation;
             Ok(())
         }
@@ -762,25 +763,35 @@ pub fn proved(c: &mut Change<'_>, task: u32, proof: Vec<Proof>, passed: Option<b
 // ---------------------------------------------------------------------------------------------
 // The flow
 
-/// Why no new task may start, whichever it is.
+/// Why no new task may start that takes every step.
 pub fn starts_held(state: &State) -> Option<(HoldReason, String)> {
+    held_with(state, WorkSteps::default())
+}
+
+/// Why this task may not start now. One without checks needs no Lead, and one that nobody tests no room in
+/// Testing.
+pub(crate) fn starts_held_for(state: &State, task: &TaskRecord) -> Option<(HoldReason, String)> {
+    held_with(state, task.work_steps)
+}
+
+fn held_with(state: &State, steps: WorkSteps) -> Option<(HoldReason, String)> {
     if state.paused {
         return Some((HoldReason::Paused, "The factory is paused.".into()));
     }
     if policy::starts_wait(state) {
         return Some((HoldReason::Decision, "Waits until you answer one decision.".into()));
     }
-    if state.members.iter().any(|m| m.role == Role::Lead && m.state == MemberState::NotAnswering) {
+    if steps.checks && state.members.iter().any(|m| m.role == Role::Lead && m.state == MemberState::NotAnswering) {
         return Some((HoldReason::Blocked, "Ready. Starts when the Lead is back.".into()));
     }
     if team::role_waits(state, Role::Builder) {
         return Some((HoldReason::Blocked, "Ready. Starts when the Builder has a model of your account.".into()));
     }
-    if talk::unheard(state) {
+    if steps.checks && talk::unheard(state) {
         return Some((HoldReason::Blocked, "Ready. Starts when the Lead has read what you wrote.".into()));
     }
     let waiting = state.tasks.values().filter(|t| work::wants_tester(t)).count();
-    if waiting >= state.limits.testers.max(1) as usize {
+    if steps.test && waiting >= state.limits.testers.max(1) as usize {
         return Some((HoldReason::Capacity, "Waits until Testing has room for what is already built.".into()));
     }
     limits::held(state)
@@ -803,6 +814,7 @@ pub fn settle(c: &mut Change<'_>) {
     moved::settle(c);
     repositories::settle(c);
     network::settle(c);
+    quick::settle(c);
     if !c.state.paused {
         work::seat_testers(c);
         work::continue_returned(c);
@@ -927,9 +939,10 @@ pub fn outcome(c: &mut Change<'_>, effect: &Effect, outcome: EffectOutcome, gave
         (K::Integrate { candidate }, O::Integrated { landing }) => {
             work::landed(c, required(effect)?, candidate, landing)?;
         }
-        (K::Integrate { candidate }, O::Rejected { reason, proof, conflict, files }) => {
+        (K::Integrate { candidate }, O::Rejected { reason, proof, conflict, files, fault, failed }) => {
             let conflict = conflict.then_some(files);
-            work::rejected(c, required(effect)?, candidate, &reason, proof, conflict)?;
+            let failure = quick::Failure { fault, failed };
+            work::rejected(c, required(effect)?, candidate, &reason, proof, conflict, failure)?;
         }
         (K::PrepareTry { version }, O::Prepared { folder }) => goal::prepared(c, Some(*version), Some(folder)),
         (K::PrepareTry { version }, O::Done) => goal::prepared(c, Some(*version), None),
@@ -1075,6 +1088,20 @@ pub fn outcome(c: &mut Change<'_>, effect: &Effect, outcome: EffectOutcome, gave
                 commits::refused(c, required(effect)?, move_id, &reason)?;
             }
         }
+        (K::DropWork, O::WorkDropped { tip, saved }) => quick::dropped(c, required(effect)?, tip, saved)?,
+        (K::DropWork, O::Failed { reason }) => {
+            if gave_up {
+                quick::not_dropped(c, required(effect)?, &reason);
+            }
+        }
+        (K::DropWork, O::Unclear { reason }) => quick::not_dropped(c, required(effect)?, &reason),
+        (K::BringWorkBack, O::Workspace { workspace }) => quick::is_back(c, required(effect)?, workspace)?,
+        (K::BringWorkBack, O::Failed { reason }) => {
+            if gave_up {
+                quick::not_back(c, required(effect)?, &reason);
+            }
+        }
+        (K::BringWorkBack, O::Unclear { reason }) => quick::not_back(c, required(effect)?, &reason),
         (K::CleanUp { task, .. }, O::Cleaned { receipt }) => limits::cleaned(c, *task, receipt),
         (kind, O::Unclear { reason }) => {
             let what = match kind {

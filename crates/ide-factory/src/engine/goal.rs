@@ -80,8 +80,10 @@ fn teams(t: &TaskRecord) -> bool {
     !t.is_mirror() && !parts::is_parent(t)
 }
 
+/// A quick task is the person's own wish: one that lands does not make the Lead plan more.
 fn done(state: &State) -> usize {
-    state.tasks.values().filter(|t| t.card.state == TaskState::Done && teams(t)).count()
+    let counts = |t: &&TaskRecord| t.card.state == TaskState::Done && teams(t) && t.quick.is_none();
+    state.tasks.values().filter(counts).count()
 }
 
 fn ahead(state: &State) -> usize {
@@ -107,11 +109,11 @@ fn unfinished(state: &State) -> bool {
 
 /// Whether a result waits for the person before it lands. What only they can judge is asked on the
 /// way only when nothing follows: with a goal ahead they get the whole product to try, and the
-/// team goes on until then.
+/// team goes on until then. What nobody tested always waits.
 pub(super) fn asks_first(state: &State, task: &TaskRecord) -> bool {
     let plan = &state.plan;
     let ahead = plan.approved_ms.is_some() && plan.met.is_none() && !plan.outcome.trim().is_empty();
-    !state.delegation.auto_land || !task.person_judges.is_empty() && !ahead
+    !task.work_steps.test || !state.delegation.auto_land || !task.person_judges.is_empty() && !ahead
 }
 
 /// What the finished tasks left for the person to judge, once each.
@@ -245,6 +247,10 @@ fn unproven(task: &TaskRecord) -> Option<String> {
     }
     // The person's word is enough for them; the question that closes the goal says what rests on it.
     if task.is_closed_on_word() {
+        return None;
+    }
+    // The person looked at it and kept it.
+    if !task.work_steps.test {
         return None;
     }
     if task.checks.is_empty() || task.checks.iter().any(|k| k.state != CheckState::Passed) {

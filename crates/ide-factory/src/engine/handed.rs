@@ -3,7 +3,7 @@
 //! The card is kept as it was before. Only what others said or did meanwhile (comments, moves of the
 //! ticket, links) stays when it goes back.
 
-use super::{brief, mirror, repositories, start, talk, work};
+use super::{brief, mirror, quick, repositories, start, talk, work};
 use crate::change::Change;
 use crate::model::*;
 use crate::state::TaskRecord;
@@ -33,6 +33,12 @@ pub(super) fn hand_over(c: &mut Change<'_>, id: u32, repository: Option<&str>) -
     } else {
         mirror::hand_to_team(c, id)?;
     }
+    let mut task = work::get(c.state, id)?.clone();
+    quick::follow(c.state, &mut task);
+    if !task.work_steps.checks {
+        c.next = Some(format!("#{id} starts when its turn comes and there is room."));
+    }
+    c.state.tasks.insert(id, task);
     before.comments.clear();
     before.links.clear();
     before.ticket_moves.clear();

@@ -865,7 +865,14 @@ fn a_landing_refused_for_a_secret_goes_back_with_only_that() {
     let effect = w.effects.remove(at);
     let reason = "An earlier commit on this branch holds a secret in src/step.ts, line 1. Nothing was pushed or merged. \
                   Hand over again, so that the commits are made without it.";
-    let refused = EffectOutcome::Rejected { reason: reason.into(), proof: vec![], conflict: false, files: vec![] };
+    let refused = EffectOutcome::Rejected {
+        reason: reason.into(),
+        proof: vec![],
+        conflict: false,
+        files: vec![],
+        fault: None,
+        failed: None,
+    };
     w.change(&Actor::Host, None, |c| outcome(c, &effect, refused, false)).unwrap();
     assert_eq!((w.stands(id).0, w.task(id).holder()), (TaskState::Building, Some("Builder-1")));
     assert!(w.state.versions.is_empty());

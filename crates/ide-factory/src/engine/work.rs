@@ -3,8 +3,8 @@
 use super::talk::{self, Mention, Target};
 use super::view::{count, digits, listed, number_word};
 use super::{
-    Agreement, LEASE_MS, MAX_TRIES, Seat, Undo, access, commits, decide, goal, learn, parts, repositories, review,
-    seat, starts_held,
+    Agreement, LEASE_MS, MAX_TRIES, Seat, Undo, access, commits, decide, goal, learn, parts, quick, repositories,
+    review, seat, starts_held_for,
 };
 use crate::change::{CandidateFacts, Change};
 use crate::health::{self, IncidentKind};
@@ -276,6 +276,9 @@ pub(super) fn hold_and_ask(c: &mut Change<'_>, task: u32, why: &str) {
     set_hold(t, now, Some((HoldReason::FailedRestarts, why.into())));
     c.state.book.trouble.remove(&task);
     decide::stuck(c, Some(task), why);
+    if c.state.tasks[&task].quick.is_some() {
+        return;
+    }
     // The question is there for the person, but nothing has to wait for them.
     talk::tell_lead(
         c,
@@ -293,7 +296,8 @@ pub(super) fn keeps_failing(c: &mut Change<'_>, task: u32, what: &str, reason: &
     let reason = reason.trim().trim_end_matches('.');
     let known = c.state.book.trouble.insert(task, reason.to_owned());
     c.touch(task);
-    if known.is_none() {
+    let quick = c.state.tasks.get(&task).is_some_and(|t| t.quick.is_some());
+    if known.is_none() && !quick {
         talk::tell_lead(
             c,
             Some(task),
@@ -336,6 +340,11 @@ pub(super) fn forgotten(c: &mut Change<'_>) {
             continue;
         }
         c.state.book.reminded.insert(id, (now, times + 1));
+        if c.state.tasks.get(&id).is_some_and(quick::writes_checks) {
+            let text = format!("#{id} still waits for its checks. Read what is on its branch and write them.");
+            talk::tell_lead(c, Some(id), &text);
+            continue;
+        }
         talk::tell_lead(
             c,
             Some(id),
@@ -350,7 +359,9 @@ pub(super) fn forgotten(c: &mut Change<'_>) {
 /// The Lead said how to go on with work that waits for its word: it goes on with that.
 pub(super) fn advised(c: &mut Change<'_>, id: u32, message: &str, to: Option<&str>) -> bool {
     let blocked = c.state.tasks.get(&id).filter(|t| {
-        t.card.state == TaskState::Building && t.card.hold.as_ref().is_some_and(|h| h.reason == HoldReason::Blocked)
+        t.card.state == TaskState::Building
+            && t.card.hold.as_ref().is_some_and(|h| h.reason == HoldReason::Blocked)
+            && !quick::writes_checks(t)
     });
     let Some(blocked) = blocked else { return false };
     let now = c.now_ms;
@@ -687,7 +698,8 @@ fn put_on_board(c: &mut Change<'_>, new: NewTask, from_design: bool) -> IdeResul
     // stories. A sub-task goes by the story it is in.
     let is_part = from_design && new.parent.is_some();
     let other_story = |t: &TaskRecord| from_design && (t.is_aside() || crate::design::builds(c.state, t.card.id));
-    let counts = |t: &TaskRecord| !is_part && t.card.state != TaskState::Done && !other_story(t);
+    let counts =
+        |t: &TaskRecord| !is_part && t.card.state != TaskState::Done && !other_story(t) && !quick::is_dropped(t);
     let same = c.state.tasks.values().find(|t| counts(t) && t.card.title.eq_ignore_ascii_case(&title));
     if let Some(same) = same {
         return Err(IdeError::new(
@@ -710,6 +722,19 @@ fn put_on_board(c: &mut Change<'_>, new: NewTask, from_design: bool) -> IdeResul
         Some(id) => elsewhere(Some(&id)).map(str::to_owned),
         None => new.parent.and_then(|p| get(c.state, p).ok()?.card.repository.clone()),
     };
+    let mut steps = policy::steps_for(c.state, repository.as_deref(), new.way)?;
+    if !steps.checks {
+        let has_checks = new.checks.iter().any(|k| !k.trim().is_empty());
+        if new.findings || new.parent.is_some() || from_design {
+            steps = WorkSteps::default();
+        } else if has_checks && c.is_lead() {
+            return Err(IdeError::invalid(
+                "Tasks here are quick and have no checks. Say with_checks when the person can't judge it by looking.",
+            ));
+        } else if has_checks {
+            steps = WorkSteps::default();
+        }
+    }
     let may_touch = lines(new.may_touch);
     check_places(c, &may_touch)?;
     if !from_design {
@@ -728,7 +753,7 @@ fn put_on_board(c: &mut Change<'_>, new: NewTask, from_design: bool) -> IdeResul
     task.includes = lines(new.includes);
     task.excludes = lines(new.excludes);
     task.checks = new_checks(&[], &new.checks);
-    for standing in crate::retro::standing_checks(c.state, &may_touch) {
+    for standing in crate::retro::standing_checks(c.state, &may_touch).into_iter().filter(|_| steps.checks) {
         if !task.checks.iter().any(|k| k.id == standing.id || k.text == standing.text) {
             task.checks.push(standing);
         }
@@ -738,6 +763,7 @@ fn put_on_board(c: &mut Change<'_>, new: NewTask, from_design: bool) -> IdeResul
     task.may_touch = may_touch;
     task.finds = new.findings;
     task.person_judges = lines(new.person_judges);
+    quick::take_steps(&mut task, steps);
     c.state.tasks.insert(id, task);
     c.touch(id);
     goal::repairs(c, id, &new.fixes)?;
@@ -773,7 +799,7 @@ fn put_on_board(c: &mut Change<'_>, new: NewTask, from_design: bool) -> IdeResul
     }
     c.task = Some(id);
     c.made = Some(id.to_string());
-    c.next = Some(if c.state.tasks[&id].checks.is_empty() {
+    c.next = Some(if steps.checks && c.state.tasks[&id].checks.is_empty() {
         format!("Write the checks of #{id}: it can't start without them.")
     } else {
         format!("#{id} starts when its turn comes and there is room.")
@@ -949,6 +975,10 @@ fn rows(before: &Agreement, after: &Agreement) -> (Option<String>, Option<String
 /// New checks make an earlier pass incomplete: the candidate goes back to a Tester.
 fn checks_changed(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
     let t = get_mut(c.state, id)?;
+    // Only one the person wanted tested properly is begun without any.
+    if t.started_ms.is_some() && !t.checks.is_empty() && (quick::writes_checks(t) || !t.checks_locked) {
+        return quick::checks_written(c, id);
+    }
     let open = t.checks.iter().any(|k| k.state != CheckState::Passed);
     let Some(candidate) = t.candidates.last_mut() else { return Ok(()) };
     if open && candidate.state == CandidateState::Passed {
@@ -1266,7 +1296,7 @@ pub(super) fn waits(state: &State, task: &TaskRecord) -> Option<(HoldReason, Str
     if commits::change_comes(state, task) {
         return Some((HoldReason::Dependency, "Its change is being moved here.".into()));
     }
-    if task.checks.is_empty() {
+    if task.work_steps.checks && task.checks.is_empty() {
         return Some((HoldReason::Blocked, "Its checks are not written yet.".into()));
     }
     let at_work = |t: &&TaskRecord| {
@@ -1373,11 +1403,8 @@ pub(crate) fn room_for(state: &State, task: &TaskRecord) -> bool {
 /// Fills free places from Planned, in the Lead's order.
 pub(super) fn refill(c: &mut Change<'_>) {
     for id in planned(c.state) {
-        if starts_held(c.state).is_some() {
-            return;
-        }
         let task = &c.state.tasks[&id];
-        if !room_for(c.state, task) || waits(c.state, task).is_some() {
+        if starts_held_for(c.state, task).is_some() || !room_for(c.state, task) || waits(c.state, task).is_some() {
             continue;
         }
         let member = match task.card.people.first().cloned() {
@@ -1578,7 +1605,6 @@ pub(super) fn seat_testers(c: &mut Change<'_>) {
 pub(super) fn show_holds(c: &mut Change<'_>) {
     parts::settle(c);
     let now = c.now_ms;
-    let global = starts_held(c.state);
     // With one repository and one factory the columns say it already.
     let shared = c.state.has_others() || c.state.elsewhere.builders > 0;
     let order = planned(c.state);
@@ -1588,7 +1614,7 @@ pub(super) fn show_holds(c: &mut Change<'_>) {
         let task = &c.state.tasks[id];
         let hold = waits(c.state, task)
             .or_else(|| review::waits_for_ticket(c.state, task))
-            .or_else(|| global.clone())
+            .or_else(|| starts_held_for(c.state, task))
             .or_else(|| limits::fits(c.state, *id))
             .or_else(|| no_room(c.state, task).filter(|_| shared));
         if hold.is_none() && next.is_none() {
@@ -1729,7 +1755,7 @@ fn place_in_testing(state: &State, task: &TaskRecord) -> IdeResult<()> {
 /// Whether a planned task may start now, for somebody who asks for it by name.
 fn may_start(state: &State, id: u32, member: Option<&str>) -> IdeResult<()> {
     let task = get(state, id)?;
-    if let Some((_, why)) = waits(state, task).or_else(|| starts_held(state)) {
+    if let Some((_, why)) = waits(state, task).or_else(|| starts_held_for(state, task)) {
         return Err(IdeError::unavailable(why));
     }
     if let Some((_, why)) = no_room(state, task) {
@@ -1776,6 +1802,9 @@ pub(super) fn assign(c: &mut Change<'_>, id: u32, member: &str) -> IdeResult<()>
     }
     if commits::rebuilding(task) && commits::at_it(c, task) {
         return Err(IdeError::unavailable(format!("The Committer has #{id}. Then a Tester takes it.")));
+    }
+    if quick::writes_checks(task) {
+        return Err(IdeError::unavailable(format!("Write the checks of #{id} first. It goes on by itself then.")));
     }
     match task.card.state {
         TaskState::Planned => {
@@ -1874,6 +1903,12 @@ pub(super) fn stuck(c: &mut Change<'_>, id: u32, reason: &str) -> IdeResult<()> 
     }
     let author = c.author();
     let now = c.now_ms;
+    if task.quick.is_some() && task.holder() == Some(&author) {
+        // Nobody else is on it, so it is the person's to say.
+        hold_and_ask(c, id, reason.trim_end_matches('.'));
+        c.next = Some("The person has been asked. End your turn.".into());
+        return Ok(());
+    }
     if c.is_lead() || matches!(c.actor, Actor::Host | Actor::Person) {
         // The Lead could not solve it either: one question to the person.
         release(c, id);
@@ -2000,6 +2035,9 @@ pub(super) fn take_back(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
     c.task = Some(id);
     if task.is_closed_on_word() {
         return Err(IdeError::invalid(format!("#{id} is done. Reopen it when the person asks.")));
+    }
+    if quick::is_dropped(task) {
+        return Err(IdeError::invalid(format!("#{id} was dropped. Undo that instead.")));
     }
     if !task.is_aside() && !is_held(task) {
         return Ok(());
@@ -2155,6 +2193,12 @@ pub(super) fn go_back_to_work(c: &mut Change<'_>, id: u32) {
             enter(t, TaskState::Building, now);
         }
         _ => {}
+    }
+    if let Some(t) = c.state.tasks.get_mut(&id)
+        && t.lease.is_none()
+        && quick::lacks_checks(t)
+    {
+        quick::wait_for_checks(t, now);
     }
     c.touch(id);
 }
@@ -2319,7 +2363,15 @@ pub(super) fn handover(
         task.findings = Some(note.trim().into());
     }
     task.conflict = None;
+    let (tests, lacks_checks) = (task.work_steps.test, quick::lacks_checks(task));
+    if lacks_checks {
+        quick::wait_for_checks(task, now);
+    }
     c.state.book.stuck.remove(&id);
+    if !tests || lacks_checks {
+        built(c, id, &author, note, &name);
+        return Ok(());
+    }
 
     // The request goes to the Tester it names, else to one of them.
     let names = talk::mentions(note);
@@ -2350,6 +2402,40 @@ pub(super) fn handover(
         passed(c, id)?;
     }
     Ok(())
+}
+
+/// The hand-over of a task that goes to no Tester, or to none before its checks are written.
+fn built(c: &mut Change<'_>, id: u32, author: &str, note: &str, name: &str) {
+    let text = if note.trim().is_empty() { format!("Candidate {name} is ready.") } else { note.trim().to_owned() };
+    let message = talk::say(c, Some(id), MessageKind::Handoff, author, &text);
+    settle_requests(c, id, author, &message);
+    c.message = Some(message);
+    c.made = Some(name.to_owned());
+    let tests = c.state.tasks[&id].work_steps.test;
+    if tests {
+        c.next = Some(format!("Candidate {name} goes to a Tester once its checks are written."));
+        return;
+    }
+    nobody_tests(c, id);
+    c.next = Some(match c.state.tasks[&id].card.state {
+        TaskState::NeedsYou => {
+            "It is built. The person looks at it and decides whether to keep it. End your turn.".into()
+        }
+        TaskState::Done => "It is built. The task is done.".into(),
+        _ => "It is built, and the factory goes on with it. End your turn.".into(),
+    });
+}
+
+/// The newest candidate is as far as it gets before the person looks at it.
+fn nobody_tests(c: &mut Change<'_>, id: u32) {
+    if let Some(t) = c.state.tasks.get_mut(&id) {
+        t.card.line.clear();
+        if let Some(k) = t.candidates.last_mut() {
+            k.state = CandidateState::Passed;
+        }
+    }
+    quick::build_passed(c, id);
+    conclude(c, id);
 }
 
 /// Puts what Git says about the work on the task as its newest candidate, for a Tester. Answers its
@@ -2489,7 +2575,15 @@ pub(super) fn recommitted(c: &mut Change<'_>, id: u32, facts: &CandidateFacts, m
         c.touch(id);
         return Ok(());
     }
-    ask_tester(c, id, &format!("@Tester Candidate {name} is ready."));
+    if !task.work_steps.test {
+        nobody_tests(c, id);
+        return Ok(());
+    }
+    if quick::lacks_checks(task) {
+        quick::wait_for_checks(task, now);
+        return Ok(());
+    }
+    ask_tester(c, id, commits::NAME, &format!("@Tester Candidate {name} is ready."));
     Ok(())
 }
 
@@ -2497,8 +2591,10 @@ pub(super) fn recommitted(c: &mut Change<'_>, id: u32, facts: &CandidateFacts, m
 pub(super) fn put_together(c: &mut Change<'_>, id: u32) {
     let now = c.now_ms;
     let Some(task) = c.state.tasks.get_mut(&id).filter(|t| commits::rebuilding(t)) else { return };
-    let passed = !task.checks.is_empty() && task.checks.iter().all(|k| k.state == CheckState::Passed);
-    let line = commits::checks_run(task);
+    let tests = task.work_steps.test;
+    let passed = !tests || !task.checks.is_empty() && task.checks.iter().all(|k| k.state == CheckState::Passed);
+    let line = if tests { commits::checks_run(task) } else { String::new() };
+    let lacks_checks = quick::lacks_checks(task);
     let Some(k) = task.candidates.last_mut() else { return };
     k.state = if passed { CandidateState::Passed } else { CandidateState::Testing };
     let name = k.letter.clone();
@@ -2513,13 +2609,15 @@ pub(super) fn put_together(c: &mut Change<'_>, id: u32) {
     c.touch(id);
     if passed {
         conclude_now(c, id);
+    } else if lacks_checks {
+        go_back_to_work(c, id);
     } else {
-        ask_tester(c, id, &format!("@Tester Candidate {name} is ready."));
+        ask_tester(c, id, commits::NAME, &format!("@Tester Candidate {name} is ready."));
     }
 }
 
-fn ask_tester(c: &mut Change<'_>, id: u32, text: &str) {
-    let message = talk::say(c, Some(id), MessageKind::Handoff, commits::NAME, text);
+pub(super) fn ask_tester(c: &mut Change<'_>, id: u32, by: &str, text: &str) {
+    let message = talk::say(c, Some(id), MessageKind::Handoff, by, text);
     talk::deliver(c, &message, "Tester", None, DeliveryState::Queued, None);
 }
 
@@ -2571,6 +2669,17 @@ pub(super) fn go_on_with(c: &mut Change<'_>, id: u32, message: &str, reason: &st
         None => return_to_builder(c, id, message, reason.into()),
     }
     c.touch(id);
+}
+
+/// Goes on in Building with what `message` says, after a question that stopped it there.
+pub(super) fn build_on(c: &mut Change<'_>, id: u32, message: &str) {
+    let now = c.now_ms;
+    let Some(task) = c.state.tasks.get_mut(&id) else { return };
+    task.card.hold = None;
+    task.card.line.clear();
+    enter(task, TaskState::Building, now);
+    c.touch(id);
+    return_to_builder(c, id, message, "The person has answered.".into());
 }
 
 /// Nobody has to act on this message any more.
@@ -3093,7 +3202,8 @@ fn return_to_builder(c: &mut Change<'_>, id: u32, message: &str, text: String) {
         return wait_for_person(c, id);
     }
     let Some(task) = c.state.tasks.get(&id) else { return };
-    let by = task.candidate().map(|k| k.by.clone());
+    let last = || task.quick.as_ref().and_then(|_| last_builder(c.state, id));
+    let by = task.candidate().map(|k| k.by.clone()).or_else(last);
     let builder = by.as_deref().and_then(|b| match talk::resolve(c.state, b)? {
         Target::Member(name) => Some(name),
         Target::Role(_) => None,
@@ -3118,6 +3228,13 @@ fn return_to_builder(c: &mut Change<'_>, id: u32, message: &str, text: String) {
     } else if !c.state.paused {
         begin(c, id, &builder);
     }
+}
+
+/// Who was asked to build it last, where nothing was handed over yet.
+fn last_builder(state: &State, id: u32) -> Option<String> {
+    let builds = |name: &&String| state.member(name).is_some_and(|m| m.role == Role::Builder);
+    let asked = state.messages.iter().rev().filter(|m| m.task == Some(id)).flat_map(|m| &m.deliveries);
+    asked.filter_map(|d| d.member.as_ref()).find(builds).cloned()
 }
 
 /// Every check passed: the person judges what no check can, everything else lands.
@@ -3318,7 +3435,13 @@ pub(super) fn landed(c: &mut Change<'_>, id: u32, candidate: &str, mut landing: 
     // A pull request is merged elsewhere, where nobody here counts the tests.
     let elsewhere = get(c.state, id)?.card.pull_request.is_some();
     let news = if elsewhere { String::new() } else { after_landing(before, &landed) };
-    if !news.is_empty() {
+    if !news.is_empty() && get(c.state, id)?.quick.is_some() {
+        // Not worth waking it for.
+        let message = talk::say(c, Some(id), MessageKind::Notice, "Factory", &news);
+        if let Some(lead) = talk::lead_name(c.state) {
+            talk::send(c, &message, "Lead", Some(&lead), DeliveryState::ForInformation, None);
+        }
+    } else if !news.is_empty() {
         talk::tell_lead(c, Some(id), &news);
     }
     goal::landed(c, id);
@@ -3380,6 +3503,9 @@ fn finished(c: &mut Change<'_>, id: u32, people: Vec<String>) {
     task.card.people = people;
     task.card.line = String::new();
     task.conflict = None;
+    if let Some(quick) = &mut task.quick {
+        quick.suite = None;
+    }
     commits::over(task);
     let before: f64 = task.rounds.iter().rev().skip(1).filter_map(|r| r.cost_usd).sum();
     let spent = task.card.cost_usd;
@@ -3415,6 +3541,7 @@ pub(super) fn rejected(
     reason: &str,
     proof: Vec<Proof>,
     conflict: Option<Vec<String>>,
+    failure: quick::Failure,
 ) -> IdeResult<()> {
     let task = get(c.state, id)?;
     let current = task.candidate().is_some_and(|k| k.letter == candidate && k.state == CandidateState::Passed);
@@ -3432,9 +3559,15 @@ pub(super) fn rejected(
     let message = talk::say(c, Some(id), MessageKind::Result, "Factory", &text);
     let lines = proof.first().cloned();
     if let Some(m) = c.state.message_mut(&message) {
-        m.proof = proof;
+        m.proof.clone_from(&proof);
     }
     let reason = reason.trim().trim_end_matches('.').to_owned();
+    if let Some(quick) = &mut get_mut(c.state, id)?.quick {
+        quick.suite = None;
+        if conflict.is_none() {
+            return quick::not_landed(c, id, candidate, &reason, proof, failure);
+        }
+    }
     let Some(files) = conflict else {
         send_back(c, id, &message, &[reason]);
         return Ok(());
@@ -3602,6 +3735,9 @@ pub(super) fn next_round(c: &mut Change<'_>, id: u32, asked: Vec<String>, text: 
     task.card.hold = None;
     task.conflict = None;
     task.card.line = talk::first_line(text);
+    if let Some(quick) = &mut task.quick {
+        (quick.build_tries, quick.suite) = (0, None);
+    }
     enter(task, TaskState::Building, now);
     c.state.book.stuck.remove(&id);
     c.state.book.no_fault.remove(&id);
@@ -3652,11 +3788,16 @@ pub(super) fn send_pins(c: &mut Change<'_>, id: u32, pins: Vec<PinDraft>) -> Ide
 
 /// "Ask for Changes" on a result: the words start the next round.
 pub(super) fn ask_changes(c: &mut Change<'_>, id: u32, words: &str) -> IdeResult<()> {
+    ask_changes_after(c, id, words, "")
+}
+
+/// [`ask_changes`], with what had failed for whoever goes on with it.
+pub(super) fn ask_changes_after(c: &mut Change<'_>, id: u32, words: &str, failure: &str) -> IdeResult<()> {
     let words = words.trim();
     if words.is_empty() {
         return Err(IdeError::invalid("Say what to change"));
     }
-    c.message = Some(next_round(c, id, vec![words.into()], words)?);
+    c.message = Some(next_round(c, id, vec![words.into()], &format!("{words}{failure}"))?);
     Ok(())
 }
 
@@ -3750,6 +3891,7 @@ pub(super) fn assign_edit(c: &mut Change<'_>, edit: &str, to: Option<u32>) -> Id
             task.goal = "Review and keep the changes made by hand.".into();
             task.may_touch = e.files.clone();
             task.card.order = c.state.tasks.values().map(|t| t.card.order).max().unwrap_or(0) + 1;
+            quick::follow(c.state, &mut task);
             c.state.tasks.insert(id, task);
             c.made = Some(id.to_string());
             id

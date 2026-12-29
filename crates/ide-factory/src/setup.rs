@@ -849,7 +849,8 @@ impl Review {
                 }
                 self.work_from(branch);
             }
-            SetupEdit::SetDelegation { .. } | SetupEdit::SetPlan { .. } => {}
+            SetupEdit::SetDelegation { delegation } => crate::policy::workflow_holds(delegation)?,
+            SetupEdit::SetPlan { .. } => {}
             // Both became another edit.
             SetupEdit::Same { .. } | SetupEdit::AnswerQuestion { .. } => {}
         }
@@ -1406,7 +1407,8 @@ fn default_delegation(goal: &str, branch: &str, p: &ProjectFacts) -> Delegation 
         // Nothing of the factory is in the project's history yet, and it stays so.
         own_files: OwnFiles::KeptOut,
         knowledge_files: OwnFiles::KeptOut,
-        steps: WorkSteps::default(),
+        // Where a pull request is needed each task takes every step.
+        steps: if p.pull_requests { WorkSteps::default() } else { WorkSteps::QUICK },
     }
 }
 

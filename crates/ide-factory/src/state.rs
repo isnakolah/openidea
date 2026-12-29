@@ -203,6 +203,12 @@ pub enum EffectOutcome {
         /// The files both changed.
         #[serde(default)]
         files: Vec<String>,
+        /// Where the build or the first failing test of a quick task failed.
+        #[serde(default)]
+        fault: Option<Fault>,
+        /// How many tests failed, of how many. `None` when it was not the suite.
+        #[serde(default)]
+        failed: Option<(u32, u32)>,
     },
     Restored {
         commit: String,

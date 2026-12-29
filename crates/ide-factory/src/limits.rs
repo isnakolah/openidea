@@ -290,6 +290,9 @@ fn set_limits(change: &mut Change<'_>, limits: Limits) -> IdeResult<()> {
     Ok(())
 }
 
+/// Below this a quick task would ask before it has read anything.
+const LEAST_QUICK: f64 = 10_000.0;
+
 fn check(limits: &Limits) -> IdeResult<()> {
     let positive = |value: Option<f64>, what: &str| match value {
         Some(v) if !v.is_finite() || v <= 0.0 => Err(IdeError::invalid(format!("{what} needs a number above zero"))),
@@ -304,6 +307,9 @@ fn check(limits: &Limits) -> IdeResult<()> {
     }
     if limits.builders == 0 || limits.testers == 0 {
         return Err(IdeError::invalid("A factory needs at least one Builder and one Tester"));
+    }
+    if limits.quick_tokens.fract() != 0.0 || limits.quick_tokens.is_nan() || limits.quick_tokens < LEAST_QUICK {
+        return Err(IdeError::invalid("A quick task needs a whole number of tokens, 10,000 or more"));
     }
     Ok(())
 }
@@ -350,6 +356,9 @@ fn passes(wanted: &Limits, owner: &Limits) -> Option<String> {
     if wanted.testers > owner.testers {
         return Some(format!("there are {} Testers at most", owner.testers));
     }
+    if wanted.quick_tokens > owner.quick_tokens {
+        return Some(format!("a quick task asks at {}", crate::engine::quick::tokens(owner.quick_tokens)));
+    }
     over(wanted.review_ms, owner.review_ms).then(|| "the review date is yours".to_owned())
 }
 
@@ -379,6 +388,8 @@ fn differing(before: &Limits, after: &Limits) -> Vec<(&'static str, String, Stri
     add("Builders", before.builders.to_string(), after.builders.to_string());
     add("Testers", before.testers.to_string(), after.testers.to_string());
     let date = |v: Option<f64>| v.map(day).unwrap_or_else(|| "none".into());
+    let tokens = crate::engine::quick::tokens;
+    add("quick task", tokens(before.quick_tokens), tokens(after.quick_tokens));
     add("review date", date(before.review_ms), date(after.review_ms));
     parts
 }
