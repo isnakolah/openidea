@@ -14793,6 +14793,8 @@ export type Decision = {
 	revision: number,
 	/**  The repository it is about; `None` is home. */
 	repository?: string | null,
+	/**  Where the build or the suite of a quick task failed. */
+	fault?: Fault | null,
 };
 
 export type DecisionKind = "result" | "protected" | "limit" | "plan" | "choice" | "publish" | "stuck" | "ticket" | "pullRequest" | 
@@ -14984,6 +14986,8 @@ export type Delegation = {
 	 *  until the person chooses otherwise.
 	 */
 	knowledgeFiles?: OwnFiles,
+	/**  The steps of a new task. One that was made keeps its own. */
+	steps?: WorkSteps,
 };
 
 /**  A deleted local branch, enough to restore it (IDEA's "Restore" notification action). */
@@ -18234,6 +18238,18 @@ export type FailingTest = {
  *  as failed work.
  */
 export type FailureCause = "product" | "proof" | "environment";
+
+/**  Where a build or a test failed. */
+export type Fault = {
+	/**  In the task's folder. */
+	file: string | null,
+	/**  0-based. */
+	line: number | null,
+	/**  What is wrong, one sentence. */
+	text: string | null,
+	/**  The line itself. */
+	code: string | null,
+};
 
 export type FetchRemoteResult = {
 	remote: string,
@@ -22599,6 +22615,8 @@ export type Landing = {
 	unsteady?: string[],
 	/**  Checks that could not be run on the integrated result, and count for nothing. */
 	unchecked?: Unchecked[],
+	/**  A build ran on the merged result and passed. */
+	built?: boolean,
 };
 
 /**  How finished work lands. */
@@ -23207,6 +23225,8 @@ export type Limits = {
 	testers: number,
 	/**  Work stops here until the person renews it. */
 	reviewMs: number | null,
+	/**  Tokens of a quick task: there its Builder stops and the person is asked. */
+	quickTokens?: number,
 };
 
 /**  Coverage of one source line. */
@@ -25613,6 +25633,8 @@ export type NewTask = {
 	fixes?: string[],
 	/**  Where it is worked on; `None` is home, or the repository of its parent. */
 	repository?: string | null,
+	/**  `None`: as the project's workflow says. */
+	way?: TaskWay | null,
 };
 
 /**  The approvals new agent tasks start with. */
@@ -28262,6 +28284,21 @@ export type PythonStubLinks = {
 export type PythonSuppression = {
 	ids: string[],
 	range: Range,
+};
+
+/**  What the card of a quick task shows. */
+export type QuickCard = {
+	/**  Fresh input and output of all its sessions. An estimate while a turn runs. */
+	tokens: number,
+	/**  Where the Builder stops and the person is asked. */
+	cap: number,
+	/**
+	 *  How long its Builder worked on it, over all its rounds, until the card came to its present
+	 *  state. While it is being built, the time since then comes on top.
+	 */
+	workedMs?: number,
+	/**  While it is being kept. */
+	suite: SuiteProgress | null,
 };
 
 /**  A user-defined Quick List (Appearance & Behavior › Quick Lists). */
@@ -32137,6 +32174,11 @@ export type SubmoduleRollbackSource = "head" | "index";
 /**  `Refuse`: not again for a month. `PutOff`: again in a week, or when it is brought back. */
 export type SuggestionAnswer = "accept" | "refuse" | "putOff" | "bringBack";
 
+export type SuiteProgress = {
+	done: number,
+	total: number | null,
+};
+
 /**  One entry returned by `svn_compare_with_url`. */
 export type SvnBranchCompareEntry = {
 	path: string,
@@ -32871,6 +32913,8 @@ export type TaskCard = {
 	kind?: TaskKind | null,
 	/**  The designs it builds; of a story with sub-tasks those of all of them. */
 	designs?: CardDesigns | null,
+	/**  A quick task: one Builder, no checks, and the person looks before it lands. */
+	quick?: QuickCard | null,
 };
 
 export type TaskChange = {
@@ -33352,6 +33396,8 @@ export type TaskUse = {
 	/**  Some of the work reported no cost. */
 	atLeast: boolean,
 };
+
+export type TaskWay = "quick" | "withChecks";
 
 /**  [`crate::AgentTask::workflow`]: the session's ticket, tag, stage and pull request. */
 export type TaskWorkflow = {
@@ -35484,6 +35530,16 @@ export type WorkStep = {
 };
 
 export type WorkStepKind = "read" | "edit" | "run" | "tests" | "criteria" | "build" | "page" | "commits" | "review" | "plan" | "talk" | "other";
+
+/**  Which steps the work on a task takes. Building it, the whole suite and landing are always among them. */
+export type WorkSteps = {
+	/**  The Lead writes what must be true before anybody builds. */
+	checks: boolean,
+	/**  A Committer sorts the change into commits. */
+	commits: boolean,
+	/**  A Tester tries it in another copy. */
+	test: boolean,
+};
 
 /**  10 approved, 5 approved with suggestions, 0 taken back, -5 waits for the author, -10 rejected. */
 export type WorkVote = {
