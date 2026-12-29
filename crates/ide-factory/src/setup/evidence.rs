@@ -18,6 +18,9 @@ facts! {
         name: String,
         /// The branch finished work goes to.
         branch: String,
+        /// The branch the person worked on when the reading began; the main one when none was checked
+        /// out. The other branches have only what it has not either. Empty: not known.
+        here: String,
         /// [`FactoryKind::id`] the files point to.
         kind: String,
         /// "TypeScript, React, Vite".
@@ -68,12 +71,13 @@ facts! {
     }
 }
 facts! {
-    /// A branch with commits the main one does not have.
+    /// The branch the person works on with commits the main one does not have, or another branch
+    /// with commits that neither of the two has.
     struct BranchFact {
         name: String,
         /// Its newest commit.
         commit: String,
-        /// Commits the main branch does not have, whoever wrote them.
+        /// Those commits, whoever wrote them.
         ahead: u32,
         /// Those of them that are the person's work, see [`CommitFact::is_work`]. `None`: not known.
         own: Option<u32>,
@@ -312,6 +316,9 @@ pub mod source {
 pub const ADDED: &str = "added:";
 /// The detail of a source the person left out.
 pub const LEFT_OUT: &str = "You left it out";
+/// The detail of the person's own Jira while nothing of the project names a ticket of it. Nothing of
+/// it is read until they add it.
+pub const OFFERED: &str = "Jira is signed in here, and this project does not name its tickets";
 
 /// The person left it out, as opposed to a source that could not be used.
 pub fn is_left_out(source: &Source) -> bool {
@@ -331,9 +338,14 @@ pub fn leave_out(source: &mut Source) {
     source.total = None;
 }
 
-/// Has a source that was left out read again.
+/// Whether the source could be read and waits for the person to add it.
+pub fn is_offered(source: &Source) -> bool {
+    source.state == SourceState::Skipped && source.detail == OFFERED
+}
+
+/// Has a source that was left out read again, or one that is offered read at all.
 pub fn bring_back(source: &mut Source) {
-    if is_left_out(source) {
+    if is_left_out(source) || is_offered(source) {
         source.state = SourceState::Waiting;
         source.detail = String::new();
     }
@@ -485,6 +497,12 @@ pub fn short(text: &str, max: usize) -> String {
     }
 }
 
+/// Names of standards, advisories and errors that are written like tickets.
+const NOT_TICKETS: &[&str] = &[
+    "UTF", "ISO", "SHA", "RFC", "CVE", "CWE", "GPT", "ES", "MD", "AES", "DSA", "ECMA", "HTTP", "ORA", "RUSTSEC",
+    "COVID",
+];
+
 /// Tickets named in `text`: `#12` and `TFT-12`, in order, once each.
 pub fn refs(text: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
@@ -500,8 +518,7 @@ pub fn refs(text: &str) -> Vec<String> {
                 let key_ok = (2..=10).contains(&key.len())
                     && key.starts_with(|c: char| c.is_ascii_uppercase())
                     && key.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
-                    // Names of standards look like tickets.
-                    && !["UTF", "ISO", "SHA", "RFC", "CVE", "GPT", "ES", "MD", "AES", "HTTP", "COVID"].contains(&key);
+                    && !NOT_TICKETS.contains(&key);
                 (key_ok && !digits.is_empty() && digits.len() < 7 && digits.len() == number.len())
                     .then(|| format!("{key}-{digits}"))
             })
@@ -564,7 +581,7 @@ mod tests {
 
     #[test]
     fn tickets_are_found_in_text() {
-        assert_eq!(refs("Merge pull request #27 (TFT-12), UTF-8, #27"), ["#27", "TFT-12"]);
+        assert_eq!(refs("Merge pull request #27 (TFT-12), UTF-8, RUSTSEC-2024-0001, #27"), ["#27", "TFT-12"]);
         assert_eq!(refs("owner/repo#9 and colour #0a7f"), ["#9"]);
         assert_eq!(closes("Table plan. Fixes #27, see #30"), ["#27"]);
     }

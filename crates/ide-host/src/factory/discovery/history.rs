@@ -12,6 +12,8 @@ const MOST_COMMITS: usize = 3000;
 const MOST_OUTPUT: u64 = 64 << 20;
 const MOST_FILES: usize = 200;
 const MOST_BRANCHES: usize = 200;
+/// Comparing this many changes takes some seconds.
+const MOST_COMPARED: usize = 5000;
 
 /// Agents by the names their commit trailers use.
 const HELPERS: &[(&str, &str)] = &[
@@ -99,17 +101,113 @@ pub(super) fn main_branch(
     })
 }
 
-/// Name, newest commit and its time of every local branch with commits `main` does not have, the
-/// newest first.
-fn unmerged(
+/// The branch the setup proposes for the factory to work from: the one the person works on when
+/// others are cut from it and merged into it, as from a main branch, else the main one.
+pub(super) fn proposed_branch(
+    root: &Path,
+    program: Option<&Path>,
+    cancel: &CancellationToken,
+) -> IdeResult<Option<String>> {
+    let Some(main) = main_branch(root, program, cancel)? else { return Ok(None) };
+    let here = here(root, program, &main, cancel)?;
+    Ok(Some(if is_worked_from(root, program, &main, &here, cancel)? { here } else { main }))
+}
+
+/// Branches that have to be cut from one, or merged into it, for it to be worked from.
+const FEWEST_BRANCHES: usize = 2;
+
+/// Whether `here` has all of `main`, and other branches begin or end in what it has beyond that. A
+/// branch that only points to one of its own commits says nothing: a stack of changes has those, too.
+fn is_worked_from(
     root: &Path,
     program: Option<&Path>,
     main: &str,
+    here: &str,
+    cancel: &CancellationToken,
+) -> IdeResult<bool> {
+    let ask = |args: &[&str]| match git(root, program, args, cancel) {
+        Ok(text) => Ok(Some(text)),
+        Err(e) if e.kind == ide_core::error::ErrorKind::Cancelled => Err(e),
+        Err(_) => Ok(None),
+    };
+    let (main, here) = (format!("refs/heads/{main}"), format!("refs/heads/{here}"));
+    if here == main || ask(&["merge-base", "--is-ancestor", &main, &here])?.is_none() {
+        return Ok(false);
+    }
+    let line = ask(&["rev-list", "--first-parent", &format!("{main}..{here}"), "--"])?.unwrap_or_default();
+    let own: HashSet<&str> = line.lines().collect();
+    let Some(first) = line.lines().last() else { return Ok(false) };
+    const FORMAT: &str = "--format=%(refname) %(objectname)";
+    let (of, into, not) = (format!("--contains={first}"), format!("--merged={here}"), format!("--no-merged={main}"));
+    let cut = ask(&["for-each-ref", FORMAT, &of, "refs/heads/"])?.unwrap_or_default();
+    let merged = ask(&["for-each-ref", FORMAT, &into, &not, "refs/heads/"])?.unwrap_or_default();
+    let all: HashSet<(&str, &str)> = cut
+        .lines()
+        .chain(merged.lines())
+        .filter_map(|l| l.rsplit_once(' '))
+        .filter(|(name, _)| *name != here)
+        .collect();
+    let (on_line, others): (Vec<_>, Vec<_>) = all.into_iter().partition(|(_, commit)| own.contains(commit));
+    if others.len() < FEWEST_BRANCHES {
+        return Ok(false);
+    }
+    // `here` was cut from the older of those it runs through, and the others are that one's.
+    let since = |name: &str| -> IdeResult<Option<u64>> {
+        let log = ask(&["log", "--walk-reflogs", "--date=unix", "--format=%gd", name, "--"])?.unwrap_or_default();
+        let oldest = log.lines().last().and_then(|l| l.rsplit_once("@{"));
+        Ok(oldest.and_then(|(_, at)| at.trim_end_matches('}').parse().ok()))
+    };
+    if on_line.is_empty() {
+        return Ok(true);
+    }
+    let Some(mine) = since(&here)? else { return Ok(false) };
+    for (name, _) in on_line {
+        if since(name)?.is_none_or(|theirs| theirs <= mine) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// The branch the person works on; `main` when none is checked out, or before its first commit.
+pub(super) fn here(root: &Path, program: Option<&Path>, main: &str, cancel: &CancellationToken) -> IdeResult<String> {
+    let ask = |args: &[&str]| match git(root, program, args, cancel) {
+        Ok(text) => Ok(text.trim().to_owned()),
+        Err(e) if e.kind == ide_core::error::ErrorKind::Cancelled => Err(e),
+        Err(_) => Ok(String::new()),
+    };
+    let branch = ask(&["symbolic-ref", "--quiet", "--short", "HEAD"])?;
+    let is_there = !branch.is_empty() && !ask(&["rev-parse", "--verify", "--quiet", "HEAD"])?.is_empty();
+    Ok(if is_there { branch } else { main.to_owned() })
+}
+
+/// What the branches are measured by: the one finished work goes to, then the one the person works
+/// on ([`here`]) when it is another. That one has what the first has not, every other branch what
+/// neither has.
+pub(super) fn bases(main: &str, here: &str) -> Vec<String> {
+    let mut out = vec![format!("refs/heads/{main}")];
+    if !here.is_empty() && here != main {
+        out.push(format!("refs/heads/{here}"));
+    }
+    out
+}
+
+/// Name, newest commit and its time of every local branch with commits of its own, see [`bases`]: the
+/// one the person works on, then the others, the newest first.
+fn unmerged(
+    root: &Path,
+    program: Option<&Path>,
+    bases: &[String],
     cancel: &CancellationToken,
 ) -> IdeResult<Vec<(String, String, f64)>> {
-    let not = format!("--no-merged=refs/heads/{main}");
     const FORMAT: &str = "--format=%(refname)%1f%(objectname)%1f%(committerdate:unix)";
-    let list = git(root, program, &["for-each-ref", "--sort=-committerdate", &not, FORMAT, "refs/heads/"], cancel)?;
+    let not: Vec<String> = bases.iter().map(|base| format!("--no-merged={base}")).collect();
+    let not: Vec<&str> = not.iter().map(String::as_str).collect();
+    let find = |not: &[&str], of: &str| {
+        git(root, program, &[&["for-each-ref", "--sort=-committerdate", FORMAT][..], not, &[of]].concat(), cancel)
+    };
+    let mut list = bases.get(1).map(|here| find(&not[..1], here)).transpose()?.unwrap_or_default();
+    list.push_str(&find(&not, "refs/heads/")?);
     let read = list.lines().filter_map(|line| {
         let mut f = line.split('\u{1f}');
         let name = f.next()?.strip_prefix("refs/heads/")?.to_owned();
@@ -118,36 +216,113 @@ fn unmerged(
     Ok(read.collect())
 }
 
-/// How many local branches have commits `main` does not have.
+/// Commits of the branches that one of `bases` has as another commit with the same change, as after a
+/// rebase. Only looked for while there are not too many to compare.
+pub(super) fn copies(
+    root: &Path,
+    program: Option<&Path>,
+    bases: &[String],
+    cancel: &CancellationToken,
+) -> IdeResult<HashSet<String>> {
+    let is_base = |name: &String| bases.contains(name);
+    let names: Vec<String> = unmerged(root, program, bases, cancel)?
+        .into_iter()
+        .take(MOST_BRANCHES)
+        .map(|(name, ..)| format!("refs/heads/{name}"))
+        .filter(|name| !is_base(name))
+        .collect();
+    let mut out = HashSet::new();
+    if names.is_empty() {
+        return Ok(out);
+    }
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let ask = |args: &[&str]| match git(root, program, args, cancel) {
+        Ok(text) => Ok(Some(text)),
+        Err(e) if e.kind == ide_core::error::ErrorKind::Cancelled => Err(e),
+        Err(_) => Ok(None),
+    };
+    let few =
+        |text: Option<String>| text.and_then(|n| n.trim().parse().ok()).is_some_and(|n: usize| n <= MOST_COMPARED);
+    let not: Vec<&str> = bases.iter().map(String::as_str).collect();
+    if !few(ask(&[&["rev-list", "--count"][..], &names, &["--not"], &not, &["--"]].concat())?) {
+        return Ok(out);
+    }
+    for (n, base) in not.iter().enumerate() {
+        // The other one has all of it.
+        let is_in = |other: &&str| ask(&["merge-base", "--is-ancestor", base, other]).map(|found| found.is_some());
+        if n == 0 && not.get(1).map(is_in).transpose()? == Some(true) {
+            continue;
+        }
+        // All of `base` since the first of the branches left it.
+        let start = ask(&[&["merge-base", "--octopus", base][..], &names].concat())?;
+        let Some(start) = start.as_deref().map(str::trim).filter(|s| !s.is_empty()) else { continue };
+        if !few(ask(&["rev-list", "--count", &format!("{start}..{base}"), "--"])?) {
+            continue;
+        }
+        let sides = format!("{base}...{start}");
+        let mark = ["rev-list", "--cherry-mark", "--right-only", "--no-merges", &sides];
+        let list = ask(&[&mark[..], &names, &["--"]].concat())?.unwrap_or_default();
+        out.extend(list.lines().filter_map(|l| l.strip_prefix('=')).map(str::to_owned));
+    }
+    Ok(out)
+}
+
+/// Commits `here` has that `main` has not.
+pub(super) fn ahead(
+    root: &Path,
+    program: Option<&Path>,
+    main: &str,
+    here: &str,
+    cancel: &CancellationToken,
+) -> IdeResult<u32> {
+    let range = format!("refs/heads/{main}..refs/heads/{here}");
+    let count = git(root, program, &["rev-list", "--count", &range, "--"], cancel)?;
+    Ok(count.trim().parse().unwrap_or(0))
+}
+
+/// How many local branches have commits of their own, see [`bases`].
 pub(super) fn count_unmerged(
     root: &Path,
     program: Option<&Path>,
-    main: &str,
+    bases: &[String],
     cancel: &CancellationToken,
 ) -> IdeResult<u32> {
-    Ok(unmerged(root, program, main, cancel)?.len() as u32)
+    Ok(unmerged(root, program, bases, cancel)?.len() as u32)
 }
 
-/// The local branches with commits `main` does not have: how many, and how many are the person's own.
+/// The local branches with commits of their own, see [`bases`]: how many, and how many are the
+/// person's. `copies` do not count, see [`copies`].
 pub(super) fn branches(
     root: &Path,
     program: Option<&Path>,
-    main: &str,
+    bases: &[String],
+    copies: &HashSet<String>,
     login: Option<&str>,
     cancel: &CancellationToken,
 ) -> IdeResult<Vec<BranchFact>> {
     let me = Person::read(root, program, login, cancel);
     let mut out = Vec::new();
-    for (name, commit, last_ms) in unmerged(root, program, main, cancel)?.into_iter().take(MOST_BRANCHES) {
-        let range = format!("refs/heads/{main}..refs/heads/{name}");
-        let log = git(root, program, &["log", WORK, &range, "--"], cancel)?;
-        let all: Vec<(f64, Option<bool>)> = log.lines().filter_map(|line| me.work(line)).collect();
+    for (name, commit, last_ms) in unmerged(root, program, bases, cancel)?.into_iter().take(MOST_BRANCHES) {
+        let branch = format!("refs/heads/{name}");
+        let mut args = vec!["log", WORK, &branch, "--not"];
+        let is_here = bases.get(1) == Some(&branch);
+        args.extend(bases.iter().take(if is_here { 1 } else { 2 }).map(String::as_str));
+        args.push("--");
+        let read = git(root, program, &args, cancel)?;
+        let field = |line: &'_ str, n: usize| line.split('\u{1f}').nth(n).unwrap_or_default().to_owned();
+        let log: Vec<&str> = read.lines().filter(|l| is_here || !copies.contains(&field(l, 0))).collect();
+        // What is left over of a copy are the merges, which bring nothing.
+        let is_copy = log.len() < read.lines().count();
+        if is_copy && log.iter().all(|l| field(l, 2).contains(' ')) {
+            continue;
+        }
+        let all: Vec<(f64, Option<bool>)> = log.iter().filter_map(|line| me.work(line)).collect();
         let own: Vec<f64> = all.iter().filter(|(_, own)| *own == Some(true)).map(|(at, _)| *at).collect();
-        let known = all.len() == log.lines().count() && all.iter().all(|(_, own)| own.is_some());
+        let known = all.len() == log.len() && all.iter().all(|(_, own)| own.is_some());
         out.push(BranchFact {
             name,
             commit,
-            ahead: log.lines().count() as u32,
+            ahead: log.len() as u32,
             own: known.then_some(own.len() as u32),
             last_ms: own.iter().copied().reduce(f64::max).filter(|_| known).unwrap_or(last_ms),
             mine: !own.is_empty(),
@@ -227,30 +402,34 @@ impl Person {
     }
 }
 
-/// Commits of the main branch and of the local branches that are not in it yet, newest first,
-/// and how many were left out.
+/// Commits of the first of `bases`, which are finished, and of the other local branches as
+/// [`branches`] counts them, and how many were left out.
 pub(super) fn commits(
     root: &Path,
     program: Option<&Path>,
-    main: &str,
+    bases: &[String],
+    copies: &HashSet<String>,
     login: Option<&str>,
     cancel: &CancellationToken,
 ) -> IdeResult<(Vec<CommitFact>, usize)> {
     let me = Person::read(root, program, login, cancel);
     const FORMAT: &str = "--format=%x1e%H%x1f%an%x1f%ae%x1f%cn%x1f%ce%x1f%at%x1f%P%x1f%S%x1f%s%x1f%b%x1d";
     let most = format!("--max-count={MOST_COMMITS}");
-    let branch = format!("refs/heads/{main}");
-    let landed = git(root, program, &["log", &most, "--name-only", "--relative", FORMAT, &branch, "--"], cancel)?;
-    let not = format!("^{branch}");
-    let open = git(
-        root,
-        program,
-        &["log", &most, "--name-only", "--relative", "--source", FORMAT, "--branches", &not, "--"],
-        cancel,
-    )?;
+    let bases: Vec<&str> = bases.iter().map(String::as_str).collect();
+    let main = &bases[..1];
+    let log = |of: &[&str]| {
+        let how = ["log", &most, "--name-only", "--relative", "--source", FORMAT];
+        git(root, program, &[&how[..], of, &["--"]].concat(), cancel)
+    };
+    let landed = log(main)?;
+    let open = log(&[&["--branches", "--not"][..], &bases].concat())?;
     let mut out = parse(&open, false, &me);
+    out.retain(|c| !copies.contains(&c.id));
+    if let Some(here) = bases.get(1) {
+        out.extend(parse(&log(&[here, "--not", main[0]])?, false, &me));
+    }
     out.extend(parse(&landed, true, &me));
-    let total: usize = git(root, program, &["rev-list", "--count", &branch, "--"], cancel)
+    let total: usize = git(root, program, &["rev-list", "--count", main[0], "--"], cancel)
         .ok()
         .and_then(|n| n.trim().parse().ok())
         .unwrap_or(0);

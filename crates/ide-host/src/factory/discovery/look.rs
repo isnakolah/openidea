@@ -17,10 +17,13 @@ pub(crate) async fn look(host: &Arc<Host>, window: &str) -> IdeResult<SetupLook>
     let git = async {
         let (root, program, stop) = (paths.root.clone(), project.git_executable(), cancel.clone());
         let read = host.blocking(move || {
-            let main = history::main_branch(&root, program.as_deref(), &stop)?;
+            let main = history::proposed_branch(&root, program.as_deref(), &stop)?;
             let state = git_state(&root, main.is_some());
             let branches = match &main {
-                Some(main) => history::count_unmerged(&root, program.as_deref(), main, &stop)?,
+                Some(main) => {
+                    let here = history::here(&root, program.as_deref(), main, &stop)?;
+                    history::count_unmerged(&root, program.as_deref(), &history::bases(main, &here), &stop)?
+                }
                 None => 0,
             };
             let first = if state == GitState::Ready { None } else { Some(repository::counted(&root, &stop)?) };
@@ -35,7 +38,8 @@ pub(crate) async fn look(host: &Arc<Host>, window: &str) -> IdeResult<SetupLook>
     };
     let connected = async {
         let root = paths.root.clone();
-        let read = host.blocking(move || Ok((trackers(&root), azure_organization(&root), names_tickets(&root))));
+        let read =
+            host.blocking(move || Ok((trackers(&root), azure_organization(&root), !named_in_git(&root).is_empty())));
         let (mut names, azure, tickets) = read.await?;
         // The person's own Jira site, when the project's history names tickets.
         if tickets
@@ -111,12 +115,14 @@ pub(super) fn trackers(root: &Path) -> Vec<String> {
     out
 }
 
-/// Whether the newest commits or the branches name a Jira ticket.
-fn names_tickets(root: &Path) -> bool {
+/// The Jira tickets the newest commits and the branches name, also those on a remote.
+pub(super) fn named_in_git(root: &Path) -> Vec<String> {
     let said = git::text(root, &["log", "-n", "200", "--format=%B"]).unwrap_or_default();
     let branches = git::text(root, &["for-each-ref", "--format=%(refname)", "refs/heads", "refs/remotes"]);
-    ide_factory::setup::refs(&said).iter().any(|key| ide_jira::is_issue_key(key))
-        || branches.unwrap_or_default().lines().any(|name| !super::trackers::branch_keys(name).is_empty())
+    let mut keys = ide_factory::setup::refs(&said);
+    keys.retain(|key| ide_jira::is_issue_key(key));
+    keys.extend(branches.unwrap_or_default().lines().flat_map(super::trackers::branch_keys));
+    keys
 }
 
 pub(super) fn origin(root: &Path) -> String {
@@ -355,14 +361,18 @@ mod tests {
         git::text(dir.path(), &["remote", "set-url", "origin", "git@github.com:ida/orders.git"]).unwrap();
         assert_eq!(trackers(dir.path()), ["GitHub"]);
 
-        assert!(!names_tickets(dir.path()));
+        assert!(named_in_git(dir.path()).is_empty());
         for (key, value) in [("user.name", "Ida Holm"), ("user.email", "ida@example.org"), ("commit.gpgsign", "false")]
         {
             git::text(dir.path(), &["config", key, value]).unwrap();
         }
         git::text(dir.path(), &["commit", "-q", "--allow-empty", "-m", "Show the menu (#12)"]).unwrap();
-        assert!(!names_tickets(dir.path()), "a number is GitHub's");
+        assert!(named_in_git(dir.path()).is_empty(), "a number is GitHub's");
+        for name in ["fix-22", "pr-18", "layout-418", "fix/gaps-24"] {
+            git::text(dir.path(), &["branch", name]).unwrap();
+        }
+        assert!(named_in_git(dir.path()).is_empty(), "two words with a number are no ticket");
         git::text(dir.path(), &["branch", "feature/ORD-815-allergens"]).unwrap();
-        assert!(names_tickets(dir.path()));
+        assert_eq!(named_in_git(dir.path()), ["ORD-815"]);
     }
 }

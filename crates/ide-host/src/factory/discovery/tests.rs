@@ -682,9 +682,10 @@ fn only_commits_of_the_person_are_their_work() {
     repo.git(&["merge", "-q", "--no-ff", "-m", "Merge the original, with #12", "original"]);
     let read = |login: Option<&str>| {
         let (root, cancel) = (repo.root(), CancellationToken::new());
-        let branches = history::branches(&root, None, "main", login, &cancel).unwrap();
+        let main = history::bases("main", "main");
+        let branches = history::branches(&root, None, &main, &HashSet::new(), login, &cancel).unwrap();
         let sync = branches.into_iter().find(|b| b.name == "sync").unwrap();
-        let commits = history::commits(&root, None, "main", login, &cancel).unwrap().0;
+        let commits = history::commits(&root, None, &main, &HashSet::new(), login, &cancel).unwrap().0;
         let work = commits.iter().filter(|c| !c.landed && c.is_work()).count();
         (sync.ahead, sync.own, sync.mine, work)
     };
@@ -1130,10 +1131,238 @@ async fn a_copy_that_cant_be_saved_is_not_built_over() {
 fn what_was_read_names_the_projects_tickets() {
     let named = named_tickets(&Evidence {
         branches: vec![ide_factory::setup::BranchFact { name: "ORD-815-allergens".into(), ..Default::default() }],
-        tickets: vec![TicketFact { refs: vec!["#12".into(), "ORD-806".into()], ..Default::default() }],
+        commits: vec![ide_factory::setup::CommitFact {
+            refs: vec!["#12".into(), "ORD-806".into()],
+            ..Default::default()
+        }],
+        // Other work of the person's that they spoke of here.
+        sessions: vec![ide_factory::setup::SessionFact { refs: vec!["HR-12".into()], ..Default::default() }],
         ..Default::default()
     });
     assert_eq!(named, ["ORD-806", "ORD-815"]);
+}
+
+#[test]
+fn a_tracker_the_project_does_not_name_is_offered_and_its_old_tickets_go() {
+    let repo = Repo::sample();
+    let d = discovery();
+    let open = opened(&d, &repo);
+    let ticket = TicketFact {
+        provider: "Jira".into(),
+        label: "HR-12".into(),
+        title: "Plan the holidays".into(),
+        open: true,
+        mine: true,
+        ..Default::default()
+    };
+    took(&open, source::JIRA, Ok(Read::Tickets { tickets: vec![ticket], cut: false, total: Some(9) })).unwrap();
+    assert!(open.setup().unwrap().found.iter().any(|f| f.title == "Plan the holidays"));
+    open.change(|r, _| {
+        r.source(source::JIRA).unwrap().state = SourceState::Waiting;
+        Ok(())
+    })
+    .unwrap();
+    took(&open, source::JIRA, Ok(Read::NotUsed(OFFERED.into()))).unwrap();
+    let setup = open.setup().unwrap();
+    assert!(setup.found.iter().all(|f| f.title != "Plan the holidays"));
+    assert!(setup.facts.unwrap().tickets.is_empty());
+    let added = |open: &Open| open.review.lock().as_ref().unwrap().has_added(source::JIRA);
+    assert!(!open.wanted(source::JIRA) && !added(&open));
+
+    d.edit(&repo.paths(), open.setup().unwrap().revision, SetupEdit::BringBack { source: source::JIRA.into() })
+        .unwrap();
+    assert!(open.wanted(source::JIRA) && added(&open));
+    d.edit(&repo.paths(), open.setup().unwrap().revision, SetupEdit::Skip { source: source::JIRA.into() }).unwrap();
+    assert!(!open.wanted(source::JIRA) && !added(&open));
+}
+
+#[test]
+fn a_branch_is_under_way_only_by_what_the_persons_own_branch_has_not() {
+    let repo = Repo::new();
+    repo.commit("README.md", "Orders");
+    repo.git(&["checkout", "-q", "-b", "daily"]);
+    repo.commit("src/menu.ts", "Show the menu");
+    repo.git(&["branch", "menu"]);
+    repo.commit("src/tips.ts", "Count the tips");
+    repo.git(&["checkout", "-q", "-b", "receipts"]);
+    repo.commit("src/receipts.ts", "Print receipts");
+    repo.git(&["checkout", "-q", "main"]);
+    repo.commit("src/logo.ts", "Our logo");
+    repo.git(&["checkout", "-q", "-b", "colours"]);
+    repo.commit("src/colours.ts", "Our colours");
+    // The same change as on `daily`, as after a rebase; alone, and with work of its own.
+    repo.git(&["checkout", "-q", "-b", "menu-again", "main"]);
+    repo.git(&["cherry-pick", "menu"]);
+    repo.git(&["checkout", "-q", "-b", "allergens"]);
+    repo.commit("src/allergens.ts", "Show the allergens");
+    repo.git(&["checkout", "-q", "daily"]);
+
+    let d = discovery();
+    let open = opened(&d, &repo);
+    read_all(&open);
+    let review = open.review.lock().clone().unwrap();
+    let project = &review.evidence.project;
+    assert_eq!((project.branch.as_str(), project.here.as_str()), ("main", "daily"));
+    let expected = [("allergens", 1), ("colours", 1), ("daily", 2), ("receipts", 1)];
+    let mut ahead: Vec<_> = review.evidence.branches.iter().map(|b| (b.name.as_str(), b.ahead)).collect();
+    ahead.sort_unstable();
+    assert_eq!(ahead, expected);
+    let mut under_way: Vec<_> =
+        review.setup.found.iter().filter_map(|f| f.work.as_ref()).map(|w| (w.label.as_str(), w.commits)).collect();
+    under_way.sort_unstable();
+    assert_eq!(under_way, expected, "each is one card");
+    assert_eq!(review.evidence.commits.iter().filter(|c| c.landed).count(), 2, "only what is on main is finished");
+
+    let cancel = CancellationToken::new();
+    repo.git(&["checkout", "-q", "--detach"]);
+    assert_eq!(history::here(&repo.root(), None, "main", &cancel).unwrap(), "main", "on no branch");
+}
+
+/// `daily` is cut from main, has one branch merged into it and another that starts from it.
+fn worked_from_daily() -> Repo {
+    let repo = Repo::new();
+    repo.commit("README.md", "Orders");
+    repo.git(&["checkout", "-q", "-b", "daily"]);
+    repo.commit("src/menu.ts", "Show the menu");
+    repo.git(&["checkout", "-q", "-b", "tips"]);
+    repo.commit("src/tips.ts", "Count the tips");
+    repo.git(&["checkout", "-q", "daily"]);
+    repo.git(&["merge", "-q", "--no-ff", "-m", "Merge tips", "tips"]);
+    repo.git(&["checkout", "-q", "-b", "receipts"]);
+    repo.commit("src/receipts.ts", "Print receipts");
+    repo.git(&["checkout", "-q", "daily"]);
+    repo
+}
+
+fn proposed(repo: &Repo) -> Option<String> {
+    history::proposed_branch(&repo.root(), None, &CancellationToken::new()).unwrap()
+}
+
+#[test]
+fn a_branch_that_others_are_cut_from_and_merged_into_is_proposed() {
+    let repo = worked_from_daily();
+    assert_eq!(proposed(&repo).as_deref(), Some("daily"));
+    repo.git(&["checkout", "-q", "receipts"]);
+    assert_eq!(proposed(&repo).as_deref(), Some("main"), "nothing starts from that one");
+    // It has all that was merged into `daily` with it, but `daily` was there first.
+    repo.git(&["checkout", "-q", "-b", "printer", "daily"]);
+    repo.commit("src/printer.ts", "Find the printer");
+    repo.git(&["checkout", "-q", "receipts"]);
+    assert_eq!(proposed(&repo).as_deref(), Some("main"), "cut from the branch that is worked from");
+    repo.git(&["checkout", "-q", "daily"]);
+    let later = Command::new("git")
+        .arg("-C")
+        .arg(repo.root())
+        .args(["branch", "idle"])
+        .env("GIT_COMMITTER_DATE", "@4000000000 +0000")
+        .status();
+    assert!(later.unwrap().success());
+    repo.commit("src/table.ts", "Number the tables");
+    assert_eq!(proposed(&repo).as_deref(), Some("daily"), "one that was only cut is no reason against it");
+    repo.git(&["checkout", "-q", "main"]);
+    repo.commit("src/logo.ts", "Our logo");
+    repo.git(&["checkout", "-q", "daily"]);
+    assert_eq!(proposed(&repo).as_deref(), Some("main"), "it lacks what is on main");
+}
+
+#[test]
+fn a_feature_branch_is_not_proposed() {
+    let repo = Repo::new();
+    assert_eq!(proposed(&repo), None);
+    repo.commit("README.md", "Orders");
+    // Two that are merged into main, which the new branch has with it.
+    for name in ["menu", "tips"] {
+        repo.git(&["checkout", "-q", "-b", name]);
+        repo.commit(&format!("src/{name}.ts"), name);
+        repo.git(&["checkout", "-q", "main"]);
+        repo.git(&["merge", "-q", "--no-ff", "-m", "Merge it", name]);
+    }
+    repo.git(&["checkout", "-q", "-b", "stack-1"]);
+    assert_eq!(proposed(&repo).as_deref(), Some("main"), "just cut");
+    // Changes that stand on each other.
+    for name in ["stack-2", "stack-3", "stack-4"] {
+        repo.commit(&format!("src/{name}.ts"), name);
+        repo.git(&["checkout", "-q", "-b", name]);
+    }
+    assert_eq!(proposed(&repo).as_deref(), Some("main"));
+}
+
+#[test]
+fn only_the_first_reading_proposes_a_branch() {
+    let repo = worked_from_daily();
+    let d = discovery();
+    let open = opened(&d, &repo);
+    let read = || {
+        read_branches(&open, None, &CancellationToken::new(), &|| {}).unwrap();
+        let setup = open.setup().unwrap();
+        (setup.delegation.branch, setup.facts.unwrap().branch.unwrap())
+    };
+    let known = |ahead: u32| SetupBranch { main: "main".into(), here: "daily".into(), ahead };
+    assert_eq!(read(), ("daily".to_owned(), known(3)));
+    open.ended(Ok(())).unwrap();
+    d.edit(&repo.paths(), 0, SetupEdit::SetBranch { branch: "main".into() }).unwrap();
+    assert_eq!(read().0, "main", "it was chosen");
+
+    // A setup from before there was a choice.
+    let other = worked_from_daily();
+    let d = discovery();
+    let open = opened(&d, &other);
+    open.change(|r, _| {
+        r.evidence.project.branch = "main".into();
+        Ok(())
+    })
+    .unwrap();
+    read_branches(&open, None, &CancellationToken::new(), &|| {}).unwrap();
+    assert_eq!(open.setup().unwrap().delegation.branch, "main");
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn the_proof_follows_the_chosen_branch() {
+    let repo = Repo::new();
+    repo.commit("README.md", "Orders");
+    repo.git(&["checkout", "-q", "-b", "daily"]);
+    repo.commit("src/menu.ts", "Show the menu");
+    repo.git(&["checkout", "-q", "-b", "receipts"]);
+    repo.commit("src/receipts.ts", "Print receipts");
+    let d = discovery();
+    let open = opened(&d, &repo);
+    let read = || read_local(&open, &CancellationToken::new(), &|| {}).unwrap();
+    let ahead = || {
+        let branches = open.review.lock().as_ref().unwrap().evidence.branches.clone();
+        let mut all: Vec<_> = branches.into_iter().map(|b| (b.name, b.ahead)).collect();
+        all.sort();
+        all
+    };
+    let branch = || open.setup().unwrap().facts.unwrap().branch.unwrap();
+    read();
+    assert_eq!(branch(), SetupBranch { main: "main".into(), here: "receipts".into(), ahead: 2 });
+    assert_eq!(ahead(), [("receipts".to_owned(), 2)]);
+    // Only what `daily` has makes it pass.
+    commands(&open, "test -f src/menu.ts", THREE_PASS);
+    trying::while_reading(&open, &CancellationToken::new(), &|| {}).await.unwrap();
+    assert_eq!(states(&open).0, TryState::Failed);
+
+    let choose = |branch: &str| d.edit(&repo.paths(), 0, SetupEdit::SetBranch { branch: branch.into() });
+    assert_eq!(choose("daily").unwrap_err().kind, ErrorKind::Unavailable, "it is still read");
+    open.ended(Ok(())).unwrap();
+    assert_eq!(choose("nowhere").unwrap_err().message, "There is no branch nowhere here");
+    let setup = choose("daily").unwrap();
+    assert_eq!(setup.delegation.branch, "daily");
+    assert_eq!(states(&open), (TryState::NotTried, TryState::NotTried));
+    assert!(open.wanted(source::COMMITS));
+
+    read();
+    assert_eq!(branch(), SetupBranch { main: "main".into(), here: "receipts".into(), ahead: 1 });
+    assert_eq!(ahead(), [("receipts".to_owned(), 1)]);
+    commands(&open, "test -f src/menu.ts", THREE_PASS);
+    trying::while_reading(&open, &CancellationToken::new(), &|| {}).await.unwrap();
+    assert_eq!(states(&open), (TryState::Passed, TryState::Passed));
+    open.ended(Ok(())).unwrap();
+
+    choose("receipts").unwrap();
+    read();
+    assert!(ahead().is_empty(), "the factory's own branch is no work under way");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

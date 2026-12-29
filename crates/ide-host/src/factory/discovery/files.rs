@@ -384,11 +384,94 @@ pub(super) fn docs(root: &Path, listing: &Listing, cancel: &CancellationToken) -
             return Err(IdeError::cancelled());
         }
         if let Some(text) = text(root, path) {
-            out.push(doc(path, &text));
+            let mut doc = doc(path, &text);
+            // What it says still counts, only not as work to do.
+            if !speaks_of_work(path) {
+                doc.open.clear();
+                doc.lines.clear();
+                doc.done.clear();
+            }
+            out.push(doc);
         }
     }
     Ok((out, left))
 }
+
+/// Words that make the name of a document, or a heading, one about trying the product out.
+const TRYING: &[&str] = &["test", "tests", "testing", "tested", "qa", "smoke", "verify", "verification"];
+
+fn words(text: &str) -> impl Iterator<Item = String> + '_ {
+    text.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_lowercase)
+}
+
+/// Whether the open items of a document can be the project's own work: not in a folder of samples,
+/// tests or what others or a tool wrote, and not in a test document or a form to fill in.
+fn speaks_of_work(path: &str) -> bool {
+    const FOLDERS: &[&str] = &[
+        "fixture",
+        "fixtures",
+        "__fixtures__",
+        "testdata",
+        "test-data",
+        "test",
+        "tests",
+        "__tests__",
+        "e2e",
+        "sample",
+        "samples",
+        "example",
+        "examples",
+        "template",
+        "templates",
+        "third_party",
+        "third-party",
+        "generated",
+        "__generated__",
+    ];
+    let lower = path.to_lowercase();
+    let (folders, file) = lower.rsplit_once('/').unwrap_or(("", &lower));
+    let is_form = |word: &str| matches!(word, "template" | "templates");
+    !folders.split('/').any(|f| stays_closed(f) || FOLDERS.contains(&f) || f.ends_with("_template"))
+        && !words(file).any(|w| TRYING.contains(&w.as_str()) || is_form(&w))
+}
+
+/// Whether an unticked line says what somebody should see ("The menu shows the allergens"), not what
+/// is to be made. `tried`: it stands under a heading about testing.
+fn is_check(item: &str, tried: bool) -> bool {
+    const MAKES: &[&str] = &[
+        "add",
+        "build",
+        "change",
+        "create",
+        "document",
+        "drop",
+        "fix",
+        "implement",
+        "improve",
+        "move",
+        "refactor",
+        "remove",
+        "rename",
+        "replace",
+        "support",
+        "update",
+        "write",
+    ];
+    const SEEN: &[&str] = &[
+        "appear", "appears", "displays", "finds", "finishes", "lists", "opens", "passes", "remains", "renders",
+        "restores", "shows", "stays", "updates", "work", "works",
+    ];
+    let words: Vec<String> = words(item).collect();
+    if words.first().is_none_or(|w| MAKES.contains(&w.as_str())) {
+        return false;
+    }
+    // "A page that shows the tips" is something to make.
+    let seen = words.windows(2).any(|w| SEEN.contains(&w[1].as_str()) && !matches!(w[0].as_str(), "that" | "which"));
+    tried || seen
+}
+
+/// Fewer unticked lines than this are never taken for a list of checks.
+const FEWEST_CHECKS: usize = 3;
 
 fn doc(path: &str, text: &str) -> DocFact {
     let mut d = DocFact { path: path.into(), ..Default::default() };
@@ -396,6 +479,9 @@ fn doc(path: &str, text: &str) -> DocFact {
     let mut paragraph = String::new();
     // Under a heading such as "TODO" a plain list is open work as well.
     let mut listed = says_open(name(path).split('.').next().unwrap_or_default());
+    // How deep the heading about testing is that the line stands under, also through smaller ones.
+    let mut tried: Option<usize> = None;
+    let mut checks = 0;
     for (n, line) in (1_u32..).zip(scrub(text).lines()) {
         let nested = line.starts_with([' ', '\t']);
         let line = line.trim();
@@ -409,6 +495,7 @@ fn doc(path: &str, text: &str) -> DocFact {
         let item = line.trim_start_matches(['-', '*', '+']).trim_start();
         if item.len() < line.len() {
             if let Some(open) = item.strip_prefix("[ ] ") {
+                checks += usize::from(is_check(open, tried.is_some()));
                 d.open.push(short(open, 160));
                 d.lines.push(n);
                 continue;
@@ -426,6 +513,10 @@ fn doc(path: &str, text: &str) -> DocFact {
             }
         }
         if let Some(heading) = line.strip_prefix('#') {
+            let depth = line.chars().take_while(|c| *c == '#').count();
+            if tried.is_none_or(|at| depth <= at) {
+                tried = words(heading).any(|w| TRYING.contains(&w.as_str())).then_some(depth);
+            }
             listed = says_open(heading.trim_start_matches('#'));
             if d.title.is_empty() {
                 d.title = short(heading.trim_start_matches('#'), 120);
@@ -447,6 +538,11 @@ fn doc(path: &str, text: &str) -> DocFact {
     }
     if d.title.is_empty() {
         d.title = name(path).to_owned();
+    }
+    if checks >= FEWEST_CHECKS && checks * 2 > d.open.len() {
+        d.open.clear();
+        d.lines.clear();
+        d.done.clear();
     }
     d.open.truncate(60);
     d.lines.truncate(60);
@@ -619,6 +715,45 @@ mod tests {
         assert_eq!((d.title.as_str(), d.text.as_str()), ("Table for Two", "Book a table without calling."));
         assert_eq!((d.open, d.done), (vec!["Waiting list".to_owned()], vec!["Booking form".to_owned()]));
         assert_eq!(d.lines, [8]);
+    }
+
+    #[test]
+    fn a_list_of_checks_is_no_work() {
+        let checks = "# Orders\n\n## QA checklist\n\n### Menu\n\n- [ ] Double-click on a dish\n- [ ] Closing it, then back\n\n### Kitchen\n\n- [ ] A late order, refused\n";
+        assert!(doc("docs/release.md", checks).open.is_empty(), "under a heading about testing");
+        let seen = "# Release\n\n- [ ] The menu shows the allergens.\n- [ ] Search works\n- [ ] A receipt appears\n- [ ] Tell Noor\n";
+        assert!(doc("docs/release.md", seen).open.is_empty(), "most say what is seen");
+
+        let work = "# Plan\n\n- [ ] Show allergens\n- [ ] A page that lists the tips\n- [ ] Fix the search that works only once\n- [ ] Printing works on phones\n\n## Tests\n\n- [ ] Add tests for tips\n";
+        assert_eq!(doc("docs/plan.md", work).open.len(), 5);
+        assert_eq!(doc("README.md", "## Testing\n\n- [ ] Tests for the tips\n").open.len(), 1, "too few to tell");
+    }
+
+    #[test]
+    fn open_items_come_only_from_documents_about_the_work() {
+        let dir = tempfile::tempdir().unwrap();
+        let places = [
+            "README.md",
+            "docs/plan.md",
+            "docs/latest-plan.md",
+            "fixtures/README.md",
+            "samples/shop/README.md",
+            "src/generated/README.md",
+            "docs/manual-tests.md",
+            ".github/pull_request_template.md",
+        ];
+        for path in places {
+            let at = dir.path().join(path);
+            std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+            std::fs::write(at, "# Orders\n\n- [ ] Waiting list\n").unwrap();
+        }
+        let cancel = CancellationToken::new();
+        let listing = list(dir.path(), &cancel).unwrap();
+        let docs = docs(dir.path(), &listing, &cancel).unwrap().0;
+        assert_eq!(docs.len(), places.len(), "they are read all the same");
+        let mut open: Vec<&str> = docs.iter().filter(|d| !d.open.is_empty()).map(|d| d.path.as_str()).collect();
+        open.sort_unstable();
+        assert_eq!(open, ["README.md", "docs/latest-plan.md", "docs/plan.md"]);
     }
 
     #[test]

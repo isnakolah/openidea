@@ -311,6 +311,24 @@
   min-width: 0;
 }
 
+/* Under the facts, in line with their names. */
+.offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-0-5) var(--space-2);
+  margin: 0;
+  padding: 0 12px 8px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  line-height: 17px;
+}
+
+.offer > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .fact {
   position: relative;
   display: flex;

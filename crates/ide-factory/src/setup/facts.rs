@@ -61,6 +61,17 @@ impl SetupFacts {
             old_branches: 0,
             git: GitState::Ready,
             commits_read: 0,
+            branch: None,
+        }
+    }
+
+    /// The factory works from another branch: what the commands gave says nothing about that one.
+    pub(super) fn moved(&mut self) {
+        for tried in [&mut self.build, &mut self.tests] {
+            *tried = TriedCommand { command: tried.command.take(), from: tried.from.take(), ..TriedCommand::unknown() };
+        }
+        if let Some(branch) = &mut self.branch {
+            branch.ahead = 0;
         }
     }
 
