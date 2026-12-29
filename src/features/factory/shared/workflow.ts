@@ -73,11 +73,7 @@ export function stepsOf({ delegation, tests, jira }: WorkflowFacts): WorkflowSte
       : tests
         ? tx`${tests}, once, with it in ${branch}`
         : tx`A build, once, with it in ${branch}`;
-  const look = out
-    ? tx("You agree before a pull request is opened")
-    : test
-      ? null
-      : tx("Nobody else looks at a quick task");
+  const look = needed ?? (test ? null : tx("Nobody else looks at a quick task"));
   return [
     step("ask", tx("You ask"), out && jira ? tx("A ticket in Jira") : tx("On the board"), { tick: false, fixed: "" }),
     step("checks", tx("Checks first"), tx("The Lead writes what must be true"), {

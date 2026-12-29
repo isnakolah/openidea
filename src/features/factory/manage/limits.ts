@@ -115,8 +115,8 @@ export function readLimits(draft: LimitsDraft, before: Limits, nowMs: number, ho
     if (typed === draftOf(before).quickTokens)
       return before.quickTokens === undefined ? {} : { quickTokens: before.quickTokens };
     const n = /^\d+$/.test(typed) ? Number(typed) : NaN;
-    if (Number.isNaN(n)) errors.quickTokens = tx("Type a whole number");
-    else if (n < LEAST_THOUSANDS)
+    if (typed && Number.isNaN(n)) errors.quickTokens = tx("Type a whole number");
+    else if (!(n >= LEAST_THOUSANDS))
       errors.quickTokens = tx`Type ${LEAST_THOUSANDS} or more: a quick task always has a limit`;
     else if (n > MOST) errors.quickTokens = tx`Type ${MOST} or less`;
     return { quickTokens: n * 1000 };

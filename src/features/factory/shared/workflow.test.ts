@@ -87,7 +87,8 @@ describe("the steps", () => {
       expect(on(delegation)).toEqual(["ask", "checks", "build", "commits", "test", "look", "suite", "lands"]);
       expect(chosenOf(delegation)).toBe("withChecks");
       expect(agentsOf(delegation)).toBe(4);
-      for (const id of ["checks", "commits", "test"] as const) {
+      expect(workflowSaid(facts(delegation)).value).toBe("With checks");
+      for (const id of ["checks", "commits", "test", "look"] as const) {
         expect(step(delegation, id).fixed).toBe("A pull request needs every step.");
         expect(withStep(delegation, id, false).steps).toEqual(full.steps);
       }
@@ -98,7 +99,9 @@ describe("the steps", () => {
     const out = withLanding(withStep(full, "commits", false), { type: "pullRequest", target: null });
     expect(out.steps).toEqual(full.steps);
     expect(withWay(out, "quick").steps).toEqual(full.steps);
-    expect(withLanding(out, { type: "merge" }).steps).toEqual(full.steps);
+    const back = withLanding(out, { type: "merge" });
+    expect(back.steps).toEqual(full.steps);
+    for (const id of ["checks", "commits", "test", "look"] as const) expect(step(back, id).fixed).toBeNull();
   });
 
   it("tells only the ones a task takes, and who reviews a pull request", () => {

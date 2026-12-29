@@ -271,7 +271,7 @@ describe("the limits as fields", () => {
     const cap = () => field(/^Tokens for a quick task/);
     expect(cap()).toHaveProperty("value", "150");
     for (const [typed, why] of [
-      ["", "Type a whole number"],
+      ["", "Type 10 or more: a quick task always has a limit"],
       ["1.5", "Type a whole number"],
       ["9", "Type 10 or more: a quick task always has a limit"],
     ] as const) {

@@ -220,6 +220,29 @@ describe("the workflow", () => {
     expect(host.delegation.steps).toEqual({ checks: false, commits: true, test: false });
   });
 
+  it("has every step fixed on by pull request, whatever is stored", async () => {
+    const steps = { checks: false, commits: true, test: false };
+    await show(with_({ steps, autoLand: true, landing: { type: "pullRequest", target: null } }));
+    expect(names()).toHaveLength(8);
+    expect(part().getByText("4 agents for a task")).toBeInTheDocument();
+    await press("Edit");
+    expect(part().getByRole("radio", { name: "With Checks" })).toBeChecked();
+    for (const name of ["Checks first", "Clean commits", "Test", "You look"]) {
+      const tick = part().getByRole("checkbox", { name });
+      expect(tick).toBeChecked();
+      expect(tick).toBeDisabled();
+      expect(tick.closest("li")).toHaveAttribute("data-tooltip", "A pull request needs every step.");
+    }
+    await choose("Where it lands", "In main");
+    expect(part().getByRole("checkbox", { name: "Clean commits" })).toBeEnabled();
+    await press("Save");
+    expect(host.delegation).toMatchObject({
+      steps: { checks: true, commits: true, test: true },
+      landing: { type: "merge" },
+      autoLand: false,
+    });
+  });
+
   it("types the branch of a pull request", async () => {
     await show(with_({ steps: undefined }));
     await press("Edit");
