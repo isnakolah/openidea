@@ -16,7 +16,8 @@
     { "id": "azure-live-in-the-board", "title": "Azure: Live in the board" },
     { "id": "azure-popups", "title": "Azure: Popups" },
     { "id": "azure-review", "title": "Azure: Review" },
-    { "id": "design-view", "title": "Design view" }
+    { "id": "design-view", "title": "Design view" },
+    { "id": "plain-project", "title": "A plain project" }
   ],
   "built": "command",
   "capture": "pnpm design:capture --only {frames}",

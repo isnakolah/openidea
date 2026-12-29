@@ -1,0 +1,63 @@
+{
+  "title": "The workflow of a project",
+  "group": "plain-project",
+  "place": 40,
+  "frames": [
+    {
+      "id": "one",
+      "title": "One fact",
+      "caption": "The steps in the order they happen, each with who does it. Quick and With Checks fill them in. You look stays on while nobody else tests. This is the one I would build.",
+      "x": 0,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "option": "A",
+      "becomes": "factory-setup-page/setup-merge",
+      "states": [
+        { "id": "usual", "title": "Usual", "from": "factory-setup-page/setup-merge/usual" },
+        { "id": "open", "title": "Open, quick", "from": "factory-setup-page/setup-merge/usual" },
+        { "id": "open-with-checks", "title": "Open, with checks", "from": "factory-setup-page/setup-merge/usual" },
+        { "id": "jira-and-pull-requests", "title": "Jira and pull requests", "from": "factory-setup-page/setup-merge/usual" }
+      ]
+    },
+    {
+      "id": "two",
+      "title": "Two facts",
+      "caption": "How a task is built stands beside what happens to finished work.",
+      "x": 0,
+      "y": 948,
+      "width": 1400,
+      "height": 828,
+      "option": "B",
+      "becomes": "factory-setup-page/setup-merge",
+      "states": [
+        { "id": "usual", "title": "Usual", "from": "factory-setup-page/setup-merge/usual" },
+        { "id": "each-task", "title": "Each task, open", "from": "factory-setup-page/setup-merge/usual" },
+        { "id": "finished-work", "title": "Finished work, open", "from": "factory-setup-page/setup-merge/usual" }
+      ]
+    },
+    {
+      "id": "team",
+      "title": "On the Team page",
+      "caption": "The same steps, on the page where the team is. Only the steps the project has are shown; Edit shows them all.",
+      "x": 0,
+      "y": 1896,
+      "width": 1400,
+      "height": 828,
+      "becomes": "factory-factory/factory-team",
+      "states": [
+        { "id": "usual", "title": "Quick", "from": "factory-factory/factory-team/usual" },
+        { "id": "with-checks", "title": "With checks", "from": "factory-factory/factory-team/usual" },
+        { "id": "jira-and-pull-requests", "title": "Jira and pull requests", "from": "factory-factory/factory-team/usual" },
+        { "id": "edit", "title": "Edit", "from": "factory-factory/factory-team/usual" }
+      ]
+    }
+  ],
+  "choice": {
+    "question": "One fact, or two?",
+    "options": [
+      { "letter": "A", "title": "One Workflow fact", "tradeoff": "The whole way in one short list, and no way that contradicts itself. A press more to change only where it lands." },
+      { "letter": "B", "title": "Two facts", "tradeoff": "Finished work stays as it is. Two answers must agree, so some rows are off and he has to find out why." }
+    ]
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "title": "A quick task",
+  "group": "plain-project",
+  "place": 30,
+  "frames": [
+    {
+      "id": "result",
+      "title": "See it and decide",
+      "caption": "What was built runs in Browser, and the question stands beside it. A project without a page opens it in Run. Keep runs the whole suite once; nothing lands before that.",
+      "x": 0,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "becomes": "factory-browser/browser",
+      "states": [
+        { "id": "usual", "title": "Ready", "from": "factory-browser/browser/usual" },
+        { "id": "ask-for-changes", "title": "Ask for changes", "from": "factory-browser/browser/usual" },
+        { "id": "keeping", "title": "Keeping it", "from": "factory-browser/browser/usual" },
+        { "id": "suite-fails", "title": "The suite fails", "from": "factory-browser/browser/usual" },
+        { "id": "narrow", "title": "Narrow window", "width": 760, "height": 860, "from": "factory-browser/browser/usual" }
+      ]
+    },
+    {
+      "id": "on-the-board",
+      "title": "On the board",
+      "caption": "One card, one Builder. It says Quick where others show their checks, and what it has used. Drop takes the branch and the folder; Undo brings them back.",
+      "x": 0,
+      "y": 948,
+      "width": 1400,
+      "height": 860,
+      "becomes": "factory-board/decisions3",
+      "states": [
+        { "id": "usual", "title": "Being built", "height": 828, "from": "factory-board/board/usual" },
+        { "id": "ready", "title": "Ready", "height": 828, "from": "factory-board/board/usual" },
+        { "id": "build-fails", "title": "The build fails", "height": 828, "from": "factory-board/board/usual" },
+        { "id": "kept", "title": "Kept", "from": "factory-board/board/usual" },
+        { "id": "dropped", "title": "Dropped", "from": "factory-board/board/usual" },
+        { "id": "tested-properly", "title": "Tested properly", "height": 828, "from": "factory-board/board/usual" },
+        { "id": "narrow", "title": "Narrow window", "width": 760, "height": 828, "from": "factory-board/board/usual" }
+      ]
+    }
+  ]
+}
