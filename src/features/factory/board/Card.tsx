@@ -36,7 +36,17 @@ import { CodeText, LinkedText } from "../shared/ui";
 import { useFactory } from "../store";
 import { isPart, parentOf, partsOf, placeName, subTaskOf } from "../task/parts/model";
 import { openComments } from "./menu";
-import { buildersBusy, columnOf, commentCount, isHeld, isOutside, waitsBehind, type Holder } from "./model";
+import {
+  buildersBusy,
+  columnOf,
+  commentCount,
+  hasJira,
+  isHeld,
+  isOutside,
+  landsHere,
+  waitsBehind,
+  type Holder,
+} from "./model";
 import styles from "./card.module.css";
 
 type Tx = typeof TxFn;
@@ -364,7 +374,15 @@ function Refs({
   const tree = treeOf(card, member);
   const built = !mirror && !own && card.state !== "planned" && card.state !== "done";
   const inTree = built && (card.candidate !== null || (member?.task === card.id && !!member.worktree));
-  const treeTip = tree ? tx`In worktree ${tree}. No pull request yet` : tx("In its own worktree. No pull request yet");
+  const merges = useFactory((s) => !!s.factory && landsHere(card, s.factory));
+  const inJira = useFactory((s) => !!s.factory && hasJira(s.factory));
+  const treeTip = merges
+    ? tree
+      ? tx`In worktree ${tree}`
+      : tx("In its own worktree")
+    : tree
+      ? tx`In worktree ${tree}. No pull request yet`
+      : tx("In its own worktree. No pull request yet");
   const refTip = mirror
     ? tx("A Jira issue the team does not have")
     : own
@@ -375,7 +393,9 @@ function Refs({
           ? tx`${ticket} in Jira, linked automatically`
           : external
             ? undefined
-            : tx("A task of the team, not in Jira");
+            : inJira
+              ? tx("A task of the team, not in Jira")
+              : tx("A task of the team");
   const high = card.priority === "high";
   const priority = ticket
     ? high

@@ -78,7 +78,7 @@ describe("the columns of the board", () => {
 it("shares the width among whole columns, and comes to rest on one", () => {
   const css = readFileSync("src/features/factory/board/board.module.css", "utf8");
   const rule = (at: string) => css.split(`\n${at} {`)[1]!.split("}")[0]!;
-  expect(rule(".lane")).toContain("flex: 0 0 calc((100cqi - var(--rail)) / var(--shown))");
+  expect(rule(".lane")).toContain("flex: 0 0 calc((100cqi - var(--rail)) / min(var(--shown), var(--columns, 5)))");
   expect(rule(".lane")).toContain("scroll-snap-align: start");
   expect(rule(".lanes")).toContain("scroll-snap-type: x mandatory");
   // No column gets narrower than a card reads.

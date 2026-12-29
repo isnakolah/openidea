@@ -1,6 +1,6 @@
 /** The columns side by side: only whole ones show, and what stands out of sight is named over them. */
 import clsx from "clsx";
-import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useTx } from "@/platform/i18n";
 import { Icon } from "@/ui";
 import { MotionGroup } from "@/ui/motion";
@@ -88,7 +88,7 @@ export function Lanes({ names, when, off, doneOpen, children }: LanesProps) {
     ));
   };
   return (
-    <div ref={frame} className={styles.frame}>
+    <div ref={frame} className={styles.frame} style={{ "--columns": names.length } as CSSProperties}>
       {(hidden.before || hidden.after) && (
         <nav className={styles.away} aria-label={tx("Columns out of view")}>
           {away("before")}

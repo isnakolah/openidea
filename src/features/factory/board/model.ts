@@ -14,7 +14,7 @@ import { designsOf } from "../shared/designsOf";
 import { worded } from "../shared/hostWords";
 import { nameOf } from "../shared/names";
 import { closedOnWord } from "../shared/onWord";
-import { repositoriesOf, repositoryId, repositoryName } from "../shared/repository";
+import { isElsewhere, repositoriesOf, repositoryId, repositoryName } from "../shared/repository";
 import type { RepositoryId, WithRepositories } from "../shared/repositoryTypes";
 import { ticketOf } from "../shared/ticketSummary";
 import { familyOf, isParent, underParents, type Family } from "../task/parts/model";
@@ -74,6 +74,24 @@ export const isMovable = (card: TaskCard) => card.state === "planned" && !isOuts
 /** Finished work lands by pull request. */
 export const landsByPullRequest = (factory: Pick<FactorySnapshot, "delegation">) =>
   factory.delegation.landing?.type === "pullRequest";
+
+/** The factory merges this task itself and no pull request is ever opened for it. Another repository always has them. */
+export const landsHere = (card: TaskCard, factory: Pick<FactorySnapshot, "delegation">) =>
+  !landsByPullRequest(factory) && !isElsewhere(card) && !card.pullRequest;
+
+/** The project has Jira, so that a task can be missing there. */
+export const hasJira = (factory: Pick<FactorySnapshot, "sources" | "cards">) =>
+  factory.sources.some((s) => s.id === "jira" && s.state !== "skipped") ||
+  factory.cards.some((c) => ticketOf(c) !== null);
+
+/**
+ * "In review" is where a pull request waits. Where all work is merged here it is a column only while something is in
+ * it: a ticket, or a pull request of the person's own.
+ */
+export const hasReview = (factory: Pick<FactorySnapshot, "delegation" | "cards"> & WithRepositories) =>
+  landsByPullRequest(factory) ||
+  repositoriesOf(factory).length > 0 ||
+  factory.cards.some((c) => columnOf(c) === "review");
 
 export interface BoardFilter {
   text: string;
@@ -243,8 +261,9 @@ const rank = (card: TaskCard, first: ReadonlySet<number>) =>
 
 /** Newest version first in Done, the agreed order everywhere else. */
 export function lanesOf(
-  factory: Pick<FactorySnapshot, "cards" | "columns" | "decisions">,
+  factory: Pick<FactorySnapshot, "cards" | "columns" | "decisions" | "delegation"> & WithRepositories,
   filter: BoardFilter,
+  review = hasReview(factory),
 ): Lane[] {
   const filtered = isFiltered(filter);
   const asking = askingCards(factory);
@@ -253,7 +272,7 @@ export function lanesOf(
   const first = new Set(
     factory.cards.filter((c) => asking.has(c.id) && (c.state === "needsYou" || held.has(c.id))).map((c) => c.id),
   );
-  return COLUMNS.map((state) => {
+  return COLUMNS.filter((state) => state !== "review" || review).map((state) => {
     const all = factory.cards.filter((c) => columnOf(c) === state);
     const shown = filtered ? all.filter((c) => matches(c, filter, asking.has(c.id), familyOf(c, factory))) : all;
     const column = factory.columns.find((c) => c.state === state);

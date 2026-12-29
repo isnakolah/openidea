@@ -52,7 +52,7 @@ test("a small window scrolls the board sideways, each column whole", async ({ pa
   await page.setViewportSize({ width: 900, height: 600 });
   const done = await open(page, "BoardSmall");
   const lanes = page.locator("[data-lane]");
-  await expect(lanes).toHaveCount(5);
+  await expect(lanes).toHaveCount(4);
   for (const lane of await lanes.all()) {
     await lane.scrollIntoViewIfNeeded();
     await expect(lane).toBeInViewport({ ratio: 0.99 });

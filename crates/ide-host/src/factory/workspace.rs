@@ -48,6 +48,11 @@ pub fn of_task(places: &Places, wanted: &Wanted) -> Result<PathBuf, Stopped> {
     let mut noted = made::read(&places.data)?.branches;
     noted.retain(|b| b.task == wanted.task && elsewhere(b.repository.as_deref()) == repository);
     if let Some(known) = wanted.path.as_ref().filter(|p| p.is_dir()) {
+        if let Some(name) = &wanted.branch
+            && let Err(e) = back_on_branch(known, name)
+        {
+            tracing::warn!("factory: {} stays on no branch: {}", known.display(), e.message);
+        }
         // The person may have moved the task to a branch of theirs in it: that is theirs to do.
         return Ok(known.clone());
     }
@@ -94,6 +99,86 @@ fn begun(wanted: &Wanted, name: String, start: String, path: PathBuf) -> MadeBra
 pub fn branch_of(data: &Path, task: u32, repository: Option<&str>) -> IdeResult<Option<String>> {
     let own = |b: &MadeBranch| b.task == task && elsewhere(b.repository.as_deref()) == elsewhere(repository);
     Ok(made::read(data)?.branches.into_iter().rev().find(own).map(|b| b.name))
+}
+
+/// Whether the factory made the branch `name` for the task. One that is older than the notes goes by its
+/// name: a branch the person gave the task is called otherwise.
+pub fn is_made(places: &Places, task: u32, repository: Option<&str>, name: &str) -> IdeResult<bool> {
+    let own = names::task_branch(places, task);
+    let again = name.strip_prefix(&own).and_then(|rest| rest.strip_prefix('-'));
+    let is_named = name == own || again.is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+    Ok(is_named || branch_of(&places.data, task, repository)?.as_deref() == Some(name))
+}
+
+/// Deletes `branch`, whose work was merged into `into` here. Its folder may stay: it is left at the same
+/// commit, on no branch, and no file in it changes. `open`: folders the person has open. Returns why the
+/// branch has to stay, if it does.
+pub fn let_go(
+    places: &Places,
+    branch: &str,
+    folder: Option<&Path>,
+    into: &str,
+    open: &[PathBuf],
+) -> IdeResult<Option<String>> {
+    let root = &places.root;
+    let Some(tip) = git::commit_of(root, &branch_ref(branch))? else { return Ok(None) };
+    if branch == into || !git::contains(root, &branch_ref(into), &tip)? {
+        return Ok(Some(format!("{into} does not have all of its commits")));
+    }
+    let used = format!("branch {}", branch_ref(branch));
+    let listed = git::text(root, &["worktree", "list", "--porcelain"])?;
+    let there = listed.split("\n\n").filter(|entry| entry.lines().any(|l| l == used));
+    let there: Vec<PathBuf> =
+        there.filter_map(|e| e.lines().next()?.strip_prefix("worktree ").map(PathBuf::from)).collect();
+    let at = match there.as_slice() {
+        [] => None,
+        [at] if at.is_dir()
+            && !versions::same(at, &git::top(root)?)
+            && is_in(at, &places.worktrees)
+            && folder.is_some_and(|f| is_in(f, at)) =>
+        {
+            Some(at)
+        }
+        _ => return Ok(Some("it is checked out in another folder".into())),
+    };
+    if let Some(at) = at {
+        if open.iter().any(|o| is_in(o, at)) {
+            return Ok(Some("its folder is open".into()));
+        }
+        // Whoever goes on with these commits them on the branch.
+        if !git::uncommitted(at, "")?.is_empty() {
+            return Ok(Some("its folder has changes that are in no commit".into()));
+        }
+        let repo = Repo::discover(at)?.ok_or_else(|| IdeError::unavailable("The worktree can't be read"))?;
+        if repo.operation()?.is_some() {
+            return Ok(Some("a merge or rebase in its folder is not finished".into()));
+        }
+        git::text(at, &["checkout", "--quiet", "--detach"])?;
+    }
+    let gone = review::forget_branch(root, branch, &tip);
+    if gone.is_err()
+        && let Some(at) = at
+    {
+        git::text(at, &["switch", "--quiet", "--no-guess", branch])?;
+    }
+    gone.map(|()| None)
+}
+
+/// Whether `path` is `folder` or lies in it, whatever links lead there.
+fn is_in(path: &Path, folder: &Path) -> bool {
+    let canon = |p: &Path| ide_core::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    canon(path).starts_with(canon(folder))
+}
+
+/// Makes the branch of a task again in its folder, where [`let_go`] took it away: the task goes on.
+/// Whatever else is checked out there stays.
+pub fn back_on_branch(folder: &Path, branch: &str) -> IdeResult<()> {
+    if git::run(folder, &["symbolic-ref", "--quiet", "HEAD"])?.ok
+        || git::commit_of(folder, &branch_ref(branch))?.is_some()
+    {
+        return Ok(());
+    }
+    git::text(folder, &["switch", "--quiet", "--no-track", "-c", branch]).map(drop)
 }
 
 /// A workspace the record knows, whose folder is gone or was moved.
@@ -394,6 +479,65 @@ mod tests {
         assert!(error.message.contains("does not fit the project any more"), "{}", error.message);
         std::fs::remove_file(&patch).unwrap();
         assert!(of_task(&places, &task(6)).unwrap_err().message.contains("not kept any more"));
+    }
+
+    /// Task 1 worked in its own folder and was merged into main.
+    fn merged(p: &Project) -> (Places, PathBuf, String) {
+        let places = places(p);
+        let at = of_task(&places, &wanted(1)).unwrap();
+        std::fs::write(at.join("late.txt"), "no\n").unwrap();
+        let tip = commit(&at, "Refuse late orders");
+        git_in(&p.root, &["merge", "-q", "--no-ff", "-m", "Refuse late orders", &tip]);
+        (places, at, tip)
+    }
+
+    fn branches(p: &Project) -> String {
+        git_in(&p.root, &["for-each-ref", "--format=%(refname:short)", "refs/heads"])
+    }
+
+    #[test]
+    fn a_merged_branch_goes_its_folder_stays_and_a_new_round_has_the_branch_again() {
+        let p = project();
+        let (places, at, tip) = merged(&p);
+        assert_eq!(let_go(&places, "factory/1", Some(&at), "main", &[]).unwrap(), None);
+        assert_eq!(branches(&p), "main");
+        assert_eq!((on(&at).as_str(), git_in(&at, &["rev-parse", "HEAD"])), ("", tip.clone()));
+        assert_eq!(std::fs::read_to_string(at.join("late.txt")).unwrap(), "no\n");
+        assert_eq!(let_go(&places, "factory/1", Some(&at), "main", &[]).unwrap(), None, "asked again");
+
+        let known = Wanted { path: Some(at.clone()), branch: Some("factory/1".into()), ..wanted(1) };
+        assert_eq!(of_task(&places, &known).unwrap(), at);
+        assert_eq!((on(&at).as_str(), git_in(&at, &["rev-parse", "HEAD"])), ("factory/1", tip));
+    }
+
+    #[test]
+    fn a_branch_that_is_still_needed_stays() {
+        let p = project();
+        let (places, at, _) = merged(&p);
+        let why = |open: &[PathBuf]| let_go(&places, "factory/1", Some(&at), "main", open).unwrap().unwrap();
+        assert!(why(std::slice::from_ref(&at)).contains("open"));
+        std::fs::write(at.join("notes.txt"), "mine\n").unwrap();
+        assert!(why(&[]).contains("in no commit"));
+        // Committed, it is in no version.
+        commit(&at, "My own fix");
+        assert!(why(&[]).contains("does not have all of its commits"));
+        assert_eq!((branches(&p).as_str(), on(&at).as_str()), ("factory/1\nmain", "factory/1"));
+        // Where the person has it is theirs.
+        git_in(&p.root, &["merge", "-q", "factory/1"]);
+        git_in(&at, &["switch", "-q", "--detach"]);
+        git_in(&p.root, &["switch", "-q", "factory/1"]);
+        assert!(why(&[]).contains("another folder"));
+        assert_eq!(on(&p.root), "factory/1");
+    }
+
+    #[test]
+    fn only_a_branch_the_factory_made_is_its_to_delete() {
+        let p = project();
+        let places = places(&p);
+        for (name, made) in [("factory/1", true), ("factory/1-2", true), ("factory/12", false), ("fix/ORD-123", false)]
+        {
+            assert_eq!(is_made(&places, 1, None, name).unwrap(), made, "{name}");
+        }
     }
 
     /// `there` as the repository `payments` of the factory of `home`.

@@ -95,11 +95,14 @@ const rows = () =>
   );
 const row = (id: string) => within(work().querySelector<HTMLElement>(`[data-work="${id}"]`)!);
 
+const BY_PULL_REQUEST: Partial<FactorySnapshot> = {
+  delegation: { ...tableForTwo().delegation, landing: { type: "pullRequest", target: null } },
+};
 const EVERY_ROW = ["branch", "changes", "commits", "checks", "flows", "pullRequest", "build", "merged"];
 
 describe("where the work of a task is", () => {
   it("has every row before anything began", async () => {
-    await showTask(detailOf(card(60), { checks: checksOf(["It works", "It stays"]) }));
+    await showTask(detailOf(card(60), { checks: checksOf(["It works", "It stays"]) }), BY_PULL_REQUEST);
     expect(rows()).toEqual({
       branch: "none: BranchNot created yet",
       changes: "none: ChangesNone yet",
@@ -113,8 +116,30 @@ describe("where the work of a task is", () => {
     expect(screen.getByText("Nobody yet")).toBeVisible();
   });
 
+  it("speaks of no pull request where the factory merges the work itself", async () => {
+    const task = detailOf(card(60), { checks: checksOf(["It works", "It stays"]) });
+    await showTask(task);
+    expect(Object.keys(rows())).toEqual(EVERY_ROW.filter((id) => id !== "pullRequest"));
+    expect(rows().build).toBe("none: BuildRuns on the merged result, before main moves");
+    expect(work()).not.toHaveTextContent(/pull request/i);
+    cleanup();
+    const landing = { version: 3, commit: "9ab10c2", branch: "main", suitePassed: 41, suiteTotal: 41 };
+    const landed = { ...task, card: card(60, { state: "done" }), landing: landing as TaskDetail["landing"] };
+    await showTask(landed);
+    expect(rows()).toMatchObject({
+      build: "ok: Build41 of 41 tests passed on the merged result",
+      merged: "ok: MergedInto main, version 3",
+    });
+    cleanup();
+    // No tests were counted: that is not said to have passed.
+    const uncounted = { ...landing, suitePassed: null, suiteTotal: null };
+    await showTask({ ...landed, landing: uncounted as TaskDetail["landing"] });
+    expect(rows().build).toBe("none: BuildNone");
+  });
+
   it("waits for the checks while it is tested", async () => {
-    await showTask(detailOf(card(60, { state: "testing" }), { checks: checksOf(["It works", "It stays"]) }));
+    const testing = detailOf(card(60, { state: "testing" }), { checks: checksOf(["It works", "It stays"]) });
+    await showTask(testing, BY_PULL_REQUEST);
     expect(rows().checks).toBe("now: Checks0 of 2 run");
     expect(Object.keys(rows())).toEqual(EVERY_ROW);
   });
@@ -128,7 +153,7 @@ describe("where the work of a task is", () => {
   });
 
   it("says what failed", async () => {
-    await showTask(lateOrdersFailed());
+    await showTask(lateOrdersFailed(), BY_PULL_REQUEST);
     expect(rows()).toMatchObject({
       changes: "ok: Changes3 files, +27 −2",
       commits: "ok: Commits2b90f3c",
@@ -203,7 +228,7 @@ describe("where the work of a task is", () => {
   });
 
   it("promises nothing more for a task that ended without them", async () => {
-    await showTask(detailOf(card(60, { state: "done" })));
+    await showTask(detailOf(card(60, { state: "done" })), BY_PULL_REQUEST);
     expect(Object.keys(rows())).toEqual(EVERY_ROW);
     expect(rows()).toMatchObject({ branch: "none: BranchNone", merged: "none: MergedNone" });
   });

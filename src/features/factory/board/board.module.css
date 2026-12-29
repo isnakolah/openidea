@@ -197,7 +197,8 @@
 
 .lane {
   display: flex;
-  flex: 0 0 calc((100cqi - var(--rail)) / var(--shown));
+  /* No more places than there are columns: a project without In review has one fewer. */
+  flex: 0 0 calc((100cqi - var(--rail)) / min(var(--shown), var(--columns, 5)));
   box-sizing: border-box;
   flex-direction: column;
   min-width: 0;

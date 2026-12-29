@@ -1578,7 +1578,12 @@ impl Running {
                     erase(self.forget_branch(*id)).await;
                     erase(self.forget_commits(*id)).await;
                 }
+                erase(self.forget_landed(*task)).await;
                 Ok(EffectOutcome::Cleaned { receipt })
+            }
+            EffectKind::ForgetBranch => {
+                erase(self.forget_landed(effect.task)).await;
+                Ok(EffectOutcome::Done)
             }
             EffectKind::Notify { title, text, decision, in_window } => {
                 // Questions from before the flag name only their decision.
@@ -1775,6 +1780,46 @@ impl Running {
         });
         if let Err(e) = forgotten.await {
             tracing::warn!("factory: deleting the branch of #{task}: {}", e.message);
+        }
+    }
+
+    /// The branches of tasks that were merged here go: their commits are in the project's branch, and
+    /// versions and candidates have refs of their own. `None`: those of every such task. One that has to
+    /// stay is looked at again with the next cleanup.
+    async fn forget_landed(&self, only: Option<u32>) {
+        let Ok(host) = self.host() else { return };
+        let read = self.factory.read(|s| {
+            let of = |t: &TaskRecord| {
+                let landing = t.landing.as_ref().filter(|_| is_merged_here(t))?;
+                let folder = t.workspace.path.as_ref().map(|p| p.0.clone());
+                Some((t.card.id, t.workspace.branch.clone()?, folder, landing.branch.clone()))
+            };
+            s.tasks.values().filter(|t| only.is_none_or(|id| id == t.card.id)).filter_map(of).collect::<Vec<_>>()
+        });
+        for (task, branch, folder, into) in read.await.unwrap_or_default() {
+            let Ok((repository, places)) = self.with_repository(Some(task)).await else { continue };
+            let open: Vec<PathBuf> = host.projects().iter().map(|p| p.root.clone()).collect();
+            let (name, at) = (branch.clone(), folder.clone());
+            let _commits = self.commits_of(task).await;
+            let gone = super::blocking(move || {
+                if !workspace::is_made(&places, task, repository.as_deref(), &name)? {
+                    return Ok(None);
+                }
+                workspace::let_go(&places, &name, at.as_deref(), &into, &open)
+            });
+            match gone.await {
+                Ok(None) => {}
+                Ok(Some(why)) => tracing::info!("factory: {branch} stays: {why}"),
+                Err(e) => tracing::warn!("factory: deleting the branch of #{task}: {}", e.message),
+            }
+            // A new round may have begun in the folder meanwhile.
+            let goes_on = self.factory.read(|s| s.tasks.get(&task).is_some_and(|t| t.card.state != TaskState::Done));
+            if let Some(at) = folder.filter(|at| at.is_dir())
+                && goes_on.await.unwrap_or_default()
+                && let Err(e) = super::blocking(move || workspace::back_on_branch(&at, &branch)).await
+            {
+                tracing::warn!("factory: the branch of #{task}: {}", e.message);
+            }
         }
     }
 
@@ -3907,6 +3952,14 @@ fn ended(done: Result<EffectOutcome, Stopped>) -> EffectOutcome {
     done.unwrap_or_else(|e| EffectOutcome::Failed { reason: e.message })
 }
 
+/// Whether the task is done and the factory merged its work itself, without a pull request.
+pub(super) fn is_merged_here(task: &TaskRecord) -> bool {
+    task.card.state == TaskState::Done
+        && task.landing.is_some()
+        && task.card.pull_request.is_none()
+        && !task.is_review()
+}
+
 /// Whether the local branch has commits that are in no hand-over and on no remote or tag.
 fn has_more(root: &Path, branch: &str, handed_over: &[String]) -> IdeResult<bool> {
     let name = git::branch_ref(branch);
@@ -3958,7 +4011,7 @@ fn lane_of(effect: &Effect) -> String {
         // The branch moves for one at a time.
         EffectKind::Integrate { .. } | EffectKind::RestoreVersion { .. } => "branch".into(),
         EffectKind::OpenPullRequest { .. } | EffectKind::PushUpdate { .. } | EffectKind::SendReview => "review".into(),
-        EffectKind::Recommit { .. } | EffectKind::SwitchBranch { .. } => {
+        EffectKind::Recommit { .. } | EffectKind::SwitchBranch { .. } | EffectKind::ForgetBranch => {
             format!("commits {}", effect.task.unwrap_or_default())
         }
         EffectKind::DescribePullRequest { .. } => "describe".into(),
@@ -4855,6 +4908,114 @@ mod tests {
         commit(&p.root, "My own fix");
         assert!(has_more(&p.root, "factory/1", std::slice::from_ref(&handed_over)).unwrap());
         assert!(has_more(&p.root, "factory/1", &["0".repeat(40)]).is_err(), "then nobody knows, and it stays");
+    }
+
+    /// Task 1 was built in its own folder, merged into main, and is done there. Returns the folder and
+    /// the commit.
+    async fn merged_here(shop: &Shop) -> (PathBuf, String) {
+        use super::super::versions::tests::{commit, git_in};
+        let at = shop.work_in(1, Role::Builder).await;
+        std::fs::write(at.join("late.txt"), "no\n").unwrap();
+        let tip = commit(&at, "Refuse late orders");
+        git_in(&shop.p.root, &["merge", "-q", "--no-ff", "-m", "Refuse late orders", &tip]);
+        let (folder, candidate) = (at.clone(), passed(tip.clone(), "factory/1"));
+        let done = shop.running.factory.record(move |c| {
+            let task = c.state.tasks.get_mut(&1).unwrap();
+            task.workspace.path = Some(IpcPath(folder));
+            task.workspace.branch = Some("factory/1".into());
+            task.workspace.state = WorkspaceState::Ready;
+            task.landing = Some(ide_factory::Landing {
+                version: 1,
+                commit: candidate.commit.clone(),
+                branch: "main".into(),
+                at_ms: 1.0,
+                candidate: "A".into(),
+                rechecked: 1,
+                suite_passed: None,
+                suite_total: None,
+                recovery_kept: false,
+                unsteady: vec![],
+                unchecked: vec![],
+            });
+            task.candidates = vec![candidate];
+            task.card.state = TaskState::Done;
+            task.lease = None;
+            for member in &mut c.state.members {
+                member.task = None;
+            }
+            Ok(())
+        });
+        done.await.unwrap();
+        (at, tip)
+    }
+
+    fn task_branches(shop: &Shop) -> String {
+        let names = ["for-each-ref", "--format=%(refname:short)", "refs/heads/factory/"];
+        super::super::versions::tests::git_in(&shop.p.root, &names)
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn the_branch_of_what_was_merged_here_goes_at_landing_or_with_a_cleanup() {
+        use super::super::versions::tests::git_in;
+        let clean_up = || EffectKind::CleanUp { task: None, old_saved: false, by_person: true };
+        for kind in [EffectKind::ForgetBranch, clean_up()] {
+            let shop = Shop::new().await;
+            let (at, tip) = merged_here(&shop).await;
+            assert_eq!(task_branches(&shop), "factory/1");
+            shop.perform(kind).await;
+            assert_eq!(task_branches(&shop), "");
+            if at.is_dir() {
+                assert_eq!(git_in(&at, &["rev-parse", "HEAD"]), tip);
+            }
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_merged_branch_stays_while_its_folder_has_work_that_is_in_no_commit() {
+        let shop = Shop::new().await;
+        let (at, _) = merged_here(&shop).await;
+        std::fs::write(at.join("notes.txt"), "mine\n").unwrap();
+        shop.perform(EffectKind::ForgetBranch).await;
+        assert_eq!(task_branches(&shop), "factory/1");
+        assert_eq!(std::fs::read_to_string(at.join("notes.txt")).unwrap(), "mine\n");
+        // The next look finds nothing in the way.
+        std::fs::remove_file(at.join("notes.txt")).unwrap();
+        shop.perform(EffectKind::ForgetBranch).await;
+        assert_eq!(task_branches(&shop), "");
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn comments_on_a_merged_result_go_on_in_its_folder_with_the_branch_made_again() {
+        use super::super::versions::tests::{commit, git_in};
+        let shop = Shop::new().await;
+        let (at, tip) = merged_here(&shop).await;
+        shop.perform(EffectKind::ForgetBranch).await;
+        assert_eq!(task_branches(&shop), "");
+
+        let pin = ide_factory::PinDraft {
+            text: "Say why it is refused".into(),
+            pin: ide_factory::Pin {
+                surface: "/".into(),
+                x: 0.5,
+                y: 0.5,
+                target: None,
+                version: Some(1),
+                moment_ms: None,
+                still: None,
+                state: ide_factory::PinState::Open,
+            },
+        };
+        shop.running.act(Actor::Person, FactoryAction::SendPins { task: 1, pins: vec![pin] }).await.unwrap();
+        let state = shop.running.factory.read(|s| s.tasks[&1].card.state).await.unwrap();
+        assert_eq!(state, TaskState::Building);
+        assert_eq!(shop.work_in(1, Role::Builder).await, at, "the same folder");
+        assert_eq!(git_in(&at, &["branch", "--show-current"]), "factory/1");
+        std::fs::write(at.join("late.txt"), "no, and it says why\n").unwrap();
+        let next = commit(&at, "Say why");
+        assert_eq!(git_in(&shop.p.root, &["rev-parse", "factory/1", "factory/1^"]), format!("{next}\n{tip}"));
+        // A deletion that comes late leaves the task its branch.
+        shop.perform(EffectKind::ForgetBranch).await;
+        assert_eq!(task_branches(&shop), "factory/1");
     }
 
     #[tokio::test]

@@ -41,6 +41,7 @@ import {
   filterFor,
   isEarlier,
   isFiltered,
+  hasReview,
   isFixed,
   isMovable,
   lanesOf,
@@ -204,7 +205,15 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
     });
   }, [factory, ordered]);
 
-  const lanes = useMemo(() => lanesOf({ cards, columns, decisions }, filter), [cards, columns, decisions, filter]);
+  // Once it is there it stays until the board is opened again: a column that goes moves the others under the pointer.
+  const [reviewIn, setReviewIn] = useState<string | null>(null);
+  const review = reviewIn === project || hasReview(factory);
+  if (review && reviewIn !== project) setReviewIn(project);
+  const { delegation, repositories } = factory;
+  const lanes = useMemo(
+    () => lanesOf({ cards, columns, decisions, delegation, repositories }, filter, review),
+    [cards, columns, decisions, delegation, repositories, filter, review],
+  );
   const filtering = isFiltered(filter);
   const visible = useMemo(
     () =>

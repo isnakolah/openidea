@@ -3334,6 +3334,10 @@ pub(super) fn landed(c: &mut Change<'_>, id: u32, candidate: &str, mut landing: 
         }
     }
     finished(c, id, people);
+    // After a pull request the cleanup does that ([`super::review::seen`]).
+    if !elsewhere {
+        c.effect(Some(id), EffectKind::ForgetBranch);
+    }
     let task = get(c.state, id)?;
     let news = match &task.news {
         Some(news) => format!("{news} That is Version {number}."),
