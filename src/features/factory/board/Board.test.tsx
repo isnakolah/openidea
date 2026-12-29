@@ -339,6 +339,34 @@ it("calls a card by its ticket, once, and says where its work is", () => {
   );
 });
 
+it("speaks of no pull request and no Jira on a project that has neither", () => {
+  const plain = tableForTwo();
+  const built = { ...plain.cards.find((c) => c.state === "building")!, id: 49, candidate: "A" };
+  useFactory.setState({ factory: { ...plain, cards: [built] } });
+  render(<BoardEditor />);
+  const own = card(49).parentElement!;
+  expect(within(own).getByText("#49").dataset.tooltip).toBe("A task of the team");
+  expect(within(own).getByRole("img", { name: /^In (its own )?worktree[^.]*$/ })).toBeTruthy();
+  expect(own.outerHTML).not.toMatch(/pull request|Jira/i);
+});
+
+it("keeps In review until the board is opened again", () => {
+  const plain = tableForTwo();
+  const show = (cards: TaskCard[]) => act(() => useFactory.setState({ factory: { ...plain, cards } }));
+  const review = () => screen.queryByRole("region", { name: "In review" });
+  const task = plain.cards.find((c) => c.state === "planned")!;
+  show([task]);
+  const board = render(<BoardEditor />);
+  expect(review()).toBeNull();
+  show([{ ...task, state: "review" }]);
+  expect(review()).toBeTruthy();
+  show([task]);
+  expect(review(), "nothing moves while the person looks").toBeTruthy();
+  board.unmount();
+  render(<BoardEditor />);
+  expect(review()).toBeNull();
+});
+
 it("shows a branch of the person's own dashed, and hands it to the team", async () => {
   const main = orders();
   const lastMs = Date.now() - 9 * 24 * 60 * 60_000;

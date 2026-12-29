@@ -15,9 +15,11 @@ import {
   dropIndex,
   filterCount,
   filterFor,
+  hasJira,
   holdsNothing,
   isFiltered,
   isNewlyDone,
+  landsHere,
   lanesOf,
   matches,
   isMovable,
@@ -69,10 +71,28 @@ const orders = workScenes.Main!().factory!;
 const ids = (state: string) => lanes.find((l) => l.state === state)!.cards.map((c) => c.id);
 
 describe("columns", () => {
-  it("are the same five for every factory", () => {
-    const states = lanesOf(factory, NO_FILTER).map((l) => l.state);
-    expect(states).toEqual(["planned", "building", "testing", "review", "done"]);
-    expect(lanesOf({ ...factory, cards: [], columns: [] }, NO_FILTER).map((l) => l.state)).toEqual(states);
+  it("have In review only where a pull request can wait", () => {
+    const states = (of: Parameters<typeof lanesOf>[0]) => lanesOf(of, NO_FILTER).map((l) => l.state);
+    const four = ["planned", "building", "testing", "done"];
+    const five = ["planned", "building", "testing", "review", "done"];
+    expect(states(factory)).toEqual(four);
+    expect(states({ ...factory, cards: [], columns: [] })).toEqual(four);
+    // Its terms, another repository, or a card that is in it.
+    expect(states({ ...orders, cards: [], columns: [] })).toEqual(five);
+    expect(states({ ...factory, repositories: reposOrders().repositories })).toEqual(five);
+    const mine = own(70, { kind: "pullRequest", pullRequest: 8790 });
+    expect(states({ ...factory, cards: [{ ...mine, state: "review" }] })).toEqual(five);
+    expect(lanesOf(factory, NO_FILTER, true).map((l) => l.state)).toEqual(five);
+  });
+
+  it("know which work is merged here, and whether there is a Jira", () => {
+    const task = makeCard(47);
+    expect(landsHere(task, factory)).toBe(true);
+    expect(landsHere(task, orders)).toBe(false);
+    expect(landsHere({ ...task, repository: "payments" }, factory)).toBe(false);
+    expect([hasJira(factory), hasJira(orders)]).toEqual([false, true]);
+    const skipped = orders.sources.map((s) => ({ ...s, state: "skipped" as const }));
+    expect(hasJira({ sources: skipped, cards: [] })).toBe(false);
   });
 
   it("keep a card that needs the person where its work has come to", () => {
@@ -103,8 +123,8 @@ describe("columns", () => {
   it("fold what was delivered before the factory", () => {
     const first = lanesOf(boardScenes.FirstBoard!().factory!, NO_FILTER);
     const shown = (open: Partial<typeof OPEN>) => shownLanes(first, { ...OPEN, ...open }).map((l) => l.cards.length);
-    expect(shown({})).toEqual([8, 0, 0, 0, 0]);
-    expect(shown({ earlier: true })).toEqual([8, 0, 0, 0, 37]);
+    expect(shown({})).toEqual([8, 0, 0, 0]);
+    expect(shown({ earlier: true })).toEqual([8, 0, 0, 37]);
   });
 
   it("say how many cards there are, not how many a filter shows", () => {

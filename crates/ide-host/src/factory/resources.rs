@@ -1772,7 +1772,8 @@ fn receipt(state: &State, tasks: &[u32], reclaimed: Vec<CleanupLine>, left_alone
                 None,
             ));
         }
-        if let Some(branch) = &task.workspace.branch {
+        // The branch of what was merged here goes too: the version has its commits.
+        if let Some(branch) = task.workspace.branch.as_ref().filter(|_| !super::runner::is_merged_here(task)) {
             kept.push(line(format!("Branch {branch}"), "With every commit on it", None));
         }
     }

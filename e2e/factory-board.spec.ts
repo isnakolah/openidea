@@ -171,6 +171,23 @@ for (const width of [1280, 1440])
     done();
   });
 
+test("a project that merges its own work has no In review, and no card speaks of a pull request", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const done = await open(page, "BoardSmall");
+  for (const name of ["Planned", "Building", "Testing"]) await expect(lane(page, name)).toBeInViewport({ ratio: 1 });
+  await expect(lane(page, "In review")).toHaveCount(0);
+  // The columns that are there share the whole width.
+  const free = await lane(page, "Testing").evaluate((el) => {
+    const rail = el.parentElement!.querySelector<HTMLElement>(":scope > button[data-lane=done]")!;
+    return rail.getBoundingClientRect().left - el.getBoundingClientRect().right;
+  });
+  expect(Math.abs(free)).toBeLessThanOrEqual(2);
+  await expect(
+    page.locator("[data-card] [data-tooltip*='pull request'], [data-card] [data-tooltip*='Jira']"),
+  ).toHaveCount(0);
+  done();
+});
+
 test("in a small window the columns scroll, and the Done strip stays at the right edge", async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 800 });
   const done = await open(page, "Main");

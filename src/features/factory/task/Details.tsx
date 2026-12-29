@@ -34,7 +34,7 @@ import {
   type StatusKind,
 } from "@/ui";
 import { useDeliveryRows } from "../azure/band/deliveryRows";
-import { isFixed } from "../board/model";
+import { isFixed, landsHere } from "../board/model";
 import { isFollowable } from "../follow/rows";
 import { holderOf, isRunning } from "../place/rows";
 import { follow } from "../shared/FollowButton";
@@ -349,7 +349,10 @@ function Work({ row }: { row: WorkRow }) {
 const url = (address: string | null | undefined) =>
   address ? { run: () => void openExternalUrl(address) } : undefined;
 
-/** The rows of a task's work, every one of them at every stage, so that nothing jumps when it gets there. */
+/**
+ * The rows of a task's work, every one of them at every stage, so that nothing jumps when it gets there. One that is
+ * merged here never has a pull request, and no row for it.
+ */
 function useWorkRows(detail: TaskDetail, needs: readonly Need[], factory: FactorySnapshot): WorkRow[] {
   const tx = useTx();
   const views = useTaskSubViews();
@@ -359,6 +362,7 @@ function useWorkRows(detail: TaskDetail, needs: readonly Need[], factory: Factor
   const { id } = card;
   const pr = card.pullRequest ?? null;
   const done = card.state === "done";
+  const merges = landsHere(card, factory);
   const opens = (view: TaskSubView, at?: TaskSubViewAt) =>
     views.some((v) => v.id === view) ? { run: () => void openTaskSubView(id, view, at) } : undefined;
   const nothing = (text: string): Pick<WorkRow, "mark" | "text"> => ({ mark: "none", text: done ? tx("None") : text });
@@ -440,6 +444,16 @@ function useWorkRows(detail: TaskDetail, needs: readonly Need[], factory: Factor
   };
 
   const build = (): Omit<WorkRow, "id" | "label"> => {
+    if (merges) {
+      // The build and the tests run in a copy of the merge, before the branch moves. Only the tests are on record.
+      if (!landing || !done) return nothing(tx`Runs on the merged result, before ${factory.delegation.branch} moves`);
+      const { suitePassed: passed, suiteTotal: total } = landing;
+      if (total === null || passed === null) return nothing("");
+      return {
+        mark: passed === total ? "ok" : "none",
+        text: tx`${passed} of ${total} tests passed on the merged result`,
+      };
+    }
     const text = pr && buildWords(pr, tx);
     if (!pr) return nothing(tx("Runs with the pull request"));
     if (!text) return nothing(tx("Not run yet"));
@@ -491,11 +505,15 @@ function useWorkRows(detail: TaskDetail, needs: readonly Need[], factory: Factor
             mark: "ok" as const,
             text: branch,
             code: true,
-            tip: place ? tx`The task works in its own worktree, ${place}, on ${branch}.` : branch,
-            menu: (button: HTMLElement) => {
-              const { left, bottom } = button.getBoundingClientRect();
-              copyMenu(id, { clientX: left, clientY: bottom });
-            },
+            ...(merges && done && landing
+              ? { tip: tx`Merged into ${landing.branch}. The branch is deleted once nothing uses it.` }
+              : {
+                  tip: place ? tx`The task works in its own worktree, ${place}, on ${branch}.` : branch,
+                  menu: (button: HTMLElement) => {
+                    const { left, bottom } = button.getBoundingClientRect();
+                    copyMenu(id, { clientX: left, clientY: bottom });
+                  },
+                }),
           }
         : nothing(tx("Not created yet"))),
     },
@@ -516,7 +534,7 @@ function useWorkRows(detail: TaskDetail, needs: readonly Need[], factory: Factor
     { id: "commits", label: tx("Commits"), ...commits() },
     { id: "checks", label: tx("Checks"), ...checks() },
     { id: "flows", label: tx("Flows"), ...flows() },
-    { id: "pullRequest", label: tx("Pull request"), ...pullRequest() },
+    ...(merges ? [] : [{ id: "pullRequest", label: tx("Pull request"), ...pullRequest() }]),
     { id: "build", label: tx("Build"), ...build() },
     { id: "merged", label: tx("Merged"), ...merged() },
     ...delivered,

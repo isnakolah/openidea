@@ -3244,6 +3244,29 @@ fn a_task_lands_when_its_pull_request_is_merged() {
 }
 
 #[test]
+fn the_branch_of_a_task_that_was_merged_here_is_let_go_and_its_folder_stays() {
+    let mut w = World::new(1, 1);
+    let id = w.add(new_task("Store the round table"));
+    w.start_all();
+    w.hand_over(id, &["src/a.ts"], "").unwrap();
+    w.start_all();
+    w.report(id, &[]).unwrap();
+    let forgets = |w: &World| w.effects.iter().filter(|e| e.kind == EffectKind::ForgetBranch).count();
+    assert_eq!(forgets(&w), 0, "it is not merged yet");
+    w.land(id);
+    assert_eq!((w.is(id), forgets(&w)), (TaskState::Done, 1));
+    assert!(!w.effects.iter().any(|e| matches!(e.kind, EffectKind::CleanUp { .. })));
+
+    // One that lands by pull request goes with the cleanup after the merge.
+    let mut w = by_pull_request();
+    let id = w.add(new_task("Store the round table"));
+    w.link("ORD-123", true).unwrap();
+    w.open_for_review(id);
+    w.seen(id, update(PullRequestState::Merged, vec![]));
+    assert_eq!((w.is(id), forgets(&w)), (TaskState::Done, 0));
+}
+
+#[test]
 fn review_comments_start_a_round_and_the_fix_is_pushed_without_asking() {
     let mut w = by_pull_request();
     let id = w.add(new_task("Store the round table"));

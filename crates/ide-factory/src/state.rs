@@ -154,6 +154,9 @@ pub enum EffectKind {
         #[serde(default)]
         by_person: bool,
     },
+    /// The branch of a task that was merged here is in the project's branch now: delete it. One that is
+    /// still needed stays until the next cleanup.
+    ForgetBranch,
     /// Carry out what the person decided about the task's commits ([`SheetMove::id`]).
     Recommit {
         move_id: String,
