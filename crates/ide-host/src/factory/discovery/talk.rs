@@ -4,7 +4,7 @@
 
 use super::*;
 use ide_factory::setup::{REPAIR, scrub, short};
-use ide_factory::{FoundState, FoundTask, FoundWhose, SetupLine, TaskSize, TryState};
+use ide_factory::{FoundState, FoundTask, FoundWhose, LandingMode, SetupLine, SourceState, TaskSize, TryState};
 
 const LEAD: &str = "Lead";
 const YOU: &str = "You";
@@ -173,10 +173,33 @@ fn summary(r: &Review, name: &str) -> String {
         Some(t) if t.command.is_none() => out.push_str(" I found no tests."),
         _ => {}
     }
+    if let Some(way) = way_of_work(r) {
+        out.push(' ');
+        out.push_str(&way);
+    }
     if r.setup.questions.iter().any(|q| q.id == FIRST_QUESTION) {
         out.push_str(" I found no ticket, branch or list that says what is next.");
     }
     out
+}
+
+/// What the project has besides Git, and what that means for how a task goes.
+fn way_of_work(r: &Review) -> Option<String> {
+    let terms = &r.setup.delegation;
+    let has = |id: &str, is: fn(SourceState) -> bool| r.setup.sources.iter().any(|s| s.id == id && is(s.state));
+    if matches!(terms.landing, LandingMode::PullRequest { .. }) {
+        let jira = has(source::JIRA, |s| s == SourceState::Done);
+        return jira.then(|| "It has Jira and pull requests, so I use both.".to_owned());
+    }
+    // One that could not be read may well be there.
+    let tracked = [source::JIRA, source::AZURE].iter().any(|id| has(id, |s| s != SourceState::Skipped));
+    if !terms.steps.is_quick() || tracked || !r.evidence.tickets.is_empty() {
+        return None;
+    }
+    let branch = if terms.branch.is_empty() { "main" } else { terms.branch.as_str() };
+    Some(format!(
+        "It has Git and nothing else: no tracker, no pull requests. So a task is built, you look, and it lands in {branch}."
+    ))
 }
 
 /// Why nothing can be checked here yet.
@@ -655,6 +678,46 @@ mod tests {
         let asked = &setup.talk[setup.talk.len() - 3];
         assert_eq!((asked.text.as_str(), asked.answered), ("What should come first?", true));
         assert_eq!(setup.talk.iter().filter(|l| l.text == asked.text).count(), 1);
+    }
+
+    #[test]
+    fn the_lead_says_how_a_task_goes_here() {
+        let (_repo, open) = read_through(Vec::new());
+        let said = |change: fn(&mut Review)| {
+            open.change(|r, _| {
+                r.setup.delegation.steps = ide_factory::WorkSteps::QUICK;
+                r.setup.delegation.landing = LandingMode::Merge;
+                r.setup.delegation.branch = "main".into();
+                r.setup.sources.retain(|s| ![source::JIRA, source::AZURE].contains(&s.id.as_str()));
+                change(r);
+                write(r);
+                Ok(())
+            })
+            .unwrap();
+            texts(&open).remove(0)
+        };
+        let plain = "It has Git and nothing else: no tracker, no pull requests. So a task is built, you look, and it lands in main.";
+        assert!(said(|_| {}).contains(plain));
+        let jira = |r: &mut Review, state| {
+            r.setup.sources.push(ide_factory::Source { state, ..ide_factory::setup::waiting(source::JIRA) });
+        };
+        assert!(!said(|r| r.setup.delegation.steps = Default::default()).contains("Git and nothing"));
+        let changes: [fn(&mut Review); 2] = [
+            |r| r.setup.sources.push(ide_factory::setup::waiting(source::AZURE)),
+            |r| r.evidence.tickets = vec![ticket("ORD-123", "Refuse late orders")],
+        ];
+        for change in changes {
+            assert!(!said(change).contains("Git and nothing"));
+        }
+        open.change(|r, _| {
+            r.evidence.tickets.clear();
+            r.setup.delegation.landing = LandingMode::PullRequest { target: None };
+            jira(r, SourceState::Done);
+            write(r);
+            Ok(())
+        })
+        .unwrap();
+        assert!(texts(&open)[0].contains("It has Jira and pull requests, so I use both."));
     }
 
     #[test]

@@ -535,7 +535,9 @@ impl Bench {
 
         let sorted = commits::sort(changed, &case.rules, &read.decided, &case.record.not_secret);
         let mut grouped = Grouped::default();
-        if !sorted.open.is_empty() {
+        if !sorted.open.is_empty() && !case.record.work_steps.commits {
+            grouped = in_one(&case.scope(), &sorted.open, &read.style);
+        } else if !sorted.open.is_empty() {
             let (r, files, limit) =
                 (read.clone(), sorted.open.iter().map(|c| c.file.clone()).collect::<Vec<_>>(), case.limit());
             let diff = blocking(move || diff::from_disk(&r.place.top, &r.taken.floor, &files, limit)).await?;
@@ -946,6 +948,16 @@ async fn group(
     }
     let one = commits::with_key(commits::one_commit(scope, open), scope.key.as_deref(), &style.history);
     Ok((one, Some(fallback)))
+}
+
+/// All of a task that is not sorted, with its whole title as the subject. Nobody is asked.
+fn in_one(scope: &Scope, open: &[Changed], style: &Style) -> Grouped {
+    let mut one = commits::one_commit(scope, open);
+    let title = secrets::mask(&scope.title.split_whitespace().collect::<Vec<_>>().join(" "));
+    for commit in one.commits.iter_mut().filter(|_| !title.is_empty()) {
+        commit.subject.clone_from(&title);
+    }
+    commits::with_key(one, scope.key.as_deref(), &style.history)
 }
 
 fn read_answer(text: &str, open: &[Changed], rules: &CommitRules) -> Result<Grouped, String> {
