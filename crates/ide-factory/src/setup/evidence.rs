@@ -320,6 +320,10 @@ pub const LEFT_OUT: &str = "You left it out";
 /// it is read until they add it.
 pub const OFFERED: &str = "Jira is signed in here, and this project does not name its tickets";
 
+/// What [`OFFERED`] was called before the source could be added; saved setups and factories that
+/// were started then still have it.
+pub(super) const NOTHING_TO_LOOK_UP: &str = "No commit or session names a Jira ticket, so there is nothing to look up";
+
 /// The person left it out, as opposed to a source that could not be used.
 pub fn is_left_out(source: &Source) -> bool {
     source.state == SourceState::Skipped && source.detail == LEFT_OUT
