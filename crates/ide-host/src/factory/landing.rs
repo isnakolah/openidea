@@ -107,6 +107,7 @@ pub async fn integrate(
             recovery_kept: false,
             unsteady: found.unsteady,
             unchecked: found.unchecked,
+            built: false,
         },
     };
 

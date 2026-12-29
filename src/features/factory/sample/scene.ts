@@ -27,6 +27,7 @@ import { manageScenes } from "./scenes/manage";
 import { motionScenes } from "./scenes/motion";
 import { onePageScenes } from "./scenes/onePage";
 import { partsScenes } from "./scenes/parts";
+import { quickScenes } from "./scenes/quick";
 import { reposOneScenes } from "./scenes/reposOne";
 import { reposPageScenes } from "./scenes/reposPage";
 import { reposTaskScenes } from "./scenes/reposTask";
@@ -40,6 +41,7 @@ import { standupScenes } from "./scenes/standup";
 import { storiesScenes } from "./scenes/stories";
 import { taskScenes } from "./scenes/task";
 import { taskPageScenes } from "./scenes/taskPage";
+import { workflowScenes } from "./scenes/workflow";
 import { wrongRepositoryScenes } from "./scenes/wrongRepository";
 import { firstTalk } from "./talk";
 import { usageScenes, usedFlowScenes } from "./usage";
@@ -84,6 +86,8 @@ export const sceneGroups: readonly Scenes[] = [
   partsScenes,
   wrongRepositoryScenes,
   besideLead(storiesScenes, Object.keys(storiesScenes)),
+  quickScenes,
+  workflowScenes,
 ];
 
 const scenes: Scenes = Object.assign({}, ...sceneGroups);

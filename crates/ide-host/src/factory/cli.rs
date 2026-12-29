@@ -830,6 +830,7 @@ mod tests {
             answered_ms: None,
             revision: 4,
             repository: None,
+            fault: None,
         }
     }
 

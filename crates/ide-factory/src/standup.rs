@@ -841,6 +841,7 @@ mod tests {
             answered_ms: None,
             revision: 1,
             repository: None,
+            fault: None,
         }
     }
 

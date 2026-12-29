@@ -11,8 +11,8 @@ use super::permit::{self, Ground};
 use super::resources::{self, Places, Sampler};
 use super::{
     FactoryService, Listed, brief, by_hand, comments, committer, design, erase, git, landing, looks, made, mirror,
-    names, now_ms, prompts, reading, review, reviewing, saved, serving, skills, sub_tasks, tools, undo_start, usage,
-    versions, worked, workspace,
+    names, now_ms, prompts, quick, reading, review, reviewing, saved, serving, skills, sub_tasks, tools, undo_start,
+    usage, versions, worked, workspace,
 };
 use crate::Host;
 use crate::project::Project;
@@ -1580,6 +1580,18 @@ impl Running {
                 }
                 erase(self.forget_landed(*task)).await;
                 Ok(EffectOutcome::Cleaned { receipt })
+            }
+            EffectKind::DropWork => {
+                let record = self.record_of(effect.task).await?;
+                let places = self.places_in(record.card.repository.as_deref()).await?;
+                let (tip, saved) = blocking_step(move || quick::drop_work(&places, &record)).await?;
+                Ok(EffectOutcome::WorkDropped { tip, saved })
+            }
+            EffectKind::BringWorkBack => {
+                let record = self.record_of(effect.task).await?;
+                let places = self.places_in(record.card.repository.as_deref()).await?;
+                let workspace = blocking_step(move || quick::bring_back(&places, &record)).await?;
+                Ok(EffectOutcome::Workspace { workspace })
             }
             EffectKind::ForgetBranch => {
                 erase(self.forget_landed(effect.task)).await;
@@ -4017,6 +4029,8 @@ fn lane_of(effect: &Effect) -> String {
         EffectKind::DescribePullRequest { .. } => "describe".into(),
         EffectKind::FindTicket { .. } => "tickets".into(),
         EffectKind::RecreateWorkspace
+        | EffectKind::DropWork
+        | EffectKind::BringWorkBack
         | EffectKind::CleanUp { .. }
         | EffectKind::PrepareTry { .. }
         | EffectKind::PrepareReview { .. }
@@ -4936,6 +4950,7 @@ mod tests {
                 recovery_kept: false,
                 unsteady: vec![],
                 unchecked: vec![],
+                built: false,
             });
             task.candidates = vec![candidate];
             task.card.state = TaskState::Done;
@@ -5941,6 +5956,7 @@ mod tests {
                 unsteady: vec![],
                 unchecked: vec![],
                 recovery_kept: true,
+                built: false,
             });
             Ok(())
         });

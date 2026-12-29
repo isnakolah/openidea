@@ -102,6 +102,21 @@ pub(crate) fn denied(message: impl Into<String>) -> IdeError {
     IdeError::new(ErrorKind::PermissionDenied, message)
 }
 
+/// The steps of a new task in `repository`. `way`: what was asked for; else as the project's workflow says.
+pub fn steps_for(state: &State, repository: Option<&str>, way: Option<TaskWay>) -> IdeResult<WorkSteps> {
+    if crate::engine::by_pull_request(state, repository) {
+        return match way {
+            Some(TaskWay::Quick) => Err(IdeError::invalid("Each task needs a ticket here, so none is quick.")),
+            _ => Ok(WorkSteps::default()),
+        };
+    }
+    Ok(match way {
+        Some(TaskWay::Quick) => WorkSteps::QUICK,
+        Some(TaskWay::WithChecks) => WorkSteps::default(),
+        None => state.delegation.steps,
+    })
+}
+
 /// Whether `actor` may ask for `action` at all.
 pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<()> {
     use FactoryAction as A;

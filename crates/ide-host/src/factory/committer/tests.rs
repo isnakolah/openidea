@@ -222,6 +222,7 @@ impl World {
             person_judges: vec![],
             fixes: vec![],
             repository: None,
+            way: None,
         };
         let lead = Actor::Member { name: "Lead".into(), role: Role::Lead };
         let request = FactoryRequest { id: "add".into(), action: FactoryAction::AddTask { task } };

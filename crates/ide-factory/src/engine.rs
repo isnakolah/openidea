@@ -23,6 +23,7 @@ mod outside;
 pub mod overview;
 pub mod parts;
 mod plan;
+pub mod quick;
 pub mod repositories;
 mod review;
 pub mod reviewing;
@@ -260,6 +261,10 @@ pub enum Undo {
         before: Option<RepositoryId>,
         after: Option<RepositoryId>,
         ruled_out: bool,
+    },
+    /// The person dropped a quick task ([`quick`]).
+    Dropped {
+        task: u32,
     },
     /// Only the Lead can put it back: it is asked to.
     Ask,

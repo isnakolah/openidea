@@ -1373,6 +1373,7 @@ pub fn default_limits(m: &Machine) -> Limits {
         builders: members - testers,
         testers,
         review_ms: (m.now_ms > 0.0).then_some(m.now_ms + 17.0 * DAY_MS),
+        quick_tokens: quick_tokens(),
     }
 }
 
@@ -1405,6 +1406,7 @@ fn default_delegation(goal: &str, branch: &str, p: &ProjectFacts) -> Delegation 
         // Nothing of the factory is in the project's history yet, and it stays so.
         own_files: OwnFiles::KeptOut,
         knowledge_files: OwnFiles::KeptOut,
+        steps: WorkSteps::default(),
     }
 }
 

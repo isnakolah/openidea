@@ -149,6 +149,7 @@ pub(super) fn card(
         person_judges: vec!["That it looks as designed".into()],
         fixes: Vec::new(),
         repository: None,
+        way: None,
     }
 }
 

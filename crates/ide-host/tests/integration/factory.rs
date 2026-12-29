@@ -327,6 +327,7 @@ async fn add(factory: &Factory, title: &str) -> u32 {
         person_judges: vec![],
         fixes: vec![],
         repository: None,
+        way: None,
     };
     let request = FactoryRequest { id: format!("add {title}"), action: FactoryAction::AddTask { task } };
     let receipt = factory.act(Actor::Person, request).await.unwrap();

@@ -2,7 +2,7 @@
 
 use super::view::listed;
 use super::{
-    Undo, access, brief, commits, heal, learn, moved, on_word, repositories, review, talk, team, work, worked,
+    Undo, access, brief, commits, heal, learn, moved, on_word, quick, repositories, review, talk, team, work, worked,
 };
 use crate::change::Change;
 use crate::limits;
@@ -66,6 +66,7 @@ pub(super) fn blank(kind: DecisionKind, task: Option<u32>, question: String) -> 
         answered_ms: None,
         revision: 1,
         repository: None,
+        fault: None,
     }
 }
 
@@ -1072,6 +1073,7 @@ fn take_back(c: &mut Change<'_>, change: &LeadChange, undo: Undo) -> IdeResult<(
         Undo::Placed { task, before, after, ruled_out } => {
             repositories::undo_place(c, task, before, after.as_deref(), ruled_out)
         }
+        Undo::Dropped { task } => quick::bring_back(c, task),
         // Nothing else keeps it.
         Undo::Standing => Ok(()),
         Undo::SkillOff { skill } => heal::skill_on(c, &skill),

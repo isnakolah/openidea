@@ -1874,6 +1874,7 @@ pub(super) mod tests {
             unsteady: vec![],
             unchecked: vec![],
             recovery_kept: true,
+            built: false,
         });
         home.state.tasks.insert(id, task);
         (at, path)
@@ -2721,6 +2722,7 @@ pub(super) mod tests {
             builders: 3,
             testers: 2,
             review_ms: None,
+            quick_tokens: 150_000.0,
         };
         assert!(build_env(&limits, 3).contains(&("CARGO_BUILD_JOBS".into(), "2".into())));
         assert!(build_env(&limits, 20).contains(&("MAKEFLAGS".into(), "-j1".into())));

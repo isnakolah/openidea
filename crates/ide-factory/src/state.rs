@@ -145,6 +145,11 @@ pub enum EffectKind {
     PrepareTry {
         version: u32,
     },
+    /// The person dropped a quick task: keep its last commit and what is in none under its hidden ref, then
+    /// remove its folder and its branch. [`EffectOutcome::WorkDropped`]; a failure has changed nothing.
+    DropWork,
+    /// Make the branch and the folder of a dropped task again. [`EffectOutcome::Workspace`].
+    BringWorkBack,
     CleanUp {
         task: Option<u32>,
         /// Also the person's old saved uncommitted files ([`FactoryAction::CleanUp`]).
@@ -259,6 +264,11 @@ pub enum EffectOutcome {
     /// Jira does not make it. The part goes on without a key.
     SubTaskRefused {
         reason: String,
+    },
+    /// `tip`: the task's last commit. `saved`: a commit on it with what was in no commit.
+    WorkDropped {
+        tip: Option<String>,
+        saved: Option<String>,
     },
     Cleaned {
         receipt: CleanupReceipt,
@@ -497,6 +507,41 @@ pub struct TaskRecord {
     /// proposed for it again.
     #[serde(default)]
     pub ruled_out: BTreeSet<RepositoryId>,
+    /// The steps the work on it takes, fixed when it is made.
+    #[serde(default)]
+    pub work_steps: WorkSteps,
+    /// Of a quick task, which is one with none of these steps.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quick: Option<Quick>,
+}
+
+/// What the factory counts and keeps of a quick task.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Quick {
+    /// Used so far, over all its sessions. Never goes down.
+    pub tokens: f64,
+    /// What "Go On" gave beyond the limit.
+    pub granted: f64,
+    /// Builds that failed in a row.
+    pub build_tries: u32,
+    /// While it is being kept.
+    pub suite: Option<SuiteProgress>,
+    pub dropped: Option<Dropped>,
+}
+
+/// A quick task the person dropped, until the cleanup.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Dropped {
+    pub at_ms: f64,
+    /// Asked again by Undo.
+    pub question: String,
+    pub branch: Option<String>,
+    /// The task's last commit; `None` until the host is done.
+    pub tip: Option<String>,
+    /// A commit on `tip` with what was in no commit.
+    pub saved: Option<String>,
 }
 
 /// What the Lead wrote about where a task stands.
@@ -784,6 +829,7 @@ impl State {
                 commit: CommitRules::default(),
                 own_files: OwnFiles::default(),
                 knowledge_files: OwnFiles::KeptOut,
+                steps: WorkSteps::default(),
             },
             team: Vec::new(),
             limits: Limits {
@@ -794,6 +840,7 @@ impl State {
                 builders: 1,
                 testers: 1,
                 review_ms: None,
+                quick_tokens: quick_tokens(),
             },
             tasks: BTreeMap::new(),
             members: Vec::new(),
@@ -917,6 +964,7 @@ impl TaskRecord {
                 parts: None,
                 kind: None,
                 designs: None,
+                quick: None,
             },
             goal: String::new(),
             includes: Vec::new(),
@@ -987,6 +1035,8 @@ impl TaskRecord {
             parts: Vec::new(),
             left: Vec::new(),
             ruled_out: BTreeSet::new(),
+            work_steps: WorkSteps::default(),
+            quick: None,
         }
     }
 

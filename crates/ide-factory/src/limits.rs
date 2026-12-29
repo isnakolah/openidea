@@ -478,6 +478,7 @@ fn put_back(now: &Limits, before: &Limits, after: &Limits) -> Limits {
         builders: one(&now.builders, &before.builders, &after.builders),
         testers: one(&now.testers, &before.testers, &after.testers),
         review_ms: one(&now.review_ms, &before.review_ms, &after.review_ms),
+        quick_tokens: one(&now.quick_tokens, &before.quick_tokens, &after.quick_tokens),
     }
 }
 
@@ -496,6 +497,7 @@ fn within(limits: &Limits, owner: &Limits) -> Limits {
         builders: limits.builders.min(owner.builders),
         testers: limits.testers.min(owner.testers),
         review_ms: least(limits.review_ms, owner.review_ms),
+        quick_tokens: limits.quick_tokens.min(owner.quick_tokens),
     }
 }
 
@@ -1166,6 +1168,7 @@ pub fn ask_to_raise(change: &mut Change<'_>, resource: Resource) {
         answered_ms: None,
         revision: 1,
         repository: None,
+        fault: None,
     });
     change.effect(None, EffectKind::Notify { title: question, text: why.into(), decision: Some(id), in_window: true });
 }
@@ -1594,6 +1597,7 @@ pub(crate) mod fixture {
             builders: 3,
             testers: 2,
             review_ms: None,
+            quick_tokens: quick_tokens(),
         };
         State {
             revision: 1,
@@ -1631,6 +1635,7 @@ pub(crate) mod fixture {
             answered_ms: None,
             revision: 1,
             repository: None,
+            fault: None,
         }
     }
 

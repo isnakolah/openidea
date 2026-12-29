@@ -57,6 +57,68 @@ ipc! {
     /// The Committer sorts what a hand-over changed and writes the commits. It never holds a task.
     enum Role { Lead, Builder, Committer, Tester, Designer, Architect, Reviewer, Specialist }
 }
+ipc! {
+    /// Which steps the work on a task takes. Building it, the whole suite and landing are always among them.
+    #[derive(Copy, Eq)]
+    struct WorkSteps {
+        /// The Lead writes what must be true before anybody builds.
+        checks: bool,
+        /// A Committer sorts the change into commits.
+        commits: bool,
+        /// A Tester tries it in another copy.
+        test: bool,
+    }
+}
+impl WorkSteps {
+    /// A quick task: one Builder, and the person looks at the result.
+    pub const QUICK: Self = Self { checks: false, commits: false, test: false };
+
+    pub fn is_quick(self) -> bool {
+        self == Self::QUICK
+    }
+
+    /// A Tester goes through the checks, so there have to be some.
+    pub fn sound(self) -> bool {
+        self.checks || !self.test
+    }
+}
+impl Default for WorkSteps {
+    fn default() -> Self {
+        Self { checks: true, commits: true, test: true }
+    }
+}
+ipc! { enum TaskWay { Quick, WithChecks } }
+ipc! {
+    /// What the card of a quick task shows.
+    struct QuickCard {
+        /// Fresh input and output of all its sessions. An estimate while a turn runs.
+        #[specta(type = Num)]
+        tokens: f64,
+        /// Where the Builder stops and the person is asked.
+        #[specta(type = Num)]
+        cap: f64,
+        /// While it is being kept.
+        suite: Option<SuiteProgress>,
+    }
+}
+ipc! {
+    #[derive(Copy, Default, Eq)]
+    struct SuiteProgress { done: u32, total: Option<u32> }
+}
+ipc! {
+    /// Where a build or a test failed.
+    #[derive(Default)]
+    struct Fault {
+        /// In the task's folder.
+        file: Option<String>,
+        /// 0-based.
+        line: Option<u32>,
+        /// What is wrong, one sentence.
+        text: Option<String>,
+        /// The line itself.
+        code: Option<String>,
+    }
+}
 ipc! { enum CheckState { NotRun, Running, Passed, Failed, NoRunner } }
 
 ipc! {
@@ -190,6 +252,9 @@ ipc! {
         /// The designs it builds; of a story with sub-tasks those of all of them.
         #[serde(default)]
         designs: Option<CardDesigns>,
+        /// A quick task: one Builder, no checks, and the person looks before it lands.
+        #[serde(default)]
+        quick: Option<QuickCard>,
     }
 }
 ipc! { enum TaskKind { Story } }
@@ -1431,6 +1496,9 @@ ipc! {
         /// Checks that could not be run on the integrated result, and count for nothing.
         #[serde(default)]
         unchecked: Vec<Unchecked>,
+        /// A build ran on the merged result and passed.
+        #[serde(default)]
+        built: bool,
     }
 }
 ipc! {
@@ -1518,6 +1586,9 @@ ipc! {
         /// The repository it is about; `None` is home.
         #[serde(default)]
         repository: Option<RepositoryId>,
+        /// Where the build or the suite of a quick task failed.
+        #[serde(default)]
+        fault: Option<Fault>,
     }
 }
 
@@ -1743,8 +1814,17 @@ ipc! {
         /// Work stops here until the person renews it.
         #[specta(type = Option<Num>)]
         review_ms: Option<f64>,
+        /// Tokens of a quick task: there its Builder stops and the person is asked.
+        #[serde(default = "quick_tokens")]
+        #[specta(type = Num)]
+        quick_tokens: f64,
     }
 }
+
+pub(crate) fn quick_tokens() -> f64 {
+    150_000.0
+}
+
 ipc! {
     struct Meter {
         #[specta(type = Num)]
@@ -2090,6 +2170,9 @@ ipc! {
         /// until the person chooses otherwise.
         #[serde(default = "kept_out")]
         knowledge_files: OwnFiles,
+        /// The steps of a new task. One that was made keeps its own.
+        #[serde(default)]
+        steps: WorkSteps,
     }
 }
 
@@ -4301,6 +4384,9 @@ ipc! {
         /// Where it is worked on; `None` is home, or the repository of its parent.
         #[serde(default)]
         repository: Option<RepositoryId>,
+        /// `None`: as the project's workflow says.
+        #[serde(default)]
+        way: Option<TaskWay>,
     }
 }
 /// What to change about the plan; the rest stays. Without `text` the changed parts are written into

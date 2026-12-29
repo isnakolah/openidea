@@ -54,6 +54,7 @@ pub(crate) fn new_task(title: &str) -> NewTask {
         person_judges: vec![],
         fixes: vec![],
         repository: None,
+        way: None,
     }
 }
 
@@ -94,6 +95,7 @@ pub(crate) fn landing(commit: &str, at_ms: f64) -> Landing {
         unsteady: vec![],
         unchecked: vec![],
         recovery_kept: true,
+        built: false,
     }
 }
 

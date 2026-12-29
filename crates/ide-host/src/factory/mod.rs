@@ -33,6 +33,7 @@ pub(crate) mod on_word;
 mod permit;
 mod prompts;
 pub mod push_check;
+mod quick;
 pub mod reading;
 pub mod repositories;
 pub mod resources;

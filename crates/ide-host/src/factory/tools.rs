@@ -1385,6 +1385,7 @@ async fn call(
                     fixes: p.fixes,
                     // Left out: that of its parent, else the project's own.
                     repository: p.repository.map(|r| r.trim().to_owned()).filter(|r| !r.is_empty()),
+                    way: None,
                 },
             }
         }
