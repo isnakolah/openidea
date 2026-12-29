@@ -19159,5 +19159,8 @@
   "The limits are changed.": "The limits are changed.",
   "New starts wait at a limit. Nothing that runs is stopped, but a quick task asks at its own.": "New starts wait at a limit. Nothing that runs is stopped, but a quick task asks at its own.",
   "Everything the project needs is counted: the IDE with its language servers and index, and in every worktree the agents, runs, tests, builds and terminals. At a limit, new starts wait in line. Nothing that runs is stopped, but a quick task asks at its own.": "Everything the project needs is counted: the IDE with its language servers and index, and in every worktree the agents, runs, tests, builds and terminals. At a limit, new starts wait in line. Nothing that runs is stopped, but a quick task asks at its own.",
-  "A pull request needs every step.": "A pull request needs every step."
+  "A pull request needs every step.": "A pull request needs every step.",
+  "It could not land in {branch}. What now?": "It could not land in {branch}. What now?",
+  "It could not land in {branch}. Nothing landed.": "It could not land in {branch}. Nothing landed.",
+  "Nothing has landed. {why}.": "Nothing has landed. {why}."
 }

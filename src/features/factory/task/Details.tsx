@@ -34,7 +34,7 @@ import {
   type StatusKind,
 } from "@/ui";
 import { useDeliveryRows } from "../azure/band/deliveryRows";
-import { isFixed, landsHere } from "../board/model";
+import { isFixed, landsHere, landsIn } from "../board/model";
 import { isKept, quickAsk } from "../board/quickRun";
 import { isFollowable } from "../follow/rows";
 import { holderOf, isRunning } from "../place/rows";
@@ -565,7 +565,7 @@ function useWorkRows(detail: TaskDetail, needs: readonly Need[], factory: Factor
     { id: "build", label: merges ? tx("Whole suite") : tx("Build"), ...build() },
     {
       id: "merged",
-      label: merges ? tx`In ${landing?.branch ?? factory.delegation.branch}` : tx("Merged"),
+      label: merges ? tx`In ${landing?.branch ?? landsIn(card, factory)}` : tx("Merged"),
       ...merged(),
     },
     ...delivered,

@@ -183,7 +183,7 @@ function answers(ask: Decision, card: TaskCard, open: ItemRow): MenuItem[] {
 
 async function answer(ask: Decision, option: DecisionOption): Promise<void> {
   // Read before the answer, which can make it a full task.
-  const quick = quickAsk(ask, cardOf(ask.task)) !== null;
+  const quick = !!cardOf(ask.task)?.quick;
   const outcome = await answerDecision(ask, option.id);
   if (outcome === "done") sayAnswered(ask, option, quick);
   else if (outcome === "stale") tell(tx("The question changed in the meantime. Read it again."));

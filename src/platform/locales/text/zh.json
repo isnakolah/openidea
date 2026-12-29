@@ -25723,5 +25723,8 @@
   "The limits are changed.": "限制已更改。",
   "New starts wait at a limit. Nothing that runs is stopped, but a quick task asks at its own.": "达到限制时，新的启动会等待。正在运行的不会被停止，但快速任务达到自己的限制时会询问你。",
   "Everything the project needs is counted: the IDE with its language servers and index, and in every worktree the agents, runs, tests, builds and terminals. At a limit, new starts wait in line. Nothing that runs is stopped, but a quick task asks at its own.": "项目所需的一切都计算在内：IDE 及其语言服务器和索引，以及每个工作树中的智能体、运行、测试、构建和终端。达到限制时，新的启动会排队等待。正在运行的不会被停止，但快速任务达到自己的限制时会询问你。",
-  "A pull request needs every step.": "拉取请求需要每个步骤。"
+  "A pull request needs every step.": "拉取请求需要每个步骤。",
+  "It could not land in {branch}. What now?": "无法合入 {branch}。接下来怎么办？",
+  "It could not land in {branch}. Nothing landed.": "无法合入 {branch}。没有合入任何内容。",
+  "Nothing has landed. {why}.": "没有合入任何内容。{why}。"
 }

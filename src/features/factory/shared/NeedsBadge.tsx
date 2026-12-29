@@ -187,7 +187,7 @@ function Question({ decision: asked, anchor }: Asked) {
       });
     else {
       if (note !== null) setDraft(draftOf(decision, option), "");
-      sayAnswered(decision, option, quick !== null);
+      sayAnswered(decision, option, !!card?.quick);
     }
     if (useAsked.getState().asked?.decision.id === asked.id) close();
     focusCard(name, anchor);
