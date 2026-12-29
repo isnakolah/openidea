@@ -488,6 +488,7 @@ export function factsAt(kase: SetupCase, step: number): SetupFacts {
           : [{ path: "orders", uncommitted: 0, here: true }],
     oldBranches: step >= 1 && isIn ? 3 : 0,
     git: "ready",
+    branch: step >= 1 ? { main: "main", here: "main", ahead: 0 } : null,
     commitsRead: step >= 5 ? (kase === "noGit" ? 1 : nothing ? 12 : 412) : 0,
   };
 }

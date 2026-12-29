@@ -1012,6 +1012,8 @@
   "factory.setup.testers": "{count} 个测试者",
   "factory.setup.skills": "{count} 个技能",
   "factory.setup.pass": "{count} 项通过",
+  "factory.setup.mainIsBehind": "你在此工作；{branch} 落后 {count} 个提交",
+  "factory.setup.youAreAhead": "你在 {branch} 上，领先 {count} 个提交",
   "factory.setup.fail": "{count} 项失败",
   "factory.setup.failOf": "{total} 项中有 {count} 项失败",
   "factory.setup.fact": "{name}：{value}",

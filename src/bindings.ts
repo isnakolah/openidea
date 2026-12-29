@@ -30827,6 +30827,19 @@ export type Setup = {
 	design?: SetupDesign,
 };
 
+/**  The branches the factory may work from; the chosen one is [`Delegation::branch`]. */
+export type SetupBranch = {
+	/**  The main one. */
+	main: string,
+	/**  The one the person works on. */
+	here: string,
+	/**
+	 *  Commits it has that the chosen one has not, or the main one when it is the chosen one;
+	 *  0 also while that is not counted.
+	 */
+	ahead: number,
+};
+
 export type SetupCommand = "build" | "tests";
 
 /**  How the Built side of the design book is filled, and the project's command when it has one. */
@@ -30865,7 +30878,9 @@ toTeam?: string | null } |
 /**  Answers a line of the talk ([`SetupLine::id`]). */
 { type: "answerQuestion"; line: string; text: string } | 
 /**  How the Built side of the design book is filled. */
-{ type: "setDesign"; by: DesignBuiltBy; capture: string | null };
+{ type: "setDesign"; by: DesignBuiltBy; capture: string | null } | 
+/**  The branch the factory works from and finished work goes to. */
+{ type: "setBranch"; branch: string };
 
 /**  What was found out about the project itself. */
 export type SetupFacts = {
@@ -30879,6 +30894,8 @@ export type SetupFacts = {
 	oldBranches: number,
 	git: GitState,
 	commitsRead: number,
+	/**  Where the factory's branch was chosen from; `None` until the branches are read. */
+	branch?: SetupBranch | null,
 };
 
 export type SetupFile = {

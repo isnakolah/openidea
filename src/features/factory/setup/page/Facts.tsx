@@ -1,11 +1,13 @@
 /** What was found, in cells of one line; each is corrected where it stands. */
 import clsx from "clsx";
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { executeAction } from "@/platform/actions";
 import { tx, useTx } from "@/platform/i18n";
 import type { DesignBuiltBy, Setup } from "@/platform/ipc";
-import { Icon, Menu, tooltipAttrs, type MenuItem } from "@/ui";
+import { Button, Icon, Menu, tooltipAttrs, type MenuItem } from "@/ui";
 import { breathing, mo } from "@/ui/motion";
+import { isOffered } from "../../shared/trackers";
+import { workFrom } from "../plan/corrections";
 import { change } from "../Review";
 import { editSetup, useSetup } from "../store";
 import {
@@ -28,6 +30,22 @@ const WAITS = [styles.short, styles.long, styles.middle];
 /** Cells this close are the same row or column, and further than this is another one. */
 const SAME = 8;
 const AWAY = 4;
+
+/** The main branch, the one the person is on, and the chosen one when it is neither. */
+function branchItems({ facts, delegation, reading }: Setup): MenuItem[] {
+  const now = delegation.branch;
+  const names = [facts?.branch?.main ?? now, facts?.branch?.here ?? now, now];
+  return [...new Set(names)].map((branch) => ({
+    label: branch,
+    verbatim: true,
+    checked: branch === now,
+    disabled: reading,
+    why: reading ? tx("The project is still being read") : undefined,
+    run: () => {
+      if (branch !== now) void workFrom(branch);
+    },
+  }));
+}
 
 function finishItems(setup: Setup, canOpen: boolean): MenuItem[] {
   const now = finishOf(setup.delegation);
@@ -99,6 +117,7 @@ function designItems({ design }: Setup, command: string | null): MenuItem[] {
 }
 
 const MENU_TITLES: Readonly<Record<MenuFact, string>> = {
+  branch: "The branch the team works from",
   finish: "What happens to finished work",
   limits: "How much runs at once",
   design: "Design",
@@ -128,6 +147,7 @@ export function Facts({ setup, readOnly = false }: { setup: Setup; readOnly?: bo
   const look = useSetup((s) => s.look);
   const open = useSetup((s) => s.open);
   const root = useRef<HTMLDivElement>(null);
+  const offer = useId();
   const [menu, setMenu] = useState<{ fact: MenuFact; anchor: HTMLElement } | null>(null);
   // The host forgets the command of a way that is not chosen; here it can be chosen again.
   const chosen = setup.design?.capture ?? null;
@@ -202,7 +222,8 @@ export function Facts({ setup, readOnly = false }: { setup: Setup; readOnly?: bo
     );
   };
 
-  return (
+  const offered = readOnly || setup.reading ? undefined : setup.sources.find(isOffered);
+  const cells = (
     <div
       ref={root}
       role={readOnly ? "list" : "group"}
@@ -222,14 +243,34 @@ export function Facts({ setup, readOnly = false }: { setup: Setup; readOnly?: bo
           anchor={menu.anchor}
           title={MENU_TITLES[menu.fact]}
           items={
-            menu.fact === "finish"
-              ? finishItems(setup, !!look?.canOpenPullRequests)
-              : menu.fact === "limits"
-                ? limitItems(setup)
-                : designItems(setup, command)
+            menu.fact === "branch"
+              ? branchItems(setup)
+              : menu.fact === "finish"
+                ? finishItems(setup, !!look?.canOpenPullRequests)
+                : menu.fact === "limits"
+                  ? limitItems(setup)
+                  : designItems(setup, command)
           }
         />
       )}
     </div>
+  );
+  return (
+    <>
+      {cells}
+      {offered && (
+        <p className={styles.offer}>
+          <span id={offer}>{tx("Jira is signed in here, and this project does not name its tickets.")}</span>
+          <Button
+            variant="ghost"
+            size="small"
+            aria-describedby={offer}
+            onClick={() => void executeAction("factory.setup.source.bringBack", { source: offered.id })}
+          >
+            Add It
+          </Button>
+        </p>
+      )}
+    </>
   );
 }

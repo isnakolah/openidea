@@ -94,6 +94,7 @@ const facts = (over: Partial<SetupFacts> = {}): SetupFacts => ({
   oldBranches: 0,
   git: "ready",
   commitsRead: 412,
+  branch: { main: "main", here: "daily", ahead: 1204 },
   ...over,
 });
 const found = (id: string, title: string, over: Partial<FoundTask> = {}): FoundTask => ({
@@ -581,6 +582,7 @@ describe("the facts", () => {
       build: "Build: dotnet build, not tried yet",
       tests: "Tests: dotnet test, 311 pass",
       run: "Run: Orders API, Web Shop",
+      branch: "Branch: main, you are on daily, 1,204 commits ahead",
       finish: "Finished work: Pull request to main",
       only: "Only you: Payments, deploy, 1 more",
       limits: "Limits: 3 Builders, 1 Tester, $40",
@@ -689,6 +691,36 @@ describe("the facts", () => {
       type: "setDelegation",
       delegation: expect.objectContaining({ autoLand: true, landing: { type: "merge" } }),
     });
+  });
+
+  it("works from the branch that is chosen, and reads and tries it there", async () => {
+    const { delegation } = setup();
+    const now = setup({ delegation: { ...delegation, branch: "main", autoLand: true, landing: { type: "merge" } } });
+    const next = { ...now, revision: now.revision + 1, delegation: { ...now.delegation, branch: "daily" } };
+    await show(now);
+    client.setupEdit.mockResolvedValue(next);
+    client.setupStart.mockResolvedValue(next);
+    await press(/^Branch/);
+    expect(item(/^main/).getAttribute("aria-checked")).toBe("true");
+    await act(async () => fireEvent.click(item(/^daily/)));
+    expect(client.setupEdit).toHaveBeenCalledWith(now.revision, { type: "setBranch", branch: "daily" });
+    await waitFor(() => expect(client.setupStart).toHaveBeenCalledOnce());
+    expect(says(next)).toMatchObject({
+      branch: "Branch: daily, you work here; main is 1,204 commits behind",
+      finish: "Finished work: Merged into daily",
+    });
+  });
+
+  it("offers a tracker the project does not name, and reads it only when it is added", async () => {
+    const detail = "Jira is signed in here, and this project does not name its tickets";
+    const sources = [{ ...setup().sources[0]!, id: "jira", title: "Jira", state: "skipped" as const, detail }];
+    await show(setup({ sources }));
+    expect(screen.getByText(`${detail}.`)).toBeInTheDocument();
+    await press("Add It");
+    expect(executeAction).toHaveBeenCalledWith("factory.setup.source.bringBack", { source: "jira" });
+    cleanup();
+    await show(setup({ sources: [{ ...sources[0]!, detail: "You left it out" }] }));
+    expect(screen.queryByRole("button", { name: "Add It" })).toBeNull();
   });
 
   it("sets how much runs at once, or opens each limit", async () => {

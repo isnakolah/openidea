@@ -14,7 +14,7 @@ use ide_azure_devops::{
 use ide_core::error::ErrorKind;
 use ide_core::{CancellationToken, IdeError, IdeResult};
 use ide_factory::engine::mirror::MirroredTicket;
-use ide_factory::setup::{TicketFact, Tie, closes, refs, scrub, short};
+use ide_factory::setup::{OFFERED, TicketFact, Tie, closes, refs, scrub, short};
 use ide_factory::{MirrorKind, Setup, SetupFile, TaskState};
 use ide_github::GhApiRequest;
 use ide_jira::{JiraClient, JiraSite, is_issue_key};
@@ -27,6 +27,8 @@ use std::sync::Arc;
 /// The newest pull requests of each of the four lists asked for.
 const MOST_ADO_PULLS: u32 = 50;
 const MOST_ADO_ITEMS: usize = 40;
+/// Jira projects that are looked up when none of the person's tickets is in one of them.
+const MOST_LOOKED_UP: usize = 5;
 /// The person's own open pull requests whose comments are read.
 pub(in crate::factory) const MOST_OWN_PULLS: usize = 20;
 
@@ -248,28 +250,30 @@ pub(super) async fn jira_site(host: &Host, window: &str) -> IdeResult<Option<Sit
 
 /// The tickets the board shows, read the way the board reads them. `keys`: tickets the project
 /// names. A site from the person's settings has the tickets of all their work, and only those of
-/// the Jira projects in `keys` belong here.
+/// the Jira projects in `keys` belong here. Without any it is only offered, and nothing is asked of
+/// it, unless the person `added` it: then without keys all their tickets there belong here.
 pub(super) async fn jira(
     host: &Arc<Host>,
     window: &str,
     root: &Path,
     keys: &[String],
+    added: bool,
     cancel: &CancellationToken,
 ) -> IdeResult<Read> {
     let not_used = || Read::NotUsed("No Jira site is set for this project".into());
     let Some(from) = jira_site(host, window).await? else { return Ok(not_used()) };
     let own = from != SiteSource::Workflow;
-    if own && !keys.iter().any(|k| is_issue_key(k)) {
-        return Ok(Read::NotUsed("No commit or session names a Jira ticket, so there is nothing to look up".into()));
-    }
     let status = crate::ops::jira::jira_auth_status(host, window, None).await?;
     if !status.pat_saved && !status.env_pat {
         return Ok(Read::NotSignedIn("Not signed in to Jira here".into()));
     }
+    if own && !added && !keys.iter().any(|k| is_issue_key(k)) {
+        return Ok(Read::NotUsed(OFFERED.into()));
+    }
     let read = async {
         if own {
             let client = crate::ops::jira::client_for(host, Some(window), None).await?;
-            return own_site(&client, keys, cancel).await;
+            return own_site(&client, keys, added, cancel).await;
         }
         let Some(board) = mirror::read(host, root, &[], cancel).await? else { return Ok(not_used()) };
         let (client, workflow) = review::jira(host, root).await?;
@@ -289,8 +293,9 @@ pub(super) async fn jira(
     }
 }
 
-/// The board's lists from the site of the person's settings, without the tickets of other work.
-async fn own_site(client: &JiraClient, keys: &[String], cancel: &CancellationToken) -> IdeResult<Read> {
+/// The board's lists from the site of the person's settings, without the tickets of other work. A
+/// site that has none of the projects in `keys` is not the one they name.
+async fn own_site(client: &JiraClient, keys: &[String], added: bool, cancel: &CancellationToken) -> IdeResult<Read> {
     let projects: BTreeSet<&str> = keys.iter().filter_map(|k| project_of(k)).collect();
     let assigned = ide_jira::api::search_commented(client, mirror::ASSIGNED, mirror::MOST, cancel).await?;
     // As on the board, a site that refuses this one still shows the person's own.
@@ -299,7 +304,7 @@ async fn own_site(client: &JiraClient, keys: &[String], cancel: &CancellationTok
     let mut tickets: Vec<TicketFact> = Vec::new();
     for (issues, kind) in [(assigned, MirrorKind::Assigned), (following, MirrorKind::Following)] {
         for issue in issues {
-            let here = project_of(&issue.key).is_some_and(|p| projects.contains(p));
+            let here = projects.is_empty() || project_of(&issue.key).is_some_and(|p| projects.contains(p));
             if here && !tickets.iter().any(|t| t.label == issue.key) {
                 tickets.push(jira_ticket(&mirror::ticket(&issue, kind, None, &[])));
             }
@@ -307,7 +312,20 @@ async fn own_site(client: &JiraClient, keys: &[String], cancel: &CancellationTok
     }
     let total = match main_project(tickets.iter().map(|t| t.label.as_str())) {
         Some(project) => open_in_project(client, project, cancel).await,
-        None => None,
+        // Perhaps none is theirs, or the keys are of another site or made up.
+        None => {
+            let mut total = None;
+            for project in projects.iter().take(MOST_LOOKED_UP) {
+                total = open_in_project(client, project, cancel).await;
+                if total.is_some() {
+                    break;
+                }
+            }
+            if total.is_none() && !added {
+                return Ok(Read::NotUsed(OFFERED.into()));
+            }
+            total
+        }
     };
     Ok(Read::Tickets { tickets, cut: false, total })
 }
@@ -594,8 +612,9 @@ mod tests {
         }})
     }
 
-    /// A Jira site on this computer: the person's tickets, those they follow and the count.
-    async fn site(assigned: Vec<Value>, following: Vec<Value>, open: u32) -> JiraSite {
+    /// A Jira site on this computer: the person's tickets, those they follow and the count of the
+    /// project; `None`: it has no such project.
+    async fn site(assigned: Vec<Value>, following: Vec<Value>, open: Option<u32>) -> JiraSite {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let site = JiraSite::parse(&format!("http://{}", listener.local_addr().unwrap())).unwrap();
         tokio::spawn(async move {
@@ -615,10 +634,12 @@ mod tests {
                 } else if line.contains("currentUser") {
                     (assigned.clone(), assigned.len() as u32)
                 } else {
-                    (Vec::new(), open)
+                    (Vec::new(), open.unwrap_or(0))
                 };
+                let is_count = !line.contains("watcher") && !line.contains("currentUser");
+                let status = if is_count && open.is_none() { "400 Bad Request" } else { "200 OK" };
                 let body = json!({ "startAt": 0, "total": total, "issues": issues }).to_string();
-                let head = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close";
+                let head = format!("HTTP/1.1 {status}\r\nContent-Type: application/json\r\nConnection: close");
                 let answer = format!("{head}\r\nContent-Length: {}\r\n\r\n{body}", body.len());
                 let _ = stream.write_all(answer.as_bytes()).await;
             }
@@ -633,15 +654,29 @@ mod tests {
             issue("HR-12", "Plan the holidays", "Ida Holm"),
         ];
         let following = vec![issue("ORD-806", "Show the queue", "Noor Bakr")];
-        let site = site(assigned, following, 31).await;
+        let site = site(assigned, following, Some(31)).await;
         let client = JiraClient::new(site.clone(), ide_jira::Auth::only_pat("made-up".into()));
-        let read = own_site(&client, &["ORD-1".into()], &CancellationToken::new()).await.unwrap();
+        let read = own_site(&client, &["ORD-1".into()], false, &CancellationToken::new()).await.unwrap();
         let Read::Tickets { tickets, total, .. } = read else { panic!("{read:?}") };
         let seen: Vec<_> = tickets.iter().map(|t| (t.label.as_str(), t.mine, t.column)).collect();
         let building = Some(TaskState::Building);
         assert_eq!(seen, [("ORD-733", true, building), ("ORD-806", false, building)], "other work stays out");
         assert_eq!(total, Some(31));
         assert_eq!(tickets[0].url, Some(site.browse_url("ORD-733")));
+
+        // Added by the person, and nothing names a project of it.
+        let read = own_site(&client, &[], true, &CancellationToken::new()).await.unwrap();
+        let Read::Tickets { tickets, .. } = read else { panic!("{read:?}") };
+        assert_eq!(tickets.len(), 3, "all of theirs");
+    }
+
+    #[tokio::test]
+    async fn a_site_without_the_named_project_is_only_offered() {
+        // It answers no search about a project it does not have.
+        let site = site(vec![issue("HR-12", "Plan the holidays", "Ida Holm")], Vec::new(), None).await;
+        let client = JiraClient::new(site, ide_jira::Auth::only_pat("made-up".into()));
+        let read = own_site(&client, &["ORD-123".into()], false, &CancellationToken::new()).await.unwrap();
+        assert_eq!(read, Read::NotUsed(OFFERED.into()));
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -658,13 +693,13 @@ mod tests {
         let keys = ["ORD-733".to_owned()];
 
         assert_eq!(jira_site(&host, "main").await.unwrap(), None);
-        let read = jira(&host, "main", &root, &keys, &cancel).await.unwrap();
+        let read = jira(&host, "main", &root, &keys, false, &cancel).await.unwrap();
         assert_eq!(read, Read::NotUsed("No Jira site is set for this project".into()));
 
         host.jira_pats.set("tickets.example.org", "made-up").unwrap();
         assert_eq!(jira_site(&host, "main").await.unwrap(), Some(SiteSource::Saved));
-        let read = jira(&host, "main", &root, &[], &cancel).await.unwrap();
-        assert!(matches!(read, Read::NotUsed(_)), "nothing says that the project uses it: {read:?}");
+        let read = jira(&host, "main", &root, &[], false, &cancel).await.unwrap();
+        assert_eq!(read, Read::NotUsed(OFFERED.into()), "nothing says that the project uses it");
 
         std::fs::create_dir_all(root.join(".openidea")).unwrap();
         std::fs::write(root.join(workflow::FILE), NAMED).unwrap();
@@ -678,7 +713,9 @@ mod tests {
     fn a_branch_names_its_ticket() {
         assert_eq!(branch_keys("feature/ORD-815-allergens"), ["ORD-815"]);
         assert_eq!(branch_keys("refs/remotes/origin/ORD-806"), ["ORD-806"]);
-        assert!(branch_keys("staff-view").is_empty() && branch_keys("release-2").is_empty());
+        for name in ["staff-view", "release-2", "fix-22", "pr-18", "layout-418", "feature/gaps-24"] {
+            assert!(branch_keys(name).is_empty(), "{name}");
+        }
     }
 
     #[test]

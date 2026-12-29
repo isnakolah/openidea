@@ -23,6 +23,7 @@ export type FactId =
   | "build"
   | "tests"
   | "run"
+  | "branch"
   | "finish"
   | "only"
   | "limits"

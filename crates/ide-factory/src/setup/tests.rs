@@ -416,6 +416,35 @@ fn a_skipped_source_leaves_nothing_behind() {
 }
 
 #[test]
+fn a_chosen_branch_changes_nothing_else_and_asks_for_new_proof() {
+    let mut r = review(Evidence {
+        project: ProjectFacts { branch: "main".into(), here: "daily".into(), ..Default::default() },
+        ..Default::default()
+    });
+    r.source(source::COMMITS).unwrap().state = SourceState::Done;
+    r.facts().branch = Some(SetupBranch { main: "main".into(), here: "daily".into(), ahead: 2 });
+    r.facts().found_command(SetupCommand::Tests, Some("dotnet test".into()), None);
+    r.facts().passed(SetupCommand::Tests, 10.0, Some((3, 3)));
+    let mut delegation = r.setup.delegation.clone();
+    delegation.auto_land = true;
+    edit(&mut r, SetupEdit::SetDelegation { delegation });
+    edit(&mut r, SetupEdit::SetBranch { branch: "main".into() });
+    assert_eq!(r.facts().tests.state, TryState::Passed, "it is the same one");
+
+    edit(&mut r, SetupEdit::SetBranch { branch: " daily ".into() });
+    assert_eq!((r.setup.delegation.branch.as_str(), r.setup.delegation.auto_land), ("daily", true));
+    assert_eq!(r.chosen_branch(), Some("daily"));
+    let tests = r.facts().tests.clone();
+    assert_eq!((tests.state, tests.command.as_deref(), tests.passed), (TryState::NotTried, Some("dotnet test"), None));
+    assert_eq!(r.source(source::COMMITS).unwrap().state, SourceState::Waiting);
+
+    // Terms that were opened before the branch was changed.
+    let delegation = Delegation { branch: "main".into(), ..r.setup.delegation.clone() };
+    edit(&mut r, SetupEdit::SetDelegation { delegation });
+    assert_eq!(r.setup.delegation.branch, "daily");
+}
+
+#[test]
 fn a_source_that_was_left_out_can_be_read_again() {
     let mut r = review(Evidence::default());
     edit(&mut r, SetupEdit::Skip { source: source::GITHUB.into() });
