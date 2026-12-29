@@ -264,7 +264,7 @@ Full capture of the product at 1112298128, then the System page alone.
 
 ## So that a repeat changes nothing
 
-Its tests and type checks pass. **Whether the repeat is clean is not known yet.**
+Its tests and type checks pass, and the repeat of the whole book is clean (see the last section).
 
 - The editor's rules moved because the capture did not know the book's own form of a rule again (a second selector for hover
   and focus, the line that names the source), took it for a new one and put it elsewhere. Joining also paired blocks for one
@@ -308,3 +308,4 @@ Full capture of the product at 26c86bdd24: 539 screens, 566 states, none failed.
 - 24 drawings are "not alike", 0.6% to 2.4%. Seven are new in that list: five of the new states, `design-change` and
   `design-choose`. In those that were looked at it is the softer look of pictures drawn smaller. `factory-design-read-only` left the list.
 - `styles/earlier.css` has one label of the Design page that the product no longer has and `next/design-view-feature` still uses.
+- A repeat of the whole book with `--check` right after it: no file differs.
