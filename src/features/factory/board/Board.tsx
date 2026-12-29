@@ -221,8 +221,8 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
     if (folder !== null) keepReview(folder, opens);
   }, [folder, opens]);
   const lanes = useMemo(
-    () => lanesOf({ cards, columns, decisions, delegation, repositories }, filter, review),
-    [cards, columns, decisions, delegation, repositories, filter, review],
+    () => lanesOf({ projectId: project, cards, columns, decisions, delegation, repositories }, filter, review),
+    [project, cards, columns, decisions, delegation, repositories, filter, review],
   );
   const filtering = isFiltered(filter);
   const visible = useMemo(

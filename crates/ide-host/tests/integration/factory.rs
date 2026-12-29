@@ -794,12 +794,34 @@ async fn starting_over_counts_from_one_and_loses_nothing() {
     app.automations.start(&app);
     let factory = app.factory.required(&app, "main").await.unwrap();
     let task = add(&factory, "write src/a.txt good").await;
-    until(&shop, &factory, "the first version", done(task)).await;
+    let state = until(&shop, &factory, "the first version", done(task)).await;
+    let landed = state.tasks[&task].candidates[0].commit.clone();
+    until(&shop, &factory, "the end of the merged branch", |_| {
+        !git(&shop.root, &["for-each-ref", "--format=%(refname)"]).contains("refs/heads/factory/")
+    })
+    .await;
+
+    // A second task has a commit that is merged nowhere.
+    std::fs::write(shop.hold(), "").unwrap();
+    let unfinished = add(&factory, "write src/c.txt good").await;
+    let state = until(&shop, &factory, "a turn at work", |s| {
+        s.tasks[&unfinished].workspace.path.is_some() && shop.turns().contains("Builder held")
+    })
+    .await;
+    let at = state.tasks[&unfinished].workspace.path.as_ref().unwrap().0.clone();
+    std::fs::write(at.join("src/half.txt"), "half\n").unwrap();
+    git(&at, &["add", "src/half.txt"]);
+    git(&at, &["commit", "-q", "-m", "Half of it"]);
+    let half = git(&at, &["rev-parse", "HEAD"]);
     drop(factory);
     ops::factory_turn_off(&app, "main").await.unwrap();
+    std::fs::remove_file(shop.hold()).unwrap();
     ops::factory_turn_on(&app, "main", true).await.unwrap();
-    let kept = git(&shop.root, &["for-each-ref", "--format=%(refname)"]);
-    assert!(kept.contains("refs/openidea/factory-before/") && kept.contains("refs/heads/factory-before-"), "{kept}");
+    let kept = git(&shop.root, &["for-each-ref", "--format=%(refname) %(objectname)"]);
+    let keeps = |under: &str, commit: &str| kept.lines().any(|l| l.starts_with(under) && l.ends_with(commit));
+    assert!(keeps("refs/heads/factory-before-", &half), "the branch of the unfinished task: {kept}");
+    assert!(keeps("refs/openidea/factory-before/", &landed), "what was merged: {kept}");
+    git(&shop.root, &["merge-base", "--is-ancestor", &landed, "main"]);
     assert!(!kept.contains("refs/openidea/factory/") && !kept.contains("refs/heads/factory/"), "{kept}");
 
     shop.activate(&app).await;
@@ -807,6 +829,8 @@ async fn starting_over_counts_from_one_and_loses_nothing() {
     let again = add(&factory, "write src/b.txt fine").await;
     assert_eq!(again, task, "the new record begins at one again");
     let state = until(&shop, &factory, "a first version again", done(again)).await;
+    let folder = &state.tasks[&again].workspace.path.as_ref().unwrap().0;
+    assert_eq!(folder.file_name().unwrap(), "factory-1", "the folder of the old task is out of its way");
     assert_eq!((state.versions.len(), landings(&shop)), (1, 2));
     assert_eq!(std::fs::read_to_string(shop.root.join("src/a.txt")).unwrap(), "good\n");
     end(app).await;

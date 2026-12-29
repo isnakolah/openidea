@@ -1709,8 +1709,11 @@ export const commands = {
 	envReload: () => typedError<EnvReloaded, IdeError>(__TAURI_INVOKE("env_reload")),
 	/**  One change asked by the person at this window. What they do with a comment or a move of a ticket outside is done there before the record says so. */
 	factoryAct: (request: FactoryRequest_Deserialize) => typedError<FactoryReceipt, IdeError>(__TAURI_INVOKE("factory_act", { request })),
-	/**  Accepts the review as read at `revision`: writes the agreement and starts the factory. */
-	factoryActivate: (revision: number) => typedError<null, IdeError>(__TAURI_INVOKE("factory_activate", { revision })),
+	/**
+	 *  Accepts the review as read at `revision`: writes the agreement and starts the factory. With
+	 *  `without_tasks` no task is started and the Lead is asked for nothing; the person chooses or creates tasks later.
+	 */
+	factoryActivate: (revision: number, withoutTasks: boolean) => typedError<null, IdeError>(__TAURI_INVOKE("factory_activate", { revision, withoutTasks })),
 	/**  Keeps a file or picture the person adds to a message. */
 	factoryAttach: (name: string, base64: string) => typedError<Proof, IdeError>(__TAURI_INVOKE("factory_attach", { name, base64 })),
 	/**  The unified diff of candidate `letter`, against its base or against another candidate. */

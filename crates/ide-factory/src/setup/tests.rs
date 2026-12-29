@@ -370,10 +370,14 @@ fn a_half_done_review_continues_after_a_restart() {
     edit(&mut r, SetupEdit::SetKind { kind: "service".into() });
     r.setup.reading = true;
     r.source(source::SESSIONS).unwrap().state = SourceState::Reading;
+    let jira = r.source(source::JIRA).unwrap();
+    jira.state = SourceState::Skipped;
+    jira.detail = "No commit or session names a Jira ticket, so there is nothing to look up".into();
     r.save(&file).unwrap();
     let mut back = Review::load(&file).unwrap().unwrap();
     assert!(!back.setup.reading);
     assert_eq!(back.source(source::SESSIONS).unwrap().state, SourceState::Waiting);
+    assert!(is_offered(back.source(source::JIRA).unwrap()), "it can be added now");
     assert_eq!(back.setup.kind.id, "service");
     assert_eq!(back.setup.found, r.setup.found);
     std::fs::write(&file, "{").unwrap();

@@ -91,12 +91,15 @@ for (const [scene, theme] of [
     await expect(button(page, /^Start on \d+ Tasks?/)).toBeVisible();
     await expect(page.locator("[data-fact]")).toHaveCount(11);
     // The three groups stand beside each other, each fact in a row of 26 px.
-    const [build, tests, branch, workflow] = await Promise.all(
-      ["build", "tests", "branch", "workflow"].map(async (id) => (await fact(page, id).boundingBox())!),
+    const [build, tests, branch, workflow, follow] = await Promise.all(
+      ["build", "tests", "branch", "workflow", "follow"].map(async (id) => (await fact(page, id).boundingBox())!),
     );
     expect(tests!.y - build!.y).toBe(26);
     expect(branch!.y).toBe(build!.y);
-    expect(workflow!.y).toBe(tests!.y);
+    expect(follow!.y).toBe(build!.y);
+    expect(branch!.x).toBeGreaterThan(build!.x);
+    expect(follow!.x).toBeGreaterThan(branch!.x);
+    expect([workflow!.x, workflow!.y - branch!.y]).toEqual([branch!.x, 26]);
     await nothingCut(page);
     done();
   });
@@ -105,6 +108,12 @@ test("facts are reached and corrected with the keyboard", async ({ page }) => {
   const done = await open(page, "SetupReady");
   await fact(page, "build").focus();
   await page.keyboard.press("ArrowRight");
+  await expect(fact(page, "branch")).toBeFocused();
+  await page.keyboard.press("Enter");
+  const menu = page.getByRole("menu");
+  await expect(menu.getByRole("menuitemcheckbox", { name: "main" })).toBeChecked();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
   await expect(fact(page, "branch")).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(fact(page, "workflow")).toBeFocused();
@@ -167,7 +176,8 @@ test("after the start the strip shows what was found, until it is dismissed", as
   const strip = page.getByRole("region", { name: "The start", exact: true });
   await expect(strip).toContainText("Your files and branches are as they were.");
   await strip.getByRole("button", { name: "What Was Found" }).click();
-  await expect(strip.getByRole("listitem")).toHaveCount(10);
+  await expect(strip.getByRole("listitem")).toHaveCount(11);
+  await expect(strip.getByRole("listitem", { name: "Branch: main", exact: true })).toBeVisible();
   await strip.getByRole("button", { name: "Dismiss" }).click();
   await expect(strip).toHaveCount(0);
   done();
@@ -233,7 +243,7 @@ test("a factory starts without tasks, and the plan waits on the board", async ({
 test("narrow, the start without tasks is in the menu only", async ({ page }) => {
   const done = await open(page, "SetupReady", 900);
   await expect(button(page, "Start Without Tasks")).toBeHidden();
-  await work(page).getByRole("button", { name: "More Actions" }).click();
+  await work(page).getByRole("button", { name: "More Actions", exact: true }).click();
   await expect(page.getByRole("menuitem", { name: /^Start Without Tasks/ })).toBeVisible();
   await nothingCut(page);
   done();

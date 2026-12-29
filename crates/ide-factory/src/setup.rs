@@ -239,6 +239,9 @@ impl Review {
             if s.state == SourceState::Reading {
                 s.state = SourceState::Waiting;
             }
+            if s.state == SourceState::Skipped && s.detail == evidence::NOTHING_TO_LOOK_UP {
+                s.detail = OFFERED.into();
+            }
         }
         // One of the version before says nothing about the design.
         review.setup.design = way_of(&review.setup.kind, &review.evidence.project, &review.edits);

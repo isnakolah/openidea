@@ -333,8 +333,9 @@ fn a_kept_approval_waits_after_a_start_without_tasks() {
     assert_eq!((page.standing, approval.story, approval.can_take_back), (Some(DesignStanding::Task), Some(id), true));
 
     let mut chosen = s.clone();
-    act(&mut chosen, &Actor::Person, FactoryAction::TakeBack { task: id }).unwrap();
-    assert!(!chosen.tasks[&id].is_aside());
+    let mut change = Change::new(&mut chosen, &Actor::Person, NOW);
+    crate::engine::apply(&mut change, FactoryAction::TakeBack { task: id }).unwrap();
+    assert!(!chosen.tasks[&id].is_aside() && chosen.tasks[&id].card.state == TaskState::Planned);
 
     act(&mut s, &Actor::Person, FactoryAction::DesignTakeBack { approval: "kept".into() }).unwrap();
     assert!(s.tasks[&id].is_aside() && as_shown(&s, &tip).approval.is_none());
