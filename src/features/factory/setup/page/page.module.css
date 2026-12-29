@@ -382,6 +382,19 @@
   white-space: nowrap;
 }
 
+/* What the value is stays; what is said beside it is cut first. */
+.value.kept {
+  flex: none;
+  max-width: 100%;
+}
+
+.rest.gives {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* Read only, nothing opens the rest of a long value. */
 .whole {
   height: auto;
@@ -391,6 +404,7 @@
 }
 
 .whole .value,
+.whole .rest.gives,
 .whole .meta > span {
   overflow-wrap: anywhere;
   white-space: normal;
@@ -515,6 +529,14 @@
 .strip > div > .off:not(:disabled):hover {
   background: none;
   color: var(--fg-faint);
+}
+
+/* The workflow, under its fact */
+
+.workflow {
+  box-sizing: border-box;
+  width: min(460px, calc(100vw - 24px));
+  padding: 12px;
 }
 
 /* Dialogs */

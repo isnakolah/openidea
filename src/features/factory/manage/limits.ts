@@ -24,6 +24,8 @@ export interface LimitsDraft {
   diskGb: string;
   builders: string;
   testers: string;
+  /** Of new tokens, in thousands. */
+  quickTokens: string;
   /** `2027-01-08`, or empty for no review date. */
   review: string;
 }
@@ -38,6 +40,12 @@ export const dateOf = (ms: number) => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
 
+/** What a quick task may take where the limits do not say. */
+const QUICK_TOKENS = 150_000;
+const LEAST_THOUSANDS = 10;
+
+export const quickTokensOf = ({ quickTokens }: Limits): number => quickTokens ?? QUICK_TOKENS;
+
 export const draftOf = (l: Limits): LimitsDraft => ({
   spendUsd: text(l.spendUsd),
   cpuCores: text(l.cpuCores),
@@ -45,6 +53,7 @@ export const draftOf = (l: Limits): LimitsDraft => ({
   diskGb: text(l.diskGb),
   builders: String(l.builders),
   testers: String(l.testers),
+  quickTokens: String(quickTokensOf(l) / 1000),
   review: l.reviewMs === null ? "" : dateOf(l.reviewMs),
 });
 
@@ -100,6 +109,18 @@ export function readLimits(draft: LimitsDraft, before: Limits, nowMs: number, ho
     if (!(n >= 1 && n <= 20)) errors[field] = tx("Type a number from 1 to 20");
     return n;
   };
+  /** One that was not touched stays as it is, also where nothing is written yet. */
+  const quick = (): Pick<Limits, "quickTokens"> => {
+    const typed = draft.quickTokens.trim();
+    if (typed === draftOf(before).quickTokens)
+      return before.quickTokens === undefined ? {} : { quickTokens: before.quickTokens };
+    const n = /^\d+$/.test(typed) ? Number(typed) : NaN;
+    if (typed && Number.isNaN(n)) errors.quickTokens = tx("Type a whole number");
+    else if (!(n >= LEAST_THOUSANDS))
+      errors.quickTokens = tx`Type ${LEAST_THOUSANDS} or more: a quick task always has a limit`;
+    else if (n > MOST) errors.quickTokens = tx`Type ${MOST} or less`;
+    return { quickTokens: n * 1000 };
+  };
   let reviewMs: number | null = null;
   if (draft.review) {
     // The day alone was typed: an unchanged day keeps its hour.
@@ -115,6 +136,7 @@ export function readLimits(draft: LimitsDraft, before: Limits, nowMs: number, ho
     diskGb: amount("diskGb"),
     builders: people("builders"),
     testers: people("testers"),
+    ...quick(),
     reviewMs,
   };
   return { limits: Object.keys(errors).length ? null : limits, errors };

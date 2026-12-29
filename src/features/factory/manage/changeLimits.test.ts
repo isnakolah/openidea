@@ -59,6 +59,14 @@ it("does not take back a value that was changed again, and names it", async () =
   expect(notify.mock.calls[1]![0].title).toBe("Not put back, because it was changed again: Memory");
 });
 
+it("takes back the limit of a quick task where none was written before", async () => {
+  const undo = await save({ quickTokens: 200_000 });
+  undo();
+  await vi.waitFor(() => expect(acted()).toHaveLength(1));
+  expect(limitsNow().quickTokens).toBeUndefined();
+  expect(notify).toHaveBeenCalledTimes(1);
+});
+
 it("changes nothing when all of it was changed again", async () => {
   const undo = await save({ memoryGb: 8 });
   elsewhere({ memoryGb: null });

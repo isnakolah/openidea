@@ -47,6 +47,7 @@ const LIMIT_NAMES: Record<Field, string> = {
   spendUsd: "Spend",
   builders: "Builders at once",
   testers: "Testers at once",
+  quickTokens: "Quick task",
   review: "Review date",
 };
 
@@ -80,8 +81,9 @@ const LIST_NAMES: Record<ListField, string> = {
 
 /** What is chosen, by its name on the page. */
 const CHOSEN: Record<string, () => string> = {
-  landing: () => tx("Finished work"),
-  autoLand: () => tx("Finished work"),
+  steps: () => tx("Workflow"),
+  landing: () => tx("Workflow"),
+  autoLand: () => tx("Workflow"),
   leadMayAddTasks: () => tx("Add linked tasks inside the goal"),
   leadMayAddSpecialists: () => tx("Add a specialist when a task needs one"),
   ownFiles: () => tx("The factory's own files"),

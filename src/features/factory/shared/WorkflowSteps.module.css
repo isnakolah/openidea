@@ -1,0 +1,131 @@
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin-bottom: 8px;
+}
+
+.agents {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  line-height: 17px;
+}
+
+.who {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  color: var(--fg-icon);
+}
+
+.note {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+
+.note code {
+  font-family: var(--font-mono);
+}
+
+/* To be changed: one step in a line, its note cut before its name. */
+
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+}
+
+.steps .tick {
+  flex: 1;
+  min-width: 0;
+}
+
+.words {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.steps b {
+  flex: none;
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+
+.steps .note {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.steps .out b {
+  color: var(--fg-muted);
+  font-weight: 400;
+}
+
+.steps .out .note {
+  color: var(--fg-muted);
+}
+
+.noBox {
+  flex: none;
+  width: 16px;
+}
+
+.steps .lands {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* As it is told: the steps with arrows between them, on as many lines as they take. */
+
+.flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 4px 6px 12px;
+  list-style: none;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 18px auto;
+  align-items: center;
+  column-gap: var(--space-1-5);
+  min-width: 0;
+  max-width: 168px;
+}
+
+.step b {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+
+.step .note {
+  grid-column: 2;
+  line-height: 17px;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.arrow {
+  display: flex;
+  align-items: center;
+  height: 18px;
+  color: var(--fg-muted);
+}

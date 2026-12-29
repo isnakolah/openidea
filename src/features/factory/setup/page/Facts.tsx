@@ -10,19 +10,7 @@ import { isOffered } from "../../shared/trackers";
 import { workFrom } from "../plan/corrections";
 import { change } from "../Review";
 import { editSetup, useSetup } from "../store";
-import {
-  factGroups,
-  finishOf,
-  isAtOnce,
-  isMenu,
-  limitsSaid,
-  PRESETS,
-  targetOf,
-  withFinish,
-  type Fact,
-  type Finish,
-  type MenuFact,
-} from "./factList";
+import { factGroups, isAtOnce, isMenu, limitsSaid, PRESETS, type Fact, type MenuFact } from "./factList";
 import styles from "./page.module.css";
 
 /** Bars of three lengths, so that they do not read as a table. */
@@ -45,30 +33,6 @@ function branchItems({ facts, delegation, reading }: Setup): MenuItem[] {
       if (branch !== now) void workFrom(branch);
     },
   }));
-}
-
-function finishItems(setup: Setup, canOpen: boolean): MenuItem[] {
-  const now = finishOf(setup.delegation);
-  const branch = targetOf(setup.delegation);
-  const item = (finish: Finish, label: string, more: Partial<MenuItem> = {}): MenuItem =>
-    ({
-      label,
-      verbatim: true,
-      checked: now === finish,
-      run: () => {
-        if (now !== finish) void editSetup({ type: "setDelegation", delegation: withFinish(setup.delegation, finish) });
-      },
-      ...more,
-    }) as MenuItem;
-  const off = !canOpen && now !== "pullRequest";
-  return [
-    item("pullRequest", tx`Pull Request to ${branch}`, {
-      disabled: off,
-      hint: off ? tx("Pull requests are opened in Azure DevOps only") : undefined,
-    }),
-    item("merge", tx`Merge Into ${setup.delegation.branch} When Every Check Passes`),
-    item("ask", tx("Ask Me Each Time")),
-  ];
 }
 
 const limitItems = (setup: Setup): MenuItem[] => [
@@ -118,7 +82,6 @@ function designItems({ design }: Setup, command: string | null): MenuItem[] {
 
 const MENU_TITLES: Readonly<Record<MenuFact, string>> = {
   branch: "The branch the team works from",
-  finish: "What happens to finished work",
   limits: "How much runs at once",
   design: "Design",
 };
@@ -126,10 +89,13 @@ const MENU_TITLES: Readonly<Record<MenuFact, string>> = {
 function Value({ fact, still }: { fact: Fact; still: boolean }) {
   return (
     <>
-      <span className={clsx(styles.value, fact.code && styles.code)} {...mo(`fact:${fact.id}`, "fade")}>
+      <span
+        className={clsx(styles.value, fact.code && styles.code, fact.restGives && styles.kept)}
+        {...mo(`fact:${fact.id}`, "fade")}
+      >
         {fact.value}
       </span>
-      {fact.rest && <span className={styles.rest}>{fact.rest}</span>}
+      {fact.rest && <span className={clsx(styles.rest, fact.restGives && styles.gives)}>{fact.rest}</span>}
       {fact.meta && (
         <span className={clsx(styles.meta, fact.mark === "wrong" && styles.wrong)}>
           {fact.mark === "ok" && <Icon name="check" size={12} className={styles.ok} />}
@@ -245,11 +211,9 @@ export function Facts({ setup, readOnly = false }: { setup: Setup; readOnly?: bo
           items={
             menu.fact === "branch"
               ? branchItems(setup)
-              : menu.fact === "finish"
-                ? finishItems(setup, !!look?.canOpenPullRequests)
-                : menu.fact === "limits"
-                  ? limitItems(setup)
-                  : designItems(setup, command)
+              : menu.fact === "limits"
+                ? limitItems(setup)
+                : designItems(setup, command)
           }
         />
       )}

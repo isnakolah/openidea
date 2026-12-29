@@ -83,11 +83,13 @@ When it says **Ready to start**, the board shows the plan and nothing is changed
 Each correction is applied at once and has **Undo** in its notice.
 
 **The facts** above the cards say how the project is built and tested, what it runs, what the team follows, how many tickets
-were found, which of your folders are left alone, what happens to finished work and how much runs at once. Click a fact to
-see where it comes from and to change it.
+were found, which of your folders are left alone, how a task goes from asked to landed and how much runs at once. Click a
+fact to see where it comes from and to change it.
 
-- **What happens to finished work** is **Pull Request to main**, **Merge Into main When Every Check Passes** or **Ask Me Each
-  Time**. The factory opens pull requests only in Azure DevOps.
+- **Workflow** is the steps a task takes and where it lands. With **Quick**, one agent builds it, you look, and it lands in
+  the branch. **With Checks** adds checks written first, clean commits and a Tester. You can also tick the steps one by one.
+  Where each task needs a ticket, as with pull requests, **Quick** is not offered and every step is on. The factory opens
+  pull requests only in Azure DevOps.
 - **How much runs at once** offers a few sizes, and **Set Each Limit…** for your own numbers.
 
 **The Lead** answers questions about the plan and changes it when you ask, for example “leave the reports for later”. Before

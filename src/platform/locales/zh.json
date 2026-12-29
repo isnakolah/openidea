@@ -1002,7 +1002,6 @@
   "factory.sources.new": "{count, plural, other {# 项新更改}}",
   "factory.sources.changes": "{count, plural, other {# 项更改}}",
   "factory.lead.suggestions": "“健康”中有 {count} 条建议等待处理",
-  "factory.setup.mergesInto": "合并到 {branch}",
   "factory.setup.more": "还有 {count} 个",
   "factory.setup.start": "启动 {count} 个任务",
   "factory.setup.branches": "{count} 个分支有未完成的工作",

@@ -24,7 +24,7 @@ export type FactId =
   | "tests"
   | "run"
   | "branch"
-  | "finish"
+  | "workflow"
   | "only"
   | "limits"
   | "follow"

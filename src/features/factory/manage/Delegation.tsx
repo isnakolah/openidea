@@ -4,6 +4,7 @@ import type { FactorySnapshot, Grant } from "@/platform/ipc";
 import { Button, Icon, T } from "@/ui";
 import { ToldDecision } from "../shared/DecisionLine";
 import { day, dollars } from "../shared/format";
+import { goesOut, looks } from "../shared/workflow";
 import { act } from "../store";
 import { Protected } from "./EditDialog";
 import { readOnly } from "./healthNumbers";
@@ -36,7 +37,7 @@ export function DelegationView({ factory }: { factory: FactorySnapshot }) {
   // The Settings window has no Factory view to go to.
   const views = useManage((s) => s.overlays);
   const { delegation: d, limits, plan } = factory;
-  const pullRequests = d.landing?.type === "pullRequest";
+  const pullRequests = goesOut(d);
   const recent = [...plan.changes].sort((a, b) => b.atMs - a.atMs).slice(0, 5);
   const team = factory.team.filter((r) => r.count > 0).map(roleCount);
   return (
@@ -88,7 +89,7 @@ export function DelegationView({ factory }: { factory: FactorySnapshot }) {
               ...(d.leadMayAddSpecialists ? [tx("Add a specialist when a task needs one")] : []),
               ...(pullRequests
                 ? [tx("Push fixes for review comments to an open pull request")]
-                : d.autoLand
+                : !looks(d)
                   ? [tx`Put finished work on ${d.branch} once it works`]
                   : []),
             ]}

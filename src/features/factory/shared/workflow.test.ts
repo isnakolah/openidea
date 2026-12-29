@@ -6,6 +6,7 @@ import {
   chosenOf,
   isQuick,
   stepsOf,
+  stepsTaken,
   withLanding,
   withStep,
   withWay,
@@ -74,6 +75,46 @@ describe("the steps", () => {
     expect(step(quick, "suite").note).toBe("npm test, once, with it in main");
     expect(step(quick, "suite", { tests: null }).note).toBe("A build, once, with it in main");
     expect(step(quick, "lands").note).toBe("In main");
+  });
+
+  it("claims nothing about a command that is not known", () => {
+    expect(step(quick, "suite", { tests: undefined }).note).toBe("Once, with it in main");
+  });
+
+  it("has every step on by pull request, and none can be taken off", () => {
+    const partly = { ...byPull, steps: { checks: false, commits: true, test: false } };
+    for (const delegation of [byPull, partly, withLanding(quick, { type: "pullRequest", target: null })]) {
+      expect(on(delegation)).toEqual(["ask", "checks", "build", "commits", "test", "look", "suite", "lands"]);
+      expect(chosenOf(delegation)).toBe("withChecks");
+      expect(agentsOf(delegation)).toBe(4);
+      expect(workflowSaid(facts(delegation)).value).toBe("With checks");
+      for (const id of ["checks", "commits", "test", "look"] as const) {
+        expect(step(delegation, id).fixed).toBe("A pull request needs every step.");
+        expect(withStep(delegation, id, false).steps).toEqual(full.steps);
+      }
+    }
+  });
+
+  it("puts every step on when it lands by pull request, and keeps them on the way back", () => {
+    const out = withLanding(withStep(full, "commits", false), { type: "pullRequest", target: null });
+    expect(out.steps).toEqual(full.steps);
+    expect(withWay(out, "quick").steps).toEqual(full.steps);
+    const back = withLanding(out, { type: "merge" });
+    expect(back.steps).toEqual(full.steps);
+    for (const id of ["checks", "commits", "test", "look"] as const) expect(step(back, id).fixed).toBeNull();
+  });
+
+  it("tells only the ones a task takes, and who reviews a pull request", () => {
+    expect(stepsTaken(facts(quick)).map((s) => s.name)).toEqual([
+      "You ask",
+      "Build",
+      "You look",
+      "Whole suite",
+      "Lands",
+    ]);
+    const out = stepsTaken(facts(byPull, { jira: true }));
+    expect(out[0]!.note).toBe("On the board, or a ticket in Jira");
+    expect(out.at(-1)).toMatchObject({ name: "Pull request", note: "To main, reviewed by people" });
   });
 
   it("can't be changed where nothing else would do", () => {
