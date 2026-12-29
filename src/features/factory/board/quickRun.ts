@@ -8,6 +8,7 @@ import { editorService, notifications, runConfigurationChecks, useWebRunConfigs 
 import { loadTask, useFactory } from "../store";
 import { ofProject, useBrowserView } from "./browserModel";
 import { look, openPlace, start, startThere, watch } from "./browserRun";
+import { agentsShown } from "./panels";
 import { showWait } from "./waits";
 
 /** Why a quick task asks: it is ready, it does not build, the suite failed, or it reached its cap. */
@@ -88,7 +89,7 @@ export async function seeRunning(task: number, question: string | null = null): 
     await watch(task);
     if (!look()?.running.includes(task) && useBrowserView.getState().starting !== task) void start(task);
   } else await seeElsewhere(task, surface);
-  if (question) focusAnswer(question);
+  if (question && agentsShown()) focusAnswer(question);
   else if (surface === "browser") focusPage();
 }
 

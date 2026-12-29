@@ -22016,8 +22016,6 @@
   "In its own worktree": "在自己的工作树中",
   "In worktree {tree}": "在工作树 {tree} 中",
   "A task of the team": "团队的任务",
-  "Runs on the merged result, before {branch} moves": "在合并结果上运行，之后 {branch} 才会移动",
-  "{passed} of {total} tests passed on the merged result": "合并结果上 {total} 个测试中有 {passed} 个通过",
   "Merged into {branch}. The branch is deleted once nothing uses it.": "已合并到 {branch}。不再使用时会删除该分支。",
   "A task of the team, not in Jira": "团队的任务，不在 Jira 中",
   "{ticket} in Jira, linked automatically": "Jira 中的 {ticket}，已自动关联",
@@ -25674,7 +25672,7 @@
   "One Builder. No checks, no Tester. You see it before it lands. About {tokens} new tokens so far; it stops and asks at about {cap}. Reads from the cache are not counted; Usage shows both.": "一个构建者，没有检查，也没有测试者。合入前你会先看到结果。目前约用了 {tokens} 个新 Token；到约 {cap} 时会停下来询问。从缓存读取的不计入；“用量”中两者都有。",
   "See It Running": "查看运行效果",
   "See the Changes": "查看更改",
-  "Runs the result of the open quick task from its own folder; its changes where nothing runs.": "从任务自己的文件夹运行当前快速任务的结果；没有可运行的内容时显示其更改。",
+  "Runs what the open quick task built, from its own folder. Where nothing runs, its changes open.": "从任务自己的文件夹运行当前快速任务构建的内容。没有可运行的内容时，打开其更改。",
   "Test It Properly": "完整测试",
   "Keep It?": "要保留吗？",
   "The line that failed": "失败的那一行",
@@ -25715,5 +25713,11 @@
   "About {tokens} more, then it asks again.": "再用约 {tokens} 个，然后再次询问。",
   "Dropped #{id} “{title}”": "已丢弃 #{id}“{title}”",
   "{title} could not be brought back.": "无法恢复“{title}”。",
-  "{title} is not dropped.": "“{title}”未被丢弃。"
+  "{title} is not dropped.": "“{title}”未被丢弃。",
+  "Runs before it lands": "合入前运行",
+  "1 of {total} fails": "{total} 个中有 1 个失败",
+  "{failed} of {total} fail": "{total} 个中有 {failed} 个失败",
+  "{about}: {answer}. It is on its way into {branch}.": "{about}：{answer}。正在合入 {branch}。",
+  "{about}: {answer}. The Builder goes on with it.": "{about}：{answer}。构建者继续处理。",
+  "{about}: {answer}. The Lead writes its checks first.": "{about}：{answer}。负责人先编写其检查项。"
 }

@@ -251,9 +251,9 @@ it("says what an answer to a quick task does, and leaves a drop to the notice th
   const notify = vi.fn<ReturnType<typeof notifications>["notify"]>();
   provideNotificationService({ notify });
   const ask = { id: "result-56-A", task: 56 };
-  sayAnswered(ask, { id: "changes", label: "Ask for Changes", detail: "The same Builder goes on." }, true);
-  expect(notify.mock.lastCall![0]).toMatchObject({ title: "#56: Ask for Changes", body: "The same Builder goes on." });
+  sayAnswered(ask, { id: "changes", label: "Ask for Changes" }, true);
+  expect(notify.mock.lastCall![0].title).toBe("#56: Ask for Changes. The Builder goes on with it.");
   notify.mockClear();
-  sayAnswered(ask, { id: "drop", label: "Drop", detail: "Its branch and folder go. You can undo it." }, true);
+  sayAnswered(ask, { id: "drop", label: "Drop" }, true);
   expect(notify).not.toHaveBeenCalled();
 });

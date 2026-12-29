@@ -291,7 +291,7 @@ function Question({ decision: asked, anchor }: Asked) {
           Show What It Changes
         </Button>
       )}
-      {task !== null && canBeSeen(quick) && !watched && <SeeResult task={task} onOpen={close} />}
+      {task !== null && canBeSeen(quick) && !watched && <SeeResult task={task} question={decision.id} onOpen={close} />}
       {off && <p role="status">{off}</p>}
       {isFirstWork(decision) && task !== null ? (
         <div className={styles.answers}>

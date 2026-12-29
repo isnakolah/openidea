@@ -276,18 +276,18 @@ describe("the question of a quick task", () => {
     expect(shown.queryByRole("button", { name: "See It Running" })).toBeNull();
     act(() => useBrowserView.setState({ watching: null }));
     fireEvent.click(shown.getByRole("button", { name: "See It Running" }));
-    expect(run).toHaveBeenCalledWith("factory.task.seeRunning", { task: 56 });
+    expect(run).toHaveBeenCalledWith("factory.task.seeRunning", { task: 56, question: "result-56-A" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it.each([
-    ["QuickReady", "Keep", "The whole suite runs once, then it lands in main."],
-    ["QuickReady", "Test It Properly", "It becomes a full task: checks, then a Tester."],
-    ["QuickBuildFails", "Try Again", "One more try, with the error in front of it."],
-    ["QuickLimit", "Go On", "About 150k more, then it asks again."],
-  ])("%s: says what %s does, and nothing of the Lead", async (name, label, body) => {
+    ["QuickReady", "Keep", "It is on its way into main."],
+    ["QuickReady", "Test It Properly", "The Lead writes its checks first."],
+    ["QuickBuildFails", "Try Again", "The Builder goes on with it."],
+    ["QuickLimit", "Go On", "The Builder goes on with it."],
+  ])("%s: says what %s does", async (name, label, does) => {
     fireEvent.click(ask(name).getByRole("button", { name: label }));
     await waitFor(() => expect(notify).toHaveBeenCalledTimes(1));
-    expect(notify.mock.lastCall![0]).toMatchObject({ title: `#56: ${label}`, body });
+    expect(notify.mock.lastCall![0].title).toBe(`#56: ${label}. ${does}`);
   });
 });

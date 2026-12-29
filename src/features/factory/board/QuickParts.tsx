@@ -41,11 +41,11 @@ export function WhereItFailed({ task, fault, said, onOpen }: WhereItFailedProps)
 
 interface SeeResultProps {
   task: number;
-  question?: string;
+  question: string;
   onOpen?: () => void;
 }
 
-/** Shows the result. `question`: the keyboard goes on at its first answer in the Lead's window. */
+/** Shows the result; the keyboard goes on at the first answer of `question` in the Lead's window. */
 export function SeeResult({ task, question, onOpen }: SeeResultProps) {
   const { label, icon } = useSeeing();
   return (
@@ -55,7 +55,7 @@ export function SeeResult({ task, question, onOpen }: SeeResultProps) {
         icon={icon}
         onClick={() => {
           onOpen?.();
-          void executeAction("factory.task.seeRunning", question ? { task, question } : { task });
+          void executeAction("factory.task.seeRunning", { task, question });
         }}
       >
         {label}

@@ -244,7 +244,7 @@ export function activateTask(): () => void {
         // `{ task, question? }`: with the question it was asked from, the keyboard goes on at its first answer.
         id: "factory.task.seeRunning",
         title: "See It Running",
-        description: "Runs the result of the open quick task from its own folder; its changes where nothing runs.",
+        description: "Runs what the open quick task built, from its own folder. Where nothing runs, its changes open.",
         category: "Software Factory",
         icon: "run",
         when: "projectOpen",
