@@ -11,6 +11,7 @@ import {
   besideGone,
   columnOf,
   COLUMNS,
+  landsByPullRequest,
   moveFrom,
   startCard,
   typeAhead,
@@ -71,13 +72,19 @@ export function PlanBoard({ setup }: { setup: Setup }) {
       ),
     [cards, changeable],
   );
+  // As on the board: one that a card brought stays, so nothing moves when the card leaves.
+  const { delegation } = setup;
+  const inReview = cards.some((c) => columnOf(c.card) === "review");
+  const [reviewIn, setReviewIn] = useState<string | null>(null);
+  if (inReview && reviewIn !== setup.id) setReviewIn(setup.id);
+  const hasReview = inReview || reviewIn === setup.id || landsByPullRequest({ delegation });
   const lanes = useMemo(
     () =>
-      COLUMNS.map((state): LaneModel => {
+      COLUMNS.filter((state) => state !== "review" || hasReview).map((state): LaneModel => {
         const here = cards.flatMap((c) => (columnOf(c.card) === state ? [c.card] : []));
         return { state, total: here.length, cards: here, asking: NO_CARDS, limit: null, held: null };
       }),
-    [cards],
+    [cards, hasReview],
   );
   const finished = lanes.at(-1)!.cards;
 

@@ -1,4 +1,4 @@
-/** The Work tab: its views, and the board with every task as a card in one of five columns. */
+/** The Work tab: its views, and the board with every task as a card in a column. */
 import {
   useCallback,
   useEffect,
@@ -9,11 +9,13 @@ import {
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
+  type CSSProperties,
 } from "react";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import { macStroke, strokeOf } from "@/platform/keymap";
 import type { FactorySnapshot, TaskCard } from "@/platform/ipc";
+import { projectIdentity, useProject } from "@/platform/project";
 import { Button, IconButton, showContextMenu, startPointerDrag } from "@/ui";
 import { AgentsBarProvider } from "@/workbench/AgentsBar";
 import { usePaneShown } from "@/workbench/contributions";
@@ -45,6 +47,7 @@ import {
   isFixed,
   isMovable,
   lanesOf,
+  opensPullRequests,
   leadAway,
   moveFrom,
   NO_FILTER,
@@ -67,7 +70,7 @@ import { SetAside } from "./SetAside";
 import { BoardTools } from "./Tools";
 import { TurnedOff } from "./TurnedOff";
 import { undoOnBoard } from "./undo";
-import { setView, useBoardView } from "./view";
+import { keepReview, keptReview, setView, useBoardView } from "./view";
 import { WorkBar } from "./WorkBar";
 import { useWorkEntries, useWorkView } from "./workViews";
 import styles from "./board.module.css";
@@ -99,15 +102,17 @@ const nothing = () => {};
 /** The board while the factory's record is read. */
 function Coming() {
   const tx = useTx();
+  const root = useProject((s) => projectIdentity(s.project));
+  const states = COLUMNS.filter((s) => s !== "done" && (s !== "review" || (root !== null && keptReview(root))));
   return (
     <div className={styles.work}>
       <span className={styles.said} role="status">
         {tx("Reading the factory…")}
       </span>
       <div className={styles.space} />
-      <div className={styles.frame} aria-busy="true">
+      <div className={styles.frame} style={{ "--columns": states.length } as CSSProperties} aria-busy="true">
         <div className={styles.lanes}>
-          {COLUMNS.filter((state) => state !== "done").map((state) => (
+          {states.map((state) => (
             <Lane
               key={state}
               project=""
@@ -210,6 +215,11 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
   const review = reviewIn === project || hasReview(factory);
   if (review && reviewIn !== project) setReviewIn(project);
   const { delegation, repositories } = factory;
+  const folder = useProject((s) => projectIdentity(s.project));
+  const opens = opensPullRequests(factory);
+  useEffect(() => {
+    if (folder !== null) keepReview(folder, opens);
+  }, [folder, opens]);
   const lanes = useMemo(
     () => lanesOf({ cards, columns, decisions, delegation, repositories }, filter, review),
     [cards, columns, decisions, delegation, repositories, filter, review],

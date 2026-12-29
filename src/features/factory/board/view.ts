@@ -93,6 +93,25 @@ export function keepPage(project: string, view: WorkView, page: EditorInput | nu
 export const setFilter = (project: string, change: Partial<BoardFilter>) =>
   setView(project, { filter: { ...viewOf(project).filter, ...change } });
 
+const reviewKey = (root: string) => `openidea.factory.review.${root}`;
+
+/** Whether the project in `root` opens pull requests: the columns are drawn before its record is read. */
+export function keepReview(root: string, opens: boolean): void {
+  try {
+    if (opens) localStorage.setItem(reviewKey(root), "true");
+    else localStorage.removeItem(reviewKey(root));
+  } catch {
+    // Without storage the column comes with the record.
+  }
+}
+export function keptReview(root: string): boolean {
+  try {
+    return localStorage.getItem(reviewKey(root)) === "true";
+  } catch {
+    return false;
+  }
+}
+
 const scrolls = new Map<string, number>();
 
 /** Scrolling is remembered apart: nothing on screen is drawn again for it. */

@@ -84,14 +84,16 @@ export const hasJira = (factory: Pick<FactorySnapshot, "sources" | "cards">) =>
   factory.sources.some((s) => s.id === "jira" && s.state !== "skipped") ||
   factory.cards.some((c) => ticketOf(c) !== null);
 
+/** Work of the team waits in a pull request here, at home or in another repository. */
+export const opensPullRequests = (factory: Pick<FactorySnapshot, "delegation"> & WithRepositories) =>
+  landsByPullRequest(factory) || repositoriesOf(factory).length > 0;
+
 /**
  * "In review" is where a pull request waits. Where all work is merged here it is a column only while something is in
  * it: a ticket, or a pull request of the person's own.
  */
 export const hasReview = (factory: Pick<FactorySnapshot, "delegation" | "cards"> & WithRepositories) =>
-  landsByPullRequest(factory) ||
-  repositoriesOf(factory).length > 0 ||
-  factory.cards.some((c) => columnOf(c) === "review");
+  opensPullRequests(factory) || factory.cards.some((c) => columnOf(c) === "review");
 
 export interface BoardFilter {
   text: string;

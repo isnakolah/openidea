@@ -1,8 +1,9 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import * as actions from "@/platform/actions";
 import { setLocale } from "@/platform/i18n";
 import type { OwnWork, TaskCard } from "@/platform/ipc";
+import { useProject } from "@/platform/project";
 import { provideNotificationService, type notifications } from "@/workbench/contributions";
 import { notificationServiceImpl, useNotifications } from "@/workbench/notificationStore";
 import { workScenes } from "../sample/board";
@@ -348,6 +349,30 @@ it("speaks of no pull request and no Jira on a project that has neither", () => 
   expect(within(own).getByText("#49").dataset.tooltip).toBe("A task of the team");
   expect(within(own).getByRole("img", { name: /^In (its own )?worktree[^.]*$/ })).toBeTruthy();
   expect(own.outerHTML).not.toMatch(/pull request|Jira/i);
+});
+
+it("draws no In review before the record is read, unless the project is known to open pull requests", () => {
+  const review = () => screen.queryByRole("region", { name: "In review" });
+  const reading = () => {
+    cleanup();
+    useFactory.setState({ factory: undefined, unread: null });
+    render(<BoardEditor />);
+    expect(screen.getByText("Reading the factory…")).toBeTruthy();
+  };
+  useProject.setState({ project: { root: "/dev/orders", name: "orders" } as never });
+  onTestFinished(() => useProject.setState({ project: null }));
+  reading();
+  expect(lane("Testing")).toBeTruthy();
+  expect(review()).toBeNull();
+  const landing = { type: "pullRequest", target: null } as const;
+  act(() => useFactory.setState({ factory: { ...factory, delegation: { ...factory.delegation, landing } } }));
+  expect(review()).toBeTruthy();
+  reading();
+  expect(review()).toBeTruthy();
+  // It merges its own work now.
+  act(() => useFactory.setState({ factory }));
+  reading();
+  expect(review()).toBeNull();
 });
 
 it("keeps In review until the board is opened again", () => {
