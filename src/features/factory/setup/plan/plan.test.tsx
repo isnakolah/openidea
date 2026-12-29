@@ -196,7 +196,29 @@ afterEach(() => {
   stop = () => {};
 });
 
+const byPullRequest = (): Setup["delegation"] => ({
+  ...plan().delegation,
+  landing: { type: "pullRequest", target: null },
+});
+
 describe("the board before the start", () => {
+  it("has In review only where work goes out by pull request, or while a card is in it", () => {
+    const review = () => screen.queryByRole("region", { name: "In review" });
+    const show = (over: Partial<Setup>) => act(() => useSetup.setState({ setup: plan(over) }));
+    host(plan({ reading: true }));
+    render(<Board />);
+    expect(review()).toBeNull();
+    show({ delegation: byPullRequest() });
+    expect(review()).toBeInTheDocument();
+    // The person chooses to merge here instead.
+    show({});
+    expect(review()).toBeNull();
+    show({ found: [basket, { ...deposits, column: "review" }] });
+    expect(review()).toBeInTheDocument();
+    show({ found: [basket] });
+    expect(review(), "nothing moves when the card leaves").toBeInTheDocument();
+  });
+
   it("has the team's cards in the Lead's order and the rest where it stands", () => {
     host(plan());
     render(<Board />);
@@ -209,7 +231,7 @@ describe("the board before the start", () => {
   });
 
   it("draws shapes while it is read, and none once that stopped", () => {
-    host(plan({ reading: true, found: [basket] }));
+    host(plan({ reading: true, found: [basket], delegation: byPullRequest() }));
     const { container } = render(<Board />);
     const shapes = (state: string) =>
       container.querySelectorAll(`[data-lane=${state}] [aria-hidden=true] > i + i`).length;
