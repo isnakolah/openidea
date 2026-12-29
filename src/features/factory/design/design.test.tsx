@@ -30,6 +30,7 @@ import { loadBook, moveFrames, openComment, openPage, setNarrow, showsOptions, u
 
 const host = vi.hoisted(() => ({
   act: vi.fn(),
+  designChoose: vi.fn(),
   design: vi.fn(),
   drawing: vi.fn(),
   drawingVersions: vi.fn(),
@@ -85,6 +86,30 @@ describe("without a factory", () => {
     await act(() => addPaths(["/work/orders/tip.png"]));
     expect(notify).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ level: "info", title: "The design book was not changed", body: why }),
+    );
+    expect(sent()).toEqual([]);
+  });
+
+  it("takes a choice, and another one instead", async () => {
+    const notify = vi.fn();
+    provideNotificationService({ notify } as never);
+    host.designChoose.mockImplementation(async (page: string, option: string, note: string | null) => {
+      book = applyDesign(book, { type: "designChoose", page, option, note }).book;
+    });
+    await show();
+    act(() => openPage("staff-view"));
+    await press("Choose A");
+    expect(host.designChoose).toHaveBeenCalledExactlyOnceWith("staff-view", "A", null);
+    const option = (name: string) => within(screen.getByRole("region", { name }));
+    expect(option("Option A, By time").getByText("Chosen")).toBeTruthy();
+    expect(option("Option B, By table").getByText("Kept in history")).toBeTruthy();
+    await press("Choose B Instead");
+    expect(option("Option B, By table").getByText("Chosen")).toBeTruthy();
+    expect(notify).not.toHaveBeenCalled();
+    host.designChoose.mockRejectedValueOnce(new Error("There is no design A here"));
+    await press("Choose A Instead");
+    expect(notify).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ title: "The design book was not changed" }),
     );
     expect(sent()).toEqual([]);
   });
@@ -308,7 +333,7 @@ describe("choosing", () => {
     act(() => openPage("staff-view"));
     expect(screen.getByText("Recommended")).toBeTruthy();
     await press("Choose B");
-    expect(sent()).toEqual([{ type: "designChoose", page: "staff-view", option: "B" }]);
+    expect(sent()).toEqual([{ type: "designChoose", page: "staff-view", option: "B", note: null }]);
     expect(showsOptions(useDesign.getState())).toBe(true);
     expect(within(screen.getByRole("region", { name: "Option B, By table" })).getByText("Chosen")).toBeTruthy();
     expect(within(screen.getByRole("region", { name: "Option A, By time" })).getByText("Kept in history")).toBeTruthy();

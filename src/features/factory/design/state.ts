@@ -331,6 +331,20 @@ export async function change(action: FactoryAction): Promise<FactoryReceipt | nu
   return receipt;
 }
 
+/** Chooses between the options of a page, also without a factory. A refusal is shown and `false` returned. */
+export async function choose(page: string, option: string, note: string | null = null): Promise<boolean> {
+  if (useFactory.getState().factory !== null)
+    return (await change({ type: "designChoose", page, option, note })) !== null;
+  try {
+    await factoryClient().designChoose(page, option, note);
+  } catch (e) {
+    refused(tx("The design book was not changed"), e);
+    return false;
+  }
+  await loadBook();
+  return true;
+}
+
 /** One drawing that the host copies or brings back; a refusal is shown and `null` returned. */
 export async function draw(request: DesignDrawRequest): Promise<FactoryReceipt | null> {
   if (saysOnlyToRead()) return null;

@@ -15,7 +15,7 @@ mod pictures;
 mod proof;
 mod sync;
 
-pub use approvals::{approve, set_story, take_back};
+pub use approvals::{approve, choose, set_story, take_back};
 pub use capture::{
     CaptureAsk, DesignCaptureJob, DesignCaptureWanted, DesignCaptured, DesignFailed, DesignRawFile, DesignRefused,
     PictureAsk, accept, asked, capture, claimed, ended, sent, split, when_running,

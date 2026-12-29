@@ -102,6 +102,8 @@ export interface FactoryClient {
   designTakeBack(approval: string): Promise<DesignTakenBack>;
   /** Who wants a feature, and why; an empty sentence removes it. */
   designStory(group: string, story: string): Promise<void>;
+  /** Which option of a page is built, with what to change in it; also without a factory. */
+  designChoose(page: string, option: string, note: string | null): Promise<void>;
   /** Copies and brings back drawings; no markup passes through the window. */
   draw(request: DesignDrawRequest): Promise<FactoryReceipt>;
   /** Asks a window to draw built screens, all without names; the job's number. */
@@ -249,6 +251,7 @@ const hostClient: FactoryClient = {
   designApprove: (approve) => call(commands.factoryDesignApprove({ id: crypto.randomUUID(), approve })),
   designTakeBack: (approval) => call(commands.factoryDesignTakeBack(approval)),
   designStory: async (group, story) => void (await call(commands.factoryDesignStory(group, story))),
+  designChoose: async (page, option, note) => void (await call(commands.factoryDesignChoose(page, option, note))),
   draw: (request) => call(commands.factoryDesignDraw(request)),
   capture: (wanted) => call(commands.factoryDesignCapture(wanted)),
   foundations: () => call(commands.factoryDesignFoundations()),

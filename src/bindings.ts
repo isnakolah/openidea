@@ -1765,6 +1765,8 @@ export const commands = {
 	factoryDesignCaptureEnd: (job: number, found: DesignScreen_Deserialize[], problem: string | null, scheme: "light" | "dark" | null) => typedError<DesignCaptured, IdeError>(__TAURI_INVOKE("factory_design_capture_end", { job, found, problem, scheme })),
 	/**  Files of what was drawn, by their names in the drop. */
 	factoryDesignCapturePut: (job: number, files: DesignRawFile[]) => typedError<null, IdeError>(__TAURI_INVOKE("factory_design_capture_put", { job, files })),
+	/**  Which of a page's options is built, with what to change in it. Choosing again changes it. Needs no factory. */
+	factoryDesignChoose: (page: string, option: string, note: string | null) => typedError<null, IdeError>(__TAURI_INVOKE("factory_design_choose", { page, option, note })),
 	/**  What a state changes of the built screen it was copied from. */
 	factoryDesignDifference: (spot: string) => typedError<DesignDifferences, IdeError>(__TAURI_INVOKE("factory_design_difference", { spot })),
 	/**  Copies a frame, adds a state or brings an earlier drawing back. */

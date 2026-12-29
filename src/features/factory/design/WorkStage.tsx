@@ -25,7 +25,7 @@ import { MakeTask } from "./MakeTask";
 import { spotOf } from "./model";
 import { DocumentPicture, FramePicture, KeptPicture } from "./Picture";
 import { approvingNow, blockedBy, sayBlocked, standingOf } from "./standing";
-import { change, newCommentDraft, sayWhyOff, showState, useDesign } from "./state";
+import { change, choose, newCommentDraft, sayWhyOff, showState, useDesign } from "./state";
 import { StateSwitch } from "./StateSwitch";
 import { StateWord, ThreadActions, ThreadMessages } from "./Thread";
 import type { Point, Size } from "./viewport";
@@ -365,14 +365,9 @@ export function OptionsStage({
   const choice = page.choice!;
   const decided = choice.state === "chosen";
   const count = options.length;
-  const choose = async (option: string) => {
+  const pickOne = async (option: string) => {
     setBusy(true);
-    const done = await change({
-      type: "designChoose",
-      page: page.id,
-      option,
-      note: (!decided && words.trim()) || null,
-    });
+    const done = await choose(page.id, option, (!decided && words.trim()) || null);
     setBusy(false);
     if (!done) return;
     setDraft(place, "");
@@ -461,7 +456,7 @@ export function OptionsStage({
                   <Button
                     variant={!decided && option.pick ? "primary" : "secondary"}
                     disabled={busy}
-                    onClick={() => void choose(option.letter)}
+                    onClick={() => void pickOne(option.letter)}
                     aria-description={option.pick ? tx("Recommended") : undefined}
                     {...(option.pick && tooltipAttrs(tx("Recommended"), undefined, true))}
                   >

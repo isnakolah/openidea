@@ -1,6 +1,6 @@
 use super::super::approvals::{load as approvals, story};
 use super::*;
-use ide_factory::{DesignApprove, DesignApproveRequest, DesignLeftOutWhy, DesignStanding};
+use ide_factory::{DesignApprove, DesignApproveRequest, DesignLeftOutWhy, DesignStanding, DesignState};
 
 const STORY: &str = "As a guest, I want my money back, so that I order again.";
 const APPROVALS: &str = "design-approvals.json";
@@ -95,6 +95,105 @@ async fn the_story_of_a_group_is_written_without_a_factory() {
     std::fs::create_dir_all(&git).unwrap();
     std::fs::write(git.join("MERGE_HEAD"), "").unwrap();
     assert!(set_story(None, &paths, "shop".into(), STORY.into()).await.is_err());
+}
+
+const OPTIONS: &str = r#"{
+  "title": "Refund an Order", "group": "shop", "place": 10,
+  "frames": [
+    { "id": "bar", "title": "In the bar", "option": "A", "entry": "bar", "x": 0, "y": 0, "width": 980, "height": 40,
+      "states": [{ "id": "usual", "title": "Usual" }] },
+    { "id": "menu", "title": "In the menu", "option": "B", "entry": "menu", "x": 0, "y": 80, "width": 980,
+      "height": 40, "states": [{ "id": "usual", "title": "Usual" }] }
+  ],
+  "choice": {
+    "question": "Where does Refund go?",
+    "options": [{ "letter": "A", "title": "In the bar" }, { "letter": "B", "title": "In the menu" }]
+  }
+}
+"#;
+
+/// The same project, with a page that asks which of two designs is built.
+fn asking() -> (tempfile::TempDir, FactoryPaths) {
+    let (dir, paths) = project();
+    put(&paths.root, JSON, OPTIONS);
+    put(&paths.root, "next/refunds/menu.usual.html", &bar("More"));
+    let entries = "[\n  {\"id\": \"bar\", \"name\": \"Bar\", \"state\": \"proposed\"},\n  \
+                   {\"id\": \"menu\", \"name\": \"Menu\", \"state\": \"proposed\"}\n]\n";
+    put(&paths.root, "entries/components.json", entries);
+    (dir, paths)
+}
+
+async fn picks(paths: &FactoryPaths, option: &str, note: Option<&str>) -> IdeResult<()> {
+    choose(None, paths, "refunds".into(), option.into(), note.map(Into::into)).await
+}
+
+fn chosen(page: &DesignPage) -> Option<&str> {
+    page.choice.as_ref().unwrap().chosen.as_deref()
+}
+
+#[tokio::test]
+async fn an_option_is_chosen_without_a_factory_and_another_one_instead() {
+    let (_dir, paths) = asking();
+    let refused = approve(None, &paths, refunds("one")).await.unwrap_err();
+    assert_eq!(refused.message, "Choose an option first.");
+    let settings = std::fs::read(paths.root.join(FOLDER).join("book.json")).unwrap();
+
+    picks(&paths, "B", Some(" Keep the icon. ")).await.unwrap();
+    let page = shown(&paths).await;
+    let choice = page.choice.as_ref().unwrap();
+    assert_eq!((choice.state, chosen(&page)), (ide_factory::ChoiceState::Chosen, Some("B")));
+    assert_eq!((choice.by.as_deref(), choice.note.as_deref()), (Some("You"), Some("Keep the icon.")));
+    assert_eq!(page.standing, Some(DesignStanding::Chosen));
+    let book = || ide_design::read(&paths.root).unwrap().unwrap().book;
+    let noted: Vec<_> = book().comments.into_iter().filter(|c| c.messages[0].by == "You").collect();
+    let [note] = noted.as_slice() else { panic!("{noted:?}") };
+    assert_eq!((note.frame.as_deref(), note.messages[0].text.as_str()), (Some("refunds/menu"), "Keep the icon."));
+    let state = |id: &str| book().entries.into_iter().find(|e| e.id == id).unwrap().state;
+    assert_eq!((state("menu"), state("bar")), (DesignState::InUse, DesignState::Retired));
+    assert_eq!(std::fs::read(paths.root.join(FOLDER).join("book.json")).unwrap(), settings);
+
+    picks(&paths, "A", None).await.unwrap();
+    assert_eq!(chosen(&shown(&paths).await), Some("A"));
+    assert!(approve(None, &paths, refunds("one")).await.unwrap().kept, "nothing is in the way any more");
+}
+
+#[tokio::test]
+async fn a_refused_choice_says_why_and_writes_nothing() {
+    let (_dir, paths) = asking();
+    let file = paths.root.join(FOLDER).join(JSON);
+    assert_eq!(picks(&paths, "D", None).await.unwrap_err().message, "There is no design D here");
+    let gone = choose(None, &paths, "gone".into(), "A".into(), None).await.unwrap_err();
+    assert_eq!(gone.message, "There is no page gone");
+    let git = paths.root.join(".git");
+    std::fs::create_dir_all(&git).unwrap();
+    std::fs::write(git.join("MERGE_HEAD"), "").unwrap();
+    assert!(picks(&paths, "A", None).await.is_err());
+    std::fs::remove_file(git.join("MERGE_HEAD")).unwrap();
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), OPTIONS);
+    put(&paths.root, JSON, PAGE);
+    assert_eq!(picks(&paths, "A", None).await.unwrap_err().message, "There is nothing to choose on this page");
+}
+
+#[tokio::test]
+async fn a_factory_that_starts_later_has_the_choice() {
+    let (_dir, paths) = asking();
+    picks(&paths, "B", Some("Keep the icon.")).await.unwrap();
+    let factory = started(&paths).await;
+    let page = |s: &ide_factory::State| s.design.pages.iter().find(|p| p.id == "refunds").unwrap().clone();
+    let known = factory.read(page).await.unwrap();
+    assert_eq!(chosen(&known), Some("B"));
+    assert!(!ide_factory::design::waits(&known), "it does not ask again");
+    drop(factory);
+
+    // One that was turned off and starts again takes the later choice over its own record.
+    picks(&paths, "A", None).await.unwrap();
+    let factory = Factory::open(paths.clone()).await.unwrap().unwrap();
+    start(&factory, &paths, CancellationToken::new()).await.unwrap();
+    assert_eq!(chosen(&factory.read(page).await.unwrap()), Some("A"));
+    assert_eq!(chosen(&shown(&paths).await), Some("A"), "the files keep it");
+
+    choose(Some(&factory), &paths, "refunds".into(), "B".into(), None).await.unwrap();
+    assert_eq!(chosen(&shown(&paths).await), Some("B"), "with a factory it goes through the record");
 }
 
 #[tokio::test]
