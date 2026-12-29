@@ -2,7 +2,7 @@
 
 use super::view::listed;
 use super::{
-    Undo, access, brief, commits, heal, learn, moved, on_word, repositories, review, talk, team, work, worked,
+    Undo, access, brief, commits, heal, learn, moved, on_word, quick, repositories, review, talk, team, work, worked,
 };
 use crate::change::Change;
 use crate::limits;
@@ -13,12 +13,17 @@ use ide_core::error::ErrorKind;
 use ide_core::{IdeError, IdeResult};
 use std::collections::BTreeSet;
 
-const KEEP: &str = "keep";
-const CHANGES: &str = "changes";
+pub(super) const KEEP: &str = "keep";
+pub(super) const CHANGES: &str = "changes";
+/// Of a quick task: it takes all steps from now on.
+pub(super) const TEST: &str = "test";
+/// Never the answer to Escape, which is [`STOP`].
+pub(super) const DROP: &str = "drop";
+pub(super) const GO_ON: &str = "goOn";
 const STOP: &str = "stop";
 const ALLOW: &str = "allow";
 const DECLINE: &str = "decline";
-const RETRY: &str = "retry";
+pub(super) const RETRY: &str = "retry";
 /// The person says it in their own words, whatever was offered. It never allows anything by itself.
 const OWN: &str = "own";
 /// The person brought a task together with its branch.
@@ -66,6 +71,7 @@ pub(super) fn blank(kind: DecisionKind, task: Option<u32>, question: String) -> 
         answered_ms: None,
         revision: 1,
         repository: None,
+        fault: None,
     }
 }
 
@@ -265,6 +271,17 @@ pub(super) fn kept(state: &State, task: u32, candidate: &str) -> bool {
         .any(|d| d.id == id && d.state == DecisionState::Answered && d.answer.as_deref() == Some(KEEP))
 }
 
+/// What the person chose to keep did not land: they are asked again before anything else does.
+pub(super) fn take_keep_back(c: &mut Change<'_>, task: u32, candidate: &str) {
+    let (id, now) = (result_id(task, candidate), c.now_ms);
+    if let Some(d) = c.state.decisions.iter_mut().find(|d| d.id == id && d.state == DecisionState::Answered) {
+        d.state = DecisionState::Withdrawn;
+        d.answer = None;
+        d.answered_ms = Some(now);
+        d.revision += 1;
+    }
+}
+
 /// "Keep it?" for a candidate that passed every check.
 pub(super) fn result(c: &mut Change<'_>, task: u32, candidate: &str) {
     let id = result_id(task, candidate);
@@ -287,7 +304,12 @@ pub(super) fn result(c: &mut Change<'_>, task: u32, candidate: &str) {
         1 => "Its check passed.".to_owned(),
         n => format!("All {n} checks passed."),
     };
-    d.why = Some(if judges.is_empty() {
+    d.why = Some(if t.quick.is_some() {
+        "One Builder built it. Nobody has tested it.".into()
+    } else if !t.work_steps.test {
+        let only = if judges.is_empty() { String::new() } else { format!(" {}", only_you(&judges)) };
+        format!("Nobody has tested it.{only}")
+    } else if judges.is_empty() {
         format!("{passed} You chose to see finished work before it lands.")
     } else {
         format!("{passed} {}", only_you(&judges))
@@ -304,6 +326,9 @@ pub(super) fn result(c: &mut Change<'_>, task: u32, candidate: &str) {
         option(CHANGES, "Ask for Changes", "Tell me what should be different.", false),
         option(STOP, "Stop", "Work ends. What was built is kept aside.", false),
     ];
+    if t.quick.is_some() {
+        d.options = quick::result_options(&c.state.terms(t.repository()).branch);
+    }
     d.blocks = c.state.tasks.values().filter(|o| o.card.after.contains(&task)).map(|o| o.card.id).collect();
     d.id = id;
     put(c, d);
@@ -762,6 +787,9 @@ pub(super) fn decide(c: &mut Change<'_>, id: &str, revision: u32, chosen: &str, 
     if limits::answered(c, &d, chosen)? {
         return Ok(());
     }
+    if let Some(task) = d.task.filter(|_| quick::is_question(&d)) {
+        return quick::answered(c, &d, task, chosen, note.as_deref(), &message);
+    }
     if let Some(task) = d.task.filter(|_| d.id.starts_with(BRANCH) && !own) {
         return work::branch_answered(c, task, chosen == OWN);
     }
@@ -785,6 +813,8 @@ pub(super) fn decide(c: &mut Change<'_>, id: &str, revision: u32, chosen: &str, 
             let candidate = d.id.rsplit('-').next().unwrap_or_default().to_owned();
             match chosen {
                 KEEP => work::keep(c, task, &candidate)?,
+                TEST => quick::test_properly(c, task)?,
+                DROP => quick::drop_task(c, task, &d.id)?,
                 CHANGES | OWN => work::ask_changes(c, task, note.as_deref().unwrap_or_default())?,
                 _ => work::set_aside(c, task, "You stopped it. What was built is kept.")?,
             }
@@ -831,8 +861,10 @@ pub(super) fn decide(c: &mut Change<'_>, id: &str, revision: u32, chosen: &str, 
     if chosen == NEXT_STAGE {
         c.state.stage += 1;
     }
-    // Whoever asked goes on with the answer.
-    let asker = if c.state.member(&d.by).is_some() { Some(d.by.clone()) } else { talk::lead_name(c.state) };
+    // Whoever asked goes on with the answer. The factory's own question about a quick task is not the Lead's.
+    let quick = d.task.and_then(|t| c.state.tasks.get(&t)).is_some_and(|t| t.quick.is_some());
+    let lead = || talk::lead_name(c.state).filter(|_| !quick);
+    let asker = if c.state.member(&d.by).is_some() { Some(d.by.clone()) } else { lead() };
     if let Some(asker) = asker {
         talk::send(c, &message, &asker, Some(&asker), DeliveryState::Queued, None);
     }
@@ -1072,6 +1104,7 @@ fn take_back(c: &mut Change<'_>, change: &LeadChange, undo: Undo) -> IdeResult<(
         Undo::Placed { task, before, after, ruled_out } => {
             repositories::undo_place(c, task, before, after.as_deref(), ruled_out)
         }
+        Undo::Dropped { task } => quick::bring_back(c, task),
         // Nothing else keeps it.
         Undo::Standing => Ok(()),
         Undo::SkillOff { skill } => heal::skill_on(c, &skill),

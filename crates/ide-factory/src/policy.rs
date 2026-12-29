@@ -102,6 +102,55 @@ pub(crate) fn denied(message: impl Into<String>) -> IdeError {
     IdeError::new(ErrorKind::PermissionDenied, message)
 }
 
+/// The steps of a new task in `repository`. `way`: what was asked for; else as the project's workflow says.
+pub fn steps_for(state: &State, repository: Option<&str>, way: Option<TaskWay>) -> IdeResult<WorkSteps> {
+    if crate::engine::by_pull_request(state, repository) {
+        return match way {
+            Some(TaskWay::Quick) => Err(IdeError::invalid(NONE_IS_QUICK)),
+            _ => Ok(WorkSteps::default()),
+        };
+    }
+    Ok(match way {
+        Some(TaskWay::Quick) => WorkSteps::QUICK,
+        Some(TaskWay::WithChecks) => WorkSteps::default(),
+        None => state.delegation.steps,
+    })
+}
+
+/// Whether a workflow can be followed: a Tester needs checks, and a quick task has no pull request.
+pub fn workflow_holds(delegation: &Delegation) -> IdeResult<()> {
+    if !delegation.steps.sound() {
+        return Err(IdeError::invalid("A Tester goes through the checks, so the work needs checks too."));
+    }
+    if delegation.steps.is_quick() && matches!(delegation.landing, LandingMode::PullRequest { .. }) {
+        return Err(IdeError::invalid(NONE_IS_QUICK));
+    }
+    Ok(())
+}
+
+const NONE_IS_QUICK: &str = "Each task needs a ticket here, so none is quick.";
+
+/// A task without checks gets none by the way, and nobody but the factory hands on or lands a quick one.
+fn without_checks(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<()> {
+    use FactoryAction as A;
+    let (id, checks) = match action {
+        A::EditTask { task, change, .. } if change.checks.as_ref().is_some_and(|k| !k.is_empty()) => (task, true),
+        A::AddCriterion { task, .. } => (task, true),
+        A::Assign { task, .. } | A::Land { task } => (task, false),
+        _ => return Ok(()),
+    };
+    let Some(task) = state.tasks.get(id) else { return Ok(()) };
+    if checks && !task.work_steps.checks {
+        return Err(denied(format!("#{id} has no checks. The person looks at it before it lands.")));
+    }
+    if !checks && task.quick.is_some() && matches!(actor, Actor::Member { .. }) {
+        return Err(denied(format!(
+            "#{id} is quick: the factory gives it to a Builder, and the person decides about it."
+        )));
+    }
+    Ok(())
+}
+
 /// Whether `actor` may ask for `action` at all.
 pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<()> {
     use FactoryAction as A;
@@ -109,6 +158,7 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         return Err(denied("Another tool runs this project. The board only shows it, so nothing can be changed here."));
     }
     in_its_parts(state, action)?;
+    without_checks(state, actor, action)?;
     let role = match actor {
         Actor::Person => return check_person(action),
         Actor::Host => return check_host(action),
@@ -809,9 +859,10 @@ pub fn may_write(state: &State, member: &str, task: u32, path: &str) -> Access {
     if allowed { Access::Standing } else { Access::Refused(format!("{path} is not part of #{task}")) }
 }
 
-/// The waiting decisions that count towards [`MAX_WAITING`]. A brief holds up its own ticket only.
+/// The waiting decisions that count towards [`MAX_WAITING`]. A brief holds up its own ticket only, and what a
+/// quick task asks only that one.
 pub fn holding_starts(state: &State) -> usize {
-    state.waiting().filter(|d| d.kind != DecisionKind::Brief).count()
+    state.waiting().filter(|d| d.kind != DecisionKind::Brief && !crate::engine::quick::asks(state, d)).count()
 }
 
 /// Whether the person already has as many decisions as they should.

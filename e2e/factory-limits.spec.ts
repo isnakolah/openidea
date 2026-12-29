@@ -309,7 +309,7 @@ test("Edit makes the limits fields without moving a row; Escape and Save give th
   await memory.press("Enter");
   await expect(edit(page)).toBeFocused();
   await expect(row(page, "memoryGb").getByRole("cell").last()).toHaveText("12 GB");
-  await expect(page.getByText("The limits are changed. Nothing that runs is stopped.").first()).toBeVisible();
+  await expect(page.getByText("The limits are changed.").first()).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).first().click();
   await expect(row(page, "memoryGb").getByRole("cell").last()).toHaveText(`${was} GB`);
   done();

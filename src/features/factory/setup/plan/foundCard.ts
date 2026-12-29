@@ -2,6 +2,7 @@
 import { t, tx, useI18n } from "@/platform/i18n";
 import type { FoundTask, Mirror, OwnWork, ReviewCard, Setup, TaskCard, TaskState } from "@/platform/ipc";
 import { day, daysAgo } from "../../shared/format";
+import { isQuick } from "../../shared/workflow";
 import { capital } from "../page/names";
 import { teamCards } from "../store";
 
@@ -215,9 +216,16 @@ export const namesOf = ({ key, number }: FoundTask): string[] => [
   ...(number ? [`#${number}`] : []),
 ];
 
-/** Every card on the board: the team's first and in the Lead's order, then the others as they were found. */
+/**
+ * Every card on the board: the team's first and in the Lead's order, then the others as they were found. Where tasks are
+ * quick, the checks that were drafted are left out.
+ */
 export function planCards(setup: Setup): PlanCard[] {
   const team = teamCards(setup).filter((f) => !isFinished(f));
   const rest = setup.found.filter((f) => f.accepted && !team.includes(f));
-  return [...team, ...rest].map((found, i) => ({ found, card: foundCard(found), mark: markOf(found, i) }));
+  const quick = isQuick(setup.delegation);
+  return [...team, ...rest].map((found, i) => {
+    const shown = quick ? { ...found, drafted: [] } : found;
+    return { found, card: foundCard(shown), mark: markOf(shown, i) };
+  });
 }

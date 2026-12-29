@@ -347,6 +347,9 @@ struct DelegationPart {
     knowledge_files: OwnFiles,
     #[serde(default)]
     commit: CommitPart,
+    /// The steps of a new task, when they are not all of them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    steps: Option<WorkSteps>,
 }
 
 fn is_kept_out(own: &OwnFiles) -> bool {
@@ -420,6 +423,9 @@ struct LimitsPart {
     memory_gb: Option<f64>,
     disk_gb: Option<f64>,
     review: Option<String>,
+    /// Where a quick task asks, when it is not where every factory begins.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    quick_tokens: Option<u64>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -466,6 +472,7 @@ fn config(state: &State, commands: &Commands) -> String {
             own_files: d.own_files,
             knowledge_files: d.knowledge_files,
             commit: CommitPart::of(&d.commit),
+            steps: Some(d.steps).filter(|s| *s != WorkSteps::default()),
         },
         limits: LimitsPart {
             builders: l.builders,
@@ -475,6 +482,7 @@ fn config(state: &State, commands: &Commands) -> String {
             memory_gb: l.memory_gb,
             disk_gb: l.disk_gb,
             review: l.review_ms.map(day),
+            quick_tokens: Some(l.quick_tokens).filter(|t| *t != quick_tokens()).map(|t| t as u64),
         },
         team: state
             .team

@@ -20,6 +20,10 @@ interface BrowserViewState {
   /** What the person chose, in `project`; without a choice the one that is driven comes first. */
   project: string | null;
   chosen: Shown | null;
+  /** The quick task the main checkout is looked at beside. */
+  compared: number | null;
+  /** Whose result is in front of the person now; `null` while the view is out of sight or shows none. */
+  watching: Shown | null;
   size: SizeId;
   /** Asked to start and not serving yet. */
   starting: Shown | null;
@@ -32,6 +36,8 @@ interface BrowserViewState {
 export const useBrowserView = create<BrowserViewState>(() => ({
   project: null,
   chosen: null,
+  compared: null,
+  watching: null,
   size: "phone",
   starting: null,
   kept: new Map(),
@@ -97,7 +103,9 @@ export function lookAt({ factory, details, web: all, pages, view }: Seen): Look 
   if (merged) running.push("merged");
   const ready = (c: TaskCard) => {
     const workspace = details.get(c.id)?.workspace;
-    return c.candidate !== null && workspace?.state === "ready" && !!workspace.path;
+    // Stopped at its cap, a quick task has something to look at before it is handed over.
+    const built = c.candidate !== null || (!!c.quick && c.state === "needsYou");
+    return built && workspace?.state === "ready" && !!workspace.path;
   };
   const startable: Shown[] = web.length
     ? tasks.filter((c) => !running.includes(c.id) && ready(c)).map((c) => c.id)
@@ -124,6 +132,12 @@ export function lookAt({ factory, details, web: all, pages, view }: Seen): Look 
     driver,
     held: !!driver && isHeld(factory, driver),
   };
+}
+
+/** The quick task whose copy is in front, also while the main checkout is looked at beside it. */
+export function copyOf(factory: FactorySnapshot, { shown }: Pick<Look, "shown">, compared: number | null) {
+  const id = shown === "merged" ? compared : shown;
+  return factory.cards.find((c) => c.id === id && c.quick) ?? null;
 }
 
 export interface Recording {

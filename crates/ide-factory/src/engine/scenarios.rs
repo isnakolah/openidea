@@ -301,6 +301,19 @@ impl Game {
             EffectKind::PrepareTry { .. } => {
                 EffectOutcome::Prepared { folder: ide_core::IpcPath("/copies/try".into()) }
             }
+            EffectKind::DropWork => {
+                EffectOutcome::WorkDropped { tip: Some(format!("tip{n}")), saved: Some(format!("saved{n}")) }
+            }
+            EffectKind::BringWorkBack => EffectOutcome::Workspace {
+                workspace: Workspace {
+                    state: WorkspaceState::Ready,
+                    path: Some(ide_core::IpcPath("/copies/back".into())),
+                    branch: Some("factory/back".into()),
+                    note: None,
+                    running: None,
+                    on: None,
+                },
+            },
             EffectKind::PrepareRepository { repository } => EffectOutcome::RepositoryReady {
                 repository: repository.clone(),
                 root: ide_core::IpcPath(format!("/copies/{repository}").into()),
@@ -1123,7 +1136,9 @@ fn happens(g: &mut Game, dice: &mut Dice) {
                 3 | 4 if is_merge(&e) => {
                     let conflict = dice.roll(2) == 0;
                     let files = if conflict { vec!["src/a.ts".to_owned()] } else { vec![] };
-                    g.end(&e, EffectOutcome::Rejected { reason: "Suite".into(), proof: vec![], conflict, files });
+                    let reason = "Suite".into();
+                    let (fault, failed) = (None, None);
+                    g.end(&e, EffectOutcome::Rejected { reason, proof: vec![], conflict, files, fault, failed });
                 }
                 _ => {
                     let how = g.done(&e);
@@ -1662,7 +1677,9 @@ fn collided() -> (Game, u32, u32) {
         let e = g.begin(|e| e.task == Some(b) && is_merge(e)).unwrap();
         let files = vec!["src/a.ts".to_owned()];
         assert!(g.questions(b).is_empty(), "the Builder joins them first");
-        g.end(&e, EffectOutcome::Rejected { reason: "Both changed it".into(), proof: vec![], conflict: true, files });
+        let reason = "Both changed it".into();
+        let (fault, failed) = (None, None);
+        g.end(&e, EffectOutcome::Rejected { reason, proof: vec![], conflict: true, files, fault, failed });
     }
     (g, a, b)
 }

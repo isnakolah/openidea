@@ -561,7 +561,10 @@ function Limits({ factory }: { factory: FactorySnapshot }) {
 
   return (
     <div ref={root} className={page.limits} data-fields="" onKeyDown={onKeyDown}>
-      <PageHead title="Limits and use" fact="New starts wait at a limit. Nothing that runs is stopped.">
+      <PageHead
+        title="Limits and use"
+        fact="New starts wait at a limit. Nothing that runs is stopped, but a quick task asks at its own."
+      >
         {form ? (
           <>
             <Button

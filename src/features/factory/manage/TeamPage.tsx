@@ -1,6 +1,5 @@
-/** Work › Factory › Team and delegation: who works on what model, and what is decided without the person. */
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import clsx from "clsx";
+/** Work › Factory › Team and delegation: how a task goes, who works on what model, and what is decided without the person. */
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { executeAction } from "@/platform/actions";
 import { tx as translate, txTemplate, useTx } from "@/platform/i18n";
 import type { Delegation, FactorySnapshot, RoleSetup } from "@/platform/ipc";
@@ -11,7 +10,10 @@ import { now, useNow } from "../shared/format";
 import { worded } from "../shared/hostWords";
 import { askModels, availableOf, isMissing, notAvailable, troubleOf, useModels, wantModels } from "../shared/models";
 import { withNames } from "../shared/names";
+import type { WithRepositories } from "../shared/repositoryTypes";
 import { RoleFace } from "../shared/RoleFace";
+import { goesOut, isQuick, looks, type WorkflowFacts } from "../shared/workflow";
+import { agentsSaid, WorkflowRow, WorkflowSteps } from "../shared/WorkflowSteps";
 import { useFactory } from "../store";
 import { Changed, toProblem } from "./Changed";
 import { CommitRules } from "./CommitRules";
@@ -46,7 +48,7 @@ import {
 import { titleOfSection } from "./sections";
 import { troubleSaid } from "./troubleSaid";
 import { draftFrom, placesOfRole, readDraft, termsOf, type Sent, type TeamDraft, type Terms } from "./teamDraft";
-import { Fact, ListFact, Note, ReviewFact, Tasks, TextFact, type Editing } from "./teamFields";
+import { ListFact, ReviewFact, Tasks, TextFact, type Editing } from "./teamFields";
 import { WhereTheyWork } from "./WhereTheyWork";
 import styles from "./TeamPage.module.css";
 
@@ -189,7 +191,11 @@ function RoleRow({ role: r, trouble, at, terms, tasks, waiting, edit, keys }: Ro
         {r.role === "lead" ? (
           tx("The whole board")
         ) : r.role === "committer" ? (
-          tx("Every hand-over")
+          isQuick(edit?.draft.chosen ?? terms.delegation) ? (
+            tx("Full tasks")
+          ) : (
+            tx("Every hand-over")
+          )
         ) : tasks.length + waiting.length > 0 ? (
           <>
             <Tasks ids={tasks} />
@@ -322,56 +328,64 @@ function Part({ title, action, children }: { title: string; action?: ReactNode; 
   );
 }
 
-function FinishedFact({ delegation: d, edit }: { delegation: Delegation; edit: Editing | null }) {
+const hasJira = ({ sources }: FactorySnapshot) => sources.some((s) => s.id === "jira" && s.state !== "skipped");
+
+/** The command of home's tests; not known while home is alone, `null` when it has none. */
+function testsOf({ repositories }: FactorySnapshot & WithRepositories): string | null | undefined {
+  const home = repositories?.find((r) => r.home);
+  return home && home.terms.tests;
+}
+
+/** How a task goes from asked to landed: told, or changed in its place. */
+function Workflow({
+  factory,
+  delegation,
+  edit,
+}: {
+  factory: FactorySnapshot;
+  delegation: Delegation;
+  edit: Editing | null;
+}) {
   const tx = useTx();
-  const id = useId();
-  const asPull = d.landing?.type === "pullRequest";
-  const target = d.landing?.type === "pullRequest" ? d.landing.target : null;
-  if (edit)
+  const chosen = edit?.draft.chosen ?? delegation;
+  const target = edit?.draft.target.trim() || null;
+  const facts: WorkflowFacts = {
+    delegation:
+      edit && chosen.landing?.type === "pullRequest" ? { ...chosen, landing: { type: "pullRequest", target } } : chosen,
+    tests: testsOf(factory),
+    jira: hasJira(factory),
+    canOpenPullRequests: true,
+  };
+  if (!edit)
     return (
-      <Fact name={tx("Finished work")} id={id}>
-        <Select
-          id={id}
-          className={styles.pick}
-          aria-label={tx("Finished work")}
-          value={asPull ? "pullRequest" : "merge"}
-          options={[
-            { value: "merge", label: tx`Merge into ${d.branch} here`, verbatim: true },
-            { value: "pullRequest", label: "Open a pull request" },
-          ]}
-          onChange={(to) =>
-            edit.choose({
-              landing:
-                to === "merge" ? { type: "merge" } : { type: "pullRequest", target: edit.draft.target.trim() || null },
-            })
-          }
-        />
-        {asPull && (
-          <Input
-            className={styles.branch}
-            aria-label={tx("Into branch")}
-            placeholder={tx("The repository's default branch")}
-            title={tx("Into branch")}
-            spellCheck={false}
-            value={edit.draft.target}
-            onChange={(e) => edit.set({ target: e.target.value })}
-          />
-        )}
-      </Fact>
+      <Part title="Workflow" action={<span className={styles.muted}>{agentsSaid(chosen)}</span>}>
+        <WorkflowRow facts={facts} />
+      </Part>
     );
   return (
-    <Fact name={tx("Finished work")}>
-      <span className={clsx(styles.value, styles.picked)}>
-        {!asPull
-          ? tx`Merge into ${d.branch} here`
-          : target
-            ? tx`A pull request into ${target}`
-            : tx("A pull request into the default branch")}
-      </span>
-      <Note>
-        {asPull ? tx("you approve each one") : d.autoLand ? tx("as soon as it works") : tx("after you say yes")}
-      </Note>
-    </Fact>
+    <Part title="Workflow">
+      <div className={styles.workflow}>
+        <WorkflowSteps
+          facts={facts}
+          onChange={({ steps, autoLand, landing }) =>
+            // The branch of a pull request is typed, and read from its own field.
+            edit.choose({ steps, autoLand, ...(landing?.type !== chosen.landing?.type && { landing }) })
+          }
+        >
+          {goesOut(chosen) && (
+            <Input
+              className={styles.target}
+              aria-label={tx("Into branch")}
+              placeholder={tx("The repository's default branch")}
+              title={tx("Into branch")}
+              spellCheck={false}
+              value={edit.draft.target}
+              onChange={(e) => edit.set({ target: e.target.value })}
+            />
+          )}
+        </WorkflowSteps>
+      </div>
+    </Part>
   );
 }
 
@@ -398,7 +412,6 @@ function Delegated({ terms, edit }: { terms: Terms; edit: Editing | null }) {
         note={tx("for one attempt, when the work needs it")}
       />
       <ListFact name={tx("Protected")} field="protected" patterns={d.protected} none={tx("No folder")} edit={edit} />
-      <FinishedFact delegation={edit?.draft.chosen ?? d} edit={edit} />
       <ReviewFact reviewMs={limits.reviewMs} edit={edit} />
     </dl>
   );
@@ -417,7 +430,7 @@ function Decides({ delegation, edit }: { delegation: Delegation; edit: Editing |
   const tx = useTx();
   const { health } = useHealth();
   const d = edit?.draft.chosen ?? delegation;
-  const asPull = d.landing?.type === "pullRequest";
+  const asPull = goesOut(d);
   /** What can be taken from the Lead: a line while it is given, a box to tick while the page is edited. */
   const given = (is: boolean, words: string, over: (to: boolean) => Partial<Delegation>) =>
     edit ? (
@@ -447,14 +460,17 @@ function Decides({ delegation, edit }: { delegation: Delegation; edit: Editing |
             {given(d.leadMayAddSpecialists, tx("Add a specialist when a task needs one"), (leadMayAddSpecialists) => ({
               leadMayAddSpecialists,
             }))}
-            {!asPull &&
-              given(d.autoLand, tx`Put finished work on ${d.branch} once it works`, (autoLand) => ({ autoLand }))}
+            {!looks(d) && <Line icon="check">{tx`Put finished work on ${d.branch} once it works`}</Line>}
           </ul>
         </Part>
         <Part title="Comes to you">
           <ul>
             {delegation.protected.length > 0 && <Line icon="lock">{tx("Anything protected")}</Line>}
-            {asPull && <Line icon="lock">{tx("Opening a pull request")}</Line>}
+            {asPull ? (
+              <Line icon="lock">{tx("Opening a pull request")}</Line>
+            ) : (
+              looks(d) && <Line icon="lock">{tx("Work that is ready to land")}</Line>
+            )}
             <Line icon="lock">{tx("Going past a limit")}</Line>
             <Line icon="lock">{tx("Changing a check you set")}</Line>
             {delegation.alwaysAsk.map((what) => (
@@ -682,6 +698,7 @@ function TeamView({ factory }: { factory: FactorySnapshot }) {
         />
       )}
       {form?.sent?.refused && <Problem>{partlySaved(form.sent, terms.repositories)}</Problem>}
+      <Workflow factory={factory} delegation={terms.delegation} edit={edit} />
       <Team factory={factory} terms={terms} edit={edit} />
       {failed && <CheckModels failed />}
       <WhereTheyWork factory={factory} terms={terms} edit={edit} />

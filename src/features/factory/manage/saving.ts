@@ -26,7 +26,7 @@ import type { SectionId } from "./sections";
 import { leaveEdit, openSection } from "./state";
 import { changes, isEmpty, readDraft, send, termsOf, type Terms } from "./teamDraft";
 
-const LIMITS = ["cpuCores", "memoryGb", "diskGb", "builders", "testers", "spendUsd"] as const;
+const LIMITS = ["cpuCores", "memoryGb", "diskGb", "builders", "testers", "quickTokens", "spendUsd"] as const;
 
 /** Only what the person changed is saved, over what holds by then. `false`: it is still in the fields. */
 export async function saveLimits(): Promise<boolean> {

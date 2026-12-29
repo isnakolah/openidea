@@ -487,7 +487,7 @@ export function LimitsPopup({ factory }: { factory: FactorySnapshot }) {
         <T>
           Everything the project needs is counted: the IDE with its language servers and index, and in every worktree
           the agents, runs, tests, builds and terminals. At a limit, new starts wait in line. Nothing that runs is
-          stopped.
+          stopped, but a quick task asks at its own.
         </T>
       </p>
       <hr />

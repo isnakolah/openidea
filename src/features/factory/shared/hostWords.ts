@@ -117,6 +117,8 @@ const PLACES: Record<string, Place> = {
   model: { takes: "[a-z][\\w.\\[\\]-]*(?:, \\w+)?" },
   status: { takes: "\\p{Lu}[^.:·\\n]{0,30}?" },
   check: { takes: "[^.:,\\n]{1,40}?" },
+  /** "150k". */
+  tokens: { takes: "\\d+(?:\\.\\d+)?[kM]?" },
   a: amount,
   b: amount,
   c: amount,

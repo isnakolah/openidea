@@ -22,7 +22,7 @@ const MOST_MOVING = 60;
 
 const closePopover = () => useSetup.setState({ open: null });
 
-/** The popover of a fact or a card, beside what it is about; the finish and the limits have menus. */
+/** The popover of a fact or a card, beside what it is about; the branch, the limits and the designs have menus. */
 function Popovers({ setup, page }: { setup: Setup; page: HTMLElement | null }) {
   const open = useSetup((s) => s.open);
   const [at, setAt] = useState<{ of: typeof open; anchor: HTMLElement } | null>(null);

@@ -6,7 +6,7 @@ use super::checks;
 use super::game::{Played, Playing};
 use super::resources::Places;
 use super::runner::Running;
-use super::{committer, confine, gate, git, names};
+use super::{committer, confine, gate, git, names, quick};
 use ide_core::error::ErrorKind;
 use ide_core::{CancellationToken, IdeError, IdeResult};
 use ide_factory::engine::comments;
@@ -15,8 +15,8 @@ use ide_factory::policy::{self, Access};
 use ide_factory::repositories::elsewhere;
 use ide_factory::state::EffectOutcome;
 use ide_factory::{
-    Candidate, GrantState, Landing, LeftDecision, OwnFiles, Proof, ProofKind, StartKind, State, TaskCheck, TaskRecord,
-    Unchecked, secrets,
+    Candidate, Factory, Fault, GrantState, Landing, LeftDecision, OwnFiles, Proof, ProofKind, StartKind, State,
+    SuiteProgress, TaskCheck, TaskRecord, Unchecked, secrets,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -47,6 +47,8 @@ struct Found {
     unsteady: Vec<String>,
     #[serde(default)]
     unchecked: Vec<Unchecked>,
+    #[serde(default)]
+    built: bool,
 }
 
 /// How the project's own tests ended on a commit of the branch.
@@ -74,7 +76,7 @@ pub async fn integrate(
     letter: &str,
     cancel: &CancellationToken,
 ) -> IdeResult<EffectOutcome> {
-    let (name, candidate, branch, kind, tests, made_in, own_files, not_secret, wrong) = running
+    let (name, candidate, branch, kind, tests, made_in, own_files, not_secret, wrong, is_quick) = running
         .factory
         .read(|s| {
             let record = s.tasks.get(&task)?;
@@ -88,10 +90,20 @@ pub async fn integrate(
             let own_files = repository.is_none().then_some((s.delegation.own_files, s.delegation.knowledge_files));
             let not_secret = record.not_secret.clone();
             let wrong = committer::on_another_branch(record);
-            Some((name_of(record), candidate, branch, s.kind.clone(), tests, made_in, own_files, not_secret, wrong))
+            let is_quick = record.quick.is_some();
+            let kind = s.kind.clone();
+            Some((name_of(record), candidate, branch, kind, tests, made_in, own_files, not_secret, wrong, is_quick))
         })
         .await?
         .ok_or_else(|| IdeError::not_found(format!("#{task} has no candidate {letter}")))?;
+    let refused = |reason: String, proof: Vec<Proof>| EffectOutcome::Rejected {
+        reason,
+        proof,
+        conflict: false,
+        files: vec![],
+        fault: None,
+        failed: None,
+    };
     let landed = |found: Found| EffectOutcome::Integrated {
         landing: Landing {
             // The record gives the number.
@@ -107,6 +119,7 @@ pub async fn integrate(
             recovery_kept: false,
             unsteady: found.unsteady,
             unchecked: found.unchecked,
+            built: found.built,
         },
     };
 
@@ -131,7 +144,7 @@ pub async fn integrate(
 
     let (root, target, commit) = (places.root.clone(), branch.clone(), candidate.commit.clone());
     if let Some(reason) = super::blocking(move || holds_secret(&root, &target, &commit, &not_secret)).await? {
-        return Ok(EffectOutcome::Rejected { reason, proof: vec![], conflict: false, files: vec![] });
+        return Ok(refused(reason, vec![]));
     }
 
     let agreed = running.commands_of(task).await?;
@@ -169,14 +182,21 @@ pub async fn integrate(
                 "it conflicts with what landed on {branch} meanwhile, in {}. Merge {branch} into your branch and solve it there",
                 files.join(", ")
             );
-            return Ok(EffectOutcome::Rejected { reason, proof: vec![proof], conflict: true, files });
+            return Ok(EffectOutcome::Rejected {
+                reason,
+                proof: vec![proof],
+                conflict: true,
+                files,
+                fault: None,
+                failed: None,
+            });
         }
     };
 
     let (root, from, to) = (places.root.clone(), head.clone(), commit.clone());
     let changed = super::blocking(move || changed(&root, &from, &to)).await?;
     if let Some(reason) = refused_now(running, task, &candidate, &changed).await? {
-        return Ok(EffectOutcome::Rejected { reason, proof: vec![], conflict: false, files: vec![] });
+        return Ok(refused(reason, vec![]));
     }
 
     // The tests that came with it are part of the project now. What its Tester ran besides says nothing
@@ -203,7 +223,7 @@ pub async fn integrate(
             Plays::NotNow(reason) => return Ok(EffectOutcome::Failed { reason }),
             Plays::Broke { reason, log } => {
                 let proof = plays_log(running, log).await?;
-                return Ok(EffectOutcome::Rejected { reason, proof: vec![proof], conflict: false, files: vec![] });
+                return Ok(refused(reason, vec![proof]));
             }
         }
     }
@@ -218,6 +238,11 @@ pub async fn integrate(
         branch: &branch,
         head: &head,
         commit: &commit,
+        is_quick,
+        watch: line.as_deref().filter(|_| is_quick).map(|line| {
+            let known = known_suite(&places.data, &head, line).and_then(|s| s.counts);
+            show_suite(running, task, known.map(|(_, all)| all))
+        }),
     };
     match merged.check(build.as_deref(), line.as_deref(), cancel, &mut unsteady).await? {
         Checked::Held(None) => {}
@@ -226,17 +251,26 @@ pub async fn integrate(
             tested = Some(now);
         }
         Checked::NotNow(reason) => return Ok(EffectOutcome::Failed { reason }),
-        Checked::Broke { reason, line, ran } => {
+        Checked::Broke { reason, line, ran, fault, failed } => {
             let proof = log(running, &line, &commit, &ran).await?;
-            return Ok(EffectOutcome::Rejected { reason, proof: vec![proof], conflict: false, files: vec![] });
+            return Ok(EffectOutcome::Rejected {
+                reason,
+                proof: vec![proof],
+                conflict: false,
+                files: vec![],
+                fault,
+                failed,
+            });
         }
     }
+    // What the card shows of the suite ends with it.
+    drop(merged);
     if cancel.is_cancelled() {
         return Err(IdeError::cancelled());
     }
     // The tests take a while, and the person may have closed something meanwhile.
     if let Some(reason) = refused_now(running, task, &candidate, &changed).await? {
-        return Ok(EffectOutcome::Rejected { reason, proof: vec![], conflict: false, files: vec![] });
+        return Ok(refused(reason, vec![]));
     }
 
     // The factory's own files join only now: a check like “only these files changed” is about the work.
@@ -259,7 +293,15 @@ pub async fn integrate(
     }
 
     let home = places.root.clone();
-    let found = Found { commit: commit.clone(), rechecked, suite, unsteady, unchecked: played.told() };
+    let found = Found {
+        commit: commit.clone(),
+        rechecked,
+        suite,
+        unsteady,
+        unchecked: played.told(),
+        // Nothing lands that does not build.
+        built: builds,
+    };
     let (copy, target, saved) = (stage, branch.clone(), found.clone());
     super::blocking(move || {
         let text = serde_json::to_vec(&saved).map_err(|e| IdeError::internal(e.to_string()))?;
@@ -410,6 +452,16 @@ fn drop_copy(places: &Places, copy: &Path) -> IdeResult<()> {
     git::drop_checkout(&places.root, copy)
 }
 
+async fn note_suite(factory: &Factory, task: u32, progress: Option<SuiteProgress>) {
+    let noted = factory.record(|c| {
+        ide_factory::engine::quick::suite_at(c, task, progress);
+        Ok(())
+    });
+    if let Err(e) = noted.await {
+        tracing::debug!("factory: how far the suite of #{task} is: {}", e.message);
+    }
+}
+
 enum Checked {
     /// Nothing speaks against the candidate. How the tests ended, when there are any.
     Held(Option<Suite>),
@@ -419,7 +471,37 @@ enum Checked {
         reason: String,
         line: String,
         ran: checks::Ran,
+        /// Where, for the person who is asked about a quick task.
+        fault: Option<Fault>,
+        /// How many tests failed, of how many. `None` for a build.
+        failed: Option<(u32, u32)>,
     },
+}
+
+/// Hears the output of a run that goes on.
+type Watch = Arc<dyn Fn(&str) + Send + Sync>;
+
+/// Shows on the card how far the suite of a quick task is, until what it returns is dropped.
+fn show_suite(running: &Arc<Running>, task: u32, total: Option<u32>) -> Watch {
+    let (said, mut heard) = tokio::sync::watch::channel(0);
+    let factory = running.factory.clone();
+    super::spawn(running.runtime(), async move {
+        while heard.changed().await.is_ok() {
+            let done: u32 = *heard.borrow_and_update();
+            let progress = SuiteProgress { done: total.map_or(done, |all| done.min(all)), total };
+            note_suite(&factory, task, Some(progress)).await;
+        }
+        note_suite(&factory, task, None).await;
+    });
+    Arc::new(move |output| {
+        let done = checks::passed_so_far(output);
+        // A second run of the suite counts from the start again.
+        said.send_if_modified(|known| {
+            let more = done > *known;
+            *known = done.max(*known);
+            more
+        });
+    })
 }
 
 /// A candidate merged in the copy, and the commit of the branch it was merged into.
@@ -431,6 +513,10 @@ struct Merged<'a> {
     branch: &'a str,
     head: &'a str,
     commit: &'a str,
+    /// The person is asked when it fails, and wants to see where.
+    is_quick: bool,
+    /// Hears the suite of the merged result.
+    watch: Option<Watch>,
 }
 
 impl Merged<'_> {
@@ -449,7 +535,7 @@ impl Merged<'_> {
         if let Some(build) = build {
             // The Lead is told about tests that come and go, not about builds.
             let mut twice = Vec::new();
-            let ran = run_twice(self.places, self.project, build, cancel, &mut twice).await?;
+            let ran = run_twice(self.places, self.project, build, None, cancel, &mut twice).await?;
             if !twice.is_empty() {
                 tracing::warn!("`{build}` for a landing failed and then passed on the same result");
             }
@@ -457,13 +543,14 @@ impl Merged<'_> {
                 return Ok(Checked::NotNow(no_build_here(build, &ran)));
             }
             if !ran.passed() {
+                let fault = self.fault(&ran).await?;
                 // Built again even when it is known to have worked: that may have changed since.
                 let before = self.build_before(build, cancel).await?;
                 return Ok(if not_here(&before) {
                     Checked::NotNow(no_build_here(build, &before))
                 } else if before.passed() {
                     let reason = format!("the project's build (`{build}`) fails with it: {}", ran.how());
-                    Checked::Broke { reason, line: build.to_owned(), ran }
+                    Checked::Broke { reason, line: build.to_owned(), ran, fault, failed: None }
                 } else {
                     Checked::NotNow(format!(
                         "{} does not build by itself (`{build}`: {}), so nothing can be merged into it. The task is not the \
@@ -475,22 +562,34 @@ impl Merged<'_> {
             }
         }
         let Some(line) = line else { return Ok(Checked::Held(None)) };
-        let ran = run_twice(self.places, self.project, line, cancel, unsteady).await?;
+        let ran = run_twice(self.places, self.project, line, self.watch.as_ref(), cancel, unsteady).await?;
         // One that never ends may be the candidate's doing: what was there before tells.
         if not_here(&ran) {
             // This computer's fault: tried again later, and nobody's work goes back for it.
             return Ok(Checked::NotNow(format!("the project's tests (`{line}`) could not be run here: {}", ran.how())));
         }
         let now = suite_of(self.commit, line, &ran);
+        // Read before the copy goes back to what was there before.
+        let fault = if now.passed { None } else { self.fault(&ran).await? };
         if !now.passed
             && let Some(before) = self.tests_before(build, line, cancel).await?
             && worse(&before, &now)
         {
             let count = now.counts.map(|(p, all)| format!(", {} of {all} failed", all - p)).unwrap_or_default();
             let reason = format!("the project's tests (`{line}`) fail with it{count}");
-            return Ok(Checked::Broke { reason, line: line.to_owned(), ran });
+            let failed = now.counts.map(|(passed, all)| (all - passed, all)).filter(|(failed, _)| *failed > 0);
+            return Ok(Checked::Broke { reason, line: line.to_owned(), ran, fault, failed });
         }
         Ok(Checked::Held(Some(now)))
+    }
+
+    /// Where a run failed, for a quick task; the copy has to be as it was then.
+    async fn fault(&self, ran: &checks::Ran) -> IdeResult<Option<Fault>> {
+        if !self.is_quick {
+            return Ok(None);
+        }
+        let (output, project) = (ran.output.clone(), self.project.to_path_buf());
+        super::blocking(move || Ok(quick::fault(&output, &project))).await
     }
 
     /// How the tests ended on the branch before. `None`: it does not build, so they say nothing.
@@ -508,7 +607,7 @@ impl Merged<'_> {
             Some(_) => {}
             None => self.go_back().await?,
         }
-        let ran = run_in(self.places, self.project, line, cancel).await?;
+        let ran = run_in(self.places, self.project, line, None, cancel).await?;
         let before = suite_of(self.head, line, &ran);
         remember_suite(&self.places.data, &before);
         Ok(Some(before))
@@ -518,7 +617,7 @@ impl Merged<'_> {
         self.go_back().await?;
         // The copy is a new one: without its packages the branch would seem not to build.
         self.packages(cancel).await?;
-        run_in(self.places, self.project, build, cancel).await
+        run_in(self.places, self.project, build, None, cancel).await
     }
 
     /// Makes the copy what the branch was before.
@@ -576,17 +675,34 @@ pub(crate) async fn packages(
             tracing::warn!("packages for a landing: {warning}");
         }
     }
-    let ran = run_in(places, project, line, cancel).await?;
+    let ran = run_in(places, project, line, None, cancel).await?;
     if !ran.passed() {
         tracing::warn!("`{line}` for a landing: {}\n{}", ran.how(), ran.tail(10));
     }
     Ok(())
 }
 
-async fn run_in(places: &Places, dir: &Path, line: &str, cancel: &CancellationToken) -> IdeResult<checks::Ran> {
+async fn run_in(
+    places: &Places,
+    dir: &Path,
+    line: &str,
+    watch: Option<&Watch>,
+    cancel: &CancellationToken,
+) -> IdeResult<checks::Ran> {
     let (places, dir, line, cancel) = (places.clone(), dir.to_path_buf(), line.to_owned(), cancel.clone());
-    super::blocking(move || checks::run(&dir, &line, confine::check(&places, &dir).as_ref(), checks::TIMEOUT, &cancel))
-        .await
+    let watch = watch.cloned();
+    super::blocking(move || {
+        let sandbox = confine::check(&places, &dir);
+        let show = |output: &str| {
+            if let Some(watch) = &watch {
+                watch(output);
+            }
+        };
+        let show: &(dyn Fn(&str) + Sync) = &show;
+        let show = watch.is_some().then_some(show);
+        checks::run_watched(&dir, &line, sandbox.as_ref(), checks::TIMEOUT, &cancel, show)
+    })
+    .await
 }
 
 /// A run that failed is repeated once on the same result: one that passes then says nothing
@@ -595,14 +711,15 @@ async fn run_twice(
     places: &Places,
     dir: &Path,
     line: &str,
+    watch: Option<&Watch>,
     cancel: &CancellationToken,
     unsteady: &mut Vec<String>,
 ) -> IdeResult<checks::Ran> {
-    let first = run_in(places, dir, line, cancel).await?;
+    let first = run_in(places, dir, line, watch, cancel).await?;
     if first.passed() || first.timed_out {
         return Ok(first);
     }
-    let second = run_in(places, dir, line, cancel).await?;
+    let second = run_in(places, dir, line, watch, cancel).await?;
     if !second.passed() {
         return Ok(first);
     }
@@ -2211,7 +2328,17 @@ mod tests {
         ) -> IdeResult<Checked> {
             let places = self.places();
             let (stage, project) = (self.stage.as_path(), self.stage.as_path());
-            let merged = Merged { places: &places, made_in: None, stage, project, branch: "main", head, commit };
+            let merged = Merged {
+                places: &places,
+                made_in: None,
+                stage,
+                project,
+                branch: "main",
+                head,
+                commit,
+                is_quick: true,
+                watch: None,
+            };
             merged.check(build, line, cancel, &mut Vec::new()).await
         }
     }
@@ -2237,7 +2364,8 @@ mod tests {
         let shop = shop();
         let (build, tests) = ("grep -q one a.txt", "exit 1");
         let (checked, head) = shop.checks(Some(build), Some(tests)).await;
-        let Checked::Broke { reason, line, ran } = checked else { panic!("it does not build") };
+        let Checked::Broke { reason, line, ran, failed, .. } = checked else { panic!("it does not build") };
+        assert_eq!(failed, None, "no test was counted");
         assert_eq!(reason, "the project's build (`grep -q one a.txt`) fails with it: exit code 1");
         assert_eq!((line.as_str(), ran.passed()), (build, false));
         assert_eq!(known_suite(&shop.places().data, &head, tests), None, "no test was run");
@@ -2294,6 +2422,31 @@ mod tests {
         assert_eq!(reason, "the project's tests (`grep -q one a.txt`) fail with it");
         assert_eq!(line, tests);
         assert_eq!(known_suite(&shop.places().data, &head, tests), Some(suite_at(&head, tests, true)));
+    }
+
+    /// The place is read in the merged result, not in the branch the copy goes back to.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn what_a_candidate_broke_says_where_and_how_much() {
+        let says = "grep -q one a.txt && exit 0; echo 'test late::refuses ... FAILED'; echo '---- late::refuses stdout ----'; \
+                    echo \"thread 'late::refuses' panicked at a.txt:1:1:\"; echo 'it was taken'; \
+                    echo 'test result: FAILED. 4 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out'; exit 1";
+        let (checked, _) = shop().checks(None, Some(says)).await;
+        let Checked::Broke { fault, failed, .. } = checked else { panic!("its tests fail") };
+        let fault = fault.unwrap();
+        assert_eq!((fault.file.as_deref(), fault.line, fault.code.as_deref()), (Some("a.txt"), Some(0), Some("two")));
+        assert_eq!(fault.text.as_deref(), Some("refuses: it was taken"));
+        assert_eq!(failed, Some((1, 5)));
+
+        let builds = "grep -q one a.txt || { echo 'a.txt:1:1: error: not one'; exit 1; }";
+        let (checked, _) = shop().checks(Some(builds), None).await;
+        let Checked::Broke { fault, failed, .. } = checked else { panic!("it does not build") };
+        assert_eq!((fault.unwrap().text.as_deref(), failed), (Some("not one"), None));
+
+        // With nothing to show, the question gives the reason instead.
+        let (checked, _) = shop().checks(None, Some("grep -q one a.txt")).await;
+        let Checked::Broke { fault, .. } = checked else { panic!("its tests fail") };
+        assert_eq!(fault, None);
     }
 
     #[cfg(unix)]
@@ -2450,7 +2603,7 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_secret_in_a_step_is_refused_before_anything_is_merged_and_a_clean_candidate_lands() {
-        use ide_factory::{Factory, FactoryPaths, TaskState};
+        use ide_factory::{FactoryPaths, TaskState};
         let shop = shop();
         let clean = Candidate { letter: "B".into(), ..shop.candidate("a.txt", "two\n") };
         shop.git(&["checkout", "-q", "work"]);
@@ -2489,7 +2642,7 @@ mod tests {
         std::fs::create_dir_all(agreement.parent().unwrap()).unwrap();
         std::fs::write(&agreement, "build = \"exit 1\"\ntests = \"exit 1\"\n").unwrap();
         let outcome = integrate(&running, 1, "A", &cancel).await.unwrap();
-        let EffectOutcome::Rejected { reason, proof, conflict, files } = outcome else { panic!("{outcome:?}") };
+        let EffectOutcome::Rejected { reason, proof, conflict, files, .. } = outcome else { panic!("{outcome:?}") };
         assert!(reason.starts_with("An earlier commit on this branch holds a secret in step.ts, line 1."), "{reason}");
         assert!(!reason.contains(&fake(1)) && proof.is_empty() && !conflict && files.is_empty());
         assert!(!shop.stage.exists(), "nothing was merged, so nothing was built or tested");
@@ -2502,6 +2655,7 @@ mod tests {
         let outcome = integrate(&running, 1, "B", &cancel).await.unwrap();
         let EffectOutcome::Integrated { landing } = outcome else { panic!("{outcome:?}") };
         assert_eq!(git::commit_of(&shop.root, "refs/heads/main").unwrap().as_ref(), Some(&landing.commit));
+        assert!(!landing.built, "no build was agreed");
         assert_eq!(shop.read("a.txt"), "two\n");
         assert_eq!(
             shop.git(&["log", "-1", "--format=%B", "main"]).trim_end(),

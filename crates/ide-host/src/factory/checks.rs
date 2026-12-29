@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 pub const TIMEOUT: Duration = Duration::from_secs(20 * 60);
+const WATCHED: Duration = Duration::from_secs(2);
 /// Output kept of one run: its start and its end.
 const KEPT_OUTPUT: usize = 2 << 20;
 const RUNS: &str = "runs.jsonl";
@@ -104,6 +105,18 @@ pub fn run(
     limit: Duration,
     cancel: &CancellationToken,
 ) -> IdeResult<Ran> {
+    run_watched(dir, line, sandbox, limit, cancel, None)
+}
+
+/// [`run`] that shows `watch` the output so far, every [`WATCHED`].
+pub fn run_watched(
+    dir: &Path,
+    line: &str,
+    sandbox: Option<&Sandbox>,
+    limit: Duration,
+    cancel: &CancellationToken,
+    watch: Option<&(dyn Fn(&str) + Sync)>,
+) -> IdeResult<Ran> {
     let mut cmd = if let Some(sandbox) = sandbox {
         let (program, args) = sandbox
             .wrap("sh", &["-c", line])
@@ -153,6 +166,7 @@ pub fn run(
     })
     .collect();
     let mut timed_out = false;
+    let mut shown = Instant::now();
     let status = loop {
         if let Some(status) = child.try_wait()? {
             break Some(status);
@@ -162,6 +176,11 @@ pub fn run(
             ide_core::process::kill_tree(&mut child);
             let _ = child.wait();
             break None;
+        }
+        if let Some(watch) = watch.filter(|_| shown.elapsed() >= WATCHED) {
+            let output = kept.lock().unwrap_or_else(|e| e.into_inner()).text();
+            watch(&output);
+            shown = Instant::now();
         }
         std::thread::sleep(Duration::from_millis(50));
     };
@@ -690,6 +709,25 @@ fn cargo_failing(lines: &[&str]) -> Vec<(String, Option<String>)> {
         .collect()
 }
 
+/// Tests that an output which is not at its end says have passed. One that names only what fails counts none.
+pub fn passed_so_far(output: &str) -> u32 {
+    plain(output).lines().map(passed_in).sum()
+}
+
+fn passed_in(line: &str) -> u32 {
+    let line = line.trim();
+    if let Some(rest) = line.strip_prefix(['\u{2713}', '\u{2714}']) {
+        // Vitest gives a file one line: "✓ src/total.test.ts (3 tests) 12ms".
+        let of_file = rest.rsplit_once(" (").and_then(|(_, n)| n.split_once(" test")?.0.parse().ok());
+        return of_file.unwrap_or(1);
+    }
+    let cargo = line.starts_with("test ") && line.ends_with(" ... ok");
+    let dotnet = line.starts_with("Passed ") && line.ends_with(']');
+    let tap = line.strip_prefix("ok ").is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()));
+    let pytest = line.contains("::") && line.contains(" PASSED");
+    u32::from(cargo || dotnet || tap || pytest || line.starts_with("--- PASS: "))
+}
+
 /// Passed and all tests, when the output says so in a form that is known; never guessed.
 pub fn counts(output: &str) -> Option<(u32, u32)> {
     let number_before = |line: &str, word: &str| -> Option<u32> {
@@ -823,6 +861,34 @@ mod tests {
         assert_eq!(counts(&format!("{one}\n{one}")), Some((22, 24)));
         assert_eq!(counts("Failed!  - Failed:     1, Passed:    11, Skipped:     0, Total:    12"), Some((11, 12)));
         assert_eq!(counts("Passed: 3"), None);
+    }
+
+    #[test]
+    fn tests_that_passed_are_counted_while_they_run() {
+        for (output, passed) in [
+            ("running 3 tests\ntest late::opens ... ok\ntest late::refuses ... FAILED\ntest late::closes ... ok\n", 2),
+            ("  Passed Orders.Late.Opens [3 ms]\n  Failed Orders.Late.Refuses [12 ms]\n", 1),
+            (" \u{2713} src/late.test.ts (12 tests) 40ms\n \u{2713} src/menu.test.ts > menu > has soup\n", 13),
+            ("  \u{2714} opens (4ms)\n", 1),
+            ("ok 1 - opens\nnot ok 2 - refuses\nok, that was it\n", 1),
+            ("tests/late.py::test_opens PASSED [ 50%]\ntests/late.py::test_refuses FAILED [100%]\n", 1),
+            ("--- PASS: TestOpens (0.00s)\n--- FAIL: TestRefuses (0.00s)\n", 1),
+            ("Compiling orders\n", 0),
+        ] {
+            assert_eq!(passed_so_far(output), passed, "{output}");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_run_shows_its_output_while_it_goes_on() {
+        let dir = tempfile::tempdir().unwrap();
+        let seen = Mutex::new(Vec::new());
+        let watch = |output: &str| seen.lock().unwrap().push(output.to_owned());
+        let line = "echo one; sleep 3; echo two";
+        let ran = run_watched(dir.path(), line, None, TIMEOUT, &CancellationToken::new(), Some(&watch)).unwrap();
+        assert_eq!(ran.output, "one\ntwo\n");
+        assert_eq!(*seen.lock().unwrap(), ["one\n"]);
     }
 
     #[test]

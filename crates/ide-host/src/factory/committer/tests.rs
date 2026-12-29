@@ -222,6 +222,7 @@ impl World {
             person_judges: vec![],
             fixes: vec![],
             repository: None,
+            way: None,
         };
         let lead = Actor::Member { name: "Lead".into(), role: Role::Lead };
         let request = FactoryRequest { id: "add".into(), action: FactoryAction::AddTask { task } };
@@ -1475,6 +1476,52 @@ async fn the_same_folder_twice_makes_nothing_new() {
     let second = w.sort().await.unwrap();
     assert_eq!((second.commit, second.tree), (first.commit, first.tree));
     assert_eq!((w.ask.asked.lock().len(), w.work_refs()), (asked, refs));
+}
+
+/// The task as a quick one, called `title`.
+async fn quick(answers: &[&str], title: &str) -> World {
+    let w = World::new(answers).await;
+    let (task, title) = (w.task, title.to_owned());
+    w.change(move |c| {
+        let record = c.state.tasks.get_mut(&task).unwrap();
+        record.card.title = title;
+        record.checks.clear();
+        record.work_steps = ide_factory::WorkSteps::QUICK;
+        record.quick = Some(Default::default());
+        Ok(())
+    })
+    .await;
+    w
+}
+
+#[tokio::test]
+async fn a_quick_task_is_one_commit_with_its_title_and_nobody_is_asked() {
+    let two = answer(&[("Refuse late orders", &["src/order.ts"]), ("Offer a salad", &["src/menu.ts"])], &[]);
+    let title = "Refuse orders after closing, and say on the menu until when the kitchen of the day takes them";
+    let w = quick(&[&two], title).await;
+    write(&w.at, "src/order.ts", "ONE\ntwo\nthree\n");
+    git_in(&w.at, &["commit", "-q", "-am", "A step on the way"]);
+    write(&w.at, "src/menu.ts", "salad\n");
+    let first = w.sort().await.unwrap();
+    assert_eq!(w.subjects(), [title]);
+
+    // After changes it is made again as one.
+    write(&w.at, "src/menu.ts", "salad\nsoup\n");
+    let second = w.sort().await.unwrap();
+    assert_ne!(first.commit, second.commit);
+    assert_eq!(w.subjects(), [title]);
+    assert_eq!(git_in(&w.at, &["show", "HEAD:src/menu.ts"]), "salad\nsoup");
+    assert_eq!(git_in(&w.at, &["show", "HEAD:src/order.ts"]), "ONE\ntwo\nthree");
+    assert!(w.ask.asked.lock().is_empty());
+}
+
+#[tokio::test]
+async fn a_secret_holds_a_quick_task_back_too() {
+    let w = quick(&[], "Refuse late orders").await;
+    write(&w.at, "src/key.ts", &with_key("token"));
+    w.sort().await.unwrap_err();
+    assert_eq!(w.subjects(), Vec::<String>::new());
+    assert_eq!(w.sheet().await.state, CommitState::HeldBack);
 }
 
 #[tokio::test]

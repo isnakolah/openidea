@@ -95,6 +95,15 @@
   padding: 0 6px;
   white-space: nowrap;
 }
+/* It is all there is to read while it runs: cut before anything else goes. */
+.suite {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.suite > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .live::before,
 .now::before {
   display: block;

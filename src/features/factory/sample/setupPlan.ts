@@ -617,8 +617,13 @@ export function setupAt(kase: SetupCase, step: number): Setup {
       byRequest: [],
       protected: ["src/Orders.Payments/**", "deploy/**", "src/Orders.Api/Auth/**"],
       alwaysAsk: ["Publish or deploy", "Delete for good"],
-      ...(kase === "noGit"
-        ? { autoLand: false, landing: { type: "merge" as const } }
+      // Nothing but Git: a task is built, the person looks, and it lands.
+      ...(kase === "noGit" || kase === "nothing"
+        ? {
+            autoLand: false,
+            landing: { type: "merge" as const },
+            steps: { checks: false, commits: false, test: false },
+          }
         : { autoLand: true, landing: { type: "pullRequest" as const, target: null } }),
     },
     team: teamOfOrders(),

@@ -1,6 +1,6 @@
 //! What the clients see, worked out from the record.
 
-use super::{overview, starts_held, work};
+use super::{overview, quick, starts_held, starts_held_for, work};
 use crate::model::*;
 use crate::policy::{self, MAX_WAITING};
 use crate::state::{State, TaskRecord};
@@ -67,6 +67,9 @@ pub(crate) fn line(state: &State, task: &TaskRecord) -> String {
     }
     if let Some(hold) = &card.hold {
         return hold.text.clone();
+    }
+    if let Some(line) = quick::line(state, task) {
+        return line;
     }
     if let Some(own) = card.own.as_ref().filter(|_| !task.is_closed_on_word()) {
         return stored(own_line(own));
@@ -223,8 +226,13 @@ pub(crate) fn talk_line(goal: &str) -> String {
     super::talk::first_line(goal)
 }
 
-/// The column of a card that needs the person: they answer, and it goes on from there.
+/// The column of a card that needs the person: they answer, and it goes on from there. A quick task stays in
+/// Building until it is done.
 pub(crate) fn waits_in(task: &TaskRecord) -> Option<TaskState> {
+    let begun = task.quick.is_some() && task.started_ms.is_some();
+    if begun && matches!(task.card.state, TaskState::NeedsYou | TaskState::Testing) {
+        return Some(TaskState::Building);
+    }
     if task.card.state != TaskState::NeedsYou {
         return None;
     }
@@ -245,6 +253,7 @@ fn card(state: &State, task: &TaskRecord) -> TaskCard {
         brief: task.brief.as_ref().map(|b| b.state),
         kind: design::kind(state, task),
         designs: design::on_card(state, task.card.id),
+        quick: quick::card(state, task),
         ..task.card.clone()
     };
     if let Some(mirror) = &mut card.mirror {
@@ -255,7 +264,8 @@ fn card(state: &State, task: &TaskRecord) -> TaskCard {
 }
 
 fn cards(state: &State) -> (Vec<TaskCard>, Vec<TaskCard>) {
-    let (mut aside, mut board): (Vec<&TaskRecord>, Vec<&TaskRecord>) = state.tasks.values().partition(|t| t.is_aside());
+    let (mut aside, mut board): (Vec<&TaskRecord>, Vec<&TaskRecord>) =
+        state.tasks.values().filter(|t| !quick::is_dropped(t)).partition(|t| t.is_aside());
     let place = |t: &TaskRecord| match t.card.state {
         TaskState::Planned => f64::from(t.card.order),
         TaskState::Done => -t.ended_ms().unwrap_or_default(),
@@ -347,10 +357,11 @@ pub(crate) fn sent_back(state: &State, from: f64, to: f64) -> impl Iterator<Item
 fn flow(state: &State, now: f64) -> Flow {
     let today = limits::day(now);
     let active = [TaskState::Building, TaskState::Testing].into_iter().any(|s| in_state(state, s) > 0);
-    let ready = state.tasks.values().any(|t| t.card.next);
+    let next = state.tasks.values().find(|t| t.card.next);
+    let ready = next.is_some();
     let flow = if state.paused {
         FlowState::Paused
-    } else if ready && starts_held(state).is_some() {
+    } else if next.is_some_and(|t| starts_held_for(state, t).is_some()) {
         FlowState::Held
     } else if active || ready {
         FlowState::Flowing

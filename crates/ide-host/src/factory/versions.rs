@@ -981,6 +981,7 @@ pub(super) mod tests {
             unsteady: vec![],
             unchecked: vec![],
             recovery_kept: true,
+            built: false,
         });
         commit
     }

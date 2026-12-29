@@ -28,6 +28,7 @@ import { plainNames, taskName, taskTitle } from "../shared/names";
 import { useKeyboardFromTab } from "../shared/pageFocus";
 import { FactoryRow, Note, stateWord } from "../shared/ui";
 import { Unread } from "../shared/Unread";
+import { isQuick } from "../shared/workflow";
 import { useFactory } from "../store";
 import { useKept } from "./kept";
 import { GoingHome } from "./GoingHome";
@@ -608,6 +609,7 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
       {view.adding && !fixed && (
         <NewTask
           project={project}
+          quick={isQuick(factory.delegation)}
           anchor={addButton}
           onClose={() => setView(project, { adding: false })}
           onMade={goTo}

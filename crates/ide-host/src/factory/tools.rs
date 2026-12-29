@@ -5,7 +5,7 @@
 use super::on_word::MoveTickets;
 use super::reading::architect;
 use super::runner::Running;
-use super::{brief, checks, committer, confine, design, flow_runs, gate, git, moved, permit, prompts, versions};
+use super::{brief, checks, committer, confine, design, flow_runs, gate, git, moved, permit, prompts, quick, versions};
 use ide_agent::{AgentTaskFactory, FactoryCall, FactorySeats};
 use ide_core::{CancellationToken, IdeError, IdeResult};
 use ide_design::draw::{DrawInput, NewFrame, PageInput, ReadInput};
@@ -18,7 +18,7 @@ use ide_factory::{
     DeliveryState, FactoryAction, FactoryReceipt, FactoryRequest, FailureCause, GrantState, HOME, HealthSource,
     HoldReason, LeftDecision, LeftFile, MemberState, MemoryQuery, NewDecision, NewDefect, NewFinding, NewTask,
     OverviewLine, Proof, ProofKind, ReviewTag, Role, RuleGroup, SecretKind, StandupLine, StandupText, StartKind, State,
-    TaskPriority, TaskSize, TaskState, engine, files, health, secrets,
+    TaskPriority, TaskSize, TaskState, TaskWay, engine, files, health, secrets,
 };
 use ide_mcp::Tool;
 use ide_run::RunConfig;
@@ -585,11 +585,13 @@ fn list(built_by: Option<DesignBuiltBy>) -> Vec<Tool> {
         tool(
             "board_propose",
             "Lead: adds a task. Give it 2 to 4 checks, each something a user of the product can see or do. They are locked when \
-             work starts, and its Builder commits a test for each.",
+             work starts, and its Builder commits a test for each. A quick task has none.",
             true,
             json!({
                 "title": text("What will be true when it is done"), "goal": text("Why, and what exactly"),
-                "checks": texts("2 to 4. One thing a user can see or do each, never how the code is built"), "may_touch": texts("Paths it may change, like src/cart/**"),
+                "checks": texts("2 to 4. One thing a user can see or do each, never how the code is built"),
+                "with_checks": { "type": "boolean", "description": "Where tasks are quick: true for a change the person can't judge by looking" },
+                "may_touch": texts("Paths it may change, like src/cart/**"),
                 "includes": texts("What belongs to it"), "excludes": texts("What does not"),
                 "after": { "type": "array", "items": { "type": "integer" }, "description": "Tasks that must land first" },
                 "size": one_of(&["small", "medium", "large"], "Medium when left out"),
@@ -603,7 +605,7 @@ fn list(built_by: Option<DesignBuiltBy>) -> Vec<Tool> {
                 "fixes": texts("Ids of the open defects it repairs, like d2"),
                 "repository": text("The id of the repository it is for, as board_read lists them; home is the project itself. That of its parent when left out")
             }),
-            &["title", "goal", "checks"],
+            &["title", "goal"],
         ),
         tool(
             "board_assign",
@@ -1024,7 +1026,9 @@ struct StuckOn {
 struct Propose {
     title: String,
     goal: String,
+    #[serde(default)]
     checks: Vec<String>,
+    with_checks: Option<bool>,
     #[serde(default)]
     may_touch: Vec<String>,
     #[serde(default)]
@@ -1235,6 +1239,12 @@ async fn call(
             if role == Role::Builder {
                 super::erase(tested(running, session, task, &tests)).await?;
             }
+            if running.factory.read(|s| s.tasks.get(&task).is_some_and(|t| t.quick.is_some())).await?
+                && let quick::Built::No { said } = super::erase(quick::build(running, task, &cancel)).await?
+            {
+                running.acted(&seat.member);
+                return Err(IdeError::invalid(said));
+            }
             let facts = super::erase(committer::hand_over(running, session, seat, task, &cancel)).await;
             let facts = facts.map_err(stopped)?;
             if role == Role::Builder {
@@ -1385,6 +1395,7 @@ async fn call(
                     fixes: p.fixes,
                     // Left out: that of its parent, else the project's own.
                     repository: p.repository.map(|r| r.trim().to_owned()).filter(|r| !r.is_empty()),
+                    way: (p.with_checks == Some(true)).then_some(TaskWay::WithChecks),
                 },
             }
         }
@@ -3051,6 +3062,16 @@ mod tests {
         let actor = Actor::Member { name: "Builder-1".into(), role: Role::Builder };
         let gone = may_hand_over(s, &actor, 1, &action).unwrap_err();
         assert!(gone.message.contains("no longer on the team"), "{}", gone.message);
+    }
+
+    #[test]
+    fn a_task_is_proposed_without_checks_where_none_are_wanted() {
+        let quick: Propose = args(json!({ "title": "Round the bill", "goal": "To the cent" })).unwrap();
+        assert!(quick.checks.is_empty() && quick.with_checks.is_none());
+        let full: Propose =
+            args(json!({ "title": "Round the bill", "goal": "To the cent", "with_checks": true, "checks": ["1.005 is 1.01"] }))
+                .unwrap();
+        assert_eq!((full.checks.len(), full.with_checks), (1, Some(true)));
     }
 
     #[test]

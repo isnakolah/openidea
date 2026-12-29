@@ -1,7 +1,7 @@
 //! The first record of a factory, from the accepted review, and what was written into the
 //! agreement's files by hand.
 
-use super::{members_of, parts, talk, work};
+use super::{members_of, parts, quick, talk, work};
 use crate::change::Change;
 use crate::files::Card;
 use crate::limits;
@@ -33,6 +33,9 @@ pub(crate) fn begin(title: &str, setup: &Setup, without_tasks: bool, now: f64) -
     let found = numbered(setup);
     for (id, found) in &found {
         if let Some(mut task) = taken_over(*id, found, now) {
+            if !task.is_mirror() && task.card.state != TaskState::Done {
+                quick::follow(&state, &mut task);
+            }
             if without_tasks && !task.is_mirror() && task.card.state != TaskState::Done {
                 work::set_hold(&mut task, now, Some((HoldReason::SetAside, LEFT.into())));
             }
@@ -236,21 +239,28 @@ pub(crate) fn leave(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
 
 /// The person took a card back. After a start without tasks that is how they choose it.
 pub(super) fn chosen(c: &mut Change<'_>, id: u32) {
-    if c.state.book.person_chooses.is_some() {
+    let writes = c.state.tasks.get(&id).is_some_and(quick::writes_checks);
+    if c.state.book.person_chooses.is_some() || writes {
         ask_for_checks(c, id);
     }
 }
 
-/// The person gave the team a card that can't start before the Lead writes its checks: the Lead is told.
+/// The person gave the team a card that can't start before the Lead writes its checks, or wants what is built
+/// tested properly: the Lead is told.
 /// Where the person chooses the tasks it is asked for nothing else.
 pub(super) fn ask_for_checks(c: &mut Change<'_>, id: u32) {
     let Some(task) = c.state.tasks.get(&id) else { return };
+    let begun = quick::writes_checks(task);
     let waits = task.card.state == TaskState::Planned && !task.is_aside() && !task.is_mirror();
-    if !waits || !task.checks.is_empty() || parts::is_parent(task) {
+    if !waits && !begun || !task.work_steps.checks || !task.checks.is_empty() || parts::is_parent(task) {
         return;
     }
-    let mut text =
-        format!("The person gave the team #{id} “{}”. It can't start before you write its checks.", task.card.title);
+    let title = &task.card.title;
+    let mut text = if begun {
+        format!("The person wants #{id} “{title}” tested properly. Read what is on its branch and write its checks.")
+    } else {
+        format!("The person gave the team #{id} “{title}”. It can't start before you write its checks.")
+    };
     let mut unsure = Vec::new();
     if let Some(open) = &mut c.state.book.person_chooses {
         text.push_str(" They choose the tasks themselves: add no other one, and leave the rest of the board as it is.");
@@ -320,9 +330,11 @@ pub(crate) fn activated(c: &mut Change<'_>, setup: &Setup, without_tasks: bool) 
     }
     let teams = |t: &&TaskRecord| t.card.state != TaskState::Done && !t.is_mirror();
     let open = c.state.tasks.values().filter(teams).count();
-    let bare = c.state.tasks.values().filter(teams).filter(|t| t.checks.is_empty()).count();
+    let bare = c.state.tasks.values().filter(teams).filter(|t| t.work_steps.checks && t.checks.is_empty()).count();
     let mut text = String::from("The plan is approved and the factory is running.");
-    text.push_str(if open == 0 {
+    text.push_str(if open == 0 && !c.state.delegation.steps.checks {
+        " There is no task yet: break the plan into the first ones."
+    } else if open == 0 {
         " There is no task yet: break the plan into the first ones, each with checks a Tester can run."
     } else {
         " Put Planned in order and add what the plan still lacks."

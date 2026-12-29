@@ -7,6 +7,7 @@ import { openExternalUrl } from "@/platform/openUrl";
 import type {
   Decision,
   DecisionOption,
+  FactorySnapshot,
   ReviewCard,
   TaskCard,
   TaskChange,
@@ -23,6 +24,7 @@ import { worded } from "../shared/hostWords";
 import { nameOf, plainNames, taskName, taskTitle } from "../shared/names";
 import { closedOnWord, reopening } from "../shared/onWord";
 import { ticketOf } from "../shared/ticketSummary";
+import { isQuick } from "../shared/workflow";
 import { canBePlaced, isUnplaced, repositoryId } from "../shared/repository";
 import { placeInNew, placeTask, repositoryItems } from "../shared/repositoryMenu";
 import { act, onlyHere, useFactory } from "../store";
@@ -33,6 +35,7 @@ import { isParent, isPart, parentOf, partCards } from "../task/parts/model";
 import { takingBack } from "../task/ticket";
 import { sayAnswered } from "./answered";
 import { columnOf, commentCount, isOutside, reorder } from "./model";
+import { canBeSeen, cardOf, quickAsk, seeing } from "./quickRun";
 
 /** Changes the card by the revision that was read; a card that changed since is refused by the factory. */
 export const editCard = (card: TaskCard, change: Partial<TaskChange>) =>
@@ -94,6 +97,12 @@ const tell = (title: string, undo?: () => void) =>
     actions: undo && [{ label: tx("Undo"), undo: true, run: onlyHere(undo) }],
   });
 
+/** What becomes of work that is handed over here. */
+export const handHint = (factory: Pick<FactorySnapshot, "delegation"> | null | undefined): string =>
+  factory && isQuick(factory.delegation)
+    ? tx("One Builder builds it. You see it before it lands.")
+    : tx("The team plans and builds it like any task, starting with its checks.");
+
 /** A ticket or work of the person's own becomes the team's; its card stays where it stands. */
 export async function handToTeam(card: TaskCard): Promise<void> {
   const name = nameOf(card);
@@ -141,7 +150,8 @@ function placeOf(task: number): HTMLElement | null {
 }
 
 /** The question's answers. The ones that want words are given on the task's page, which asks for them. */
-function answers(ask: Decision, task: number, open: ItemRow): MenuItem[] {
+function answers(ask: Decision, card: TaskCard, open: ItemRow): MenuItem[] {
+  const task = card.id;
   const header: MenuItem = { kind: "header", label: plainNames(worded(ask.question)), verbatim: true };
   // It is approved on the page, where its folder, commands and team are read.
   if (isFirstWork(ask))
@@ -151,9 +161,13 @@ function answers(ask: Decision, task: number, open: ItemRow): MenuItem[] {
       { label: "Open", disabled: open.disabled, run: () => void showFirstWork(task) },
       { kind: "separator" },
     ];
+  const see = canBeSeen(quickAsk(ask, card)) ? seeing() : null;
   return [
     { kind: "separator" },
     header,
+    ...(see
+      ? [{ ...see, disabled: open.disabled, run: () => void executeAction("factory.task.seeRunning", { task }) }]
+      : []),
     ...inOrder(ask.options)
       .filter((option) => !wantsWords(option))
       .map((option): MenuItem => ({
@@ -168,8 +182,10 @@ function answers(ask: Decision, task: number, open: ItemRow): MenuItem[] {
 }
 
 async function answer(ask: Decision, option: DecisionOption): Promise<void> {
+  // Read before the answer, which can make it a full task.
+  const quick = !!cardOf(ask.task)?.quick;
   const outcome = await answerDecision(ask, option.id);
-  if (outcome === "done") sayAnswered(ask, option);
+  if (outcome === "done") sayAnswered(ask, option, quick);
   else if (outcome === "stale") tell(tx("The question changed in the meantime. Read it again."));
 }
 
@@ -290,7 +306,7 @@ export function cardMenu(card: TaskCard, { planned, offline, fixed, ask, busy = 
   return [
     open,
     ...holders,
-    ...(ask && !fixed ? answers(ask, card.id, open) : []),
+    ...(ask && !fixed ? answers(ask, card, open) : []),
     ...follow,
     talk,
     ...elsewhere,
@@ -305,8 +321,8 @@ export function cardMenu(card: TaskCard, { planned, offline, fixed, ask, busy = 
         run: () => void editCard(card, { priority }),
       })),
     },
-    // One with sub-tasks is neither built nor placed itself.
-    ...(isParent(card) ? [] : [sizeItem, ...repositoryItem(card, fixed)]),
+    // One with sub-tasks is neither built nor placed itself, and nobody thinks about how big a quick one is.
+    ...(isParent(card) ? [] : [...(card.quick ? [] : [sizeItem]), ...repositoryItem(card, fixed)]),
     {
       label: "Links to Other Tasks…",
       disabled: offline,
@@ -382,7 +398,7 @@ function outsideMenu(
     open,
     {
       label: "Hand to Team",
-      hint: tx("The team plans and builds it like any task, starting with its checks."),
+      hint: handHint(useFactory.getState().factory),
       disabled: fixed,
       run: () => void handToTeam(card),
     },

@@ -91,15 +91,15 @@ for (const [scene, theme] of [
     await expect(button(page, /^Start on \d+ Tasks?/)).toBeVisible();
     await expect(page.locator("[data-fact]")).toHaveCount(11);
     // The three groups stand beside each other, each fact in a row of 26 px.
-    const [build, tests, branch, finish, follow] = await Promise.all(
-      ["build", "tests", "branch", "finish", "follow"].map(async (id) => (await fact(page, id).boundingBox())!),
+    const [build, tests, branch, workflow, follow] = await Promise.all(
+      ["build", "tests", "branch", "workflow", "follow"].map(async (id) => (await fact(page, id).boundingBox())!),
     );
     expect(tests!.y - build!.y).toBe(26);
     expect(branch!.y).toBe(build!.y);
     expect(follow!.y).toBe(build!.y);
     expect(branch!.x).toBeGreaterThan(build!.x);
     expect(follow!.x).toBeGreaterThan(branch!.x);
-    expect([finish!.x, finish!.y - branch!.y]).toEqual([branch!.x, 26]);
+    expect([workflow!.x, workflow!.y - branch!.y]).toEqual([branch!.x, 26]);
     await nothingCut(page);
     done();
   });
@@ -116,12 +116,13 @@ test("facts are reached and corrected with the keyboard", async ({ page }) => {
   await expect(menu).toHaveCount(0);
   await expect(fact(page, "branch")).toBeFocused();
   await page.keyboard.press("ArrowDown");
-  await expect(fact(page, "finish")).toBeFocused();
+  await expect(fact(page, "workflow")).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(menu).toContainText("When Every Check Passes");
+  const workflow = page.getByRole("dialog", { name: "Workflow" });
+  await expect(workflow.getByRole("radio", { name: "With Checks" })).toBeFocused();
   await page.keyboard.press("Escape");
-  await expect(menu).toHaveCount(0);
-  await expect(fact(page, "finish")).toBeFocused();
+  await expect(workflow).toHaveCount(0);
+  await expect(fact(page, "workflow")).toBeFocused();
   await fact(page, "tests").focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog")).toBeVisible();
