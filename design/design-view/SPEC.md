@@ -291,107 +291,133 @@ Approve, Choose, Take Back the Approval, Open the Story and Change the Story are
 11. **Differences left open** per design after the capture.
 12. Old data: a project with one task per design keeps working; those designs show their own number, and their feature takes its standing from them.
 
-## 8. The book, filled — `design-view-book/book`
+## 8. The Book's foundations — `design-view-book/book`
 
-States: usual (Typography), chosen, colours, spacing, not-read, no-tokens, narrow. The Book view's Foundations come from
-the project's own tokens, so they are there the first time the book opens, also in a book made by the capture.
+States: usual (Spacing), off-the-scale, chosen, typography, colours, no-scale, not-read, no-tokens, narrow. They replace the
+built `factory-design/foundations`. Drawn with openidea's own tokens. A list of tokens is not a design: each section shows a
+**system**, and where it is not kept.
 
-### What is shown
+### 8.1 The frame all three share
 
-- **List**: the section is called **Typography** everywhere ("Type" goes: list, strip, search headings, detail). Counts as today. One section at a time, as built.
-- **Where it comes from**: every entry shows file and line, short: `tokens.css:17`. The whole path is in the tooltip and in the detail's From.
-- **State tag**: a foundation shows a tag only when it is not in use (Proposed, Drawing, Retired); "In use" on every line says nothing.
-- **Colours**: the existing cards: swatch, name, value and place. Order of the file.
-- **Typography**, five groups in this order; an empty group is left out:
-  1. **Families**: a card each: one line at 30 px in that family, its letters and digits below, name, first family of the value.
-  2. **Sizes**: a line each, set in its own size, largest first.
-  3. **Weights**: a line each at 19 px in its weight, lightest first.
-  4. **Line heights**: a card each: the same few lines at 13 px, tightest first.
-  5. **Styles**: tokens that are a whole `font` value, set as they are, largest first; value "19/24 semibold".
-- Lines are set in the project's text family: the family token whose name has `text`, `body`, `ui`, `sans` or `base` as a word, else the first that is not monospace, else the system font. **[D]**
-- **Specimen words** are the names of the project's built screens in the book's order, one per line, starting again when they run out; line heights take the first six joined by commas. No built screens: the project's name. **[D]**
-- A size above 48 px is drawn at 48 px; its value stays true. A family this computer lacks is drawn in the fallback, and its value ends with "not installed here". **[D]**
-- **Spacing**: groups Spacing (a bar of the true length, at most the column's width), **Corners** (names with `radius`; a corner drawn at its value), **Sizes** (names with `size`, a bar). Smallest first.
-- "Foundations in use" above Parts stays; its type facts open Typography.
+- **Column**: at most 1040 px wide, at the left beside the list. The window's rest stays empty; the detail stays at the right edge.
+- **Head**: section name, how many tokens, "from `tokens.css`" (link, opens the file), then the filters and the switch. From several files: "from 3 files", the tooltip names them. The place is on no row or card any more.
+- **One picture per value.** Tokens with the same value share one tile or line: picture, value large, then their names with how often the code uses each, most used first. More than 5 names (colours: 3): "4 more" opens them in place.
+- **Names** lose what the heading already says (`radius-small` is "small" under Corners). The whole name is in the tooltip and the label.
+- Uses are written "2,175 uses", "1 use", "Not used". Until the number is there (8.8), leave it and its bar out; never show 0 for unknown.
+- Proposed, Drawing and Retired keep their tag beside the name.
 
-### Controls
+### 8.2 Spacing
+
+1. **The scale**, one picture on one ground line, smallest first. A step: square of its size, value, name, uses, and a thin bar of its uses against the most used step. **1× / 4×** in the head draws squares and corners true or four times as large; 4× at first, remembered per person. At 4× a square stops at 96 px, and then all of them shrink by the same share. **[D]**
+2. **The rest, by what it belongs to**, two columns while there is room (each at least 340 px). A row: bar in true size (at most 20 px), short name, value, and one word on the scale: the step it equals (`space-2`), "none" for 0, or "off the scale" in the warning colour. Smallest first, then by name.
+3. **Corners**, a tile per radius with that corner drawn. Heading: "15 names, 5 corners".
+4. **Sizes**, a tile per value, always in true size up to 64 px: a square; a width is a bar lying down, a height one standing up.
+
+**Off the scale** is what makes the page useful: filter chips "On the scale 16" and "Off the scale 8" in the head, counting group 2 only. One at a time, press again to clear. A filter hides Corners, Sizes and the rows that do not match; the scale stays. With "Off the scale" its values stand **between the steps** as dashed squares with "4 tokens"; a press on one selects its rows. No chips when there is no scale.
+
+openidea now: 48 tokens = 6 steps + 24 others (16 on, 8 off: 5, 5, 9, 10 ×4, 14) + 15 corners + 3 sizes.
+
+### 8.3 Rules
+
+**The scale.** Among spacings that are no corner and no size:
+
+1. Split a name in stem and suffix. A suffix is a number (`2`, `0-5` and `1-5` are 0.5 and 1.5, `1_5`, `2.5`, `100`) or a size word: `none, px, 3xs, 2xs, xs, sm, small, md, medium, base, lg, large, xl, 2xl …`.
+2. A family is one stem with at least 3 different values that never fall as the suffix rises.
+3. The largest family is the scale. Equal: the stem with the word `space` or `spacing`, then the one used most.
+4. None: "No scale is named here. These are the values in use." and one tile per value (state no-scale). No chips, no words on the scale.
+
+**On the scale**: the value in px (`rem`, `em` at 16) equals a step exactly. 0 counts as on. A negative value counts by its size. A value that is no plain length (`clamp`, `calc`) gets no word and is not counted. Corners and sizes are never judged by it.
+
+**What is a corner or a size**: a word `radius` or `rounded` → corner. Else `size`, `w`, `width`, `h`, `height` → size.
+
+**Groups**: tokens with the same first word, two or more. The heading is all the words they share, leaving each at least one of its own ("Agent chat", "Combo pad"). Largest group first, then by name. Single ones stand last under "Other" with their whole names.
+
+**Roles of colours**, by first word: `bg`, `background`, `surface` Backgrounds; `fg`, `text`, `foreground` Text; `border`, `line`, `divider` Borders; `accent`, `link`, `focus`, `info`, `success`, `warning`, `danger`, `error`, `wave`, `control` Accents and states; `syn`, `syntax`, `code` Syntax; `vcs`, `diff`, `gutter` Version control; `ansi`, `terminal` Terminal; the rest Other. In that order. When Other would hold more than half (names like `teal-700`), group by first word as spacing does. **[D]**
+
+### 8.4 Typography and Colours
+
+- **Typography**: Families as tiles (one line at 30 px, letters, the family's name; system stacks share "System font"). Sizes and Weights as lines: value, specimen, names. Line heights as tiles, Styles as lines as built. Everything else of the built section stays: specimen words, order, "not installed here".
+- **Colours**: groups by role; a tile per colour: swatch, value, names. Most used first. Heading "42 names, 24 colours" when they differ. "120 of 420, the ones the code uses most." moves into the head.
+- Not redesigned here: contrast of text on backgrounds, light beside dark, a type scale in ratios.
+
+### 8.5 The detail
+
+As built, with: a large demonstration (spacing: the distance between two blocks at 4× and in true size; corner: a block with that corner; colour and type as built), **Value**, **Scale** (the step, or "Off the scale, between space-2 (8) and space-3 (12)", each a link), **Same value** (links; left out when none), **Uses** ("3 in the code"), Used in, **From** with the line. Below the smallest or above the largest step: "below space-0-5 (2)", "above space-4 (16)".
+
+### 8.6 Controls
 
 | | |
 | --- | --- |
-| Click, Enter or Space on a line or card | opens the detail at the right; again closes it (as `EntryCard`) |
+| Click, Enter, Space on a step, row or name | opens its detail; again closes it |
 | Double click | Open on the Canvas, as built |
-| Tab | line, then its place, then the next line |
-| `tokens.css:17` on a line | opens the file at that line in the editor. On a card it is plain text; the way there is From in the detail |
-| Detail | as built: Value, Used in, From (now a link), Open on the Canvas, Comment. No Earlier Drawings for a token |
-| Find in the Book | finds names, values and paths, as built; Typography results keep their groups |
-| Right click | nothing new |
+| Hover or cursor on a row | the icon button "Open the File" at its end; tooltip `src/styles/tokens.css:436`, opens that line |
+| F4 | the same from the keyboard |
+| Tab | head (link, chips, switch), then one stop each for the scale, the groups, the corners, the sizes |
+| Left, Right | along the scale and tiles; Up, Down through rows and names, across groups; Home, End |
+| Escape | closes the detail, then clears the filter |
+| Find in the Book | filters names, values and paths in place; groups stay; headings count what is left |
 
-Room under 560 px (narrow window, or a detail beside it): name and value go under the specimen and the place is left out; it is in the detail. The list is the strip of icons, as built.
+Under 560 px of room: one column, no bars under the steps, names of a line under its specimen. Nothing scrolls sideways; more than 8 steps wrap to a second line. **[D]**
 
-### When there is nothing
+Not read yet, and none: as built, under the head.
 
-- **Not read yet** (reading was stopped or failed, or the book is older): "Not read from the project yet." and the button **Read From the Project**. It reads all three foundations at once. While it reads: spinner in the button, disabled. If it fails: the reason in place of the line, the button stays. Book only to read: the button is disabled with the existing reason.
-- **Read, and there is none**: "This project has no typography tokens." (colour, spacing likewise) and the existing **Add Designs…**, which takes a CSS or token file.
-- "Nothing here yet. It appears when a design is made or added." stays for Components, Screens and Assets only.
-
-### What counts as typography
-
-First match wins. A name is split into words at `-`, `_`, `.` and capitals, so `context` is not `text` and `prototype` is not `type`. References (`var(--…)`, `{…}`) are followed first; a value that stays unresolved is left out. JSON tokens: `$type` decides before the name.
-
-1. The value is a colour → Colours, whatever the name. This includes `color-mix()` and `light-dark()`.
-2. The value is a `font` shorthand (size and family) → **Style**. A JSON token of `$type: typography` too.
-3. A word `font`, `family`, `typeface` and the value is a list of families → **Family**. Icon fonts (`icon`, `icons`) are left out.
-4. A word `weight`, or `font` with a value of 1 to 1000, `normal`, `bold` → **Weight**.
-5. `leading`, `lh`, or `line` + `height`; a plain number or a length → **Line height**.
-6. `fs`, `font`, `text`, `type`, or `size` with one of them; a length → **Size**. `rem` and `em` are drawn at 16 px to one. `clamp()`: its largest value.
-7. Letter spacing (`tracking`, `letter`) and anything else with these words is left out for now. **[D]**
-8. Then spacing, by today's words.
-
-Two tokens with one value stay two lines. The first value of a name counts, as today; other themes are not shown.
-
-### Texts
+### 8.7 Texts and parts
 
 | Text | |
 | --- | --- |
-| Typography | new |
-| Colours | existing |
-| Spacing | existing |
-| Families | new |
-| Sizes | new |
-| Weights | new |
-| Line heights | new |
-| Styles | existing |
-| Corners | new |
-| {family}, not installed here | new |
+| {count} tokens | new |
+| {shown} of {total} tokens | new |
+| {shown} of {total}, the ones the code uses most. | existing |
+| from {start} | existing |
+| from {count} files | new |
+| On the scale | new |
+| Off the scale | new |
+| off the scale | new |
+| none | new |
+| The scale | new |
+| Drawn at | new |
+| {count} uses | new |
+| 1 use | new |
+| Not used | existing |
+| {count} token | new |
+| {n} more | existing |
+| Corners | existing |
+| Sizes | existing |
+| Other | existing |
+| {names} names, {count} corners | new |
+| {names} names, {count} sizes | new |
+| {names} names, {count} colours | new |
+| No scale is named here. These are the values in use. | new |
+| Backgrounds | new |
+| Text | existing |
+| Borders | new |
+| Accents and states | new |
+| Syntax | existing |
+| Version control | new |
+| Terminal | existing |
+| System font | new |
+| Scale | existing |
+| between {below} ({low}) and {above} ({high}) | new |
+| below {step} ({value}) | new |
+| above {step} ({value}) | new |
+| Same value | new |
+| Uses | existing |
+| {count} in the code | new |
+| true size | new |
+| Open the File | existing |
 | Open {path} at line {line} | existing |
-| Not read from the project yet. | new |
-| Read From the Project | new |
-| This project has no typography tokens. | new |
-| This project has no colour tokens. | new |
-| This project has no spacing tokens. | new |
-| Add Designs… | existing |
-| Value | existing |
-| Used in | existing |
-| From | existing (`factory.from`) |
-| Type → Typography | `factory.design.type` changes its text, in every locale that has it |
-
-### New parts, and what they are made from
+| Not read from the project yet. | existing |
+| This project has no spacing tokens. | existing |
 
 | New | Made from |
 | --- | --- |
-| Token line | `EntryPicture` and `Fact` ideas of `BookView.tsx`, `Book.module.css` `.link` for the place |
-| Family and line-height cards | `EntryCard` (`.card`, `.name`, `.facts`) |
-| Groups | the `section` + `h3` of `BookView`; the grouping itself in `model.ts` beside `KINDS`, tested there |
-| Nothing-yet line | `.none` and `Button` |
+| Head, column | `BookView.tsx`, `.link`, `Chip`, `ChoiceGroup` |
+| Scale, tiles, rows | `Tokens.tsx`: replaces `Line`, `SpacingMark` and `Card`; `IconButton` with `edit-source` |
+| Rules | `model.ts` beside `spacingGroups`: `scaleOf`, `stepOf`, `tokenGroups`, `byValue`, `roleOf`, each tested with openidea's names and with a project without a scale |
 
-### For the backend: what it does not give today
+### 8.8 For the backend
 
-1. **Reading into a book that exists.** `gather::project` runs only when a project has no book (`sync.rs`: `look` with `first`, and the beginning). A book made by the capture must get its foundations too: once on opening, without a press, and by Read From the Project.
-2. **Reading again** when a token file changed: values follow the file, new tokens come, gone ones become Retired only if a design uses them, else they go. Entries a person or agent made or changed by hand are never touched. Same token, same id. **[D]**
-3. **What a type entry is**: family, size, weight, line height or style, with its parts (family, px, weight, line height). Today only a value; `fontOf` in `Picture.tsx` puts it into `font`, which is valid for a whole shorthand only, so a lone `13px` or a family is drawn wrong.
-4. **The line** of the token in its file; today the path alone.
-5. **Whether it was read**, when, and why not: "not read" and "none" look the same today.
-6. **The rules above.** `kind_of_token` finds words anywhere in a name, and misses `--fs-*` and `--lh-*`, which are OpenIDEA's own sizes and line heights, and `color-mix()`.
-7. **A limit per kind.** `MOST_TOKENS` is 200 for all together, in file order: a project with many colours loses its typography. Give each kind its own.
-8. **Used in**: which built screens and components use a token. Without it the detail leaves the line out; it never says "not used".
-9. Where the tokens are is the reader's to find; no setting. Tests, generated and vendored files are left out as today.
+1. **Uses per token.** `find` in `crates/ide-design/src/foundations.rs` counts them and throws them away after ranking. The page needs them by entry, as `tokenLines` is given: `tokenUses?: { [entry]: number }` on `DesignBook`. Not in the book's files: they change with every line of code. Absent = not known.
+2. What it counts is `var(--name)`. Uses in SCSS (`$name`), JSON tokens and code that reads a token by its name are missed; for those files give no number instead of 0.
+3. **Whether a token names a step or only equals it** (`var(--space-2)` or `8px`): the reading follows references and forgets them. Not needed for this page; it is needed for the next one, that offers to put a token back on the scale.
+4. Nothing else changes: what counts as typography or spacing is as built (`kind_of`).

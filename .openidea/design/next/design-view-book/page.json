@@ -5,21 +5,23 @@
   "frames": [
     {
       "id": "book",
-      "title": "The book",
-      "caption": "The project says its own colours, typography and spacing, so they are there the first time the book opens. Each line of type is set in what it names; its words are the names of the project's own screens. The file it comes from is one click away.",
+      "title": "Foundations",
+      "caption": "The scale comes first, as one picture, with how much the code uses each step. What has a name of its own follows by what it belongs to, and says which step it is or that it is off the scale. One picture for each value, its names beneath: corners, type sizes and colours the same way.",
       "x": 0,
       "y": 0,
-      "width": 1400,
-      "height": 828,
-      "becomes": "factory-design/design-book",
+      "width": 1800,
+      "height": 1320,
+      "becomes": "factory-design/foundations",
       "states": [
-        { "id": "usual", "title": "Typography", "from": "factory-design/design-book/usual" },
-        { "id": "chosen", "title": "One chosen", "from": "factory-design/design-book/usual" },
-        { "id": "colours", "title": "Colours", "from": "factory-design/design-book/usual" },
-        { "id": "spacing", "title": "Spacing", "from": "factory-design/design-book/usual" },
-        { "id": "not-read", "title": "Not read yet", "from": "factory-design/design-book/usual" },
-        { "id": "no-tokens", "title": "No tokens", "from": "factory-design/design-book/usual" },
-        { "id": "narrow", "title": "Narrow window", "width": 760, "from": "factory-design/design-book/usual" }
+        { "id": "usual", "title": "Spacing", "from": "factory-design/foundations/usual" },
+        { "id": "off-the-scale", "title": "Off the scale", "height": 828, "from": "factory-design/foundations/usual" },
+        { "id": "chosen", "title": "One chosen", "from": "factory-design/foundations/usual" },
+        { "id": "typography", "title": "Typography", "from": "factory-design/foundations/usual" },
+        { "id": "colours", "title": "Colours", "height": 1320, "from": "factory-design/foundations/usual" },
+        { "id": "no-scale", "title": "No scale named", "width": 1400, "height": 828, "from": "factory-design/foundations/usual" },
+        { "id": "not-read", "title": "Not read yet", "width": 1400, "height": 828, "from": "factory-design/foundations/usual" },
+        { "id": "no-tokens", "title": "No tokens", "width": 1400, "height": 828, "from": "factory-design/foundations/usual" },
+        { "id": "narrow", "title": "Narrow window", "width": 760, "height": 1320, "from": "factory-design/foundations/usual" }
       ]
     }
   ]
