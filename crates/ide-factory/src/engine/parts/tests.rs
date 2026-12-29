@@ -760,3 +760,26 @@ fn random_games_with_a_parent_keep_the_rules() {
         }
     }
 }
+
+#[test]
+fn a_quick_task_that_is_divided_is_quick_no_more() {
+    let mut b = Board::new();
+    let parent = b.state.tasks.get_mut(&1).unwrap();
+    (parent.work_steps, parent.quick) = (WorkSteps::QUICK, Some(Default::default()));
+    (parent.checks_locked, parent.started_ms) = (true, Some(2.0));
+    parent.card.state = TaskState::Building;
+    parent.card.repository = Some(NAMES[0].into());
+    parent.workspace.state = WorkspaceState::Ready;
+    parent.workspace.path = Some(ide_core::IpcPath("/w/points".into()));
+    parent.workspace.branch = Some("factory/1".into());
+    let parts = b.divide(brief(&NAMES[..2], LandingWay::OnTheirOwn, vec![])).unwrap();
+    for id in parts.iter().chain(&[1]) {
+        assert_eq!((b.task(*id).work_steps, b.task(*id).quick.is_some()), (WorkSteps::default(), false));
+    }
+    // What was written goes on in the part of its repository, and the Lead can still write its checks.
+    assert!(b.task(parts[0]).workspace.path.is_some());
+    assert!(parts.iter().all(|id| b.task(*id).checks.is_empty() && !b.task(*id).checks_locked));
+    let asks = b.state.messages.iter().filter(|m| m.text.contains("Write the checks of"));
+    assert_eq!(asks.count(), 1);
+    b.checks(&parts);
+}

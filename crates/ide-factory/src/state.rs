@@ -525,6 +525,8 @@ pub struct TaskRecord {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Quick {
+    /// The person made it or gave it to the team, so its end is no reason to plan more.
+    pub by_person: bool,
     /// Used so far, over all its sessions. Never goes down.
     pub tokens: f64,
     /// What "Go On" gave beyond the limit.

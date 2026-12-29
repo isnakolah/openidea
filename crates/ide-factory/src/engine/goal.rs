@@ -80,9 +80,10 @@ fn teams(t: &TaskRecord) -> bool {
     !t.is_mirror() && !parts::is_parent(t)
 }
 
-/// A quick task is the person's own wish: one that lands does not make the Lead plan more.
+/// A quick task the person made is a wish of its own: one that lands does not make the Lead plan more.
 fn done(state: &State) -> usize {
-    let counts = |t: &&TaskRecord| t.card.state == TaskState::Done && teams(t) && t.quick.is_none();
+    let counts =
+        |t: &&TaskRecord| t.card.state == TaskState::Done && teams(t) && t.quick.as_ref().is_none_or(|q| !q.by_person);
     state.tasks.values().filter(counts).count()
 }
 

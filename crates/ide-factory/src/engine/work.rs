@@ -764,6 +764,9 @@ fn put_on_board(c: &mut Change<'_>, new: NewTask, from_design: bool) -> IdeResul
     task.finds = new.findings;
     task.person_judges = lines(new.person_judges);
     quick::take_steps(&mut task, steps);
+    if let Some(quick) = &mut task.quick {
+        quick.by_person = c.is_person();
+    }
     c.state.tasks.insert(id, task);
     c.touch(id);
     goal::repairs(c, id, &new.fixes)?;

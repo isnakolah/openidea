@@ -53,8 +53,8 @@ pub(super) fn follow(state: &State, task: &mut TaskRecord) {
     take_steps(task, steps);
 }
 
-/// A task that is not begun and goes out by pull request after all, or is worked on in its parts, takes
-/// all steps.
+/// A task that is not begun and goes out by pull request after all takes all steps. So does one that is
+/// divided, in the same change: its parts are full tasks, and [`super::parts::split`] asks for their checks.
 pub(super) fn settle(c: &mut Change<'_>) {
     let changes = |t: &&TaskRecord| {
         let by_pull_request = || {

@@ -35,6 +35,9 @@ pub(super) fn hand_over(c: &mut Change<'_>, id: u32, repository: Option<&str>) -
     }
     let mut task = work::get(c.state, id)?.clone();
     quick::follow(c.state, &mut task);
+    if let Some(quick) = &mut task.quick {
+        quick.by_person = true;
+    }
     if !task.work_steps.checks {
         c.next = Some(format!("#{id} starts when its turn comes and there is room."));
     }

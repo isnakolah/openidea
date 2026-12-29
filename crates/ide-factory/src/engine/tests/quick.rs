@@ -494,3 +494,29 @@ fn an_older_record_stays_as_it_was() {
     let read: State = serde_json::from_value(record).unwrap();
     assert_eq!(read, w.state);
 }
+
+#[test]
+fn the_lead_plans_on_after_its_own_quick_tasks_and_not_after_the_persons() {
+    for (by_person, chooses, asked) in [(false, false, 2), (true, false, 1), (false, true, 1)] {
+        let mut w = planned(1, &["Booking", "Paying"]);
+        w.tick(1.0);
+        let read = |w: &mut World| {
+            for d in w.state.messages.iter_mut().flat_map(|m| &mut m.deliveries) {
+                d.state = DeliveryState::ForInformation;
+            }
+        };
+        assert_eq!(told_lead(&w, "Nothing is planned or being built"), 1);
+        read(&mut w);
+        let id = if by_person { w.wish(quick("Booking")) } else { w.add(quick("Booking")) };
+        if chooses {
+            w.state.book.person_chooses = Some(Default::default());
+        }
+        w.start_all();
+        w.hand_over(id, &["src/a.ts"], "").unwrap();
+        w.answer("keep", None).unwrap();
+        read(&mut w);
+        w.land(id);
+        assert_eq!(w.is(id), TaskState::Done);
+        assert_eq!(told_lead(&w, "Nothing is planned or being built"), asked, "{by_person} {chooses}");
+    }
+}
