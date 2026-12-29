@@ -21,7 +21,7 @@ afterEach(() => {
   useFactory.setState(useFactory.getInitialState(), true);
 });
 
-const quick = { tokens: 64_000, cap: 150_000, suite: null };
+const quick = { tokens: 64_000, cap: 150_000, suite: null, workedMs: 0 };
 const page = (over: Partial<TaskCard>) =>
   detailOf(card(60, { state: "building", ...over }), { checks: checksOf(["It works"]) });
 

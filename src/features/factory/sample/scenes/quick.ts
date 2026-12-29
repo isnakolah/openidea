@@ -103,7 +103,13 @@ export const quickDetail = (of: TaskCard, over: Partial<TaskDetail> = {}): TaskD
     ...over,
   });
 
-const used = (tokens: number, over: Partial<QuickCard> = {}): QuickCard => ({ tokens, cap: CAP, suite: null, ...over });
+const used = (tokens: number, over: Partial<QuickCard> = {}): QuickCard => ({
+  tokens,
+  cap: CAP,
+  suite: null,
+  workedMs: 0,
+  ...over,
+});
 
 const files = {
   "src/pages/HomePage.tsx": `import { OpeningHours } from "./OpeningHours";
@@ -265,11 +271,14 @@ function scene(over: Partial<TaskCard>, { ask, then, alone }: Shows = {}): Scene
 }
 
 const waiting = (ask: SampleAsk, tokens: number, since: string, then?: () => unknown, letter: string | null = "A") =>
-  scene({ quick: used(tokens), sinceMs: at(since), candidate: letter }, { ask, then });
+  scene(
+    { quick: used(tokens, { workedMs: at("10:10") - at(since) }), sinceMs: at("10:10"), candidate: letter },
+    { ask, then },
+  );
 /** A narrow window: its status bar says that the task is ready. */
 const narrow = () =>
   scene(
-    { quick: used(64_000), sinceMs: at("09:59"), candidate: "A" },
+    { quick: used(64_000, { workedMs: 11 * 60_000 }), sinceMs: at("10:10"), candidate: "A" },
     { ask: "result", alone: true, then: () => executeAction("factory.task.seeRunning", { task: TASK }) },
   );
 

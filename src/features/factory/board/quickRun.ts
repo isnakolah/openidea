@@ -32,6 +32,16 @@ export const canBeSeen = (ask: QuickAsk | null) => ask === "result" || ask === "
 /** It is merged aside and the whole suite runs on it. */
 export const isKept = (card: Pick<TaskCard, "state" | "quick">) => card.state === "testing" && !!card.quick;
 
+/**
+ * How long its Builder has worked on it, over all rounds; the time it waits for the person is not in it. `null`: not
+ * known. The host counts up to the card's present state.
+ */
+export function workedFor({ quick, state, sinceMs }: Pick<TaskCard, "quick" | "state" | "sinceMs">, now: number) {
+  if (!quick) return null;
+  if (state === "building" && sinceMs > 0) return quick.workedMs + Math.max(0, now - sinceMs);
+  return quick.workedMs || null;
+}
+
 /** What its card says meanwhile; a runner that tells nothing until it ends gives no number. */
 export function suiteLine(suite: SuiteProgress | null): string {
   if (!suite) return tx("Running the whole suite");

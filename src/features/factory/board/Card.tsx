@@ -49,7 +49,7 @@ import {
   waitsBehind,
   type Holder,
 } from "./model";
-import { canBeSeen, isKept, quickAsk, suiteLine, useSeeing } from "./quickRun";
+import { canBeSeen, isKept, quickAsk, suiteLine, useSeeing, workedFor } from "./quickRun";
 import styles from "./card.module.css";
 
 type Tx = typeof TxFn;
@@ -105,6 +105,7 @@ export const Card = memo(function Card(props: CardProps) {
   const asks = !outside && (!!ask || card.state === "needsYou");
   const quick = done ? null : (card.quick ?? null);
   const kept = !done && isKept(card);
+  const worked = workedFor(card, now);
   const quickly = quick && ask ? quickAsk(ask, card) : null;
   const failed = quick ? quickly === "build" || quickly === "suite" : !done && card.checksFailed > 0;
   const running = !done && !outside && card.state !== "planned";
@@ -280,9 +281,9 @@ export const Card = memo(function Card(props: CardProps) {
               {quick.tokens > 0 && (
                 <span className={styles.age}>{t("factory.quick.about", { tokens: short(quick.tokens) })}</span>
               )}
-              {running && !isStill && !stale && isKnown(card.sinceMs) && (
+              {running && !isStill && !stale && worked !== null && (
                 <span className={styles.age}>
-                  {duration(now - card.sinceMs)}
+                  {duration(worked)}
                   {quick.tokens > 0 && " ·"}
                 </span>
               )}

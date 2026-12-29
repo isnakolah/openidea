@@ -102,7 +102,7 @@ const EVERY_ROW = ["branch", "changes", "commits", "checks", "flows", "pullReque
 
 describe("where the work of a task is", () => {
   it("has no checks and no flows for a quick task, and counts the whole suite while it runs", async () => {
-    const quick = { tokens: 64_000, cap: 150_000, suite: { done: 211, total: 312 } };
+    const quick = { tokens: 64_000, cap: 150_000, suite: { done: 211, total: 312 }, workedMs: 0 };
     await showTask(detailOf(card(60, { state: "testing", candidate: "A", quick })));
     expect(Object.keys(rows())).toEqual(["branch", "changes", "commits", "build", "merged"]);
     expect(rows().build).toBe("now: Whole suiteRunning: 211 of 312");
@@ -116,7 +116,7 @@ describe("where the work of a task is", () => {
     ["1 of 312 tests fails with it in main. What now?", "bad: Whole suite1 of 312 fails"],
     ["3 of 312 tests fail with it in main. What now?", "bad: Whole suite3 of 312 fail"],
   ])("says how the suite ended a quick task: %s", async (question, text) => {
-    const quick = { tokens: 64_000, cap: 150_000, suite: null };
+    const quick = { tokens: 64_000, cap: 150_000, suite: null, workedMs: 0 };
     const asked = decision("quick-suite-60-A", question, at("10:00"), { task: 60, kind: "stuck" });
     await showTask(detailOf(card(60, { state: "needsYou", quick }), { decisions: [asked] }));
     expect(rows().build).toBe(text);

@@ -276,8 +276,9 @@ function buildQuick(scene: Scene, id: number, line: string): void {
     () => {
       const card = scene.factory!.cards.find((c) => c.id === id);
       if (!card?.quick || card.state !== "building") return;
-      const quick = { ...card.quick, tokens: card.quick.tokens + 26_000 };
-      putQuick(scene, id, { quick, candidate: nextLetter(card.candidate) }, "result");
+      const workedMs = card.quick.workedMs + now() - card.sinceMs;
+      const quick = { ...card.quick, tokens: card.quick.tokens + 26_000, workedMs };
+      putQuick(scene, id, { quick, candidate: nextLetter(card.candidate), sinceMs: now() }, "result");
     },
     MOMENT * 3,
   );
@@ -511,7 +512,9 @@ function changed(factory: FactorySnapshot, action: FactoryAction): { next: Facto
         after,
         external: null,
         model: null,
-        quick: isQuickOne ? { tokens: 0, cap: factory.limits.quickTokens ?? QUICK_CAP, suite: null } : null,
+        quick: isQuickOne
+          ? { tokens: 0, cap: factory.limits.quickTokens ?? QUICK_CAP, suite: null, workedMs: 0 }
+          : null,
       };
       return { next: { ...factory, cards: [...factory.cards, card] }, task: id };
     }

@@ -16,7 +16,7 @@ import { Dock } from "./Dock";
 import { cardMenu } from "./menu";
 import { columnOf, titleFrom, whoHas } from "./model";
 import { NewTask } from "./NewTask";
-import { placeOfFault, quickAsk, suiteLine } from "./quickRun";
+import { placeOfFault, quickAsk, suiteLine, workedFor } from "./quickRun";
 import { useWaits } from "./waits";
 
 const TASK = 56;
@@ -136,6 +136,21 @@ describe("its card", () => {
       "Quick\nOne Builder. No checks, no Tester. You see it before it lands. About 38k new tokens so far; it stops and asks at about 150k. Reads from the cache are not counted; Usage shows both.",
     );
     expect(within(shown).queryByRole("button", { name: "See It Running" })).toBeNull();
+  });
+
+  it("counts what its Builder worked, not how long it waits for the person", () => {
+    const now = 100 * 60_000;
+    const quick = { tokens: 1, cap: 2, suite: null, workedMs: 11 * 60_000 };
+    const waits = { quick, state: "needsYou" as const, sinceMs: 10 * 60_000 };
+    expect(workedFor(waits, now)).toBe(11 * 60_000);
+    // Back with its Builder: the round that runs comes on top.
+    expect(workedFor({ ...waits, state: "building", sinceMs: now - 4 * 60_000 }, now)).toBe(15 * 60_000);
+    expect(workedFor({ ...waits, quick: { ...quick, workedMs: 0 } }, now)).toBeNull();
+    const shown = show("QuickReady", { sinceMs: new Date(2026, 11, 22, 7, 0).getTime() });
+    expect(shown).toHaveTextContent("11 min");
+    cleanup();
+    const unknown = { ...hours().quick!, workedMs: 0 };
+    expect(show("QuickReady", { quick: unknown })).not.toHaveTextContent(/min/);
   });
 
   it.each([
@@ -258,7 +273,7 @@ describe("its questions", () => {
 });
 
 it("knows its own questions from those any task has", () => {
-  const quick = { quick: { tokens: 1, cap: 2, suite: null } };
+  const quick = { quick: { tokens: 1, cap: 2, suite: null, workedMs: 0 } };
   expect(quickAsk({ id: "quick-cap-56-1" }, quick)).toBe("cap");
   expect(quickAsk({ id: "result-56-A" }, quick)).toBe("result");
   expect(quickAsk({ id: "result-52-A" }, card(52))).toBeNull();
