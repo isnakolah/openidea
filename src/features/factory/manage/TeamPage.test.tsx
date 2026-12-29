@@ -178,6 +178,58 @@ describe("the page", () => {
   });
 });
 
+describe("the workflow", () => {
+  const with_ = (over: Partial<FactorySnapshot["delegation"]>) => {
+    const base = orders();
+    return orders({
+      delegation: { ...base.delegation, branch: "main", autoLand: false, landing: { type: "merge" }, ...over },
+    });
+  };
+  const quick = () => with_({ steps: { checks: false, commits: false, test: false } });
+  const part = () => within(screen.getByRole("region", { name: "Workflow" }));
+  const names = () => [...document.querySelectorAll("[data-step] b")].map((b) => b.textContent);
+
+  it("tells the steps of a quick task, and what that means below", async () => {
+    await show(quick());
+    expect(names()).toEqual(["You ask", "Build", "You look", "Whole suite", "Lands"]);
+    expect(part().getByText("1 agent for a task")).toBeInTheDocument();
+    expect(rowOf("Committer")).toHaveTextContent("Full tasks");
+    expect(screen.getByText("Work that is ready to land")).toBeInTheDocument();
+    expect(screen.queryByText("Opening a pull request")).toBeNull();
+  });
+
+  it("has all the steps in a factory of the version before", async () => {
+    await show(with_({ steps: undefined, autoLand: true }));
+    expect(names()).toEqual(["You ask", "Checks first", "Build", "Clean commits", "Test", "Whole suite", "Lands"]);
+    expect(screen.getByText("Put finished work on main once it works")).toBeInTheDocument();
+  });
+
+  it("is saved with the page, and Cancel leaves it", async () => {
+    await show(quick());
+    await press("Edit");
+    await reactAct(async () => fireEvent.click(part().getByRole("radio", { name: "With Checks" })));
+    expect(part().getByText("4 agents for a task")).toBeInTheDocument();
+    await press("Cancel");
+    expect(acted()).toEqual([]);
+    expect(names()).toHaveLength(5);
+
+    await press("Edit");
+    await reactAct(async () => fireEvent.click(part().getByRole("checkbox", { name: "Clean commits" })));
+    await press("Save");
+    expect(acted().map((a) => a.type)).toEqual(["setDelegation"]);
+    expect(host.delegation.steps).toEqual({ checks: false, commits: true, test: false });
+  });
+
+  it("types the branch of a pull request", async () => {
+    await show(with_({ steps: undefined }));
+    await press("Edit");
+    await choose("Where it lands", "Pull request to main");
+    type("Into branch", "develop");
+    await press("Save");
+    expect(host.delegation.landing).toEqual({ type: "pullRequest", target: "develop" });
+  });
+});
+
 describe("editing", () => {
   it("puts fields in place, one count is fixed, and Esc leaves everything as it was", async () => {
     await show();
@@ -213,7 +265,7 @@ describe("editing", () => {
     "Effort of Tester",
     "Fallback models of Tester",
     "Larger than",
-    "Finished work",
+    "Where it lands",
     "Review date",
     "Set All To…",
   ])("Esc on the open menu of %s closes only the menu", async (name) => {

@@ -6,6 +6,7 @@ import { taskName } from "../shared/names";
 import {
   placesOf,
   planRows,
+  quickTokensOf,
   shareOf,
   spendNow,
   toneOf,
@@ -230,6 +231,29 @@ function placeRows(factory: FactorySnapshot): LimitRow[] {
   });
 }
 
+/** What one quick task may take: nothing is used of it here, each task has its own. */
+function quickRow({ limits }: FactorySnapshot): LimitRow {
+  const limit = tx`${tenth(quickTokensOf(limits) / 1000)}k tokens`;
+  return {
+    id: "quickTokens",
+    field: "quickTokens",
+    first: false,
+    name: tx("Quick task"),
+    note: null,
+    sub: null,
+    tone: "ok",
+    used: "",
+    ide: "",
+    project: "",
+    reserved: "",
+    peak: "",
+    limit,
+    quiet: false,
+    bar: null,
+    tip: `${tx("Quick task")}: ${limit}\n${tx("A quick task that needs more asks you.")}`,
+  };
+}
+
 function planLimits(usage: Usage, nowMs: number): LimitRow[] {
   const rows = planRows(usage, nowMs);
   const several = new Set(rows.map((r) => r.provider)).size > 1;
@@ -259,7 +283,13 @@ function planLimits(usage: Usage, nowMs: number): LimitRow[] {
 
 export function limitRows(factory: FactorySnapshot, nowMs: number): LimitRow[] {
   const meters = METERS.map((meter) => meterRow(factory, meter));
-  return [...meters.slice(0, 3), ...placeRows(factory), ...planLimits(factory.usage, nowMs), ...meters.slice(3)];
+  return [
+    ...meters.slice(0, 3),
+    ...placeRows(factory),
+    quickRow(factory),
+    ...planLimits(factory.usage, nowMs),
+    ...meters.slice(3),
+  ];
 }
 
 /** Amber in the list of sections while a limit is reached. */

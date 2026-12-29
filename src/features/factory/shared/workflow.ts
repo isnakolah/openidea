@@ -17,8 +17,8 @@ export interface WorkflowStep {
 
 export interface WorkflowFacts {
   delegation: Delegation;
-  /** The command of the whole suite. */
-  tests: string | null;
+  /** The command of the whole suite; `null`: there is none, `undefined`: it is not known here. */
+  tests: string | null | undefined;
   jira: boolean;
   canOpenPullRequests: boolean;
 }
@@ -28,16 +28,22 @@ const WITH_CHECKS: WorkSteps = { checks: true, commits: true, test: true };
 
 /** A factory that is older than these steps takes all of them. */
 const workOf = ({ steps }: Delegation): WorkSteps => steps ?? WITH_CHECKS;
-const goesOut = ({ landing }: Delegation): boolean => landing?.type === "pullRequest";
+/** Finished work goes out as a pull request, and each task needs a ticket. */
+export const goesOut = ({ landing }: Delegation): boolean => landing?.type === "pullRequest";
 /** Where nobody tests it, the person looks, whatever is stored. */
-const looks = (delegation: Delegation): boolean =>
+export const looks = (delegation: Delegation): boolean =>
   goesOut(delegation) || !delegation.autoLand || !workOf(delegation).test;
-const into = ({ landing, branch }: Delegation): string => (landing?.type === "pullRequest" && landing.target) || branch;
+/** The branch finished work goes to. */
+export const into = ({ landing, branch }: Delegation): string =>
+  (landing?.type === "pullRequest" && landing.target) || branch;
 
 export function isQuick(delegation: Delegation): boolean {
   const { checks, commits, test } = workOf(delegation);
   return !checks && !commits && !test && !goesOut(delegation);
 }
+
+/** Why no task is quick here. */
+export const ticketNeeded = () => tx("Each task needs a ticket here, so none is quick.");
 
 /** `null`: steps of their own. */
 export function chosenOf(delegation: Delegation): TaskWay | null {
@@ -59,6 +65,15 @@ export function stepsOf({ delegation, tests, jira }: WorkflowFacts): WorkflowSte
     fixed: null,
     ...more,
   });
+  /** By pull request, the step that would leave a quick task stays. */
+  const last = (id: StepId, isOn: boolean) =>
+    out && isOn && !Object.values(workOf(withStep(delegation, id, false))).some(Boolean) ? ticketNeeded() : null;
+  const suite =
+    tests === undefined
+      ? tx`Once, with it in ${branch}`
+      : tests
+        ? tx`${tests}, once, with it in ${branch}`
+        : tx`A build, once, with it in ${branch}`;
   const look = out
     ? tx("You agree before a pull request is opened")
     : test
@@ -66,19 +81,31 @@ export function stepsOf({ delegation, tests, jira }: WorkflowFacts): WorkflowSte
       : tx("Nobody else looks at a quick task");
   return [
     step("ask", tx("You ask"), out && jira ? tx("A ticket in Jira") : tx("On the board"), { tick: false, fixed: "" }),
-    step("checks", tx("Checks first"), tx("The Lead writes what must be true"), { on: checks }),
+    step("checks", tx("Checks first"), tx("The Lead writes what must be true"), {
+      on: checks,
+      fixed: last("checks", checks),
+    }),
     step("build", tx("Build"), tx("A Builder, in a folder and branch of its own"), { fixed: "" }),
-    step("commits", tx("Clean commits"), tx("A Committer"), { on: commits }),
+    step("commits", tx("Clean commits"), tx("A Committer"), { on: commits, fixed: last("commits", commits) }),
     step("test", tx("Test"), tx("A Tester, in another copy"), { on: test }),
     step("look", tx("You look"), tx("It runs in front of you"), { on: looks(delegation), fixed: look }),
-    step(
-      "suite",
-      tx("Whole suite"),
-      tests ? tx`${tests}, once, with it in ${branch}` : tx`A build, once, with it in ${branch}`,
-      { fixed: "" },
-    ),
+    step("suite", tx("Whole suite"), suite, { fixed: "" }),
     step("lands", tx("Lands"), out ? tx`Pull request to ${branch}` : tx`In ${branch}`, { tick: false, fixed: "" }),
   ];
+}
+
+/** The steps a task takes here, as the Team page tells them. */
+export function stepsTaken(facts: WorkflowFacts): WorkflowStep[] {
+  const { delegation, jira } = facts;
+  const steps = stepsOf(facts).filter((step) => step.on);
+  if (!goesOut(delegation)) return steps;
+  return steps.map((step) =>
+    step.id === "ask" && jira
+      ? { ...step, note: tx("On the board, or a ticket in Jira") }
+      : step.id === "lands"
+        ? { ...step, name: tx("Pull request"), note: tx`To ${into(delegation)}, reviewed by people` }
+        : step,
+  );
 }
 
 /** The workflow in two short parts: what it is, and how it ends. */

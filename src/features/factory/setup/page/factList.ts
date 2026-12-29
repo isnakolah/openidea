@@ -4,6 +4,7 @@ import type { Delegation, LeftFolder, Limits, Setup, SetupFacts, SetupLook, Trie
 import { dollars } from "../../shared/format";
 import { worded } from "../../shared/hostWords";
 import { isLeftOut, LEFT_OUT, TRACKERS } from "../../shared/trackers";
+import { workflowSaid, type WorkflowFacts } from "../../shared/workflow";
 import type { FactId } from "../store";
 import { capital, firstOf, listed, nameOfPath, seconds } from "./names";
 
@@ -14,6 +15,8 @@ export interface Fact {
   value: string | null;
   /** What the value has no room to name, counted; never cut. */
   rest?: string;
+  /** Where there is no room for both, the rest is cut and the value stays whole. */
+  restGives?: boolean;
   /** A command, drawn as code. */
   code?: boolean;
   meta?: string;
@@ -25,16 +28,16 @@ export interface Fact {
 /** The facts as they stand together: how it is built, what the team may do, what it goes by. */
 const GROUPS: readonly (readonly FactId[])[] = [
   ["build", "tests", "run"],
-  ["branch", "finish", "only", "limits"],
+  ["branch", "workflow", "only", "limits"],
   ["follow", "tickets", "left", "design"],
 ];
 
 /** The menus say what can be chosen; the other facts open where they come from. */
-export type MenuFact = "branch" | "finish" | "limits" | "design";
-const MENUS: ReadonlySet<FactId> = new Set<MenuFact>(["branch", "finish", "limits", "design"]);
+export type MenuFact = "branch" | "limits" | "design";
+const MENUS: ReadonlySet<FactId> = new Set<MenuFact>(["branch", "limits", "design"]);
 export const isMenu = (id: FactId): id is MenuFact => MENUS.has(id);
 
-type Said = Pick<Fact, "value" | "rest" | "code" | "meta" | "mark">;
+type Said = Pick<Fact, "value" | "rest" | "restGives" | "code" | "meta" | "mark">;
 
 /** The host reads in this order, a ninth of the line for each. */
 const FILES_READ = 2;
@@ -75,32 +78,25 @@ function commandSaid(which: "build" | "tests", tried: TriedCommand | undefined, 
   }
 }
 
-export type Finish = "pullRequest" | "merge" | "ask";
+type Finish = "pullRequest" | "merge" | "ask";
 
 export function finishOf({ landing, autoLand }: Delegation): Finish {
   if (landing?.type === "pullRequest") return "pullRequest";
   return autoLand ? "merge" : "ask";
 }
 
-/** Where finished work goes. */
-export const targetOf = ({ landing, branch }: Delegation): string =>
-  (landing?.type === "pullRequest" && landing.target) || branch;
+/** Jira is one of the project's sources, so that a task can have a ticket there. */
+const hasJira = ({ sources, facts }: Setup): boolean =>
+  sources.some((s) => s.id === "jira" && s.state !== "skipped" && s.state !== "notSignedIn") ||
+  !!facts?.tickets.some((c) => c.tracker === TRACKERS.jira);
 
-export function withFinish(delegation: Delegation, finish: Finish): Delegation {
-  if (finish === "pullRequest")
-    return {
-      ...delegation,
-      autoLand: true,
-      landing: delegation.landing?.type === "pullRequest" ? delegation.landing : { type: "pullRequest", target: null },
-    };
-  return { ...delegation, autoLand: finish === "merge", landing: { type: "merge" } };
-}
-
-function finishSaid(delegation: Delegation): string {
-  const finish = finishOf(delegation);
-  if (finish === "pullRequest") return tx`Pull request to ${targetOf(delegation)}`;
-  return finish === "merge" ? t("factory.setup.mergesInto", { branch: delegation.branch }) : tx("You decide each time");
-}
+export const workflowOf = (setup: Setup, look: SetupLook | null): WorkflowFacts => ({
+  delegation: setup.delegation,
+  // Before the files are read nobody knows whether there are tests.
+  tests: setup.facts?.tests.command ?? (setup.facts && isRead(setup, FILES_READ) ? null : undefined),
+  jira: hasJira(setup),
+  canOpenPullRequests: !!look?.canOpenPullRequests,
+});
 
 /** The branch the factory works from, and where the person is when that is another. */
 function branchSaid({ facts, delegation: { branch } }: Setup, read: boolean): Said {
@@ -221,8 +217,8 @@ function said(id: FactId, setup: Setup, look: SetupLook | null): Said {
       return facts?.runs.length ? firstOf(facts.runs) : { value: files ? tx("None found") : null };
     case "branch":
       return branchSaid(setup, isRead(setup, BRANCHES_READ));
-    case "finish":
-      return { value: finishSaid(delegation) };
+    case "workflow":
+      return { ...workflowSaid(workflowOf(setup, look)), restGives: true };
     case "only":
       return delegation.protected.length || files ? onlySaid(delegation) : { value: null };
     case "limits":
@@ -243,7 +239,7 @@ const NAMES: Readonly<Record<FactId, string>> = {
   tests: "Tests",
   run: "Run",
   branch: "Branch",
-  finish: "Finished work",
+  workflow: "Workflow",
   only: "Only you",
   limits: "Limits",
   follow: "Follows",

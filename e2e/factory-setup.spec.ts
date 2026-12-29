@@ -89,13 +89,14 @@ for (const [scene, theme] of [
     const done = await open(page, scene);
     await expect(page.getByRole("heading", { name: "Ready to start" })).toBeVisible();
     await expect(button(page, /^Start on \d+ Tasks?/)).toBeVisible();
-    await expect(page.locator("[data-fact]")).toHaveCount(10);
+    await expect(page.locator("[data-fact]")).toHaveCount(11);
     // The three groups stand beside each other, each fact in a row of 26 px.
-    const [build, tests, finish] = await Promise.all(
-      ["build", "tests", "finish"].map(async (id) => (await fact(page, id).boundingBox())!),
+    const [build, tests, branch, workflow] = await Promise.all(
+      ["build", "tests", "branch", "workflow"].map(async (id) => (await fact(page, id).boundingBox())!),
     );
     expect(tests!.y - build!.y).toBe(26);
-    expect(finish!.y).toBe(build!.y);
+    expect(branch!.y).toBe(build!.y);
+    expect(workflow!.y).toBe(tests!.y);
     await nothingCut(page);
     done();
   });
@@ -104,13 +105,15 @@ test("facts are reached and corrected with the keyboard", async ({ page }) => {
   const done = await open(page, "SetupReady");
   await fact(page, "build").focus();
   await page.keyboard.press("ArrowRight");
-  await expect(fact(page, "finish")).toBeFocused();
+  await expect(fact(page, "branch")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(fact(page, "workflow")).toBeFocused();
   await page.keyboard.press("Enter");
-  const menu = page.getByRole("menu");
-  await expect(menu).toContainText("When Every Check Passes");
+  const workflow = page.getByRole("dialog", { name: "Workflow" });
+  await expect(workflow.getByRole("radio", { name: "With Checks" })).toBeFocused();
   await page.keyboard.press("Escape");
-  await expect(menu).toHaveCount(0);
-  await expect(fact(page, "finish")).toBeFocused();
+  await expect(workflow).toHaveCount(0);
+  await expect(fact(page, "workflow")).toBeFocused();
   await fact(page, "tests").focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog")).toBeVisible();

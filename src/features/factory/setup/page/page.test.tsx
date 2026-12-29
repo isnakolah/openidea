@@ -583,7 +583,7 @@ describe("the facts", () => {
       tests: "Tests: dotnet test, 311 pass",
       run: "Run: Orders API, Web Shop",
       branch: "Branch: main, you are on daily, 1,204 commits ahead",
-      finish: "Finished work: Pull request to main",
+      workflow: "Workflow: With checks, by pull request to main",
       only: "Only you: Payments, deploy, 1 more",
       limits: "Limits: 3 Builders, 1 Tester, $40",
       follow: "Follows: CLAUDE.md, 1 skill",
@@ -678,18 +678,100 @@ describe("the facts", () => {
     expect(document.activeElement?.closest("[data-card]")).toBeTruthy();
   });
 
-  it("chooses where finished work goes; pull requests are off where none can be opened", async () => {
-    const { delegation } = setup();
-    client.setupLook.mockResolvedValue(look({ canOpenPullRequests: false }));
-    const now = setup({ delegation: { ...delegation, branch: "main", autoLand: false, landing: { type: "merge" } } });
-    await show(now);
-    client.setupEdit.mockResolvedValue({ ...now, revision: now.revision + 1 });
-    await press(/^Finished work/);
-    expect(item(/^Pull Request to main/).getAttribute("aria-disabled")).toBe("true");
-    await act(async () => fireEvent.click(item(/^Merge Into main When Every Check Passes/)));
-    expect(client.setupEdit).toHaveBeenCalledWith(now.revision, {
-      type: "setDelegation",
-      delegation: expect.objectContaining({ autoLand: true, landing: { type: "merge" } }),
+  describe("the workflow", () => {
+    const steps = (checks: boolean, commits = checks, test = checks) => ({ checks, commits, test });
+    const merging = (over: Partial<Setup["delegation"]> = {}, more: Partial<Setup> = {}) =>
+      setup({
+        ...more,
+        delegation: {
+          ...setup().delegation,
+          branch: "main",
+          autoLand: false,
+          landing: { type: "merge" },
+          steps: steps(false),
+          ...over,
+        },
+      });
+    const byPull = () =>
+      merging({ autoLand: true, landing: { type: "pullRequest", target: "main" }, steps: steps(true) });
+    const dialog = () => within(screen.getByRole("dialog", { name: "Workflow" }));
+    const radio = (name: string) => dialog().getByRole("radio", { name });
+    const tick = (name: string) => dialog().getByRole<HTMLInputElement>("checkbox", { name });
+    const click = (el: HTMLElement) => act(async () => fireEvent.click(el));
+    const sent = () => client.setupEdit.mock.calls.map(([, edit]) => edit.delegation);
+    /** The host takes every edit. */
+    const taking = (now: Setup) => {
+      let held = now;
+      client.setupEdit.mockImplementation(async (_: number, edit: { delegation: Setup["delegation"] }) => {
+        held = { ...held, revision: held.revision + 1, delegation: edit.delegation };
+        return held;
+      });
+    };
+
+    it("is said in two short parts", () => {
+      expect(says(merging()).workflow).toBe("Workflow: Quick, you look, into main");
+      expect(says(byPull()).workflow).toBe("Workflow: With checks, by pull request to main");
+    });
+
+    it("opens on what is chosen, and Escape goes back to the fact", async () => {
+      await show(merging());
+      await press(/^Workflow/);
+      expect(radio("Quick")).toHaveFocus();
+      expect(dialog().getByText("1 agent for a task")).toBeInTheDocument();
+      expect(tick("Build")).toBeDisabled();
+      expect(tick("You look")).toBeDisabled();
+      expect(tick("Checks first")).toBeEnabled();
+      await act(async () => fireEvent.keyDown(document.activeElement!, { key: "Escape" }));
+      expect(screen.queryByRole("dialog", { name: "Workflow" })).toBeNull();
+    });
+
+    it("sets every step with the way, and saves at once", async () => {
+      const now = merging();
+      await show(now);
+      taking(now);
+      await press(/^Workflow/);
+      await click(radio("With Checks"));
+      expect(sent()).toEqual([expect.objectContaining({ steps: steps(true), landing: { type: "merge" } })]);
+      expect(dialog().getByText("4 agents for a task")).toBeInTheDocument();
+      expect(tick("Test")).toBeChecked();
+    });
+
+    it("starts the next tick from the one that is on its way", async () => {
+      const now = merging();
+      await show(now);
+      taking(now);
+      await press(/^Workflow/);
+      await act(async () => {
+        fireEvent.click(tick("Checks first"));
+      });
+      await click(tick("Clean commits"));
+      expect(sent().at(-1)).toMatchObject({ steps: { checks: true, commits: true, test: false } });
+    });
+
+    it("puts the tick back when the host refuses", async () => {
+      await show(merging());
+      client.setupEdit.mockRejectedValue(new Error("The setup was changed meanwhile"));
+      await press(/^Workflow/);
+      await click(tick("Clean commits"));
+      expect(tick("Clean commits")).not.toBeChecked();
+    });
+
+    it("has no quick task where each needs a ticket", async () => {
+      await show(byPull());
+      await press(/^Workflow/);
+      expect(radio("Quick")).toBeDisabled();
+      expect(radio("With Checks")).toHaveFocus();
+    });
+
+    it.each([
+      ["while tasks are quick", false, true],
+      ["where none can be opened", true, false],
+    ])("offers no pull request %s", async (_, withChecks, canOpenPullRequests) => {
+      client.setupLook.mockResolvedValue(look({ canOpenPullRequests }));
+      await show(merging({ steps: steps(withChecks) }));
+      await press(/^Workflow/);
+      await click(dialog().getByRole("button", { name: "Where it lands" }));
+      expect(screen.getByRole("option", { name: /^Pull request to main/ })).toHaveAttribute("aria-disabled", "true");
     });
   });
 
@@ -707,7 +789,7 @@ describe("the facts", () => {
     await waitFor(() => expect(client.setupStart).toHaveBeenCalledOnce());
     expect(says(next)).toMatchObject({
       branch: "Branch: daily, you work here; main is 1,204 commits behind",
-      finish: "Finished work: Merged into daily",
+      workflow: "Workflow: With checks, into daily by itself",
     });
   });
 

@@ -6,6 +6,7 @@ import {
   chosenOf,
   isQuick,
   stepsOf,
+  stepsTaken,
   withLanding,
   withStep,
   withWay,
@@ -74,6 +75,29 @@ describe("the steps", () => {
     expect(step(quick, "suite").note).toBe("npm test, once, with it in main");
     expect(step(quick, "suite", { tests: null }).note).toBe("A build, once, with it in main");
     expect(step(quick, "lands").note).toBe("In main");
+  });
+
+  it("claims nothing about a command that is not known", () => {
+    expect(step(quick, "suite", { tests: undefined }).note).toBe("Once, with it in main");
+  });
+
+  it("keeps the last step that makes a ticket's task more than quick", () => {
+    const one = withStep(withStep(byPull, "test", false), "checks", false);
+    expect(step(one, "commits").fixed).toBe("Each task needs a ticket here, so none is quick.");
+    expect(step(byPull, "commits").fixed).toBeNull();
+  });
+
+  it("tells only the ones a task takes, and who reviews a pull request", () => {
+    expect(stepsTaken(facts(quick)).map((s) => s.name)).toEqual([
+      "You ask",
+      "Build",
+      "You look",
+      "Whole suite",
+      "Lands",
+    ]);
+    const out = stepsTaken(facts(byPull, { jira: true }));
+    expect(out[0]!.note).toBe("On the board, or a ticket in Jira");
+    expect(out.at(-1)).toMatchObject({ name: "Pull request", note: "To main, reviewed by people" });
   });
 
   it("can't be changed where nothing else would do", () => {

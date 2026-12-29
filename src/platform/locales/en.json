@@ -1001,7 +1001,6 @@
   "factory.sources.new": "{count, plural, one {# new change} other {# new changes}}",
   "factory.sources.changes": "{count, plural, one {# change} other {# changes}}",
   "factory.lead.suggestions": "{count, plural, one {# suggestion waits in Health} other {# suggestions wait in Health}}",
-  "factory.setup.mergesInto": "Merged into {branch}",
   "factory.setup.more": "{count, plural, one {# more} other {# more}}",
   "factory.setup.start": "{count, plural, one {Start on # Task} other {Start on # Tasks}}",
   "factory.setup.branches": "{count, plural, one {# branch} other {# branches}} with open work",

@@ -5,6 +5,7 @@ import type { Delegation, Limits, RoleSetup } from "@/platform/ipc";
 import { Checkbox, Dialog, Icon, Input, Select, T } from "@/ui";
 import { now } from "../shared/format";
 import { worded } from "../shared/hostWords";
+import { WorkflowSteps } from "../shared/WorkflowSteps";
 import { useFactory } from "../store";
 import { consequences, draftOf, readLimits, type LimitsDraft } from "./limits";
 import { Lines, Problem, Section } from "./parts";
@@ -68,6 +69,7 @@ function LimitsForm({ value, host, save }: Extract<EditRequest, { what: "limits"
   const usage = useFactory((s) => s.factory?.usage ?? null);
   const [draft, setDraft] = useState(() => draftOf(value));
   const { limits, errors } = readLimits(draft, value, now(), host);
+  const needed = (key: keyof LimitsDraft) => key === "builders" || key === "testers" || key === "quickTokens";
   const field = (key: keyof LimitsDraft, name: string, unit: string, hint: string, type = "text") => (
     <div className={styles.field}>
       <label htmlFor={`${id}${key}`}>{tx(name)}</label>
@@ -81,7 +83,7 @@ function LimitsForm({ value, host, save }: Extract<EditRequest, { what: "limits"
           invalid={!!errors[key]}
           aria-invalid={!!errors[key]}
           aria-describedby={`${id}${key}-hint`}
-          placeholder={key === "builders" || key === "testers" ? undefined : tx("No limit")}
+          placeholder={needed(key) ? undefined : tx("No limit")}
           onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
         />
         <span>{unit}</span>
@@ -100,6 +102,7 @@ function LimitsForm({ value, host, save }: Extract<EditRequest, { what: "limits"
       {field("diskGb", "Disk", "GB", tx("The project, its worktrees and build caches."))}
       {field("builders", "Builders at once", "", "")}
       {field("testers", "Testers at once", "", "")}
+      {field("quickTokens", "Quick task", tx("k tokens"), tx("A quick task that needs more asks you."))}
       {field("review", "Review date", "", tx("After that day nothing new starts until you renew this."), "date")}
       {!host.enforcesLimits && (
         <p className={styles.muted}>
@@ -228,6 +231,7 @@ function DelegationForm({ value, save }: Extract<EditRequest, { what: "delegatio
   const id = useId();
   const [draft, setDraft] = useState(value);
   const landing = draft.landing ?? { type: "merge" };
+  const jira = useFactory((s) => !!s.factory?.sources.some((one) => one.id === "jira" && one.state !== "skipped"));
   const [areas, setAreas] = useState({ mayChange: value.mayChange.join("\n"), byRequest: value.byRequest.join("\n") });
   const next: Delegation = { ...draft, mayChange: lines(areas.mayChange), byRequest: lines(areas.byRequest) };
   const overlap = next.mayChange.filter((p) => value.protected.includes(p));
@@ -283,23 +287,10 @@ function DelegationForm({ value, save }: Extract<EditRequest, { what: "delegatio
         onChange={(leadMayAddSpecialists) => setDraft({ ...draft, leadMayAddSpecialists })}
         label="Add a specialist when a task needs one"
       />
-      <div className={styles.wideField}>
-        <label htmlFor={`${id}landing`}>
-          <T>Finished work</T>
-        </label>
-        <Select
-          id={`${id}landing`}
-          value={landing.type}
-          options={[
-            { value: "merge", label: tx`Merge into ${draft.branch} here` },
-            { value: "pullRequest", label: tx("Open a pull request") },
-          ]}
-          onChange={(type) =>
-            setDraft({
-              ...draft,
-              landing: type === "pullRequest" ? { type: "pullRequest", target: null } : { type: "merge" },
-            })
-          }
+      <Section title="Workflow">
+        <WorkflowSteps
+          facts={{ delegation: draft, tests: undefined, jira, canOpenPullRequests: true }}
+          onChange={setDraft}
         />
         {landing.type === "pullRequest" && (
           <span className={styles.muted}>
@@ -308,8 +299,8 @@ function DelegationForm({ value, save }: Extract<EditRequest, { what: "delegatio
             )}
           </span>
         )}
-      </div>
-      {landing.type === "pullRequest" ? (
+      </Section>
+      {landing.type === "pullRequest" && (
         <div className={styles.wideField}>
           <label htmlFor={`${id}target`}>
             <T>Into branch</T>
@@ -323,12 +314,6 @@ function DelegationForm({ value, save }: Extract<EditRequest, { what: "delegatio
             }
           />
         </div>
-      ) : (
-        <Checkbox
-          checked={draft.autoLand}
-          onChange={(autoLand) => setDraft({ ...draft, autoLand })}
-          label={tx`Put finished work on ${draft.branch} once it works`}
-        />
       )}
       <Section title="Always comes to you">
         <Protected delegation={value} />

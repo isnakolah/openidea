@@ -8,6 +8,7 @@ import { notifications } from "@/workbench/contributions";
 import { worded } from "../../shared/hostWords";
 import { isLeftOut, TRACKERS } from "../../shared/trackers";
 import { branchesSaid, finishOf, leftFolders } from "../page/factList";
+import { WorkflowDialog } from "../page/WorkflowDialog";
 import { either, listed, seconds, useProjectName } from "../page/names";
 import { addsSite, isUnaccepted, startSetup, teamCards, type FactId } from "../store";
 import { askFirst, change, sentence, takeOff, tell, tryOut } from "./corrections";
@@ -473,7 +474,7 @@ function LeftAlone({ setup, anchor, onClose }: FactProps) {
   );
 }
 
-/** How finished work lands and the limits are menus, so they have nothing to show here. */
+/** The branch, the limits and the designs are menus, so they have nothing to show here. */
 export function FactPopover({ fact, ...props }: FactProps & { fact: FactId }) {
   const { facts } = props.setup;
   switch (fact) {
@@ -486,6 +487,8 @@ export function FactPopover({ fact, ...props }: FactProps & { fact: FactId }) {
     }
     case "run":
       return <Runs {...props} />;
+    case "workflow":
+      return <WorkflowDialog {...props} />;
     case "only":
       return <OnlyYou {...props} />;
     case "follow":
