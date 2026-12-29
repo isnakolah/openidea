@@ -1012,6 +1012,7 @@
   "factory.setup.testers": "{count, plural, one {# Tester} other {# Testers}}",
   "factory.setup.skills": "{count, plural, one {# skill} other {# skills}}",
   "factory.setup.pass": "{count, plural, one {# passes} other {# pass}}",
+  "factory.setup.youAreAhead": "you are on {branch}, {count, plural, one {# commit} other {# commits}} ahead",
   "factory.setup.fail": "{count, plural, one {# fails} other {# fail}}",
   "factory.setup.failOf": "{count, plural, one {# of {total} fails} other {# of {total} fail}}",
   "factory.setup.fact": "{name}: {value}",

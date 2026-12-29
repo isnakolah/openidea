@@ -145,9 +145,13 @@ async fn run(
     let Some(facts) = open.setup().and_then(|s| s.facts) else { return Ok(()) };
     let lines: Vec<(SetupCommand, String)> =
         wanted.iter().filter_map(|w| Some((*w, facts.command(*w).command.clone()?))).collect();
-    let (root, stop) = (open.root.clone(), cancel.clone());
+    let (root, stop, chosen) = (open.root.clone(), cancel.clone(), open.branch());
     let main = blocking(move || {
-        let Some(branch) = history::main_branch(&root, None, &stop)? else { return Ok(None) };
+        let branch = match chosen {
+            Some(branch) => Some(branch),
+            None => history::proposed_branch(&root, None, &stop)?,
+        };
+        let Some(branch) = branch else { return Ok(None) };
         Ok(git::commit_of(&root, &git::branch_ref(&branch))?.map(|commit| (branch, commit)))
     })
     .await?;
@@ -339,7 +343,7 @@ pub(crate) async fn try_in(
     let (at, to, by, stop) = (places.clone(), copy.clone(), note.clone(), cancel.clone());
     let branch = branch.to_owned();
     let made = blocking(move || {
-        let branch = if branch.is_empty() { history::main_branch(&at.root, None, &stop)? } else { Some(branch) };
+        let branch = if branch.is_empty() { history::proposed_branch(&at.root, None, &stop)? } else { Some(branch) };
         let commit = branch.map(|b| tip_of(&at.root, &b)).transpose()?.flatten();
         let commit = commit.ok_or_else(|| IdeError::unavailable("The repository has no commit yet"))?;
         std::fs::create_dir_all(&at.data)?;

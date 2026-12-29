@@ -1,4 +1,4 @@
-/** What was found out about the project, in ten short facts. */
+/** What was found out about the project, in short facts. */
 import { t, tx } from "@/platform/i18n";
 import type { Delegation, LeftFolder, Limits, Setup, SetupFacts, SetupLook, TriedCommand } from "@/platform/ipc";
 import { dollars } from "../../shared/format";
@@ -25,13 +25,13 @@ export interface Fact {
 /** The facts as they stand together: how it is built, what the team may do, what it goes by. */
 const GROUPS: readonly (readonly FactId[])[] = [
   ["build", "tests", "run"],
-  ["finish", "only", "limits"],
+  ["branch", "finish", "only", "limits"],
   ["follow", "tickets", "left", "design"],
 ];
 
 /** The menus say what can be chosen; the other facts open where they come from. */
-export type MenuFact = "finish" | "limits" | "design";
-const MENUS: ReadonlySet<FactId> = new Set<MenuFact>(["finish", "limits", "design"]);
+export type MenuFact = "branch" | "finish" | "limits" | "design";
+const MENUS: ReadonlySet<FactId> = new Set<MenuFact>(["branch", "finish", "limits", "design"]);
 export const isMenu = (id: FactId): id is MenuFact => MENUS.has(id);
 
 type Said = Pick<Fact, "value" | "rest" | "code" | "meta" | "mark">;
@@ -100,6 +100,18 @@ function finishSaid(delegation: Delegation): string {
   const finish = finishOf(delegation);
   if (finish === "pullRequest") return tx`Pull request to ${targetOf(delegation)}`;
   return finish === "merge" ? t("factory.setup.mergesInto", { branch: delegation.branch }) : tx("You decide each time");
+}
+
+/** The branch the factory works from, and where the person is when that is another. */
+function branchSaid({ facts, delegation: { branch } }: Setup, read: boolean): Said {
+  const known = facts?.branch;
+  if (!known) return { value: read ? branch : null };
+  const { here, ahead } = known;
+  if (here === branch) return { value: branch };
+  return {
+    value: branch,
+    meta: ahead ? t("factory.setup.youAreAhead", { branch: here, count: ahead }) : tx`you are on ${here}`,
+  };
 }
 
 /** What becomes of the person's branches, in one or two sentences. */
@@ -203,6 +215,8 @@ function said(id: FactId, setup: Setup, look: SetupLook | null): Said {
       return commandSaid(id, facts?.[id], files);
     case "run":
       return facts?.runs.length ? firstOf(facts.runs) : { value: files ? tx("None found") : null };
+    case "branch":
+      return branchSaid(setup, isRead(setup, BRANCHES_READ));
     case "finish":
       return { value: finishSaid(delegation) };
     case "only":
@@ -224,6 +238,7 @@ const NAMES: Readonly<Record<FactId, string>> = {
   build: "Build",
   tests: "Tests",
   run: "Run",
+  branch: "Branch",
   finish: "Finished work",
   only: "Only you",
   limits: "Limits",

@@ -1126,6 +1126,8 @@ function edited(setup: Setup, edit: SetupEdit): Setup {
       return { ...setup, team: edit.team };
     case "setDelegation":
       return { ...setup, delegation: edit.delegation };
+    case "setBranch":
+      return { ...setup, delegation: { ...setup.delegation, branch: edit.branch } };
     case "setPlan":
       return { ...setup, plan: edit.plan };
     case "setDesign":

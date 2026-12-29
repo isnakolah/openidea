@@ -391,6 +391,41 @@ impl Review {
         self.setup.sources.iter_mut().find(|s| s.id == id)
     }
 
+    /// Forgets what was read of a source that does not belong to the project.
+    pub fn forget(&mut self, source: &str) {
+        self.evidence.forget(source);
+        if let Some(facts) = &mut self.setup.facts {
+            facts.forget(source);
+        }
+    }
+
+    /// The branch the person chose for the factory.
+    pub fn chosen_branch(&self) -> Option<&str> {
+        self.edits.iter().find_map(|e| match e {
+            SetupEdit::SetBranch { branch } => Some(branch.as_str()),
+            _ => None,
+        })
+    }
+
+    /// What was measured by the branch before, or proved on it, has to be read and tried again.
+    fn work_from(&mut self, branch: &str) {
+        if self.evidence.project.branch == branch {
+            return;
+        }
+        branch.clone_into(&mut self.evidence.project.branch);
+        self.facts().moved();
+        for id in [source::COMMITS, source::WORKTREES] {
+            if let Some(s) = self.source(id).filter(|s| s.state == SourceState::Done) {
+                s.state = SourceState::Waiting;
+            }
+        }
+    }
+
+    /// Whether the person had the source read although nothing of the project names it.
+    pub fn has_added(&self, id: &str) -> bool {
+        self.edits.iter().any(|e| matches!(e, SetupEdit::BringBack { source } if source == id))
+    }
+
     /// Works everything out again from the evidence and applies the person's edits to it.
     pub fn conclude(&mut self, rules: &Rules<'_>) {
         self.conclude_with(rules, false);
@@ -581,8 +616,13 @@ impl Review {
                 | SetupEdit::Command { .. }
                 | SetupEdit::Follow { .. }
                 | SetupEdit::SetDesign { .. }
+                | SetupEdit::SetBranch { .. }
                 | SetupEdit::AnswerQuestion { .. } => {}
             }
+        }
+        // The other terms were sent with the branch of their time.
+        if self.edits.iter().any(|e| matches!(e, SetupEdit::SetBranch { .. })) {
+            setup.delegation.branch = branch.into();
         }
         setup.design = way_of(&setup.kind, &e.project, &self.edits);
 
@@ -784,10 +824,7 @@ impl Review {
             SetupEdit::SetKind { kind } => drop(pick_kind(rules.kinds, Some(kind))?),
             SetupEdit::Skip { source } => {
                 known(self.setup.sources.iter().any(|s| s.id == *source), "source", source)?;
-                self.evidence.forget(source);
-                if let Some(facts) = &mut self.setup.facts {
-                    facts.forget(source);
-                }
+                self.forget(source);
                 self.planned.clear();
                 if let Some(s) = self.source(source) {
                     leave_out(s);
@@ -802,6 +839,15 @@ impl Review {
             }
             SetupEdit::SetDesign { by, capture } => {
                 design::checked_way(SetupDesign { by: *by, capture: capture.clone() })?;
+            }
+            SetupEdit::SetBranch { branch } => {
+                if branch.is_empty() {
+                    return Err(IdeError::invalid("Pick a branch"));
+                }
+                if self.setup.reading {
+                    return Err(IdeError::unavailable("The project is still being read"));
+                }
+                self.work_from(branch);
             }
             SetupEdit::SetDelegation { .. } | SetupEdit::SetPlan { .. } => {}
             // Both became another edit.
@@ -905,6 +951,7 @@ impl Review {
                 }
             }
             SetupEdit::Command { line, .. } => *line = line.trim().into(),
+            SetupEdit::SetBranch { branch } => *branch = branch.trim().into(),
             SetupEdit::Follow { path, .. } => *path = path.trim().trim_end_matches(['/', '\\']).into(),
             // One that the person did not touch goes on following the plan.
             SetupEdit::SetDelegation { delegation } if delegation.goal == self.setup.delegation.goal => {
@@ -1022,6 +1069,7 @@ fn names_its_target(edit: &SetupEdit) -> bool {
         | SetupEdit::SetDelegation { .. }
         | SetupEdit::SetTeam { .. }
         | SetupEdit::SetDesign { .. }
+        | SetupEdit::SetBranch { .. }
         // The person's own words; the line of an answer is looked up like a card.
         | SetupEdit::Add { .. }
         | SetupEdit::AnswerQuestion { .. } => true,
@@ -1111,6 +1159,7 @@ fn target(edit: &SetupEdit) -> (u8, String) {
         SetupEdit::First { task } => (13, task.as_str()),
         SetupEdit::Order { .. } => (20, ""),
         SetupEdit::SetDesign { .. } => (21, ""),
+        SetupEdit::SetBranch { .. } => (22, ""),
         SetupEdit::NotPart { task, evidence } => return (14, format!("{task}:{evidence}")),
         SetupEdit::Add { title } => (15, title.as_str()),
         SetupEdit::Command { which, .. } => (16, if *which == SetupCommand::Build { "build" } else { "tests" }),

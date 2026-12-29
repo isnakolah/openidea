@@ -2681,6 +2681,20 @@ ipc! {
         old_branches: u32,
         git: GitState,
         commits_read: u32,
+        /// Where the factory's branch was chosen from; `None` until the branches are read.
+        #[serde(default)]
+        branch: Option<SetupBranch>,
+    }
+}
+ipc! {
+    /// The branches the factory may work from; the chosen one is [`Delegation::branch`].
+    struct SetupBranch {
+        /// The one that is proposed.
+        main: String,
+        /// The one the person works on.
+        here: String,
+        /// Commits it has that the chosen one has not; 0 also while that is not counted.
+        ahead: u32,
     }
 }
 ipc! {
@@ -4473,6 +4487,10 @@ pub enum SetupEdit {
     SetDesign {
         by: DesignBuiltBy,
         capture: Option<String>,
+    },
+    /// The branch the factory works from and finished work goes to.
+    SetBranch {
+        branch: String,
     },
 }
 ipc! { enum SetupCommand { Build, Tests } }

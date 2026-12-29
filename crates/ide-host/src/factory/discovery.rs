@@ -28,18 +28,19 @@ use ide_agent::{AgentConfigChoice, AgentEntry, AgentPrompt, AgentStatus, Isolati
 use ide_core::error::ErrorKind;
 use ide_core::{CancellationToken, IdeError, IdeEvent, IdeResult};
 use ide_factory::setup::{
-    ADDED, DocFact, Evidence, FIRST_QUESTION, LEFT_OUT, Machine, NoteFact, Review, Rules, TEAM_AGENT, TicketFact,
-    added_path, is_left_out, is_secret_file, leaves_out, source, ticket_changes, understand, understanding_prompt,
+    ADDED, DocFact, Evidence, FIRST_QUESTION, LEFT_OUT, Machine, NoteFact, OFFERED, Review, Rules, TEAM_AGENT,
+    TicketFact, added_path, is_left_out, is_secret_file, leaves_out, source, ticket_changes, understand,
+    understanding_prompt,
 };
 use ide_factory::{
     BriefLine, ExternalMode, Factory, FactoryHost, FactoryKind, FactoryPaths, FactorySnapshot, FollowedFile, GitState,
-    HostKind, Message, MessageKind, Setup, SetupCommand, SetupEdit, SetupFile, SetupStart, SkillSource, Source,
-    SourceState, engine,
+    HostKind, Message, MessageKind, Setup, SetupBranch, SetupCommand, SetupEdit, SetupFile, SetupStart, SkillSource,
+    Source, SourceState, engine,
 };
 use ide_workspace::workflow;
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -69,6 +70,8 @@ pub struct Discovery {
 
 /// One project's review.
 struct Open {
+    /// Commits of the branches whose change is finished as another commit, see [`history::copies`].
+    copies: Mutex<HashSet<String>>,
     file: PathBuf,
     root: PathBuf,
     paths: FactoryPaths,
@@ -121,6 +124,7 @@ impl Open {
             }
         }
         let open = Self {
+            copies: Mutex::default(),
             review: Mutex::new(Review::load(&file)?),
             file,
             root: paths.root.clone(),
@@ -190,6 +194,20 @@ impl Open {
 
     fn named_tickets(&self) -> Vec<String> {
         self.review.lock().as_ref().map(|r| named_tickets(&r.evidence)).unwrap_or_default()
+    }
+
+    /// The branch the factory works from; `None` before the branches are read.
+    fn branch(&self) -> Option<String> {
+        let review = self.review.lock();
+        let review = review.as_ref().filter(|r| !r.evidence.project.branch.is_empty())?;
+        Some(review.setup.delegation.branch.clone())
+    }
+
+    /// What the branches are measured by in the reading that is under way; `None` without a commit.
+    fn bases(&self) -> Option<Vec<String>> {
+        let review = self.review.lock();
+        let project = &review.as_ref()?.evidence.project;
+        (!project.branch.is_empty()).then(|| history::bases(&project.branch, &project.here))
     }
 
     /// Stops everything that is under way for the review.
@@ -519,6 +537,16 @@ impl Discovery {
             // Refused before it stands in the review.
             added_place(&open.root, path)?;
         }
+        if let SetupEdit::SetBranch { branch } = &mut edit {
+            *branch = branch.trim().to_owned();
+            if git::commit_of(&open.root, &git::branch_ref(branch))?.is_none() {
+                return Err(IdeError::not_found(format!("There is no branch {branch} here")));
+            }
+            // What is tried now would say something about the branch before.
+            if open.branch().as_ref() != Some(branch) && open.setup().is_some_and(|s| !s.reading) {
+                open.trying.lock().cancel();
+            }
+        }
         let added = match &edit {
             SetupEdit::AddSource { path } => Some(format!("{ADDED}{path}")),
             _ => None,
@@ -705,12 +733,18 @@ impl Discovery {
         let before = kept_sources(paths)?;
         let (root, git) = (project.root.clone(), project.git_executable());
         let stop = cancel.clone();
+        let works_from = factory.read(|s| s.delegation.branch.clone()).await?;
         let (with_commits, with_github) = (wants(source::COMMITS), wants(source::GITHUB));
         let (commits, github) = host
             .blocking(move || {
                 let commits = with_commits.then(|| -> IdeResult<_> {
-                    Ok(match history::main_branch(&root, git.as_deref(), &stop)? {
-                        Some(branch) => history::commits(&root, git.as_deref(), &branch, None, &stop)?.0,
+                    let is_there = git::commit_of(&root, &git::branch_ref(&works_from))?.is_some();
+                    Ok(match is_there.then_some(works_from) {
+                        Some(main) => {
+                            let here = history::here(&root, git.as_deref(), &main, &stop)?;
+                            let bases = history::bases(&main, &here);
+                            history::commits(&root, git.as_deref(), &bases, &HashSet::new(), None, &stop)?.0
+                        }
                         None => Vec::new(),
                     })
                 });
@@ -722,9 +756,11 @@ impl Discovery {
         let github = github.map(|read| read.unwrap_or_else(failed));
         let jira = match wants(source::JIRA) {
             true => {
-                let known = before.tickets.iter().filter(|t| t.provider == "Jira").map(|t| &t.label);
-                let keys: Vec<String> = known.chain(before.tickets.iter().flat_map(|t| &t.refs)).cloned().collect();
-                Some(trackers::jira(host, window, &paths.root, &keys, &cancel).await.unwrap_or_else(failed))
+                let known = before.tickets.iter().filter(|t| t.provider == "Jira").map(|t| t.label.clone());
+                let mut keys: Vec<String> = known.collect();
+                let root = paths.root.clone();
+                keys.extend(host.blocking(move || Ok(look::named_in_git(&root))).await?);
+                Some(trackers::jira(host, window, &paths.root, &keys, false, &cancel).await.unwrap_or_else(failed))
             }
             false => None,
         };
@@ -1176,11 +1212,12 @@ fn notice(text: &str, at_ms: f64) -> Message {
     }
 }
 
-/// The Jira tickets that what was read so far names.
+/// The Jira tickets that the commits and branches read so far name. What only a conversation names
+/// may be other work of the person's.
 fn named_tickets(e: &Evidence) -> Vec<String> {
-    let said = e.commits.iter().flat_map(|c| &c.refs).chain(e.sessions.iter().flat_map(|s| &s.refs));
-    let mut keys: Vec<String> = said.chain(e.tickets.iter().flat_map(|t| &t.refs)).cloned().collect();
-    keys.extend(e.branches.iter().flat_map(|b| trackers::branch_keys(&b.name)));
+    let mut keys: Vec<String> = e.commits.iter().flat_map(|c| &c.refs).cloned().collect();
+    let branches = e.branches.iter().map(|b| &b.name).chain(e.tickets.iter().filter_map(|t| t.branch.as_ref()));
+    keys.extend(branches.flat_map(|name| trackers::branch_keys(name)));
     keys.retain(|key| ide_jira::is_issue_key(key));
     keys
 }
@@ -1329,8 +1366,8 @@ async fn read(
         took(open, source::AZURE, trackers::azure(host, window, &open.root, cancel).await)?;
         told(&project.sink);
     }
-    // The person's own site says nothing about this project until something names a ticket. The
-    // conversations may be the first to do so.
+    // The person's own site says nothing about this project until a branch or a commit names a
+    // ticket, and the commits are read last.
     let site = trackers::jira_site(host, window).await.ok().flatten();
     let later = site == Some(SiteSource::Saved) && open.named_tickets().is_empty();
     if !later {
@@ -1378,8 +1415,18 @@ async fn read_jira(
     }
     open.progress(source::JIRA, 0, None);
     told(&project.sink);
-    let keys = open.named_tickets();
-    let read = trackers::jira(host, window, &open.root, &keys, cancel).await;
+    let mut keys = open.named_tickets();
+    let added = {
+        let review = open.review.lock();
+        let review = review.as_ref().filter(|r| r.has_added(source::JIRA));
+        if let Some(r) = review.filter(|_| keys.is_empty()) {
+            // The person added it, so what they spoke of here says which of its projects.
+            keys.extend(r.evidence.sessions.iter().flat_map(|s| &s.refs).cloned());
+            keys.retain(|key| ide_jira::is_issue_key(key));
+        }
+        review.is_some()
+    };
+    let read = trackers::jira(host, window, &open.root, &keys, added, cancel).await;
     if let Ok(Read::Tickets { tickets, total: Some(total), .. }) = &read
         && steps
     {
@@ -1482,7 +1529,15 @@ fn took(open: &Open, id: &str, read: IdeResult<Read>) -> IdeResult<()> {
                 count(r, id, total);
             })
         }
-        Ok(Read::NotUsed(why)) => open.end(id, SourceState::Skipped, why, 0, |_| {}),
+        Ok(Read::NotUsed(why)) => {
+            // An earlier reading may have taken tickets of other work from it.
+            let foreign = why == OFFERED;
+            open.end(id, SourceState::Skipped, why, 0, |r| {
+                if foreign {
+                    r.forget(id);
+                }
+            })
+        }
         Ok(Read::NotSignedIn(why)) => open.end(id, SourceState::NotSignedIn, why, 0, |_| {}),
         Ok(Read::Failed(why)) => open.end(id, SourceState::Failed, why, 0, |_| {}),
         Err(e) => open.failed(id, e),
@@ -1618,17 +1673,41 @@ fn read_branches(open: &Open, git: Option<&Path>, cancel: &CancellationToken, te
     let root = open.root.as_path();
     open.step(Step::Branches, 0.0, "Branches and worktrees");
     tell();
-    let branch = history::main_branch(root, git, cancel)?;
+    let proposed = history::proposed_branch(root, git, cancel)?;
+    // A chosen one may be gone.
+    let chosen = open.review.lock().as_ref().and_then(|r| r.chosen_branch().map(str::to_owned));
+    let chosen = match chosen {
+        Some(name) => git::commit_of(root, &git::branch_ref(&name))?.map(|_| name),
+        None => None,
+    };
+    let branch = chosen.or_else(|| proposed.clone());
     let state = look::git_state(root, branch.is_some());
+    let here = match &branch {
+        Some(main) => history::here(root, git, main, cancel)?,
+        None => String::new(),
+    };
+    let known = match (&branch, proposed) {
+        (Some(branch), Some(main)) => {
+            let ahead = if here == *branch { 0 } else { history::ahead(root, git, branch, &here, cancel)? };
+            Some(SetupBranch { main, here: here.clone(), ahead })
+        }
+        _ => None,
+    };
     let branches = match &branch {
         Some(main) if open.wanted(source::COMMITS) => {
-            Some(history::branches(root, git, main, open.login().as_deref(), cancel)?)
+            let bases = history::bases(main, &here);
+            let copies = history::copies(root, git, &bases, cancel)?;
+            let read = history::branches(root, git, &bases, &copies, open.login().as_deref(), cancel)?;
+            *open.copies.lock() = copies;
+            Some(read)
         }
         _ => None,
     };
     open.change(|r, rules| {
         r.facts().git = state;
+        r.facts().branch = known;
         r.evidence.project.branch = branch.clone().unwrap_or_default();
+        r.evidence.project.here = here;
         if let Some(branches) = branches {
             r.evidence.branches = branches;
         }
@@ -1676,9 +1755,9 @@ fn read_files(open: &Open, cancel: &CancellationToken, tell: &dyn Fn()) -> IdeRe
     open.change(|r, rules| {
         // What the person left out stays out.
         let skipped = r.source(source::CHECKS).is_none_or(|s| s.state == SourceState::Skipped);
-        let branch = std::mem::take(&mut r.evidence.project.branch);
-        r.evidence.project = facts.clone();
-        r.evidence.project.branch = branch;
+        let before = std::mem::replace(&mut r.evidence.project, facts.clone());
+        r.evidence.project.branch = before.branch;
+        r.evidence.project.here = before.here;
         if skipped {
             r.evidence.forget(source::CHECKS);
         }
@@ -1784,13 +1863,14 @@ fn read_finished(open: &Open, git: Option<&Path>, cancel: &CancellationToken, te
     tell();
     let root = open.root.as_path();
     let login = open.login();
-    let main = history::main_branch(root, git, cancel)?;
+    let bases = open.bases();
+    let copies = open.copies.lock().clone();
     // Read again: only since GitHub answered is it known who the person is there.
-    let branches = match &main {
-        Some(main) => Some(history::branches(root, git, main, login.as_deref(), cancel)?),
+    let branches = match &bases {
+        Some(bases) => Some(history::branches(root, git, bases, &copies, login.as_deref(), cancel)?),
         None => None,
     };
-    match main.map(|b| history::commits(root, git, &b, login.as_deref(), cancel)) {
+    match bases.map(|bases| history::commits(root, git, &bases, &copies, login.as_deref(), cancel)) {
         None => open.end(source::COMMITS, SourceState::Skipped, "There are no commits yet".into(), 0, |_| {})?,
         Some(Ok((commits, left))) => {
             let count = many(commits.len(), "commit", "commits");

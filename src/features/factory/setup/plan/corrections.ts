@@ -148,6 +148,13 @@ export async function readSourceAgain(source: string): Promise<void> {
     await startSetup({ idea: setup.idea, kind: setup.kind.id, sources: null, host: null });
 }
 
+/** Has the factory work from another branch: its work and its proof are read and tried again there. */
+export async function workFrom(branch: string): Promise<void> {
+  if (!(await change({ type: "setBranch", branch }))) return;
+  const { setup } = useSetup.getState();
+  if (setup && !setup.reading) await startSetup({ idea: setup.idea, kind: setup.kind.id, sources: null, host: null });
+}
+
 /** One reading at a time: what is asked for during one is read after it. */
 const readingOver = (): Promise<void> =>
   new Promise((done) => {
