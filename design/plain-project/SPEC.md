@@ -18,8 +18,8 @@ their tooltip (`DecisionOption.detail`). Icons on cards have an `aria-label` and
   still one commit when it lands. **[D]** Secret and file rules of the commit apply as today.
 - **Full task**: everything as today.
 - A task is quick or full; it can go from quick to full, never back.
-- A quick task is made only by the person. **[D]** Tasks the Lead writes follow the project's Workflow too: where that
-  is Quick they are quick.
+- Tasks the Lead writes follow the project's Workflow too: where that is Quick they are quick. The Lead may make a task
+  With Checks when it writes it, for a change the person cannot judge by looking.
 - It waits in Planned until a Builder is free and starts by itself, in the order of the list.
 - It may touch what any Builder may touch. A protected file asks the person, as today. **[D]**
 - **Token cap**: `Limits` gets one number, tokens of a quick task, 150,000 when absent. Counted over all of the task's
@@ -27,8 +27,8 @@ their tooltip (`DecisionOption.detail`). Icons on cards have an `aria-label` and
 - **Three waiting decisions**: no question of a quick task's result, cap, build or suite counts in
   `policy::holding_starts`. Other questions (a protected file) count as today.
 - Quick is offered where work lands in the project's own branch. It is **not offered where a ticket is required**. Landing by
-  pull request requires a ticket today (`LandingMode::PullRequest`), so quick is off there. **[D]** Should
-  a pull request without a ticket come later, Keep opens it in place of landing.
+  pull request requires a ticket today (`LandingMode::PullRequest`), so quick is off in
+  every project that lands by pull request.
 
 ### Where a quick task goes
 
@@ -157,7 +157,7 @@ it." · Go On "150k more, then it asks again."
 3. It passes: `main` moves and the task is Done. The notice (**kept**): "{title} landed as Version 8." "312 tests pass." with "Restore Version 7", the product's own restore. Folder and branch are cleaned as after any landing.
 4. It fails: **suite-fails**, on the card and in the result. `main` never moved.
 5. The same lines changed in `main`: the product's merge question, as for any task. **[D]**
-6. The project has no tests: it is built once in their place; the notice's second line is "It builds." **[D]**
+6. The project has no tests: it is built once in their place; the notice's second line is "It builds." With neither tests nor a build command, Keep merges and the notice has no second line.
 7. `main` moved while the suite ran: once more from 1. **[D]**
 
 ### Drop
@@ -176,7 +176,7 @@ Nothing new is drawn. "See It Running" does what the product does for the projec
 | --- | --- |
 | Browser | the view above |
 | HTTP, Terminal, Game | that tab, started from the task's folder |
-| none, or it has no run configuration | the task's Changes view. The button is then "See the Changes" (`diff`) **[D]** |
+| none, or it has no run configuration | the task's Changes view. The button is then "See the Changes" (`diff`) |
 
 In each the question stands in Agents, in the same states and words. The "Quick" tooltip and the texts do not change.
 
@@ -186,7 +186,7 @@ In each the question stands in Agents, in the same states and words. The "Quick"
 
 - The card goes to Testing: the Lead's face, its size where "Quick" was, line "Writing its checks from what is built", ring `0/3` once the checks are there.
 - The Lead is woken now, for the first time, and writes the checks. Then the Tester and the rest, as for any task; a failure goes to a Builder. The build is not started over.
-- The token cap no longer applies. At a cap with half the work done the Lead writes the checks and the task goes to Building first. **[D]**
+- The token cap no longer applies. At a cap with half the work done the Lead writes the checks and the task goes to Building first.
 - No undo. When every check has passed the product asks "{title} is ready. Keep it?" as today.
 
 ## 7. The workflow of a project
@@ -247,7 +247,7 @@ A change applies to tasks made after it. Tasks on the board keep the way they st
 
 ## 8. Data from the version before
 
-- A factory without the new fields is **With Checks**, and nothing about it changes: "Ask Me Each Time" is You look on, "Merge Into main When Every Check Passes" is You look off, a pull request is a pull request. **[D]**
+- A factory without the new fields is **With Checks**, and nothing about it changes: "Ask Me Each Time" is You look on, "Merge Into main When Every Check Passes" is You look off, a pull request is a pull request.
 - `autoLand` stays the stored form of "You look off"; the three ticks Checks first, Clean commits, Test are new. A task without the quick mark is full.
 - `Limits` without the number reads as 150,000.
 
