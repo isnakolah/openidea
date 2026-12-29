@@ -1,0 +1,42 @@
+{
+  "title": "Start a quick task",
+  "group": "plain-project",
+  "place": 20,
+  "frames": [
+    {
+      "id": "each",
+      "title": "Chosen for each task",
+      "caption": "New Task asks how it is built. The choice starts on what the project uses.",
+      "x": 0,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "option": "A",
+      "states": [
+        { "id": "usual", "title": "Quick", "from": "factory-board/board/usual" },
+        { "id": "with-checks", "title": "With checks", "from": "factory-board/board/usual" }
+      ]
+    },
+    {
+      "id": "start",
+      "title": "Every task starts quick",
+      "caption": "Say it and press Enter. The long form is one press away. This is the one I would build.",
+      "x": 0,
+      "y": 948,
+      "width": 1400,
+      "height": 828,
+      "option": "B",
+      "states": [
+        { "id": "usual", "title": "Usual", "from": "factory-board/board/usual" },
+        { "id": "with-checks", "title": "With checks", "from": "factory-board/board/usual" }
+      ]
+    }
+  ],
+  "choice": {
+    "question": "Who says that a task is quick?",
+    "options": [
+      { "letter": "A", "title": "Chosen for each task", "tradeoff": "Always plain what it costs. One more choice every time, before he has seen anything." },
+      { "letter": "B", "title": "Every task starts quick", "tradeoff": "One line and go; he raises it when he has seen it. A risky change starts without checks unless he opens them or it touches what is only his." }
+    ]
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "title": "Board on a plain project",
+  "group": "plain-project",
+  "place": 10,
+  "frames": [
+    {
+      "id": "board",
+      "title": "Board",
+      "caption": "Git and nothing else: three columns, and no word of a pull request or a ticket. In review comes only when the project lands by pull request.",
+      "x": 0,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "becomes": "factory-board/board",
+      "states": [
+        { "id": "usual", "title": "Usual", "from": "factory-board/board/usual" },
+        { "id": "by-pull-request", "title": "Lands by pull request", "from": "factory-board/board/usual" },
+        { "id": "nothing", "title": "Nothing to do", "from": "factory-board/board/usual" },
+        { "id": "narrow", "title": "Narrow window", "width": 760, "from": "factory-board/board/usual" }
+      ]
+    },
+    {
+      "id": "details",
+      "title": "Task",
+      "caption": "Where the work is ends in main. The row for the build becomes the whole suite, which runs before it lands.",
+      "x": 0,
+      "y": 948,
+      "width": 1400,
+      "height": 828,
+      "becomes": "factory-task/task-testing",
+      "states": [
+        { "id": "usual", "title": "Usual", "from": "factory-task/task-testing/usual" }
+      ]
+    }
+  ]
+}

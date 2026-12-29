@@ -1,0 +1,5 @@
+.new__window{display:flex;flex-direction:column;position:relative;overflow:hidden;background:var(--bg-app)}
+.new__quick{color:var(--fg-strong)}
+.new__see{display:flex;margin-top:6px}
+.new__see button{display:inline-flex;align-items:center;gap:var(--space-1-5)}
+.new__codeLine{margin-top:4px;padding:4px 8px;overflow:hidden;border-radius:var(--radius-small);background:var(--bg-editor);color:var(--syn-default,var(--fg));font-family:var(--font-mono);font-size:var(--fs-small);line-height:18px;white-space:pre}
