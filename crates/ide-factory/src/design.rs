@@ -1109,6 +1109,15 @@ fn choose(change: &mut Change<'_>, page: &str, option: &str, asked: Option<&str>
     Ok(())
 }
 
+/// The person's choice in a book without a record, such as that of the files before a factory starts.
+pub fn keep_choice(book: &mut DesignBook, page: &str, option: &str, note: Option<&str>, now_ms: f64) -> IdeResult<()> {
+    let mut state = State::new("", "", "web");
+    state.design = book.clone();
+    choose(&mut Change::new(&mut state, &Actor::Person, now_ms), page, option, note)?;
+    *book = state.design;
+    Ok(())
+}
+
 fn mix(change: &mut Change<'_>, page: &str, text: &str) -> IdeResult<()> {
     let text = said(text)?;
     let (at, mut choice) = open_choice(change, page)?;

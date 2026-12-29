@@ -594,6 +594,7 @@ factory_design_capture                       trusted            project_host bin
 factory_design_capture_claim                 trusted            project_host bindings async
 factory_design_capture_end                   trusted            project_host bindings async
 factory_design_capture_put                   trusted            project_host bindings async
+factory_design_choose                        trusted            project_host bindings async
 factory_design_difference                    always             project_host bindings async
 factory_design_draw                          trusted            project_host bindings async
 factory_design_drawing                       always             project_host bindings async

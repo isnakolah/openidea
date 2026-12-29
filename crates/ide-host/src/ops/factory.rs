@@ -587,6 +587,23 @@ pub async fn factory_design_story(host: &Arc<Host>, window: &str, group: String,
     Ok(())
 }
 
+/// Which of a page's options is built, with what to change in it. Choosing again changes it. Needs no factory.
+#[command(trust = trusted)]
+pub async fn factory_design_choose(
+    host: &Arc<Host>,
+    window: &str,
+    page: String,
+    option: String,
+    note: Option<String>,
+) -> IdeResult<()> {
+    let (factory, paths) = may_have(host, window).await?;
+    design::choose(factory.as_ref(), &paths, page, option, note).await?;
+    if factory.is_none() {
+        host.factory.tell_without(host, &paths.root);
+    }
+    Ok(())
+}
+
 /// Makes designs user stories, all of them or none. Before the factory starts they are kept for it.
 #[command(trust = trusted)]
 pub async fn factory_design_approve(
@@ -1023,6 +1040,7 @@ ide_command::domain!(
     factory_design_difference,
     factory_design_draw,
     factory_design_story,
+    factory_design_choose,
     factory_design_approve,
     factory_design_take_back,
     factory_design_foundations,

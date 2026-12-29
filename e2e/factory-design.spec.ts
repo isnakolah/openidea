@@ -374,6 +374,23 @@ test("a design that waits for a choice says so instead of opening the box", asyn
   done();
 });
 
+test("an option is chosen in a project without a factory", async ({ page }) => {
+  const done = await open(page, "DesignNext");
+  await page.evaluate(async () => {
+    const load = (path: string) => import(/* @vite-ignore */ `/src/features/factory/${path}`);
+    await (await load("sample/client.ts")).sampleClient.turnOff();
+    await (await load("store.ts")).refreshFactory();
+  });
+  await row(page, /^Staff view/).click();
+  await page.getByRole("button", { name: "Choose A", exact: true }).press("Enter");
+  await expect(page.getByRole("region", { name: "Option A, By time" })).toContainText("Chosen");
+  await expect(page.getByRole("region", { name: "Option B, By table" })).toContainText("Kept in history");
+  await page.getByRole("button", { name: "Choose B Instead" }).press("Enter");
+  await expect(page.getByRole("region", { name: "Option B, By table" })).toContainText("Chosen");
+  await expect(page.getByText("The design book was not changed")).toHaveCount(0);
+  done();
+});
+
 test("a feature is approved from the keyboard, taken back and approved again", async ({ page }) => {
   const done = await open(page, "DesignNext");
   await row(page, /^For guests/).click({ button: "right" });

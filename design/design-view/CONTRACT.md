@@ -9,13 +9,16 @@ backend it is always there, as a value or `null`.
 | Rust | TypeScript | Without a factory |
 | --- | --- | --- |
 | `factory_design_story` | `commands.factoryDesignStory(group: string, story: string)` → `null` | works: writes `book.json` |
+| `factory_design_choose` | `commands.factoryDesignChoose(page: string, option: string, note: string \| null)` → `null` | works: writes the page's `page.json`, its note as a comment, and the entries the options draw |
 | `factory_design_approve` | `commands.factoryDesignApprove(request: DesignApproveRequest)` → `DesignApproved` | works: the approval is kept |
 | `factory_design_take_back` | `commands.factoryDesignTakeBack(approval: string)` → `DesignTakenBack` | works: always, until the factory starts |
 
-All three are for the person and refuse with a message to show as it is. `factory_design` (`DesignRead`) is
+All four are for the person and refuse with a message to show as it is. `factory_design` (`DesignRead`) is
 unchanged as a command; its book has the new fields below, also without a factory.
 
 - **Story**: an empty `story` removes it. The board's stories keep the sentence they were made with.
+- **Choose**: with a factory the same as the action `designChoose`. Choosing again changes it. A factory that
+  starts later reads the choice from the files.
 - **Approve**: one change, all or nothing. A repeat with the same `request.id` answers the same and makes nothing.
 - **Take back**: `approval` is `page.approval.id`. It takes back the whole story. Refused with "Work has begun on #52."
 - The action `designMakeTask` stays. It now makes a story of that one design, so it is the same as approving

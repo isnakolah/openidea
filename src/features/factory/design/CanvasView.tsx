@@ -41,6 +41,7 @@ import {
 import { EntryPicture, FramePicture } from "./Picture";
 import {
   change,
+  choose,
   draw,
   openComment,
   openEntry,
@@ -474,11 +475,11 @@ export function ChoiceCanvas({ book, page, choice }: { book: DesignBook; page: D
     );
   }, [groups, one, top, other, through, choice, pick, mode, states]);
 
-  const choose = async (option: string) => {
+  const pickOne = async (option: string) => {
     setBusy(true);
     // The options stay on screen, with the chosen one marked.
     useDesign.setState({ options: true });
-    await change({ type: "designChoose", page: page.id, option });
+    await choose(page.id, option);
     setBusy(false);
   };
   const extent = boundsOf(groups.map((g): Rect => ({ x: g.x, y: 0, width: g.width, height: g.y + g.height + 130 })));
@@ -545,7 +546,7 @@ export function ChoiceCanvas({ book, page, choice }: { book: DesignBook; page: D
                 choice={choice}
                 pick={pick}
                 busy={busy}
-                onChoose={choose}
+                onChoose={pickOne}
               />
             ))}
           {choice.state === "open" && <MixBar page={page} choice={choice} groups={groups} />}

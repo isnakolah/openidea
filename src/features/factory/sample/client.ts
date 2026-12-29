@@ -1515,6 +1515,13 @@ const own: FactoryClient = {
   designApprove: async (approve) => approveDesigns(await withBook(), { id: crypto.randomUUID(), approve }),
   designTakeBack: async (approval) => takeBackDesigns(await withBook(), approval),
   designStory: async (group, story) => writeStory(await withBook(), group, story),
+  designChoose: async (page, option, note) => {
+    const scene = await withBook();
+    const { choice } = scene.design.pages.find((p) => p.id === page) ?? {};
+    if (!choice?.options.some((o) => o.letter === option)) throw new Error(`There is no design ${option} here`);
+    scene.design = applyDesign(scene.design, { type: "designChoose", page, option, note }).book;
+    if (scene.factory) scene.factory = { ...scene.factory, revision: scene.factory.revision + 1 };
+  },
   capture: async ({ screens }) => {
     const book = currentScene()?.design ?? (await missing("design book"));
     return captureSample(book, screens);

@@ -86,6 +86,16 @@ it("keeps the approval while there is no factory", async () => {
   expect(pageOf("pay-place").standing).toBe("chosen");
 });
 
+it("takes a choice while there is no factory", async () => {
+  setScene({ ...designScenes.DesignNext!(), factory: null });
+  await sampleClient.designChoose("staff-view", "B", "Larger times.");
+  expect(pageOf("staff-view")).toMatchObject({ choice: { state: "chosen", chosen: "B", note: "Larger times." } });
+  expect(book().comments.at(-1)).toMatchObject({ page: "staff-view", messages: [{ text: "Larger times." }] });
+  await sampleClient.designChoose("staff-view", "A", null);
+  expect(pageOf("staff-view").choice!.chosen).toBe("A");
+  await expect(sampleClient.designChoose("staff-view", "D", null)).rejects.toThrow("There is no design D here");
+});
+
 it("makes nothing new for the same request, and refuses with the first reason or without a tick", () => {
   const scene = currentScene() as Scene & { design: DesignBook };
   const request = { id: "press-1", approve: { pages: ["pay-place"] } };

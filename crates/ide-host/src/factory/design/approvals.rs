@@ -1,4 +1,5 @@
-//! Approving designs, and taking it back, with a factory and without one.
+//! What the person decides about designs with a factory and without one: their stories, which option is
+//! built, approving them and taking it back.
 //!
 //! Without a factory the approvals are kept in a file of the project's data folder. It is this computer's: in
 //! the book another checkout would make the same stories again. [`make`] turns each into its story when the
@@ -72,6 +73,44 @@ pub async fn set_story(factory: Option<&Factory>, paths: &FactoryPaths, group: S
             && let Some(bytes) = ide_design::book_files(&book)?.0.get(BOOK)
         {
             ide_design::put(&root, BOOK, bytes)?;
+        }
+        Ok(())
+    })
+    .await
+}
+
+/// Chooses between the options of a page. Without a factory it is written to the page's files, and to the
+/// entries the options draw; a factory that starts later reads it there.
+pub async fn choose(
+    factory: Option<&Factory>,
+    paths: &FactoryPaths,
+    page: String,
+    option: String,
+    note: Option<String>,
+) -> IdeResult<()> {
+    if let Some(factory) = factory {
+        factory.act(Actor::Person, request(FactoryAction::DesignChoose { page, option, note })).await?;
+        design_changed(factory, paths).await;
+        return Ok(());
+    }
+    let desk = desk(paths);
+    let _files = desk.work.lock().await;
+    let root = paths.root.clone();
+    blocking(move || {
+        if is_busy(&root) {
+            return Err(IdeError::unavailable(GIT_IS_BUSY));
+        }
+        let mut book = book(&root)?;
+        let before = book.clone();
+        engine::keep_choice(&mut book, &page, &option, note.as_deref(), now_ms())?;
+        // The page last: with it the choice is made.
+        for (was, is) in [
+            (ide_design::book_files(&before)?, ide_design::book_files(&book)?),
+            (ide_design::page_files(&before, &page)?, ide_design::page_files(&book, &page)?),
+        ] {
+            for (path, bytes) in is.0.iter().filter(|(path, bytes)| was.0.get(*path) != Some(*bytes)) {
+                ide_design::put(&root, path, bytes)?;
+            }
         }
         Ok(())
     })
