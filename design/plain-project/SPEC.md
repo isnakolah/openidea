@@ -20,10 +20,13 @@ their tooltip (`DecisionOption.detail`). Icons on cards have an `aria-label` and
 - A task is quick or full; it can go from quick to full, never back.
 - Tasks the Lead writes follow the project's Workflow too: where that is Quick they are quick. The Lead may make a task
   With Checks when it writes it, for a change the person cannot judge by looking.
+- **Hand to Team** follows the project's Workflow too: in a Quick project it makes a quick task, and checks drafted for the card are left out. Its tooltip there is
+  "One Builder builds it. You see it before it lands." Elsewhere it stays "The team plans and builds it like any task, starting with its checks."
 - It waits in Planned until a Builder is free and starts by itself, in the order of the list.
 - It may touch what any Builder may touch. A protected file asks the person, as today. **[D]**
-- **Token cap**: `Limits` gets one number, tokens of a quick task, 150,000 when absent. Counted over all of the task's
-  Builder sessions, as the task's Usage counts them.
+- **Token cap**: `Limits` gets one number, tokens of a quick task, 150,000 when absent. It counts new tokens only, fresh
+  input and output, over all of the task's Builder sessions. Reads from the cache are not in it; Usage shows both. While a turn runs
+  the count is an estimate, so every text says "about" and a task can go a little past its cap.
 - **Three waiting decisions**: no question of a quick task's result, cap, build or suite counts in
   `policy::holding_starts`. Other questions (a protected file) count as today.
 - Quick is offered where work lands in the project's own branch. It is **not offered where a ticket is required**. Landing by
@@ -81,7 +84,7 @@ A **quick task's page** is the same page without "Acceptance criteria", without 
 - "With Checks…" (ghost, left) and "Build It" (primary, right).
 
 Build It, or ⌘↵, or ↵ in the field, adds the quick task, closes the popup and puts the focus on the new card. Off while the field is empty.
-The title is what was written; a long text is cut to a title and kept whole as the goal. **[D]**
+The title is what was written; a long text is cut at a word, at 80 characters at most, and kept whole as the goal.
 
 **with-checks**: the popup grows in place and keeps what was written. Below the first field come "What should be true when it is
 done", "Checks, one per line" (placeholder "Left empty, the Lead writes them before work starts"), Size, Priority, "Cancel" and
@@ -99,14 +102,17 @@ badge or the line, then the foot: face, "Quick", time and tokens. "Quick" stands
 
 | State | Badge | Line | Foot |
 | --- | --- | --- | --- |
-| usual | | what the Builder does | Builder · Quick · 4 min · 38k |
-| ready | Needs your go-ahead | | Quick · 11 min · 64k |
-| build-fails | Needs your decision | The build fails after 2 tries (red) | Quick · 16 min · 97k |
-| suite-fails | Needs your decision | 1 test fails with it in main. Nothing landed. (red) | Quick · 14 min · 64k |
-| at-its-limit | Needs your go-ahead | Stopped at its limit of 150k tokens | Quick · 32 min · 150k |
+| usual | | what the Builder does | Builder · Quick · 4 min · about 38k |
+| ready | Needs your go-ahead | | Quick · 11 min · about 64k |
+| build-fails | Needs your decision | The build fails after 2 tries (red) | Quick · 16 min · about 97k |
+| suite-fails | Needs your decision | 1 test fails with it in main. Nothing landed. (red) | Quick · 14 min · about 64k |
+| at-its-limit | Needs your go-ahead | Stopped at about 150k tokens | Quick · 32 min · about 150k |
 | keeping **[D]** | | Running the whole suite: 211 of 312 | Quick |
 
-- Tooltip of "Quick": title "Quick", note "One Builder. No checks, no Tester. You see it before it lands. 38k tokens so far, held at 150k."
+- Tooltip of "Quick": title "Quick", note "One Builder. No checks, no Tester. You see it before it lands. About 38k new tokens so far; it stops and asks at about 150k. Reads from the cache are not counted; Usage shows both."
+- Where the foot is too narrow the time goes first; "Quick" and the count stay. **[D]**
+- **The suite's number** ("211 of 312") stands only where the test runner prints as it goes. Otherwise the text ends before the
+  colon: "Running the whole suite" on the card, "The whole suite runs" in the result, "Running" on the task's page. With a count but no known total: "Running the whole suite: 211 so far".
 - **ready** and **at-its-limit** have the icon button `run`, "See It Running", before the ⋯ menu.
 - The card's menu offers the answers under the question, as today. "Set Aside" stays; it keeps everything.
 - **narrow**: the same card. Its badge opens the question, as today.
@@ -121,12 +127,12 @@ They stand in "Needs you" in Agents, first answer primary. On the board, "ready"
 | ready | {title} is ready. Keep it? | One Builder built it. Nobody has tested it. | Keep · Ask for Changes · Test It Properly · Drop |
 | build-fails | It does not build. Try again? | {file:line} {what is wrong, one sentence} | Try Again · Ask for Changes · Drop |
 | suite-fails | 1 of 312 tests fails with it in main. What now? | Nothing has landed. {file:line} {what it checks} | Ask for Changes · Test It Properly · Drop |
-| at-its-limit | It has used 150k tokens. Go on? | The Builder stopped there. What is built so far is kept. | Go On · Test It Properly · Drop |
+| at-its-limit | It has used about 150k tokens. Go on? | The Builder stopped there. What is built so far is kept. | Go On · Test It Properly · Drop |
 
 Details: Keep "The whole suite runs once, then it lands in main." · Ask for Changes "The same Builder goes on." (after a
 failed suite "The same Builder goes on, with the failure in front of it.") · Test It Properly "It becomes a full task:
 checks, then a Tester." · Drop "Its branch and folder go. You can undo it." · Try Again "One more try, with the error in front of
-it." · Go On "150k more, then it asks again."
+it." · Go On "About 150k more, then it asks again."
 
 - `{file:line}` opens the file of the task's folder at that line. The sentence comes from the tool's output or the Builder's hand-over; no other session is asked. Without one, only the link stands. **[D]**
 - Several tests: "3 of 312 tests fail with it in main. What now?", the first one named. **[D]**
@@ -166,7 +172,8 @@ At once, no dialog. The app stops, the card leaves the board, branch and folder 
 are gone." with "Undo", also ⌘Z on the board. The last commit, with unsaved work of the Builder in it, stays under the task's hidden ref until the next cleanup.
 
 Undo works while the notice stands. It makes the branch and the folder again and puts the card back with the question it had; the focus goes to the card.
-If it cannot, a warning says "{title} could not be brought back." and why. **[D]** Dropping one with uncommitted work the host cannot save fails and changes nothing. **[D]**
+If it cannot, a warning says "{title} could not be brought back." and why. **[D]** It then stays dropped and Undo can be pressed again while the notice stands.
+If the work cannot be saved first, nothing is removed: the card is back with its question, and a warning says "{title} is not dropped." and why.
 
 ### A project without a page
 
@@ -188,6 +195,7 @@ In each the question stands in Agents, in the same states and words. The "Quick"
 - The Lead is woken now, for the first time, and writes the checks. Then the Tester and the rest, as for any task; a failure goes to a Builder. The build is not started over.
 - The token cap no longer applies. At a cap with half the work done the Lead writes the checks and the task goes to Building first.
 - No undo. When every check has passed the product asks "{title} is ready. Keep it?" as today.
+- What the Lead is told: "The person wants #{id} “{title}” tested properly. Read what is on its branch and write its checks."
 
 ## 7. The workflow of a project
 
@@ -244,6 +252,14 @@ A change applies to tasks made after it. Tasks on the board keep the way they st
 
 - **usual**: row "Quick task" after "Testers", limit "150k tokens", no bar. The line of the head: "New starts wait at a limit. Nothing that runs is stopped, but a quick task asks at its own."
 - **edit**: a number field "150" with the unit "k tokens", accessible name "Tokens for a quick task, in thousands". Whole numbers from 10; empty is refused, there is always a cap. **[D]** It applies at once, also to a task that runs.
+
+- The notice after changing the limits: "The limits are changed." Nothing follows it.
+- The help of the limits: "Everything the project needs is counted: the IDE with its language servers and index, and in every worktree the agents, runs, tests, builds and terminals. At a limit, new starts wait in line. Nothing that runs is stopped, but a quick task asks at its own."
+
+### Two more texts
+
+- A mixed workflow without a Tester asks "{title} is ready. Keep it?" with the why "Nobody has tested it." and today's answers.
+- The Lead gives checks to a task in a Quick project without asking for a full one: refused with "Tasks here are quick and have no checks. Say with_checks when the person can't judge it by looking."
 
 ## 8. Data from the version before
 
