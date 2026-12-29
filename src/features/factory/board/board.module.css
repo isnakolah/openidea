@@ -509,6 +509,13 @@ button.say:hover {
   resize: vertical;
 }
 
+.newTaskNote {
+  margin: 0;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  line-height: 17px;
+}
+
 .newTaskRow {
   display: flex;
   flex-wrap: wrap;

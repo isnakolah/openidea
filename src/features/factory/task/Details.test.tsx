@@ -101,6 +101,13 @@ const BY_PULL_REQUEST: Partial<FactorySnapshot> = {
 const EVERY_ROW = ["branch", "changes", "commits", "checks", "flows", "pullRequest", "build", "merged"];
 
 describe("where the work of a task is", () => {
+  it("has no checks and no flows for a quick task, and counts the whole suite while it runs", async () => {
+    const quick = { tokens: 64_000, cap: 150_000, suite: { done: 211, total: 312 } };
+    await showTask(detailOf(card(60, { state: "testing", candidate: "A", quick })));
+    expect(Object.keys(rows())).toEqual(["branch", "changes", "commits", "build", "merged"]);
+    expect(rows().build).toBe("now: BuildRunning: 211 of 312");
+  });
+
   it("has every row before anything began", async () => {
     await showTask(detailOf(card(60), { checks: checksOf(["It works", "It stays"]) }), BY_PULL_REQUEST);
     expect(rows()).toEqual({

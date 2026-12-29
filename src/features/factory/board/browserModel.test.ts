@@ -4,7 +4,7 @@ import type { BrowserPagesService, WebRunConfig } from "@/workbench/contribution
 import { at } from "../sample/people";
 import { card, tableForTwo } from "../sample/table";
 import { detailOf, proof } from "../sample/task-parts";
-import { driverOf, isHeld, lastRecording, lookAt, triedIn, useBrowserView, type Seen } from "./browserModel";
+import { copyOf, driverOf, isHeld, lastRecording, lookAt, triedIn, useBrowserView, type Seen } from "./browserModel";
 
 const pages = (session: string | null) =>
   ({ pageOf: (s: string) => (s === session ? "p1" : null), get: () => null }) as unknown as BrowserPagesService;
@@ -97,4 +97,16 @@ it("lists the last steps and finds the newest recording", () => {
   expect(triedIn(undefined, driver).map((t) => t.text)).toEqual([driver.activity]);
   expect(lastRecording([detail])).toEqual({ proof: film, task: 42, atMs: at("10:00") });
   expect(lastRecording([detailOf(card(43))])).toBeNull();
+});
+
+it("has one copy of a quick task in front, also beside the main checkout", () => {
+  const factory = tableForTwo();
+  const quick = { tokens: 1, cap: 2, suite: null };
+  const cards = factory.cards.map((c) => (c.id === 46 ? { ...c, quick } : c));
+  const copy = (shown: number | "merged" | null, compared: number | null) =>
+    copyOf({ ...factory, cards }, { shown }, compared)?.id ?? null;
+  expect(copy(46, null)).toBe(46);
+  expect(copy("merged", 46)).toBe(46);
+  expect(copy("merged", null)).toBeNull();
+  expect(copy(42, 46)).toBeNull();
 });

@@ -6,6 +6,8 @@ import { sampleClient } from "../sample/client";
 import { setScene } from "../sample/scene";
 import type { DecisionOption } from "@/platform/ipc";
 import { tableForTwo } from "../sample/table";
+import * as runs from "../board/browserRun";
+import { quickScenes } from "../sample/scenes/quick";
 import { useFactory } from "../store";
 import { answerDecision, answerWord, inOrder } from "./decide";
 import { worded } from "./hostWords";
@@ -110,4 +112,23 @@ it("opens the page to approve the first work in a repository, and takes a no at 
   expect(decide).toHaveBeenCalledWith(expect.objectContaining({ type: "decide", option: "refuse" }));
   run.mockRestore();
   decide.mockRestore();
+});
+
+it("stops what this window runs for a task before it is dropped", async () => {
+  const scene = quickScenes.QuickReady!();
+  setScene(scene);
+  const order: string[] = [];
+  const stop = vi.spyOn(runs, "stopStarted").mockImplementation(async () => void order.push("stop"));
+  const answer = vi.spyOn(sampleClient, "act").mockImplementation(async () => {
+    order.push("drop");
+    return { revision: 1, task: null, made: null, message: null, next: null, repeated: false };
+  });
+  const [asked] = scene.factory!.decisions;
+  expect(await answerDecision(asked!, "drop")).toBe("done");
+  expect(order).toEqual(["stop", "drop"]);
+  await answerDecision(asked!, "keep");
+  expect(stop).toHaveBeenCalledTimes(1);
+  answer.mockRestore();
+  stop.mockRestore();
+  setScene(null);
 });

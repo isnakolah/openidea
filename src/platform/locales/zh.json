@@ -25,6 +25,7 @@
   "factory.new": "新",
   "factory.grant.active": "生效中",
   "factory.now": "现在",
+  "factory.quick.about": "约 {tokens}",
   "factory.from": "来自",
   "factory.health.since": "更改后",
   "factory.check.failedCount": "{count} 个失败",

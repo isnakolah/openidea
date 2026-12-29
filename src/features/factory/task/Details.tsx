@@ -35,6 +35,7 @@ import {
 } from "@/ui";
 import { useDeliveryRows } from "../azure/band/deliveryRows";
 import { isFixed, landsHere } from "../board/model";
+import { isKept } from "../board/quickRun";
 import { isFollowable } from "../follow/rows";
 import { holderOf, isRunning } from "../place/rows";
 import { follow } from "../shared/FollowButton";
@@ -445,6 +446,15 @@ function useWorkRows(detail: TaskDetail, needs: readonly Need[], factory: Factor
 
   const build = (): Omit<WorkRow, "id" | "label"> => {
     if (merges) {
+      if (isKept(card)) {
+        const suite = card.quick?.suite;
+        const said = !suite
+          ? tx("Running")
+          : suite.total === null
+            ? tx`Running: ${suite.done} so far`
+            : tx`Running: ${suite.done} of ${suite.total}`;
+        return { mark: "now", text: said };
+      }
       // The build and the tests run in a copy of the merge, before the branch moves. Only the tests are on record.
       if (!landing || !done) return nothing(tx`Runs on the merged result, before ${factory.delegation.branch} moves`);
       const { suitePassed: passed, suiteTotal: total } = landing;
@@ -532,8 +542,13 @@ function useWorkRows(detail: TaskDetail, needs: readonly Need[], factory: Factor
         : nothing(tx("None yet"))),
     },
     { id: "commits", label: tx("Commits"), ...commits() },
-    { id: "checks", label: tx("Checks"), ...checks() },
-    { id: "flows", label: tx("Flows"), ...flows() },
+    // Nobody checks a quick task.
+    ...(card.quick
+      ? []
+      : [
+          { id: "checks", label: tx("Checks"), ...checks() },
+          { id: "flows", label: tx("Flows"), ...flows() },
+        ]),
     ...(merges ? [] : [{ id: "pullRequest", label: tx("Pull request"), ...pullRequest() }]),
     { id: "build", label: tx("Build"), ...build() },
     { id: "merged", label: tx("Merged"), ...merged() },

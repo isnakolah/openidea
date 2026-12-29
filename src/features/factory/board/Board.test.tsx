@@ -217,7 +217,7 @@ it("keeps what was written for a new task when it is closed, and the keyboard on
   const add = screen.getByRole("button", { name: "New Task" });
   add.focus();
   fireEvent.click(add);
-  const title = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Title" });
+  const title = () => screen.getByRole<HTMLInputElement>("textbox", { name: "What do you want?" });
   fireEvent.change(title(), { target: { value: "Tips for the kitchen" } });
   fireEvent.keyDown(title(), { key: "Escape" });
   await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

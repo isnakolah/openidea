@@ -8,6 +8,7 @@ import type {
   FactorySnapshot,
   Member,
   PullRequest,
+  QuickCard,
   ReviewCard,
   TaskCard,
   TaskSize,
@@ -35,7 +36,8 @@ import { aboutWork, nameOfWork, workInShort, workOn } from "../shared/ticketWork
 import { CodeText, LinkedText } from "../shared/ui";
 import { useFactory } from "../store";
 import { isPart, parentOf, partsOf, placeName, subTaskOf } from "../task/parts/model";
-import { openComments } from "./menu";
+import { short } from "../task/usage";
+import { handHint, openComments } from "./menu";
 import {
   buildersBusy,
   columnOf,
@@ -47,6 +49,7 @@ import {
   waitsBehind,
   type Holder,
 } from "./model";
+import { canBeSeen, isKept, quickAsk, suiteLine, useSeeing } from "./quickRun";
 import styles from "./card.module.css";
 
 type Tx = typeof TxFn;
@@ -100,10 +103,14 @@ export const Card = memo(function Card(props: CardProps) {
   const done = card.state === "done";
   const outside = isOutside(card);
   const asks = !outside && (!!ask || card.state === "needsYou");
-  const failed = !done && card.checksFailed > 0;
+  const quick = done ? null : (card.quick ?? null);
+  const kept = !done && isKept(card);
+  const quickly = quick && ask ? quickAsk(ask, card) : null;
+  const failed = quick ? quickly === "build" || quickly === "suite" : !done && card.checksFailed > 0;
   const running = !done && !outside && card.state !== "planned";
   const isStill = !!still && !asks && !outside && !review && !done;
   const busy = useFactory((s) => (card.next && card.state === "planned" && s.factory ? busyLine(s.factory) : ""));
+  const hand = useFactory((s) => (onHand ? handHint(s.factory) : ""));
   // Where a task landed is on its page.
   const where = useFactory((s) =>
     done || !s.factory ? null : isPart(card) ? placeName(card, s.factory) : repositoryName(card, s.factory),
@@ -121,8 +128,9 @@ export const Card = memo(function Card(props: CardProps) {
   // On the board only; before the factory starts nobody is at work.
   const canFollow = useFactory((s) => !!onMenu && !!s.factory && isFollowable(s.factory, card));
   // What came back says why, which is more than what its Builder does about it.
-  const line =
-    (failed ? null : designsLine(card, after, tx)) ?? ((running && !failed && doing(card, who)) || card.line);
+  const line = kept
+    ? suiteLine(quick?.suite ?? null)
+    : ((failed ? null : designsLine(card, after, tx)) ?? ((running && !failed && doing(card, who)) || card.line));
   // Of what the team does not have, how long it lies there; a change since the person looked says its own time.
   const changed = outside && !update ? lastChange(card) : null;
   const text = (one: boolean) => (
@@ -144,7 +152,13 @@ export const Card = memo(function Card(props: CardProps) {
       className={clsx(
         styles.card,
         // Somebody else's work, which the team does not build: a ticket in Jira, a colleague's pull request.
-        outside || (review && !asks) ? styles.mirror : asks ? styles.asks : failed ? styles.failed : undefined,
+        outside || (review && !asks)
+          ? styles.mirror
+          : asks && !(quick && failed)
+            ? styles.asks
+            : failed
+              ? styles.failed
+              : undefined,
         done && styles.done,
         isStill && styles.still,
       )}
@@ -175,6 +189,7 @@ export const Card = memo(function Card(props: CardProps) {
         {canFollow && (
           <FollowButton to={{ task: card.id }} called={title} size="small" className={styles.follow} tabIndex={-1} />
         )}
+        {onMenu && canBeSeen(quickly) && <See task={card.id} />}
         {onMenu && (
           <IconButton
             icon="more-horizontal"
@@ -208,7 +223,11 @@ export const Card = memo(function Card(props: CardProps) {
           </span>
         )}
         {ask ? (
-          <NeedsBadge decision={ask} variant="card" />
+          <>
+            {/* To let a quick task go on past its cap is a go-ahead, as to keep it is. */}
+            <NeedsBadge decision={quickly === "cap" ? { ...ask, kind: "result" } : ask} variant="card" />
+            {quickly && quickly !== "result" && !placed && text(true)}
+          </>
         ) : mirror ? (
           <Ticket card={card} alone={!update && !done && !placed} parent={done ? null : parent} />
         ) : behind && !asks && !unnamed ? (
@@ -228,12 +247,7 @@ export const Card = memo(function Card(props: CardProps) {
       {!done && (
         <div className={styles.foot}>
           {(own || mirror?.kind === "assigned") && onHand && !mark?.kept && (
-            <Button
-              size="small"
-              tabIndex={-1}
-              onClick={() => onHand(card)}
-              {...tooltipAttrs("The team plans and builds it like any task, starting with its checks.")}
-            >
+            <Button size="small" tabIndex={-1} onClick={() => onHand(card)} {...tooltipAttrs(hand, undefined, true)}>
               Hand to Team
             </Button>
           )}
@@ -247,7 +261,8 @@ export const Card = memo(function Card(props: CardProps) {
               Review
             </Button>
           )}
-          {who && <RoleFace role={who.role} size={18} title={faceTitle(who, card)} />}
+          {who && !kept && <RoleFace role={who.role} size={18} title={faceTitle(who, card)} />}
+          {quick && !mark?.tag && <Quick quick={quick} />}
           {mark?.tag ? (
             <span className={styles.tag}>{mark.tag}</span>
           ) : (
@@ -260,20 +275,63 @@ export const Card = memo(function Card(props: CardProps) {
               <span>{tx("Paused")}</span>
             </span>
           )}
-          {running && !isStill && !stale && isKnown(card.sinceMs) && (
-            <span className={styles.age}>{duration(now - card.sinceMs)}</span>
+          {quick && !kept ? (
+            <span className={styles.numbers}>
+              {quick.tokens > 0 && (
+                <span className={styles.age}>{t("factory.quick.about", { tokens: short(quick.tokens) })}</span>
+              )}
+              {running && !isStill && !stale && isKnown(card.sinceMs) && (
+                <span className={styles.age}>
+                  {duration(now - card.sinceMs)}
+                  {quick.tokens > 0 && " ·"}
+                </span>
+              )}
+            </span>
+          ) : (
+            running &&
+            !kept &&
+            !isStill &&
+            !stale &&
+            isKnown(card.sinceMs) && <span className={styles.age}>{duration(now - card.sinceMs)}</span>
           )}
           {changed !== null && !stale && (
             <span className={styles.age} {...tooltipAttrs(tx`Last changed ${when(changed)}`, undefined, true)}>
               {age(now - changed)}
             </span>
           )}
-          {!outside && <Progress card={card} about={mark?.checks} />}
+          {!outside && !quick && <Progress card={card} about={mark?.checks} />}
         </div>
       )}
     </div>
   );
 });
+
+/** Shows the result, or what changed where nothing runs. */
+function See({ task }: { task: number }) {
+  const { label, icon } = useSeeing();
+  return (
+    <IconButton
+      icon={icon}
+      size="small"
+      className={styles.see}
+      title={label}
+      tabIndex={-1}
+      onClick={() => void executeAction("factory.task.seeRunning", { task })}
+    />
+  );
+}
+
+/** Where a full task has its size. */
+function Quick({ quick }: { quick: QuickCard }) {
+  const tx = useTx();
+  const [so, most] = [short(quick.tokens), short(quick.cap)];
+  const note = tx`One Builder. No checks, no Tester. You see it before it lands. About ${so} new tokens so far; it stops and asks at about ${most}. Reads from the cache are not counted; Usage shows both.`;
+  return (
+    <span className={styles.quick} {...tooltipAttrs(`${tx("Quick")}\n${note}`, undefined, true)}>
+      {tx("Quick")}
+    </span>
+  );
+}
 
 /** More than these find no room in the two lines of a card. */
 const MOST_NAMED = 4;
@@ -627,6 +685,7 @@ function CardTag({ card, unsized, stuck }: Pick<CardProps, "card" | "unsized" | 
   if (card.review) return card.review.stage === "sent" ? tag(tx("Reviewed")) : null;
   if (isHeld(card)) return tag(tx("Held"), styles.high, plainNames(worded(hold!.text)));
   if (stuck) return tag(tx("Stuck"), styles.high);
+  if (card.quick) return card.next ? tag(t("factory.next")) : null;
   // How far its sub-tasks are says the rest.
   if (partsOf(card)) return null;
   // Its colour and its ring say already that a check failed.

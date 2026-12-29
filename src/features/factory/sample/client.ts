@@ -39,6 +39,7 @@ import { reopened } from "../manage/health/spent";
 import type { RepositoryAction, RepositoryId, WithRepositories } from "../shared/repositoryTypes";
 import { cardOfTicket } from "../shared/ticketSummary";
 import { TRACKERS } from "../shared/trackers";
+import { isQuick } from "../shared/workflow";
 import { columnOf } from "../task/ticketModel";
 import { waits } from "../design/work";
 import { comment, keepAnswer, onComment } from "./comments";
@@ -54,7 +55,8 @@ import { everyModelOf } from "./models";
 import { currentScene, type Scene } from "./scene";
 import { leftOut } from "./setup";
 import { applyStandup, standupOf } from "./standup";
-import { card, decision, message } from "./table";
+import { quickDetail, quickLine, quickQuestion, type SampleAsk } from "./scenes/quick";
+import { card, decision, leadChange, message } from "./table";
 
 const missing = (what: string) => Promise.reject(new Error(`The sample has no ${what}`));
 let posted = 0;
@@ -238,6 +240,181 @@ function read(scene: Scene): void {
   );
 }
 
+const QUICK_CAP = 150_000;
+/** How many tests the sample project has, and how many have run when it is first looked at. */
+const SUITE = { ran: 211, total: 312 };
+
+/** A quick task as it goes on: its card, its page and the question it waits with. */
+function putQuick(scene: Scene, id: number, change: Partial<TaskCard>, ask: SampleAsk | null = null): void {
+  const factory = scene.factory!;
+  const was = factory.cards.find((c) => c.id === id);
+  if (!was) return;
+  const card: TaskCard = {
+    ...was,
+    ...change,
+    ...(ask && { state: "needsYou" as const, waitsIn: "building" as const, line: quickLine[ask] }),
+  };
+  const asked = ask ? [quickQuestion(ask, card, card.candidate ?? undefined)] : [];
+  scene.factory = {
+    ...factory,
+    revision: factory.revision + 1,
+    cards: factory.cards.map((c) => (c.id === id ? card : c)),
+    decisions: [...factory.decisions.filter((d) => d.task !== id), ...asked],
+  };
+  const page = scene.tasks?.[id] ?? quickDetail(card);
+  scene.tasks = { ...scene.tasks, [id]: { ...page, card, decisions: asked } };
+}
+
+const nextLetter = (letter: string | null) => (letter ? String.fromCharCode(letter.charCodeAt(0) + 1) : "A");
+
+/** The Builder has it, and hands it over a moment later. */
+function buildQuick(scene: Scene, id: number, line: string): void {
+  putQuick(scene, id, { state: "building", waitsIn: null, line, sinceMs: now(), people: ["Builder-2"] });
+  later(
+    scene,
+    id,
+    () => {
+      const card = scene.factory!.cards.find((c) => c.id === id);
+      if (!card?.quick || card.state !== "building") return;
+      const quick = { ...card.quick, tokens: card.quick.tokens + 26_000 };
+      putQuick(scene, id, { quick, candidate: nextLetter(card.candidate) }, "result");
+    },
+    MOMENT * 3,
+  );
+}
+
+/** Kept: the suite runs, and it lands as the next version. */
+function keepQuick(scene: Scene, id: number): void {
+  const running = (done: number) => {
+    const quick = scene.factory!.cards.find((c) => c.id === id)?.quick;
+    if (quick)
+      putQuick(scene, id, {
+        state: "testing",
+        waitsIn: null,
+        quick: { ...quick, suite: { done, total: SUITE.total } },
+      });
+  };
+  running(0);
+  later(scene, id, () => running(SUITE.ran));
+  later(
+    scene,
+    id,
+    () => {
+      const { cards, versions } = scene.factory!;
+      const card = cards.find((c) => c.id === id);
+      if (card?.state !== "testing" || !card.quick) return;
+      const version = Math.max(0, ...versions.map((v) => v.number)) + 1;
+      const commit = "d2f86a4";
+      putQuick(scene, id, {
+        state: "done",
+        version,
+        line: "",
+        people: [],
+        sinceMs: now(),
+        quick: { ...card.quick, suite: null },
+      });
+      const landed: FactorySnapshot["versions"][number] = {
+        number: version,
+        task: id,
+        title: card.title,
+        commit,
+        atMs: now(),
+        current: true,
+        playable: false,
+        restores: null,
+        neededBy: [],
+      };
+      scene.factory = {
+        ...scene.factory!,
+        versions: [landed, ...versions.map((v) => ({ ...v, current: false }))],
+      };
+      scene.tasks![id] = {
+        ...scene.tasks![id]!,
+        landing: {
+          version,
+          commit,
+          branch: "main",
+          atMs: now(),
+          candidate: card.candidate ?? "A",
+          rechecked: 0,
+          suitePassed: SUITE.total,
+          suiteTotal: SUITE.total,
+          recoveryKept: false,
+          built: true,
+        },
+      };
+    },
+    MOMENT * 4,
+  );
+}
+
+/** Off the board at once; that it is gone is said when its folder is. */
+function dropQuick(scene: Scene, id: number): void {
+  const factory = scene.factory!;
+  const card = factory.cards.find((c) => c.id === id)!;
+  const asked = factory.decisions.filter((d) => d.task === id);
+  const change = leadChange(`dropped-${id}-${++posted}`, now(), `Dropped #${id} “${card.title}”`, "");
+  beforeIn(scene).dropped.set(change.id, { card, asked });
+  scene.factory = {
+    ...factory,
+    revision: factory.revision + 1,
+    cards: factory.cards.filter((c) => c.id !== id),
+    decisions: factory.decisions.filter((d) => d.task !== id),
+  };
+  later(scene, "board", () => {
+    const { plan } = scene.factory!;
+    scene.factory = { ...scene.factory!, plan: { ...plan, changes: [...plan.changes, change] } };
+  });
+}
+
+/** What a quick task is answered, and the Undo of its Drop; `false` for anything else. */
+function onQuick(scene: Scene, action: FactoryAction): boolean {
+  const factory = scene.factory!;
+  if (action.type === "undoChange") {
+    const was = beforeIn(scene).dropped.get(action.change);
+    if (!was) return false;
+    const { plan } = factory;
+    const changes = plan.changes.map((c) => (c.id === action.change ? { ...c, undone: true } : c));
+    scene.factory = { ...factory, revision: factory.revision + 1, plan: { ...plan, changes } };
+    later(scene, "board", () => {
+      const { cards, decisions } = scene.factory!;
+      scene.factory = { ...scene.factory!, cards: [...cards, was.card], decisions: [...decisions, ...was.asked] };
+    });
+    return true;
+  }
+  if (action.type !== "decide") return false;
+  const asked = factory.decisions.find((d) => d.id === action.decision);
+  const card = factory.cards.find((c) => c.id === asked?.task);
+  if (!asked || !card?.quick || !/^(?:result|quick)-/.test(asked.id)) return false;
+  if (asked.revision !== action.revision) throw new Error("The question has changed since you read it");
+  switch (action.option) {
+    case "keep":
+      keepQuick(scene, card.id);
+      break;
+    case "drop":
+      dropQuick(scene, card.id);
+      break;
+    case "test":
+      putQuick(scene, card.id, {
+        state: "testing",
+        waitsIn: null,
+        quick: null,
+        line: "Writing its checks from what is built",
+        people: ["Lead"],
+        sinceMs: now(),
+      });
+      later(scene, card.id, () => putQuick(scene, card.id, { checksTotal: 3 }));
+      break;
+    case "goOn":
+      buildQuick(scene, card.id, "Going on from what is built");
+      putQuick(scene, card.id, { quick: { ...card.quick, cap: card.quick.cap + QUICK_CAP } });
+      break;
+    default:
+      buildQuick(scene, card.id, action.note ?? "Trying the build again");
+  }
+  return true;
+}
+
 /** The changes the board, the plan and the team make; anything else is said to be missing. */
 function changed(factory: FactorySnapshot, action: FactoryAction): { next: FactorySnapshot; task: number | null } {
   switch (action.type) {
@@ -307,7 +484,8 @@ function changed(factory: FactorySnapshot, action: FactoryAction): { next: Facto
       };
     }
     case "addTask": {
-      const { title, size, priority, checks, after } = action.task;
+      const { title, size, priority, checks, after, way } = action.task;
+      const isQuickOne = way ? way === "quick" : isQuick(factory.delegation);
       const id = Math.max(0, ...factory.cards.map((c) => c.id), ...factory.setAside.map((c) => c.id)) + 1;
       const card: TaskCard = {
         id,
@@ -333,6 +511,7 @@ function changed(factory: FactorySnapshot, action: FactoryAction): { next: Facto
         after,
         external: null,
         model: null,
+        quick: isQuickOne ? { tokens: 0, cap: factory.limits.quickTokens ?? QUICK_CAP, suite: null } : null,
       };
       return { next: { ...factory, cards: [...factory.cards, card] }, task: id };
     }
@@ -445,6 +624,8 @@ interface Before {
   /** `known`: the questions, messages and comments there were at the hand-over. */
   handed: Map<number, { card: TaskCard; detail: TaskDetail | undefined; known: ReadonlySet<string> }>;
   grants: Map<string, Grant>;
+  /** By the change that says so. */
+  dropped: Map<string, { card: TaskCard; asked: Decision[] }>;
 }
 const befores = new WeakMap<Scene, Before>();
 
@@ -460,6 +641,7 @@ function beforeIn(scene: Scene): Before {
       taken: new Map(),
       handed: new Map(),
       grants: new Map(),
+      dropped: new Map(),
     };
     befores.set(scene, before);
   }
@@ -1185,6 +1367,15 @@ const own: FactoryClient = {
     const scene = currentScene();
     const factory = scene?.factory;
     if (!factory) return missing("factory");
+    if (onQuick(scene, action))
+      return {
+        revision: scene.factory!.revision,
+        task: action.type === "decide" ? (factory.decisions.find((d) => d.id === action.decision)?.task ?? null) : null,
+        made: null,
+        message: null,
+        next: null,
+        repeated: false,
+      };
     const revision = factory.revision + 1;
     let task: number | null = null;
     let made: string | null = null;
@@ -1409,6 +1600,10 @@ const own: FactoryClient = {
       };
     if (scene.standups) scene.standups = applyStandup(scene.standups, action);
     scene.factory = next;
+    if (action.type === "addTask" && task !== null && next.cards.some((c) => c.id === task && c.quick)) {
+      const id = task;
+      later(scene, id, () => buildQuick(scene, id, "Reading what is there"));
+    }
     const asked = action as unknown as RepositoryAction;
     if (asked.type === "approveWork") prepare(scene, asked.repository);
     if (knowing && startsReading(action)) read(scene);

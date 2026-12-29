@@ -25,6 +25,7 @@
   "factory.new": "New",
   "factory.grant.active": "Active",
   "factory.now": "now",
+  "factory.quick.about": "about {tokens}",
   "factory.from": "From",
   "factory.health.since": "Since",
   "factory.check.failedCount": "{count} failed",
