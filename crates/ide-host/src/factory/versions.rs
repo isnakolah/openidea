@@ -156,6 +156,10 @@ pub fn set_aside(root: &Path, stamp: u64) -> IdeResult<()> {
     let home = Places { root: root.into(), data: PathBuf::new(), worktrees: PathBuf::new(), tag: String::new() };
     let refs = names::refs(&home);
     let list = |under: &str| git::text(root, &["for-each-ref", "--format=%(refname)", under]);
+    let move_aside = |dir: &Path, folder: &str| {
+        let (at, to) = (dir.join(folder), dir.join(format!("before-{stamp}-{folder}")));
+        git::text(root, &["worktree", "move", &at.to_string_lossy(), &to.to_string_lossy()]).map(drop)
+    };
     for branch in list("refs/heads/factory/")?.lines() {
         let Some(name) = branch.strip_prefix("refs/heads/") else { continue };
         if names::is_anothers(&home, &name.replacen('/', "-", 1)) {
@@ -165,11 +169,25 @@ pub fn set_aside(root: &Path, stamp: u64) -> IdeResult<()> {
             && let (Some(dir), Some(folder)) = (at.parent(), at.file_name())
             && folder.to_string_lossy().starts_with("factory-")
         {
-            let to = dir.join(format!("before-{stamp}-{}", folder.to_string_lossy()));
-            git::text(root, &["worktree", "move", &at.to_string_lossy(), &to.to_string_lossy()])?;
+            move_aside(dir, &folder.to_string_lossy())?;
         }
         let rest = name.trim_start_matches("factory/");
         git::text(root, &["branch", "-m", name, &format!("factory-before-{stamp}/{rest}")])?;
+    }
+    // Where the branch went with the merge ([`super::workspace::let_go`]) the folder is on none. The main
+    // checkout comes first and is nobody's to move.
+    for entry in git::text(root, &["worktree", "list", "--porcelain"])?.split("\n\n").skip(1) {
+        let mut lines = entry.lines();
+        let Some(at) = lines.next().and_then(|l| l.strip_prefix("worktree ")).map(PathBuf::from) else { continue };
+        if lines.any(|l| l == "detached")
+            && at.is_dir()
+            && let (Some(dir), Some(folder)) = (at.parent(), at.file_name().and_then(|f| f.to_str()))
+            && dir.to_string_lossy().ends_with(".worktrees")
+            && folder.starts_with("factory-")
+            && names::is_ours(&home, folder)
+        {
+            move_aside(dir, folder)?;
+        }
     }
     for name in list(&format!("{refs}/"))?.lines() {
         let rest = name.strip_prefix(refs.as_str()).unwrap_or(name);
@@ -1110,6 +1128,21 @@ pub(super) mod tests {
         let there = |name: &str| commit_of(&p.root, name).is_some();
         assert!(there("refs/heads/factory-before-7/1") && !there("refs/heads/factory/1"));
         assert!(there("refs/heads/factory/orders-61") && there("refs/openidea/factory-orders/v1"));
+    }
+
+    #[test]
+    fn starting_over_moves_the_folder_of_a_merged_task_that_is_on_no_branch() {
+        let p = project();
+        let worktrees = p.root.with_file_name("shop.worktrees");
+        for folder in ["factory-1", "factory-orders-61", "mine"] {
+            let at = worktrees.join(folder);
+            git_in(&p.root, &["worktree", "add", "-q", "--detach", at.to_str().unwrap()]);
+        }
+        std::fs::write(worktrees.join("factory-1/notes.txt"), "mine\n").unwrap();
+        set_aside(&p.root, 7).unwrap();
+        assert!(!worktrees.join("factory-1").exists(), "the next task 1 has its own folder there");
+        assert_eq!(std::fs::read_to_string(worktrees.join("before-7-factory-1/notes.txt")).unwrap(), "mine\n");
+        assert!(worktrees.join("factory-orders-61").is_dir() && worktrees.join("mine").is_dir());
     }
 
     #[test]
