@@ -15,7 +15,7 @@ const SCREENS = {
   activity:
     "ActivityFailedLight ActivityPermissionLight ActivityHandoverLight CommentsDark CommentsReplyLight CommentsSentDark CommentsWriteLight CommentsResolvedLight CommentsLongLight StandupTask StandupWriting StandupLongName",
   design:
-    "DesignStart DesignBook DesignBookDark DesignChange DesignChangeDark DesignChoose DesignChooseDark Design DesignChosen DesignChosenLight DesignBuilt DesignBuiltDark DesignDiffersDark DesignBuiltShelf DesignNext DesignConflict DesignUnreadable DesignMakeTask",
+    "DesignStart DesignBook DesignBookDark DesignChange DesignChangeDark DesignChoose DesignChooseDark Design DesignLight DesignChosen DesignChosenLight DesignBuilt DesignBuiltDark DesignDiffers DesignDiffersDark DesignBuiltShelf DesignNext DesignConflict DesignUnreadable DesignMakeTask",
   canvas:
     "CanvasWholeUsual CanvasWholeOnTheWay CanvasWholeNextBand CanvasWholeFar CanvasWholeLoading CanvasWholeEmpty CanvasWholeNarrow CanvasLarge CanvasNearProposal CanvasNearOptions CanvasNearSelected CanvasNearAsBuilt CanvasNearWhatChanged CanvasNearWhatChangedLong CanvasNearEarlier CanvasNearNoEarlier CanvasNearOpened CanvasNearKeyboard CanvasNearCannotBeDrawn CanvasNearLongNames CanvasKindsUsual CanvasFindUsual CanvasFindThere CanvasFollowUsual CanvasInStoryUsual CanvasInStoryMoved CanvasInStoryActivity CanvasInStoryBuiltSince CanvasInStoryGone CanvasInChatUsual CanvasAtApprovalUsual",
   game: "CoinBoard CoinTask CoinReturn CoinPin CoinRound CoinRestore",

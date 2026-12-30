@@ -39,7 +39,7 @@ import { tableForTwo } from "../sample/table";
 import { useFactory } from "../store";
 import { activateDesign } from "./activate";
 import { MOST_LIVE } from "./canvasRules";
-import { useCanvas } from "./canvasStore";
+import { canvasOf, useCanvas } from "./canvasStore";
 import { DesignEditor } from "./DesignEditor";
 import { askFor, forgetDrawings } from "./drawings";
 import { groupsOn, screenOf } from "./model";
@@ -137,6 +137,12 @@ const show = async () => {
   );
   await act(loadBook);
 };
+/** A frame has room for words only from a width on. */
+const atFullSize = async () => {
+  await waitFor(() => expect(lastFrame()).toBeInTheDocument());
+  await act(async () => canvasOf("design")!.controls.actualSize());
+};
+const lastFrame = () => document.querySelector(`[data-frame="${useDesign.getState().selection.at(-1)}"]`);
 const click = (el: HTMLElement) => act(async () => fireEvent.click(el));
 const press = (name: string | RegExp) => click(screen.getByRole("button", { name }));
 
@@ -215,9 +221,10 @@ describe("frames", () => {
     };
     await show();
     act(() => openPage("checkout-tip"));
+    await atFullSize();
     expect(screen.getByText("It is too large")).toBeInTheDocument();
     expect(screen.getByText("This drawing can't be shown")).toBeInTheDocument();
-    expect(screen.getByText("Not drawn yet")).toBeInTheDocument();
+    expect(screen.getAllByText("Not drawn yet")).not.toHaveLength(0);
     expect(screen.getAllByRole("button", { name: "Open File" })).toHaveLength(2);
     expect(host.drawing).not.toHaveBeenCalledWith({ type: "state", spot: `${TIP}/usual` });
   });
@@ -449,9 +456,11 @@ describe("a page in trouble", () => {
     changePage("checkout-tip", { problem: "Git left a conflict in this file." });
     await show();
     act(() => openPage("checkout-tip"));
-    expect(screen.getByText("This page can't be read. Nothing on it was changed.")).toBeInTheDocument();
-    expect(screen.getByText("Git left a conflict in this file.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Open File" })).toBeInTheDocument();
+    await atFullSize();
+    // Each of its frames says so.
+    expect(screen.getAllByText("This page can't be read. Nothing on it was changed.")).not.toHaveLength(0);
+    expect(screen.getAllByText("Git left a conflict in this file.")).not.toHaveLength(0);
+    expect(screen.getAllByRole("button", { name: "Open File" })).not.toHaveLength(0);
     expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
     await stepPage("checkout-tip", -1);
     expect(sent()).toEqual([]);

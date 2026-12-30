@@ -22,7 +22,7 @@ import { DesignEditor } from "./DesignEditor";
 import { forgetDrawings } from "./drawings";
 import { featuresOn, isBig, partsOf } from "./features";
 import { blockedBy, countOf, featureSteps, nextSteps, standingOf, standingOfFeature } from "./standing";
-import { loadBook, openFeature, useDesign, useSideList } from "./state";
+import { loadBook, openFeature, openPage, useDesign, useSideList } from "./state";
 
 const host = vi.hoisted(() => ({
   act: vi.fn(),
@@ -279,10 +279,20 @@ describe("where a feature stands", () => {
 describe("the canvas", () => {
   it("has every feature under its title, and every design under its name", async () => {
     await show();
-    const names = () => within(canvas()).getAllByRole("button", { name: /^Open The / });
-    expect(names().map((b) => b.textContent)).toEqual(["The pay", "The staff"]);
-    for (const { title } of book.pages)
-      expect(within(canvas()).getByRole("button", { name: `Open ${title}` })).toBeInTheDocument();
+    // Only what is in view is drawn: each is gone to.
+    for (const [id, title] of [
+      ["pay", "The pay"],
+      ["staff", "The staff"],
+    ] as const) {
+      act(() => openFeature(id));
+      // oxlint-disable-next-line no-await-in-loop -- one feature after the other
+      expect(await within(canvas()).findByRole("button", { name: `Open ${title}` })).toHaveTextContent(title);
+    }
+    for (const { id, title } of book.pages) {
+      act(() => openPage(id));
+      // oxlint-disable-next-line no-await-in-loop -- one design after the other
+      expect(await within(canvas()).findByRole("button", { name: `Open ${title}` })).toBeInTheDocument();
+    }
   });
 
   it("opens a frame with Enter, and steps back with Escape to the same place", async () => {
@@ -347,7 +357,9 @@ describe("the story", () => {
     fireEvent.change(field(), { target: { value: "" } });
     await act(async () => fireEvent.blur(field()));
     expect(host.designStory).toHaveBeenCalledExactlyOnceWith("pay", "");
-    expect(screen.getByRole("button", { name: "Say who wants this and why" })).toBeInTheDocument();
+    expect(screen.queryByText(STORY)).toBeNull();
+    // The other feature has none either, when it is in view.
+    expect(screen.getAllByRole("button", { name: "Say who wants this and why" })[0]).toBeInTheDocument();
   });
 });
 

@@ -377,7 +377,8 @@ describe("earlier drawings", () => {
   it("bring one back, and are then at now", async () => {
     await open();
     render(useCanvas.getState().inPlace!.steps);
-    await act(async () => void fireEvent.click(await screen.findByRole("button", { name: "Bring Back" })));
+    const back = await screen.findByRole("button", { name: "Bring Back" });
+    await act(async () => void fireEvent.click(back));
     expect(host.draw).toHaveBeenCalledWith({ type: "restore", spot: KEY, digest: "checkout-6" });
     expect(useCanvas.getState().inPlace).toBeNull();
   });

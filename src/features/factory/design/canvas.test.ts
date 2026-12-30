@@ -240,7 +240,9 @@ describe("the names", () => {
     const [one, two] = placement.bands;
     const past = { ...view, y: -one!.y * view.zoom - 20 };
     expect(heldBand(placement, past, LARGE)).toEqual({ band: one, y: 0 });
-    const pushed = { ...view, y: view.y - bandTop(placement, two!, view) + 10 };
+    // Nearer, the designs of the first have left before the title of the second comes.
+    const far = { ...view, zoom: 0.1 };
+    const pushed = { ...far, y: far.y - bandTop(placement, two!, far) + 10 };
     expect(heldBand(placement, pushed, LARGE)).toEqual({ band: one, y: 10 - LARGE.bar });
     expect(heldBand(placement, past, SMALL)).toBeNull();
   });

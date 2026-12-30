@@ -76,7 +76,12 @@ beforeEach(() => {
       }),
   );
 });
-afterEach(() => {
+afterEach(async () => {
+  // The next test waits for no picture of this one.
+  wantKeptPictures([]);
+  wantKeptPictures([], "story");
+  // oxlint-disable-next-line no-await-in-loop -- one at a time
+  while (finish.length) await finishOne();
   useRemote.setState({ session: null });
   vi.useRealTimers();
 });
