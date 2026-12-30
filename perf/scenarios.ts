@@ -1443,6 +1443,185 @@ const tabsMemory: Scenario = {
   },
 };
 
+const SHEET = '[data-design-canvas="design"]';
+
+/** Opens the sample whose design book has 1,500 states; its canvas is not shown yet. */
+async function loadLargeBook(h: Harness) {
+  await h.page.goto("/?factory=CanvasLarge");
+  await h.page.waitForFunction(() => "__openideaPerf" in window && "__perf" in window);
+  await h.page.locator("html[data-factory-scene=open]").waitFor({ state: "attached", timeout: 30_000 });
+  await h.page.waitForLoadState("networkidle");
+}
+
+/** Shows the canvas; resolves with the time until its frames stand there. */
+async function openCanvas(h: Harness): Promise<number> {
+  const ms = await h.measure(() => runProbeAction(h, "factory.design.open"), `${SHEET} [data-drawing]`);
+  const box = (await h.page.locator(SHEET).boundingBox())!;
+  await h.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  return ms;
+}
+
+/** Turns the wheel `times` times, 16 ms apart, and summarises the frames meanwhile. */
+async function wheelFrames(h: Harness, times: number, turn: (index: number) => number) {
+  const refresh = await h.refreshMs();
+  const t0 = await h.now();
+  await h.inPage((p) => p.startFrames());
+  for (let i = 0; i < times; i++) {
+    // oxlint-disable-next-line no-await-in-loop -- one turn of the wheel after the other
+    await h.page.mouse.wheel(0, turn(i));
+    // oxlint-disable-next-line no-await-in-loop -- spaces the turns out
+    await h.page.waitForTimeout(16);
+  }
+  const frames = await h.inPage((p) => p.stopFrames());
+  return { ...frameSummary(frames, refresh), tbtMs: totalBlockingTime(await h.longTasksSince(t0)) };
+}
+
+const designCanvas: Scenario = {
+  id: "designCanvas",
+  title: "Open the design canvas of 1,500 states, and see most of it at once",
+  blank: true,
+  async run(h) {
+    await loadLargeBook(h);
+    const firstViewMs = await openCanvas(h);
+    const frames = () => h.page.locator(`${SHEET} [data-frame]`).count();
+    let most = await frames();
+    await h.page.keyboard.down("ControlOrMeta");
+    for (let i = 0; i < 30; i++) {
+      // oxlint-disable-next-line no-await-in-loop -- from the width of the view out to 5 %
+      await h.page.mouse.wheel(0, 120);
+      // oxlint-disable-next-line no-await-in-loop -- as above
+      await h.inPage((p) => p.afterNextPaint());
+      // oxlint-disable-next-line no-await-in-loop -- as above
+      most = Math.max(most, await frames());
+    }
+    await h.page.keyboard.up("ControlOrMeta");
+    if (most < 50) throw new Error(`the canvas was not zoomed out: at most ${most} frames were in the page`);
+    return { firstViewMs, frameElements: most };
+  },
+};
+
+const designCanvasPan: Scenario = {
+  id: "designCanvasPan",
+  title: "Pan the design canvas of 1,500 states",
+  blank: true,
+  async run(h) {
+    await loadLargeBook(h);
+    await openCanvas(h);
+    return wheelFrames(h, 90, () => 60);
+  },
+};
+
+const designCanvasZoom: Scenario = {
+  id: "designCanvasZoom",
+  title: "Zoom the design canvas of 1,500 states out and in",
+  blank: true,
+  async run(h) {
+    await loadLargeBook(h);
+    await openCanvas(h);
+    await h.page.keyboard.down("ControlOrMeta");
+    try {
+      return await wheelFrames(h, 80, (i) => (i % 40 < 20 ? 30 : -30));
+    } finally {
+      await h.page.keyboard.up("ControlOrMeta");
+    }
+  },
+};
+
+interface ScrollWatch {
+  keys: Set<string>;
+  empty: number;
+  stop(): void;
+}
+
+/**
+ * A frame that comes into the page when it should have been in view already was an empty place in the picture
+ * before, and so is one with neither a sheet, a kept picture nor a drawing.
+ */
+const designCanvasScroll: Scenario = {
+  id: "designCanvasScroll",
+  title: "Scroll the design canvas of 1,500 states from its top to its end",
+  blank: true,
+  async run(h) {
+    await loadLargeBook(h);
+    await openCanvas(h);
+    await h.page.evaluate((sheet) => {
+      const root = document.querySelector<HTMLElement>(sheet)!;
+      const watch: ScrollWatch = { keys: new Set(), empty: 0, stop: () => (running = false) };
+      let running = true;
+      let before: number | null = null;
+      const look = () => {
+        if (!running) return;
+        const view = root.getBoundingClientRect();
+        const drawings = [...root.querySelectorAll<HTMLElement>("[data-drawing]")];
+        const world = drawings[0]?.parentElement;
+        const y = world ? new DOMMatrix(world.style.transform).f : 0;
+        const moved = before === null ? Infinity : before - y;
+        if (!drawings.length) watch.empty++;
+        for (const el of drawings) {
+          const box = el.getBoundingClientRect();
+          const isIn = box.top < view.bottom && box.bottom > view.top;
+          const isNew = !watch.keys.has(el.dataset.drawing!);
+          const isLate = isNew && box.top < view.bottom - moved - 1;
+          if (isIn && (isLate || !el.querySelector("[data-sheet], img, iframe"))) watch.empty++;
+          watch.keys.add(el.dataset.drawing!);
+        }
+        before = y;
+        requestAnimationFrame(look);
+      };
+      (window as never as { __canvasWatch: ScrollWatch }).__canvasWatch = watch;
+      look();
+    }, SHEET);
+    const met = () =>
+      h.page.evaluate(() => {
+        const { keys, empty } = (window as never as { __canvasWatch: ScrollWatch }).__canvasWatch;
+        return { states: keys.size, empty };
+      });
+    const t0 = await h.now();
+    // oxlint-disable-next-line no-await-in-loop -- until all of it was there
+    for (let i = 0; i < 1_500 && (await met()).states < 1_500; i++) {
+      // oxlint-disable-next-line no-await-in-loop -- one turn of the wheel after the other
+      await h.page.mouse.wheel(0, 400);
+      // oxlint-disable-next-line no-await-in-loop -- each is drawn before the next one
+      await h.inPage((p) => p.afterNextPaint());
+    }
+    const { states, empty } = await met();
+    await h.page.evaluate(() => (window as never as { __canvasWatch: ScrollWatch }).__canvasWatch.stop());
+    if (states < 1_500) throw new Error(`the scroll met ${states} of 1,500 states`);
+    return { emptyPlaces: empty, tbtMs: totalBlockingTime(await h.longTasksSince(t0)) };
+  },
+};
+
+const designCanvasFlights: Scenario = {
+  id: "designCanvasFlights",
+  title: "Fly to 100 designs of the canvas, and keep no more than after 10",
+  blank: true,
+  async run(h) {
+    await loadLargeBook(h);
+    await openCanvas(h);
+    const fly = async (from: number, to: number) => {
+      for (let i = from; i < to; i++) {
+        const page = `feature-${(i % 15) + 1}-${(i % 20) + 1}`;
+        // oxlint-disable-next-line no-await-in-loop -- one flight after the other
+        await runProbeAction(h, "factory.design.decide", { page });
+        const chosen = h.page.locator(`${SHEET} [data-frame="${page}/screen/state-1"][aria-pressed="true"]`);
+        // oxlint-disable-next-line no-await-in-loop -- as above
+        await chosen.waitFor({ state: "attached", timeout: 10_000 });
+        // oxlint-disable-next-line no-await-in-loop -- long enough to land and to draw what is there
+        await h.page.waitForTimeout(400);
+      }
+      await h.gc();
+      return { heapMb: await h.heapMb(), domNodes: (await h.counters()).Nodes ?? NaN };
+    };
+    const ten = await fly(0, 10);
+    const hundred = await fly(10, 100);
+    return {
+      heapMb: hundred.heapMb,
+      heapGrowthMb: hundred.heapMb - ten.heapMb,
+      domNodeGrowth: hundred.domNodes - ten.domNodes,
+    };
+  },
+};
+
 /** Closing the project must release editors, tree rows, listeners and timers. */
 const projectClose: Scenario = {
   id: "projectClose",
@@ -1502,5 +1681,10 @@ export const SCENARIOS: Scenario[] = [
   projectTreeSelection,
   combinedDiff,
   combinedDiffStress,
+  designCanvas,
+  designCanvasPan,
+  designCanvasZoom,
+  designCanvasScroll,
+  designCanvasFlights,
   leaks,
 ];
