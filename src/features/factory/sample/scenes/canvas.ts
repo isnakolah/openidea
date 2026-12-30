@@ -190,8 +190,8 @@ export const canvasScenes: Scenes = {
     }),
   CanvasWholeEmpty: () => canvas(TOP, { design: emptyDesign() }),
   CanvasWholeNarrow: () => canvas(TOP, { width: 760, then: () => setNarrow(true) }),
-  /** Not drawn in the book: what the performance cases scroll through. */
-  CanvasLarge: () => canvas(TOP, { design: largeDesign() }),
+  /** Not drawn in the book. The performance cases open its canvas themselves, to measure that too. */
+  CanvasLarge: () => canvas(TOP, { design: largeDesign(), open: () => executeAction("factory.board.open") }),
 
   CanvasNearProposal: () => canvas({ at: "design", design: TIP_PAGE }),
   CanvasNearOptions: () => canvas({ at: "design", design: "staff-view" }),

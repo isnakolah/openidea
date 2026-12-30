@@ -166,7 +166,7 @@ export const drawnAgain = (book: DesignBook, spots: readonly string[], over: Par
   ...over,
 });
 
-/** Two designs of one feature that can both be approved. */
+/** Two designs of one feature that can both be approved, small enough to stand beside each other. */
 export function payDesign(): DesignBook {
   const book = storyDesign();
   return {
@@ -176,6 +176,7 @@ export function payDesign(): DesignBook {
         ? page(p.id, p.title, { ...p, task: null, approval: null, standing: null })
         : p,
     ),
+    frames: book.frames.filter((f) => f.id !== `${TIP_PAGE}/form`),
   };
 }
 
