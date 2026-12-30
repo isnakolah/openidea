@@ -79,8 +79,8 @@ function LimitInput({ row, field, edit, errorId }: LimitInputProps) {
   );
 }
 
-const Num = ({ children, strong }: { children: string; strong?: boolean }) => (
-  <span role="cell" data-end="" className={strong ? styles.strong : styles.number}>
+const Num = ({ col, children, strong }: { col: string; children: string; strong?: boolean }) => (
+  <span role="cell" data-col={col} data-end="" className={strong ? styles.strong : styles.number}>
     {children && <CountText value={children} />}
   </span>
 );
@@ -110,7 +110,7 @@ function Row({ row, edit, errorId, wholeId, keys }: RowProps) {
       {...keys}
       {...tooltipAttrs(row.tip, undefined, true)}
     >
-      <span role="cell" className={styles.name}>
+      <span role="cell" data-col="name" className={styles.name}>
         <span>{row.name}</span>
         {row.note && (
           <span className={styles.note} data-note="">
@@ -119,15 +119,17 @@ function Row({ row, edit, errorId, wholeId, keys }: RowProps) {
         )}
         {row.sub && <span className={styles.sub}>{row.sub}</span>}
       </span>
-      <span role="cell" className={styles.use}>
+      <span role="cell" data-col="use" className={styles.use}>
         {bar && <UseBar {...bar} pace={field === null} tone={row.tone} />}
       </span>
-      <Num strong>{row.used}</Num>
-      <Num>{row.ide}</Num>
-      <Num>{row.project}</Num>
-      <Num>{row.reserved}</Num>
-      <Num>{row.peak}</Num>
-      <span role="cell" data-end="" className={clsx(styles.limit, row.quiet && styles.quiet)}>
+      <Num col="used" strong>
+        {row.used}
+      </Num>
+      <Num col="ide">{row.ide}</Num>
+      <Num col="project">{row.project}</Num>
+      <Num col="reserved">{row.reserved}</Num>
+      <Num col="peak">{row.peak}</Num>
+      <span role="cell" data-col="limit" data-end="" className={clsx(styles.limit, row.quiet && styles.quiet)}>
         {edit && field ? (
           <LimitInput row={row} field={field} edit={edit} errorId={errorId} />
         ) : (
@@ -183,6 +185,7 @@ export function LimitsTable({ factory, edit = null }: { factory: FactorySnapshot
         label="What is in use"
         className={styles.table}
         columns={COLUMNS}
+        names={["name", "use", "used", "ide", "project", "reserved", "peak", "limit"]}
         head={[
           "In use now",
           "",

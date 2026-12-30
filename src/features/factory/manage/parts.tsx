@@ -26,18 +26,21 @@ export function PageHead({ title, fact, children }: { title: string; fact?: Reac
  * A table as one grid for its head and rows, so that the columns always line up. `columns` is a
  * `grid-template-columns`; a narrow page gives up columns with `--columns` in the CSS of `className`. The rows
  * are the caller's: `role="row"` with a `role="cell"` for each column. `data-end` sets a cell, or what is in a
- * head, to the right.
+ * head, to the right. `names` says what the CSS calls each column (`data-col`, which the cells have too): a rule for
+ * one column names it, as a count goes wrong once a hidden cell is left out.
  */
 export function GridTable({
   label,
   columns,
   head,
+  names,
   children,
   className,
 }: {
   label: string;
   columns: string;
   head: ReactNode[];
+  names?: readonly string[];
   children: ReactNode;
   className?: string;
 }) {
@@ -52,7 +55,7 @@ export function GridTable({
       <div role="row" className={page.tableHead}>
         {head.map((name, i) => (
           // oxlint-disable-next-line react/no-array-index-key -- the columns of a table keep their places
-          <span key={i} role="columnheader">
+          <span key={i} role="columnheader" data-col={names?.[i]}>
             {typeof name === "string" ? tx(name) : name}
           </span>
         ))}

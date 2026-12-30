@@ -129,7 +129,7 @@
 }
 
 /* Every task is named: they take a second line. */
-.team > [role="row"] > [role="cell"]:nth-child(6) {
+.team > [role="row"] > [role="cell"][data-col="work"] {
   padding-block: 3px;
   line-height: 17px;
   white-space: normal;
@@ -200,7 +200,7 @@
   color: var(--fg-secondary);
 }
 
-.places > [role="row"] > [role="cell"]:nth-child(6) {
+.places > [role="row"] > [role="cell"][data-col="now"] {
   padding-block: 3px;
   line-height: 17px;
   white-space: normal;
@@ -395,9 +395,9 @@
 }
 
 /* What they gave and what for is read whole, on as many lines as that takes. */
-.grants [role="cell"]:nth-child(2),
-.grants [role="cell"]:nth-child(3),
-.grants [role="cell"]:nth-child(4) {
+.grants [role="cell"][data-col="what"],
+.grants [role="cell"][data-col="given"],
+.grants [role="cell"][data-col="used"] {
   padding-block: 6px;
   line-height: 18px;
   white-space: normal;
@@ -426,13 +426,13 @@
     column-gap: var(--space-2);
   }
 
-  .places [role="columnheader"]:nth-child(4),
-  .places [role="columnheader"]:nth-child(5) {
+  .places [role="columnheader"][data-col="build"],
+  .places [role="columnheader"][data-col="tests"] {
     display: none;
   }
 
-  .places [role="cell"]:nth-child(4),
-  .places [role="cell"]:nth-child(5) {
+  .places [role="cell"][data-col="build"],
+  .places [role="cell"][data-col="tests"] {
     display: flex;
     grid-column: 1 / -1;
     align-items: baseline;
@@ -443,15 +443,15 @@
     overflow-wrap: anywhere;
   }
 
-  .places [role="cell"]:nth-child(4) {
+  .places [role="cell"][data-col="build"] {
     grid-row: 2;
   }
 
-  .places [role="cell"]:nth-child(5) {
+  .places [role="cell"][data-col="tests"] {
     grid-row: 3;
   }
 
-  .places > [role="row"] > [role="cell"]:nth-child(6) {
+  .places > [role="row"] > [role="cell"][data-col="now"] {
     grid-row: 1;
     grid-column: 4;
   }
@@ -472,23 +472,23 @@
     --columns: 72px minmax(0, 1fr) minmax(0, 0.9fr) 104px;
   }
 
-  .grants [role="columnheader"]:nth-child(4) {
+  .grants [role="columnheader"][data-col="used"] {
     display: none;
   }
 
-  .grants [role="columnheader"]:nth-child(5),
-  .grants [role="cell"]:nth-child(5) {
+  .grants [role="columnheader"][data-col="state"],
+  .grants [role="cell"][data-col="state"] {
     grid-row: 1;
     grid-column: 4;
   }
 
-  .grants [role="cell"]:nth-child(4) {
+  .grants [role="cell"][data-col="used"] {
     grid-row: 2;
     grid-column: 2 / -1;
     padding-top: 0;
   }
 
-  .grants [role="cell"]:nth-child(4):empty {
+  .grants [role="cell"][data-col="used"]:empty {
     display: none;
   }
 }
@@ -517,12 +517,12 @@
     column-gap: var(--space-1-5);
   }
 
-  .team > [role="row"] > :nth-child(6),
-  .team [role="columnheader"]:nth-child(5) {
+  .team > [role="row"] > [data-col="work"],
+  .team [role="columnheader"][data-col="fallback"] {
     display: none;
   }
 
-  .team [role="cell"]:nth-child(5) {
+  .team [role="cell"][data-col="fallback"] {
     display: flex;
     grid-row: 2;
     grid-column: 2 / -1;
@@ -532,7 +532,7 @@
     padding-bottom: 3px;
   }
 
-  .team [role="cell"]:nth-child(5) > :last-child {
+  .team [role="cell"][data-col="fallback"] > :last-child {
     flex: 1;
     min-width: 0;
     text-align: start;
@@ -553,26 +553,26 @@
     --columns: 72px minmax(0, 1fr) auto;
   }
 
-  .grants [role="columnheader"]:nth-child(3) {
+  .grants [role="columnheader"][data-col="given"] {
     display: none;
   }
 
-  .grants [role="columnheader"]:nth-child(5),
-  .grants [role="cell"]:nth-child(5) {
+  .grants [role="columnheader"][data-col="state"],
+  .grants [role="cell"][data-col="state"] {
     grid-column: 3;
   }
 
-  .grants [role="cell"]:nth-child(3) {
+  .grants [role="cell"][data-col="given"] {
     grid-row: 2;
     grid-column: 2 / -1;
     padding-top: 0;
   }
 
-  .grants [role="cell"]:nth-child(3):empty {
+  .grants [role="cell"][data-col="given"]:empty {
     display: none;
   }
 
-  .grants [role="cell"]:nth-child(4) {
+  .grants [role="cell"][data-col="used"] {
     grid-row: 3;
   }
 }
