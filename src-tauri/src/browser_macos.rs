@@ -1222,7 +1222,10 @@ fn jpeg(rep: &NSBitmapImageRep, quality: f64) -> IdeResult<Vec<u8>> {
 /// (an IDE overlay covers it) is drawn as it is now, without waiting for a screen update: those
 /// don't come while it is hidden, and it is never shown just to be pictured.
 pub async fn snapshot(app: &AppHandle, id: u32, quality: f64, max_pixels: Option<f64>) -> IdeResult<String> {
-    let encode = move |image: &NSImage| jpeg(&bitmap(image)?, quality);
+    let encode = move |image: &NSImage| {
+        let rep = bitmap(image)?;
+        jpeg(&rep, quality)
+    };
     Ok(base64::engine::general_purpose::STANDARD.encode(shoot(app, id, max_pixels, encode).await?))
 }
 
