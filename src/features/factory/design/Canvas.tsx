@@ -77,7 +77,7 @@ import {
 import { CanvasScroll } from "./CanvasScroll";
 import { addItems, CanvasTools, zoomItems } from "./CanvasView";
 import { menuOfFrame } from "./frameMenu";
-import { keptPicturesMoving, wantKeptPictures } from "./keptPictures";
+import { keptPicturesMoving, pictureWait, usePictureRefusals, wantKeptPictures } from "./keptPictures";
 import { WHOLE_BOOK } from "./model";
 import { frameAt, framesIn, nearestFrame, nextFrame, type PlacedFrame, type Placement } from "./place";
 import { placementOf } from "./placement";
@@ -468,14 +468,26 @@ export function DesignCanvas({ id, book, label, start, marked, faded, still, not
     for (const name of due) tellLookedAt(names.get(name)!);
     return wait;
   });
-  const settle = useEffectEvent(() => {
+  const refusals = usePictureRefusals();
+  /** Answers how long the picture that comes first may still take. */
+  const settle = useEffectEvent((): number | null => {
     const near = isShown ? nearestFirst(framesNear(placement, view, screen), view, screen) : [];
-    wantLive(id, still && !entered ? [] : wantsLive(near, view, screen));
     wantKeptPictures(
       near.flatMap((f) => pictureOf(book, f) ?? []),
       id,
     );
-    if (!large || !isShown) return;
+    let wait: number | null = null;
+    // What is live stays so while it is near, also when its picture comes.
+    const was = useLive.getState().live.get(id);
+    const isLive = (f: PlacedFrame) => {
+      if (!still || entered || was?.has(f.key)) return true;
+      const want = pictureOf(book, f);
+      const left = want ? pictureWait(want) : 0;
+      if (left) wait = Math.min(wait ?? left, left);
+      return left === 0;
+    };
+    wantLive(id, wantsLive(near.filter(isLive), view, screen));
+    if (!large || !isShown) return wait;
     const exact = exactOf(placement, view, screen);
     if (exact) keepPlace(project, { ...exact, filled: isFilled(view, placement, screen, around) });
     const { top } = useCanvas.getState();
@@ -483,6 +495,7 @@ export function DesignCanvas({ id, book, label, start, marked, faded, still, not
     const design = inView ? cursorFrame.design : top?.design;
     const page = design == null ? null : (placement.designByKey.get(design)?.page ?? null);
     if (page !== null && page !== useDesign.getState().page) useDesign.setState({ page });
+    return wait;
   });
   // The list goes along while the canvas moves.
   useEffect(() => {
@@ -493,15 +506,23 @@ export function DesignCanvas({ id, book, label, start, marked, faded, still, not
   }, [large, isShown, placement, view, around]);
   useEffect(() => {
     if (isMoving) return;
-    settle();
+    let late = 0;
+    const rest = () => {
+      const wait = settle();
+      if (wait !== null) late = window.setTimeout(rest, wait);
+    };
+    rest();
     let timer = 0;
     const next = () => {
       const wait = lookAround();
       if (wait !== null) timer = window.setTimeout(next, wait);
     };
     next();
-    return () => window.clearTimeout(timer);
-  }, [isMoving, view, placement, screen, entered, cursor]);
+    return () => {
+      window.clearTimeout(timer);
+      window.clearTimeout(late);
+    };
+  }, [isMoving, view, placement, screen, entered, cursor, refusals]);
 
   // -------------------------------------------------------------------------
   // Comments, agents, and what is shown at a frame

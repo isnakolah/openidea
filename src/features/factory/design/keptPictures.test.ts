@@ -8,6 +8,7 @@ import {
   forgetKeptPictures,
   keptPicturesMoving,
   MOST_HELD,
+  pictureWait,
   useKeptPicture,
   wantKeptPictures,
   type WantedPicture,
@@ -274,5 +275,18 @@ describe("showing", () => {
     expect((await visit("a")).atOnce).toBe(false);
     shown.unmount();
     expect((await visit("shown")).atOnce).toBe(true);
+  });
+
+  it("says that none comes when one that was let go can't be read again", async () => {
+    disk.set("a", "x".repeat(MOST_HELD + 1));
+    const { unmount } = renderHook(() => useKeptPicture("a", SIZE));
+    await flush();
+    expect(pictureWait(want("a"))).toBeNull();
+    unmount();
+    host.read.mockRejectedValue(new Error("gone"));
+    renderHook(() => useKeptPicture("a", SIZE));
+    wantKeptPictures([want("a")]);
+    await flush();
+    expect(pictureWait(want("a"))).toBe(0);
   });
 });

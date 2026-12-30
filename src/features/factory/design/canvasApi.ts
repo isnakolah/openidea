@@ -130,7 +130,7 @@ export interface DesignWindowProps {
   marked?: readonly string[];
   /** Designs that stand back, by key. Nothing moves. */
   faded?: readonly string[];
-  /** Kept pictures only, until the person presses in it: for a chat. */
+  /** Kept pictures until the person presses in it, live where none comes in time: for a chat. */
   still?: boolean;
   /** At its corner, after "Open on the Canvas", which is always there: the one step its design waits for. */
   bar?: ReactNode;
