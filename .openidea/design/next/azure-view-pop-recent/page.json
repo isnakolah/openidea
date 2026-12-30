@@ -20,5 +20,6 @@
         { "id": "usual", "title": "Usual", "height": 1931 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Recent, and what is in this file" }
 }

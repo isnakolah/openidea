@@ -29,5 +29,6 @@
         { "id": "by-keyword", "title": "By Keyword", "height": 2004 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Lists in tool windows" }
 }

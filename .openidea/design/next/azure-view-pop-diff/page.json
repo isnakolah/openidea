@@ -25,5 +25,6 @@
         { "id": "move-to", "title": "Move To", "height": 2067 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Diff, merge and comparison" }
 }

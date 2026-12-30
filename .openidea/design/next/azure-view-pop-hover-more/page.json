@@ -21,5 +21,6 @@
         { "id": "more-from-coverage", "title": "More from Coverage", "height": 1591 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Hovering code, the other cards" }
 }

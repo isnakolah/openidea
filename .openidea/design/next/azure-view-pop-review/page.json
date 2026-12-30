@@ -20,5 +20,6 @@
         { "id": "usual", "title": "Usual", "height": 1343 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Pull requests, issues and reviews" }
 }

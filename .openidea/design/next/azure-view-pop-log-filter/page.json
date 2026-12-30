@@ -20,5 +20,6 @@
         { "id": "usual", "title": "Usual", "height": 1417 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Git log: commits and filters" }
 }

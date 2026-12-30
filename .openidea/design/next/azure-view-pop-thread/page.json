@@ -23,5 +23,6 @@
         { "id": "all-minimized", "title": "All Minimized", "height": 1378 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "The comment thread" }
 }

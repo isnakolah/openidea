@@ -41,6 +41,10 @@
     "options": [
       { "letter": "A", "title": "A question", "tradeoff": "Nothing happens before you agree. It stops you each time." },
       { "letter": "B", "title": "Undo", "tradeoff": "It is done, and you have time to take it back. A question stays only where time cannot help." }
-    ]
-  }
+    ],
+    "chosen": "A",
+    "by": "You",
+    "at": "2026-12-30T16:07:04Z"
+  },
+  "task": { "factory": "liuorzaz", "title": "Questions" }
 }

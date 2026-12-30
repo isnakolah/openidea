@@ -54,6 +54,9 @@
     "options": [
       { "letter": "A", "title": "From now on", "tradeoff": "Cheap, and nothing can conflict. Two branches for a while." },
       { "letter": "B", "title": "Everything moves", "tradeoff": "One branch at once. More to build, and a move can stop on a conflict." }
-    ]
+    ],
+    "chosen": "A",
+    "by": "You",
+    "at": "2026-12-30T16:04:58Z"
   }
 }

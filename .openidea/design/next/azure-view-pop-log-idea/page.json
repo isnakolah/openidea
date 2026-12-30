@@ -21,5 +21,6 @@
         { "id": "without-two", "title": "Without two", "height": 685 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "A commit and its whole story" }
 }

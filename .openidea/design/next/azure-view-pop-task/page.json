@@ -24,5 +24,6 @@
         { "id": "size", "title": "Size", "height": 2035 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "A task’s page" }
 }

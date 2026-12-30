@@ -20,5 +20,6 @@
         { "id": "usual", "title": "Usual", "height": 1216 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Editor tools" }
 }

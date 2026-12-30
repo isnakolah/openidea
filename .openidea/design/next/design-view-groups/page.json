@@ -54,6 +54,9 @@
     "options": [
       { "letter": "A", "title": "Beside what replaces it", "tradeoff": "Nobody can miss it. The band is wider, and he scrolls past what is over." },
       { "letter": "B", "title": "At the end of the feature", "tradeoff": "The rest is clean. What replaces what stands far apart, and folded it is hidden again." }
-    ]
+    ],
+    "chosen": "A",
+    "by": "You",
+    "at": "2026-12-30T16:06:18Z"
   }
 }

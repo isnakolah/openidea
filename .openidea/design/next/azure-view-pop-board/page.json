@@ -50,6 +50,10 @@
     "options": [
       { "letter": "A", "title": "A menu", "tradeoff": "Every action can be seen and found. The menu is long." },
       { "letter": "B", "title": "One line", "tradeoff": "You say what should happen, and likely actions are offered as you type. You have to know what to say." }
-    ]
-  }
+    ],
+    "chosen": "A",
+    "by": "You",
+    "at": "2026-12-30T16:07:13Z"
+  },
+  "task": { "factory": "liuorzaz", "title": "The board and its cards" }
 }

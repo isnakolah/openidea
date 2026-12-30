@@ -21,5 +21,6 @@
         { "id": "pinned", "title": "Pinned", "height": 1343 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Hovering code" }
 }

@@ -38,5 +38,6 @@
         { "id": "open-in-ign", "title": "Open In (ign)", "height": 1469 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Commit" }
 }

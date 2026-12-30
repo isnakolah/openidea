@@ -57,5 +57,6 @@
         { "id": "project-view", "title": "Project View", "height": 1739 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Project" }
 }

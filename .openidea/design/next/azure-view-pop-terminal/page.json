@@ -24,5 +24,6 @@
         { "id": "page-size-narrow", "title": "Page Size (narrow)", "height": 1858 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Terminal and browser" }
 }

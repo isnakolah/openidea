@@ -25,5 +25,6 @@
         { "id": "workbench", "title": "Workbench", "height": 2130 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Popups over Settings" }
 }

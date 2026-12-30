@@ -21,5 +21,6 @@
         { "id": "environment", "title": "Environment", "height": 1523 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Popups of the HTTP client" }
 }

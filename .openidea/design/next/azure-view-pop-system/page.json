@@ -22,5 +22,6 @@
         { "id": "submenu", "title": "Submenu", "height": 1897 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "The popup system" }
 }

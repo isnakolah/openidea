@@ -22,5 +22,6 @@
         { "id": "diagnose", "title": "Diagnose", "height": 1493 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Debugging" }
 }

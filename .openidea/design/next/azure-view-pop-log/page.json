@@ -27,5 +27,6 @@
         { "id": "sel2-show-file-differences", "title": "Sel2:Show File Differences", "height": 2046 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Git log" }
 }

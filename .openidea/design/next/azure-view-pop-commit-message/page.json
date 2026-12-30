@@ -21,5 +21,6 @@
         { "id": "coauthored", "title": "Coauthored", "height": 1398 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Commit message and options" }
 }

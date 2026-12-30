@@ -30,5 +30,6 @@
         { "id": "file-properties", "title": "File Properties", "height": 1901 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "The title bar" }
 }

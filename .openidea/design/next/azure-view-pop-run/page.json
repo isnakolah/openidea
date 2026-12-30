@@ -27,5 +27,6 @@
         { "id": "more", "title": "More", "height": 1896 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Running and testing" }
 }

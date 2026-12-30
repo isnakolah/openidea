@@ -20,5 +20,6 @@
         { "id": "usual", "title": "Usual", "height": 1196 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "The team and its health" }
 }
