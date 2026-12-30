@@ -336,11 +336,23 @@ fn stacks_of(page: &DesignPage, frames: &[&DesignFrame], built: &HashMap<&str, &
     stacks
 }
 
+/// The key of what a picture was built from that says nothing of what is on it: the chosen option, else the last
+/// design. A sketch beside options is not what they are chosen from.
+fn built_from(stacks: &[Draft]) -> Option<String> {
+    let runs = stacks.iter().flat_map(|s| &s.runs).filter(|(role, _)| *role != Role::Built);
+    let drawn: Vec<&PlacedFrame> = runs.flat_map(|(_, frames)| frames).collect();
+    if let Some(chosen) = drawn.iter().find(|f| f.chosen == Some(true)) {
+        return Some(chosen.key.clone());
+    }
+    let open: Vec<&PlacedFrame> = drawn.into_iter().filter(|f| f.chosen != Some(false)).collect();
+    let last = open.iter().rfind(|f| f.option.is_some()).or(open.last())?;
+    open.iter().find(|f| f.frame == last.frame).map(|f| f.key.clone())
+}
+
 /// Under each design what a task built from it: the captured document, else the Tester's picture. The files of
 /// the book do not say it, so only a book the factory has completed has any.
 fn add_built(stacks: &mut [Draft], built: &DesignBuilt) {
-    // A picture without a word of what is on it stands under the first drawing.
-    let mut alone = built.frames.is_empty();
+    let from = if built.frames.is_empty() { built_from(stacks) } else { None };
     for stack in stacks {
         let mut runs: Vec<(Role, Vec<PlacedFrame>)> = Vec::new();
         for f in stack.runs.iter().filter(|(role, _)| *role != Role::Built).flat_map(|(_, frames)| frames) {
@@ -350,8 +362,7 @@ fn add_built(stacks: &mut [Draft], built: &DesignBuilt) {
             let found =
                 built.frames.iter().find(|b| Some(&b.frame) == f.frame.as_ref() && Some(&b.state) == f.state.as_ref());
             let has_document = found.is_some_and(|b| b.document.is_some());
-            let has_picture = (found.is_some() || alone) && built.picture.is_some();
-            alone = false;
+            let has_picture = (found.is_some() || from.as_ref() == Some(&f.key)) && built.picture.is_some();
             if !has_document && !has_picture {
                 continue;
             }
