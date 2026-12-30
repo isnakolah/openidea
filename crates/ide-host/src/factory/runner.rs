@@ -4455,6 +4455,7 @@ mod tests {
         let shop = Shop::new().await;
         let (running, host) = (&shop.running, &shop._host);
         let agents = host.automations.factory_agents(host, &shop.p.root).unwrap();
+        running.attach(&agents);
         let mut state = running.factory.read(State::clone).await.unwrap();
         state.team.iter_mut().for_each(|r| r.provider = "claude".into());
         let lead = state.members.iter().find(|m| m.role == Role::Lead).unwrap().clone();
