@@ -274,7 +274,7 @@ test("FactoryLimitsLight and FactoryLimitsNarrow show the same limits", async ({
     ["FactoryLimitsNarrow", 900],
   ] as const) {
     const done = await openPage(page, screen, width);
-    await expect(table(page).getByRole("row")).toHaveCount(9);
+    await expect(table(page).getByRole("row")).toHaveCount(10);
     await expect(row(page, "memoryGb")).toContainText("Memory");
     expect(await cut(page)).toEqual([]);
     expect(await sideways(page)).toBeLessThanOrEqual(0);

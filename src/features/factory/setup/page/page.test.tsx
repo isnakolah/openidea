@@ -725,6 +725,22 @@ describe("the facts", () => {
       expect(screen.queryByRole("dialog", { name: "Workflow" })).toBeNull();
     });
 
+    it("keeps the keyboard when the tab it stands in takes it late", async () => {
+      const now = byPull();
+      client.setup.mockResolvedValue(now);
+      useSetup.setState({ setup: now });
+      render(
+        <div data-editor-focus="" tabIndex={-1}>
+          <SetupPage />
+        </div>,
+      );
+      await act(async () => {});
+      await act(async () => useSetup.setState({ open: { fact: "workflow" } }));
+      expect(radio("With Checks")).toHaveFocus();
+      act(() => document.querySelector<HTMLElement>("[data-editor-focus]")!.focus());
+      expect(radio("With Checks")).toHaveFocus();
+    });
+
     it("sets every step with the way, and saves at once", async () => {
       const now = merging();
       await show(now);

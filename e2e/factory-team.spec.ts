@@ -77,7 +77,7 @@ test("the team, what it works on, and what the Committer keeps to", async ({ pag
   done();
 });
 
-test("fields take the place of the values, and nothing moves", async ({ page }) => {
+test("fields take the place of the values, and only the steps of the workflow take more room", async ({ page }) => {
   const done = await open(page, "CommitTeam");
   const places = () =>
     page.locator("[data-page=team] dt, [data-page=team] [role=columnheader]").evaluateAll((all) =>
@@ -86,10 +86,15 @@ test("fields take the place of the values, and nothing moves", async ({ page }) 
         return [Math.round(x), Math.round(y)];
       }),
     );
-  const before = await places();
+  // Above the team the steps become a list with ticks; all the rest goes down by what that takes, and by no more.
+  const workflow = async () =>
+    (await page.locator("[data-page=team]").getByRole("region", { name: "Workflow" }).boundingBox())!.height;
+  const [before, height] = [await places(), await workflow()];
   await button(page, "Edit").click();
   await expect(button(page, "Model of Lead")).toBeFocused();
-  expect(await places()).toEqual(before);
+  const [after, more] = [await places(), (await workflow()) - height];
+  expect(after.map(([x]) => x)).toEqual(before.map(([x]) => x));
+  for (const [i, [, y]] of after.entries()) expect(Math.abs(y! - before[i]![1]! - more)).toBeLessThanOrEqual(1);
   await page.keyboard.press("Escape");
   await expect(button(page, "Edit")).toBeFocused();
   done();
