@@ -1,7 +1,7 @@
 {
   "title": "Commit",
   "group": "factory",
-  "place": 210,
+  "place": 220,
   "frames": [
     {
       "id": "commit-task",

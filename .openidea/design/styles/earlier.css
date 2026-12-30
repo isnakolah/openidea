@@ -1,4 +1,214 @@
 /* Rules the product no longer has and Coming Next still uses. The capture keeps them. */
+.Book__foundations {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2) var(--space-4);
+}
+.Book__colour, .Book__fact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 56px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--fg-secondary);
+  font: inherit;
+  font-size: 11px;
+  line-height: 15px;
+  text-align: left;
+  white-space: nowrap;
+}
+.Book__colour:hover, .Book__colour[data-shown~="hover"], .Book__fact:hover, .Book__fact[data-shown~="hover"] {
+  color: var(--fg);
+}
+.Book__fact {
+  gap: 1px;
+  margin-left: 6px;
+}
+.Book__fact b {
+  color: var(--fg);
+  font-weight: 600;
+}
+.Book__versions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.Book__versions button {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg-secondary);
+  font: inherit;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+.Book__versions button > span {
+  overflow: hidden;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+.Book__versions button:hover > span, .Book__versions button[data-shown~="hover"] > span {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.Canvas__titleRow {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 18px;
+  pointer-events: none;
+}
+.Canvas__titleRow > * {
+  pointer-events: auto;
+}
+.Canvas__titleTools {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 60%;
+  margin-inline-start: auto;
+}
+.Canvas__states {
+  display: inline-flex;
+  min-width: 0;
+}
+.Canvas__changedSince {
+  display: inline-flex;
+  color: var(--warning);
+}
+.Canvas__optionLetter {
+  color: var(--fg);
+}
+.Canvas__tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--fg-icon);
+}
+.Canvas__tool path {
+  fill: none;
+  stroke: currentcolor;
+  stroke-linejoin: round;
+  stroke-width: 1.3;
+}
+.Canvas__tool:hover, .Canvas__tool[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.Canvas__toolOn, .Canvas__toolOn:hover, .Canvas__toolOn[data-shown~="hover"] {
+  background: var(--bg-selected);
+}
+.Design__here {
+  flex: 0 1 auto;
+  min-height: 90px;
+  padding: 0 var(--space-2) var(--space-2);
+  overflow: hidden auto;
+  border-top: 1px solid var(--border-content);
+}
+.Design__head {
+  color: var(--fg-secondary);
+  font-weight: 600;
+}
+.Design__pageHead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 36px;
+  padding: 0 var(--space-3) 0 var(--space-4);
+  border-bottom: 1px solid var(--border-content);
+}
+.Design__pageHead h2 {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Design__crumbs {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  white-space: nowrap;
+}
+.Design__crumb {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.Design__crumb > button {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.Design__crumb > svg {
+  flex: none;
+  color: var(--fg-secondary);
+}
+.Design__stands {
+  display: inline-flex;
+  gap: var(--space-1-5);
+  flex: 0 1 auto;
+  align-items: center;
+  min-width: 14px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.Design__steps {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-1-5);
+}
+.Design__steps > [aria-disabled] {
+  opacity: 0.5;
+}
+.Design__standWords {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@container (max-width: 760px) {
+  .Design__asSegments {
+    display: none;
+  }
+  .Design__crumb {
+    display: none;
+  }
+}
+@container (max-width: 560px) {
+  .Design__standWords {
+    display: none;
+  }
+}
+.checkList__picture {
+  flex: none;
+  width: 44px;
+  height: 52px;
+  margin-block: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-small);
+  background: var(--bg-elev);
+  box-shadow: 0 0 0 1px var(--border-content);
+}
 .Design__standing {
   display: inline-flex;
   flex: 0 1 auto;

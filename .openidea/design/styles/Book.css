@@ -18,45 +18,12 @@
 .Book__entries > * {
   flex: none;
 }
-.Book__book h3, .Book__history h3 {
+.Book__book h3, .Book__detail h3, .Book__history h3 {
   margin: 0 0 6px;
   color: var(--fg-secondary);
   font-size: 11px;
   font-weight: 600;
   line-height: 15px;
-}
-.Book__foundations {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-2) var(--space-4);
-}
-.Book__colour, .Book__fact {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 56px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: none;
-  color: var(--fg-secondary);
-  font: inherit;
-  font-size: 11px;
-  line-height: 15px;
-  text-align: left;
-  white-space: nowrap;
-}
-.Book__colour:hover, .Book__colour[data-shown~="hover"], .Book__fact:hover, .Book__fact[data-shown~="hover"] {
-  color: var(--fg);
-}
-.Book__fact {
-  gap: 1px;
-  margin-left: 6px;
-}
-.Book__fact b {
-  color: var(--fg);
-  font-weight: 600;
 }
 .Book__grid {
   display: grid;
@@ -168,6 +135,29 @@
   color: var(--fg);
   font: inherit;
   text-align: left;
+}
+.Book__found {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 34px;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-bottom: 1px solid var(--border-content);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+}
+.Book__found:hover, .Book__found[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.Book__found > svg {
+  flex: none;
+  color: var(--fg-secondary);
+}
+.Book__found > .Book__tokenValue {
+  flex: 1;
 }
 .Book__specimen, .Book__tokenName, .Book__tokenValue, .Book__family {
   overflow: hidden;
@@ -286,32 +276,6 @@
   color: var(--link);
   text-decoration: underline;
 }
-.Book__versions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-}
-.Book__versions button {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--fg-secondary);
-  font: inherit;
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  text-align: left;
-}
-.Book__versions button > span {
-  overflow: hidden;
-  border-radius: 8px;
-  box-shadow: 0 0 0 1px var(--border-strong);
-}
-.Book__versions button:hover > span, .Book__versions button[data-shown~="hover"] > span {
-  box-shadow: 0 0 0 2px var(--accent);
-}
 .Book__buttons {
   display: flex;
   gap: var(--space-1-5);
@@ -333,6 +297,12 @@
   color: var(--fg-secondary);
   font-size: 11px;
 }
+.Book__beside {
+  width: 320px;
+  max-width: 100%;
+  padding: var(--space-3);
+  border-left: 0;
+}
 @container (max-width: 760px) {
   .Book__detail {
     position: absolute;
@@ -340,6 +310,10 @@
     z-index: 1;
     max-width: 100%;
     box-shadow: var(--shadow-popup);
+  }
+  .Book__beside {
+    position: static;
+    box-shadow: none;
   }
 }
 @container (max-width: 560px) {

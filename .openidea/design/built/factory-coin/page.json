@@ -1,7 +1,7 @@
 {
   "title": "Coin",
   "group": "factory",
-  "place": 190,
+  "place": 200,
   "frames": [
     {
       "id": "coin-task",

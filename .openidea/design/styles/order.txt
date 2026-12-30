@@ -286,6 +286,7 @@ Message
 NeedsBadge
 parts-parts
 dock
+DesignPeek
 lead
 LeadAnswer
 task
@@ -444,8 +445,6 @@ design-Comments
 Canvas
 Design
 Differences
-WorkDesign
-Versions
 ReplaceAllConfirmation
 FindToolWindow
 FindInFiles
@@ -485,6 +484,7 @@ Overview
 follow
 ReviewPage
 UsagePage
+FrameSteps
 Flows
 PatchView
 proof
