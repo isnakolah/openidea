@@ -10,17 +10,6 @@
   contain: layout paint style;
   padding-right: var(--agent-chat-stream-padding);
 }
-/* One element grows with every line. It has the column's width from the stream; the gaps and the layers
-   the stream gives its rows go to the lines, since one layer over all of them would be as long as the talk. */
-.talk .lines {
-  will-change: auto;
-}
-.lines > :not(:first-child) {
-  margin-top: var(--agent-chat-row-gap);
-}
-.lines > :not([role="status"]) {
-  will-change: transform;
-}
 /* A long message or a question under the talk leaves a few lines of it in view, and covers none. */
 .talk .streams {
   min-height: 72px;

@@ -44,7 +44,7 @@ function Line({ line }: { line: TalkLine }) {
 
 /** Where the talk rests: at its end, or at the start of news that came last and is too long to see whole. */
 const endOf = (el: HTMLElement): number => {
-  const news = el.querySelector<HTMLElement>(":scope > * > [data-news]");
+  const news = el.querySelector<HTMLElement>(":scope > [data-news]");
   const said = news?.nextElementSibling?.hasAttribute("data-line");
   return news && !said ? Math.min(news.offsetTop - el.offsetTop, el.scrollHeight) : el.scrollHeight;
 };
@@ -78,16 +78,27 @@ export function Talk(props: TalkProps) {
     if (atEnd.current || last?.kind === "you") toEnd();
   }, [last?.id, last?.kind, working?.text, toEnd]);
   // The end stays in view while the window, the dock or the box changes height, or a line does.
+  const watch = useRef<{ observer: ResizeObserver; seen: WeakSet<Element> } | null>(null);
   useEffect(() => {
     const el = list.current;
     if (!el || typeof ResizeObserver === "undefined") return;
-    const watch = new ResizeObserver(() => {
+    const observer = new ResizeObserver(() => {
       if (atEnd.current) el.scrollTop = endOf(el);
     });
-    watch.observe(el);
-    watch.observe(el.firstElementChild!);
-    return () => watch.disconnect();
+    observer.observe(el);
+    watch.current = { observer, seen: new WeakSet() };
+    return () => observer.disconnect();
   }, []);
+  // After every drawing: each line is watched from when it is there.
+  useEffect(() => {
+    if (!watch.current) return;
+    const { observer, seen } = watch.current;
+    for (const line of list.current?.children ?? []) {
+      if (seen.has(line)) continue;
+      seen.add(line);
+      observer.observe(line);
+    }
+  });
   const onScroll = (e: UIEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
     const near = Math.min(endOf(el), el.scrollHeight - el.clientHeight) - el.scrollTop < NEAR_END;
@@ -142,27 +153,25 @@ export function Talk(props: TalkProps) {
             tabIndex={0}
             onScroll={onScroll}
           >
-            <div className={styles.lines}>
-              {before.map((line) => (
-                <div key={line.id} className={session.conversationRow} data-line={line.id}>
-                  <Line line={line} />
-                </div>
-              ))}
-              {news && <div data-news="">{news.node}</div>}
-              {lines.slice(before.length).map((line) => (
-                <div key={line.id} className={session.conversationRow} data-line={line.id}>
-                  <Line line={line} />
-                </div>
-              ))}
-              {working && (
-                <div className={session.working} role="status">
-                  <Spinner size={12} />
-                  <span className={styles.now}>{working.text}</span>
-                  {working.sinceMs !== null && <Elapsed since={working.sinceMs} />}
-                </div>
-              )}
-              {after && <div data-after="">{after}</div>}
-            </div>
+            {before.map((line) => (
+              <div key={line.id} className={session.conversationRow} data-line={line.id}>
+                <Line line={line} />
+              </div>
+            ))}
+            {news && <div data-news="">{news.node}</div>}
+            {lines.slice(before.length).map((line) => (
+              <div key={line.id} className={session.conversationRow} data-line={line.id}>
+                <Line line={line} />
+              </div>
+            ))}
+            {working && (
+              <div className={session.working} role="status">
+                <Spinner size={12} />
+                <span className={styles.now}>{working.text}</span>
+                {working.sinceMs !== null && <Elapsed since={working.sinceMs} />}
+              </div>
+            )}
+            {after && <div data-after="">{after}</div>}
           </div>
           {away && (
             <IconButton icon="arrow-down" title="Jump to Latest" className={session.jumpToLatest} onClick={toEnd} />
