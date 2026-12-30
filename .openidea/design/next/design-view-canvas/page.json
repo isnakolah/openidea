@@ -1,0 +1,69 @@
+{
+  "title": "The endless canvas",
+  "group": "design-view",
+  "place": 5,
+  "frames": [
+    {
+      "id": "whole",
+      "title": "The whole book",
+      "caption": "Every page has its place, worked out from the book alone. What is coming stands first, then what is built. Far out only the names of the bands keep their size.",
+      "x": 0,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "becomes": "factory-design/shelf",
+      "states": [
+        { "id": "usual", "title": "Far out", "from": "factory-design/design-next/usual" },
+        { "id": "loading", "title": "Loading", "from": "factory-design/design-next/usual" },
+        { "id": "empty", "title": "Nothing yet", "from": "factory-design/design-next/usual" },
+        { "id": "narrow", "title": "Narrow window", "width": 760, "from": "factory-design/design-next/usual" }
+      ]
+    },
+    {
+      "id": "near",
+      "title": "Near",
+      "caption": "A design stands under the built screen it becomes, its states side by side. A new screen stands at the end. The frame chosen has its actions over it.",
+      "x": 0,
+      "y": 980,
+      "width": 1400,
+      "height": 828,
+      "becomes": "factory-design/feature",
+      "states": [
+        { "id": "usual", "title": "A feature", "from": "factory-design/design-next/usual" },
+        { "id": "proposal", "title": "Built, and what comes", "from": "factory-design/design-next/usual" },
+        { "id": "options", "title": "Options", "from": "factory-design/design-next/usual" },
+        { "id": "selected", "title": "One chosen", "from": "factory-design/design-next/usual" },
+        { "id": "keyboard", "title": "By keyboard", "from": "factory-design/design-next/usual" },
+        { "id": "cannot-be-drawn", "title": "A drawing that fails", "from": "factory-design/design-next/usual" },
+        { "id": "long-names", "title": "Long names", "from": "factory-design/design-next/usual" }
+      ]
+    },
+    {
+      "id": "find",
+      "title": "Find and go there",
+      "caption": "The field of the list finds; Enter goes there. Escape comes back to where he was.",
+      "x": 0,
+      "y": 1960,
+      "width": 1400,
+      "height": 828,
+      "becomes": "factory-design/design-start",
+      "states": [
+        { "id": "usual", "title": "Typing", "from": "factory-design/design-next/usual" },
+        { "id": "there", "title": "There", "from": "factory-design/design-next/usual" }
+      ]
+    },
+    {
+      "id": "follow",
+      "title": "An agent draws",
+      "caption": "With Follow on the canvas goes along. A dot is on what is new since he looked.",
+      "x": 0,
+      "y": 2940,
+      "width": 1400,
+      "height": 828,
+      "becomes": "factory-design/design-built-shelf",
+      "states": [
+        { "id": "usual", "title": "Follow is on", "height": 860, "from": "factory-design/design-next/usual" }
+      ]
+    }
+  ]
+}
