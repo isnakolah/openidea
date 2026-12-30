@@ -622,7 +622,7 @@ describe("the kind of software", () => {
     await choose("Kind", "Web app");
     const service = KINDS.find((k) => k.id === "service")!;
     await reactAct(async () => useFactory.setState({ factory: game({ kind: service }) }));
-    expect(screen.getByText("Kind is now Service.")).toBeInTheDocument();
+    expect(screen.getByText(/: Kind is now Service\.$/)).toBeInTheDocument();
   });
 
   it("speaks Chinese", async () => {
