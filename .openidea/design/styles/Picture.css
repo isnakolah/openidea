@@ -12,6 +12,9 @@
   pointer-events: none;
   transform-origin: 0 0;
 }
+.Picture__frame iframe:not([data-painted]) {
+  opacity: 0;
+}
 .Picture__frame .Picture__live {
   pointer-events: auto;
 }

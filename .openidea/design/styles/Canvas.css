@@ -104,11 +104,12 @@
   height: 100%;
   overflow: hidden;
   border-radius: 8px;
-  background: white;
+  background: var(--bg-island);
   box-shadow: 0 0 0 1px var(--border-strong);
 }
-.Canvas__unpainted {
-  visibility: hidden;
+.Canvas__layers > .Canvas__paper {
+  background: none;
+  box-shadow: none;
 }
 .Canvas__sheet {
   display: flex;
