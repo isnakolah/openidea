@@ -14,7 +14,7 @@ import type {
 } from "@/platform/ipc";
 import { comment, draftOf } from "./comments";
 import { at, builder1, builder2, lead, member, tester1 } from "./people";
-import { card, decision, tableForTwo } from "./table";
+import { byPullRequest, card, decision, tableForTwo } from "./table";
 import { LATE_TREE } from "./task-files";
 import { candidate, checksOf, delivery, detailOf, event, proof, say } from "./task-parts";
 
@@ -432,6 +432,7 @@ export function orders(tasks: readonly TaskDetail[], over: Partial<FactorySnapsh
     ...base,
     projectId: "orders",
     title: "orders",
+    delegation: byPullRequest(base),
     cards: tasks.map((t) => t.card),
     setAside: [],
     members: [
