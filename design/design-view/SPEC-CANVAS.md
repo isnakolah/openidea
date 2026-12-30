@@ -13,6 +13,10 @@ It replaces, in `SPEC.md`: 3.1 (the head), 3.4, 3.5, and the pages `design-view-
 ## Decisions
 
 - **30 Dec, the owner: the canvas is the way designs are shown, everywhere in the product** (his words above). It replaces his choice of the same morning on "A feature of 48 designs", B "As a wall of cards". There is no wall and no grid of cards for designs.
+- **30 Dec, the owner: "build it once the design is drawn".** The Lead had asked him to say no to any of three open choices. The Lead's reading, not his words: they stand as drawn.
+  1. The Design view of Work (`WorkDesign`, with its steps Brief, Options, Chosen, Built) goes; its steps are places on the canvas.
+  2. The switch "Built / Coming Next" goes; what is coming stands first.
+  3. A built screen is shown again above its proposal.
 - One canvas component. A place differs from another only in where it starts and how large its window is. No second viewer.
 
 ## 0. Every place that shows a design
@@ -22,8 +26,8 @@ It replaces, in `SPEC.md`: 3.1 (the head), 3.4, 3.5, and the pages `design-view-
 | Design, Canvas: the whole book, a shelf, a feature | `BookCanvas`, `Overview` on `Canvas.tsx`, each with its own placement | the canvas, at the top or at the feature: `whole / usual` |
 | A page with its states | `PageCanvas`, one state at a time with `StateSwitch`, or all | the canvas, with that page filling the view: `near / opened`. `StateSwitch` goes: all states stand there |
 | Options | `ChoiceCanvas`: side by side, one at a time, try them | the options' line on the canvas: `near / options`. One at a time is the arrow keys on an opened one; trying is Try It |
-| A proposal and what is built | `Comparison` over the canvas, `Changes` | they stand under each other already: `near / proposal`. What Changed opens its list beside the frame, as in `near / as-built` **[D]** |
-| Earlier drawings | `StateVersions`, `EntryVersions`, over the canvas | in the frame's own place, with Earlier, Later and Bring Back over it **[D]** |
+| A proposal and what is built | `Comparison` over the canvas, `Changes` | they stand under each other already: `near / proposal`. What Changed opens the product's list beside the two: `near / what-changed` |
+| Earlier drawings | `StateVersions`, `EntryVersions`, over the canvas | in the frame's own place, with Earlier, Later and Bring Back over it: `near / earlier` |
 | Design, Book: Screens | grid of `ScreenCard` | the canvas at the first built band |
 | Design, Book: Components, Assets | grids of `EntryCard` | two bands after the screens: `kinds / usual`. A press on one opens its facts beside the canvas, `EntryDetail` without its picture |
 | Design, Book: Colours, Typography, Spacing | lists, cards of values | **stay**. They are values with names and uses, read and compared as lists; nothing in them has a size or a state |
@@ -32,7 +36,7 @@ It replaces, in `SPEC.md`: 3.1 (the head), 3.4, 3.5, and the pages `design-view-
 | A story's page: "… looks as drawn" | `DesignLine`, a picture of 44 × 52, which opens the design | one small window over the lines; the small pictures go: `in-story / usual`, `in-story / moved` |
 | A design's sub-task | no lines of designs, or the same `DesignLine` | the same small window, at its own designs |
 | The Lead's chat, and a session of the Designer or a Builder | words only; steps say "Edits the design" | a small window under the message: `in-chat / usual` |
-| A task's activity: a message of the Designer, "Drew Tip at checkout" | words only | the same window under the comment, not drawn a second time |
+| A task's activity: a message of the Designer, "Drew Tip at checkout" | words only | the same window under the comment: `in-story / activity` |
 | The approve box | `MakeTask`: names only | a small window over the names: `at-approval / usual` |
 | Taking back, made again, thrown away | a menu entry and a line in the status bar | **stay** words; "Go There" in the line flies to the design **[D]** |
 | Comments window | `Thread`, words | **stays**: the talk. A press flies to the pin, as today |
@@ -55,7 +59,7 @@ It replaces, in `SPEC.md`: 3.1 (the head), 3.4, 3.5, and the pages `design-view-
 - In a story, a press on a line flies the window to that design and marks the line; a second press opens it. In the approve box an unticked design fades.
 - It starts again where it started each time its page is opened; nothing is kept for it.
 
-**In a chat** the window comes from what the agent did anyway. A turn that drew, offered or compared a design (`present` in `ide-factory/src/design.rs` has the frame) gives its last message that spot: one window per message, at most one line of designs. Reading alone gives none. No tool, no argument and no word more for the agent. A message keeps the spot, not a picture: it shows the design as it is now, or "This design is not in the book any more" **[D]**.
+**In a chat** the window comes from what the agent did anyway. A turn that drew, offered or compared a design (`present` in `ide-factory/src/design.rs` has the frame) gives its last message that spot: one window per message, at most one line of designs. Reading alone gives none. No tool, no argument and no word more for the agent. A message keeps the spot, not a picture: it shows the design as it is now, or "This design is not in the book any more", one line in the window's place (`in-story / gone`).
 
 ## 1. What is the product's and what is new
 
@@ -145,6 +149,20 @@ Enter or a double click makes the page fill the view, on the same canvas, never 
 ### What was built: `near / as-built`
 
 The line "As built", "#52, 14:20", under the design: the captured screen, or the Tester's picture where there is none. Each state says "Matches" or "2 differences". The chosen one has its differences beside it and the steps Looks Right and Send Back With a Note, which writes there.
+
+### What changed: `near / what-changed`, `near / what-changed-long`
+
+"What Changed" of a proposal opens its list beside the frames, the product's `Differences` as it is: "Changed from the built screen", then "Styles of this page". The built screen and the proposal stay where they stand, one above the other.
+The list lies in the view, not on the sheet: at the right of the frames, or at the left where there is more room, as tall as the view allows, and it scrolls in itself. Code is coloured and cut at the edge. "The product changed since" stands first when it is so. It follows the frame that is chosen; Escape or its cross closes it and gives the focus back to the frame.
+
+### Earlier drawings: `near / earlier`, `near / no-earlier`
+
+"Earlier Drawings" of the frame's menu puts the drawing before this one in the frame's own place, at the same size. Over it: Earlier, "2 of 4", Later, Bring Back, Back to Now. Under it when, who, and the note. Going back and forth in one place shows what moved; the list of versions, the slider and "Side by side" go.
+
+- "1 of 4" is the oldest. Later from the newest earlier one is the drawing of now. ← and → do the same while it is shown; Escape is Back to Now.
+- Bring Back is there where the page can be changed. The drawing of now is kept as an earlier one.
+- Without one: Earlier and Later are off, "Now" stands between them, and under them "No earlier drawings on this computer. Git has those that were committed." When they can't be read: "The earlier drawings could not be read", with the reason.
+- A component or an asset has the same, without Bring Back, and "No earlier version of this design is kept".
 
 ### Comments
 
@@ -240,9 +258,3 @@ In the owner's picture the list says "Screens 0" over hundreds of screens. `Book
 8. The whole way without a pointer: find, fly, choose, approve, open, back to the same place with the focus.
 9. With Follow off, an agent that draws moves nothing. With it on, no call and no token more than without.
 10. Data from before: the remembered zoom per page is left alone; the canvas starts at the top. `factory.design.decide` with a page and a step still works, for links in old messages, and goes to the place in section 0.
-
-## 9. Open, for the owner
-
-1. The Design view of Work (`WorkDesign`, with its steps Brief, Options, Chosen, Built) goes, and its steps become places on the canvas. Drawn so; it takes away a page he has today.
-2. May the switch "Built / Coming Next" go, with what is coming placed first? Drawn gone.
-3. Is a built screen shown a second time above its proposal, or does a proposal stand only under the original? Drawn twice.
