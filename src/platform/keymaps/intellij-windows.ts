@@ -601,6 +601,8 @@ export const intellijWindows: Record<string, string[]> = {
   "factory.design.frameDown": ["Down"],
   "factory.design.frameLeft": ["Left"],
   "factory.design.frameRight": ["Right"],
+  "factory.design.earlierDrawing": ["Left"],
+  "factory.design.laterDrawing": ["Right"],
   "factory.design.viewUp": ["PageUp"],
   "factory.design.viewDown": ["PageDown"],
   "factory.design.top": ["Home"],

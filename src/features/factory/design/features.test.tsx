@@ -506,12 +506,35 @@ describe("the answers", () => {
     book = bookOf({
       pay: [
         at("where", "Where", "built", { approval: approval(952) }),
-        at("tip", "Tip", "built", { approval: approval(952), differences: 2 }),
+        at("tip", "Tip", "built", {
+          approval: approval(952),
+          differences: 2,
+          built: {
+            candidate: "A",
+            picture: null,
+            checked: null,
+            differences: [],
+            frames: [
+              {
+                frame: "tip/one",
+                state: "usual",
+                document: "tip-built",
+                differences: [{ kind: "text", at: "h1", was: "Tip", now: "Tips" }],
+              },
+            ],
+            by: "Tester-1",
+            atMs: 1,
+            accepted: false,
+          },
+        }),
       ],
     });
     await toFeature("pay");
     await run("compare", { feature: "pay" });
-    expect(useDesign.getState()).toMatchObject({ page: "tip", compare: { of: "built", id: "tip/one/usual" } });
+    expect(useDesign.getState().page).toBe("tip");
+    // Under its design, where what differs stands beside it.
+    await waitFor(() => expect(useDesign.getState().selection).toEqual(["tip/one/usual#built"]));
+    expect(useCanvas.getState().beside).toMatchObject({ frame: "tip/one/usual#built", label: "1 difference" });
   });
 });
 

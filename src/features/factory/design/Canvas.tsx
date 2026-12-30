@@ -19,7 +19,6 @@ import {
   type ReactNode,
 } from "react";
 import clsx from "clsx";
-import { executeAction } from "@/platform/actions";
 import { setContext } from "@/platform/context";
 import { useTx } from "@/platform/i18n";
 import type { DesignBook, DesignComment } from "@/platform/ipc";
@@ -27,7 +26,7 @@ import { reducedMotion } from "@/platform/motion";
 import { projectIdentity, useProject } from "@/platform/project";
 import { IconButton, showContextMenu } from "@/ui";
 import { LARGE_CANVAS, openLargeCanvas, showBeside, showInPlace, type CanvasPlace, type FlyOptions } from "./canvasApi";
-import { BesideCard, Cursor, CURSOR_COLOURS, FrameToolbar, NewComment, Pin, PinCard } from "./CanvasCards";
+import { BesideCard, Cursor, CURSOR_COLOURS, FrameToolbar, NewComment, Pin, PinCard, UnderFrame } from "./CanvasCards";
 import { Drawings, factsOf, FrameHits, MARK_ROOM, pictureOf } from "./CanvasFrames";
 import { Names } from "./CanvasNames";
 import {
@@ -82,7 +81,7 @@ import { keptPicturesMoving, wantKeptPictures } from "./keptPictures";
 import { WHOLE_BOOK } from "./model";
 import { frameAt, framesIn, nearestFrame, nextFrame, type PlacedFrame, type Placement } from "./place";
 import { placementOf } from "./placement";
-import { openComment, useDesign, writeAt, type Compare } from "./state";
+import { openComment, useDesign, writeAt } from "./state";
 import { ThreadActions, ThreadMessages } from "./Thread";
 import {
   boundsOf,
@@ -149,14 +148,6 @@ function pinOf(p: Placement, c: Pick<DesignComment, "page" | "frame" | "frameSta
   const on = frame ?? frameAt(p, c.frame);
   return on && { frame: on, x: c.x, y: c.y };
 }
-
-/** The drawing before a comment stands in the frame's own place. */
-const showBefore = (before: Compare) =>
-  void executeAction("factory.design.earlier", {
-    frame: before.id.split("/").slice(0, 2).join("/"),
-    key: before.of === "entry" ? `entry:${before.id}` : before.id,
-    ...("atMs" in before && { atMs: before.atMs }),
-  });
 
 const partOf = ({ frame, x, y }: { frame: Rect; x: number; y: number }): Point => ({
   x: frame.x + x * frame.width,
@@ -882,6 +873,7 @@ export function DesignCanvas({ id, book, label, start, marked, faded, still, not
               faded={fades}
               marks={ui?.marks ?? NO_MARKS}
               bare={namesBeside(placement, view.zoom, screen, around)}
+              uncaptioned={inPlace?.under ? inPlace.frame : null}
               onOpen={onOpen}
               onGo={onGo}
             />
@@ -922,7 +914,7 @@ export function DesignCanvas({ id, book, label, start, marked, faded, still, not
               label={tx`Comment ${thread.number}`}
             >
               <ThreadMessages comment={thread} />
-              <ThreadActions comment={thread} onBefore={showBefore} onResolved={focus} />
+              <ThreadActions comment={thread} onResolved={focus} />
             </PinCard>
           )}
           {writing && writingPin && (
@@ -946,9 +938,12 @@ export function DesignCanvas({ id, book, label, start, marked, faded, still, not
             />
           )}
           {inPlace && shownIn ? (
-            <FrameToolbar frame={onScreen(view, shownIn)} screen={screen} around={around}>
-              {inPlace.steps}
-            </FrameToolbar>
+            <>
+              <FrameToolbar frame={onScreen(view, shownIn)} screen={screen} around={around} label={inPlace.label}>
+                {inPlace.steps}
+              </FrameToolbar>
+              {inPlace.under && <UnderFrame frame={onScreen(view, shownIn)}>{inPlace.under}</UnderFrame>}
+            </>
           ) : (
             Steps &&
             cursorFrame && (

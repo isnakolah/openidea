@@ -246,10 +246,14 @@ export function showBeside(card: BesideFrame | null): void {
 export interface InPlaceOfFrame {
   /** The key of the frame. */
   frame: string;
-  /** At the frame's own size at 100 %. */
+  /** At the frame's own size at 100 %; `null` leaves the frame as it is. */
   content: ReactNode;
   /** In the frame's toolbar instead of its steps. */
   steps: ReactNode;
+  /** The name of the toolbar then, for a screen reader. */
+  label?: string;
+  /** Under the frame, instead of its caption. */
+  under?: ReactNode;
   /** It was closed with Escape, or another one took its place. Not called for `showInPlace(null)`. */
   onClose?: () => void;
 }

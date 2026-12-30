@@ -32,6 +32,7 @@ import {
 import { useDesign } from "./state";
 import { StoryField } from "./StoryField";
 import { drawnArea, type Size, type View } from "./viewport";
+import { builtLine } from "./asBuilt";
 import styles from "./Canvas.module.css";
 
 /** Narrower than this a line has no room for the standing in words, or for its step. */
@@ -215,7 +216,8 @@ function useRunFacts(book: DesignBook) {
     const frame = book.frames.find((f) => f.id === run.of[0]);
     if (run.role === "built")
       return { title: frame?.title ?? page.title, standing: null, said: tx("Built"), step: undefined };
-    if (run.role === "asBuilt") return { title: tx("As built"), standing: null, said: null, step: undefined };
+    if (run.role === "asBuilt")
+      return { title: tx("As built"), standing: null, said: builtLine(page), step: undefined };
     // The first of a design's own lines has its name; the others are told apart by their screen.
     const own = design.stacks.flatMap((s) => s.runs.filter((r) => r.role === "proposal" || r.role === "option"));
     const several = own.length > 1 && run.role === "proposal" && frame && frame.title !== page.title;

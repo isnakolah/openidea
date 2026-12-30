@@ -180,6 +180,36 @@
 .caption svg {
   vertical-align: -2px;
 }
+/* What is said about an earlier drawing, over whatever stands under its frame. */
+.under {
+  position: absolute;
+  z-index: 3;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 2px 6px;
+  border-radius: var(--radius-small);
+  background: var(--bg-island);
+  color: var(--fg-secondary);
+  font-size: 11px;
+  line-height: 18px;
+}
+.under b {
+  color: var(--fg);
+  font-weight: 400;
+}
+.under > span {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.which {
+  display: inline-flex;
+  justify-content: center;
+  min-width: 40px;
+  padding: 0 var(--space-1);
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
 .marks {
   position: absolute;
   display: flex;
@@ -476,6 +506,10 @@ button.title:hover b {
   position: absolute;
   z-index: 4;
 }
+/* Several built screens have no step together. */
+.acts:has(> [role="toolbar"]:empty) {
+  display: none;
+}
 .acts > [role="toolbar"],
 .tools > [role="toolbar"] {
   display: flex;
@@ -535,10 +569,4 @@ button.title:hover b {
 }
 .track:hover > i {
   background-color: var(--scrollbar-thumb-hover);
-}
-
-/* The switch between the states of a frame, on a page of one design. */
-.states {
-  display: inline-flex;
-  min-width: 0;
 }

@@ -28,21 +28,13 @@ import { act, onlyHere, refreshFactory, refused, setDraft, useFactory } from "..
 import type { Anchor } from "./anchor";
 import type { CanvasPlace, FlyOptions } from "./canvasApi";
 import { storyOf, type Feature, type Wanted } from "./features";
-import { groupsOn, isEditable, isToChoose, pagesOn, spotOf, stateOf, WHOLE_BOOK } from "./model";
+import { groupsOn, isEditable, pagesOn, spotOf, stateOf, WHOLE_BOOK } from "./model";
 import type { PlacedFrame } from "./place";
 import { placementOf } from "./placement";
 import type { Show } from "./standing";
 
 export type DesignView = "book" | "canvas" | "history";
 export type CommentFilter = "open" | "resolved" | "all";
-
-/**
- * What is compared: an entry or a state beside an earlier drawing of it, or a state beside the built
- * one it was copied from. `digest` picks the earlier one, `atMs` the one of that time.
- */
-export type Compare =
-  | { of: "entry" | "state"; id: string; digest: string | null; atMs?: number | null }
-  | { of: "built"; id: string };
 
 /** Where a comment is, and on which state of its frame. */
 type CommentPlace = Anchor & { state?: string | null };
@@ -71,8 +63,6 @@ export interface DesignUi {
   only: Show | null;
   /** The feature whose story is being typed. */
   telling: string | null;
-  /** A decided page shows its options again. */
-  options: boolean;
   tool: "select" | "comment";
   /** The frames chosen on the canvas, by their keys in the placement. */
   selection: readonly string[];
@@ -95,7 +85,6 @@ export interface DesignUi {
   approving: boolean;
   /** Counts up when the list has to take the keyboard. */
   toList: number;
-  compare: Compare | null;
   filter: CommentFilter;
   /** Only comments this person wrote in. */
   author: string | null;
@@ -127,7 +116,6 @@ const FRESH: DesignUi = {
   searchedFrom: null,
   only: null,
   telling: null,
-  options: false,
   tool: "select",
   selection: [],
   comment: null,
@@ -140,7 +128,6 @@ const FRESH: DesignUi = {
   picked: null,
   approving: false,
   toList: 0,
-  compare: null,
   filter: "open",
   author: null,
   commentsShown: false,
@@ -217,7 +204,7 @@ function keepShelf(shelf: DesignShelf) {
 /** Goes to the first design of a shelf. */
 export function showShelf(shelf: DesignShelf) {
   keepShelf(shelf);
-  set({ ...NO_SEARCH, shelf, page: null, feature: null, options: false, renaming: null, ...CLEAR });
+  set({ ...NO_SEARCH, shelf, page: null, feature: null, renaming: null, ...CLEAR });
   goTo({ at: shelf === "built" ? "built" : "top" });
 }
 
@@ -407,7 +394,6 @@ const CLEAR = {
   selection: [],
   comment: null,
   writing: null,
-  compare: null,
   telling: null,
 } satisfies Partial<DesignUi>;
 
@@ -429,24 +415,18 @@ export function pageOf(s: Pick<DesignUi, "book" | "page" | "shelf">): string {
 
 export const shownPage = (s: DesignUi): DesignPage | undefined => s.book?.pages.find((p) => p.id === pageOf(s));
 
-/** Whether the canvas shows the options of `page` instead of its frames. */
-export function showsOptions(s: Pick<DesignUi, "book" | "page" | "shelf" | "options">): boolean {
-  const page = s.book?.pages.find((p) => p.id === pageOf(s));
-  return !!page?.choice && (isToChoose(page) || s.options);
-}
-
 /** Goes to a design and chooses its frame. */
-export function openPage(page: string, options = false) {
+export function openPage(page: string) {
   const shelf = get().book?.pages.find((p) => p.id === page)?.shelf;
   if (shelf && shelf !== get().shelf) keepShelf(shelf);
-  set({ page, options, ...(shelf ? { shelf } : {}), ...CLEAR });
+  set({ page, ...(shelf ? { shelf } : {}), ...CLEAR });
   goTo(page === WHOLE_BOOK ? { at: "top" } : { at: "design", design: page }, { choose: true });
 }
 
 /** Goes to the start of a feature. */
 export function openFeature(feature: string) {
   keepShelf("next");
-  set({ shelf: "next", page: null, feature, options: false, ...CLEAR });
+  set({ shelf: "next", page: null, feature, ...CLEAR });
   goTo({ at: "band", band: `coming:${feature}` });
 }
 
@@ -462,7 +442,7 @@ export function openFrame(spot: string) {
 }
 
 export const openEntry = (entry: string | null, kind?: DesignKind) =>
-  set({ view: "book", entry, compare: null, ...(kind ? { kind } : {}) });
+  set({ view: "book", entry, ...(kind ? { kind } : {}) });
 
 /** Goes to an entry: to its frame among the pages, else to its own place in the book. */
 export function openOnCanvas(entryId: string) {
@@ -479,7 +459,7 @@ export function openComment(id: string | null) {
   const comment = get().book?.comments.find((c) => c.id === id);
   if (!comment) return set({ comment: null });
   if (comment.frame !== null && comment.frameState !== null) showState(comment.frame, comment.frameState);
-  set({ view: "canvas", compare: null, comment: comment.id, writing: null, tool: "select" });
+  set({ view: "canvas", comment: comment.id, writing: null, tool: "select" });
 }
 
 /** The page an action is about: the one named, the one with the cursor when the list has the keyboard, else that of the chosen frame. */

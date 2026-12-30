@@ -33,11 +33,13 @@ export function FrameToolbar({
   frame,
   screen,
   around,
+  label = "This design",
   children,
 }: {
   frame: Rect;
   screen: Size;
   around: Around;
+  label?: string;
   children: ReactNode;
 }) {
   const [ref, size] = useSize();
@@ -50,8 +52,24 @@ export function FrameToolbar({
       {...{ [STEPS]: "" }}
       style={at ? { left: at.x, top: at.y } : { visibility: "hidden" }}
     >
-      <Toolbar aria-label="This design">{children}</Toolbar>
+      <Toolbar aria-label={label}>{children}</Toolbar>
     </div>
+  );
+}
+
+/** The least width of the words under a frame that is small on screen. */
+const WORDS_WIDTH = 220;
+
+/** Words about what is shown in a frame, in place of its caption. */
+export function UnderFrame({ frame, children }: { frame: Rect; children: ReactNode }) {
+  return (
+    <p
+      role="status"
+      className={styles.under}
+      style={{ left: frame.x, top: frame.y + frame.height + 3, width: Math.max(WORDS_WIDTH, frame.width) }}
+    >
+      {children}
+    </p>
   );
 }
 
