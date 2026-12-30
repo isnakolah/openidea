@@ -275,8 +275,12 @@ The tasks in the plan have no check ring when the project is Quick.
 
 A part "Workflow" stands above the team; the row "Finished work" goes. At its right the same "1 agent for a task".
 
-- **usual**, **with-checks**, **jira-and-pull-requests**: the steps that are on, in order, with arrows between them; the names and notes above, except Lands: note "In main". By pull request the last step is "Pull request", note "To main, reviewed by people", and You ask has "On the board, or a ticket in Jira". Narrow: they wrap.
-- **edit** (the page's Edit): the list with ticks in place of the steps. Saved with Save, dropped with Cancel, as the rest of the page.
+**Edit moves nothing**: reading and editing have the same rows, places and heights, in the part and below it.
+
+- All eight steps stand in both, in order, in a grid of columns of at least 180 px that fills the page: a slot of 18 px, the name, and the note under it. The cell is at least 52 px high, its note at least 22. There are no arrows. A step that is off is faint, name, note and face.
+- **usual**, **with-checks**, **jira-and-pull-requests**, **narrow**: the slot has the face of who does it (or the step's icon). The part's head says "Quick", "With Checks" or "Your own steps", then "1 agent for a task". Names and notes as in the table above, except Lands: note "In main". By pull request the last step is "Pull request", note "To main, reviewed by people", and You ask has "On the board, or a ticket in Jira".
+- **edit**, **narrow-edit**: the tick stands in the slot, in place of the face; the whole cell presses it. You ask and Lands keep theirs. The menu of where it lands (22 px) stands in place of the note of Lands, and the choice Quick / With Checks in place of the word in the head. The ties of the steps are those of the setup head. Saved with Save, dropped with Cancel, as the rest of the page.
+- **edit-by-pull-request**: Checks first, Clean commits, Test and You look are ticked and fixed, each with the tooltip "A pull request needs every step."; Build and Whole suite are fixed as everywhere.
 - With Quick, the Committer's "Works on" is "Full tasks". "Comes to you" has "Work that is ready to land", while You look is on, in place of "Opening a pull request", and "Push fixes to an open pull request" is not listed, unless it lands by pull request.
 
 A change applies to tasks made after it. Tasks on the board keep the way they started. **[D]**
