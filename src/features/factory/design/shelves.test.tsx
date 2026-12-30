@@ -364,7 +364,10 @@ describe("a frame that is removed", () => {
     expect(has()).toBe(false);
     expect(book.comments.some((c) => c.frame === TIP)).toBe(false);
     expect(last()).toMatchObject({ level: "info", title: `Removed “${name}”.` });
-    expect(last().actions).toEqual([expect.objectContaining({ label: "Undo", undo: true })]);
+    expect(last().actions).toEqual([
+      expect.objectContaining({ label: "Undo", undo: true }),
+      expect.objectContaining({ label: "Go There" }),
+    ]);
     await act(async () => last().actions![0]!.run());
     await waitFor(() => expect(has()).toBe(true));
     expect(sent().at(-1)).toEqual({ type: "designPutBack", page: "checkout-tip", frame: TIP });

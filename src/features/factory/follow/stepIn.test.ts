@@ -104,6 +104,12 @@ describe("where the thing in the picture lives", () => {
     expect(tip({ kind: "talk" })).toBeNull();
   });
 
+  it("of a drawing is the canvas", () => {
+    expect(tip({ kind: "other", verb: "edit", object: "the design" })).toBe("Open on the Canvas");
+    expect(tip({ kind: "other", verb: "write", object: "order bar" })).toBe("Open on the Canvas");
+    expect(tip({ kind: "other", verb: "use", object: "Designs" })).toBeNull();
+  });
+
   it("of a plan is its ticket or its task", () => {
     expect(tip({ kind: "plan", task: null, object: "ORD-820" })).toBe("Open the Ticket");
     expect(tip({ kind: "plan", task: null, object: "#53" })).toBe("Open the Task");

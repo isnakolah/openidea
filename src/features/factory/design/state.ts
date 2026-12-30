@@ -633,6 +633,12 @@ export async function removeGroup(id: string) {
 export async function removeFrame({ id, page, title }: DesignFrame) {
   // Asked for before the change, so that it is of the project the frame is in.
   const undo = onlyHere(() => void putBack(page, id));
+  const project = projectKey();
+  // Loaded when it is pressed: the canvas is built on this file.
+  const goThere = async () => {
+    const { openLargeCanvas } = await import("./canvasApi");
+    if (projectKey() === project) await openLargeCanvas({ at: "design", design: page }, { choose: true, focus: true });
+  };
   if (!(await change({ type: "designFrameRemove", frame: id, state: null }))) return;
   notifications().notify({
     level: "info",
@@ -641,7 +647,10 @@ export async function removeFrame({ id, page, title }: DesignFrame) {
     verbatim: true,
     userInitiated: true,
     system: false,
-    actions: [{ label: tx("Undo"), undo: true, run: undo }],
+    actions: [
+      { label: tx("Undo"), undo: true, run: undo },
+      { label: tx("Go There"), run: () => void goThere() },
+    ],
   });
 }
 

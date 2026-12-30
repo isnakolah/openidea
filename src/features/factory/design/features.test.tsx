@@ -544,7 +544,7 @@ describe("the answers", () => {
     expect(host.designTakeBack.mock.calls).toEqual([["approval-952"]]);
     expect(told()).toMatchObject({ title: "The pay", body: "The approval is taken back." });
     const [again] = told().actions!;
-    expect(again!.label).toBe("Approve Again");
+    expect(told().actions!.map((a) => a.label)).toEqual(["Approve Again", "Go There"]);
     await act(async () => again!.run());
     await waitFor(() => expect(asked()).toEqual([{ groups: ["pay"] }]));
     expect(screen.queryByRole("dialog", { name: "Approve" })).toBeNull();
