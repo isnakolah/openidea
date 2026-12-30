@@ -4,13 +4,10 @@
 use crate::compose::{Shared, laid_out};
 use crate::draw::page_at;
 use crate::files::{self, state_file};
+use crate::place::alone;
 use ide_core::{IdeError, IdeResult};
 use serde_json::{Map, json};
 use std::path::{Path, PathBuf};
-
-const BETWEEN: f64 = 80.0;
-const BETWEEN_ROWS: f64 = 200.0;
-const TITLE: f64 = 260.0;
 
 /// Writes one board per state and `canvas.json` into `out`, and answers their paths.
 pub fn canvas(root: &Path, page: &str, out: &Path) -> IdeResult<Vec<PathBuf>> {
@@ -20,46 +17,46 @@ pub fn canvas(root: &Path, page: &str, out: &Path) -> IdeResult<Vec<PathBuf>> {
     std::fs::create_dir_all(out).map_err(files::io(out))?;
 
     let (mut boards, mut notes, mut order, mut written) = (Map::new(), Map::new(), Vec::new(), Vec::new());
-    let mut y = 0.0;
-    let rows = std::iter::once(None).chain(page.rows.iter().map(Some));
-    for row in rows {
-        let frames: Vec<_> =
-            book.frames.iter().filter(|f| f.page == page.id && f.row.as_ref() == row.map(|r| &r.id)).collect();
-        if frames.is_empty() {
+    let mut rows = Vec::new();
+    for row in std::iter::once(None).chain(page.rows.iter().map(Some)) {
+        let mut frames =
+            book.frames.iter().filter(|f| f.page == page.id && f.row.as_ref() == row.map(|r| &r.id)).peekable();
+        if frames.peek().is_none() {
             continue;
         }
-        let (mut x, mut tall) = (0.0, 0.0_f64);
+        let mut drawings = Vec::new();
         for frame in frames {
             for state in &frame.states {
                 let path = state_file(page.shelf, &page.id, frame.name(), &state.id);
                 let Some(html) = files::drawing_file(root, &path)? else { continue };
                 let size = (state.width.unwrap_or(frame.width), state.height.unwrap_or(frame.height));
-                let (styles, body) = laid_out(root, &shared, page, &html, size)?;
-                let title = if frame.states.len() > 1 {
-                    format!("{}: {}", frame.title, state.title)
-                } else {
-                    frame.title.clone()
-                };
-                let name = format!("{}_{}.dc.html", camel(frame.name()), camel(&state.id));
-                let file = out.join(&name);
-                ide_vfs::write_atomic(&file, board(&title, shared.theme, &styles, &body, size).as_bytes())?;
-                written.push(file);
-                boards.insert(
-                    name.clone(),
-                    json!({ "x": x as i64, "y": y as i64, "w": size.0 as i64, "h": size.1 as i64, "title": title, "page": page.id }),
-                );
-                order.push(name);
-                x += size.0 + BETWEEN;
-                tall = tall.max(size.1);
+                drawings.push((frame, state, html, size));
             }
+        }
+        rows.push((row, drawings));
+    }
+    let sizes: Vec<Vec<_>> = rows.iter().map(|(_, drawings)| drawings.iter().map(|d| d.3).collect()).collect();
+    for ((row, drawings), place) in rows.into_iter().zip(alone(&sizes)) {
+        for ((frame, state, html, size), x) in drawings.into_iter().zip(place.xs) {
+            let (styles, body) = laid_out(root, &shared, page, &html, size)?;
+            let title =
+                if frame.states.len() > 1 { format!("{}: {}", frame.title, state.title) } else { frame.title.clone() };
+            let name = format!("{}_{}.dc.html", camel(frame.name()), camel(&state.id));
+            let file = out.join(&name);
+            ide_vfs::write_atomic(&file, board(&title, shared.theme, &styles, &body, size).as_bytes())?;
+            written.push(file);
+            boards.insert(
+                name.clone(),
+                json!({ "x": x as i64, "y": place.y as i64, "w": size.0 as i64, "h": size.1 as i64, "title": title, "page": page.id }),
+            );
+            order.push(name);
         }
         if let Some(row) = row {
             notes.insert(
                 format!("title-{}", row.id),
-                json!({ "x": 0, "y": (y - TITLE) as i64, "text": row.title, "kind": "title1", "maxW": x as i64, "page": page.id }),
+                json!({ "x": 0, "y": place.title_y as i64, "text": row.title, "kind": "title1", "maxW": place.width as i64, "page": page.id }),
             );
         }
-        y += tall + BETWEEN_ROWS + TITLE;
     }
     let canvas = json!({
         "v": 3,

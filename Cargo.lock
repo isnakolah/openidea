@@ -4815,6 +4815,7 @@ version = "0.1.63"
 dependencies = [
  "base64 0.22.1",
  "blake3",
+ "criterion",
  "dom_query",
  "ide-core",
  "ide-vfs",

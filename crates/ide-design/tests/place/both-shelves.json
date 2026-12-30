@@ -1,0 +1,186 @@
+{
+  "about": "A group with pages on both shelves has a band on each; the parts of a feature and the rows of a page begin new lines.",
+  "book": {
+    "groups": [
+      {
+        "id": "orders",
+        "parts": [
+          {
+            "id": "first",
+            "title": "First"
+          },
+          {
+            "id": "second",
+            "title": "Second"
+          }
+        ]
+      }
+    ],
+    "pages": [
+      {
+        "id": "filter",
+        "shelf": "next",
+        "group": "orders",
+        "part": "second",
+        "frames": [
+          {
+            "id": "bar",
+            "width": 400,
+            "height": 300,
+            "states": [
+              {
+                "id": "usual",
+                "from": "list/table/usual"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "sort",
+        "shelf": "next",
+        "group": "orders",
+        "part": "first",
+        "frames": [
+          {
+            "id": "sort",
+            "width": 400,
+            "height": 300,
+            "states": [
+              {
+                "id": "usual"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "rest",
+        "shelf": "next",
+        "group": "orders",
+        "frames": [
+          {
+            "id": "rest",
+            "width": 400,
+            "height": 300,
+            "states": [
+              {
+                "id": "usual"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "list",
+        "shelf": "built",
+        "group": "orders",
+        "rows": [
+          {
+            "id": "top",
+            "title": "Top"
+          },
+          {
+            "id": "low",
+            "title": ""
+          }
+        ],
+        "frames": [
+          {
+            "id": "table",
+            "width": 400,
+            "height": 300,
+            "states": [
+              {
+                "id": "usual"
+              }
+            ],
+            "row": "top"
+          },
+          {
+            "id": "foot",
+            "width": 400,
+            "height": 300,
+            "states": [
+              {
+                "id": "usual"
+              }
+            ],
+            "row": "low"
+          },
+          {
+            "id": "head",
+            "width": 400,
+            "height": 300,
+            "states": [
+              {
+                "id": "usual"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "detail",
+        "shelf": "built",
+        "group": "orders",
+        "rows": [
+          {
+            "id": "only",
+            "title": "Only"
+          }
+        ],
+        "frames": [
+          {
+            "id": "card",
+            "width": 400,
+            "height": 300,
+            "states": [
+              {
+                "id": "usual"
+              }
+            ],
+            "row": "only"
+          }
+        ]
+      }
+    ]
+  },
+  "places": {
+    "sheet": [1800, 4980],
+    "bands": [
+      ["coming:orders", 540, 2130, 3],
+      ["built:orders", 3610, 1370, 2]
+    ],
+    "lines": [
+      ["coming:orders", 240, 840],
+      ["coming:orders", 1000, 2060],
+      ["coming:orders", 2220, 2670],
+      ["built:orders", 3310, 4980]
+    ],
+    "titles": [
+      ["part:orders/first", 0, 240, 1800],
+      ["part:orders/second", 0, 1000, 1800],
+      ["row:list/top", 0, 4070, 400],
+      ["row:detail/only", 560, 3460, 400]
+    ],
+    "designs": [
+      ["sort", 0, 540, 400, 300],
+      ["filter", 0, 1300, 400, 760],
+      ["rest", 0, 2370, 400, 300],
+      ["list", 0, 3610, 400, 1370],
+      ["detail", 560, 3610, 400, 300]
+    ],
+    "frames": [
+      ["sort/sort/usual", "proposal", 0, 540, 400, 300],
+      ["list/table/usual@filter", "built", 0, 1300, 400, 300],
+      ["filter/bar/usual", "proposal", 0, 1760, 400, 300],
+      ["rest/rest/usual", "proposal", 0, 2370, 400, 300],
+      ["list/head/usual", "built", 0, 3610, 400, 300],
+      ["detail/card/usual", "built", 560, 3610, 400, 300],
+      ["list/table/usual", "built", 0, 4220, 400, 300],
+      ["list/foot/usual", "built", 0, 4680, 400, 300]
+    ],
+    "coming": [["list/table/usual", "filter/bar/usual"]]
+  }
+}
