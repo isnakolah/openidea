@@ -42,7 +42,6 @@ import {
   keptPlace,
   keptView,
   LARGE,
-  LEAST_LIVE_ZOOM,
   LOOK_WIDTH,
   lookOn,
   namesBeside,
@@ -60,6 +59,7 @@ import {
   viewAt,
   viewOf,
   wantsLive,
+  withFrames,
   zoomed,
 } from "./canvasRules";
 import {
@@ -791,8 +791,7 @@ export function DesignCanvas({ id, book, label, start, marked, faded, still, not
   const kept = useMemo(() => {
     // What has the keyboard, or is shown at a frame, does not go while it is out of view.
     const extra = [cursor, tried, inPlace?.frame].flatMap((key) => (key && placement.frameByKey.get(key)) || []);
-    const all = new Set([...near, ...extra]);
-    return all.size === near.length ? near : [...all];
+    return withFrames(placement, near, extra);
   }, [near, cursor, tried, inPlace?.frame, placement]);
   const live = useLive((s) => s.live.get(id));
   const fades = useMemo(
@@ -899,7 +898,8 @@ export function DesignCanvas({ id, book, label, start, marked, faded, still, not
             <Drawings
               book={book}
               frames={kept}
-              live={view.zoom < LEAST_LIVE_ZOOM ? undefined : live}
+              // Also below the least zoom until the canvas rests: a zoom back would load them all again.
+              live={live}
               tried={tried}
               faded={fades}
               inPlace={inPlace}

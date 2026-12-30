@@ -354,3 +354,100 @@ test("Design in the bar over the board leads to the canvas, and back to where it
   await expect.poll(async () => (await seen(page)).at).toBe(left);
   done();
 });
+
+interface PaintWatch {
+  faults: string[];
+  zooms: number[];
+  painted: number;
+  looks: number;
+  stop(): void;
+}
+
+test("zooming out and in leaves no frame's place white, empty or loaded anew", async ({ page }) => {
+  test.slow();
+  const done = await open(page, "CanvasLarge");
+  await page.evaluate(async () => {
+    document.documentElement.dataset.theme = "dark";
+    const load = (path: string) => import(/* @vite-ignore */ `/src/${path}`);
+    await (await load("platform/actions.ts")).executeAction("factory.design.open");
+  });
+  const painted = sheet(page).locator("iframe[data-painted]");
+  await expect(painted.first()).toBeAttached();
+  await overSheet(page);
+  await page.evaluate(() => {
+    const root = document.querySelector<HTMLElement>("[data-design-canvas=design]")!;
+    const world = root.querySelector<HTMLElement>("[data-drawing]")!.parentElement!;
+    const isLight = (el: Element) => {
+      const parts =
+        getComputedStyle(el)
+          .backgroundColor.match(/[\d.]+/g)
+          ?.map(Number) ?? [];
+      return (parts[3] ?? 1) > 0 && Math.min(parts[0] ?? 0, parts[1] ?? 0, parts[2] ?? 0) > 180;
+    };
+    const watch: PaintWatch = { faults: [], zooms: [], painted: 0, looks: 0, stop: () => (running = false) };
+    let running = true;
+    // The same element added again was moved, and a document that is moved loads again.
+    const known = new WeakSet<Node>(world.children);
+    const moves = new MutationObserver((all) => {
+      for (const node of all.flatMap((one) => [...one.addedNodes])) {
+        if (known.has(node)) watch.faults.push(`moved: ${(node as HTMLElement).dataset.drawing}`);
+        known.add(node);
+      }
+    });
+    moves.observe(world, { childList: true });
+    const look = () => {
+      if (!running) return moves.disconnect();
+      const view = root.getBoundingClientRect();
+      watch.looks++;
+      watch.zooms.push(new DOMMatrix(world.style.transform).a);
+      for (const el of world.querySelectorAll<HTMLElement>("[data-drawing]")) {
+        const box = el.getBoundingClientRect();
+        if (box.bottom < view.top || box.top > view.bottom || box.right < view.left || box.left > view.right) continue;
+        const key = el.dataset.drawing!;
+        const below = el.querySelector("[data-sheet], img");
+        const place = below ?? el.firstElementChild;
+        if (!place) watch.faults.push(`empty: ${key}`);
+        else if (isLight(place)) watch.faults.push(`light: ${key}`);
+        for (const page of el.querySelectorAll("iframe")) {
+          const isPainted = page.hasAttribute("data-painted");
+          if (isPainted) watch.painted++;
+          else if (getComputedStyle(page).opacity !== "0") watch.faults.push(`not painted, but seen: ${key}`);
+          if (!below) watch.faults.push(`nothing below: ${key}`);
+        }
+      }
+      requestAnimationFrame(look);
+    };
+    (window as never as { paintWatch: PaintWatch }).paintWatch = watch;
+    look();
+  });
+  await page.keyboard.down("Control");
+  /* oxlint-disable no-await-in-loop -- one turn of the wheel after the other */
+  for (let round = 0; round < 2; round++) {
+    for (const turn of [20, -20])
+      for (let i = 0; i < 14; i++) {
+        await page.mouse.wheel(0, turn);
+        await page.waitForTimeout(16);
+      }
+    // At rest the drawings of the new view come, and the next round begins with them.
+    await expect(painted.first()).toBeAttached();
+    await page.waitForTimeout(300);
+  }
+  // At rest far out nothing is live, so what is zoomed into comes anew.
+  for (let i = 0; i < 14; i++) await page.mouse.wheel(0, 20);
+  await expect(sheet(page).locator("[data-drawing] iframe")).toHaveCount(0);
+  for (let i = 0; i < 14; i++) await page.mouse.wheel(0, -20);
+  await expect(painted.first()).toBeAttached();
+  /* oxlint-enable no-await-in-loop */
+  await page.keyboard.up("Control");
+  const seenThen = await page.evaluate(() => {
+    const { paintWatch } = window as never as { paintWatch: PaintWatch };
+    paintWatch.stop();
+    return { ...paintWatch, faults: [...new Set(paintWatch.faults)], stop: undefined };
+  });
+  expect(seenThen.faults).toEqual([]);
+  // It was near enough for live drawings, and too far for them.
+  expect(Math.min(...seenThen.zooms)).toBeLessThan(0.12);
+  expect(Math.max(...seenThen.zooms)).toBeGreaterThan(0.12);
+  expect(seenThen.painted).toBeGreaterThan(0);
+  done();
+});
