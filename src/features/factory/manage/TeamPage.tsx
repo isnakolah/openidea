@@ -4,7 +4,7 @@ import { executeAction } from "@/platform/actions";
 import { tx as translate, txTemplate, useTx } from "@/platform/i18n";
 import type { Delegation, FactorySnapshot, RoleSetup } from "@/platform/ipc";
 import { formatBinding } from "@/platform/keymap";
-import { Button, Checkbox, Icon, IconButton, Input, Menu, Select, T, tooltipAttrs, type SelectOption } from "@/ui";
+import { Button, Checkbox, Icon, IconButton, Menu, Select, T, tooltipAttrs, type SelectOption } from "@/ui";
 import { ToldDecision } from "../shared/DecisionLine";
 import { now, useNow } from "../shared/format";
 import { worded } from "../shared/hostWords";
@@ -13,7 +13,7 @@ import { withNames } from "../shared/names";
 import type { WithRepositories } from "../shared/repositoryTypes";
 import { RoleFace } from "../shared/RoleFace";
 import { goesOut, isQuick, looks, type WorkflowFacts } from "../shared/workflow";
-import { agentsSaid, WorkflowRow, WorkflowSteps } from "../shared/WorkflowSteps";
+import { WorkflowGrid, WorkflowWay } from "../shared/WorkflowSteps";
 import { useFactory } from "../store";
 import { Changed, toProblem } from "./Changed";
 import { CommitRules } from "./CommitRules";
@@ -346,7 +346,6 @@ function Workflow({
   delegation: Delegation;
   edit: Editing | null;
 }) {
-  const tx = useTx();
   const chosen = edit?.draft.chosen ?? delegation;
   const target = edit?.draft.target.trim() || null;
   const facts: WorkflowFacts = {
@@ -356,35 +355,14 @@ function Workflow({
     jira: hasJira(factory),
     canOpenPullRequests: true,
   };
-  if (!edit)
-    return (
-      <Part title="Workflow" action={<span className={styles.muted}>{agentsSaid(chosen)}</span>}>
-        <WorkflowRow facts={facts} />
-      </Part>
-    );
+  const onChange =
+    edit &&
+    (({ steps, autoLand, landing }: Delegation) =>
+      // The branch of a pull request is typed, and read from its own field.
+      edit.choose({ steps, autoLand, ...(landing?.type !== chosen.landing?.type && { landing }) }));
   return (
-    <Part title="Workflow">
-      <div className={styles.workflow}>
-        <WorkflowSteps
-          facts={facts}
-          onChange={({ steps, autoLand, landing }) =>
-            // The branch of a pull request is typed, and read from its own field.
-            edit.choose({ steps, autoLand, ...(landing?.type !== chosen.landing?.type && { landing }) })
-          }
-        >
-          {goesOut(chosen) && (
-            <Input
-              className={styles.target}
-              aria-label={tx("Into branch")}
-              placeholder={tx("The repository's default branch")}
-              title={tx("Into branch")}
-              spellCheck={false}
-              value={edit.draft.target}
-              onChange={(e) => edit.set({ target: e.target.value })}
-            />
-          )}
-        </WorkflowSteps>
-      </div>
+    <Part title="Workflow" action={<WorkflowWay facts={facts} onChange={onChange} />}>
+      <WorkflowGrid facts={facts} onChange={onChange} />
     </Part>
   );
 }
@@ -392,6 +370,7 @@ function Workflow({
 function Delegated({ terms, edit }: { terms: Terms; edit: Editing | null }) {
   const tx = useTx();
   const { delegation: d, limits } = terms;
+  const { landing } = edit?.draft.chosen ?? d;
   return (
     <dl className={styles.facts}>
       <TextFact
@@ -412,6 +391,16 @@ function Delegated({ terms, edit }: { terms: Terms; edit: Editing | null }) {
         note={tx("for one attempt, when the work needs it")}
       />
       <ListFact name={tx("Protected")} field="protected" patterns={d.protected} none={tx("No folder")} edit={edit} />
+      {landing?.type === "pullRequest" && (
+        <TextFact
+          name={tx("Into branch")}
+          shown={landing.target ?? tx("The repository's default branch")}
+          text={edit?.draft.target ?? ""}
+          onText={(target) => edit?.set({ target })}
+          edit={edit}
+          placeholder={tx("The repository's default branch")}
+        />
+      )}
       <ReviewFact reviewMs={limits.reviewMs} edit={edit} />
     </dl>
   );

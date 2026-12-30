@@ -70,7 +70,8 @@ const patternsOf = (patterns: readonly string[]): ReactNode =>
 
 interface TextFactProps {
   name: string;
-  field: DraftField;
+  /** What can be wrong with it, where anything can. */
+  field?: DraftField;
   /** What it shows while it is no field. */
   shown: ReactNode;
   text: string;
@@ -79,15 +80,19 @@ interface TextFactProps {
   mono?: boolean;
   onPaste?: (e: ClipboardEvent<HTMLInputElement>) => void;
   note?: string;
+  /** Stands in the empty field, translated. */
+  placeholder?: string;
 }
 
-export function TextFact({ name, field, shown, text, onText, edit, mono, onPaste, note }: TextFactProps) {
+export function TextFact(props: TextFactProps) {
+  const { name, field, shown, text, onText, edit, mono, onPaste, note, placeholder } = props;
   const id = useId();
-  const wrong = edit?.read.errors[field];
+  const wrong = field && edit?.read.errors[field];
   return (
     <Fact name={name} id={edit ? id : undefined} wrong={wrong}>
       {edit ? (
         <Input
+          placeholder={placeholder}
           id={id}
           className={clsx(styles.text, mono && styles.mono)}
           mono={mono}

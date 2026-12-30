@@ -188,10 +188,16 @@ describe("the workflow", () => {
   const quick = () => with_({ steps: { checks: false, commits: false, test: false } });
   const part = () => within(screen.getByRole("region", { name: "Workflow" }));
   const names = () => [...document.querySelectorAll("[data-step] b")].map((b) => b.textContent);
+  const off = () => [...document.querySelectorAll("[data-off] b")].map((b) => b.textContent);
+  const ALL = ["You ask", "Checks first", "Build", "Clean commits", "Test", "You look", "Whole suite", "Lands"];
 
   it("tells the steps of a quick task, and what that means below", async () => {
     await show(quick());
-    expect(names()).toEqual(["You ask", "Build", "You look", "Whole suite", "Lands"]);
+    expect(names()).toEqual(ALL);
+    expect(off()).toEqual(["Checks first", "Clean commits", "Test"]);
+    expect(part().queryByRole("checkbox")).toBeNull();
+    expect(part().getByText("Quick")).toBeInTheDocument();
+    expect(part().getByText("In main")).toBeInTheDocument();
     expect(part().getByText("1 agent for a task")).toBeInTheDocument();
     expect(rowOf("Committer")).toHaveTextContent("Full tasks");
     expect(screen.getByText("Work that is ready to land")).toBeInTheDocument();
@@ -200,8 +206,30 @@ describe("the workflow", () => {
 
   it("has all the steps in a factory of the version before", async () => {
     await show(with_({ steps: undefined, autoLand: true }));
-    expect(names()).toEqual(["You ask", "Checks first", "Build", "Clean commits", "Test", "Whole suite", "Lands"]);
+    expect(names()).toEqual(ALL);
+    expect(off()).toEqual(["You look"]);
+    expect(part().getByText("With Checks")).toBeInTheDocument();
     expect(screen.getByText("Put finished work on main once it works")).toBeInTheDocument();
+  });
+
+  it("puts a tick in the place of a face, and the menu in the place of the note of Lands", async () => {
+    await show(quick());
+    const cell = (id: string) => document.querySelector<HTMLElement>(`[data-step="${id}"]`)!;
+    const faces = () =>
+      [...document.querySelectorAll("[data-step]")].filter((li) => li.querySelector("[data-role], svg"));
+    expect(faces()).toHaveLength(8);
+    await press("Edit");
+    expect(names()).toEqual(ALL);
+    expect(off()).toEqual(["Checks first", "Clean commits", "Test"]);
+    expect(part().getAllByRole("checkbox")).toHaveLength(6);
+    expect(within(cell("ask")).queryByRole("checkbox")).toBeNull();
+    expect(cell("build").querySelector("[data-role]")).toBeNull();
+    expect(cell("ask").querySelector("[data-role]")).not.toBeNull();
+    expect(within(cell("lands")).getByRole("button", { name: "Where it lands" })).toHaveTextContent("In main");
+    // The whole cell presses its tick.
+    await reactAct(async () => fireEvent.click(within(cell("commits")).getByText("A Committer")));
+    expect(part().getByRole("checkbox", { name: "Clean commits" })).toBeChecked();
+    expect(part().getByRole("radio", { name: "Quick" })).not.toBeChecked();
   });
 
   it("is saved with the page, and Cancel leaves it", async () => {
@@ -211,7 +239,7 @@ describe("the workflow", () => {
     expect(part().getByText("4 agents for a task")).toBeInTheDocument();
     await press("Cancel");
     expect(acted()).toEqual([]);
-    expect(names()).toHaveLength(5);
+    expect(off()).toHaveLength(3);
 
     await press("Edit");
     await reactAct(async () => fireEvent.click(part().getByRole("checkbox", { name: "Clean commits" })));
@@ -223,9 +251,16 @@ describe("the workflow", () => {
   it("has every step fixed on by pull request, whatever is stored", async () => {
     const steps = { checks: false, commits: true, test: false };
     await show(with_({ steps, autoLand: true, landing: { type: "pullRequest", target: null } }));
-    expect(names()).toHaveLength(8);
+    expect(names()).toEqual([...ALL.slice(0, -1), "Pull request"]);
+    expect(off()).toEqual([]);
+    expect(part().getByText("To main, reviewed by people")).toBeInTheDocument();
     expect(part().getByText("4 agents for a task")).toBeInTheDocument();
+    const facts = () => [...document.querySelectorAll("dt")].map((dt) => dt.textContent);
+    const before = facts();
+    expect(before).toContain("Into branch");
     await press("Edit");
+    expect(facts()).toEqual(before);
+    expect(names()).toEqual([...ALL.slice(0, -1), "Pull request"]);
     expect(part().getByRole("radio", { name: "With Checks" })).toBeChecked();
     for (const name of ["Checks first", "Clean commits", "Test", "You look"]) {
       const tick = part().getByRole("checkbox", { name });

@@ -6,7 +6,7 @@ import {
   chosenOf,
   isQuick,
   stepsOf,
-  stepsTaken,
+  stepsTold,
   withLanding,
   withStep,
   withWay,
@@ -104,15 +104,9 @@ describe("the steps", () => {
     for (const id of ["checks", "commits", "test", "look"] as const) expect(step(back, id).fixed).toBeNull();
   });
 
-  it("tells only the ones a task takes, and who reviews a pull request", () => {
-    expect(stepsTaken(facts(quick)).map((s) => s.name)).toEqual([
-      "You ask",
-      "Build",
-      "You look",
-      "Whole suite",
-      "Lands",
-    ]);
-    const out = stepsTaken(facts(byPull, { jira: true }));
+  it("tells all of them on the Team page, and who reviews a pull request", () => {
+    expect(stepsTold(facts(quick)).map((s) => s.id)).toEqual(stepsOf(facts(quick)).map((s) => s.id));
+    const out = stepsTold(facts(byPull, { jira: true }));
     expect(out[0]!.note).toBe("On the board, or a ticket in Jira");
     expect(out.at(-1)).toMatchObject({ name: "Pull request", note: "To main, reviewed by people" });
   });
