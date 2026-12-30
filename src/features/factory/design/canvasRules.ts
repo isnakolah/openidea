@@ -133,8 +133,10 @@ const fits = (p: Placement, zoom: number, screen: Size, { side }: Around) =>
 export const namesBeside = (p: Placement, zoom: number, screen: Size, around: Around) =>
   factsOf(p).line * zoom < LOW_LINE && screen.width - p.width * zoom - around.side >= BESIDE_ROOM;
 
+type Range = readonly [from: number, to: number];
+
 /** From where to where the view may be moved at a zoom. */
-function rangeOf(p: Placement, zoom: number, screen: Size, around: Around) {
+function rangeOf(p: Placement, zoom: number, screen: Size, around: Around): { x: Range; y: Range } {
   const width = p.width * zoom;
   const height = p.height * zoom + around.bottom;
   const middle = (screen.width - width) / 2;
@@ -144,7 +146,7 @@ function rangeOf(p: Placement, zoom: number, screen: Size, around: Around) {
   return {
     x: fits(p, zoom, screen, around) ? [left, left] : [screen.width - width - around.side, around.side],
     y: [Math.min(0, screen.height - height), 0],
-  } as const;
+  };
 }
 
 /**
@@ -153,8 +155,8 @@ function rangeOf(p: Placement, zoom: number, screen: Size, around: Around) {
  */
 export function clampView(view: View, p: Placement, screen: Size, around: Around, from?: View): View {
   const range = rangeOf(p, view.zoom, screen, around);
-  let [left, right] = range.x as readonly [number, number];
-  let [top, bottom] = range.y as readonly [number, number];
+  let [left, right] = range.x;
+  let [top, bottom] = range.y;
   if (from) {
     const was = rangeOf(p, from.zoom, screen, around);
     const share = Math.min(1, view.zoom / from.zoom);

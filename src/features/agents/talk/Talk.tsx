@@ -80,8 +80,8 @@ export function Talk(props: TalkProps) {
   // The end stays in view while the window, the dock or the box changes height, or a row does.
   const sizes = useRef<ResizeObserver | null>(null);
   /** The `ref` of each row: watched from when it is there until it leaves. */
-  const watched = useCallback((row: HTMLElement) => {
-    if (typeof ResizeObserver === "undefined") return () => {};
+  const watched = useCallback((row: HTMLElement | null) => {
+    if (!row || typeof ResizeObserver === "undefined") return () => {};
     const observer = (sizes.current ??= new ResizeObserver(() => {
       const el = list.current;
       if (el && atEnd.current) el.scrollTop = endOf(el);
