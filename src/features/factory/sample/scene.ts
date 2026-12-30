@@ -7,7 +7,8 @@ import { useProject } from "@/platform/project";
 import { provideSessionNow, toolWindowService } from "@/workbench/contributions";
 import { workScenes } from "./board";
 import { checksScenes } from "./checks";
-import { currentScene, setScene, type Scenes } from "./current";
+import { currentScene, setScene, type Scene, type Scenes } from "./current";
+import { tableDesign } from "./design";
 import { healthScenes } from "./health";
 import { besideLead } from "./lead";
 import { activityScenes } from "./scenes/activity";
@@ -96,8 +97,14 @@ const scenes: Scenes = Object.assign({}, ...sceneGroups);
 
 export { currentScene, setScene, type Scene } from "./current";
 
+/** A project with a factory has a design book: what the Lead says leads to designs in it. */
+function withBook(scene: Scene | null): Scene | null {
+  if (scene?.factory) scene.design ??= tableDesign();
+  return scene;
+}
+
 const asked = isTauri() ? null : new URLSearchParams(location.search).get("factory");
-if (asked) setScene(scenes[asked]?.() ?? null);
+if (asked) setScene(withBook(scenes[asked]?.() ?? null));
 
 export function startScene(): () => void {
   const scene = currentScene();

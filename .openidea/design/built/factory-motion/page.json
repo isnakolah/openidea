@@ -1,7 +1,7 @@
 {
   "title": "Motion",
   "group": "factory",
-  "place": 220,
+  "place": 230,
   "frames": [
     {
       "id": "motion-ask",

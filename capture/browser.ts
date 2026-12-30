@@ -152,6 +152,26 @@ const toWholePixels = (part: ElementHandle<Element>) =>
     document.head.append(style);
   });
 
+/** Shows a frame at full strength, or as it was: the drawing keeps what fades it, and would fade its picture again. */
+const atFullStrength = (frame: ElementHandle<Element>, on: boolean) =>
+  frame.evaluate(
+    (el, [was, on]) => {
+      for (let e: Element | null = el; e; e = e.parentElement) {
+        if (!(e instanceof HTMLElement)) continue;
+        if (on && getComputedStyle(e).opacity !== "1") {
+          e.setAttribute(was, e.getAttribute("style") ?? "");
+          e.style.setProperty("opacity", "1", "important");
+        } else if (!on && e.hasAttribute(was)) {
+          const style = e.getAttribute(was)!;
+          if (style) e.setAttribute("style", style);
+          else e.removeAttribute("style");
+          e.removeAttribute(was);
+        }
+      }
+    },
+    ["data-capture-style", on] as const,
+  );
+
 /** Leaves on each frame a picture of what is seen of it. */
 async function pictureFrames(page: Page, part: ElementHandle<Element>) {
   const { width, height } = page.viewportSize()!;
@@ -168,7 +188,11 @@ async function pictureFrames(page: Page, part: ElementHandle<Element>) {
     };
     if (clip.width < 1 || clip.height < 1) continue;
     // oxlint-disable-next-line no-await-in-loop -- as above
+    await atFullStrength(frame, true);
+    // oxlint-disable-next-line no-await-in-loop -- as above
     const data = `data:image/png;base64,${(await page.screenshot({ clip })).toString("base64")}`;
+    // oxlint-disable-next-line no-await-in-loop -- as above
+    await atFullStrength(frame, false);
     const said: FramePicture = { data, left, top, width: clip.width, height: clip.height };
     // oxlint-disable-next-line no-await-in-loop -- as above
     await frame.evaluate((el, [name, value]) => el.setAttribute(name!, value!), [FRAME_PICTURE, JSON.stringify(said)]);

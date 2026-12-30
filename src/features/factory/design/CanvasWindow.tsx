@@ -2,12 +2,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTx } from "@/platform/i18n";
 import type { DesignBook } from "@/platform/ipc";
-import { Spinner } from "@/ui";
+import { Button, Spinner } from "@/ui";
 import { DesignCanvas } from "./Canvas";
 import type { CanvasPlace, DesignWindowProps } from "./canvasApi";
 import { targetOf } from "./canvasRules";
 import { placementOf } from "./placement";
-import { useDesign, wantBook } from "./state";
+import { loadBook, useDesign, wantBook } from "./state";
 import styles from "./Canvas.module.css";
 
 /** Where a window starts: at the built screen when its design was built since; `null` when it is gone. */
@@ -38,6 +38,7 @@ function useIsNear() {
 export function CanvasWindow({ id, start, height, label, marked, faded, still, bar, notes }: DesignWindowProps) {
   const tx = useTx();
   const book = useDesign((s) => s.book);
+  const error = useDesign((s) => s.error);
   const isRead = useDesign((s) => s.stamp !== null);
   useEffect(wantBook, []);
   // Where it starts is read when it appears.
@@ -54,6 +55,16 @@ export function CanvasWindow({ id, start, height, label, marked, faded, still, b
   // It was there when the window appeared, so the person may be elsewhere on the canvas by now.
   const [wasThere, setWasThere] = useState(false);
   if (found && !wasThere) setWasThere(true);
+  if (!book && error !== null)
+    return (
+      <p className={styles.unread} data-design-window={id}>
+        <span>{tx("The design book could not be read")}</span>
+        <span className={styles.reason}>{error}</span>
+        <Button size="small" onClick={() => void loadBook()}>
+          Try Again
+        </Button>
+      </p>
+    );
   if (isRead && !found && !wasThere)
     return (
       <p className={styles.gone} data-design-window={id}>

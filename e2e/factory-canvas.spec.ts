@@ -222,6 +222,7 @@ test("an agent that draws moves the canvas only while Follow is on, until the pe
   const done = await open(page, "CanvasWholeUsual");
   const byTable = frame(sheet(page), "staff-view/by-table/usual");
   const cursor = sheet(page).getByText("Designer", { exact: true });
+  await expect(sheet(page).locator("[data-frame]").first()).toBeVisible();
   const start = (await seen(page)).at;
   await addDesign(page, {
     id: "first",
@@ -321,5 +322,35 @@ test("a filter lets the other designs stand back, and moves nothing", async ({ p
   expect((await seen(page)).at).toBe(before);
   await waits.press("Enter");
   await expect(drawing).toHaveCSS("opacity", "1");
+  done();
+});
+
+test("Design in the bar over the board leads to the canvas, and back to where it was left", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const done = await open(page, "CanvasWholeUsual");
+  const views = page.getByRole("navigation", { name: "Views" }).filter({ visible: true });
+  const current = views.locator("[aria-current=page]");
+  const tab = (view: string) => views.locator(`[data-work-view=${view}]`);
+  await expect(sheet(page)).toBeVisible();
+  await tab("board").click();
+  await expect(current).toHaveText("Board");
+  await expect(sheet(page)).toBeHidden();
+  await tab("design").press("Enter");
+  await expect(sheet(page)).toBeVisible();
+  await expect(sheet(page)).toBeFocused();
+  await expect(current).toHaveText("Design");
+  await expect(views.getByRole("button", { name: /^Design/ })).toHaveCount(1);
+  await expect.poll(async () => (await seen(page)).keys.length).toBeGreaterThan(0);
+  const start = (await seen(page)).at;
+  await overSheet(page);
+  await page.mouse.wheel(0, 300);
+  await expect.poll(async () => (await seen(page)).at).not.toBe(start);
+  const left = (await seen(page)).at;
+  await tab("board").click();
+  await expect(sheet(page)).toBeHidden();
+  await expect(current).toHaveText("Board");
+  await tab("design").click();
+  await expect(sheet(page)).toBeVisible();
+  await expect.poll(async () => (await seen(page)).at).toBe(left);
   done();
 });

@@ -40,6 +40,7 @@ import { useFactory } from "../store";
 import { activateDesign } from "./activate";
 import { MOST_LIVE } from "./canvasRules";
 import { canvasOf, useCanvas } from "./canvasStore";
+import canvas from "./Canvas.module.css";
 import { DesignEditor } from "./DesignEditor";
 import { askFor, forgetDrawings } from "./drawings";
 import { groupsOn, screenOf } from "./model";
@@ -221,6 +222,10 @@ describe("frames", () => {
     };
     await show();
     act(() => openPage("checkout-tip"));
+    // Where there is no room for words, the sign says it under the pointer.
+    const sign = screen.getByLabelText("This drawing can't be shown").closest("[data-tooltip]");
+    expect(sign).toHaveAttribute("data-tooltip", "This drawing can't be shown\nIt is too large");
+    expect(sign).toHaveClass(canvas.why!);
     await atFullSize();
     expect(screen.getByText("It is too large")).toBeInTheDocument();
     expect(screen.getByText("This drawing can't be shown")).toBeInTheDocument();

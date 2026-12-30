@@ -158,31 +158,9 @@
       ]
     },
     {
-      "id": "design-states",
-      "title": "Design states",
-      "x": 20720,
-      "y": 0,
-      "width": 1400,
-      "height": 828,
-      "states": [
-        { "id": "usual", "title": "Usual" }
-      ]
-    },
-    {
-      "id": "design-changes",
-      "title": "Design changes",
-      "x": 22200,
-      "y": 0,
-      "width": 1400,
-      "height": 828,
-      "states": [
-        { "id": "usual", "title": "Usual" }
-      ]
-    },
-    {
       "id": "design-conflict",
       "title": "Design conflict",
-      "x": 23680,
+      "x": 20720,
       "y": 0,
       "width": 1400,
       "height": 828,
@@ -193,7 +171,7 @@
     {
       "id": "design-unreadable",
       "title": "Design unreadable",
-      "x": 25160,
+      "x": 22200,
       "y": 0,
       "width": 1400,
       "height": 828,
@@ -204,18 +182,18 @@
     {
       "id": "design-make-task",
       "title": "Design make task",
-      "x": 26640,
+      "x": 23680,
       "y": 0,
-      "width": 420,
-      "height": 180,
+      "width": 1400,
+      "height": 828,
       "states": [
         { "id": "usual", "title": "Usual" }
       ]
     },
     {
       "id": "shelf",
-      "title": "All of Coming Next",
-      "x": 27140,
+      "title": "The top of the canvas",
+      "x": 25160,
       "y": 0,
       "width": 1400,
       "height": 828,
@@ -227,7 +205,7 @@
     {
       "id": "feature",
       "title": "A feature",
-      "x": 28620,
+      "x": 26640,
       "y": 0,
       "width": 1400,
       "height": 828,
@@ -241,10 +219,10 @@
     {
       "id": "approve",
       "title": "Approve",
-      "x": 30100,
+      "x": 28120,
       "y": 0,
       "width": 420,
-      "height": 309,
+      "height": 551,
       "states": [
         { "id": "usual", "title": "Usual" }
       ]
@@ -252,10 +230,10 @@
     {
       "id": "approve-big",
       "title": "Approve a big feature",
-      "x": 30600,
+      "x": 28620,
       "y": 0,
       "width": 420,
-      "height": 397,
+      "height": 639,
       "states": [
         { "id": "usual", "title": "Usual" },
         { "id": "one-for-each", "title": "One for each design" }
@@ -264,7 +242,7 @@
     {
       "id": "answers",
       "title": "What an approval answers",
-      "x": 31100,
+      "x": 29120,
       "y": 0,
       "width": 1400,
       "height": 900,
@@ -277,7 +255,7 @@
     {
       "id": "chosen-without-factory",
       "title": "A choice is made without a factory",
-      "x": 32580,
+      "x": 30600,
       "y": 0,
       "width": 1400,
       "height": 828,
@@ -287,9 +265,31 @@
       ]
     },
     {
+      "id": "frame-menu",
+      "title": "The menu of a frame",
+      "x": 32080,
+      "y": 0,
+      "width": 225,
+      "height": 281,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "row-menu",
+      "title": "The menu of a design in the list",
+      "x": 32385,
+      "y": 0,
+      "width": 225,
+      "height": 224,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
       "id": "foundations",
       "title": "Foundations in the Book",
-      "x": 34060,
+      "x": 32690,
       "y": 0,
       "width": 1400,
       "height": 828,

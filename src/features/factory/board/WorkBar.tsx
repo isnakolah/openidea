@@ -47,6 +47,7 @@ function useOverflow(nav: RefObject<HTMLElement | null>, ids: string, current: s
   useLayoutEffect(() => {
     const el = nav.current;
     if (!el) return;
+    let frame = 0;
     const measure = () => {
       const gap = parseFloat(getComputedStyle(el).columnGap) || 0;
       const tabs = [...el.children].map((b) => ({
@@ -56,8 +57,15 @@ function useOverflow(nav: RefObject<HTMLElement | null>, ids: string, current: s
       const stays = (id: string) => id === current || id === FACTORY;
       let used = tabs.reduce((sum, t) => (stays(t.id) ? sum + t.width : sum), 0);
       // The row gives the views what they need, and takes it back from them first.
-      el.style.setProperty("--all", `${tabs.reduce((sum, t) => sum + t.width, 0)}px`);
-      el.style.setProperty("--least", `${used}px`);
+      const room = [`${tabs.reduce((sum, t) => sum + t.width, 0)}px`, `${used}px`] as const;
+      if (el.style.getPropertyValue("--all") !== room[0] || el.style.getPropertyValue("--least") !== room[1]) {
+        el.style.setProperty("--all", room[0]);
+        el.style.setProperty("--least", room[1]);
+        // The row's own new width can't be told in the frame that made it: WebKit reports that as an error.
+        resized.unobserve(el);
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => resized.observe(el));
+      }
       let full = false;
       const next = tabs.filter((t) => {
         if (stays(t.id)) return false;
@@ -72,7 +80,10 @@ function useOverflow(nav: RefObject<HTMLElement | null>, ids: string, current: s
     // Told once at the start, and whenever the row, a name in another language, a number or a dot changes a width.
     const resized = new ResizeObserver(measure);
     for (const part of [el, ...el.children]) resized.observe(part);
-    return () => resized.disconnect();
+    return () => {
+      cancelAnimationFrame(frame);
+      resized.disconnect();
+    };
   }, [nav, ids, current]);
   return over;
 }
@@ -113,6 +124,7 @@ export function WorkBar({
         open: () => {
           // The marked one shows its page already; More Pages leads to the view itself.
           if (id === part?.view) return;
+          if (entry?.page) return void entry.page();
           if (page || leftPage(factory.projectId, id)) void returnToView(id);
           else setView(factory.projectId, { view: id, resume: false, ...(id === view && { adding: false }) });
         },

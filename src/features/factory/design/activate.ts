@@ -1,12 +1,13 @@
 import { createElement } from "react";
-import { registerActions } from "@/platform/actions";
+import { executeAction, registerActions } from "@/platform/actions";
 import { getContext } from "@/platform/context";
 import { t, tx } from "@/platform/i18n";
-import type { DesignFrame, DesignKind } from "@/platform/ipc";
+import type { DesignFrame, DesignKind, FactorySnapshot } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { copyText, lazyComponent } from "@/ui";
 import { editorService, registerAgentSide, registerEditorKind } from "@/workbench/contributions";
 import { chooseItem, promptInput } from "@/workbench/inputDialogs";
+import { registerWorkView } from "../board/workViews";
 import { useFactory } from "../store";
 import { bookClosed, keepBesideWork } from "./besideWork";
 import { chosenNow, openStep, type DesignStep } from "./canvasApi";
@@ -267,6 +268,13 @@ const findField = () =>
     (field) => field.getAttribute("aria-label") === tx("Find in Designs"),
   );
 
+/** Says on the tab that options wait for the person. */
+function waiting(factory: FactorySnapshot): string | null {
+  const count = factory.designsWaiting ?? 0;
+  if (count === 0) return null;
+  return count === 1 ? tx("One design waits for your choice") : tx`${count} designs wait for your choice`;
+}
+
 export function activateDesign(): () => void {
   const hasFactory = "projectOpen";
   const disposers = [
@@ -282,6 +290,12 @@ export function activateDesign(): () => void {
       onClose: bookClosed,
     }),
     keepBesideWork(),
+    registerWorkView({
+      id: "design",
+      dot: waiting,
+      page: () => executeAction("factory.design.open"),
+      render: () => null,
+    }),
     startFrameSteps(),
     startCanvasFollow(),
     startNewSince(),

@@ -3,6 +3,7 @@
   position: relative;
   flex: 1;
   min-width: 0;
+  min-height: 0;
   overflow: hidden;
   outline: none;
   background-color: var(--bg-elev);
@@ -22,6 +23,60 @@
 .Canvas__panning {
   cursor: grabbing;
 }
+.Canvas__frameless {
+  position: relative;
+  display: flex;
+  overflow: hidden;
+  margin-block: var(--space-1);
+  border-radius: 8px;
+  background: var(--bg-elev);
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+.Canvas__frameless:has(.Canvas__window:focus-visible), .Canvas__frameless:has(.Canvas__window[data-shown~="focus-visible"]), .Canvas__frameless:has(.Canvas__entered) {
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+.Canvas__window {
+  touch-action: pan-y;
+}
+.Canvas__window:focus-visible, .Canvas__window[data-shown~="focus-visible"] {
+  box-shadow: none;
+}
+.Canvas__entered {
+  touch-action: none;
+}
+.Canvas__corner {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 4;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: var(--space-0-5);
+  padding: 2px;
+  border-radius: var(--radius-control);
+  background: var(--bg-island);
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+.Canvas__reading {
+  margin: auto;
+}
+.Canvas__gone {
+  margin: var(--space-1) 0 0;
+  color: var(--fg-secondary);
+}
+.Canvas__unread {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin: var(--space-1) 0 0;
+}
+.Canvas__reason {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--fg-secondary);
+}
 .Canvas__world {
   position: absolute;
   top: 0;
@@ -33,10 +88,17 @@
 .Canvas__drawing {
   position: absolute;
 }
-.Canvas__world > section > * {
-  position: absolute;
+.Canvas__layers {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
 }
-.Canvas__paper {
+.Canvas__layers > * {
+  position: absolute;
+  inset: 0;
+}
+.Canvas__paper, .Canvas__kept {
   display: block;
   width: 100%;
   height: 100%;
@@ -45,75 +107,8 @@
   background: white;
   box-shadow: 0 0 0 1px var(--border-strong);
 }
-.Canvas__heading {
-  margin: 0;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 16px;
-  white-space: nowrap;
-}
-.Canvas__outline {
-  position: absolute;
-  border: 2px solid var(--accent);
-  border-radius: 11px;
-  pointer-events: none;
-}
-.Canvas__guide {
-  position: absolute;
-  background: var(--danger);
-  pointer-events: none;
-}
-.Canvas__area {
-  position: absolute;
-  border: 1px solid var(--accent);
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-  pointer-events: none;
-}
-.Canvas__titleRow {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  height: 18px;
-  pointer-events: none;
-}
-.Canvas__titleRow > * {
-  pointer-events: auto;
-}
-.Canvas__titleTools {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-1);
-  max-width: 60%;
-  margin-inline-start: auto;
-}
-.Canvas__states {
-  display: inline-flex;
-  min-width: 0;
-}
-.Canvas__changedSince {
-  display: inline-flex;
-  color: var(--warning);
-}
-.Canvas__caption {
-  position: absolute;
-  margin: 0;
-  overflow: hidden;
-  color: var(--fg-secondary);
-  font-size: 11px;
-  line-height: 18px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.Canvas__rowTitle {
-  position: absolute;
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 18px;
-  pointer-events: none;
-  white-space: nowrap;
+.Canvas__unpainted {
+  visibility: hidden;
 }
 .Canvas__sheet {
   display: flex;
@@ -131,6 +126,193 @@
   line-height: 32px;
   text-align: center;
 }
+.Canvas__over {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+}
+.Canvas__picture {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: inherit;
+}
+.Canvas__picture:hover, .Canvas__picture[data-shown~="hover"] {
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.Canvas__picture:focus-visible, .Canvas__picture[data-shown~="focus-visible"] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 7px;
+}
+.Canvas__outline {
+  position: absolute;
+  border: 2px solid var(--accent);
+  border-radius: 11px;
+  pointer-events: none;
+}
+.Canvas__watched {
+  border-style: dashed;
+}
+.Canvas__wrong {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 8px;
+  pointer-events: none;
+}
+.Canvas__wrong [data-canvas-ui], .Canvas__why {
+  pointer-events: auto;
+}
+.Canvas__caption {
+  position: absolute;
+  margin: 0;
+  overflow: hidden;
+  color: var(--fg-secondary);
+  font-size: 11px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Canvas__caption svg {
+  vertical-align: -2px;
+}
+.Canvas__under {
+  position: absolute;
+  z-index: 3;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 2px 6px;
+  border-radius: var(--radius-small);
+  background: var(--bg-island);
+  color: var(--fg-secondary);
+  font-size: 11px;
+  line-height: 18px;
+}
+.Canvas__under b {
+  color: var(--fg);
+  font-weight: 400;
+}
+.Canvas__under > span {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.Canvas__which {
+  display: inline-flex;
+  justify-content: center;
+  min-width: 40px;
+  padding: 0 var(--space-1);
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.Canvas__marks {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  pointer-events: none;
+}
+.Canvas__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--bg-island);
+  color: var(--fg-icon);
+  pointer-events: auto;
+}
+button.Canvas__badge:hover, button.Canvas__badge[data-shown~="hover"] {
+  background: var(--bg-hover);
+}
+.Canvas__fresh {
+  display: block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--bg-elev);
+}
+.Canvas__letter {
+  min-width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  background: var(--bg-island);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  color: var(--fg);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+}
+.Canvas__letterOn {
+  background: var(--accent);
+  box-shadow: none;
+  color: var(--fg-on-accent);
+}
+.Canvas__section, .Canvas__line {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 24px;
+  pointer-events: none;
+}
+.Canvas__section > *, .Canvas__line > *, .Canvas__stay > * {
+  flex: none;
+}
+.Canvas__section > *, .Canvas__line > * {
+  pointer-events: auto;
+}
+.Canvas__section > .Canvas__title, .Canvas__line > .Canvas__title, .Canvas__stay > .Canvas__title {
+  flex: 0 1 auto;
+}
+.Canvas__section > .Canvas__sectionGrow, .Canvas__line > .Canvas__sectionGrow, .Canvas__stay > .Canvas__sectionGrow {
+  flex: 1;
+  pointer-events: none;
+}
+.Canvas__section b {
+  font-size: 15px;
+}
+.Canvas__line b {
+  font-size: 12px;
+}
+.Canvas__count {
+  color: var(--fg-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.Canvas__standing {
+  color: var(--fg-secondary);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.Canvas__line > .Canvas__standing {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.Canvas__rowTitle {
+  position: absolute;
+  margin: 0;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  pointer-events: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .Canvas__title {
   display: flex;
   min-width: 0;
@@ -143,24 +325,89 @@
   font: inherit;
   font-size: 11px;
   line-height: 18px;
+  text-align: start;
   white-space: nowrap;
 }
 .Canvas__title b {
+  min-width: 0;
   overflow: hidden;
   color: var(--fg);
   font-weight: 600;
   text-overflow: ellipsis;
 }
-.Canvas__title > span:not([class]) {
+.Canvas__title > span {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.Canvas__below b {
-  font-weight: 400;
-}
-.Canvas__titleOn b {
+button.Canvas__title:hover b, button.Canvas__title[data-shown~="hover"] b {
   color: var(--link);
+}
+.Canvas__say {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  color: var(--fg-secondary);
+  line-height: 18px;
+}
+.Canvas__say > svg {
+  flex: none;
+}
+.Canvas__say > button {
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Canvas__say > button:hover, .Canvas__say > button[data-shown~="hover"] {
+  color: var(--fg);
+}
+.Canvas__saying {
+  z-index: 3;
+  width: 480px;
+  border-radius: var(--radius-control);
+  background: var(--bg-island);
+  box-shadow: var(--shadow-popup);
+}
+.Canvas__held {
+  z-index: 2;
+  box-sizing: border-box;
+  padding-inline: var(--space-1);
+  border-radius: var(--radius-control);
+  background: var(--bg-elev);
+}
+.Canvas__stay {
+  position: absolute;
+  right: 0;
+  left: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 32px;
+  padding: 0 var(--space-3) 0 var(--space-4);
+  border-bottom: 1px solid var(--border-content);
+  background: var(--bg-island);
+}
+.Canvas__stay b {
+  font-size: 13px;
+}
+.Canvas__besides {
+  position: absolute;
+  left: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.Canvas__besides > .Canvas__title {
+  max-width: 100%;
+  line-height: 17px;
 }
 .Canvas__pin {
   position: absolute;
@@ -183,6 +430,7 @@
 }
 .Canvas__cursor {
   position: absolute;
+  z-index: 2;
   display: flex;
   align-items: flex-start;
   color: var(--cursor);
@@ -202,58 +450,67 @@
   line-height: 18px;
   white-space: nowrap;
 }
-.Canvas__card {
+.Canvas__card, .Canvas__list {
   position: absolute;
-  z-index: 3;
+  z-index: 5;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: 10px 12px;
-  overflow: auto;
   border-radius: 10px;
   background: var(--bg-island);
   box-shadow: 0 0 0 1px var(--border-strong), var(--shadow-popup);
   user-select: text;
 }
-.Canvas__tools {
-  position: absolute;
-  bottom: 14px;
-  left: 50%;
-  z-index: 2;
-  padding: 4px;
-  border-radius: 10px;
-  background: var(--bg-island);
-  box-shadow: 0 0 0 1px var(--border-strong), var(--shadow-popup);
-  transform: translateX(-50%);
+.Canvas__card {
+  box-sizing: border-box;
+  gap: var(--space-2);
+  padding: 10px 12px;
+  overflow: auto;
 }
-.Canvas__tools > [role="toolbar"] {
+.Canvas__cardClose {
+  align-self: flex-end;
+}
+.Canvas__list {
+  overflow: hidden;
+}
+.Canvas__list > header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1-5);
+  height: 32px;
+  padding: 0 var(--space-1) 0 var(--space-3);
+  border-bottom: 1px solid var(--border-content);
+}
+.Canvas__list > div {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.Canvas__acts {
+  position: absolute;
+  z-index: 4;
+}
+.Canvas__acts:has(> [role="toolbar"]:empty) {
+  display: none;
+}
+.Canvas__acts > [role="toolbar"], .Canvas__tools > [role="toolbar"] {
   display: flex;
   align-items: center;
   gap: var(--space-0-5);
 }
-.Canvas__tool {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: var(--fg-icon);
+.Canvas__acts, .Canvas__tools {
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--bg-island);
+  box-shadow: 0 0 0 1px var(--border-strong), var(--shadow-popup);
 }
-.Canvas__tool path {
-  fill: none;
-  stroke: currentcolor;
-  stroke-linejoin: round;
-  stroke-width: 1.3;
-}
-.Canvas__tool:hover, .Canvas__tool[data-shown~="hover"] {
-  background: var(--bg-hover);
-}
-.Canvas__toolOn, .Canvas__toolOn:hover, .Canvas__toolOn[data-shown~="hover"] {
-  background: var(--bg-selected);
+.Canvas__tools {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  z-index: 4;
+  transform: translateX(-50%);
 }
 .Canvas__divider {
   width: 1px;
@@ -261,206 +518,33 @@
   margin: 0 4px;
   background: var(--border-strong);
 }
-.Canvas__hint {
+.Canvas__track {
   position: absolute;
-  top: 40%;
-  right: 16px;
-  left: 16px;
-  margin: 0;
-  color: var(--fg-secondary);
-  pointer-events: none;
-  text-align: center;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  width: 10px;
 }
-.Canvas__question {
+.Canvas__trackAcross {
+  top: auto;
+  left: 0;
+  width: auto;
+  height: 10px;
+}
+.Canvas__track > i {
   position: absolute;
-  top: 20px;
-  right: 32px;
-  left: 32px;
-  z-index: 1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-0-5) var(--space-3);
-  color: var(--fg-secondary);
-  pointer-events: none;
+  inset-inline: 0;
+  box-sizing: border-box;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: var(--scrollbar-thumb);
+  background-clip: padding-box;
 }
-.Canvas__question > [data-canvas-ui] {
-  pointer-events: auto;
+.Canvas__trackAcross > i {
+  inset-inline: auto;
+  inset-block: 0;
 }
-.Canvas__question h2 {
-  margin: 0;
-  color: var(--fg);
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 20px;
-}
-.Canvas__flip {
-  position: absolute;
-  top: 16px;
-  right: 32px;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: 4px 8px 4px 4px;
-  border-radius: 10px;
-  background: var(--bg-island);
-  box-shadow: 0 0 0 1px var(--border-strong);
-}
-.Canvas__through {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--fg-secondary);
-}
-.Canvas__optionHead, .Canvas__optionFoot {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.Canvas__optionHead {
-  pointer-events: none;
-  white-space: nowrap;
-}
-.Canvas__optionHead b {
-  overflow: hidden;
-  font-size: 13px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-}
-.Canvas__letter {
-  flex: none;
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
-  background: var(--bg-island);
-  box-shadow: inset 0 0 0 1px var(--border-strong);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 24px;
-  text-align: center;
-}
-.Canvas__letterOn {
-  background: var(--accent);
-  box-shadow: none;
-  color: var(--fg-on-accent);
-}
-.Canvas__optionFoot {
-  gap: 10px;
-}
-.Canvas__optionFoot p {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  color: var(--fg-secondary);
-}
-.Canvas__optionFoot button {
-  flex: none;
-}
-.Canvas__mix {
-  position: absolute;
-  right: 32px;
-  bottom: 22px;
-  left: 32px;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: 8px 8px 8px 14px;
-  border-radius: 10px;
-  background: var(--bg-island);
-  box-shadow: 0 0 0 1px var(--border-strong), var(--shadow-popup);
-}
-.Canvas__mix:focus-within, .Canvas__mix[data-shown~="focus-within"] {
-  box-shadow: 0 0 0 1px var(--accent), var(--shadow-popup);
-}
-.Canvas__asked {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  margin: 0;
-}
-.Canvas__asked svg {
-  flex: none;
-  color: var(--success);
-}
-.Canvas__parts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: var(--space-2);
-}
-.Canvas__parts label {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  color: var(--fg-secondary);
-}
-.Canvas__mixRow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.Canvas__mixRow > svg {
-  flex: none;
-  color: var(--fg-secondary);
-}
-.Canvas__mixText {
-  flex: 1;
-  min-width: 0;
-  color: var(--fg-secondary);
-}
-.Canvas__section {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  height: 24px;
-}
-.Canvas__section > :not(.Canvas__title) {
-  flex: none;
-}
-.Canvas__section b {
-  font-size: 15px;
-}
-.Canvas__section > .Canvas__sectionGrow {
-  flex: 1;
-}
-.Canvas__count {
-  color: var(--fg-secondary);
-  font-variant-numeric: tabular-nums;
-}
-.Canvas__picture {
-  position: absolute;
-  padding: 0;
-  border: 0;
-  border-radius: 8px;
-  background: none;
-}
-.Canvas__picture:hover, .Canvas__picture[data-shown~="hover"] {
-  box-shadow: 0 0 0 1px var(--accent);
-}
-.Canvas__picture:focus-visible, .Canvas__picture[data-shown~="focus-visible"] {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-.Canvas__marks {
-  position: absolute;
-  top: 4px;
-  left: 4px;
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-.Canvas__badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--bg-island);
-}
-.Canvas__optionLetter {
-  color: var(--fg);
+.Canvas__track:hover > i, .Canvas__track[data-shown~="hover"] > i {
+  background-color: var(--scrollbar-thumb-hover);
 }

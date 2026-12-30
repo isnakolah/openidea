@@ -1,7 +1,7 @@
 {
   "title": "Stories",
   "group": "factory",
-  "place": 370,
+  "place": 380,
   "frames": [
     {
       "id": "story-card",

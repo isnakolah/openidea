@@ -1,7 +1,7 @@
 {
   "title": "Workflow",
   "group": "factory",
-  "place": 390,
+  "place": 400,
   "frames": [
     {
       "id": "workflow-quick",

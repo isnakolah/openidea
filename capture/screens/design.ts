@@ -20,6 +20,8 @@ const row = (at: Page, name: RegExp) => list(at).getByRole("treeitem", { name })
 const canvas = (at: Page) => at.getByRole("region", { name: "Design canvas, the whole book", exact: true });
 /** The band of a feature; what is built for the same people has the same name, further down. */
 const guests = (at: Page) => canvas(at).getByRole("region", { name: "For guests", exact: true }).first();
+/** Its line with the name, also while it is held at the top; the band itself has no height of its own. */
+const guestsLine = (at: Page) => canvas(at).locator('[data-band="coming:guests"]');
 /** The step beside a design's name. */
 const stepOf = (at: Page, design: string, name: string) =>
   canvas(at).locator(`[data-name="${design}"]`).getByRole("button", { name, exact: true });
@@ -30,13 +32,13 @@ async function openTop(at: Page) {
   await canvas(at).focus();
   await at.keyboard.press("Shift+1");
   await at.keyboard.press("Home");
-  await expect(guests(at)).toBeVisible();
+  await expect(guestsLine(at)).toBeVisible();
 }
 
 async function openFeature(at: Page) {
   await openScene(at, "DesignNext");
   await row(at, /^For guests/).click();
-  await expect(guests(at)).toBeVisible();
+  await expect(guestsLine(at)).toBeVisible();
 }
 
 const STORY = "As a guest, I want to tip while I pay, so that nobody has to ask.";
@@ -93,7 +95,7 @@ async function makeBig(at: Page) {
 }
 
 const openBox = async (at: Page) => {
-  await guests(at).getByRole("button", { name: "Approve", exact: true }).press("Enter");
+  await guestsLine(at).getByRole("button", { name: "Approve", exact: true }).press("Enter");
   await expect(approval(at)).toBeVisible();
 };
 async function approve(at: Page) {
@@ -213,7 +215,7 @@ export const designScreens: Screen[] = [
         pointer: true,
         async do(at) {
           await row(at, /^Staff view/).click({ button: "right" });
-          await at.getByRole("menuitem", { name: "Approve", exact: true }).press("Enter");
+          await at.getByRole("menuitem", { name: "Approve", exact: true }).click();
           await rest(at, "Choose an option first.");
         },
       },

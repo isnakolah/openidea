@@ -713,6 +713,23 @@ it("shows the views other parts add, in the tab's order, and what waits in them"
   expect(document.querySelector("[data-factory-board]")).toBeTruthy();
 });
 
+it("goes on to the page of the view it was left on, without the board before it, and has the board under it", async () => {
+  let opened = () => {};
+  const open = vi.fn(() => new Promise<void>((done) => (opened = done)));
+  const off = registerWorkView({ id: "design", page: open, render: () => null });
+  orders();
+  const project = useFactory.getState().factory!.projectId;
+  setView(project, { view: "design" });
+  render(<BoardEditor />);
+  expect(open).toHaveBeenCalledOnce();
+  expect(document.querySelector("[data-factory-board]")).toBeNull();
+  await act(async () => opened());
+  expect(viewOf(project).view).toBe("board");
+  expect(open).toHaveBeenCalledOnce();
+  expect(document.querySelector("[data-factory-board]")).toBeTruthy();
+  off();
+});
+
 it("draws a colleague's pull request as what it is, not as a task in review", async () => {
   const run = vi.spyOn(actions, "executeAction").mockResolvedValue(undefined as never);
   const { card: asked } = draftedReview();

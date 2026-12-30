@@ -68,6 +68,18 @@
   margin: var(--space-1) 0 0;
   color: var(--fg-secondary);
 }
+.unread {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin: var(--space-1) 0 0;
+}
+.reason {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--fg-secondary);
+}
 
 /* The drawings, scaled together. */
 .world {
@@ -164,7 +176,7 @@
   pointer-events: none;
 }
 .wrong [data-canvas-ui],
-.wrong [data-tooltip] {
+.why {
   pointer-events: auto;
 }
 .caption {

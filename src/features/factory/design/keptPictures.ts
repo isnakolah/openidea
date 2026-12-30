@@ -6,6 +6,7 @@
  * One picture serves every theme: a live drawing is always on light paper (`Picture.module.css`).
  */
 import { useCallback, useSyncExternalStore } from "react";
+import { create } from "zustand";
 import { call, commands, isTauri, type DesignDrawingOf, type KeptPictureOf } from "@/platform/ipc";
 import { usePlatform } from "@/platform/platformInfo";
 import { isRemoteWindow } from "@/platform/remote";
@@ -32,6 +33,8 @@ export const MOST_HELD = 12 << 20;
 const AT_ONCE = 40;
 /** One that could not be made (the window was covered, say) is tried again after this. */
 export const AGAIN_MS = 5 * 60_000;
+/** A small window waits this long for a picture, and then draws live. */
+export const WAIT_MS = 4000;
 
 /** Pictures by drawing; the one out of view longest is first. */
 const held = new Map<string, string>();
@@ -42,8 +45,12 @@ const watching = new Map<string, Set<() => void>>();
 const asked = new Map<string, KeptPictureOf>();
 /** Whether the cache has it, where that is known. */
 const inCache = new Map<string, boolean>();
-/** Not to be tried before this time. */
+/** Not to be tried before this time: the last answer was that there is none. */
 const notBefore = new Map<string, number>();
+/** Since when it is wanted without being there. */
+const since = new Map<string, number>();
+/** How often there was none; a small window then draws live. */
+const useRefusals = create<{ count: number }>(() => ({ count: 0 }));
 const wants = new Map<string, readonly WantedPicture[]>();
 const moving = new Set<string>();
 let reading = false;
@@ -88,18 +95,25 @@ async function look(pictures: readonly KeptPictureOf[]) {
   });
 }
 
+function refuse(key: string) {
+  notBefore.set(key, Date.now() + AGAIN_MS);
+  useRefusals.setState((s) => ({ count: s.count + 1 }));
+}
+
 async function readAsked() {
   if (reading) return;
   reading = true;
+  let some: [string, KeptPictureOf][] = [];
   try {
     while (asked.size) {
-      const some = [...asked].slice(0, AT_ONCE);
+      some = [...asked].slice(0, AT_ONCE);
       for (const [key] of some) asked.delete(key);
       // oxlint-disable-next-line no-await-in-loop -- a few at a time, and what left the screen meanwhile not at all
       await look(some.map(([, of]) => of));
     }
   } catch {
-    // Its frames keep their sheets.
+    // Whether the cache has them is not known any more: `make` asks again, and says so when there is none.
+    for (const [key] of some) inCache.delete(key);
   } finally {
     reading = false;
   }
@@ -178,13 +192,14 @@ async function make(want: WantedPicture) {
     // It began to move meanwhile, or this is another project's: asked for again when it is wanted.
     if (mine !== round || !mayMake()) return;
     const url = isIt ? await call(commands.keptPictureMake(of, frameDocument(html))) : null;
-    if (url === null) notBefore.set(key, Date.now() + AGAIN_MS);
+    if (url === null) refuse(key);
     else {
+      notBefore.delete(key);
       inCache.set(key, true);
       show(key, url);
     }
   } catch {
-    notBefore.set(key, Date.now() + AGAIN_MS);
+    refuse(key);
   }
 }
 
@@ -215,7 +230,7 @@ onOtherProject(() => {
 export function forgetKeptPictures() {
   round++;
   heldSize = 0;
-  for (const all of [held, watching, asked, inCache, notBefore, wants, moving]) all.clear();
+  for (const all of [held, watching, asked, inCache, notBefore, since, wants, moving]) all.clear();
 }
 
 /**
@@ -236,6 +251,20 @@ export function useKeptPicture(digest: string | null, size: Size): string | unde
 }
 
 /**
+ * How long to wait for the picture of a drawing that is wanted, in milliseconds: `null` when it is there, and 0 when
+ * it does not come in time: none can be made here, it was refused, or it was asked for too long ago.
+ */
+export function pictureWait({ digest, size }: WantedPicture): number | null {
+  const key = keyOf(pictureOf(digest, size));
+  if (held.has(key)) return null;
+  if (!available() || notBefore.has(key)) return 0;
+  return Math.max(0, (since.get(key) ?? Date.now()) + WAIT_MS - Date.now());
+}
+
+/** Another number after each picture that was refused. */
+export const usePictureRefusals = () => useRefusals((s) => s.count);
+
+/**
  * The drawings `canvas` would like pictures of, nearest first; it replaces what that canvas wanted before.
  * To be called each time its view settles, and with an empty list when it goes. Those that have a picture
  * may be in it.
@@ -243,6 +272,11 @@ export function useKeptPicture(digest: string | null, size: Size): string | unde
 export function wantKeptPictures(wanted: readonly WantedPicture[], canvas = "canvas"): void {
   if (wanted.length) wants.set(canvas, wanted);
   else wants.delete(canvas);
+  const all = new Set([...wants.values()].flat().map(({ digest, size }) => keyOf(pictureOf(digest, size))));
+  for (const key of since.keys()) if (!all.has(key)) since.delete(key);
+  for (const key of all)
+    if (held.has(key)) since.delete(key);
+    else if (!since.has(key)) since.set(key, Date.now());
   void makeNext();
 }
 

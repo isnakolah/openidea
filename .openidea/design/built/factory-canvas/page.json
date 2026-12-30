@@ -1,0 +1,337 @@
+{
+  "title": "Canvas",
+  "group": "factory",
+  "place": 190,
+  "frames": [
+    {
+      "id": "canvas-whole-usual",
+      "title": "Canvas whole usual",
+      "x": 0,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "canvas-whole-on-the-way",
+      "title": "Canvas whole on the way",
+      "x": 1480,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "canvas-whole-next-band",
+      "title": "Canvas whole next band",
+      "x": 2960,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "canvas-whole-far",
+      "title": "Canvas whole far",
+      "x": 4440,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "canvas-whole-loading",
+      "title": "Canvas whole loading",
+      "x": 5920,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "canvas-whole-empty",
+      "title": "Canvas whole empty",
+      "x": 7400,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "canvas-whole-narrow",
+      "title": "Canvas whole narrow",
+      "x": 8880,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "canvas-near-proposal",
+      "title": "Canvas near proposal",
+      "x": 10360,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "canvas-near-options",
+      "title": "Canvas near options",
+      "x": 11840,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "canvas-near-selected",
+      "title": "Canvas near selected",
+      "x": 13320,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "canvas-near-as-built",
+      "title": "Canvas near as built",
+      "x": 14800,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "canvas-near-what-changed",
+      "title": "Canvas near what changed",
+      "x": 16280,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "canvas-near-what-changed-long",
+      "title": "Canvas near what changed long",
+      "x": 17760,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "canvas-near-earlier",
+      "title": "Canvas near earlier",
+      "x": 19240,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "canvas-near-no-earlier",
+      "title": "Canvas near no earlier",
+      "x": 20720,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "canvas-near-opened",
+      "title": "Canvas near opened",
+      "x": 22200,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "canvas-near-keyboard",
+      "title": "Canvas near keyboard",
+      "x": 23680,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "canvas-near-cannot-be-drawn",
+      "title": "Canvas near cannot be drawn",
+      "x": 25160,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "canvas-near-long-names",
+      "title": "Canvas near long names",
+      "x": 26640,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "canvas-kinds-usual",
+      "title": "Canvas kinds usual",
+      "x": 28120,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "canvas-find-usual",
+      "title": "Canvas find usual",
+      "x": 29600,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "canvas-find-there",
+      "title": "Canvas find there",
+      "x": 31080,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "canvas-follow-usual",
+      "title": "Canvas follow usual",
+      "x": 32560,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "canvas-in-story-usual",
+      "title": "Canvas in story usual",
+      "x": 34040,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "canvas-in-story-moved",
+      "title": "Canvas in story moved",
+      "x": 35520,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "canvas-in-story-activity",
+      "title": "Canvas in story activity",
+      "x": 37000,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "canvas-in-story-built-since",
+      "title": "Canvas in story built since",
+      "x": 38480,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "canvas-in-story-gone",
+      "title": "Canvas in story gone",
+      "x": 39960,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "canvas-in-chat-usual",
+      "title": "Canvas in chat usual",
+      "x": 41440,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "canvas-at-approval-usual",
+      "title": "Canvas at approval usual",
+      "x": 42920,
+      "y": 0,
+      "width": 420,
+      "height": 528,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

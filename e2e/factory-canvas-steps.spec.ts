@@ -252,3 +252,16 @@ test("a frame without earlier drawings says so", async ({ page }) => {
   await expect(earlier(page)).toHaveCount(0);
   done();
 });
+
+test("a frame without room for words says under the pointer why it can't be shown", async ({ page }) => {
+  await open(page, "CanvasNearCannotBeDrawn");
+  await sheet(page).focus();
+  const sign = sheet(page).locator("[data-tooltip^='This drawing can\\'t be shown']").first();
+  const zoom = page.getByRole("button", { name: /^Zoom, \d+ %$/ });
+  for (let at = await zoom.innerText(); !(await sign.isVisible()); at = await zoom.innerText()) {
+    await page.keyboard.press("Meta+-");
+    await expect(zoom).not.toHaveText(at);
+  }
+  await sign.hover();
+  await expect(page.getByRole("tooltip")).toContainText("The drawing's file is missing.");
+});

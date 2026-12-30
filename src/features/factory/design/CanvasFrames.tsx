@@ -390,7 +390,7 @@ function Wrong({
         : tx("This drawing can't be shown");
   if (!room)
     return problem === null ? null : (
-      <span {...tooltipAttrs(`${title}\n${worded(problem)}`, undefined, true)}>
+      <span className={styles.why} {...tooltipAttrs(`${title}\n${worded(problem)}`, undefined, true)}>
         <Icon name="warning" size={14} label={title} />
       </span>
     );
