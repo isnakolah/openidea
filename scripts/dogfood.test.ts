@@ -17,6 +17,7 @@ import {
   installDogfood,
   parseDogfoodArgs,
   runParallelTasks,
+  windowsDeploymentFiles,
 } from "./dogfood.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -139,6 +140,17 @@ describe("dogfood local, servers and all", () => {
         updater: { endpoints: [] },
       },
     });
+  });
+
+  it("adds Windows deployment tools only to macOS dogfood bundles", () => {
+    const files = windowsDeploymentFiles(root, "");
+    expect(files).toEqual({ "Resources/windows/publish.sh": "../scripts/windows/publish.sh" });
+    const options = (platform: NodeJS.Platform) =>
+      JSON.parse(dogfoodCliArgs("test", [], platform, files).at(-1)!).bundle;
+    expect(options("darwin").macOS.files).toEqual(files);
+    expect(options("win32").macOS).toBeUndefined();
+    expect(options("linux").macOS).toBeUndefined();
+    expect(() => windowsDeploymentFiles(root, root)).toThrow(/Missing Wine component/);
   });
 
   it("uses fast release compilation defaults while respecting caller overrides", () => {

@@ -67,6 +67,7 @@ pub(crate) fn detect(root: &Path, out: &mut Vec<RunConfig>) {
     }
     let root = ide_core::canonicalize(root).unwrap_or_else(|_| root.into());
     let projects: BTreeSet<_> = projects.into_iter().filter_map(|p| ide_core::canonicalize(p).ok()).collect();
+    let windows = super::windows_dotnet::runner();
     for path in projects {
         let Some(project) = parse_project_file(&path, &root) else { continue };
         let rel = path.strip_prefix(&root).unwrap_or(&path).to_string_lossy().replace('\\', "/");
@@ -88,6 +89,9 @@ pub(crate) fn detect(root: &Path, out: &mut Vec<RunConfig>) {
                 params.insert("launchProfile".into(), name_of_profile.clone());
                 out.push(detected(&rel, &name, name_of_profile, params.clone(), false));
             }
+        }
+        if let Some(script) = &windows {
+            super::windows_dotnet::append(out, script, &rel, &project);
         }
         if project.test {
             params.insert("launchProfile".into(), String::new());

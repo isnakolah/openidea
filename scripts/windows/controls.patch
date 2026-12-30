@@ -1,0 +1,671 @@
+diff --git a/dlls/win32u/dce.c b/dlls/win32u/dce.c
+index 0aa02b3..59aad19 100644
+--- a/dlls/win32u/dce.c
++++ b/dlls/win32u/dce.c
+@@ -553,6 +553,44 @@ static void *window_surface_get_color( struct window_surface *surface, BITMAPINF
+     return gdi_bits.ptr;
+ }
+ 
++/* Keep the last frame visible until the application paints a replacement.
++ * The destination surface is still private. Leave the update region intact
++ * even for CS_HREDRAW / CS_VREDRAW windows. Only copy between opaque,
++ * unscaled, top-down 32-bit DIBs belonging to the same window. */
++void seed_resized_surface( struct window_surface *dst, struct window_surface *src, const RECT *visible )
++{
++    char buf1[FIELD_OFFSET( BITMAPINFO, bmiColors[256] )], buf2[sizeof(buf1)];
++    BITMAPINFO *from = (BITMAPINFO *)buf1, *to = (BITMAPINFO *)buf2;
++    DWORD *in, *out;
++    int x, y, w, h, sw, dw;
++
++    if (src == dst || src == &dummy_surface || dst == &dummy_surface ||
++        src->hwnd != dst->hwnd || src->funcs != dst->funcs ||
++        src->funcs == &scaled_surface_funcs || src->rect.left || src->rect.top ||
++        dst->rect.left || dst->rect.top) return;
++
++    window_surface_lock( src );
++    if (src->alpha_mask || src->shape_region || src->color_key != CLR_INVALID) goto done;
++    in = window_surface_get_color( src, from );
++    out = window_surface_get_color( dst, to );
++    if (!in || !out || from->bmiHeader.biBitCount != 32 || to->bmiHeader.biBitCount != 32 ||
++        from->bmiHeader.biCompression != BI_RGB || to->bmiHeader.biCompression != BI_RGB) goto done;
++    sw = from->bmiHeader.biWidth;
++    dw = to->bmiHeader.biWidth;
++    w = min( visible->right - visible->left, min( sw, dw ));
++    h = min( visible->bottom - visible->top, min( -from->bmiHeader.biHeight, -to->bmiHeader.biHeight ));
++    if (w <= 0 || h <= 0) goto done;
++    for (y = 0; y < h; ++y)
++    {
++        memcpy( out + y * dw, in + y * sw, w * sizeof(DWORD) );
++        for (x = w; x < dw; ++x) out[y * dw + x] = in[y * sw + w - 1];
++    }
++    for (; y < -to->bmiHeader.biHeight; ++y)
++        memcpy( out + y * dw, out + (h - 1) * dw, dw * sizeof(DWORD) );
++done:
++    window_surface_unlock( src );
++}
++
+ struct window_surface *window_surface_create( const struct window_surface_funcs *funcs, HWND hwnd,
+                                               const RECT *rect, BITMAPINFO *info, HBITMAP bitmap )
+ {
+diff --git a/dlls/win32u/defwnd.c b/dlls/win32u/defwnd.c
+index f44bd34..aa9bfcf 100644
+--- a/dlls/win32u/defwnd.c
++++ b/dlls/win32u/defwnd.c
+@@ -488,6 +488,38 @@ static LRESULT handle_set_cursor( HWND hwnd, WPARAM wparam, LPARAM lparam )
+     return (LRESULT)NtUserSetCursor( cursor );
+ }
+ 
++/* A normal resizable window can be given the full display plus its frame
++ * at the previous origin on Retina. Pixels outside the drawable screen
++ * are then black in the Mac surface. Keep oversized framed windows inside
++ * the work area, leaving ordinary moves and multi-display spans alone. */
++static void fit_oversized_frame( HWND hwnd, DWORD style, WINDOWPOS *pos, const MINMAXINFO *limits )
++{
++    MONITORINFO monitor;
++    RECT bounds, work;
++    int width, height;
++
++    if ((style & (WS_CAPTION | WS_THICKFRAME)) != (WS_CAPTION | WS_THICKFRAME) ||
++        (style & (WS_CHILD | WS_MINIMIZE | WS_MAXIMIZE)) ||
++        (pos->flags & SWP_STATECHANGED) || get_system_metrics( SM_CMONITORS ) != 1) return;
++    monitor = monitor_info_from_window( hwnd, MONITOR_DEFAULTTOPRIMARY );
++    work = monitor.rcWork;
++    width = work.right - work.left;
++    height = work.bottom - work.top;
++    if (width <= 0 || height <= 0 || (pos->cx <= width && pos->cy <= height)) return;
++    if (pos->flags & SWP_NOMOVE)
++    {
++        if (!get_window_rect( hwnd, &bounds, get_thread_dpi() )) return;
++        pos->x = bounds.left;
++        pos->y = bounds.top;
++        pos->flags &= ~SWP_NOMOVE;
++    }
++    pos->cx = max( limits->ptMinTrackSize.x, min( pos->cx, width ));
++    pos->cy = max( limits->ptMinTrackSize.y, min( pos->cy, height ));
++    pos->x = max( work.left, min( pos->x, work.right - pos->cx ));
++    pos->y = max( work.top, min( pos->y, work.bottom - pos->cy ));
++    pos->flags |= SWP_NOCOPYBITS;
++}
++
+ static LONG handle_window_pos_changing( HWND hwnd, WINDOWPOS *winpos )
+ {
+     DWORD style = get_window_long( hwnd, GWL_STYLE );
+@@ -502,6 +534,7 @@ static LONG handle_window_pos_changing( HWND hwnd, WINDOWPOS *winpos )
+         {
+             winpos->cx = max( winpos->cx, info.ptMinTrackSize.x );
+             winpos->cy = max( winpos->cy, info.ptMinTrackSize.y );
++            fit_oversized_frame( hwnd, style, winpos, &info );
+         }
+     }
+     return 0;
+@@ -1325,6 +1358,8 @@ static BOOL draw_push_button( HDC dc, RECT *r, UINT flags )
+     return TRUE;
+ }
+ 
++/* Only Wine's standard title bars opt into the local flat palette. */
++#define LOCAL_FRAME 0x10000
+ static BOOL draw_frame_caption( HDC dc, RECT *r, UINT flags )
+ {
+     RECT rect;
+@@ -1341,7 +1376,31 @@ static BOOL draw_frame_caption( HDC dc, RECT *r, UINT flags )
+ 
+     static const WCHAR marlettW[] = {'M','a','r','l','e','t','t',0};
+ 
+-    draw_push_button( dc, r, flags & 0xff00 );
++    COLORREF ink = get_sys_color( color_idx );
++    if (flags & LOCAL_FRAME)
++    {
++        BOOL down = !!(flags & DFCS_PUSHED);
++        BOOL hot = !!(flags & DFCS_HOT);
++        BOOL close = (flags & 0xf) == DFCS_CAPTIONCLOSE;
++        COLORREF bg = get_sys_color( COLOR_BTNFACE );
++        HBRUSH brush;
++        small_diam -= 4;
++        if (flags & DFCS_INACTIVE) ink = RGB(154,154,154);
++        else if (close && (hot || down))
++        {
++            bg = down ? RGB(193,43,28) : RGB(196,43,28);
++            ink = down ? RGB(242,192,190) : RGB(255,255,255);
++        }
++        else if (hot || down)
++        {
++            bg = down ? RGB(211,211,211) : RGB(225,225,225);
++            if (down) ink = RGB(88,88,88);
++        }
++        brush = NtGdiCreateSolidBrush( bg, NULL );
++        fill_rect( dc, r, brush );
++        NtGdiDeleteObjectApp( brush );
++    }
++    else draw_push_button( dc, r, flags & 0xff00 );
+ 
+     switch (flags & 0xf)
+     {
+@@ -1372,7 +1431,7 @@ static BOOL draw_frame_caption( HDC dc, RECT *r, UINT flags )
+         NtGdiGetAndSetDCDword( dc, NtGdiSetTextColor, get_sys_color(COLOR_BTNHIGHLIGHT), NULL );
+         NtGdiExtTextOutW( dc, xc-size.cx/2+1, yc-size.cy/2+1, 0, NULL, str, 1, NULL, 0 );
+     }
+-    NtGdiGetAndSetDCDword( dc, NtGdiSetTextColor, get_sys_color( color_idx ), NULL );
++    NtGdiGetAndSetDCDword( dc, NtGdiSetTextColor, ink, NULL );
+     NtGdiExtTextOutW( dc, xc-size.cx/2, yc-size.cy/2, 0, NULL, str, 1, NULL, 0 );
+ 
+     NtGdiSelectFont(dc, prev_font);
+@@ -1470,6 +1529,13 @@ BOOL draw_frame_menu( HDC dc, RECT *r, UINT flags )
+     return retval;
+ }
+ 
++static UINT caption_flags( HWND hwnd, UINT hit )
++{
++    struct user_thread_info *info = get_user_thread_info();
++    if (info->caption_window == hwnd && info->caption_hit == hit) return LOCAL_FRAME | DFCS_HOT;
++    return LOCAL_FRAME;
++}
++
+ static void draw_close_button( HWND hwnd, HDC hdc, BOOL down, BOOL grayed )
+ {
+     RECT rect;
+@@ -1496,9 +1562,8 @@ static void draw_close_button( HWND hwnd, HDC hdc, BOOL down, BOOL grayed )
+     else
+     {
+         rect.left = rect.right - get_system_metrics( SM_CXSIZE );
+-        rect.bottom = rect.top + get_system_metrics( SM_CYSIZE ) - 2;
+-        rect.top += 2;
+-        rect.right -= 2;
++        rect.bottom = rect.top + get_system_metrics( SM_CYCAPTION ) - 1;
++    flags |= caption_flags( hwnd, HTCLOSE );
+     }
+ 
+     if (down) flags |= DFCS_PUSHED;
+@@ -1521,9 +1586,8 @@ static void draw_max_button( HWND hwnd, HDC hdc, BOOL down, BOOL grayed )
+     get_inside_rect( hwnd, COORDS_WINDOW, &rect, style, ex_style );
+     if (style & WS_SYSMENU) rect.right -= get_system_metrics( SM_CXSIZE );
+     rect.left = rect.right - get_system_metrics( SM_CXSIZE );
+-    rect.bottom = rect.top + get_system_metrics( SM_CYSIZE ) - 2;
+-    rect.top += 2;
+-    rect.right -= 2;
++    rect.bottom = rect.top + get_system_metrics( SM_CYCAPTION ) - 1;
++    flags |= caption_flags( hwnd, HTMAXBUTTON );
+     if (down) flags |= DFCS_PUSHED;
+     if (grayed) flags |= DFCS_INACTIVE;
+     draw_frame_caption( hdc, &rect, flags );
+@@ -1545,11 +1609,10 @@ static void draw_min_button( HWND hwnd, HDC hdc, BOOL down, BOOL grayed )
+     if (style & WS_SYSMENU)
+         rect.right -= get_system_metrics( SM_CXSIZE );
+     if (style & (WS_MAXIMIZEBOX|WS_MINIMIZEBOX))
+-        rect.right -= get_system_metrics( SM_CXSIZE ) - 2;
++        rect.right -= get_system_metrics( SM_CXSIZE );
+     rect.left = rect.right - get_system_metrics( SM_CXSIZE );
+-    rect.bottom = rect.top + get_system_metrics( SM_CYSIZE ) - 2;
+-    rect.top += 2;
+-    rect.right -= 2;
++    rect.bottom = rect.top + get_system_metrics( SM_CYCAPTION ) - 1;
++    flags |= caption_flags( hwnd, HTMINBUTTON );
+     if (down) flags |= DFCS_PUSHED;
+     if (grayed) flags |= DFCS_INACTIVE;
+     draw_frame_caption( hdc, &rect, flags );
+@@ -1594,7 +1657,7 @@ static void draw_nc_caption( HDC hdc, RECT *rect, HWND hwnd, DWORD  style,
+         /* Draw a grayed close button if disabled or if SC_CLOSE is not there */
+         draw_close_button( hwnd, hdc, FALSE,
+                            (state & (MF_DISABLED | MF_GRAYED)) || (state == 0xFFFFFFFF) );
+-        r.right -= get_system_metrics( SM_CYCAPTION ) - 1;
++        r.right -= get_system_metrics( (ex_style & WS_EX_TOOLWINDOW) ? SM_CYSMCAPTION : SM_CXSIZE );
+ 
+         if ((style & WS_MAXIMIZEBOX) || (style & WS_MINIMIZEBOX))
+         {
+@@ -1941,6 +2004,38 @@ LRESULT handle_nc_hit_test( HWND hwnd, POINT pt )
+     style = get_window_long( hwnd, GWL_STYLE );
+     ex_style = get_window_long( hwnd, GWL_EXSTYLE );
+ 
++    /* A five-pixel frame is only 2.5 points on Retina. Widen the hit
++     * target without moving the client or interfering with caption buttons.
++     * Keep the original behavior over standard scroll bars and child windows. */
++    if (has_thick_frame( style, ex_style ) && (style & WS_CAPTION) == WS_CAPTION &&
++        !(style & (WS_MAXIMIZE | WS_MINIMIZE | WS_CHILD)) && !(ex_style & WS_EX_TOOLWINDOW))
++    {
++        const RECT *r = &rects.window;
++        UINT dpi = get_dpi_for_window( hwnd );
++        int edge = map_user_dpi( 8, dpi ), corner = map_user_dpi( 16, dpi );
++        int left = pt.x - r->left, right = r->right - 1 - pt.x;
++        int top = pt.y - r->top, bottom = r->bottom - 1 - pt.y;
++        BOOL caption = pt.y < rects.client.top;
++        BOOL rtl = !!(ex_style & WS_EX_LAYOUTRTL);
++        BOOL left_scroll = !!(ex_style & WS_EX_LEFTSCROLLBAR) != rtl;
++        int buttons = (style & WS_SYSMENU) ? get_system_metrics( SM_CXSIZE ) *
++                      ((style & (WS_MAXIMIZEBOX | WS_MINIMIZEBOX)) ? 3 : 1) : 0;
++
++        if (!caption && !(style & WS_HSCROLL) && bottom < edge)
++        {
++            if (left < corner) return HTBOTTOMLEFT;
++            if (right < corner) return HTBOTTOMRIGHT;
++            return HTBOTTOM;
++        }
++        if (!caption && left < edge && !((style & WS_VSCROLL) && left_scroll))
++            return bottom < corner ? HTBOTTOMLEFT : HTLEFT;
++        if (!caption && right < edge && !((style & WS_VSCROLL) && !left_scroll))
++            return bottom < corner ? HTBOTTOMRIGHT : HTRIGHT;
++        if (caption && top < edge && (rtl ? left : right) >= buttons + get_system_metrics( SM_CXFRAME ) &&
++            (rtl ? right : left) >= get_system_metrics( SM_CYCAPTION ))
++            return HTTOP;
++    }
++
+     if (PtInRect( &rects.client, pt )) return HTCLIENT;
+ 
+     /* Check borders */
+@@ -2013,7 +2108,7 @@ LRESULT handle_nc_hit_test( HWND hwnd, POINT pt )
+                 /* Check close button */
+                 if (style & WS_SYSMENU)
+                 {
+-                    rects.window.left += get_system_metrics( SM_CYCAPTION );
++                    rects.window.left += get_system_metrics( (ex_style & WS_EX_TOOLWINDOW) ? SM_CYSMCAPTION : SM_CXSIZE );
+                     if (pt.x < rects.window.left) return HTCLOSE;
+                 }
+ 
+@@ -2041,19 +2136,19 @@ LRESULT handle_nc_hit_test( HWND hwnd, POINT pt )
+                 /* Check close button */
+                 if (style & WS_SYSMENU)
+                 {
+-                    rects.window.right -= get_system_metrics( SM_CYCAPTION );
+-                    if (pt.x > rects.window.right) return HTCLOSE;
++                    rects.window.right -= get_system_metrics( (ex_style & WS_EX_TOOLWINDOW) ? SM_CYSMCAPTION : SM_CXSIZE );
++                    if (pt.x >= rects.window.right) return HTCLOSE;
+                 }
+ 
+                 if (min_or_max_box && !(ex_style & WS_EX_TOOLWINDOW))
+                 {
+                     /* Check maximize box */
+                     rects.window.right -= get_system_metrics( SM_CXSIZE );
+-                    if (pt.x > rects.window.right) return HTMAXBUTTON;
++                    if (pt.x >= rects.window.right) return HTMAXBUTTON;
+ 
+                     /* Check minimize box */
+                     rects.window.right -= get_system_metrics( SM_CXSIZE );
+-                    if (pt.x > rects.window.right) return HTMINBUTTON;
++                    if (pt.x >= rects.window.right) return HTMINBUTTON;
+                 }
+             }
+             return HTCAPTION;
+@@ -2097,9 +2192,63 @@ LRESULT handle_nc_hit_test( HWND hwnd, POINT pt )
+     return HTNOWHERE;
+ }
+ 
++/* Enter on the application's NC mouse message. Monitor leave only while hot,
++ * without replacing an application's own TrackMouseEvent request. */
++static void paint_caption_hit( HWND hwnd, UINT hit )
++{
++    DWORD style = get_window_long( hwnd, GWL_STYLE );
++    HDC dc;
++    if ((style & WS_CAPTION) != WS_CAPTION || !(style & WS_SYSMENU)) return;
++    if (!(dc = NtUserGetWindowDC( hwnd ))) return;
++    if (hit == HTCLOSE)
++    {
++        UINT state = get_menu_state( NtUserGetSystemMenu( hwnd, FALSE ), SC_CLOSE, MF_BYCOMMAND );
++        draw_close_button( hwnd, dc, FALSE, !!(state & (MF_GRAYED | MF_DISABLED)) );
++    }
++    else if (hit == HTMAXBUTTON) draw_max_button( hwnd, dc, FALSE, !(style & WS_MAXIMIZEBOX) );
++    else if (hit == HTMINBUTTON) draw_min_button( hwnd, dc, FALSE, !(style & WS_MINIMIZEBOX) );
++    NtUserReleaseDC( hwnd, dc );
++}
++
++static void clear_caption_hit( HWND hwnd, BOOL repaint )
++{
++    struct user_thread_info *info = get_user_thread_info();
++    UINT hit = info->caption_hit;
++    if (!hwnd || info->caption_window != hwnd) return;
++    info->caption_window = 0;
++    info->caption_hit = 0;
++    NtUserKillSystemTimer( hwnd, SYSTEM_TIMER_CAPTION );
++    if (repaint && is_current_thread_window( hwnd )) paint_caption_hit( hwnd, hit );
++}
++
++void check_caption_leave( HWND hwnd )
++{
++    struct user_thread_info *info = get_user_thread_info();
++    POINT pos;
++    if (info->caption_window != hwnd) return;
++    if (!NtUserGetCursorPos( &pos ) || handle_nc_hit_test( hwnd, pos ) != info->caption_hit ||
++        NtUserWindowFromPoint( pos.x, pos.y ) != hwnd)
++        clear_caption_hit( hwnd, TRUE );
++}
++
++static void hover_caption( HWND hwnd, UINT hit, LPARAM lparam )
++{
++    struct user_thread_info *info = get_user_thread_info();
++    POINT pt = { (short)LOWORD(lparam), (short)HIWORD(lparam) };
++    if (info->caption_window == hwnd && info->caption_hit == hit) return;
++    clear_caption_hit( info->caption_window, TRUE );
++    if (hit != HTMINBUTTON && hit != HTMAXBUTTON && hit != HTCLOSE) return;
++    if ((get_window_long( hwnd, GWL_EXSTYLE ) & WS_EX_TOOLWINDOW) ||
++        handle_nc_hit_test( hwnd, pt ) != hit) return;
++    if (!NtUserSetSystemTimer( hwnd, SYSTEM_TIMER_CAPTION, 50 )) return;
++    info->caption_window = hwnd;
++    info->caption_hit = hit;
++    paint_caption_hit( hwnd, hit );
++}
++
+ static void track_min_max_box( HWND hwnd, WORD wparam )
+ {
+-    HDC hdc = NtUserGetWindowDC( hwnd );
++    HDC hdc;
+     DWORD style = get_window_long( hwnd, GWL_STYLE );
+     HMENU sys_menu = NtUserGetSystemMenu(hwnd, FALSE);
+     void (*paint_button)( HWND, HDC, BOOL, BOOL );
+@@ -2126,6 +2275,7 @@ static void track_min_max_box( HWND hwnd, WORD wparam )
+         paint_button = draw_max_button;
+     }
+ 
++    if (!(hdc = NtUserGetWindowDC( hwnd ))) return;
+     NtUserSetCapture( hwnd );
+     paint_button( hwnd, hdc, TRUE, FALSE);
+ 
+@@ -2430,6 +2580,7 @@ LRESULT default_window_proc( HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam,
+         break;
+ 
+     case WM_NCDESTROY:
++        clear_caption_hit( hwnd, FALSE );
+         {
+             WND *win = get_win_ptr( hwnd );
+             if (!win) return 0;
+@@ -2460,6 +2611,7 @@ LRESULT default_window_proc( HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam,
+         return handle_nc_activate( hwnd, wparam, lparam );
+ 
+     case WM_NCLBUTTONDOWN:
++        clear_caption_hit( hwnd, TRUE );
+         return handle_nc_lbutton_down( hwnd, wparam, lparam );
+ 
+     case WM_NCRBUTTONDOWN:
+@@ -2469,13 +2621,16 @@ LRESULT default_window_proc( HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam,
+         return handle_nc_button_dbl_click( hwnd, HTCLIENT, lparam );
+ 
+     case WM_NCLBUTTONDBLCLK:
++        clear_caption_hit( hwnd, TRUE );
+         return handle_nc_button_dbl_click( hwnd, wparam, lparam );
+ 
+     case WM_NCMOUSEMOVE:
++        hover_caption( hwnd, wparam, lparam );
+         result = handle_nc_mouse_move( hwnd, wparam, lparam );
+         break;
+ 
+     case WM_NCMOUSELEAVE:
++        clear_caption_hit( hwnd, TRUE );
+         result = handle_nc_mouse_leave( hwnd );
+         break;
+ 
+diff --git a/dlls/win32u/message.c b/dlls/win32u/message.c
+index f974ccb..6f85241 100644
+--- a/dlls/win32u/message.c
++++ b/dlls/win32u/message.c
+@@ -4079,6 +4079,10 @@ LRESULT WINAPI NtUserDispatchMessage( const MSG *msg )
+                 toggle_caret( msg->hwnd );
+                 return 0;
+ 
++            case SYSTEM_TIMER_CAPTION:
++                check_caption_leave( msg->hwnd );
++                return 0;
++
+             case SYSTEM_TIMER_TRACK_MOUSE:
+                 update_mouse_tracking_info( msg->hwnd );
+                 return 0;
+diff --git a/dlls/win32u/ntuser_private.h b/dlls/win32u/ntuser_private.h
+index 3a9dfa2..4f48f89 100644
+--- a/dlls/win32u/ntuser_private.h
++++ b/dlls/win32u/ntuser_private.h
+@@ -34,6 +34,7 @@
+ 
+ enum system_timer_id
+ {
++    SYSTEM_TIMER_CAPTION = 0xfff9,
+     SYSTEM_TIMER_TRACK_MOUSE = 0xfffa,
+     SYSTEM_TIMER_CARET = 0xffff,
+ };
+@@ -132,10 +133,13 @@ struct user_thread_info
+     struct session_thread_data   *session_data;           /* shared session thread data */
+     struct mouse_tracking_info   *mouse_tracking_info;    /* NtUserTrackMouseEvent handling */
+     struct opengl_thread_data    *opengl_data;            /* OpenGL private thread data */
++    HWND                          caption_window;
++    UINT                          caption_hit;
+     struct list                   known_pointers;         /* list of known pointers */
+ };
+ 
+ extern struct user_thread_info *get_user_thread_info(void);
++extern void check_caption_leave( HWND hwnd );
+ 
+ struct hook_extra_info
+ {
+diff --git a/dlls/win32u/win32u_private.h b/dlls/win32u/win32u_private.h
+index 67bd497..5eff5d4 100644
+--- a/dlls/win32u/win32u_private.h
++++ b/dlls/win32u/win32u_private.h
+@@ -51,6 +51,7 @@ extern struct window_surface *get_driver_window_surface( struct window_surface *
+ extern void erase_now( HWND hwnd, UINT rdw_flags );
+ extern void flush_window_surfaces( BOOL idle );
+ extern void move_window_bits( HWND hwnd, const struct window_rects *rects, const RECT *valid_rects );
++extern void seed_resized_surface( struct window_surface *dst, struct window_surface *src, const RECT *visible );
+ extern void move_window_bits_surface( HWND hwnd, const RECT *window_rect, struct window_surface *old_surface,
+                                       const RECT *old_visible_rect, const RECT *valid_rects );
+ extern void register_window_surface( struct window_surface *old,
+diff --git a/dlls/win32u/window.c b/dlls/win32u/window.c
+index 1238cff..3fa6af0 100644
+--- a/dlls/win32u/window.c
++++ b/dlls/win32u/window.c
+@@ -2296,6 +2296,28 @@ static struct window_surface *get_window_surface( HWND hwnd, UINT swp_flags, BOO
+ 
+     if (!is_child) rects->visible = get_visible_rect( hwnd, shaped, style, ex_style, rects );
+     if (!get_surface_rect( &rects->visible, surface_rect )) needs_surface = FALSE;
++
++    /* Wine parks iconic windows off screen with a small placeholder rect.
++     * macOS still animates the full window. Keep its existing opaque surface
++     * so the animation and first restore frame have complete pixels. */
++    if (needs_surface && (style & WS_MINIMIZE) && !(style & WS_CHILD) &&
++        !shaped && !create_layered && !(ex_style & WS_EX_LAYERED))
++    {
++        WND *win = get_win_ptr( hwnd );
++        if (win && win != WND_DESKTOP && win != WND_OTHER_PROCESS)
++        {
++            struct window_surface *current = win->surface;
++            if (current && current != &dummy_surface && !current->alpha_mask)
++            {
++                window_surface_add_ref( current );
++                *surface_rect = current->rect;
++                release_win_ptr( win );
++                return current;
++            }
++            release_win_ptr( win );
++        }
++    }
++
+     if (!get_default_window_surface( hwnd, surface_rect, &new_surface )) return NULL;
+ 
+     is_layered = new_surface && new_surface->alpha_mask;
+@@ -2312,7 +2334,28 @@ static struct window_surface *get_window_surface( HWND hwnd, UINT swp_flags, BOO
+     else if (create_layered || is_layered) needs_surface = TRUE;
+ 
+     if (needs_surface)
++    {
++        BOOL replaced = new_surface == &dummy_surface;
+         create_window_surface( hwnd, create_layered, surface_rect, scale, &new_surface );
++        if (replaced && new_surface && new_surface != &dummy_surface && !create_layered && !shaped &&
++            (style & WS_THICKFRAME) && !(style & (WS_MINIMIZE | WS_CHILD)) && !(ex_style & WS_EX_LAYERED) &&
++            !(swp_flags & (SWP_NOSIZE | SWP_NOREDRAW | SWP_NOCOPYBITS | SWP_SHOWWINDOW | SWP_HIDEWINDOW)))
++        {
++            WND *win = get_win_ptr( hwnd );
++            if (win && win != WND_DESKTOP && win != WND_OTHER_PROCESS)
++            {
++                struct window_surface *old = win->surface;
++                RECT visible = win->rects.visible;
++                if (old) window_surface_add_ref( old );
++                release_win_ptr( win );
++                if (old)
++                {
++                    seed_resized_surface( new_surface, old, &visible );
++                    window_surface_release( old );
++                }
++            }
++        }
++    }
+     else if (new_surface && new_surface != &dummy_surface)
+     {
+         window_surface_release( new_surface );
+diff --git a/dlls/winemac.drv/cocoa_app.m b/dlls/winemac.drv/cocoa_app.m
+index 26e38c3..649e4fd 100644
+--- a/dlls/winemac.drv/cocoa_app.m
++++ b/dlls/winemac.drv/cocoa_app.m
+@@ -2257,6 +2257,8 @@ - (BOOL) applicationShouldHandleReopen:(NSApplication*)theApplication hasVisible
+         // Note that "flag" is often wrong.  WineWindows are NSPanels and NSPanels
+         // don't count as "visible windows" for this purpose.
+         TRACE("\n");
++        for (WineWindow *window in [NSApp windows])
++            if ([window isKindOfClass:[WineWindow class]] && [window restoreStagedWindow]) return YES;
+         [self unminimizeWindowIfNoneVisible];
+         return YES;
+     }
+diff --git a/dlls/winemac.drv/cocoa_window.h b/dlls/winemac.drv/cocoa_window.h
+index 466ee87..1bdbf94 100644
+--- a/dlls/winemac.drv/cocoa_window.h
++++ b/dlls/winemac.drv/cocoa_window.h
+@@ -35,6 +35,7 @@ @interface WineWindow : NSPanel <NSWindowDelegate>
+     BOOL maximized;
+     BOOL fullscreen;
+     BOOL pendingMinimize;
++    BOOL stagedMinimize;
+     BOOL pendingOrderOut;
+     BOOL savedVisibleState;
+     BOOL drawnSinceShown;
+@@ -100,6 +101,7 @@ - (void) updateFullscreen;
+ 
+     - (void) postKeyEvent:(NSEvent *)theEvent;
+     - (void) postBroughtForwardEvent;
++    - (BOOL) restoreStagedWindow;
+ 
+     - (WineWindow*) ancestorWineWindow;
+ 
+diff --git a/dlls/winemac.drv/cocoa_window.m b/dlls/winemac.drv/cocoa_window.m
+index b29b057..eb40efb 100644
+--- a/dlls/winemac.drv/cocoa_window.m
++++ b/dlls/winemac.drv/cocoa_window.m
+@@ -1206,30 +1206,24 @@ - (void) setMacDrvState:(const struct macdrv_window_state*)state
+             macdrv_event_mask discard = event_mask_for_type(WINDOW_DID_UNMINIMIZE);
+ 
+             pendingMinimize = FALSE;
++            stagedMinimize = FALSE;
+             if (state->minimized && ![self isMiniaturized])
+             {
+                 if ([self wouldBeVisible])
+                 {
+-                    if (([self styleMask] & NSWindowStyleMaskFullScreen) || stage_manager_enabled())
++                    if ([self styleMask] & NSWindowStyleMaskFullScreen)
+                     {
+                         [self postDidUnminimizeEvent];
+                         discard &= ~event_mask_for_type(WINDOW_DID_UNMINIMIZE);
+-
+-                        /* When Stage Manager is enabled, it's not possible to minimize the window
+-                         * (miniaturize: just moves the window to the background).
+-                         * Post an unminimize event, then miniaturize:.
+-                         */
+-                        if (stage_manager_enabled())
+-                        {
+-                            [self setStyleMask:([self styleMask] | NSWindowStyleMaskMiniaturizable)];
+-                            [super miniaturize:nil];
+-                        }
+                     }
+                     else
+                     {
+                         [self setStyleMask:([self styleMask] | NSWindowStyleMaskMiniaturizable)];
+                         [super miniaturize:nil];
+                         discard |= event_mask_for_type(WINDOW_BROUGHT_FORWARD);
++                        /* Stage Manager may shelve the window without setting isMiniaturized.
++                         * Leave Win32 minimized until the window is reselected. */
++                        stagedMinimize = stage_manager_enabled() && ![self isMiniaturized];
+                     }
+                 }
+                 else
+@@ -2303,8 +2297,17 @@ - (BOOL) validateMenuItem:(NSMenuItem *)menuItem
+     }
+ 
+     /* We don't call this.  It's the action method of the items in the Window menu. */
++    - (BOOL) restoreStagedWindow
++    {
++        if (!stagedMinimize) return NO;
++        stagedMinimize = FALSE;
++        [self postDidUnminimizeEvent];
++        return YES;
++    }
++
+     - (void) makeKeyAndOrderFront:(id)sender
+     {
++        [self restoreStagedWindow];
+         TRACE("win %p/%p\n", self.hwnd, self);
+ 
+         if ([self isMiniaturized])
+@@ -2320,6 +2323,9 @@ - (void) sendEvent:(NSEvent*)event
+     {
+         NSEventType type = event.type;
+ 
++        if (type == NSEventTypeLeftMouseDown || type == NSEventTypeKeyDown)
++            [self restoreStagedWindow];
++
+         /* NSWindow consumes certain key-down events as part of Cocoa's keyboard
+            interface control.  For example, Control-Tab switches focus among
+            views.  We want to bypass that feature, so directly route key-down
+@@ -2679,6 +2685,7 @@ - (void)windowDidBecomeKey:(NSNotification *)notification
+ 
+         if (causing_becomeKeyWindow) return;
+ 
++        [self restoreStagedWindow];
+         [controller windowGotFocus:self];
+     }
+ 
+@@ -2688,6 +2695,7 @@ - (void)windowDidDeminiaturize:(NSNotification *)notification
+ 
+         TRACE("win %p/%p\n", self.hwnd, self);
+ 
++        stagedMinimize = FALSE;
+         if (!ignore_windowDeminiaturize)
+             [self postDidUnminimizeEvent];
+         ignore_windowDeminiaturize = FALSE;
+diff --git a/dlls/winemac.drv/window.c b/dlls/winemac.drv/window.c
+index 5fc5297..000fa53 100644
+--- a/dlls/winemac.drv/window.c
++++ b/dlls/winemac.drv/window.c
+@@ -86,7 +86,12 @@ static struct macdrv_window_features get_cocoa_window_features(struct macdrv_win
+     struct macdrv_window_features wf = {0};
+ 
+     if (ex_style & WS_EX_NOACTIVATE) wf.prevents_app_activation = TRUE;
+-    if (EqualRect(&data->rects.window, &data->rects.visible)) return wf;
++    if (EqualRect(&data->rects.window, &data->rects.visible))
++    {
++        if ((style & WS_CAPTION) == WS_CAPTION && !(style & (WS_MAXIMIZE | WS_CHILD)) &&
++            !(ex_style & WS_EX_LAYERED) && !data->shaped) wf.shadow = TRUE;
++        return wf;
++    }
+ 
+     return get_window_features_for_style(style, ex_style, data->shaped);
+ }
+@@ -595,7 +600,7 @@ static void set_focus(HWND hwnd, BOOL raise)
+     if (!(hwnd = NtUserGetAncestor(hwnd, GA_ROOT))) return;
+ 
+     if (raise && hwnd == NtUserGetForegroundWindow() && hwnd != NtUserGetDesktopWindow() && !is_all_the_way_front(hwnd))
+-        NtUserSetWindowPos(hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
++        set_window_pos(hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+ 
+     if (!(data = get_win_data(hwnd))) return;
+ 
+@@ -1825,6 +1830,11 @@ bool macdrv_window_got_focus(HWND hwnd)
+     {
+         TRACE("setting foreground window to %p\n", hwnd);
+         NtUserSetForegroundWindowInternal(hwnd);
++        /* When Stage Manager restores a Retina window, the focus thread
++         * may be DPI-unaware even though the window uses physical pixels.
++         * Repaint the entire client once after activation, outside this event. */
++        if (NtUserGetDpiForWindow(hwnd) > USER_DEFAULT_SCREEN_DPI)
++            NtUserRedrawWindow(hwnd, NULL, 0, RDW_INVALIDATE | RDW_ALLCHILDREN);
+     }
+ 
+     return true;
+@@ -1917,7 +1927,7 @@ done:
+ void macdrv_window_brought_forward(HWND hwnd)
+ {
+     TRACE("win %p\n", hwnd);
+-    NtUserSetWindowPos(hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
++    set_window_pos(hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+ }
+ 
+ 

@@ -1,0 +1,68 @@
+REGEDIT4
+
+[HKEY_CURRENT_USER\Control Panel\Colors]
+"ActiveBorder"="211 211 211"
+"ActiveTitle"="243 243 243"
+"GradientActiveTitle"="243 243 243"
+"InactiveTitle"="243 243 243"
+"GradientInactiveTitle"="243 243 243"
+"InactiveTitleText"="98 98 98"
+"ButtonFace"="243 243 243"
+"ButtonHilight"="243 243 243"
+"ButtonLight"="243 243 243"
+"ButtonDkShadow"="243 243 243"
+"ButtonShadow"="230 230 230"
+"ButtonText"="26 26 26"
+"TitleText"="26 26 26"
+"MenuText"="26 26 26"
+"WindowText"="26 26 26"
+"GrayText"="96 96 96"
+"Menu"="249 249 249"
+"MenuBar"="249 249 249"
+"InfoWindow"="249 249 249"
+"Hilight"="0 103 192"
+"MenuHilight"="0 103 192"
+"HotTrackingColor"="0 95 184"
+"WindowFrame"="208 208 208"
+
+[HKEY_CURRENT_USER\Control Panel\Desktop\WindowMetrics]
+"CaptionFont"=hex:f4,ff,ff,ff,00,00,00,00,00,00,00,00,00,00,00,00,90,01,00,00,00,00,00,01,00,00,05,22,49,00,6e,00,74,00,65,00,72,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00
+"SmCaptionFont"=hex:f4,ff,ff,ff,00,00,00,00,00,00,00,00,00,00,00,00,90,01,00,00,00,00,00,01,00,00,05,22,49,00,6e,00,74,00,65,00,72,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00
+"MenuFont"=hex:f4,ff,ff,ff,00,00,00,00,00,00,00,00,00,00,00,00,90,01,00,00,00,00,00,01,00,00,05,22,49,00,6e,00,74,00,65,00,72,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00
+"MessageFont"=hex:f4,ff,ff,ff,00,00,00,00,00,00,00,00,00,00,00,00,90,01,00,00,00,00,00,01,00,00,05,22,49,00,6e,00,74,00,65,00,72,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00
+"StatusFont"=hex:f4,ff,ff,ff,00,00,00,00,00,00,00,00,00,00,00,00,90,01,00,00,00,00,00,01,00,00,05,22,49,00,6e,00,74,00,65,00,72,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00
+"IconFont"=hex:f4,ff,ff,ff,00,00,00,00,00,00,00,00,00,00,00,00,90,01,00,00,00,00,00,01,00,00,05,22,49,00,6e,00,74,00,65,00,72,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00
+"CaptionWidth"="46"
+"CaptionHeight"="32"
+"MenuHeight"="24"
+"ScrollWidth"="14"
+"ScrollHeight"="14"
+
+[HKEY_CURRENT_USER\Software\Wine\Mac Driver]
+"Decorated"="N"
+"RetinaMode"="Y"
+
+[HKEY_CURRENT_USER\Software\Wine\X11 Driver]
+"Decorated"="N"
+
+[HKEY_CURRENT_USER\Control Panel\Desktop]
+"LogPixels"=dword:000000c0
+
+[HKEY_CURRENT_CONFIG\Software\Fonts]
+"LogPixels"=dword:000000c0
+
+[HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\ThemeManager]
+"DllName"="C:\\windows\\resources\\themes\\FluentLight\\FluentLight.msstyles"
+"ThemeActive"="1"
+"ColorName"="Blue"
+"SizeName"="NormalSize"
+
+[HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize]
+"AppsUseLightTheme"=dword:00000001
+"SystemUsesLightTheme"=dword:00000001
+
+[HKEY_CURRENT_USER\Software\Wine\Fonts\Replacements]
+"Segoe UI"="Inter"
+"Segoe UI Variable"="Inter"
+"MS Shell Dlg"="Inter"
+"MS Shell Dlg 2"="Inter"
