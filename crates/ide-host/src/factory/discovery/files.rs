@@ -30,6 +30,37 @@ fn stays_closed(name: &str) -> bool {
     )
 }
 
+/// Folders of samples and tests, and of what others or a tool wrote.
+const NOT_ITS_OWN: &[&str] = &[
+    "fixture",
+    "fixtures",
+    "__fixtures__",
+    "testdata",
+    "test-data",
+    "test",
+    "tests",
+    "__tests__",
+    "e2e",
+    "sample",
+    "samples",
+    "example",
+    "examples",
+    "template",
+    "templates",
+    "third_party",
+    "third-party",
+    "generated",
+    "__generated__",
+];
+
+/// Whether what is in one of `folders` says nothing about the project itself.
+fn is_not_its_own(folders: &str) -> bool {
+    folders.split('/').any(|f| {
+        let f = f.to_lowercase();
+        stays_closed(&f) || NOT_ITS_OWN.contains(&f.as_str()) || f.ends_with("_template")
+    })
+}
+
 pub(in crate::factory) fn list(root: &Path, cancel: &CancellationToken) -> IdeResult<Listing> {
     let mut out = Listing::default();
     let walk = ignore::WalkBuilder::new(root)
@@ -181,15 +212,23 @@ pub(super) fn facts(root: &Path, listing: &Listing) -> ProjectFacts {
         ..Default::default()
     };
     // The nearest to the root speaks for the project; a monorepo's parts add to the stack.
-    let mut manifests: Vec<&String> = listing.paths.iter().filter(|p| p.matches('/').count() <= 3).collect();
+    // A sample or a test speaks for neither.
+    let its_own = |p: &str| p.rsplit_once('/').is_none_or(|(folders, _)| !is_not_its_own(folders));
+    let mut manifests: Vec<&String> =
+        listing.paths.iter().filter(|p| p.matches('/').count() <= 3 && its_own(p)).collect();
     manifests.sort_by_key(|p| p.matches('/').count());
     let has = |file: &str| listing.paths.binary_search_by(|p| p.as_str().cmp(file)).is_ok();
     let mut game = false;
     let mut pages = false;
+    // How deep the nearest one lies that gave a stack.
+    let mut nearest: Option<usize> = None;
     for path in manifests {
-        let at_root = !path.contains('/');
+        let depth = path.matches('/').count();
+        let at_root = depth == 0;
+        let decides = nearest.is_none_or(|n| n >= depth);
         let file = name(path);
         let mut stack = |what: &str| {
+            nearest.get_or_insert(depth);
             if !p.stack.iter().any(|s| s == what) {
                 p.stack.push(what.to_owned());
             }
@@ -244,10 +283,10 @@ pub(super) fn facts(root: &Path, listing: &Listing) -> ProjectFacts {
             "Package.swift" => stack("Swift"),
             "project.godot" => {
                 stack("Godot");
-                game = true;
+                game |= decides;
             }
             "Dockerfile" => stack("Docker"),
-            "index.html" => pages = true,
+            "index.html" => pages |= decides,
             _ if file.ends_with(".csproj") => stack("C#"),
             "Makefile" | "justfile" if at_root => {
                 let run = if file == "justfile" { "just" } else { "make" };
@@ -407,32 +446,10 @@ fn words(text: &str) -> impl Iterator<Item = String> + '_ {
 /// Whether the open items of a document can be the project's own work: not in a folder of samples,
 /// tests or what others or a tool wrote, and not in a test document or a form to fill in.
 fn speaks_of_work(path: &str) -> bool {
-    const FOLDERS: &[&str] = &[
-        "fixture",
-        "fixtures",
-        "__fixtures__",
-        "testdata",
-        "test-data",
-        "test",
-        "tests",
-        "__tests__",
-        "e2e",
-        "sample",
-        "samples",
-        "example",
-        "examples",
-        "template",
-        "templates",
-        "third_party",
-        "third-party",
-        "generated",
-        "__generated__",
-    ];
     let lower = path.to_lowercase();
     let (folders, file) = lower.rsplit_once('/').unwrap_or(("", &lower));
     let is_form = |word: &str| matches!(word, "template" | "templates");
-    !folders.split('/').any(|f| stays_closed(f) || FOLDERS.contains(&f) || f.ends_with("_template"))
-        && !words(file).any(|w| TRYING.contains(&w.as_str()) || is_form(&w))
+    !is_not_its_own(folders) && !words(file).any(|w| TRYING.contains(&w.as_str()) || is_form(&w))
 }
 
 /// Whether an unticked line says what somebody should see ("The menu shows the allergens"), not what
@@ -695,6 +712,63 @@ mod tests {
         assert!(by_pull_request(root));
         crate::factory::git::text(root, &["remote", "set-url", "origin", "https://github.com/a/b.git"]).unwrap();
         assert!(!by_pull_request(root));
+    }
+
+    /// The kind and the stack of a project with these files.
+    fn read_as(files: &[(&str, &str)]) -> (String, Vec<String>) {
+        let dir = tempfile::tempdir().unwrap();
+        for (path, text) in files {
+            let at = dir.path().join(path);
+            std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+            std::fs::write(at, text).unwrap();
+        }
+        let p = facts(dir.path(), &list(dir.path(), &CancellationToken::new()).unwrap());
+        (p.kind, p.stack)
+    }
+
+    fn says(kind: &str, stack: &[&str]) -> (String, Vec<String>) {
+        (kind.into(), stack.iter().map(|s| (*s).to_owned()).collect())
+    }
+
+    #[test]
+    fn a_sample_or_a_test_does_not_speak_for_the_project() {
+        let package = r#"{"dependencies":{"react":"19"},"devDependencies":{"typescript":"5"}}"#;
+        let ide = [
+            ("Cargo.toml", ""),
+            ("package.json", package),
+            ("index.html", ""),
+            ("fixtures/godot-csharp/project.godot", ""),
+            ("fixtures/godot-csharp/Game.csproj", ""),
+        ];
+        assert_eq!(read_as(&ide), says("web", &["Rust", "TypeScript", "React"]));
+        let rust = ("Cargo.toml", "");
+        for other in [
+            "examples/demo/project.godot",
+            "fixtures/site/index.html",
+            "orders/tests/site/index.html",
+            "Samples/Shop/index.html",
+            "fixtures/java-maven/pom.xml",
+        ] {
+            assert_eq!(read_as(&[rust, (other, "")]), says("service", &["Rust"]), "{other}");
+        }
+        assert_eq!(read_as(&[("fixtures/godot/project.godot", "")]), says("", &[]), "also when nothing else speaks");
+    }
+
+    #[test]
+    fn the_nearest_to_the_root_says_what_is_built() {
+        let rust = ("Cargo.toml", "");
+        assert_eq!(read_as(&[("project.godot", "")]), says("game", &["Godot"]));
+        assert_eq!(read_as(&[("project.godot", ""), rust]), says("game", &["Rust", "Godot"]), "both at the root");
+        assert_eq!(read_as(&[("game/project.godot", "")]), says("game", &["Godot"]));
+        assert_eq!(read_as(&[("game/project.godot", ""), ("api/go.mod", "")]), says("game", &["Go", "Godot"]));
+        // A part adds to the stack all the same.
+        assert_eq!(read_as(&[rust, ("viewer/project.godot", "")]), says("service", &["Rust", "Godot"]));
+
+        assert_eq!(read_as(&[("index.html", ""), rust]), says("web", &["Rust"]));
+        assert_eq!(read_as(&[("site/index.html", "")]), says("web", &[]));
+        assert_eq!(read_as(&[("site/index.html", ""), rust]), says("service", &["Rust"]));
+        let pages = r#"{"dependencies":{"react":"19"}}"#;
+        assert_eq!(read_as(&[rust, ("web/package.json", pages)]), says("web", &["Rust", "React"]));
     }
 
     #[test]
