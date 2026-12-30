@@ -34,7 +34,8 @@ import {
   type StatusKind,
 } from "@/ui";
 import { useDeliveryRows } from "../azure/band/deliveryRows";
-import { isFixed, landsHere } from "../board/model";
+import { isFixed, landsHere, landsIn } from "../board/model";
+import { isKept, quickAsk } from "../board/quickRun";
 import { isFollowable } from "../follow/rows";
 import { holderOf, isRunning } from "../place/rows";
 import { follow } from "../shared/FollowButton";
@@ -349,6 +350,13 @@ function Work({ row }: { row: WorkRow }) {
 const url = (address: string | null | undefined) =>
   address ? { run: () => void openExternalUrl(address) } : undefined;
 
+/** How many tests failed, of how many, when the whole suite last stopped a quick task: only its question has it. */
+function suiteFailed({ card, decisions }: TaskDetail): [failed: number, total: number] | null {
+  const asked = decisions.find((d) => d.state === "waiting" && quickAsk(d, card) === "suite");
+  const said = asked && /^(\d+) of (\d+) tests? fails? /.exec(asked.question);
+  return said ? [Number(said[1]), Number(said[2])] : null;
+}
+
 /**
  * The rows of a task's work, every one of them at every stage, so that nothing jumps when it gets there. One that is
  * merged here never has a pull request, and no row for it.
@@ -443,16 +451,29 @@ function useWorkRows(detail: TaskDetail, needs: readonly Need[], factory: Factor
     };
   };
 
+  const failsText = (failed: number, total: number) =>
+    failed === 1 ? tx`1 of ${total} fails` : tx`${failed} of ${total} fail`;
+
   const build = (): Omit<WorkRow, "id" | "label"> => {
     if (merges) {
+      if (isKept(card)) {
+        const suite = card.quick?.suite;
+        const said = !suite
+          ? tx("Running")
+          : suite.total === null
+            ? tx`Running: ${suite.done} so far`
+            : tx`Running: ${suite.done} of ${suite.total}`;
+        return { mark: "now", text: said };
+      }
       // The build and the tests run in a copy of the merge, before the branch moves. Only the tests are on record.
-      if (!landing || !done) return nothing(tx`Runs on the merged result, before ${factory.delegation.branch} moves`);
+      const stopped = suiteFailed(detail);
+      if (stopped) return { mark: "bad", text: failsText(...stopped) };
+      if (!landing || !done) return nothing(tx("Runs before it lands"));
       const { suitePassed: passed, suiteTotal: total } = landing;
       if (total === null || passed === null) return nothing("");
-      return {
-        mark: passed === total ? "ok" : "none",
-        text: tx`${passed} of ${total} tests passed on the merged result`,
-      };
+      return passed === total
+        ? { mark: "ok", text: tx`${passed} pass` }
+        : { mark: "none", text: failsText(total - passed, total) };
     }
     const text = pr && buildWords(pr, tx);
     if (!pr) return nothing(tx("Runs with the pull request"));
@@ -462,6 +483,7 @@ function useWorkRows(detail: TaskDetail, needs: readonly Need[], factory: Factor
   };
 
   const merged = (): Omit<WorkRow, "id" | "label"> => {
+    if (landing && merges) return { mark: "ok", text: tx`Version ${landing.version}` };
     if (landing) return { mark: "ok", text: tx`Into ${landing.branch}, version ${landing.version}` };
     if (pr?.state === "merged") return { mark: "ok", text: tx`Into ${pr.target}` };
     if (done) return nothing("");
@@ -532,11 +554,20 @@ function useWorkRows(detail: TaskDetail, needs: readonly Need[], factory: Factor
         : nothing(tx("None yet"))),
     },
     { id: "commits", label: tx("Commits"), ...commits() },
-    { id: "checks", label: tx("Checks"), ...checks() },
-    { id: "flows", label: tx("Flows"), ...flows() },
+    // Nobody checks a quick task.
+    ...(card.quick
+      ? []
+      : [
+          { id: "checks", label: tx("Checks"), ...checks() },
+          { id: "flows", label: tx("Flows"), ...flows() },
+        ]),
     ...(merges ? [] : [{ id: "pullRequest", label: tx("Pull request"), ...pullRequest() }]),
-    { id: "build", label: tx("Build"), ...build() },
-    { id: "merged", label: tx("Merged"), ...merged() },
+    { id: "build", label: merges ? tx("Whole suite") : tx("Build"), ...build() },
+    {
+      id: "merged",
+      label: merges ? tx`In ${landing?.branch ?? landsIn(card, factory)}` : tx("Merged"),
+      ...merged(),
+    },
     ...delivered,
   ];
 }

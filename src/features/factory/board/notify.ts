@@ -8,6 +8,8 @@ import { act, onlyHere, useFactory } from "../store";
 import { leadNeedsModel } from "../shared/models";
 import { atWork, lead, leadAway, waitingDecisions } from "./model";
 import { agentsShown } from "./panels";
+import { announceQuick, sayReady } from "./quickNotices";
+import { placeOfFault } from "./quickRun";
 import { isFollowable } from "../follow/rows";
 import { follow } from "../shared/FollowButton";
 import { worded } from "../shared/hostWords";
@@ -151,21 +153,31 @@ const goesOn = (factory: FactorySnapshot, { task, blocks }: Decision): boolean =
   return !!card && card.state !== "needsYou" && isFollowable(factory, card);
 };
 
+/** Why it is asked, with the place that failed. */
+function whyOf({ why, recommendation, fault }: Decision, factory: FactorySnapshot): string {
+  const said = plainNames(worded(why ?? recommendation ?? ""), factory);
+  return [said, fault && placeOfFault(fault), fault?.text].filter(Boolean).join(" ");
+}
+
 export function announce(factory: FactorySnapshot, before: FactorySnapshot | null | undefined) {
   if (!factory.host.connected) return;
   const { projectId } = factory;
-  if (before?.projectId === projectId) moved(factory, before);
+  if (before?.projectId === projectId) {
+    moved(factory, before);
+    announceQuick(factory, before, (what) => first(keyOf(projectId, what)));
+  }
   if (!before || before.projectId === projectId) limitReached(factory, before ?? null);
   const waiting = waitingDecisions(factory);
   for (const d of waiting) {
     // A new revision is a new question.
     if (!first(keyOf(projectId, `${d.id}:${d.revision}`))) continue;
+    if (!agentsShown() && sayReady(factory, d, balloon(d))) continue;
     const question = plainNames(worded(d.question), factory);
     notifications().notify({
       level: "warning",
       key: balloon(d),
       title: d.task === null ? question : aboutTask(taskName(d.task, factory), question),
-      body: plainNames(worded(d.why ?? d.recommendation ?? ""), factory) || undefined,
+      body: whyOf(d, factory) || undefined,
       verbatim: true,
       balloon: !agentsShown(),
       actions: [

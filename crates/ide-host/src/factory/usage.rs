@@ -13,8 +13,8 @@ use ide_core::IdeResult;
 use ide_core::settings::AgentSkillMode;
 use ide_factory::usage::{self, NotedTurn, Paid, SessionNote};
 use ide_factory::{
-    CallUse, ContextPart, ContextShare, ContextUse, Factory, LoadedKind, LoadedUse, Role, State, TaskState, TokenUse,
-    ToolUse, TurnUse,
+    CallUse, ContextPart, ContextShare, ContextUse, Factory, LoadedKind, LoadedUse, Role, SessionUse, State, TaskState,
+    TokenUse, ToolUse, TurnUse,
 };
 use parking_lot::Mutex;
 use std::collections::{BTreeMap, BTreeSet};
@@ -28,6 +28,28 @@ const BYTES_PER_TOKEN: u64 = 4;
 pub struct Watch {
     /// By session: the servers that were turned off here, not by hand in its conversation.
     off: Mutex<BTreeMap<String, BTreeSet<String>>>,
+    /// By session: when the turn that runs began, and how full its context was then.
+    began: Mutex<BTreeMap<String, (f64, u32)>>,
+}
+
+impl Watch {
+    /// About how many new tokens the turn that runs has used: its context grows by what it reads and writes,
+    /// and what was in it before comes from the cache. `first`: the session begins with it.
+    fn grown(&self, session: &str, started_ms: f64, first: bool, context: u32) -> f64 {
+        let mut began = self.began.lock();
+        let known = began.get(session).filter(|(at, _)| *at == started_ms).map(|(_, context)| *context);
+        let from = known.unwrap_or(if first { 0 } else { context });
+        began.insert(session.to_owned(), (started_ms, from));
+        // It shrinks when the agent sums it up.
+        f64::from(context.saturating_sub(from))
+    }
+}
+
+/// The new tokens of a task's Builders in the turns that ended: what was not in the cache, and the output.
+fn new_tokens(uses: &[SessionUse]) -> f64 {
+    let turns = uses.iter().filter(|s| s.role == Role::Builder).flat_map(|s| &s.turns);
+    let ended = turns.filter(|t| t.ended_ms.is_some()).filter_map(|t| t.tokens.as_ref());
+    ended.map(|t| f64::from(t.fresh) + f64::from(t.output)).sum()
 }
 
 /// The parts of a running factory a look needs.
@@ -59,7 +81,7 @@ impl Look<'_> {
                 self.keep_servers(watch, session, seat, &task.mcp_overrides).await?;
             }
             if matches!(task.status, AgentStatus::Running | AgentStatus::NeedsInput)
-                && let Err(e) = erase(self.note(member, session, None, false)).await
+                && let Err(e) = erase(self.note(watch, member, session, None, false)).await
             {
                 tracing::debug!("factory: what {member} uses: {}", e.message);
             }
@@ -69,7 +91,14 @@ impl Look<'_> {
 
     /// Reads one session into the record. `ended`: a turn of it did, so the agent is asked what
     /// fills its context.
-    pub async fn note(&self, member: &str, session: &str, paid: Option<Paid>, ended: bool) -> IdeResult<()> {
+    pub async fn note(
+        &self,
+        watch: &Watch,
+        member: &str,
+        session: &str,
+        paid: Option<Paid>,
+        ended: bool,
+    ) -> IdeResult<()> {
         // What is installed is only known where the project is open.
         let catalog = match self.host.window_project(&self.places.root) {
             Some((window, project)) => {
@@ -80,12 +109,13 @@ impl Look<'_> {
         let context = if ended { self.agents.context_usage(session).await.ok().flatten() } else { None };
         let role = self.factory.read(|s| s.member(member).map(|m| m.role)).await?;
         let (agents, id, name) = (self.agents.clone(), session.to_owned(), member.to_owned());
-        let note = super::blocking(move || {
+        let (note, context) = super::blocking(move || {
             let snapshot = agents.task_observability_snapshot(&id)?;
             let known = catalog.is_some();
             let catalog: Arc<ObservabilityCatalog> = catalog.unwrap_or_default();
             let report = ide_agent::build_session_report(&snapshot, &catalog, ObservabilityScope::Session);
-            Ok(SessionNote {
+            let filled = snapshot.task.stats.turn.as_ref().map(|t| t.context_used);
+            let note = SessionNote {
                 session: id,
                 member: name,
                 role: role.unwrap_or_else(|| role_of(snapshot.task.factory.as_ref().map(|f| f.role.as_str()))),
@@ -95,12 +125,23 @@ impl Look<'_> {
                 turns: turns_of(&snapshot, &report, now_ms()),
                 context: context_of(&snapshot, context.as_ref()),
                 loaded: known.then(|| loaded_of(&report)),
-            })
+            };
+            Ok((note, filled))
         })
         .await?;
+        let runs = note.turns.last().filter(|t| t.turn.ended_ms.is_none() && note.role == Role::Builder);
+        let grown = runs.zip(context).map_or(0.0, |(noted, context)| {
+            watch.grown(session, noted.turn.started_ms, note.turns.len() == 1, context)
+        });
         self.factory
             .record(|c| {
                 usage::note(c, &note, paid);
+                if let Some(task) = note.task
+                    && let Some(record) = c.state.tasks.get(&task).filter(|t| t.quick.is_some())
+                {
+                    let tokens = new_tokens(&record.uses) + grown;
+                    ide_factory::engine::quick::used(c, task, tokens);
+                }
                 Ok(())
             })
             .await
@@ -346,6 +387,57 @@ mod tests {
         assert_eq!(tokens_of(&hermes), TokenUse { fresh: 25_978, cached: 51_306, output: 509 });
         let untold = AgentTokens { input: 100, cached: 400, output: 5, total: 0 };
         assert_eq!(tokens_of(&untold).fresh, 100);
+    }
+
+    fn turn(ended_ms: Option<f64>, tokens: Option<TokenUse>) -> TurnUse {
+        TurnUse {
+            number: 0,
+            started_ms: 1.0,
+            ended_ms,
+            state: TaskState::Building,
+            again: false,
+            tokens,
+            cost_usd: None,
+            model_ms: 0.0,
+            tool_ms: 0.0,
+            wait_ms: 0.0,
+            tools: vec![],
+            calls: vec![],
+            left_out: 0,
+        }
+    }
+
+    #[test]
+    fn the_tokens_of_a_quick_task_leave_out_what_came_from_the_cache() {
+        let used = |fresh, output| Some(TokenUse { fresh, cached: 900_000, output });
+        let of = |role: Role, turns: Vec<TurnUse>| SessionUse {
+            session: "s".into(),
+            member: "m".into(),
+            role,
+            provider: "test".into(),
+            model: None,
+            turns,
+            context: None,
+            loaded: vec![],
+        };
+        let uses = [
+            of(Role::Builder, vec![turn(Some(2.0), used(20_000, 1_000)), turn(None, used(7_000, 7_000))]),
+            of(Role::Builder, vec![turn(Some(2.0), used(3_000, 500)), turn(Some(3.0), None)]),
+            of(Role::Lead, vec![turn(Some(2.0), used(50_000, 5_000))]),
+        ];
+        assert_eq!(new_tokens(&uses), 24_500.0, "the turn that runs is an estimate of its own");
+    }
+
+    #[test]
+    fn a_turn_that_runs_is_counted_by_how_its_context_grows() {
+        let watch = Watch::default();
+        assert_eq!(watch.grown("a", 1.0, true, 18_000), 18_000.0);
+        assert_eq!(watch.grown("a", 1.0, true, 30_000), 30_000.0);
+        // What was there before the next turn came from the cache.
+        assert_eq!(watch.grown("a", 2.0, false, 30_000), 0.0);
+        assert_eq!(watch.grown("a", 2.0, false, 41_000), 11_000.0);
+        assert_eq!(watch.grown("a", 2.0, false, 9_000), 0.0, "it was summed up");
+        assert_eq!(watch.grown("b", 2.0, false, 41_000), 0.0);
     }
 
     #[test]

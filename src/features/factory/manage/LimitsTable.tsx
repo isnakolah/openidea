@@ -29,6 +29,7 @@ const FIELDS: Record<LimitField, { label: string; unit: string }> = {
   spendUsd: { label: "Limit of the spend, in dollars", unit: "$ in all" },
   builders: { label: "Builders at once", unit: "" },
   testers: { label: "Testers at once", unit: "" },
+  quickTokens: { label: "Tokens for a quick task, in thousands", unit: "k tokens" },
 };
 
 /** The menu ends at five; a team that is larger already keeps its number. */
@@ -46,6 +47,7 @@ function LimitInput({ row, field, edit, errorId }: LimitInputProps) {
   const { label, unit } = FIELDS[field];
   const value = edit.draft[field];
   const error = edit.errors[field];
+  const quick = field === "quickTokens";
   return (
     <span className={styles.edit}>
       {field === "builders" || field === "testers" ? (
@@ -59,14 +61,17 @@ function LimitInput({ row, field, edit, errorId }: LimitInputProps) {
       ) : (
         <Input
           className={styles.input}
-          inputMode="decimal"
-          placeholder="None"
+          inputMode={quick ? "numeric" : "decimal"}
+          placeholder={quick ? undefined : "None"}
           aria-label={label}
           aria-describedby={error === undefined ? undefined : errorId}
           invalid={error !== undefined}
           value={value}
           onChange={(e) => edit.type(field, e.target.value)}
-          {...keyTip(error ?? tx`${row.used} in use. Empty means no limit`)}
+          {...keyTip(
+            error ??
+              (quick ? tx("A quick task that needs more asks you.") : tx`${row.used} in use. Empty means no limit`),
+          )}
         />
       )}
       <span className={styles.unit}>{tx(unit)}</span>

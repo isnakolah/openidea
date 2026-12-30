@@ -13,6 +13,7 @@ import {
   registerEditorKind,
   type EditorInput,
 } from "@/workbench/contributions";
+import { isKept, seeRunning } from "../board/quickRun";
 import { writeToLead } from "../place/Conversation";
 import { activatePlace } from "../place/source";
 import { taskName, taskTitle } from "../shared/names";
@@ -90,6 +91,7 @@ export function activateTask(): () => void {
     registerTaskSubView({
       id: "checks",
       count: (detail) => {
+        if (detail.card.quick) return null;
         const { passed, total } = tallyOf(detail);
         return total ? `${passed}/${total}` : null;
       },
@@ -236,6 +238,23 @@ export function activateTask(): () => void {
           const letter = textIn(arg, "letter") ?? detail.card.candidate ?? undefined;
           const path = textIn(arg, "path") ?? undefined;
           await openTaskSubView(task, "changes", { letter, against: textIn(arg, "against"), path });
+        },
+      },
+      {
+        // `{ task, question? }`: with the question it was asked from, the keyboard goes on at its first answer.
+        id: "factory.task.seeRunning",
+        title: "See It Running",
+        description: "Runs what the open quick task built, from its own folder. Where nothing runs, its changes open.",
+        category: "Software Factory",
+        icon: "run",
+        when: "projectOpen",
+        enabled: ({ arg }) => {
+          const card = useFactory.getState().factory?.cards.find((c) => c.id === taskIn(arg));
+          return !!card?.quick && (card.state === "needsYou" || isKept(card));
+        },
+        run: async ({ arg }) => {
+          const task = taskIn(arg);
+          if (task !== null) await seeRunning(task, textIn(arg, "question"));
         },
       },
       {

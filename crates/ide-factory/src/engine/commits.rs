@@ -1008,6 +1008,7 @@ fn take_out(c: &mut Change<'_>, task: u32, paths: Vec<String>, answer: bool) -> 
             person_judges: Vec::new(),
             fixes: Vec::new(),
             repository: at,
+            way: None,
         },
     )?;
     let new = c.task.ok_or_else(|| IdeError::not_found("The new task is gone"))?;

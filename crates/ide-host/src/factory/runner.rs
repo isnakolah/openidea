@@ -11,8 +11,8 @@ use super::permit::{self, Ground};
 use super::resources::{self, Places, Sampler};
 use super::{
     FactoryService, Listed, brief, by_hand, comments, committer, design, erase, git, landing, looks, made, mirror,
-    names, now_ms, prompts, reading, review, reviewing, saved, serving, skills, sub_tasks, tools, undo_start, usage,
-    versions, worked, workspace,
+    names, now_ms, prompts, quick, reading, review, reviewing, saved, serving, skills, sub_tasks, tools, undo_start,
+    usage, versions, worked, workspace,
 };
 use crate::Host;
 use crate::project::Project;
@@ -1375,7 +1375,9 @@ impl Running {
                 | EffectKind::OpenPullRequest { .. }
                 | EffectKind::PushUpdate { .. }
                 | EffectKind::Recommit { .. }
-                | EffectKind::SwitchBranch { .. },
+                | EffectKind::SwitchBranch { .. }
+                | EffectKind::DropWork
+                | EffectKind::BringWorkBack,
                 Some(task),
             ) => Some(self.commits_of(task).await),
             _ => None,
@@ -1580,6 +1582,22 @@ impl Running {
                 }
                 erase(self.forget_landed(*task)).await;
                 Ok(EffectOutcome::Cleaned { receipt })
+            }
+            EffectKind::DropWork => {
+                let record = self.record_of(effect.task).await?;
+                let places = self.places_in(record.card.repository.as_deref()).await?;
+                let repository = record.card.repository.clone();
+                let rules = self.factory.read(move |s| s.terms(repository.as_deref()).commit).await?;
+                let (tip, saved) = blocking_step(move || quick::drop_work(&places, &record, &rules)).await?;
+                self.sampler.lock().disk_changed();
+                Ok(EffectOutcome::WorkDropped { tip, saved })
+            }
+            EffectKind::BringWorkBack => {
+                let record = self.record_of(effect.task).await?;
+                let places = self.places_in(record.card.repository.as_deref()).await?;
+                let workspace = blocking_step(move || quick::bring_back(&places, &record)).await?;
+                self.sampler.lock().disk_changed();
+                Ok(EffectOutcome::Workspace { workspace })
             }
             EffectKind::ForgetBranch => {
                 erase(self.forget_landed(effect.task)).await;
@@ -3227,7 +3245,7 @@ impl Running {
             let (Ok(host), Ok(agents)) = (running.host(), running.agents_now()) else { return };
             let (factory, places) = (&running.factory, &running.places);
             let look = usage::Look { host: &host, agents: &agents, factory, places, sessions: Vec::new() };
-            if let Err(e) = erase(look.note(&name, &session, paid, true)).await {
+            if let Err(e) = erase(look.note(&running.watch, &name, &session, paid, true)).await {
                 tracing::debug!("factory: what {name} used: {}", e.message);
             }
         });
@@ -4017,6 +4035,8 @@ fn lane_of(effect: &Effect) -> String {
         EffectKind::DescribePullRequest { .. } => "describe".into(),
         EffectKind::FindTicket { .. } => "tickets".into(),
         EffectKind::RecreateWorkspace
+        | EffectKind::DropWork
+        | EffectKind::BringWorkBack
         | EffectKind::CleanUp { .. }
         | EffectKind::PrepareTry { .. }
         | EffectKind::PrepareReview { .. }
@@ -4936,6 +4956,7 @@ mod tests {
                 recovery_kept: false,
                 unsteady: vec![],
                 unchecked: vec![],
+                built: false,
             });
             task.candidates = vec![candidate];
             task.card.state = TaskState::Done;
@@ -5941,6 +5962,7 @@ mod tests {
                 unsteady: vec![],
                 unchecked: vec![],
                 recovery_kept: true,
+                built: false,
             });
             Ok(())
         });

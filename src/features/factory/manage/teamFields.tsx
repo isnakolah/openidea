@@ -31,17 +31,7 @@ export const Tasks = ({ ids }: { ids: readonly number[] }) =>
 const wrongId = (id: string) => `${id}-wrong`;
 
 /** `id`: of the field the name belongs to. */
-export function Fact({
-  name,
-  id,
-  wrong,
-  children,
-}: {
-  name: string;
-  id?: string;
-  wrong?: string;
-  children: ReactNode;
-}) {
+function Fact({ name, id, wrong, children }: { name: string; id?: string; wrong?: string; children: ReactNode }) {
   return (
     <div className={styles.fact}>
       <dt>{id ? <label htmlFor={id}>{name}</label> : name}</dt>
@@ -58,7 +48,7 @@ export function Fact({
 }
 
 /** Says the rest of a value; it gives way before the value does. */
-export function Note({ mono, warn, children }: { mono?: boolean; warn?: boolean; children: string }) {
+function Note({ mono, warn, children }: { mono?: boolean; warn?: boolean; children: string }) {
   return (
     <span
       className={clsx(styles.note, mono && styles.mono, warn && styles.warn)}

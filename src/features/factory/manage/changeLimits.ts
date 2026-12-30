@@ -5,6 +5,7 @@ import { call, commands, type FactorySnapshot, type Limits, type RoleSetup, type
 import { notifications, placeOfRoot } from "@/workbench/contributions";
 import { onlyHere, refreshFactory, refused, useFactory } from "../store";
 import { change } from "./change";
+import { quickTokensOf } from "./limits";
 
 const PLACES = { builder: "builders", tester: "testers" } as const;
 
@@ -14,12 +15,17 @@ const NAMES: Record<keyof Limits, string> = {
   diskGb: "Disk",
   builders: "Builders",
   testers: "Testers",
+  quickTokens: "Quick task",
   spendUsd: "Spend",
   reviewMs: "Review date",
 };
 const FIELDS = Object.keys(NAMES) as (keyof Limits)[];
 
-const changedIn = (from: Limits, to: Limits) => FIELDS.filter((f) => from[f] !== to[f]);
+/** A limit for a quick task that is not written is the usual one. */
+const valueOf = (limits: Limits, field: keyof Limits) =>
+  field === "quickTokens" ? quickTokensOf(limits) : limits[field];
+
+const changedIn = (from: Limits, to: Limits) => FIELDS.filter((f) => valueOf(from, f) !== valueOf(to, f));
 
 /** `limits` with `fields` as `from` has them. */
 const withFields = (limits: Limits, from: Limits, fields: readonly (keyof Limits)[]): Limits =>
@@ -72,7 +78,7 @@ export async function changeLimitsAndTell(factory: FactorySnapshot, to: Limits):
   if (!(await changeLimits(factory, to))) return false;
   notifications().notify({
     level: "info",
-    title: "The limits are changed. Nothing that runs is stopped.",
+    title: "The limits are changed.",
     key: "factory.limits.changed",
     actions: [{ label: "Undo", undo: true, run: onlyHere(() => void putBack(before, team, to)) }],
   });
@@ -86,7 +92,9 @@ async function putBack(before: Limits, team: readonly RoleSetup[], to: Limits): 
   if (!factory) return;
   const { limits: now } = factory;
   const changed = changedIn(before, to);
-  const stays = new Set(changed.filter((f) => now[f] !== to[f] && now[f] !== before[f]));
+  const stays = new Set(
+    changed.filter((f) => valueOf(now, f) !== valueOf(to, f) && valueOf(now, f) !== valueOf(before, f)),
+  );
   const back = changed.filter((f) => !stays.has(f));
   if (back.length > 0 && !(await change({ type: "setLimits", limits: withFields(now, before, back) }))) return;
   const members = useFactory.getState().factory?.team ?? factory.team;

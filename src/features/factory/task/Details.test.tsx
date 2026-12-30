@@ -101,6 +101,27 @@ const BY_PULL_REQUEST: Partial<FactorySnapshot> = {
 const EVERY_ROW = ["branch", "changes", "commits", "checks", "flows", "pullRequest", "build", "merged"];
 
 describe("where the work of a task is", () => {
+  it("has no checks and no flows for a quick task, and counts the whole suite while it runs", async () => {
+    const quick = { tokens: 64_000, cap: 150_000, suite: { done: 211, total: 312 }, workedMs: 0 };
+    await showTask(detailOf(card(60, { state: "testing", candidate: "A", quick })));
+    expect(Object.keys(rows())).toEqual(["branch", "changes", "commits", "build", "merged"]);
+    expect(rows().build).toBe("now: Whole suiteRunning: 211 of 312");
+    cleanup();
+    // This runner prints nothing until it ends.
+    await showTask(detailOf(card(60, { state: "testing", quick: { ...quick, suite: null } })));
+    expect(rows().build).toBe("now: Whole suiteRunning");
+  });
+
+  it.each([
+    ["1 of 312 tests fails with it in main. What now?", "bad: Whole suite1 of 312 fails"],
+    ["3 of 312 tests fail with it in main. What now?", "bad: Whole suite3 of 312 fail"],
+  ])("says how the suite ended a quick task: %s", async (question, text) => {
+    const quick = { tokens: 64_000, cap: 150_000, suite: null, workedMs: 0 };
+    const asked = decision("quick-suite-60-A", question, at("10:00"), { task: 60, kind: "stuck" });
+    await showTask(detailOf(card(60, { state: "needsYou", quick }), { decisions: [asked] }));
+    expect(rows().build).toBe(text);
+  });
+
   it("has every row before anything began", async () => {
     await showTask(detailOf(card(60), { checks: checksOf(["It works", "It stays"]) }), BY_PULL_REQUEST);
     expect(rows()).toEqual({
@@ -120,21 +141,22 @@ describe("where the work of a task is", () => {
     const task = detailOf(card(60), { checks: checksOf(["It works", "It stays"]) });
     await showTask(task);
     expect(Object.keys(rows())).toEqual(EVERY_ROW.filter((id) => id !== "pullRequest"));
-    expect(rows().build).toBe("none: BuildRuns on the merged result, before main moves");
+    expect(rows().build).toBe("none: Whole suiteRuns before it lands");
+    expect(rows().merged).toBe("none: In mainNot yet");
     expect(work()).not.toHaveTextContent(/pull request/i);
     cleanup();
     const landing = { version: 3, commit: "9ab10c2", branch: "main", suitePassed: 41, suiteTotal: 41 };
     const landed = { ...task, card: card(60, { state: "done" }), landing: landing as TaskDetail["landing"] };
     await showTask(landed);
     expect(rows()).toMatchObject({
-      build: "ok: Build41 of 41 tests passed on the merged result",
-      merged: "ok: MergedInto main, version 3",
+      build: "ok: Whole suite41 pass",
+      merged: "ok: In mainVersion 3",
     });
     cleanup();
     // No tests were counted: that is not said to have passed.
     const uncounted = { ...landing, suitePassed: null, suiteTotal: null };
     await showTask({ ...landed, landing: uncounted as TaskDetail["landing"] });
-    expect(rows().build).toBe("none: BuildNone");
+    expect(rows().build).toBe("none: Whole suiteNone");
   });
 
   it("waits for the checks while it is tested", async () => {

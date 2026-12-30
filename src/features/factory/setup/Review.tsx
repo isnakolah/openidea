@@ -11,7 +11,10 @@ import { troubleSaid } from "../manage/troubleSaid";
 import { worded } from "../shared/hostWords";
 import { troubleOf, useModels, wantModels } from "../shared/models";
 import { Tag } from "../shared/ui";
+import { workflowSaid } from "../shared/workflow";
 import { Facts, Foot, Head, LinkButton, Section } from "./parts";
+import { workflowOf } from "./page/factList";
+import { listed } from "./page/names";
 import { FIRST, GO } from "./page/PageFrame";
 import { acceptSetup, blockers, editSetup, useSetup } from "./store";
 import styles from "./setup.module.css";
@@ -110,13 +113,14 @@ function ModelOf({ role: r, setup, missing }: { role: RoleSetup; setup: Setup; m
 
 export function Review({ setup }: { setup: Setup }) {
   const tx = useTx();
-  const { busy, before } = useSetup();
+  const { busy, before, look } = useSetup();
   const offers = useModels((s) => s.offers);
   useEffect(() => wantModels(), []);
   const trouble = troubleOf(setup, offers);
   const said = troubleSaid(trouble);
   const [dialog, setDialog] = useState<"files" | "plan" | null>(null);
   const { delegation, limits } = setup;
+  const workflow = workflowSaid(workflowOf(setup, look));
   const stops = blockers(setup);
   const paths = (list: string[]) =>
     list.length ? <span className={styles.mono}>{list.join(", ")}</span> : t("factory.nothing");
@@ -186,12 +190,7 @@ export function Review({ setup }: { setup: Setup }) {
                     </span>
                   </span>,
                 ],
-                [
-                  "Finished work",
-                  delegation.autoLand
-                    ? tx`Goes to ${delegation.branch} by itself once it works`
-                    : tx`Waits for you before it goes to ${delegation.branch}`,
-                ],
+                ["Workflow", listed([workflow.value, workflow.rest])],
                 ["Review date", limits.reviewMs === null ? tx("None") : day(limits.reviewMs)],
               ]}
             />

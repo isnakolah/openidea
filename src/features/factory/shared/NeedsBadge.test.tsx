@@ -1,14 +1,21 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as actions from "@/platform/actions";
 import type { DecisionKind } from "@/platform/ipc";
-import { provideNotificationService } from "@/workbench/contributions";
+import {
+  provideEditorService,
+  provideNotificationService,
+  useWebRunConfigs,
+  type EditorService,
+} from "@/workbench/contributions";
 import { notificationServiceImpl } from "@/workbench/notificationStore";
 import { sampleClient } from "../sample/client";
 import { at } from "../sample/people";
 import { currentScene, setScene } from "../sample/scene";
+import { quickScenes } from "../sample/scenes/quick";
 import { decision, paymentRule, tableForTwo } from "../sample/table";
 import { proof } from "../sample/task-parts";
+import { useBrowserView } from "../board/browserModel";
 import { useFactory } from "../store";
 import { setNow } from "./format";
 import { NeedsBadge } from "./NeedsBadge";
@@ -236,5 +243,64 @@ describe("the question", () => {
     open();
     expect(popover()).toHaveTextContent("Lost the connection to atlas.");
     expect(answer("Decline")).toBeDisabled();
+  });
+});
+
+describe("the question of a quick task", () => {
+  function ask(name: string) {
+    const scene = quickScenes[name]!();
+    setScene(scene);
+    useFactory.setState({ factory: scene.factory });
+    useWebRunConfigs.setState({
+      configs: [{ id: "npm:dev", name: "dev", url: "http://localhost:5173/", running: false }],
+    });
+    render(<NeedsBadge decision={scene.factory!.decisions[0]!} />);
+    fireEvent.click(screen.getByRole("button", { name: /^Needs your/ }));
+    return within(popover());
+  }
+  afterEach(() => {
+    useWebRunConfigs.setState({ configs: [] });
+    useBrowserView.setState(useBrowserView.getInitialState(), true);
+  });
+
+  it("links the place that failed, and has nothing to run there", async () => {
+    const run = vi.spyOn(actions, "executeAction").mockResolvedValue(true);
+    const openFile = vi.fn(async () => {});
+    provideEditorService({ openFile } as unknown as EditorService);
+    const shown = ask("QuickSuiteFails");
+    expect(popover()).toHaveTextContent("Nothing has landed. home.test.tsx:9 counts the lines of the home page.");
+    expect(shown.queryByRole("button", { name: "See It Running" })).toBeNull();
+    fireEvent.click(shown.getByRole("button", { name: "home.test.tsx:9" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() =>
+      expect(openFile).toHaveBeenCalledWith("/dev/orders.worktrees/56/src/pages/home.test.tsx", {
+        selection: { line: 8, col: 0 },
+        focus: true,
+      }),
+    );
+    expect(run).not.toHaveBeenCalled();
+    expect(currentScene()!.factory!.decisions).toHaveLength(1);
+  });
+
+  it("shows the result, unless it runs in front of the person", async () => {
+    const run = vi.spyOn(actions, "executeAction").mockResolvedValue(true);
+    const shown = ask("QuickReady");
+    act(() => useBrowserView.setState({ watching: 56 }));
+    expect(shown.queryByRole("button", { name: "See It Running" })).toBeNull();
+    act(() => useBrowserView.setState({ watching: null }));
+    fireEvent.click(shown.getByRole("button", { name: "See It Running" }));
+    expect(run).toHaveBeenCalledWith("factory.task.seeRunning", { task: 56, question: "result-56-A" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it.each([
+    ["QuickReady", "Keep", "It is on its way into main."],
+    ["QuickReady", "Test It Properly", "The Lead writes its checks first."],
+    ["QuickBuildFails", "Try Again", "The Builder goes on with it."],
+    ["QuickLimit", "Go On", "The Builder goes on with it."],
+  ])("%s: says what %s does", async (name, label, does) => {
+    fireEvent.click(ask(name).getByRole("button", { name: label }));
+    await waitFor(() => expect(notify).toHaveBeenCalledTimes(1));
+    expect(notify.mock.lastCall![0].title).toBe(`#56: ${label}. ${does}`);
   });
 });

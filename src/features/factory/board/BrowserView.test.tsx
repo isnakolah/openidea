@@ -1,10 +1,11 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as actions from "@/platform/actions";
 import { provideBrowserPages, useBrowserPages, useWebRunConfigs } from "@/workbench/contributions";
 import { samplePages } from "../sample/browserPages";
 import { currentScene, setScene, type Scene } from "../sample/scene";
 import { browserScenes } from "../sample/scenes/browser";
+import { quickScenes } from "../sample/scenes/quick";
 import { useFactory } from "../store";
 import { useBrowserView } from "./browserModel";
 import { BrowserView } from "./BrowserView";
@@ -14,7 +15,7 @@ const DRIVEN = { session: "sample-browser-tester", url: "http://localhost:5173/c
 const MAIN = { id: "npm:dev", name: "dev", url: "http://localhost:5174/", running: false };
 
 function show(name: string, driven?: typeof DRIVEN) {
-  const scene: Scene = browserScenes[name]!();
+  const scene: Scene = (browserScenes[name] ?? quickScenes[name])!();
   setScene(scene);
   provideBrowserPages(samplePages(driven));
   useFactory.setState({
@@ -144,6 +145,20 @@ it("keeps the keyboard in the view while a result starts, when it shows and when
   elsewhere.remove();
 });
 
+it("leaves the keyboard where it went when the view is drawn after the start", () => {
+  useWebRunConfigs.setState({ configs: [MAIN] });
+  const answer = document.body.appendChild(document.createElement("button"));
+  answer.focus();
+  useBrowserView.setState({ starting: "merged" });
+  show("BrowserStart");
+  expect(screen.getByText("Starting the app")).toBeTruthy();
+  expect(document.activeElement).toBe(answer);
+  act(() => useWebRunConfigs.setState({ configs: [{ ...MAIN, running: true }] }));
+  expect(screen.getByTitle("Trattoria Nove")).toBeTruthy();
+  expect(document.activeElement).toBe(answer);
+  answer.remove();
+});
+
 it("changes what is watched from the App row", () => {
   useWebRunConfigs.setState({ configs: [{ ...MAIN, running: true }] });
   show("Browser", DRIVEN);
@@ -215,4 +230,39 @@ it("stays on the page of a result when its Tester is done, and never shows the p
   act(() => useBrowserView.setState({ chosen: 52 }));
   expect(address().value).toBe("localhost:5173/checkout");
   expect(open).toHaveBeenCalledOnce();
+});
+
+describe("the result of a quick task", () => {
+  const OWN = "http://localhost:5174/";
+  /** #56 with its own copy running. */
+  function running(name: string) {
+    useWebRunConfigs.setState({ configs: [{ ...MAIN, url: "http://localhost:5173/", running: true }] });
+    useBrowserView.setState({ project: "table-for-two", chosen: 56 });
+    const view = show(name);
+    const { details } = useFactory.getState();
+    const detail = details.get(56)!;
+    act(() =>
+      useFactory.setState({
+        details: new Map(details).set(56, { ...detail, workspace: { ...detail.workspace, running: OWN } }),
+      }),
+    );
+    return view;
+  }
+
+  it("has no list of what was tried, and compares with the main checkout", () => {
+    running("QuickReady");
+    expect(screen.queryByRole("complementary")).toBeNull();
+    const copy = button("Which copy runs: #56");
+    expect(copy.dataset.tooltip).toBe("#56, in its own folder. Choose main to compare.");
+    fireEvent.click(copy);
+    expect(screen.getByRole("menuitemcheckbox", { name: "#56" })).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Main checkout" }));
+    expect(button("Which copy runs: Main checkout")).toBeTruthy();
+    expect(screen.queryByRole("complementary")).toBeNull();
+  });
+
+  it("says how far the whole suite is", () => {
+    running("QuickKeeping");
+    expect(screen.getByRole("status").textContent).toBe("The whole suite runs: 211 of 312");
+  });
 });

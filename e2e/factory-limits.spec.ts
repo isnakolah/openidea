@@ -274,7 +274,7 @@ test("FactoryLimitsLight and FactoryLimitsNarrow show the same limits", async ({
     ["FactoryLimitsNarrow", 900],
   ] as const) {
     const done = await openPage(page, screen, width);
-    await expect(table(page).getByRole("row")).toHaveCount(9);
+    await expect(table(page).getByRole("row")).toHaveCount(10);
     await expect(row(page, "memoryGb")).toContainText("Memory");
     expect(await cut(page)).toEqual([]);
     expect(await sideways(page)).toBeLessThanOrEqual(0);
@@ -309,7 +309,7 @@ test("Edit makes the limits fields without moving a row; Escape and Save give th
   await memory.press("Enter");
   await expect(edit(page)).toBeFocused();
   await expect(row(page, "memoryGb").getByRole("cell").last()).toHaveText("12 GB");
-  await expect(page.getByText("The limits are changed. Nothing that runs is stopped.").first()).toBeVisible();
+  await expect(page.getByText("The limits are changed.").first()).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).first().click();
   await expect(row(page, "memoryGb").getByRole("cell").last()).toHaveText(`${was} GB`);
   done();

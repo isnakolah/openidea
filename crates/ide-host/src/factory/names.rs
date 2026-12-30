@@ -92,6 +92,16 @@ pub fn candidate_ref(places: &Places, task: u32, letter: &str) -> String {
     format!("{}/task-{task}/{letter}", refs(places))
 }
 
+/// Where the work of a dropped task is kept, until its Undo or a cleanup.
+pub fn dropped_ref(places: &Places, task: u32) -> String {
+    format!("{}dropped", task_refs(places, task))
+}
+
+/// Everything that is kept of a task is under this.
+pub fn task_refs(places: &Places, task: u32) -> String {
+    format!("{}/task-{task}/", refs(places))
+}
+
 /// Where the commits a Committer replaced are kept.
 pub fn work_refs(places: &Places) -> String {
     format!("{}/work", refs(places))
@@ -158,6 +168,7 @@ mod tests {
         assert_eq!(review_folder(&home, 7), "pr-7");
         assert_eq!(version_ref(&home, 3), "refs/openidea/factory/v3");
         assert_eq!(candidate_ref(&home, 12, "A"), "refs/openidea/factory/task-12/A");
+        assert_eq!(dropped_ref(&home, 12), "refs/openidea/factory/task-12/dropped");
         assert_eq!(work_refs(&home), "refs/openidea/factory/work");
         assert_eq!(step_refs(&home), "refs/openidea/factory/steps");
     }
@@ -172,6 +183,7 @@ mod tests {
         assert_eq!(version_folder(&there), "try-orders-api");
         assert_eq!(review_folder(&there, 7), "pr-orders-api-7");
         assert_eq!(version_ref(&there, 3), "refs/openidea/factory-orders-api/v3");
+        assert_eq!(dropped_ref(&there, 12), "refs/openidea/factory-orders-api/task-12/dropped");
         assert_eq!((tag_of("2048").as_str(), tag_of("…").as_str()), ("p2048-", "project-"));
     }
 

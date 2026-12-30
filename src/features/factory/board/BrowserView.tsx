@@ -7,7 +7,7 @@ import clsx from "clsx";
 import { executeAction } from "@/platform/actions";
 import { setContext } from "@/platform/context";
 import { t, useTx } from "@/platform/i18n";
-import type { FactoryKind, FactorySnapshot, Member, Role } from "@/platform/ipc";
+import type { FactoryKind, FactorySnapshot, Member, Role, SuiteProgress, TaskCard } from "@/platform/ipc";
 import { Button, Icon, IconButton, Menu, Spinner, Toolbar, tooltipAttrs, type MenuItem } from "@/ui";
 import {
   usePaneShown,
@@ -25,6 +25,7 @@ import { RoleFace } from "../shared/RoleFace";
 import { loadTask, useFactory } from "../store";
 import {
   atWork,
+  copyOf,
   lastRecording,
   lookAt,
   ofProject,
@@ -37,7 +38,8 @@ import {
   type Shown,
   type Tried,
 } from "./browserModel";
-import { choose, hold, openPlace, start } from "./browserRun";
+import { choose, compare, hold, openPlace, start } from "./browserRun";
+import { isKept } from "./quickRun";
 import styles from "./BrowserView.module.css";
 
 type Tx = ReturnType<typeof useTx>;
@@ -133,6 +135,13 @@ function Watching({ factory }: { factory: FactorySnapshot }) {
   const shown = usePaneShown();
   const now = lookAt({ factory, details, web, pages, view });
   const page = now.page ? (pages?.get(now.page) ?? null) : null;
+  // The one Builder tried nothing here: its page has the whole view.
+  const quick = copyOf(factory, now, view.compared);
+  const watching = shown ? (quick?.id ?? now.shown) : null;
+  useEffect(() => {
+    useBrowserView.setState({ watching });
+    return () => useBrowserView.setState({ watching: null });
+  }, [watching]);
   // With nothing running it is where the app will serve.
   const address = page?.address ?? (now.shown === null ? now.home : now.url)?.replace(/^https?:\/\//, "") ?? "";
   useSaySeen("work:browser", address ? tx`Browser, ${address}` : null);
@@ -148,11 +157,25 @@ function Watching({ factory }: { factory: FactorySnapshot }) {
     if (pageKey && result !== null) keepPage(result, url, pageKey);
   }, [pageKey, url, result]);
 
+  // What was handed over since is what the person looks at now.
+  const handed =
+    (quick &&
+      quick.id === result &&
+      factory.decisions.find((d) => d.task === quick.id && d.state === "waiting" && d.id.startsWith("result-"))?.id) ||
+    null;
+  const seen = useRef({ result, handed });
+  useEffect(() => {
+    const last = seen.current;
+    if (last.result === result && (handed === null || handed === last.handed)) return;
+    seen.current = { result, handed };
+    if (last.result === result && pageKey) pages?.history(pageKey, "reload");
+  }, [result, handed, pageKey, pages]);
+
   // Who clicks into a page has chosen it: another task that starts running does not take its place.
   const used = shown && !!page?.focused;
   useEffect(() => {
-    if (used && result !== null) choose(result);
-  }, [used, result]);
+    if (used && result !== null) choose(result, quick?.id);
+  }, [used, result, quick?.id]);
 
   const started = view.starting !== null && now.running.includes(view.starting);
   useEffect(() => {
@@ -202,7 +225,7 @@ function Watching({ factory }: { factory: FactorySnapshot }) {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setInside(false);
       }}
     >
-      <Bar kind={factory.kind} look={now} page={page} address={address} pages={pages} />
+      <Bar factory={factory} look={now} quick={quick} page={page} address={address} pages={pages} />
       {now.shown === null || view.starting === now.shown || !now.running.includes(now.shown) ? (
         <Nothing
           look={now}
@@ -219,13 +242,15 @@ function Watching({ factory }: { factory: FactorySnapshot }) {
           ) : (
             <NoPage url={now.url} here={!!pages} />
           )}
-          <Beside
-            look={now}
-            factory={factory}
-            tried={triedIn(detail, now.driver)}
-            page={page}
-            width={width !== null && width < size.width ? width : null}
-          />
+          {!quick && (
+            <Beside
+              look={now}
+              factory={factory}
+              tried={triedIn(detail, now.driver)}
+              page={page}
+              width={width !== null && width < size.width ? width : null}
+            />
+          )}
         </div>
       )}
     </div>
@@ -251,15 +276,79 @@ function NoPage({ url, here }: { url: string | null; here: boolean }) {
   );
 }
 
+/** Which of the two copies of a quick task's product runs: its own, or the main checkout to compare it with. */
+function Copy({ quick, look, factory }: { quick: TaskCard; look: Look; factory: FactorySnapshot }) {
+  const tx = useTx();
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const { shown } = look;
+  const nameIn = (one: Shown) => (one === "merged" ? tx("Main checkout") : taskName(one, factory));
+  const own = nameIn(quick.id);
+  const name = nameIn(shown ?? quick.id);
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        className={styles.choice}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={tx`Which copy runs: ${name}`}
+        onClick={() => setOpen(!open)}
+        {...tooltipAttrs(
+          shown === "merged" ? tx("Choose What to Watch") : tx`${own}, in its own folder. Choose main to compare.`,
+          undefined,
+          true,
+        )}
+      >
+        <Icon name="branch" size={14} />
+        <span>{name}</span>
+        <Icon name="chevron-down" size={12} />
+      </button>
+      <Menu
+        open={open}
+        onClose={() => setOpen(false)}
+        anchor={button}
+        aria-label={tx("Choose What to Watch")}
+        items={[quick.id, "merged" as const].map((one) => ({
+          label: nameIn(one),
+          verbatim: true,
+          checked: one === shown,
+          run: () => void compare(quick.id, one),
+        }))}
+      />
+    </>
+  );
+}
+
+/** While it is being kept; a runner that tells nothing until it ends gives no number. */
+function Suite({ suite }: { suite: SuiteProgress | null }) {
+  const tx = useTx();
+  const text = !suite
+    ? tx("The whole suite runs")
+    : suite.total === null
+      ? tx`The whole suite runs: ${suite.done} so far`
+      : tx`The whole suite runs: ${suite.done} of ${suite.total}`;
+  return (
+    <span className={clsx(styles.driver, styles.suite)} role="status" {...tooltipAttrs(text, undefined, true)}>
+      <span>{text}</span>
+      <span className={styles.live} aria-hidden="true" />
+    </span>
+  );
+}
+
 function Bar({
-  kind,
+  factory,
   look,
+  quick,
   page,
   address,
   pages,
 }: {
-  kind: FactoryKind;
+  factory: FactorySnapshot;
   look: Look;
+  /** The quick task whose copy is in front. */
+  quick: TaskCard | null;
   page: EmbeddedPageState | null;
   address: string;
   pages: BrowserPagesService | null;
@@ -275,7 +364,7 @@ function Bar({
     run: () => useBrowserView.setState({ size: s.id }),
   }));
   const { driver, held } = look;
-  const word = driver ? roleWord(driver, kind, tx) : "";
+  const word = driver ? roleWord(driver, factory.kind, tx) : "";
   const hand = held ? tx("Hand Back") : tx("Take Over");
   const driving = held ? tx("You are driving") : tx`The ${word} is driving`;
   return (
@@ -301,7 +390,9 @@ function Bar({
         </span>
         <Icon name="chevron-down" size={12} />
       </button>
+      {quick && <Copy quick={quick} look={look} factory={factory} />}
       <span className={styles.grow} />
+      {quick && isKept(quick) && <Suite suite={quick.quick?.suite ?? null} />}
       {driver && (
         <>
           <span className={styles.driver} role="status">
@@ -392,13 +483,16 @@ function Address({
   );
 }
 
-/** The button that was pressed goes away; the keyboard waits on this line and says so when it leaves. */
+/**
+ * The button that was pressed goes away; the keyboard waits on this line and says so when it leaves. This is drawn
+ * late when the view opens for the first time: who went on elsewhere by then, as to the answers in Agents, stays there.
+ */
 function Starting({ shown, onLeave }: { shown: Shown; onLeave: (hadKeyboard: boolean) => void }) {
   const tx = useTx();
   const line = useRef<HTMLParagraphElement>(null);
   useLayoutEffect(() => {
     const el = line.current;
-    el?.focus();
+    if (document.activeElement === document.body) el?.focus();
     onLeave(false);
     return () => onLeave(document.activeElement === el);
   }, [onLeave]);

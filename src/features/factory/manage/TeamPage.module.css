@@ -41,6 +41,20 @@
   color: var(--fg-muted);
 }
 
+/* The workflow, as wide as its longest step while it is changed */
+
+.workflow {
+  max-width: 560px;
+  padding: 4px 6px 12px;
+}
+
+.target {
+  box-sizing: border-box;
+  width: 282px;
+  max-width: 100%;
+  margin: 2px 0 0 24px;
+}
+
 /* The team */
 
 .team > [role="row"]:not(:first-child) {
@@ -282,11 +296,6 @@
 .facts .day {
   flex: 0 1 140px;
   width: 140px;
-}
-
-.facts .branch {
-  flex: 0 100000 282px;
-  min-width: 90px;
 }
 
 .facts dd.wrong {

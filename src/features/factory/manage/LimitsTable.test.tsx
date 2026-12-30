@@ -237,7 +237,7 @@ describe("the limits as fields", () => {
     await waitFor(() => expect(document.activeElement).toBe(edit()));
 
     const [{ title, actions }] = notify.mock.calls[0]!;
-    expect(title).toBe("The limits are changed. Nothing that runs is stopped.");
+    expect(title).toBe("The limits are changed.");
     await reactAct(async () => void actions![0]!.run());
     expect(acted()[1]).toEqual({ type: "setLimits", limits: { ...limits, diskGb: 99 } });
     expect(acted()).toHaveLength(2);
@@ -260,6 +260,27 @@ describe("the limits as fields", () => {
     fireEvent.change(memory, { target: { value: "2" } });
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByRole("status").textContent).toMatch(/^Memory: this is at or under/);
+  });
+
+  it("has what a quick task may take, in thousands", async () => {
+    await show(base());
+    const row = () => document.querySelector<HTMLElement>('[data-limit="quickTokens"]')!;
+    expect(row()).toHaveTextContent("Quick task");
+    expect(row()).toHaveTextContent("150k tokens");
+    await click(edit());
+    const cap = () => field(/^Tokens for a quick task/);
+    expect(cap()).toHaveProperty("value", "150");
+    for (const [typed, why] of [
+      ["", "Type 10 or more: a quick task always has a limit"],
+      ["1.5", "Type a whole number"],
+      ["9", "Type 10 or more: a quick task always has a limit"],
+    ] as const) {
+      fireEvent.change(cap(), { target: { value: typed } });
+      expect(screen.getByRole("alert").textContent).toBe(why);
+    }
+    fireEvent.change(cap(), { target: { value: "200" } });
+    await press(cap(), "Enter");
+    expect(acted()).toEqual([{ type: "setLimits", limits: { ...limits, quickTokens: 200_000 } }]);
   });
 
   it("leaves everything as it was on Escape", async () => {

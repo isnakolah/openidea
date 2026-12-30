@@ -155,6 +155,12 @@ button.chip:hover:enabled {
   margin: -2px -4px -2px 0;
 }
 
+.see.see {
+  width: 22px;
+  height: 20px;
+  margin: -2px 0;
+}
+
 /* The way to its member comes with the pointer and with the keyboard on the card. */
 .follow.follow {
   display: none;
@@ -380,6 +386,22 @@ button.chip:hover:enabled {
 .age {
   flex: none;
   color: var(--fg-muted);
+}
+
+.quick {
+  flex: none;
+  color: var(--fg-strong);
+}
+
+/* The count stands at the end. Where there is no room for both, the time goes to a line that is not shown. */
+.numbers {
+  display: flex;
+  flex-flow: row-reverse wrap;
+  gap: 0 var(--space-1);
+  min-width: min-content;
+  height: 15px;
+  overflow: hidden;
+  line-height: 15px;
 }
 
 .age.paused {

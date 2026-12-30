@@ -491,6 +491,7 @@ async fn a_picture_goes_on_built_when_its_candidate_has_landed() {
                 recovery_kept: false,
                 unsteady: vec![],
                 unchecked: vec![],
+                built: false,
             });
             Ok(())
         };
