@@ -15,7 +15,9 @@ const SCREENS = {
   activity:
     "ActivityFailedLight ActivityPermissionLight ActivityHandoverLight CommentsDark CommentsReplyLight CommentsSentDark CommentsWriteLight CommentsResolvedLight CommentsLongLight StandupTask StandupWriting StandupLongName",
   design:
-    "DesignStart DesignBook DesignBookDark DesignChange DesignChangeDark DesignChoose DesignChooseDark Design DesignChosen DesignChosenLight DesignBuilt DesignBuiltDark DesignDiffersDark DesignBuiltShelf DesignNext DesignStates DesignChanges DesignConflict DesignUnreadable DesignMakeTask",
+    "DesignStart DesignBook DesignBookDark DesignChange DesignChangeDark DesignChoose DesignChooseDark Design DesignChosen DesignChosenLight DesignBuilt DesignBuiltDark DesignDiffersDark DesignBuiltShelf DesignNext DesignConflict DesignUnreadable DesignMakeTask",
+  canvas:
+    "CanvasWholeUsual CanvasWholeOnTheWay CanvasWholeNextBand CanvasWholeFar CanvasWholeLoading CanvasWholeEmpty CanvasWholeNarrow CanvasLarge CanvasNearProposal CanvasNearOptions CanvasNearSelected CanvasNearAsBuilt CanvasNearWhatChanged CanvasNearWhatChangedLong CanvasNearEarlier CanvasNearNoEarlier CanvasNearOpened CanvasNearKeyboard CanvasNearCannotBeDrawn CanvasNearLongNames CanvasKindsUsual CanvasFindUsual CanvasFindThere CanvasFollowUsual CanvasInStoryUsual CanvasInStoryMoved CanvasInStoryActivity CanvasInStoryBuiltSince CanvasInStoryGone CanvasInChatUsual CanvasAtApprovalUsual",
   game: "CoinBoard CoinTask CoinReturn CoinPin CoinRound CoinRestore",
   onePage:
     "TaskReword TaskChat TaskChatWriting TaskChatAnswer TaskChatJira TaskTicket TaskTable TaskComment TaskHistoryJira TaskDecisions TaskDecisionsLight TaskLight TaskNarrow TaskNarrowDetails TaskFailedNarrow TaskAnswered TaskAnsweredLight TicketNarrow TicketUnfollowed TicketUnfollowedLight TicketNew TicketFollowed TicketWork TicketWorkLight FactoryBoard Notice NoticeWarn NoticeError NoticeLight NoticeNarrow",
@@ -162,8 +164,9 @@ test("a decision is answered from the keyboard and the message box is next", asy
 
 test("a design is chosen between A and B", async ({ page }) => {
   const done = await open(page, "DesignChoose");
-  await page.getByRole("button", { name: "Choose A", exact: true }).press("Enter");
-  await expect(page.getByRole("button", { name: "Choose A", exact: true })).toHaveCount(0);
+  const choose = page.getByRole("toolbar", { name: "This design" }).getByRole("button", { name: "Choose A" });
+  await choose.press("Enter");
+  await expect(choose).toHaveCount(0);
   done();
 });
 

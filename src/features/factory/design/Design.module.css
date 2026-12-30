@@ -118,6 +118,12 @@ button.fact:hover {
 .item:hover {
   background: var(--bg-hover);
 }
+.item[aria-disabled]:hover {
+  background: none;
+}
+.item[aria-disabled] {
+  opacity: 0.5;
+}
 .itemOn,
 .itemOn:hover {
   background: var(--bg-selected);
@@ -169,26 +175,11 @@ button.fact:hover {
   background: var(--accent);
   box-shadow: 0 0 0 2px var(--bg-island);
 }
-.more {
-  margin: var(--space-1) 0 0;
-  padding: 4px 6px;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: var(--link);
-  font: inherit;
-  font-size: 11px;
-  line-height: 15px;
-  text-align: left;
-}
-.more:hover {
-  background: var(--bg-hover);
-}
 .rule b {
   color: var(--fg);
 }
 
-/* The tree of pages and what is on the page scroll each by itself. */
+/* The tree of designs scrolls by itself. */
 .withPages {
   width: 264px;
   padding: 0;
@@ -196,43 +187,36 @@ button.fact:hover {
   container-name: pages;
   container-type: inline-size;
 }
-.withPages > .item {
-  margin: 0 var(--space-2);
-}
 .pages {
   display: flex;
   flex: 0 1 auto;
   flex-direction: column;
   min-height: 34px;
 }
-.list:not(.withPages) > .pages {
-  flex-shrink: 0;
-  margin: 0 calc(-1 * var(--space-2));
-}
 .find {
-  flex: none;
-  margin: var(--space-2) var(--space-2) 0;
+  flex: 1;
+  min-width: 0;
 }
 .tree {
   flex: 0 1 auto;
   min-height: 34px;
 }
-.here {
-  flex: 0 1 auto;
-  min-height: 90px;
-  padding: 0 var(--space-2) var(--space-2);
-  overflow: hidden auto;
-  border-top: 1px solid var(--border-content);
-}
 .none {
   color: var(--fg-secondary);
 }
-.head {
-  color: var(--fg-secondary);
-  font-weight: 600;
-}
 .current {
   font-weight: 600;
+}
+/* What stands at the top of the canvas; the cursor of the list may be elsewhere. */
+.marked {
+  background: var(--bg-tree-selected-inactive);
+}
+.new {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
 }
 .pageRow {
   padding-inline-start: 22px;
@@ -294,8 +278,7 @@ button.fact:hover {
   padding-top: 6px;
   border-top: 1px solid var(--border-content);
 }
-.narrow .item,
-.narrow .more {
+.narrow .item {
   justify-content: center;
   width: 33px;
   height: 30px;
@@ -306,85 +289,6 @@ button.fact:hover {
   display: none;
 }
 
-/* The line of a page of Coming Next: what it is, where it stands, and its next step. */
-.pageHead {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: 36px;
-  padding: 0 var(--space-3) 0 var(--space-4);
-  border-bottom: 1px solid var(--border-content);
-}
-.pageHead h2 {
-  flex: 0 1 auto;
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  font-size: var(--fs-ui);
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.crumbs {
-  display: inline-flex;
-  flex: 0 1 auto;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-  white-space: nowrap;
-}
-.crumb {
-  display: inline-flex;
-  flex: 0 1 auto;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-}
-.crumb > button {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.crumb > svg {
-  flex: none;
-  color: var(--fg-secondary);
-}
-.who {
-  display: inline-flex;
-  flex: 0 1 auto;
-  align-items: center;
-  gap: var(--space-1-5);
-  min-width: 18px;
-  overflow: hidden;
-  white-space: nowrap;
-}
-.story {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 32px;
-  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-4);
-  border-bottom: 1px solid var(--border-content);
-}
-.story > svg {
-  flex: none;
-}
-.story p {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.quiet {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--fg-secondary);
-  font: inherit;
-  text-align: start;
-}
-.quiet:hover {
-  color: var(--fg);
-}
 .storyField {
   flex: 1;
   min-width: 0;
@@ -403,15 +307,6 @@ button.fact:hover {
     inset 0 0 0 1px var(--focus-ring),
     0 0 0 1px var(--focus-ring);
 }
-.stands {
-  display: inline-flex;
-  gap: var(--space-1-5);
-  flex: 0 1 auto;
-  align-items: center;
-  min-width: 14px;
-  overflow: hidden;
-  white-space: nowrap;
-}
 .beside {
   flex: 0 1 auto;
   min-width: 0;
@@ -420,19 +315,9 @@ button.fact:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.steps {
-  display: inline-flex;
-  flex: none;
-  gap: var(--space-1-5);
-}
-.steps > [aria-disabled],
 .step[aria-disabled],
 .stepShown[aria-disabled] {
   opacity: 0.5;
-}
-.standWords {
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .path {
   overflow: hidden;
@@ -474,9 +359,6 @@ button.fact:hover {
   flex-direction: column;
   min-width: 0;
 }
-.asSelect {
-  display: none;
-}
 .checkout {
   min-width: 0;
   overflow: hidden;
@@ -507,7 +389,8 @@ button.fact:hover {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  max-height: 320px;
+  /* The window over it keeps its height in a low window of the IDE. */
+  max-height: clamp(96px, calc(100vh - 560px), 320px);
   padding: var(--space-2) var(--space-3);
   overflow: auto;
   border: 1px solid var(--border-content);
@@ -599,24 +482,14 @@ button.fact:hover {
 
 /* In a narrow window the facts give way to the tools. */
 @container (max-width: 760px) {
-  .asSegments {
-    display: none;
-  }
-  .asSelect {
-    display: inline-flex;
-  }
   .withPages {
     width: 184px;
-  }
-  .crumb {
-    display: none;
   }
 }
 @container (max-width: 560px) {
   .fact,
   .checkout,
-  .beside,
-  .standWords {
+  .beside {
     display: none;
   }
 }

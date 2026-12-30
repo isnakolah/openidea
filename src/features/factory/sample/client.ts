@@ -41,7 +41,7 @@ import { cardOfTicket } from "../shared/ticketSummary";
 import { TRACKERS } from "../shared/trackers";
 import { isQuick } from "../shared/workflow";
 import { columnOf } from "../task/ticketModel";
-import { waits } from "../design/work";
+import { isToChoose } from "../design/model";
 import { comment, keepAnswer, onComment } from "./comments";
 import { approveDesigns, takeBackDesigns, writeStory } from "./approve";
 import { applyDesign, applyDraw, captureSample, drawingOf, SAMPLE_TASK } from "./design";
@@ -1540,7 +1540,10 @@ const own: FactoryClient = {
     } else if (action.type.startsWith("design") && scene.design) {
       const applied = applyDesign(scene.design, action);
       scene.design = applied.book;
-      next = { ...next, designsWaiting: applied.book.pages.filter(waits).length };
+      next = {
+        ...next,
+        designsWaiting: applied.book.pages.filter((p) => isToChoose(p) && p.choice?.mix == null).length,
+      };
       made = applied.made;
       if (action.type === "designMakeTask") task = SAMPLE_TASK;
     } else if (action.type === "answerProposal" && ofLookBack(scene, action.proposal)) {

@@ -236,6 +236,8 @@ fn leave(c: &mut Change<'_>, name: &str, replaced_by: Option<String>) {
     c.freed.remove(name);
     c.state.book.model_for.remove(name);
     c.state.book.heard.remove(name);
+    design::turn_over(c, name, now);
+    c.state.book.wrote.remove(name);
     design::leave(c.state, name);
     let_out(c, name);
 }

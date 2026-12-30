@@ -1,0 +1,123 @@
+{
+  "about": "Phones: the least sheet, designs beside each other, and a proposal under a built screen of another band.",
+  "book": {
+    "groups": [
+      {
+        "id": "pay"
+      },
+      {
+        "id": "home"
+      }
+    ],
+    "pages": [
+      {
+        "id": "tip",
+        "shelf": "next",
+        "group": "pay",
+        "frames": [
+          {
+            "id": "tip",
+            "width": 300,
+            "height": 600,
+            "states": [
+              {
+                "id": "usual"
+              },
+              {
+                "id": "paid"
+              }
+            ],
+            "becomes": "home/table"
+          }
+        ]
+      },
+      {
+        "id": "split",
+        "shelf": "next",
+        "group": "pay",
+        "frames": [
+          {
+            "id": "split",
+            "width": 300,
+            "height": 400,
+            "states": [
+              {
+                "id": "usual"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "home",
+        "shelf": "built",
+        "group": "home",
+        "frames": [
+          {
+            "id": "table",
+            "width": 300,
+            "height": 600,
+            "states": [
+              {
+                "id": "usual"
+              },
+              {
+                "id": "empty"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "loose",
+        "shelf": "next",
+        "frames": [
+          {
+            "id": "a",
+            "width": 300,
+            "height": 600,
+            "states": [
+              {
+                "id": "usual"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "places": {
+    "sheet": [1800, 4530],
+    "bands": [
+      ["coming:pay", 390, 1360, 2],
+      ["coming:", 2540, 600, 1],
+      ["built:home", 3930, 600, 1]
+    ],
+    "lines": [
+      ["coming:pay", 240, 1750],
+      ["coming:", 2390, 3140],
+      ["built:home", 3780, 4530]
+    ],
+    "titles": [],
+    "designs": [
+      ["tip", 0, 390, 680, 1360],
+      ["split", 840, 390, 300, 400],
+      ["loose", 0, 2540, 300, 600],
+      ["home", 0, 3930, 680, 600]
+    ],
+    "frames": [
+      ["home/table/usual@tip", "built", 0, 390, 300, 600],
+      ["home/table/empty@tip", "built", 380, 390, 300, 600],
+      ["split/split/usual", "proposal", 840, 390, 300, 400],
+      ["tip/tip/usual", "proposal", 0, 1150, 300, 600],
+      ["tip/tip/paid", "proposal", 380, 1150, 300, 600],
+      ["loose/a/usual", "proposal", 0, 2540, 300, 600],
+      ["home/table/usual", "built", 0, 3930, 300, 600],
+      ["home/table/empty", "built", 380, 3930, 300, 600]
+    ],
+    "coming": [
+      ["home/table/empty", "tip/tip/usual"],
+      ["home/table/usual", "tip/tip/usual"]
+    ]
+  }
+}

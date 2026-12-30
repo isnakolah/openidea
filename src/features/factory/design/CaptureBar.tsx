@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { executeAction } from "@/platform/actions";
 import { txTemplate, useT, useTx } from "@/platform/i18n";
 import type { DesignBook, DesignCaptured } from "@/platform/ipc";
-import { Button, EmptyState, Icon, IconButton, Menu, ProgressBar, tooltipAttrs, type MenuItem } from "@/ui";
-import { toolWindowService, useDesignCapture, useWebRunConfigs } from "@/workbench/contributions";
+import { Button, Icon, IconButton, Menu, ProgressBar, tooltipAttrs, type MenuItem } from "@/ui";
+import { toolWindowService, useDesignCapture } from "@/workbench/contributions";
 import { worded } from "../shared/hostWords";
 import { useFactory } from "../store";
 import { BuiltBy } from "./BuiltBy";
@@ -31,14 +31,14 @@ function useWhyNot(book: DesignBook): string | undefined {
   return book.screens?.length ? undefined : tx("No screen is listed yet. Find Screens looks for them.");
 }
 
-function CaptureButton({ book, primary }: { book: DesignBook; primary?: boolean }) {
+function CaptureButton({ book }: { book: DesignBook }) {
   const tx = useTx();
   const why = useWhyNot(book);
   return (
     <Button
       size="small"
       icon="image"
-      variant={primary ? "primary" : "secondary"}
+      variant="secondary"
       className={styles.asks}
       aria-label={tx("Capture")}
       // Pressed, it keeps the keyboard and says why it does nothing, which a disabled one can't.
@@ -278,63 +278,5 @@ function Failed({ book, failed }: { book: DesignBook; failed: DesignCaptured["fa
         </>
       )}
     </section>
-  );
-}
-
-/** Nothing is on Built yet: what fills it, and the first step to it. */
-export function EmptyBuilt({ book }: { book: DesignBook }) {
-  const tx = useTx();
-  const serves = useWebRunConfigs((s) => s.configs.length > 0);
-  const busy = useCapturing();
-  if (book.builtBy === "pictures")
-    return (
-      <EmptyState title={tx("Nothing is captured yet")}>
-        {tx("The Tester’s pictures come here when a design is built.")}
-      </EmptyState>
-    );
-  if (book.builtBy === "command")
-    return (
-      <EmptyState
-        title={tx("Nothing is captured yet")}
-        actions={
-          book.capture !== null && (
-            <Button icon="copy" onClick={() => void executeAction("factory.design.copyCapture")}>
-              Copy the Capture Command
-            </Button>
-          )
-        }
-      >
-        {tx("Only the capture changes what is built.")}
-      </EmptyState>
-    );
-  if (!serves)
-    return (
-      <EmptyState
-        title={tx("No run configuration serves a page")}
-        actions={<Button onClick={() => void executeAction("run.editConfigs")}>Edit Configurations…</Button>}
-      >
-        {tx("The browser draws the screens of the product, so it has to run.")}
-      </EmptyState>
-    );
-  return (
-    <EmptyState
-      title={tx("Nothing is captured yet")}
-      actions={
-        <>
-          <CaptureButton book={book} primary />
-          <Button
-            size="small"
-            icon="search"
-            className={styles.asks}
-            aria-disabled={busy || undefined}
-            onClick={() => void capture([], true)}
-          >
-            Find Screens
-          </Button>
-        </>
-      }
-    >
-      {tx("Find Screens follows the product’s links and lists its pages.")}
-    </EmptyState>
   );
 }

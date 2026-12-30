@@ -16,7 +16,7 @@ mod task;
 
 use crate::change::Change;
 use crate::model::*;
-use crate::state::{Actor, State};
+use crate::state::{Actor, State, TurnDesign};
 use ide_core::error::ErrorKind;
 use ide_core::{IdeError, IdeResult};
 use ide_design::draw::one_line;
@@ -55,6 +55,8 @@ const MOST_STATES: usize = 24;
 const STEP: f64 = 10.0;
 /// Where a note given with a choice sits on the chosen frame.
 const NOTE_AT: (f64, f64) = (0.92, 0.08);
+/// Where a member is in a frame it reads or draws as a whole.
+const MIDDLE: (f64, f64) = (0.5, 0.5);
 
 /// Applies the actions of this module; the engine has already checked who asks.
 pub fn apply(change: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
@@ -208,12 +210,83 @@ fn arrange(book: &mut DesignBook) {
 }
 
 /// Shows where a member is on the canvas. The person's own window needs no mark.
-fn present(change: &mut Change<'_>, page: &str, frame: Option<&str>, x: f64, y: f64) {
+fn present(
+    change: &mut Change<'_>,
+    doing: DesignDoing,
+    page: &str,
+    frame: Option<&str>,
+    state: Option<&str>,
+    (x, y): (f64, f64),
+) {
     let Actor::Member { name, .. } = change.actor else { return };
-    let here = DesignPresence { member: name.clone(), page: page.into(), frame: frame.map(Into::into), x, y };
-    let all = &mut change.state.design.present;
-    all.retain(|p| p.member != *name);
-    all.push(here);
+    let (frame, state) = (frame.map(Into::into), state.map(Into::into));
+    is_at(change.state, DesignPresence { member: name.clone(), page: page.into(), frame, state, doing, x, y });
+}
+
+/// A member is at one place. It keeps its turn in the list, so the same place again changes nothing.
+fn is_at(state: &mut State, here: DesignPresence) {
+    let all = &mut state.design.present;
+    match all.iter_mut().find(|p| p.member == here.member) {
+        Some(there) => *there = here,
+        None => all.push(here),
+    }
+}
+
+/// `member` has read `place`: `page`, `page/frame` or `page/frame/state`. It only shows where it is: it
+/// holds nothing, and its turn is not about it. A place that is gone since is not shown.
+pub fn reads(change: &mut Change<'_>, member: &str, place: &str) {
+    if change.state.member(member).is_none_or(|m| matches!(m.state, MemberState::Gone)) {
+        return;
+    }
+    let book = &change.state.design;
+    let place = place.trim();
+    let (page, frame, state) = match place.parse::<Spot>() {
+        Ok(spot) => (spot.page.clone(), Some(spot.frame_id()), spot.state),
+        Err(_) => (place.to_owned(), None, None),
+    };
+    if !book.pages.iter().any(|p| p.id == page) {
+        return;
+    }
+    if let Some(id) = &frame {
+        let Some(f) = book.frames.iter().find(|f| f.id == *id) else { return };
+        if state.as_ref().is_some_and(|id| f.states.iter().all(|s| s.id != *id)) {
+            return;
+        }
+    }
+    let (x, y) = if frame.is_some() { MIDDLE } else { (0.0, 0.0) };
+    let doing = DesignDoing::Reads;
+    is_at(change.state, DesignPresence { member: member.into(), page, frame, state, doing, x, y });
+}
+
+/// Notes the design a member's turn is about; the last one counts. The person's own doing is no turn.
+fn turn_is_about(change: &mut Change<'_>, frame: &str, state: Option<&str>) {
+    let Actor::Member { name, .. } = change.actor else { return };
+    let book = &change.state.design;
+    let Some(f) = book.frames.iter().find(|f| f.id == frame) else { return };
+    let Some(state) = state.or_else(|| f.states.first().map(|s| s.id.as_str())) else { return };
+    let Some(page) = book.pages.iter().find(|p| p.id == f.page) else { return };
+    let design = MessageDesign { spot: format!("{frame}/{state}"), shelf: page.shelf };
+    let from_ms = change.state.turn_designs.get(name).map_or(change.now_ms, |t| t.from_ms);
+    change.state.turn_designs.insert(name.clone(), TurnDesign { design, from_ms });
+}
+
+/// The turn of `member` that began at `began_ms` has ended: the last message it wrote itself in it keeps
+/// the design the turn was about. Without one nothing keeps it. The member is nowhere on the canvas now.
+pub fn turn_over(change: &mut Change<'_>, member: &str, began_ms: f64) {
+    change.state.design.present.retain(|p| p.member != member);
+    let Some(TurnDesign { design, from_ms }) = change.state.turn_designs.remove(member) else { return };
+    // It may have taken it away again.
+    let mut frames = change.state.design.frames.iter();
+    if !frames.any(|f| f.states.iter().any(|s| format!("{}/{}", f.id, s.id) == design.spot)) {
+        return;
+    }
+    // An answered question in the middle of a turn looks like a new beginning.
+    let from = began_ms.min(from_ms);
+    let Some(id) = change.state.book.wrote.get(member).cloned() else { return };
+    if let Some(m) = change.state.message_mut(&id).filter(|m| m.at_ms >= from) {
+        m.design = Some(design);
+        change.tasks.extend(m.task);
+    }
 }
 
 /// Takes a member off the canvas and lets go of its frames: its session ended.
@@ -518,10 +591,10 @@ fn hold_frame(change: &mut Change<'_>, id: &str, hold: bool) -> IdeResult<()> {
     if by.as_deref().is_some_and(|b| b != author) && !change.is_person() {
         return Err(held(change.state, by.as_deref().unwrap_or_default(), &frame.title));
     }
-    let (page, x, y) = (frame.page.clone(), frame.x, frame.y);
+    let page = frame.page.clone();
     change.state.design.frames[at].holder = hold.then_some(author);
     if hold {
-        present(change, &page, Some(id), x, y);
+        present(change, DesignDoing::Draws, &page, Some(id), None, MIDDLE);
     } else if let Some(by) = by {
         change.state.design.present.retain(|p| p.member != by || p.frame.as_deref() != Some(id));
     }
@@ -645,6 +718,8 @@ fn remove_frame(change: &mut Change<'_>, id: &str, state: Option<&str>) -> IdeRe
             let on_it =
                 |c: &&mut DesignComment| c.frame.as_deref() == Some(id) && c.frame_state.as_deref() == Some(state);
             change.state.design.comments.iter_mut().filter(on_it).for_each(|c| c.frame_state = None);
+            let there = |p: &&mut DesignPresence| p.frame.as_deref() == Some(id) && p.state.as_deref() == Some(state);
+            change.state.design.present.iter_mut().filter(there).for_each(|p| p.state = None);
             note(change, format!("{} removed {}, {}", voice(&change.author()), frame.title, gone.title));
             let text = format!("The design changed: {}, {} is no longer part of it.", frame.title, gone.title);
             tell_builder(change, &frame.page, &text);
@@ -665,7 +740,7 @@ fn remove_frame(change: &mut Change<'_>, id: &str, state: Option<&str>) -> IdeRe
         e.frame = None;
     }
     for p in book.present.iter_mut().filter(|p| p.frame.as_deref() == Some(id)) {
-        p.frame = None;
+        (p.frame, p.state) = (None, None);
     }
     note(change, format!("{} removed {}", voice(&change.author()), frame.title));
     tell_builder(change, &frame.page, &format!("The design changed: {} is no longer part of it.", frame.title));
@@ -739,7 +814,7 @@ fn draw_frame(change: &mut Change<'_>, mut frame: DesignFrame) -> IdeResult<Vec<
     frame.title = named(&frame.title, "frame")?;
     drawable(change, &frame)?;
     let author = change.author();
-    let (id, page, x, y) = (frame.id.clone(), frame.page.clone(), frame.x, frame.y);
+    let (id, page) = (frame.id.clone(), frame.page.clone());
     let known = change.state.design.frames.iter().any(|f| f.id == id);
     let drawn: Vec<(String, String)>;
     if known {
@@ -791,7 +866,9 @@ fn draw_frame(change: &mut Change<'_>, mut frame: DesignFrame) -> IdeResult<Vec<
         note(change, format!("{} drew {}", voice(&author), frame.title));
         change.state.design.frames.push(frame);
     }
-    present(change, &page, Some(&id), x, y);
+    let state = drawn.first().map(|(state, _)| state.as_str());
+    present(change, DesignDoing::Draws, &page, Some(&id), state, MIDDLE);
+    turn_is_about(change, &id, state);
     Ok(drawn.into_iter().map(|(_, title)| title).collect())
 }
 
@@ -926,10 +1003,10 @@ fn comment(
         state: CommentState::Open,
         messages: vec![first],
     };
-    let (id, shown) = (new.id.clone(), new.frame.clone());
+    let (id, shown, state) = (new.id.clone(), new.frame.clone(), new.frame_state.clone());
     change.state.design.comments.push(new);
     count(&mut change.state.design, page);
-    present(change, page, shown.as_deref(), x, y);
+    present(change, DesignDoing::Reads, page, shown.as_deref(), state.as_deref(), (x, y));
     change.tasks.extend(task);
     Ok(id)
 }
@@ -964,8 +1041,8 @@ fn reply(change: &mut Change<'_>, id: &str, text: &str) -> IdeResult<()> {
         state => state,
     };
     c.messages.push(answer);
-    let (page, frame, x, y) = (c.page.clone(), c.frame.clone(), c.x, c.y);
-    present(change, &page, frame.as_deref(), x, y);
+    let (page, frame, state, at) = (c.page.clone(), c.frame.clone(), c.frame_state.clone(), (c.x, c.y));
+    present(change, DesignDoing::Reads, &page, frame.as_deref(), state.as_deref(), at);
     let page = change.state.design.pages.iter().find(|p| p.id == page);
     let task = page.and_then(|p| own_task(change.state, p));
     change.tasks.extend(task);
@@ -1012,6 +1089,10 @@ fn offer(change: &mut Change<'_>, page: &str, question: &str, options: Vec<Choic
         return Err(IdeError::invalid("Recommend one design at most"));
     }
     note(change, format!("{} asked: {question}", voice(&change.author())));
+    let first = |f: &&DesignFrame| f.page == page && f.option.as_ref() == Some(&options[0].letter);
+    if let Some(frame) = change.state.design.frames.iter().find(first).map(|f| f.id.clone()) {
+        turn_is_about(change, &frame, None);
+    }
     change.state.design.pages[at].choice = Some(DesignChoice {
         question,
         options,
@@ -1179,6 +1260,14 @@ fn compare(
         n => format!("{n} things differ"),
     };
     note(change, format!("{} held {title} beside its design. {found}", voice(&change.author())));
+    let differs = frames.iter().find(|f| !f.differences.is_empty()).or(frames.first());
+    let held = differs.map(|f| (f.frame.clone(), Some(f.state.clone()))).or_else(|| {
+        let book = &change.state.design;
+        task::wanted(book, &book.pages[at]).first().map(|f| (f.id.clone(), None))
+    });
+    if let Some((frame, state)) = held {
+        turn_is_about(change, &frame, state.as_deref());
+    }
     let built = DesignBuilt {
         candidate,
         picture,

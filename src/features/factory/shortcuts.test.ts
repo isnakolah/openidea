@@ -18,8 +18,6 @@ const BOUND: Record<string, [string[], string[]]> = {
   "factory.design.removePage": [["Backspace", "Delete"], ["Delete"]],
   "factory.design.pageUp": [["Alt+Shift+Up"], ["Alt+Shift+Up"]],
   "factory.design.pageDown": [["Alt+Shift+Down"], ["Alt+Shift+Down"]],
-  "factory.design.nextState": [["Alt+."], ["Alt+."]],
-  "factory.design.previousState": [["Alt+,"], ["Alt+,"]],
 };
 
 const before = useKeymap.getState();

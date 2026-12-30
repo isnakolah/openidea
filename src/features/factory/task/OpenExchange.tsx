@@ -14,7 +14,7 @@ import { now, useStamp } from "../shared/format";
 import { worded } from "../shared/hostWords";
 import { LeadAnswer } from "../shared/LeadAnswer";
 import { calledIn } from "../shared/mentions";
-import { ProofTag } from "../shared/Message";
+import { MessageDesign, ProofTag } from "../shared/Message";
 import { oneLine } from "../shared/message-blocks";
 import { MessageBody, Named } from "../shared/MessageText";
 import { taskName, withNames } from "../shared/names";
@@ -210,6 +210,7 @@ function Heard({
           <div className={styles.text} data-mo-read="">
             <MessageBody text={answer.text} />
           </div>
+          <MessageDesign message={answer} />
           {under}
         </div>
       </div>

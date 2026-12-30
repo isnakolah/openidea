@@ -523,7 +523,7 @@ export function tableForTwo(over: Partial<FactorySnapshot> = {}): FactorySnapsho
         "Lead",
         at("10:02"),
         "Morning. Checkout is nearly done. On a small phone the footer sat on top of the Pay button, so I'm moving it up.\n\nThe table plan, the card messages, the menu photos and the phone layout are all moving too. After that I'll start on the confirmation email.",
-        { kind: "told" },
+        { kind: "told", design: { spot: "pay-place/checkout-b/usual", shelf: "next" } },
       ),
       message("lt2", "You", at("10:09"), "Is anything waiting for me?"),
       message(

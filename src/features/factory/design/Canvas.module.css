@@ -2,6 +2,7 @@
   position: relative;
   flex: 1;
   min-width: 0;
+  min-height: 0;
   overflow: hidden;
   outline: none;
   background-color: var(--bg-elev);
@@ -22,6 +23,53 @@
   cursor: grabbing;
 }
 
+/* A small window in a page, a message or a box. */
+.frameless {
+  position: relative;
+  display: flex;
+  overflow: hidden;
+  margin-block: var(--space-1);
+  border-radius: 8px;
+  background: var(--bg-elev);
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+.frameless:has(.window:focus-visible),
+.frameless:has(.entered) {
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+/* Until it is pressed in, a finger or a wheel moves the page around it. */
+.window {
+  touch-action: pan-y;
+}
+.window:focus-visible {
+  box-shadow: none;
+}
+.entered {
+  touch-action: none;
+}
+.corner {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 4;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: var(--space-0-5);
+  padding: 2px;
+  border-radius: var(--radius-control);
+  background: var(--bg-island);
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+.reading {
+  margin: auto;
+}
+.gone {
+  margin: var(--space-1) 0 0;
+  color: var(--fg-secondary);
+}
+
+/* The drawings, scaled together. */
 .world {
   position: absolute;
   top: 0;
@@ -33,10 +81,18 @@
 .drawing {
   position: absolute;
 }
-.world > section > * {
-  position: absolute;
+.layers {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
 }
-.paper {
+.layers > * {
+  position: absolute;
+  inset: 0;
+}
+.paper,
+.kept {
   display: block;
   width: 100%;
   height: 100%;
@@ -45,77 +101,8 @@
   background: white;
   box-shadow: 0 0 0 1px var(--border-strong);
 }
-.heading {
-  margin: 0;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 16px;
-  white-space: nowrap;
-}
-
-.outline {
-  position: absolute;
-  border: 2px solid var(--accent);
-  border-radius: 11px;
-  pointer-events: none;
-}
-.guide {
-  position: absolute;
-  background: var(--danger);
-  pointer-events: none;
-}
-.area {
-  position: absolute;
-  border: 1px solid var(--accent);
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-  pointer-events: none;
-}
-.titleRow {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  height: 18px;
-  /* Only its parts take the pointer: between them the canvas does. */
-  pointer-events: none;
-}
-.titleRow > * {
-  pointer-events: auto;
-}
-.titleTools {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-1);
-  max-width: 60%;
-  margin-inline-start: auto;
-}
-.states {
-  display: inline-flex;
-  min-width: 0;
-}
-.changedSince {
-  display: inline-flex;
-  color: var(--warning);
-}
-.caption {
-  position: absolute;
-  margin: 0;
-  overflow: hidden;
-  color: var(--fg-secondary);
-  font-size: 11px;
-  line-height: 18px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.rowTitle {
-  position: absolute;
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 18px;
-  pointer-events: none;
-  white-space: nowrap;
+.unpainted {
+  visibility: hidden;
 }
 .sheet {
   display: flex;
@@ -133,6 +120,208 @@
   line-height: 32px;
   text-align: center;
 }
+
+/* What keeps its size at any zoom. Only its parts take the pointer: between them the canvas does. */
+.over {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+}
+.picture {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: inherit;
+}
+.picture:hover {
+  box-shadow: 0 0 0 1px var(--accent);
+}
+/* Outside the outline of a chosen frame, so that both are seen. */
+.picture:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 7px;
+}
+.outline {
+  position: absolute;
+  border: 2px solid var(--accent);
+  border-radius: 11px;
+  pointer-events: none;
+}
+.watched {
+  border-style: dashed;
+}
+.wrong {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 8px;
+  pointer-events: none;
+}
+.wrong [data-canvas-ui],
+.wrong [data-tooltip] {
+  pointer-events: auto;
+}
+.caption {
+  position: absolute;
+  margin: 0;
+  overflow: hidden;
+  color: var(--fg-secondary);
+  font-size: 11px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.caption svg {
+  vertical-align: -2px;
+}
+/* What is said about an earlier drawing, over whatever stands under its frame. */
+.under {
+  position: absolute;
+  z-index: 3;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 2px 6px;
+  border-radius: var(--radius-small);
+  background: var(--bg-island);
+  color: var(--fg-secondary);
+  font-size: 11px;
+  line-height: 18px;
+}
+.under b {
+  color: var(--fg);
+  font-weight: 400;
+}
+.under > span {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.which {
+  display: inline-flex;
+  justify-content: center;
+  min-width: 40px;
+  padding: 0 var(--space-1);
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.marks {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  pointer-events: none;
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--bg-island);
+  color: var(--fg-icon);
+  pointer-events: auto;
+}
+button.badge:hover {
+  background: var(--bg-hover);
+}
+.fresh {
+  display: block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--bg-elev);
+}
+.letter {
+  min-width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  background: var(--bg-island);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  color: var(--fg);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+}
+.letterOn {
+  background: var(--accent);
+  box-shadow: none;
+  color: var(--fg-on-accent);
+}
+
+/* The names. */
+.section,
+.line {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 24px;
+  pointer-events: none;
+}
+.section > *,
+.line > *,
+.stay > * {
+  flex: none;
+}
+.section > *,
+.line > * {
+  pointer-events: auto;
+}
+.section > .title,
+.line > .title,
+.stay > .title {
+  flex: 0 1 auto;
+}
+.section > .sectionGrow,
+.line > .sectionGrow,
+.stay > .sectionGrow {
+  flex: 1;
+  pointer-events: none;
+}
+.section b {
+  font-size: 15px;
+}
+.line b {
+  font-size: 12px;
+}
+.count {
+  color: var(--fg-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.standing {
+  color: var(--fg-secondary);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.line > .standing {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rowTitle {
+  position: absolute;
+  margin: 0;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  pointer-events: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .title {
   display: flex;
   min-width: 0;
@@ -145,26 +334,92 @@
   font: inherit;
   font-size: 11px;
   line-height: 18px;
+  text-align: start;
   white-space: nowrap;
 }
 .title b {
+  min-width: 0;
   overflow: hidden;
   color: var(--fg);
   font-weight: 600;
   text-overflow: ellipsis;
 }
-.title > span:not([class]) {
+.title > span {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.below b {
-  font-weight: 400;
-}
-.titleOn b {
+button.title:hover b {
   color: var(--link);
 }
+.say {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  color: var(--fg-secondary);
+  line-height: 18px;
+}
+.say > svg {
+  flex: none;
+}
+.say > button {
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.say > button:hover {
+  color: var(--fg);
+}
+.saying {
+  z-index: 3;
+  width: 480px;
+  border-radius: var(--radius-control);
+  background: var(--bg-island);
+  box-shadow: var(--shadow-popup);
+}
+.held {
+  z-index: 2;
+  box-sizing: border-box;
+  padding-inline: var(--space-1);
+  border-radius: var(--radius-control);
+  background: var(--bg-elev);
+}
+.stay {
+  position: absolute;
+  right: 0;
+  left: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 32px;
+  padding: 0 var(--space-3) 0 var(--space-4);
+  border-bottom: 1px solid var(--border-content);
+  background: var(--bg-island);
+}
+.stay b {
+  font-size: 13px;
+}
+.besides {
+  position: absolute;
+  left: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.besides > .title {
+  max-width: 100%;
+  line-height: 17px;
+}
 
+/* Comments, agents, and what stands at a frame. */
 .pin {
   position: absolute;
   width: 24px;
@@ -187,6 +442,7 @@
 }
 .cursor {
   position: absolute;
+  z-index: 2;
   display: flex;
   align-items: flex-start;
   color: var(--cursor);
@@ -206,15 +462,12 @@
   line-height: 18px;
   white-space: nowrap;
 }
-
-.card {
+.card,
+.list {
   position: absolute;
-  z-index: 3;
+  z-index: 5;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: 10px 12px;
-  overflow: auto;
   border-radius: 10px;
   background: var(--bg-island);
   box-shadow:
@@ -222,49 +475,62 @@
     var(--shadow-popup);
   user-select: text;
 }
-
-.tools {
+.card {
+  box-sizing: border-box;
+  gap: var(--space-2);
+  padding: 10px 12px;
+  overflow: auto;
+}
+.cardClose {
+  align-self: flex-end;
+}
+.list {
+  overflow: hidden;
+}
+.list > header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1-5);
+  height: 32px;
+  padding: 0 var(--space-1) 0 var(--space-3);
+  border-bottom: 1px solid var(--border-content);
+}
+.list > div {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.acts {
   position: absolute;
-  bottom: 14px;
-  left: 50%;
-  z-index: 2;
+  z-index: 4;
+}
+/* Several built screens have no step together. */
+.acts:has(> [role="toolbar"]:empty) {
+  display: none;
+}
+.acts > [role="toolbar"],
+.tools > [role="toolbar"] {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+}
+.acts,
+.tools {
   padding: 4px;
   border-radius: 10px;
   background: var(--bg-island);
   box-shadow:
     0 0 0 1px var(--border-strong),
     var(--shadow-popup);
+}
+.tools {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  z-index: 4;
   transform: translateX(-50%);
-}
-.tools > [role="toolbar"] {
-  display: flex;
-  align-items: center;
-  gap: var(--space-0-5);
-}
-.tool {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: var(--fg-icon);
-}
-.tool path {
-  fill: none;
-  stroke: currentcolor;
-  stroke-linejoin: round;
-  stroke-width: 1.3;
-}
-.tool:hover {
-  background: var(--bg-hover);
-}
-.toolOn,
-.toolOn:hover {
-  background: var(--bg-selected);
 }
 .divider {
   width: 1px;
@@ -272,215 +538,35 @@
   margin: 0 4px;
   background: var(--border-strong);
 }
-.hint {
-  position: absolute;
-  top: 40%;
-  right: 16px;
-  left: 16px;
-  margin: 0;
-  color: var(--fg-secondary);
-  pointer-events: none;
-  text-align: center;
-}
 
-.question {
+/* As the product's own scrollbar, for a canvas that has no scrolling element. */
+.track {
   position: absolute;
-  top: 20px;
-  right: 32px;
-  left: 32px;
-  z-index: 1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-0-5) var(--space-3);
-  color: var(--fg-secondary);
-  pointer-events: none;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  width: 10px;
 }
-.question > [data-canvas-ui] {
-  pointer-events: auto;
+.trackAcross {
+  top: auto;
+  left: 0;
+  width: auto;
+  height: 10px;
 }
-.question h2 {
-  margin: 0;
-  color: var(--fg);
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 20px;
-}
-.flip {
+.track > i {
   position: absolute;
-  top: 16px;
-  right: 32px;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: 4px 8px 4px 4px;
-  border-radius: 10px;
-  background: var(--bg-island);
-  box-shadow: 0 0 0 1px var(--border-strong);
+  inset-inline: 0;
+  box-sizing: border-box;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: var(--scrollbar-thumb);
+  background-clip: padding-box;
 }
-.through {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--fg-secondary);
+.trackAcross > i {
+  inset-inline: auto;
+  inset-block: 0;
 }
-.optionHead,
-.optionFoot {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.optionHead {
-  pointer-events: none;
-  white-space: nowrap;
-}
-.optionHead b {
-  overflow: hidden;
-  font-size: 13px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-}
-.letter {
-  flex: none;
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
-  background: var(--bg-island);
-  box-shadow: inset 0 0 0 1px var(--border-strong);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 24px;
-  text-align: center;
-}
-.letterOn {
-  background: var(--accent);
-  box-shadow: none;
-  color: var(--fg-on-accent);
-}
-.optionFoot {
-  gap: 10px;
-}
-.optionFoot p {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  color: var(--fg-secondary);
-}
-.optionFoot button {
-  flex: none;
-}
-
-.mix {
-  position: absolute;
-  right: 32px;
-  bottom: 22px;
-  left: 32px;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: 8px 8px 8px 14px;
-  border-radius: 10px;
-  background: var(--bg-island);
-  box-shadow:
-    0 0 0 1px var(--border-strong),
-    var(--shadow-popup);
-}
-.mix:focus-within {
-  box-shadow:
-    0 0 0 1px var(--accent),
-    var(--shadow-popup);
-}
-.asked {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  margin: 0;
-}
-.asked svg {
-  flex: none;
-  color: var(--success);
-}
-.parts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: var(--space-2);
-}
-.parts label {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  color: var(--fg-secondary);
-}
-.mixRow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.mixRow > svg {
-  flex: none;
-  color: var(--fg-secondary);
-}
-.mixText {
-  flex: 1;
-  min-width: 0;
-  color: var(--fg-secondary);
-}
-
-/* Many designs at once: a line over each section, and what the keyboard can press over each picture. */
-.section {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  height: 24px;
-}
-.section > :not(.title) {
-  flex: none;
-}
-.section b {
-  font-size: 15px;
-}
-.section > .sectionGrow {
-  flex: 1;
-}
-.count {
-  color: var(--fg-secondary);
-  font-variant-numeric: tabular-nums;
-}
-.picture {
-  position: absolute;
-  padding: 0;
-  border: 0;
-  border-radius: 8px;
-  background: none;
-}
-.picture:hover {
-  box-shadow: 0 0 0 1px var(--accent);
-}
-.picture:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-.marks {
-  position: absolute;
-  top: 4px;
-  left: 4px;
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-.badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--bg-island);
-}
-.optionLetter {
-  color: var(--fg);
+.track:hover > i {
+  background-color: var(--scrollbar-thumb-hover);
 }

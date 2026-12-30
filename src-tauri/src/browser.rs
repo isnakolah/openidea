@@ -447,6 +447,12 @@ pub mod unsupported {
     pub async fn snapshot(_: &AppHandle, _: u32, _: f64, _: Option<f64>) -> IdeResult<String> {
         unavailable()
     }
+    pub async fn load_html(_: &AppHandle, _: u32, _: String) -> IdeResult<LoadState> {
+        unavailable()
+    }
+    pub async fn picture(_: &AppHandle, _: u32, _: f64, _: f64) -> IdeResult<Option<Vec<u8>>> {
+        unavailable()
+    }
     pub async fn pointer_move(_: &AppHandle, _: u32, _: (f64, f64), _: String, _: bool) -> IdeResult<()> {
         unavailable()
     }

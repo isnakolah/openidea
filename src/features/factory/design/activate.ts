@@ -2,17 +2,21 @@ import { createElement } from "react";
 import { registerActions } from "@/platform/actions";
 import { getContext } from "@/platform/context";
 import { t, tx } from "@/platform/i18n";
-import type { DesignFrame, DesignKind, FactorySnapshot } from "@/platform/ipc";
+import type { DesignFrame, DesignKind } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { copyText, lazyComponent } from "@/ui";
 import { editorService, registerAgentSide, registerEditorKind } from "@/workbench/contributions";
 import { chooseItem, promptInput } from "@/workbench/inputDialogs";
-import { openWorkView, registerWorkView } from "../board/workViews";
 import { useFactory } from "../store";
 import { bookClosed, keepBesideWork } from "./besideWork";
+import { chosenNow, openStep, type DesignStep } from "./canvasApi";
+import { startCanvasFollow } from "./canvasFollow";
+import { focusedCanvas, isOnSheet, useCanvas, type CanvasControls } from "./canvasStore";
 import { featureOf, featuresOn, type Feature, type Wanted } from "./features";
+import { startFrameSteps } from "./frameSteps";
 import { COMMENTS_SIDE, DESIGN_KIND, toggleComments } from "./kind";
-import { commentsOn, framesOn, isEditable, isOpen, stateOf } from "./model";
+import { commentsOn, framesOn, isEditable, isOpen, stepComment } from "./model";
+import { startNewSince } from "./newSince";
 import { askApproval, captureOf, featureSteps, nextSteps, screensOf, type NextStep } from "./standing";
 import {
   addGroup,
@@ -27,6 +31,7 @@ import {
   loadBook,
   openComment,
   openFeature,
+  openFrame,
   openOnCanvas,
   openPage,
   pageNow,
@@ -34,41 +39,37 @@ import {
   removePage,
   setNarrow,
   setPageRows,
-  shelfOf,
-  shownFeature,
   showShelf,
   spotNow,
   startDesign,
+  stateNow,
   stepPage,
-  stepState,
-  toggleChanges,
-  toggleSpread,
   useDesign,
   useSideList,
   wantBook,
 } from "./state";
-import { showWorkPage, type WorkStep } from "./work";
 
 const DesignEditor = lazyComponent(() => import("./DesignEditor").then((m) => m.DesignEditor));
-const WorkDesign = lazyComponent(() => import("./WorkDesign").then((m) => m.WorkDesign));
 const CommentsPanel = lazyComponent(() => import("./CommentsPanel").then((m) => m.CommentsPanel));
 const CommentsActions = lazyComponent(() => import("./CommentsPanel").then((m) => m.CommentsActions));
 
-/** What to show in the tab: a page, a feature, an entry on its canvas, or a comment. */
+/** What the canvas goes to: a design, one of its frames or states, a feature, an entry, or a comment. */
 interface OpenDesignArg {
   /** False: the keyboard stays where it is. */
   focus?: boolean;
   page?: string;
+  /** `page/frame`, or `page/frame/state`. */
+  frame?: string;
   /** By the id of its group; all of Coming Next is shown when that is gone. */
   feature?: string;
   entry?: string;
   comment?: string;
 }
 
-/** A design in the Work tab: how far it is, or an earlier step of it. */
-interface OpenWorkArg {
+/** A design, and the step of it that a link names. */
+interface DecideArg {
   page?: string;
-  step?: WorkStep;
+  step?: DesignStep;
 }
 
 /** What an action of a menu is about; without it, what is selected or shown. */
@@ -90,7 +91,7 @@ const frameFor = (arg: unknown): DesignFrame | undefined => {
   return page ? undefined : frameNow();
 };
 
-const shownState = (frame: DesignFrame | undefined) => frame && stateOf(frame, useDesign.getState().states[frame.id]);
+const shownState = (frame: DesignFrame | undefined) => frame && stateNow(frame);
 
 /** The group with the cursor in the list. */
 const listedGroup = () => {
@@ -98,20 +99,24 @@ const listedGroup = () => {
   return book?.groups.find((g) => g.id === listed);
 };
 
-/** The feature an action names, or the one with the cursor in the list, or the one shown. */
+/** The feature an action names, or the one with the cursor in the list. */
 const featureNow = (arg: unknown): Feature | undefined => {
   const s = useDesign.getState();
   const about = (arg ?? {}) as AboutArg;
   if (!s.book || about.page !== undefined || about.frame !== undefined) return undefined;
-  const id = about.feature ?? (getContext().factoryDesignList ? s.listed : shownFeature(s)?.id);
+  const id = about.feature ?? (getContext().factoryDesignList ? s.listed : null);
   return featuresOn(s.book).find((f) => f.id === id);
 };
 
-/** As `featureNow`, else the feature of the design the action is about. */
+/** As `featureNow`, else the feature of the design the action is about, or the one at the top of the canvas. */
 const featureFor = (arg: unknown): Feature | undefined => {
   const { book } = useDesign.getState();
   const page = pageFor(arg);
-  return featureNow(arg) ?? (book && page ? featureOf(book, page.id) : undefined);
+  const named = featureNow(arg);
+  if (named || !book) return named;
+  if (page) return featureOf(book, page.id);
+  const top = useCanvas.getState().top?.band;
+  return featuresOn(book).find((f) => `coming:${f.id}` === top);
 };
 
 /** A step of the feature or the design an action is about, by its icon: each step has its own. */
@@ -132,8 +137,13 @@ const wantedFor = (arg: unknown): Wanted | undefined => {
   const feature = featureNow(arg);
   // The designs without a group are approved one by one.
   if (feature) return feature.group && feature.pages.length ? { groups: [feature.id], pages: [] } : undefined;
-  const page = pageFor(arg);
-  return page?.shelf === "next" && page.problem === null ? { groups: [], pages: [page.id] } : undefined;
+  const several = named || getContext().factoryDesignList ? [] : chosenNow().map((f) => f.design);
+  const ids = several.length ? [...new Set(several)] : [pageFor(arg)?.id];
+  const pages = ids.filter((id) => {
+    const page = useDesign.getState().book?.pages.find((p) => p.id === id);
+    return page?.shelf === "next" && page.problem === null;
+  }) as string[];
+  return pages.length ? { groups: [], pages } : undefined;
 };
 
 /** A comment, a name or a search is being typed in the tab: its keys are its own. */
@@ -220,17 +230,43 @@ async function askEntry(frame: DesignFrame) {
   if (kind) await change({ type: "designEntryFrom", frame: frame.id, name, kind });
 }
 
-/** Says on the tab that options wait for the person. */
-function waiting(factory: FactorySnapshot): string | null {
-  const count = factory.designsWaiting ?? 0;
-  if (count === 0) return null;
-  return count === 1 ? tx("One design waits for your choice") : tx`${count} designs wait for your choice`;
-}
+const ON_CANVAS = "factoryDesignCanvas || factoryDesignWindow";
 
-const canvas = async (run: (c: import("./Canvas").CanvasControls) => void) => {
-  const controls = (await import("./Canvas")).canvasControls();
-  if (controls) run(controls);
+const canvas = (run: (c: CanvasControls) => void) => () => {
+  const on = focusedCanvas();
+  if (on) run(on.controls);
 };
+
+/** What the keys of the canvas do. `keyWhen` is narrower than `when` for keys that something in a frame needs. */
+const canvasAction = (
+  id: string,
+  title: string,
+  run: (c: CanvasControls) => void,
+  { keyWhen = ON_CANVAS, sheet = false }: { keyWhen?: string; sheet?: boolean } = {},
+) => ({
+  id: `factory.design.${id}`,
+  title,
+  category: "Software Factory",
+  when: ON_CANVAS,
+  keyWhen,
+  ...(sheet && { enabled: isOnSheet }),
+  run: canvas(run),
+});
+
+const ARROWS = `(${ON_CANVAS}) && !factoryDesignInPlace`;
+
+const stepComments = (by: 1 | -1) => {
+  const { book, comment } = useDesign.getState();
+  const next = book && stepComment(book.comments, comment, by);
+  if (next) openComment(next.id);
+};
+const hasComments = () => isOnSheet() && useDesign.getState().book?.comments.some(isOpen) === true;
+
+/** The field of the list, when it is open already. */
+const findField = () =>
+  [...document.querySelectorAll<HTMLInputElement>("[role=search] input")].find(
+    (field) => field.getAttribute("aria-label") === tx("Find in Designs"),
+  );
 
 export function activateDesign(): () => void {
   const hasFactory = "projectOpen";
@@ -247,7 +283,9 @@ export function activateDesign(): () => void {
       onClose: bookClosed,
     }),
     keepBesideWork(),
-    registerWorkView({ id: "design", dot: waiting, render: () => createElement(WorkDesign) }),
+    startFrameSteps(),
+    startCanvasFollow(),
+    startNewSince(),
     registerAgentSide({
       id: COMMENTS_SIDE,
       get title() {
@@ -267,12 +305,13 @@ export function activateDesign(): () => void {
         when: hasFactory,
         keywords: ["design book", "canvas", "screens", "colours"],
         run: async ({ arg }) => {
-          const { page, feature, entry, comment, focus = true } = (arg ?? {}) as OpenDesignArg;
+          const { page, frame, feature, entry, comment, focus = true } = (arg ?? {}) as OpenDesignArg;
           await editorService().openInput({ kind: DESIGN_KIND, key: DESIGN_KIND }, { focus });
-          if (comment || entry) wantBook();
-          if (!useDesign.getState().book && (comment || entry)) await loadBook();
+          if (comment || entry || frame) wantBook();
+          if (!useDesign.getState().book && (comment || entry || frame)) await loadBook();
           if (comment) openComment(comment);
           else if (entry) openOnCanvas(entry);
+          else if (frame) openFrame(frame);
           else if (page) openPage(page);
           else if (feature !== undefined) openFeature(feature);
         },
@@ -285,9 +324,9 @@ export function activateDesign(): () => void {
         when: hasFactory,
         keywords: ["options", "built", "compare"],
         run: async ({ arg }) => {
-          const { page, step } = (arg ?? {}) as OpenWorkArg;
-          if (page) showWorkPage(page, step);
-          await openWorkView("design");
+          const { page, step } = (arg ?? {}) as DecideArg;
+          if (page) await openStep(page, step);
+          else await openDesign();
         },
       },
       {
@@ -314,37 +353,41 @@ export function activateDesign(): () => void {
         enabled: () => useFactory.getState().factory != null,
         run: async () => (await import("./addFiles")).addFiles(),
       },
+      canvasAction("zoomIn", "Design: Zoom In", (c) => c.zoomIn()),
+      canvasAction("zoomOut", "Design: Zoom Out", (c) => c.zoomOut()),
+      canvasAction("actualSize", "Design: Actual Size", (c) => c.actualSize()),
+      canvasAction("fit", "Design: Fit Width", (c) => c.fit(), { sheet: true }),
+      canvasAction("fitSelection", "Design: Zoom to the Selection", (c) => c.fitSelection(), { sheet: true }),
+      canvasAction("frameUp", "Design: Frame Above", (c) => c.step("up"), { keyWhen: ARROWS, sheet: true }),
+      canvasAction("frameDown", "Design: Frame Below", (c) => c.step("down"), { keyWhen: ARROWS, sheet: true }),
+      canvasAction("frameLeft", "Design: Frame on the Left", (c) => c.step("left"), { keyWhen: ARROWS, sheet: true }),
+      canvasAction("frameRight", "Design: Frame on the Right", (c) => c.step("right"), {
+        keyWhen: ARROWS,
+        sheet: true,
+      }),
+      canvasAction("viewUp", "Design: Page Up", (c) => c.page(-1), { sheet: true }),
+      canvasAction("viewDown", "Design: Page Down", (c) => c.page(1), { sheet: true }),
+      canvasAction("top", "Design: Top of the Canvas", (c) => c.end("top"), { sheet: true }),
+      canvasAction("end", "Design: End of the Canvas", (c) => c.end("bottom"), { sheet: true }),
+      canvasAction("openFrame", "Design: Open the Frame", (c) => c.open(), { sheet: true }),
+      canvasAction("comment", "Design: Comment", (c) => c.comment(), { keyWhen: "factoryDesignCanvas", sheet: true }),
       {
-        id: "factory.design.zoomIn",
-        title: "Design: Zoom In",
+        id: "factory.design.nextComment",
+        title: "Design: Next Comment",
         category: "Software Factory",
         when: "factoryDesignCanvas",
         keyWhen: "factoryDesignCanvas",
-        run: () => canvas((c) => c.zoomIn()),
+        enabled: hasComments,
+        run: () => stepComments(1),
       },
       {
-        id: "factory.design.zoomOut",
-        title: "Design: Zoom Out",
+        id: "factory.design.previousComment",
+        title: "Design: Previous Comment",
         category: "Software Factory",
         when: "factoryDesignCanvas",
         keyWhen: "factoryDesignCanvas",
-        run: () => canvas((c) => c.zoomOut()),
-      },
-      {
-        id: "factory.design.actualSize",
-        title: "Design: Actual Size",
-        category: "Software Factory",
-        when: "factoryDesignCanvas",
-        keyWhen: "factoryDesignCanvas",
-        run: () => canvas((c) => c.actualSize()),
-      },
-      {
-        id: "factory.design.fit",
-        title: "Design: Fit Page",
-        category: "Software Factory",
-        when: "factoryDesignCanvas",
-        keyWhen: "factoryDesignCanvas",
-        run: () => canvas((c) => c.fit()),
+        enabled: hasComments,
+        run: () => stepComments(-1),
       },
       {
         id: "factory.design.showBuilt",
@@ -378,6 +421,9 @@ export function activateDesign(): () => void {
           await openDesign();
           setNarrow(false);
           useDesign.setState((s) => ({ view: "canvas", finding: s.finding ?? "" }));
+          const field = findField();
+          field?.focus();
+          field?.select();
         },
       },
       {
@@ -412,10 +458,8 @@ export function activateDesign(): () => void {
         run: ({ arg }) => {
           const id = (arg as AboutArg | undefined)?.page ?? listedGroup()?.id ?? pageFor(arg)?.id;
           if (!id) return;
-          const page = pageNow(id);
-          if (page && shelfOf(useDesign.getState()) !== page.shelf) showShelf(page.shelf);
           setNarrow(false);
-          useDesign.setState({ view: "canvas", finding: null, renaming: id });
+          useDesign.setState({ view: "canvas", finding: null, searchedFrom: null, renaming: id });
         },
       },
       {
@@ -533,53 +577,8 @@ export function activateDesign(): () => void {
           const { id } = featureFor(arg)!;
           await openDesign();
           openFeature(id);
-          useDesign.setState({ telling: true });
+          useDesign.setState({ telling: id });
         },
-      },
-      {
-        id: "factory.design.nextState",
-        title: "Next State",
-        category: "Software Factory",
-        when: hasFactory,
-        keyWhen: "factoryDesignCanvas",
-        enabled: () => (frameNow()?.states.length ?? 0) > 1,
-        run: () => stepState(1),
-      },
-      {
-        id: "factory.design.previousState",
-        title: "Previous State",
-        category: "Software Factory",
-        when: hasFactory,
-        keyWhen: "factoryDesignCanvas",
-        enabled: () => (frameNow()?.states.length ?? 0) > 1,
-        run: () => stepState(-1),
-      },
-      {
-        id: "factory.design.allStates",
-        title: "All States",
-        category: "Software Factory",
-        when: hasFactory,
-        keyWhen: "factoryDesignCanvas",
-        enabled: ({ arg }) => (frameFor(arg)?.states.length ?? 0) > 1,
-        run: ({ arg }) => toggleSpread(frameFor(arg)!.id),
-      },
-      {
-        id: "factory.design.changes",
-        title: "What Changed",
-        category: "Software Factory",
-        icon: "diff",
-        when: hasFactory,
-        keyWhen: "factoryDesignCanvas",
-        enabled: ({ arg }) => !!shownState(frameFor(arg))?.from,
-        run: ({ arg }) => toggleChanges(frameFor(arg)!),
-      },
-      {
-        id: "factory.design.earlier",
-        title: "Earlier Drawings",
-        category: "Software Factory",
-        when: hasFactory,
-        enabled: ({ arg }) => frameFor(arg) !== undefined,
-        run: ({ arg }) => useDesign.setState({ compare: { of: "state", id: spotNow(frameFor(arg)!), digest: null } }),
       },
       {
         id: "factory.design.caption",
@@ -687,9 +686,8 @@ export function activateDesign(): () => void {
     ]),
   ];
   // A project without the tab never reads a book.
-  const off = useProject.subscribe((s, before) => {
+  const off = useProject.subscribe((s) => {
     if (!s.project) useDesign.setState({ book: undefined });
-    if (s.project?.root !== before.project?.root) showWorkPage(null);
   });
   return () => {
     off();

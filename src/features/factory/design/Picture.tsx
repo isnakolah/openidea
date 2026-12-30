@@ -1,5 +1,5 @@
 /** Designs as pictures: frames in one of their states, kept documents, and entries of the book. */
-import { memo, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
+import { memo, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import clsx from "clsx";
 import { useTx } from "@/platform/i18n";
 import type { DesignDrawing, DesignDrawingOf, DesignEntry, DesignFrame } from "@/platform/ipc";
@@ -22,10 +22,12 @@ interface PaperProps {
   /** It can be scrolled, hovered and typed in; scripts still do not run. */
   live?: boolean;
   tabIndex?: number;
+  /** It is on the screen. */
+  onPainted?: () => void;
 }
 
 /** A drawing in a document of its own that can do nothing but draw. */
-const Paper = memo(function Paper({ html, title, size, scale, live, tabIndex = -1 }: PaperProps) {
+const Paper = memo(function Paper({ html, title, size, scale, live, tabIndex = -1, onPainted }: PaperProps) {
   const doc = useMemo(() => frameDocument(html), [html]);
   return (
     <iframe
@@ -33,6 +35,7 @@ const Paper = memo(function Paper({ html, title, size, scale, live, tabIndex = -
       sandbox={FRAME_SANDBOX}
       referrerPolicy="no-referrer"
       srcDoc={doc}
+      onLoad={onPainted}
       inert={!live}
       tabIndex={tabIndex}
       scrolling={live ? "auto" : "no"}
@@ -81,15 +84,20 @@ interface DrawnProps {
   scale?: number;
   live?: boolean;
   tabIndex?: number;
+  onPainted?: () => void;
   /** Shown in its place when there is no document. */
   none: (drawing: DesignDrawing) => ReactNode;
 }
 
-/** One drawing at its own size, or at a share of it; paper until it is read. */
-function Drawn({ of, digest, title, size, scale = 1, live, tabIndex, none }: DrawnProps) {
+/** One drawing at its own size, or at a share of it; paper until it is read. While it is drawn again the one before stays. */
+function Drawn({ of, digest, title, size, scale = 1, live, tabIndex, onPainted, none }: DrawnProps) {
   const place = useRef<HTMLSpanElement>(null);
   const read = useDrawing(of, digest, place);
-  const drawing = digest === null ? { document: null, problem: null } : read;
+  const name = "spot" in of ? of.spot : of.digest;
+  const [last, setLast] = useState<{ name: string; drawing: DesignDrawing } | null>(null);
+  if (read && last?.drawing !== read) setLast({ name, drawing: read });
+  const before = last?.name === name ? last.drawing : undefined;
+  const drawing = digest === null ? { document: null, problem: null } : (read ?? before);
   return (
     <span
       ref={place}
@@ -100,14 +108,22 @@ function Drawn({ of, digest, title, size, scale = 1, live, tabIndex, none }: Dra
       {!drawing ? null : drawing.document === null ? (
         none(drawing)
       ) : (
-        <Paper html={drawing.document} title={title} size={size} scale={scale} live={live} tabIndex={tabIndex} />
+        <Paper
+          html={drawing.document}
+          title={title}
+          size={size}
+          scale={scale}
+          live={live}
+          tabIndex={tabIndex}
+          onPainted={onPainted}
+        />
       )}
     </span>
   );
 }
 
 /** Where a state's drawing is in the project, or the page's own file when there is none to open. */
-function fileOf(frame: DesignFrame, state: string | undefined, isThere: boolean): string {
+export function fileOf(frame: DesignFrame, state: string | undefined, isThere: boolean): string {
   const { book } = useDesign.getState();
   const page = book?.pages.find((p) => p.id === frame.page);
   const folder = `.openidea/design/${page?.shelf ?? "next"}/${frame.page}`;
@@ -123,6 +139,7 @@ export const FramePicture = memo(function FramePicture({
   live,
   tabIndex,
   still,
+  onPainted,
 }: {
   frame: DesignFrame;
   state?: string | null;
@@ -134,6 +151,7 @@ export const FramePicture = memo(function FramePicture({
   still?: boolean;
   /** 0 puts a live one among the stops of the Tab key: its place has no focus ring of its own. */
   tabIndex?: number;
+  onPainted?: () => void;
 }) {
   const state = stateOf(frame, picked);
   return (
@@ -145,6 +163,7 @@ export const FramePicture = memo(function FramePicture({
       scale={scale}
       live={live}
       tabIndex={tabIndex}
+      onPainted={onPainted}
       none={({ problem }) => {
         const reason = state?.problem ?? problem;
         return <NoDrawing reason={reason} path={still ? null : fileOf(frame, state?.id, reason !== null)} />;
@@ -159,11 +178,13 @@ export const DocumentPicture = memo(function DocumentPicture({
   size,
   title,
   scale,
+  onPainted,
 }: {
   digest: string;
   size: Size;
   title: string;
   scale?: number;
+  onPainted?: () => void;
 }) {
   return (
     <Drawn
@@ -172,6 +193,7 @@ export const DocumentPicture = memo(function DocumentPicture({
       title={title}
       size={size}
       scale={scale}
+      onPainted={onPainted}
       none={({ problem }) => <NoDrawing reason={problem} path={null} />}
     />
   );
@@ -187,7 +209,7 @@ export function FrameTop({ frame, box }: { frame: DesignFrame; box: Size }) {
 }
 
 /** An earlier drawing, or the built one a state was copied from, fitted to the width of the box. */
-export function KeptPicture({
+export function EarlierPicture({
   of,
   digest,
   title,
@@ -276,7 +298,7 @@ export function EntryPicture({ entry, box, crop }: { entry: DesignEntry; box: Si
   const latest = versionsOf(entry)[0];
   if (latest)
     return (
-      <KeptPicture
+      <EarlierPicture
         of={{ type: "entry", digest: latest.digest }}
         digest={latest.digest}
         title={entry.name}
