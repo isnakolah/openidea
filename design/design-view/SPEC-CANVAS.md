@@ -57,9 +57,11 @@ It replaces, in `SPEC.md`: 3.1 (the head), 3.4, 3.5, and the pages `design-view-
 - Height 258 in a page and in the chat, 226 in the approve box. At the start the frames' line fits it, never above 100 %. In a chat at its narrowest the line goes on to the right.
 - Bar at its corner: open, and the one step its design waits for (in the chat: "Choose B"). Comments and everything else are on the large canvas.
 - In a story, a press on a line flies the window to that design and marks the line; a second press opens it. In the approve box an unticked design fades.
+- **A design that was built since** and left Coming Next: the window stands at the built screen it became, with "Tip at checkout, built since" behind that screen's name (`in-story / built-since`). The same in a story's page and in a message. The app knows it from the book: the entry of `book.left` for the page has the built frames in `became`, and the first one is shown, as `becameOf` in `DesignLine.tsx` reads it today.
+- **A design that is truly gone**, thrown away or its page deleted, so with nothing in `became`: "This design is not in the book any more", one line in the window's place (`in-story / gone`).
 - It starts again where it started each time its page is opened; nothing is kept for it.
 
-**In a chat** the window comes from what the agent did anyway. A turn that drew, offered or compared a design (`present` in `ide-factory/src/design.rs` has the frame) gives its last message that spot: one window per message, at most one line of designs. Reading alone gives none. No tool, no argument and no word more for the agent. A message keeps the spot, not a picture: it shows the design as it is now, or "This design is not in the book any more", one line in the window's place (`in-story / gone`).
+**In a chat** the window comes from what the agent did anyway. A turn that drew, offered or compared a design (`present` in `ide-factory/src/design.rs` has the frame) gives its last message that spot: one window per message, at most one line of designs. Reading alone gives none. No tool, no argument and no word more for the agent. A message keeps the spot, not a picture: it shows the design as it is now, the built screen it became, or the line that it is gone, as above.
 
 ## 1. What is the product's and what is new
 
