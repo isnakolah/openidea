@@ -77,16 +77,28 @@ export function Talk(props: TalkProps) {
   useLayoutEffect(() => {
     if (atEnd.current || last?.kind === "you") toEnd();
   }, [last?.id, last?.kind, working?.text, toEnd]);
-  // The end stays in view while the window, the dock or the box changes height.
+  // The end stays in view while the window, the dock or the box changes height, or a line does.
+  const watch = useRef<{ observer: ResizeObserver; seen: WeakSet<Element> } | null>(null);
   useEffect(() => {
     const el = list.current;
     if (!el || typeof ResizeObserver === "undefined") return;
-    const watch = new ResizeObserver(() => {
+    const observer = new ResizeObserver(() => {
       if (atEnd.current) el.scrollTop = endOf(el);
     });
-    watch.observe(el);
-    return () => watch.disconnect();
+    observer.observe(el);
+    watch.current = { observer, seen: new WeakSet() };
+    return () => observer.disconnect();
   }, []);
+  // After every drawing: each line is watched from when it is there.
+  useEffect(() => {
+    if (!watch.current) return;
+    const { observer, seen } = watch.current;
+    for (const line of list.current?.children ?? []) {
+      if (seen.has(line)) continue;
+      seen.add(line);
+      observer.observe(line);
+    }
+  });
   const onScroll = (e: UIEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
     const near = Math.min(endOf(el), el.scrollHeight - el.clientHeight) - el.scrollTop < NEAR_END;
