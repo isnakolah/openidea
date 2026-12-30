@@ -113,6 +113,7 @@ export function WorkBar({
         open: () => {
           // The marked one shows its page already; More Pages leads to the view itself.
           if (id === part?.view) return;
+          if (entry?.page) return void entry.page();
           if (page || leftPage(factory.projectId, id)) void returnToView(id);
           else setView(factory.projectId, { view: id, resume: false, ...(id === view && { adding: false }) });
         },

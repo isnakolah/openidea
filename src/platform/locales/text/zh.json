@@ -25632,5 +25632,7 @@
   "Show It Above": "在上方显示",
   "Design: Earlier Drawing": "设计：更早的绘图",
   "Design: Later Drawing": "设计：更新的绘图",
-  "The drawing of now is kept as an earlier one.": "当前绘图会保留为早期绘图。"
+  "The drawing of now is kept as an earlier one.": "当前绘图会保留为早期绘图。",
+  "One design waits for your choice": "有一个设计等待你选择",
+  "{count} designs wait for your choice": "有 {count} 个设计等待你选择"
 }

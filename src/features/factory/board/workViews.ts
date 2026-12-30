@@ -4,15 +4,17 @@ import { create } from "zustand";
 import { t, tx } from "@/platform/i18n";
 import type { FactorySnapshot } from "@/platform/ipc";
 import { maybeEditorService, useBrowserPages, type EditorInput } from "@/workbench/contributions";
+import { DESIGN_KIND } from "../design/kind";
 import { useFactory } from "../store";
 import { BOARD, openTab } from "./tabs";
 import { keepPage, setView, useBoardView, viewOf } from "./view";
 
-export type WorkView = "board" | "standup" | "browser" | "health" | "azure";
+export type WorkView = "board" | "standup" | "design" | "browser" | "health" | "azure";
 
 const TITLES: readonly [WorkView, string][] = [
   ["board", "Board"],
   ["standup", "Standup"],
+  ["design", "Design"],
   ["browser", "Browser"],
   // Its id is what is kept and asked for since it was Health alone.
   ["health", "Factory"],
@@ -37,6 +39,8 @@ export interface WorkViewEntry {
   tip?: (factory: FactorySnapshot) => string;
   /** It was asked for by its name, not gone back to: it shows what that name says. */
   named?: () => void;
+  /** It has nothing of its own to show: it is its page, which this opens. */
+  page?: () => Promise<unknown>;
   render: () => ReactNode;
 }
 
@@ -53,13 +57,14 @@ export const useWorkEntries = (): readonly WorkViewEntry[] => useEntries((s) => 
 /** A page that belongs to a view and stands in its place: the view stays marked over it. */
 interface PageOfView {
   view: WorkView;
-  /** What leads from the page to the view itself, in More Pages. */
-  itself: string;
+  /** What leads from the page to the view itself, in More Pages; without it the page is all there is. */
+  itself?: string;
   /** There is still something on it to go back to. */
   there?: () => boolean;
 }
 
 const PAGES: Readonly<Record<string, PageOfView>> = {
+  [DESIGN_KIND]: { view: "design" },
   // The person's own Browser tabs; the view itself is the product as it runs.
   browser: {
     view: "browser",
@@ -85,11 +90,9 @@ export async function returnToView(view: WorkView): Promise<void> {
 
 /** Opens the Work tab on `view` itself; `left`: as it was left, not on what its name says. */
 export async function openWorkView(view: WorkView, how: "named" | "left" = "named"): Promise<void> {
-  if (how === "named")
-    useEntries
-      .getState()
-      .entries.find((e) => e.id === view)
-      ?.named?.();
+  const entry = useEntries.getState().entries.find((e) => e.id === view);
+  if (entry?.page) return void (await entry.page());
+  if (how === "named") entry?.named?.();
   const project = useFactory.getState().factory?.projectId;
   if (project) {
     keepPage(project, view, null);
