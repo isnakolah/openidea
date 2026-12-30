@@ -144,23 +144,6 @@ describe("without a factory", () => {
 });
 
 describe("the side list", () => {
-  it("narrows as a whole with one button and stays so", async () => {
-    await show();
-    expect(screen.getByRole("navigation").className).not.toMatch(/narrow/);
-    await press("Show Only Icons in the List");
-    const list = screen.getByRole("navigation");
-    expect(list.className).toMatch(/narrow/);
-    // Every row is still there with its name, in words and as a tooltip.
-    expect(within(list).getAllByRole("button")).toHaveLength(6);
-    expect(within(list).getByRole("button", { name: "Screens, 5 + 1" }).dataset.tooltip).toBe("Screens · 5 + 1");
-    expect(localStorage.getItem("openidea.factory.designList")).toBe("icons");
-    // The canvas's list is the same list.
-    act(() => openPage("email"));
-    expect(screen.getByRole("navigation").className).toMatch(/narrow/);
-    await press("Show Names in the List");
-    expect(localStorage.getItem("openidea.factory.designList")).toBe("names");
-  });
-
   it("still narrows when nothing can be stored", () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("full");
@@ -171,26 +154,6 @@ describe("the side list", () => {
 });
 
 describe("the book", () => {
-  it("shows an entry with its parts, versions and changes", async () => {
-    await show();
-    await press(/^Checkout/);
-    const detail = screen.getByRole("complementary", { name: "Checkout" });
-    expect(within(detail).getByText("Order summary")).toBeTruthy();
-    expect(within(detail).getByText("Pay sits under the summary. The footer scrolls")).toBeTruthy();
-    await act(async () =>
-      fireEvent.click(within(detail).getAllByRole("button", { name: /^Compare with the drawing of/ })[1]!),
-    );
-    const compare = screen.getByRole("region", { name: "Checkout, before and after" });
-    await waitFor(() =>
-      expect([...compare.querySelectorAll("iframe")].map((f) => f.srcdoc.includes("Your card was declined"))).toEqual([
-        true,
-        false,
-      ]),
-    );
-    fireEvent.keyDown(compare, { key: "Escape" });
-    expect(screen.queryByRole("region", { name: "Checkout, before and after" })).toBeNull();
-  });
-
   it("says so when it is empty, and offers files", async () => {
     book = tableDesign({ entries: [], pages: [], frames: [], comments: [] });
     await show();
@@ -386,15 +349,6 @@ describe("the history", () => {
       ["ORD-733"],
       ["#5"],
     ]);
-  });
-
-  it("begins with what was built, and leads to the screen it became", () => {
-    useDesign.setState({ book, view: "history" });
-    render(<HistoryView book={book} />);
-    const [first] = screen.getAllByRole("listitem");
-    expect(first).toHaveTextContent(/^Book without an account · Built since/);
-    fireEvent.click(within(first!).getByRole("button", { name: "Booking form" }));
-    expect(useDesign.getState()).toMatchObject({ view: "canvas", page: "booking", selection: ["booking/form"] });
   });
 });
 

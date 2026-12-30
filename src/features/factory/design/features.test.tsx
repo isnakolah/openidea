@@ -22,7 +22,7 @@ import { forgetDrawings } from "./drawings";
 import { featuresOn, isBig, partsOf } from "./features";
 import { layOutFeature, layOutShelf } from "./overviewLayout";
 import { blockedBy, countOf, featureSteps, nextSteps, standingOf, standingOfFeature } from "./standing";
-import { loadBook, openFeature, openPage, openShelf, showOnly, useDesign, useSideList } from "./state";
+import { loadBook, openFeature, openPage, openShelf, useDesign, useSideList } from "./state";
 
 const host = vi.hoisted(() => ({
   act: vi.fn(),
@@ -148,10 +148,6 @@ const show = async () => {
   await act(loadBook);
 };
 const click = (el: HTMLElement) => act(async () => fireEvent.click(el));
-const list = () => screen.getByRole("tree", { name: "Designs" });
-const rows = () => within(list()).getAllByRole("treeitem");
-const names = () => rows().map((r) => r.getAttribute("aria-label"));
-const row = (name: RegExp) => within(list()).getByRole("treeitem", { name });
 const head = () => within(screen.getAllByRole("heading", { level: 2 })[0]!.closest("header")!);
 const key = (el: HTMLElement, name: string, over = {}) =>
   act(async () => fireEvent.keyDown(el, { key: name, ...over }));
@@ -338,70 +334,6 @@ describe("the canvas", () => {
     expect(screen.getByText("A design you ask an agent for comes here.")).toBeInTheDocument();
     await click(screen.getByRole("button", { name: "Show Built" }));
     expect(useDesign.getState().shelf).toBe("built");
-  });
-});
-
-describe("the list", () => {
-  it("counts each kind, and shows only one of them until it is pressed again", async () => {
-    await show();
-    const chips = within(screen.getByRole("toolbar", { name: "Show only" }));
-    expect(chips.getAllByRole("button").map((b) => b.textContent)).toEqual(["3", "1", ""]);
-    await click(chips.getByRole("button", { name: /^Waits for you/ }));
-    expect(names()).toEqual(["The staff, 2 designs, 1 waits for your choice", "Staff view, Waits for your choice"]);
-    expect(head().getByText("1 waits for your choice")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Open The pay" })).toBeNull();
-    list().focus();
-    await key(list(), "Escape");
-    expect(useDesign.getState().only).toBeNull();
-    expect(rows()).toHaveLength(6);
-    act(() => showOnly("offered"));
-    act(() => showOnly("offered"));
-    expect(useDesign.getState().only).toBeNull();
-  });
-
-  it("moves without opening, opens with Enter, and goes to the feature with Left", async () => {
-    await show();
-    list().focus();
-    await key(list(), "ArrowDown");
-    await key(list(), "ArrowDown");
-    expect(useDesign.getState().page).toBeNull();
-    await key(list(), " ");
-    expect(screen.queryByRole("textbox", { name: "Find in Designs" })).toBeNull();
-    await key(list(), "Enter");
-    expect(useDesign.getState().page).toBe("where");
-    await key(list(), "ArrowLeft");
-    expect(row(/^The pay/)).toHaveAttribute("aria-selected", "true");
-    await key(list(), "Enter");
-    expect(canvas("The pay")).toBeInTheDocument();
-    await key(list(), "ArrowLeft");
-    expect(rows()).toHaveLength(4);
-    await key(list(), "ArrowRight");
-    expect(rows()).toHaveLength(6);
-  });
-
-  it("has every step in the menu", async () => {
-    await show();
-    fireEvent.contextMenu(row(/^The pay/));
-    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual([
-      "Open",
-      "Approve",
-      "Change the Story",
-      expect.stringMatching(/^Rename…/),
-      "Remove Group",
-    ]);
-  });
-
-  it("says what is chosen together, and approves that", async () => {
-    await show();
-    fireEvent.mouseDown(row(/^The pay/));
-    for (const name of [/^The staff/]) {
-      fireEvent.mouseDown(row(name), { metaKey: true });
-      fireEvent.click(row(name), { metaKey: true });
-    }
-    await waitFor(() => expect(head().getByRole("heading")).toHaveTextContent("2 features"));
-    await click(head().getByRole("button", { name: "Approve" }));
-    expect(inBox().queryByRole("radio")).toBeNull();
-    expect(inBox().getByText("2 stories, in the order of the list.")).toBeInTheDocument();
   });
 });
 

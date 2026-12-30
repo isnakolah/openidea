@@ -1,120 +1,36 @@
-/** The Book view: every design the project has, with its versions, its parts and where it is used. */
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+/** The Book view: the project's values as lists, and what a search finds in the whole book. */
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import clsx from "clsx";
-import { t, useTx } from "@/platform/i18n";
-import type { DesignBook, DesignEntry, DesignFrame, DesignKind, DesignVersion } from "@/platform/ipc";
-import { Button, EmptyState, IconButton, showContextMenu, tooltipAttrs, type MenuItem } from "@/ui";
-import { clock, day } from "../shared/format";
+import { useTx } from "@/platform/i18n";
+import type { DesignBook, DesignEntry, DesignKind } from "@/platform/ipc";
+import { Button, EmptyState, Icon, tooltipAttrs } from "@/ui";
 import { memberWord } from "../shared/mentions";
-import { voiceOf } from "../shared/ui";
 import { addFiles } from "./addFiles";
-import {
-  earlierVersions,
-  entriesOf,
-  findEntries,
-  findPages,
-  groupsOn,
-  inFileOrder,
-  isOpen,
-  KINDS,
-  kindOf,
-  pagesOn,
-  partsOf,
-  placeOf,
-  sizeOf,
-  spacingGroups,
-  usersOf,
-  versionsOf,
-} from "./model";
-import { EntryPicture, fontOf, FrameTop, KeptPicture, useEntryValue } from "./Picture";
-import { change, openEntry, openFrame, openOnCanvas, openPage, useDesign, writeAt } from "./state";
-import { EntryState, LeftOut, Nothing, PlaceLink, TokenGroups, TokenPicture } from "./Tokens";
+import { builtFrames, isFoundation, looseScreens, showEntry } from "./bookKinds";
+import { openLargeCanvas } from "./canvasApi";
+import { EntryDetail } from "./EntryDetail";
+import { entriesOf, findEntries, findPages, inFileOrder, isOpen, KINDS, kindOf, placeOf } from "./model";
+import { EntryPicture, useEntryValue } from "./Picture";
+import { useDesign } from "./state";
+import { EntryState, LeftOut, Nothing, TokenGroups } from "./Tokens";
 import styles from "./Book.module.css";
 
-/** "375 px · 2 comments". */
+/** "#1f4e55 · tokens.css:17 · 2 comments". */
 function useFacts(entry: DesignEntry): string {
   const tx = useTx();
   const value = useEntryValue(entry);
-  const count = useDesign(
-    ({ book }) =>
-      book?.comments.filter((c) => isOpen(c) && c.frame !== null && (c.frame === entry.id || c.frame === entry.frame))
-        .length ?? 0,
-  );
+  const count = useDesign(({ book }) => book?.comments.filter((c) => isOpen(c) && c.frame === entry.id).length ?? 0);
   const comments = count === 0 ? null : count === 1 ? tx("1 comment") : tx`${count} comments`;
   const lines = useDesign((s) => s.book?.tokenLines);
-  const place = entry.kind === "colour" ? placeOf(entry, lines)?.short : null;
-  return [value || (entry.width ? `${entry.width} px` : null), place, comments].filter(Boolean).join(" · ");
+  return [value, placeOf(entry, lines)?.short, comments].filter(Boolean).join(" · ");
 }
 
-const HEIGHT = 172;
-const LOW = 72;
+const HEIGHT = 72;
 
-/** Whether a card is near the screen. A book has hundreds of screens, each a document of its own. */
-function useNear(card: RefObject<HTMLElement | null>): boolean {
-  const [near, setNear] = useState(typeof IntersectionObserver === "undefined");
-  useEffect(() => {
-    if (typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(([seen]) => setNear(seen!.isIntersecting), { rootMargin: "300px" });
-    observer.observe(card.current!);
-    return () => observer.disconnect();
-  }, [card]);
-  return near;
-}
-
-/** A built screen; it is looked at on its page. */
-function ScreenCard({ frame, width }: { frame: DesignFrame; width: number }) {
-  const tx = useTx();
-  const card = useRef<HTMLButtonElement>(null);
-  const near = useNear(card);
-  const size = sizeOf(frame, frame.states[0]);
-  const facts = [`${size.width} px`, frame.states.length > 1 && tx`${frame.states.length} states`];
-  return (
-    <button ref={card} type="button" className={styles.card} onClick={() => openFrame(frame.id)}>
-      <span className={styles.picture} style={{ height: HEIGHT }} aria-hidden="true">
-        {near && <FrameTop frame={frame} box={{ width, height: HEIGHT }} />}
-      </span>
-      <span className={styles.name}>
-        <b>{frame.title}</b>
-      </span>
-      <span className={styles.facts}>{facts.filter(Boolean).join(" · ")}</span>
-    </button>
-  );
-}
-
-/** The built screens by the groups of their pages, those of `only` when something is looked for. */
-function BuiltScreens({ book, width, only }: { book: DesignBook; width: number; only?: ReadonlySet<string> }) {
-  const tx = useTx();
-  const selected = useDesign((s) => s.entry);
-  return groupsOn(book, "built").map(({ group, pages }) => {
-    const frames = pages.flatMap((p) => book.frames.filter((f) => f.page === p.id && (!only || only.has(f.id))));
-    if (!frames.length) return null;
-    const title = group?.title ?? tx("Built");
-    return (
-      <section key={group?.id ?? ""} aria-label={title}>
-        <h3>{title}</h3>
-        <div className={styles.grid}>
-          {frames.map((f) => {
-            const entry = book.entries.find((e) => e.frame === f.id && e.state !== "retired");
-            return entry ? (
-              <EntryCard key={f.id} entry={entry} on={entry.id === selected} width={width} />
-            ) : (
-              <ScreenCard key={f.id} frame={f} width={width} />
-            );
-          })}
-        </div>
-      </section>
-    );
-  });
-}
-
-function EntryCard({ entry, on, width }: { entry: DesignEntry; on: boolean; width: number }) {
+function ColourCard({ entry, on, width }: { entry: DesignEntry; on: boolean; width: number }) {
   const facts = useFacts(entry);
-  const card = useRef<HTMLButtonElement>(null);
-  const near = useNear(card);
-  const height = entry.kind === "colour" ? LOW : HEIGHT;
   return (
     <button
-      ref={card}
       type="button"
       className={clsx(
         styles.card,
@@ -123,72 +39,17 @@ function EntryCard({ entry, on, width }: { entry: DesignEntry; on: boolean; widt
       )}
       aria-pressed={on}
       onClick={() => useDesign.setState({ entry: on ? null : entry.id })}
-      onDoubleClick={() => openOnCanvas(entry.id)}
     >
-      <span className={styles.picture} style={{ height }} aria-hidden="true">
-        {near && <EntryPicture entry={entry} box={{ width, height }} crop={entry.kind === "screen"} />}
+      <span className={styles.picture} style={{ height: HEIGHT }} aria-hidden="true">
+        <EntryPicture entry={entry} box={{ width, height: HEIGHT }} />
       </span>
       <span className={styles.name}>
         <b>{entry.name}</b>
         <EntryState entry={entry} />
       </span>
-      <span
-        className={styles.facts}
-        {...(entry.kind === "colour" && tooltipAttrs(entry.path ?? undefined, undefined, true))}
-      >
+      <span className={styles.facts} {...tooltipAttrs(entry.path ?? undefined, undefined, true)}>
         {facts}
       </span>
-    </button>
-  );
-}
-
-/** Colours, type and spacing in one row, over the parts drawn with them. */
-function Foundations({ book }: { book: DesignBook }) {
-  const tx = useTx();
-  const colours = entriesOf(book, "colour");
-  // The ones most designs use, in the order of the book.
-  const main = useMemo(() => {
-    const uses = (e: DesignEntry) => usersOf(book, e.id).length;
-    const kept = new Set([...colours].sort((a, b) => uses(b) - uses(a)).slice(0, 6));
-    return colours.filter((e) => kept.has(e));
-  }, [book, colours]);
-  const type = entriesOf(book, "type").filter((e) => usersOf(book, e.id).length > 0);
-  const spacing = spacingGroups(entriesOf(book, "spacing"))[0]?.entries ?? [];
-  if (!colours.length && !type.length && !spacing.length) return null;
-  return (
-    <section aria-label={tx("Foundations in use")}>
-      <h3>{tx("Foundations in use")}</h3>
-      <div className={styles.foundations}>
-        {main.map((e) => (
-          <button key={e.id} type="button" className={styles.colour} onClick={() => openEntry(e.id, "colour")}>
-            <EntryPicture entry={e} box={{ width: 40, height: 28 }} />
-            {e.name}
-          </button>
-        ))}
-        {type.slice(0, 2).map((e) => (
-          <TypeFact key={e.id} entry={e} />
-        ))}
-        {spacing.length > 0 && (
-          <button type="button" className={styles.fact} onClick={() => openEntry(null, "spacing")}>
-            <b>
-              {spacing
-                .slice(0, 4)
-                .map((e) => (e.value ?? e.name).replace("px", ""))
-                .join(" · ")}
-            </b>
-            {tx("Spacing")}
-          </button>
-        )}
-      </div>
-    </section>
-  );
-}
-
-function TypeFact({ entry }: { entry: DesignEntry }) {
-  return (
-    <button type="button" className={styles.fact} onClick={() => openEntry(entry.id, "type")}>
-      <b style={fontOf(entry)}>{entry.name}</b>
-      {useEntryValue(entry)}
     </button>
   );
 }
@@ -198,7 +59,7 @@ const GAP = 10;
 const LEAST = 190;
 const INSET = 16;
 
-/** The width of a card's picture: the cards share the row, and a drawing is scaled to its card. */
+/** The width of a card's picture: the cards share the row. */
 export const pictureWidth = (room: number) => {
   const columns = Math.max(1, Math.floor((room + GAP) / (LEAST + GAP)));
   return Math.max(LEAST, (room - (columns - 1) * GAP) / columns) - INSET;
@@ -218,71 +79,79 @@ function usePictureWidth(list: RefObject<HTMLDivElement | null>): number {
   return width;
 }
 
+/** One kind of values. */
+function Values({
+  book,
+  kind,
+  entries,
+  width,
+  found,
+}: {
+  book: DesignBook;
+  kind: DesignKind;
+  entries: DesignEntry[];
+  width: number;
+  /** Only what a search found of it. */
+  found?: boolean;
+}) {
+  const tx = useTx();
+  const selected = useDesign((s) => s.entry);
+  const leftOut = !found && <LeftOut book={book} kind={kind} />;
+  if (entries.length > 0 && kind !== "colour")
+    return (
+      <>
+        {leftOut}
+        <TokenGroups book={book} kind={kind} entries={entries} />
+      </>
+    );
+  const title = tx(kindOf(kind).title);
+  return (
+    <section aria-label={title}>
+      <h3>{title}</h3>
+      {leftOut}
+      {entries.length > 0 ? (
+        <div className={styles.grid}>
+          {inFileOrder(entries, book.tokenLines).map((e) => (
+            <ColourCard key={e.id} entry={e} on={e.id === selected} width={width} />
+          ))}
+        </div>
+      ) : (
+        <Nothing key={kind} book={book} kind={kind} />
+      )}
+    </section>
+  );
+}
+
 export function BookView({ book, query }: { book: DesignBook; query: string }) {
   const tx = useTx();
-  const kind = useDesign((s) => s.kind);
+  const wanted = useDesign((s) => s.kind);
   const selected = useDesign((s) => s.entry);
   const [retired, setRetired] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const width = usePictureWidth(list);
   const entry = book.entries.find((e) => e.id === selected);
-  const found = query.trim() ? findEntries(book, query) : null;
-  const onBuilt = useMemo(() => {
-    const pages = new Set(pagesOn(book, "built").map((p) => p.id));
-    return new Set(book.frames.filter((f) => pages.has(f.page)).map((f) => f.id));
-  }, [book]);
-  const screens = found
-    ? new Set(
-        [
-          ...findPages(book, query).flatMap((p) => p.frames.map((f) => f.id)),
-          ...found.map((e) => e.frame ?? ""),
-        ].filter((id) => onBuilt.has(id)),
-      )
-    : undefined;
-  // A built screen stands with its group, whether or not the book has an entry for it.
-  const apart = (entries: DesignEntry[]) =>
-    entries.filter((e) => e.kind !== "screen" || e.state === "retired" || !onBuilt.has(e.frame ?? ""));
+  // Everything else is on the canvas.
+  const kind = isFoundation(wanted) ? wanted : "colour";
   const old = book.entries.filter((e) => e.kind === kind && e.state === "retired");
-  const kinds: { kind: DesignKind; entries: DesignEntry[] }[] = found
-    ? KINDS.map((k) => ({ kind: k.kind, entries: apart(found.filter((e) => e.kind === k.kind)) })).filter(
-        (g) => g.entries.length,
-      )
-    : [{ kind, entries: apart(retired ? [...entriesOf(book, kind), ...old] : entriesOf(book, kind)) }];
-  const parts = kindOf(kind).group === "Parts" && !found;
   return (
     <div className={styles.book}>
       <div ref={list} className={styles.entries}>
-        {parts && <Foundations book={book} />}
-        {(found || kind === "screen") && <BuiltScreens book={book} width={width} only={screens} />}
-        {(kind === "screen" && onBuilt.size > 0 && !found ? kinds.filter((g) => g.entries.length) : kinds).map((g) =>
-          g.entries.length > 0 && (g.kind === "type" || g.kind === "spacing") ? (
-            <Fragment key={g.kind}>
-              {!found && <LeftOut book={book} kind={g.kind} />}
-              <TokenGroups book={book} kind={g.kind} entries={g.entries} />
-            </Fragment>
-          ) : (
-            <section key={g.kind} aria-label={tx(kindOf(g.kind).title)}>
-              <h3>{tx(kindOf(g.kind).title)}</h3>
-              {!found && <LeftOut book={book} kind={g.kind} />}
-              {g.entries.length ? (
-                <div className={styles.grid}>
-                  {(g.kind === "colour" ? inFileOrder(g.entries, book.tokenLines) : g.entries).map((e) => (
-                    <EntryCard key={e.id} entry={e} on={e.id === selected} width={width} />
-                  ))}
-                </div>
-              ) : (
-                <Nothing key={g.kind} book={book} kind={g.kind} />
-              )}
-            </section>
-          ),
-        )}
-        {found && !found.length && !screens?.size && (
-          <EmptyState title={tx`Nothing in the book matches “${query.trim()}”`} />
-        )}
-        {!found && old.length > 0 && (
-          <Button size="small" variant="ghost" className={styles.retired} onClick={() => setRetired(!retired)}>
-            {retired ? "Hide Retired" : old.length === 1 ? "Show 1 Retired" : tx`Show ${old.length} Retired`}
-          </Button>
+        {query.trim() ? (
+          <Found book={book} query={query.trim()} width={width} />
+        ) : (
+          <>
+            <Values
+              book={book}
+              kind={kind}
+              entries={retired ? [...entriesOf(book, kind), ...old] : entriesOf(book, kind)}
+              width={width}
+            />
+            {old.length > 0 && (
+              <Button size="small" variant="ghost" className={styles.retired} onClick={() => setRetired(!retired)}>
+                {retired ? "Hide Retired" : old.length === 1 ? "Show 1 Retired" : tx`Show ${old.length} Retired`}
+              </Button>
+            )}
+          </>
         )}
       </div>
       {entry && <EntryDetail key={entry.id} book={book} entry={entry} />}
@@ -290,158 +159,85 @@ export function BookView({ book, query }: { book: DesignBook; query: string }) {
   );
 }
 
-function EntryDetail({ book, entry }: { book: DesignBook; entry: DesignEntry }) {
+/** Screens, components and assets as rows that go to the canvas, the values as they are shown without a search. */
+function Found({ book, query, width }: { book: DesignBook; query: string; width: number }) {
   const tx = useTx();
-  const frame = book.frames.find((f) => f.id === entry.frame);
-  // What is read from the code has its history there.
-  const isToken = entry.kind === "colour" || entry.kind === "type" || entry.kind === "spacing";
-  const earlier = isToken ? [] : earlierVersions(entry);
-  const place = placeOf(entry, book.tokenLines);
-  const users = usersOf(book, entry.id);
-  const notes = versionsOf(entry).filter((v) => v.note);
-  const value = useEntryValue(entry);
-  const natural = frame ? sizeOf(frame, frame.states[0]) : { width: entry.width ?? 375, height: 800 };
-  const retire = (state: DesignEntry["state"], note: string) =>
-    void change({ type: "designEntrySave", entry: { ...entry, state }, note });
-  const compare = (version: DesignVersion | null) =>
-    useDesign.setState({ compare: { of: "entry", id: entry.id, digest: version?.digest ?? null } });
-  const more = (): MenuItem[] => [
-    { label: "Open on the Canvas", run: () => openOnCanvas(entry.id) },
-    ...(isToken
-      ? []
-      : [{ label: "Earlier Drawings", disabled: !earlier.length, run: () => compare(null) } satisfies MenuItem]),
-    { kind: "separator" },
-    entry.state === "retired"
-      ? { label: "Use Again", run: () => retire("inUse", tx("In use again")) }
-      : { label: "Retire", run: () => retire("retired", tx("Retired")) },
-  ];
-  const comment = () => {
-    openOnCanvas(entry.id);
-    const page = frame && book.pages.some((p) => p.id === frame.page) ? frame.page : null;
-    writeAt(page ?? "book", { frame: page ? frame!.id : entry.id, x: 0.5, y: 0.5 });
-  };
-  return (
-    <aside className={styles.detail} aria-label={entry.name}>
-      <header>
-        <b>{entry.name}</b>
-        <EntryState entry={entry} />
-        <span />
-        <IconButton
-          icon="more-horizontal"
-          title="More"
-          onClick={(e) => {
-            const r = e.currentTarget.getBoundingClientRect();
-            showContextMenu({ x: r.left, y: r.bottom + 2 }, more());
-          }}
+  const entries = findEntries(book, query);
+  const parts = entries.filter((e) => e.kind === "component" || e.kind === "asset");
+  const byParts = new Set(parts.map((e) => e.frame));
+  const named = new Set([
+    ...findPages(book, query).flatMap((p) => p.frames.map((f) => f.id)),
+    ...entries.flatMap((e) => (e.kind === "screen" && e.frame ? [e.frame] : [])),
+  ]);
+  const frames = builtFrames(book).filter((f) => named.has(f.id) && !byParts.has(f.id));
+  const loose = looseScreens(book, entries);
+  const titles = new Map(book.pages.map((p) => [p.id, p.title]));
+  const entryRow = (e: DesignEntry) => (
+    <FoundRow key={e.id} kind={e.kind} name={e.name} entry={e} open={() => showEntry(book, e)} />
+  );
+  const rows = {
+    screen: [
+      ...frames.map((f) => (
+        <FoundRow
+          key={f.id}
+          kind="screen"
+          name={f.title}
+          on={titles.get(f.page)}
+          open={() => void openLargeCanvas({ at: "spot", spot: f.id }, { choose: true })}
         />
-        <IconButton icon="close" title="Close" onClick={() => useDesign.setState({ entry: null })} />
-      </header>
-      {isToken && entry.kind !== "colour" ? (
-        <TokenPicture book={book} entry={entry} />
-      ) : (
-        <DetailPicture entry={entry} />
-      )}
-      <dl>
-        {entry.value && entry.kind !== "screen" && <Fact name={tx("Value")}>{value}</Fact>}
-        {partsOf(book, entry).map((g) => (
-          <Fact key={g.kind} name={tx(g.kind === "component" ? "Parts" : kindOf(g.kind).title)}>
-            <Entries entries={g.entries} />
-          </Fact>
-        ))}
-        {users.length > 0 && (
-          <Fact name={tx("Used in")}>
-            <Entries entries={users} />
-          </Fact>
-        )}
-        {place && (
-          <Fact name={t("factory.from")}>
-            <PlaceLink place={place} whole />
-          </Fact>
-        )}
-      </dl>
-      {earlier.length > 0 && (
-        <section aria-label={tx("Earlier Drawings")}>
-          <h3>{tx("Earlier Drawings")}</h3>
-          <div className={styles.versions}>
-            {earlier.slice(0, 6).map((v) => (
-              <button
-                key={`${v.atMs}:${v.digest}`}
-                type="button"
-                aria-label={tx`Compare with the drawing of ${day(v.atMs)} ${clock(v.atMs)}`}
-                onClick={() => compare(v)}
-              >
-                <span aria-hidden="true">
-                  <KeptPicture
-                    of={{ type: "entry", digest: v.digest }}
-                    digest={v.digest}
-                    title={entry.name}
-                    box={{ width: 84, height: 96 }}
-                    natural={natural}
-                  />
-                </span>
-                {`${day(v.atMs)} ${clock(v.atMs)}`}
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-      <div className={styles.buttons}>
-        <Button size="small" icon="grid" onClick={() => openOnCanvas(entry.id)}>
-          Open on the Canvas
-        </Button>
-        <Button size="small" variant="ghost" icon="comment-add" onClick={comment}>
-          Comment
-        </Button>
-      </div>
-      {notes.length > 0 && (
-        <section aria-label={tx("What Changed")}>
-          <h3>{tx("What Changed")}</h3>
-          <ol className={styles.changes}>
-            {notes.map((v) => (
-              <li key={`${v.atMs}:${v.digest}`}>
-                <span>{v.note}</span>
-                <span>
-                  {tx(voiceOf(v.by))} · {day(v.atMs)}
-                </span>
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
-    </aside>
+      )),
+      ...loose.map(entryRow),
+    ],
+    component: parts.filter((e) => e.kind === "component").map(entryRow),
+    asset: parts.filter((e) => e.kind === "asset").map(entryRow),
+  };
+  const values = KINDS.map(({ kind }) => ({ kind, entries: entries.filter((e) => e.kind === kind) })).filter(
+    (g) => isFoundation(g.kind) && g.entries.length > 0,
   );
-}
-
-function DetailPicture({ entry }: { entry: DesignEntry }) {
-  const frame = useDesign((s) => s.book?.frames.find((f) => f.id === entry.frame));
-  const size = frame && sizeOf(frame, frame.states[0]);
-  const scale = size ? Math.min(1.14, 340 / size.width) : 1;
-  const box = size ? { width: size.width * scale, height: size.height * scale } : { width: 340, height: 120 };
+  if (!values.length && !Object.values(rows).some((r) => r.length))
+    return <EmptyState title={tx`Nothing in the book matches “${query}”`} />;
   return (
-    <span className={styles.large}>
-      <EntryPicture entry={entry} box={box} crop />
-    </span>
+    <>
+      {(["screen", "component", "asset"] as const).map((kind) => {
+        const title = tx(kindOf(kind).title);
+        return (
+          rows[kind].length > 0 && (
+            <section key={kind} aria-label={title}>
+              <h3>{title}</h3>
+              <div className={styles.scale}>{rows[kind]}</div>
+            </section>
+          )
+        );
+      })}
+      {values.map((g) => (
+        <Values key={g.kind} found book={book} kind={g.kind} entries={g.entries} width={width} />
+      ))}
+    </>
   );
 }
 
-function Fact({ name, children }: { name: string; children: ReactNode }) {
+/** `on`: the title of the page it is on. */
+function FoundRow({
+  kind,
+  name,
+  on,
+  entry,
+  open,
+}: {
+  kind: DesignKind;
+  name: string;
+  on?: string;
+  entry?: DesignEntry;
+  open: () => void;
+}) {
   return (
-    <div>
-      <dt>{name}</dt>
-      <dd>{children}</dd>
-    </div>
+    <button type="button" className={styles.found} onClick={open}>
+      <Icon name={kindOf(kind).icon} size={14} />
+      <span className={styles.tokenName}>{name}</span>
+      {on && <span className={styles.tokenValue}>{on}</span>}
+      {entry && entry.state !== "inUse" && <EntryState entry={entry} />}
+    </button>
   );
-}
-
-function Entries({ entries }: { entries: readonly DesignEntry[] }) {
-  return entries.map((e, i) => (
-    <span key={e.id}>
-      <button type="button" className={styles.link} onClick={() => openEntry(e.id, e.kind)}>
-        {e.name}
-      </button>
-      {i < entries.length - 1 && ", "}
-    </span>
-  ));
 }
 
 /** A book with nothing in it: being read for the first time, or waiting for the first design. */
@@ -456,7 +252,7 @@ export function EmptyBook({ reading }: { reading: string | null }) {
         <>
           <Button onClick={() => void addFiles()}>Add Designs…</Button>
           {!reading && (
-            <Button variant="ghost" onClick={() => openPage("book")}>
+            <Button variant="ghost" onClick={() => void openLargeCanvas({ at: "top" })}>
               Open the Canvas
             </Button>
           )}
