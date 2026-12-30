@@ -33,9 +33,9 @@ import { installInlineWatchEvaluation, loadInlineWatches, moveInlineWatches } fr
 import { loadPinnedFields } from "./pinnedFields";
 import { watchProfiledSessions } from "./js/profile";
 import { loadSpecialBreakpoints, moveSpecial } from "./breakpoints/special";
-import { breakpointGutter } from "./editor/breakpointGutter";
+import { breakpointGutter, followClosedBreakpoints } from "./editor/breakpointGutter";
 import { executionPoint } from "./editor/execution";
-import { inlineWatches } from "./editor/inlineWatch";
+import { followClosedInlineWatches, inlineWatches } from "./editor/inlineWatch";
 import { runToCursorInlay } from "./editor/runToCursor";
 import { installSmartStepPicking, smartStepTargets } from "./editor/smartStep";
 import { exceptionBreakpointIntention } from "./editor/exceptionBreakpointIntention";
@@ -106,6 +106,8 @@ export function activate(): () => void {
   loadJsBreakpoints(useProject.getState().project?.root ?? null);
   loadResponseOverrides(useProject.getState().project?.root ?? null);
   const disposers = [
+    followClosedBreakpoints(),
+    followClosedInlineWatches(),
     () => useDebugRunSessions.setState({ sessions: [], serviceSessions: [], Console: null, View: null }),
     registerDebugActions(),
     registerDebugTabActions(),
@@ -212,7 +214,7 @@ export function activate(): () => void {
       const root = s.project?.root ?? null;
       const moved = root !== (prev.project?.root ?? null);
       if (moved || s.project?.trusted !== prev.project?.trusted) {
-        useOverlays.setState({ attach: null, markObject: null });
+        useOverlays.setState({ attach: null, evaluate: null, markObject: null });
         // Moving to another project leaves its sessions to the backend: a close ends them, a
         // switch to another checkout keeps them running for when the window comes back.
         resetSessions(!moved);

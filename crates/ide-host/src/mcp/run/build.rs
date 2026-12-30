@@ -81,7 +81,9 @@ pub async fn build_once(
     });
     let place = place(call);
     let by = starter_of(call, None).await.owner;
-    let order = BuildOrder { kind, file: target, cmake: None, place, by, clear: Vec::new() };
+    // One call may build several targets: none clears what another reported.
+    let clear = target.is_none().then(Vec::new);
+    let order = BuildOrder { kind, file: target, cmake: None, place, by, clear };
     let build = build_order(&host, call.window(), order, request, channel);
     tokio::pin!(build);
     let remaining = deadline.saturating_duration_since(Instant::now());
@@ -533,6 +535,7 @@ mod tests {
             errors: 0,
             warnings: 0,
             duration_ms: 0.0,
+            output_dirs: Vec::new(),
             messages: severities
                 .iter()
                 .map(|s| BuildMessage { severity: *s, text: "m".into(), path: None, range: None, code: None })

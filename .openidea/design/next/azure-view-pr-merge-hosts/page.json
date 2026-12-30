@@ -20,5 +20,6 @@
         { "id": "usual", "title": "Usual" }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Review: the merge on each host, and what holds it back" }
 }

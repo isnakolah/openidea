@@ -44,7 +44,7 @@ import { changeLines } from "./agentGuard";
 import { renamedFromPath } from "./changes";
 import { currentHunkText, lineStarts, rollbackEdit } from "./hunks";
 import { hasIndex, onStagingAreaChange, stagingAreaOn } from "./staging";
-import { hasNoCommits, knownRoots, repoOf, statusOf, useVcs } from "./store";
+import { hasNoCommits, knownRoots, repoOf, setLinkedFileChanged, statusOf, useVcs } from "./store";
 import { tx } from "@/platform/i18n";
 import { runOp } from "./ops";
 
@@ -476,6 +476,7 @@ class HunkFetcher implements PluginValue {
       const hunks = staged ?? (!staging || linked ? await call(commands.vcsLineHunks(this.path)) : []);
       if (!current()) return;
       this.view.dispatch({ effects: [setHunksEffect.of(hunks), setLinkedHistory.of(linked)] });
+      setLinkedFileChanged(this.path, linked && hunks.length > 0);
       if (staged) popupHooks?.stagingChanged?.(this.view);
     } catch {
       if (current()) this.clearHunks();
@@ -483,6 +484,7 @@ class HunkFetcher implements PluginValue {
   }
 
   private clearHunks() {
+    setLinkedFileChanged(this.path, false);
     const { state } = this.view;
     if (editorHunks(state).length || hasLinkedHistory(state))
       this.view.dispatch({ effects: [setHunksEffect.of([]), setLinkedHistory.of(false)] });

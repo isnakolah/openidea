@@ -34,9 +34,14 @@ vi.mock("@tauri-apps/api/core", async (importOriginal) => ({
   },
 }));
 
+import { useEffect } from "react";
+import { useRemote } from "@/platform/remote";
+import type { CloneSourceContribution } from "@/workbench/contributions";
 import { useDialogWindow } from "@/workbench/dialogWindow";
+import { PaneDialog } from "@/workbench/newProject/holders";
 import { forgetPlace, setPlace } from "@/workbench/newProject/place";
-import { CLONED } from "../clone";
+import { RepositoryPane } from "../clone";
+import { CLONED } from "../cloneHandoff";
 import { RepositoryForm } from "./repositoryForm";
 
 beforeEach(() => {
@@ -110,6 +115,60 @@ describe("Repository URL", () => {
     expect(screen.getByRole("button", { name: "Clone" })).toBeEnabled();
   });
 });
+
+it.each([
+  { retry: false, remote: false },
+  { retry: true, remote: false },
+  { retry: false, remote: true },
+])(
+  "uses the GitHub pane's account only for local HTTPS clones (retry=$retry, remote=$remote)",
+  async ({ retry, remote }) => {
+    const url = "https://github.com/org/private.git";
+    if (remote) useRemote.setState({ session: { commands: ["gh_account_repos"] } as never });
+    const github: CloneSourceContribution = {
+      id: "github",
+      label: "GitHub",
+      icon: "github",
+      component: function Account({ onAccountChange, onUrl }) {
+        useEffect(() => onAccountChange?.("collaborator"), [onAccountChange]);
+        return (
+          <button type="button" onClick={() => onUrl(retry ? "git@github.com:org/private.git" : url)}>
+            Pick
+          </button>
+        );
+      },
+    };
+    const click = async (name: string) => {
+      await act(async () => fireEvent.click(screen.getByRole("button", { name })));
+    };
+    try {
+      if (retry) desktop.mockRejectedValueOnce(new Error("git@github.com: Permission denied (publickey)."));
+      desktop.mockRejectedValueOnce(new Error("cancelled")).mockRejectedValueOnce(new Error("cancelled"));
+      const { unmount } = render(
+        <PaneDialog onClose={() => {}} onShow={() => {}}>
+          <RepositoryPane kind={github} />
+        </PaneDialog>,
+      );
+      await click("Pick");
+      await click("Clone");
+      if (retry) {
+        expect(desktop).toHaveBeenLastCalledWith("vcs_clone", expect.objectContaining({ githubLogin: null }));
+        await click("Clone with HTTPS");
+      }
+      expect(desktop).toHaveBeenLastCalledWith(
+        "vcs_clone",
+        expect.objectContaining({ url, githubLogin: remote ? null : "collaborator" }),
+      );
+      unmount();
+      render(<RepositoryForm text={url} />);
+      await waitFor(() => expect(screen.getByRole("button", { name: "Clone" })).toBeEnabled());
+      await click("Clone");
+      expect(desktop).toHaveBeenLastCalledWith("vcs_clone", expect.objectContaining({ url, githubLogin: null }));
+    } finally {
+      useRemote.setState({ session: null });
+    }
+  },
+);
 
 describe("the HTTPS fallback", () => {
   it("offers Clone with HTTPS on SSH access errors, retries over HTTPS, and hides when URL changes", async () => {

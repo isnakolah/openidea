@@ -22,5 +22,6 @@
         { "id": "by-commit", "title": "By commit" }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Review: by meaning" }
 }

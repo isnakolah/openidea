@@ -25,7 +25,7 @@ import { openRemoteProject } from "@/workbench/projectWindow";
 import { windowBackgroundHex } from "@/workbench/theme";
 import { devContainerTargetConfig, findDevContainerConfigs, openDevContainer } from "./container";
 import { requestConnect } from "./connectHandoff";
-import { browsableFolders, listedDirectory, remoteParent, shownConnectForm, stageLabel } from "./model";
+import { browsableFolders, listedDirectory, remoteParent, shownConnectForm, stageLabel, wslSharePath } from "./model";
 import styles from "./RemoteDev.module.css";
 
 const SSH_SETTINGS_PAGE = "tools.sshConfigurations";
@@ -177,6 +177,24 @@ export function RemotePane({ via: kind }: { via: Via }) {
     try {
       const picked = await open({ directory: true, defaultPath: absolutePath(folder) ? folder : undefined });
       if (picked) changeFolder(ipcPath(picked));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  // The Windows folder dialog browses the distribution's share; the typed path stays when it can't open.
+  const browseWsl = async () => {
+    setError(null);
+    try {
+      const picked = await open({ directory: true, defaultPath: wslSharePath(distro) });
+      if (!picked) return;
+      const resolved = await commands.wslResolve(typeof picked === "string" ? picked : picked[0]!);
+      if (!resolved || resolved.target.kind !== "wsl") {
+        setError(tx("Choose a folder inside a WSL distribution."));
+        return;
+      }
+      setDistro(resolved.target.distro);
+      setPath(resolved.path);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -414,15 +432,13 @@ export function RemotePane({ via: kind }: { via: Via }) {
           disabled={container && busy}
           onChange={(e) => (container ? changeFolder(e.target.value) : setPath(e.target.value))}
         />
-        {/* Browsing lists over SFTP or P2P RPC; a WSL distribution has no such session before connecting. */}
-        {!wsl && (
-          <IconButton
-            icon="folder-open"
-            title="Browse"
-            disabled={busy || (!container && !name)}
-            onClick={() => void (container ? browseLocal() : list(path.trim() || "~"))}
-          />
-        )}
+        {/* SSH and P2P list over RPC; local and WSL folders open the desktop folder dialog. */}
+        <IconButton
+          icon="folder-open"
+          title="Browse"
+          disabled={busy || (!container && !name)}
+          onClick={() => void (container ? browseLocal() : wsl ? browseWsl() : list(path.trim() || "~"))}
+        />
       </PaneRow>
       {container && containerConfigs.length > 1 && (
         <PaneRow label="Dev container configuration:">

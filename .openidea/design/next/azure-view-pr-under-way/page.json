@@ -21,5 +21,6 @@
         { "id": "round-3-landed", "title": "Round 3 landed" }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Review: the Lead has the comments" }
 }

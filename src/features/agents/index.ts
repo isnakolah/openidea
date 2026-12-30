@@ -6,15 +6,16 @@
 import { createElement } from "react";
 import { onPhoneReconnect } from "@/phone/session";
 import { phoneServes } from "@/phone/route";
-import { registerActions } from "@/platform/actions";
+import { registerActions, executeAction } from "@/platform/actions";
 import { useFormFactor } from "@/platform/formFactor";
+import { lazyFunction } from "@/platform/lazyFunction";
 import { useProject } from "@/platform/project";
 import { installProjectWorkflow } from "@/platform/projectWorkflow";
+import { registerEditorContribution } from "@/editor/api";
 import { projectLocation, useRemote } from "@/platform/remote";
 import { tx } from "@/platform/i18n";
 import { clearContext, setContext } from "@/platform/context";
 import { onWorkflowSettingsChange, workflowSettings } from "@/platform/workflowSettings";
-import { executeAction } from "@/platform/actions";
 import { Badge, lazyComponent, lazyWhen } from "@/ui";
 import { isVirtualUri } from "@/platform/virtualDocs";
 import { call, commands } from "@/platform/ipc";
@@ -78,10 +79,12 @@ import {
   setAutomatedRunFilter,
   useAutomations,
 } from "./automationsModel";
-import { openWorkspaceObservability, openSessionUsage, type TurnUsageTarget } from "./observabilityModel";
+import type { TurnUsageTarget } from "./observabilityModel";
 import { hasSelection, trackEditorCopies } from "./references";
 import { activateAgentDiffReview } from "./AgentDiffReview";
 import { registerSelectionButton } from "./selectionButton";
+import { registerReviewActions } from "./review/actions";
+import { reviewExtension } from "./review/editor";
 import { sendToAgent } from "./terminalAgent";
 import { copyAgentReferenceActions, registerCopyAgentReference } from "./copyReference";
 import { diagnoseCommandFailure, isCommandFailure } from "./commandFailure";
@@ -133,6 +136,7 @@ import {
   commitComparisonTitle,
   commitSessionTitle,
   taskActions,
+  taskMenu,
   trackComparisonAvailability,
   useAgentsHeaderMenu,
 } from "./taskActions";
@@ -141,6 +145,7 @@ import { installReadAloud } from "./readAloud";
 import { replyActions } from "./replyActions";
 import { codeBlockActions } from "./codeBlockActions";
 import { copyImageAction } from "./imageActions";
+import { watchAppBadge } from "./appBadge";
 import { watchTaskbarFlash } from "./taskbarFlash";
 import { activateTaskWindows, moveTaskToWindow, prepareTaskWindowInput, taskTabClosed } from "./taskWindows";
 import { auxiliaryWindow } from "@/platform/auxWindow";
@@ -219,6 +224,10 @@ function trackTabIcons(): () => void {
 
 /** A lightweight editor window has agents only once it shows a conversation. */
 const agentsHere = () => !auxiliaryWindow() || useAgents.getState().loaded;
+
+const observability = () => import("./observabilityModel");
+const openSessionUsage = lazyFunction(observability, "openSessionUsage");
+const openWorkspaceObservability = lazyFunction(observability, "openWorkspaceObservability");
 
 export function activate(): () => void {
   // Messages expand `~/` paths with it: known before the first conversation renders.
@@ -305,6 +314,7 @@ export function activate(): () => void {
     registerActions(copyAgentReferenceActions),
     registerCopyAgentReference(),
     watchTaskbarFlash(),
+    watchAppBadge(),
     registerAgentContextSource({
       id: "changes",
       title: "Changes",
@@ -360,7 +370,7 @@ export function activate(): () => void {
       icon: "toolwindow-agents",
       anchor: "right",
       order: 0.5,
-      component: lazyComponent(() => import("./AgentsView").then((m) => m.AgentsView), { prefetch: true }),
+      component: lazyComponent(() => import("./AgentsView").then((m) => m.AgentsView)),
       headerMenu: useAgentsHeaderMenu,
       plainTitle: true,
       size: 400,
@@ -417,7 +427,7 @@ export function activate(): () => void {
     }),
     registerEditorKind({
       kind: SESSION_KIND,
-      component: lazyComponent(() => import("./SessionEditor").then((m) => m.SessionEditor), { prefetch: true }),
+      component: lazyComponent(() => import("./SessionEditor").then((m) => m.SessionEditor)),
       title: (input) => {
         const data = input.data as { task: string; title?: string };
         return useAgents.getState().tasks.get(data.task)?.title ?? data.title ?? "Agent Task";
@@ -461,6 +471,17 @@ export function activate(): () => void {
           }),
       // Rebuilding a long conversation on every switch back is slow.
       keepAlive: true,
+    }),
+    registerMenuGroup({
+      id: "agents.editorTab",
+      menus: ["editorTab"],
+      order: 10,
+      items: (_, { input }) => {
+        if (input?.kind !== SESSION_KIND) return [];
+        const task = useAgents.getState().tasks.get((input.data as { task: string }).task);
+        // A submenu: the task and the tab each have their own Pin and Rename….
+        return task ? [{ label: "Task", icon: "toolwindow-agents", submenu: taskMenu([task]) }] : [];
+      },
     }),
     registerEditorKind({
       kind: SWARM_KIND,
@@ -548,7 +569,7 @@ export function activate(): () => void {
     }),
     registerEditorKind({
       kind: HOME_KIND,
-      component: lazyComponent(() => import("./HomeEditor").then((m) => m.HomeEditor), { prefetch: true }),
+      component: lazyComponent(() => import("./HomeEditor").then((m) => m.HomeEditor)),
       title: () => "New Agent Task",
       icon: () => draftAgentIcon(),
       onTabClose: (tabId) => clearAgentTabFontZoom(tabId),
@@ -580,6 +601,8 @@ export function activate(): () => void {
       ),
     }),
     registerSelectionButton(),
+    registerEditorContribution({ id: "agents.review", extensions: reviewExtension }),
+    registerReviewActions(),
     registerMenuGroup({
       id: "agents.send",
       menus: ["editor", "editorTab", "projectView"],
@@ -702,7 +725,7 @@ export function activate(): () => void {
           !!useAgents.getState().docked,
         run: ({ arg }) => {
           if (isTurnUsageTarget(arg)) {
-            openSessionUsage(arg.task, arg.facet, { kind: "turn", turn: arg.turn }, arg.focusEntry);
+            void openSessionUsage(arg.task, arg.facet, { kind: "turn", turn: arg.turn }, arg.focusEntry);
             return;
           }
           const input = maybeEditorService()?.activeInput?.();
@@ -712,7 +735,7 @@ export function activate(): () => void {
               : input?.kind === SESSION_KIND
                 ? (input.data as { task: string }).task
                 : useAgents.getState().docked;
-          if (task) openSessionUsage(task);
+          if (task) void openSessionUsage(task);
         },
       },
       {

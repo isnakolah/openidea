@@ -20,5 +20,6 @@
         { "id": "usual", "title": "Usual", "height": 1584 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "States, samples: what the window knows" }
 }

@@ -390,6 +390,8 @@ impl Default for CommitSettings {
 pub struct VcsConfirmationSettings {
     /// `ask` | `silently` | `never`.
     pub on_create: String,
+    /// Add files created outside OpenIDEA when `on_create` is `silently`.
+    pub apply_to_external_files: bool,
     pub on_delete: String,
     /// Update Project opens its options dialog first.
     pub show_update_options: bool,
@@ -402,6 +404,7 @@ impl Default for VcsConfirmationSettings {
     fn default() -> Self {
         Self {
             on_create: "ask".into(),
+            apply_to_external_files: false,
             on_delete: "ask".into(),
             show_update_options: true,
             confirm_drop_commits: true,
@@ -815,6 +818,8 @@ pub struct TerminalSettings {
     pub output_colors: bool,
     /// Highlights typed commands the IDE recognises; Run Highlighted Command runs them with it.
     pub run_commands_using_ide: bool,
+    /// When the completion popup opens by itself at a prompt: `parameters` | `always` | `never`.
+    pub completion_popup: String,
     pub option_as_meta: bool,
     /// Escape moves focus to the editor instead of reaching the shell.
     pub escape_to_editor: bool,
@@ -858,6 +863,7 @@ impl Default for TerminalSettings {
             command_colors: true,
             output_colors: true,
             run_commands_using_ide: true,
+            completion_popup: "parameters".into(),
             option_as_meta: false,
             escape_to_editor: false,
             cursor_shape: "block".into(),

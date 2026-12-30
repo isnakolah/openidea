@@ -1,0 +1,59 @@
+{
+  "title": "Every design of a feature together",
+  "group": "design-view",
+  "place": 70,
+  "frames": [
+    {
+      "id": "one-feature",
+      "title": "One feature, all of it",
+      "caption": "A replaced design stands beside the one that replaces it, and a draft where it will be. Nobody can miss it. Costs: the band is wider, and he scrolls past what is over.",
+      "x": 0,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "option": "A",
+      "becomes": "factory-canvas/canvas-whole-usual",
+      "states": [
+        { "id": "usual", "title": "Every state", "from": "factory-canvas/canvas-whole-usual/usual" },
+        { "id": "replaced", "title": "A replaced one pressed", "from": "factory-canvas/canvas-whole-usual/usual" },
+        { "id": "draft", "title": "A draft pressed", "from": "factory-canvas/canvas-whole-usual/usual" },
+        { "id": "narrow", "title": "Narrow window", "width": 760, "from": "factory-canvas/canvas-whole-narrow/usual" }
+      ]
+    },
+    {
+      "id": "at-the-end",
+      "title": "Set apart at the end",
+      "caption": "What nobody builds from is folded at the end of the feature. The rest is clean. Costs: what replaces what stands far apart, and folded it is hidden again.",
+      "x": 0,
+      "y": 980,
+      "width": 1400,
+      "height": 828,
+      "option": "B",
+      "becomes": "factory-canvas/canvas-whole-usual",
+      "states": [
+        { "id": "usual", "title": "The end of the feature", "from": "factory-canvas/canvas-whole-usual/usual" }
+      ]
+    },
+    {
+      "id": "starting",
+      "title": "Starting work",
+      "caption": "The Lead shows the same marks in the chat. A member reads one line for each design, sorted by what it may do with it.",
+      "x": 0,
+      "y": 1960,
+      "width": 1400,
+      "height": 828,
+      "becomes": "factory-canvas/canvas-in-chat-usual",
+      "states": [
+        { "id": "usual", "title": "In the chat", "from": "factory-canvas/canvas-in-chat-usual/usual" },
+        { "id": "read", "title": "What a member reads", "from": "factory-canvas/canvas-in-chat-usual/usual" }
+      ]
+    }
+  ],
+  "choice": {
+    "question": "Where does a design stand that nobody builds from?",
+    "options": [
+      { "letter": "A", "title": "Beside what replaces it", "tradeoff": "Nobody can miss it. The band is wider, and he scrolls past what is over." },
+      { "letter": "B", "title": "At the end of the feature", "tradeoff": "The rest is clean. What replaces what stands far apart, and folded it is hidden again." }
+    ]
+  }
+}

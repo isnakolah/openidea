@@ -1,6 +1,6 @@
 # Upstream merge: design decisions
 
-Branch `sync/upstream-2026-12-24` merges `l0ng-ai/openidea` main (911937857, through #13725) into
+Branch `sync/upstream-2026-12-30` merges `l0ng-ai/openidea` main (99fed33709, 612 commits since 3adce6769a) into
 `dogfood`. Cases from earlier syncs that are still open stay listed.
 Wherever both sides changed the same behaviour, ours was kept. The cases below are the ones
 that needed a decision. Each case has an interim resolution that compiles and passes the
@@ -9,9 +9,18 @@ settle the case.
 
 ## Open
 
-No cases are open.
+None.
 
 ---
+
+## Settled (2026-12-30)
+
+- **M10-A1:** no Hide Edits. Upstream's "Hide Until the Next Message" stays out with its activity strip; `hiddenEdits.ts` and its test are removed.
+- **M10-A2:** the Dock badge keeps upstream's waiting rule (`waitingTasks`); the Agents stripe keeps ours (`useAttentionCount`). The two numbers may differ.
+- **M10-R1:** an elevated run starts in the project's own folder, also for a worktree task (upstream's `run_start_elevated`, without `place`).
+- **M10-N1:** the template list stays this machine's for a WSL location; only the template form reloads for the distribution.
+- **M10-N2:** while the location is on a WSL share, all of New Project's creation commands go to the distribution (upstream's routing).
+- **M10-A3:** an event's own sound plays while the IDE has focus too (upstream); no OS notification while focused (ours).
 
 ## Settled (2026-12-25)
 
@@ -57,6 +66,20 @@ No cases are open.
 - **Kept as merged:** A3 (no hover Archive button), C1 (comparison rows), P1 (phone status groups), O1 (`storeOrganize.ts` stays deleted; resolve upstream edits to it by keeping it deleted), R1 (MCP tool groups).
 
 ## Done during the merge (no decision needed)
+
+### Tenth sync (612 upstream commits, through 99fed33709; and dogfood's commits since 3adce6769a)
+
+- **Text catalogs:** merged by a three-way JSON merge (ours wins where both changed). Upstream's new Italian catalog loses the 73 entries for UI we replaced; duplicate shapes `{changes} changes` and `{ordinary}, {conflicting}` dropped for ours.
+- **Evals:** upstream removed the Java eval suite (`pnpm eval`, `evals/tsconfig.json`); `eval:flows` and its docs stay.
+- **Build:** our `BuildOrder` carries upstream's reported-files tracking; `clear: None` keeps earlier diagnostics. A worktree build clears only the paths it was given.
+- **Runs and debugging:** upstream's elevated Run and Debug sits beside our places and owners (`Entry` of an elevated run has them too); upstream's shared hot-swap targets carry our worktree place.
+- **Agents:** upstream's `SubagentChip` (model, elapsed, Info, focus) draws our working-subagents rule (chips stay until the next message); background command output and the review store are in; Codex's Ask lock (#14445) reaches our mode menu.
+- **New Project and Clone:** `cloneWindow.tsx` stays deleted; upstream's open-after-clone and GitHub-account fixes live in our Clone form. Upstream's WSL Browse is ported to our Connect form; upstream's Maven Parent picker and WSL share creation are in `TemplatePane`.
+- **Version control:** upstream's lazy popups and moved modules carry our worktree and place additions (`BranchesPopup`, `BranchWidget`, `vcs/index.ts`); cherry-pick abort now asks first (upstream).
+- **Semantic colours:** our lines-on-screen-first loading with upstream's slicing and decorate cache; an empty answer during a queued settle pass no longer recolours the whole file, and a language coloured by ranges no longer does a whole-file pass after each edit.
+- **Output links:** our .NET `at … in <path>:line N` frames move into upstream's shared `platform/outputLinks.ts`; Python Console links stay one anchor under our output colours.
+- **Endpoints window:** our Status filter, flows (`picked`) and the API Setup / Sign-In Profiles menu items move into upstream's `viewState.ts`.
+- **Capture:** seven files with new upstream popups are listed in `capture/left-out.json` for later recipes.
 
 ### Ninth sync (240 upstream commits, through #13725; and dogfood's 148 commits since c9fdbe349)
 

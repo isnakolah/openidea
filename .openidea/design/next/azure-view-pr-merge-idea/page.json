@@ -22,5 +22,6 @@
         { "id": "wed-30-dec-18-00", "title": "Wed 30 Dec, 18:00" }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Idea: what happens if I merge now" }
 }

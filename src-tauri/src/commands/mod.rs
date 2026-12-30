@@ -69,6 +69,13 @@ macro_rules! adapter {
     (@ty plain [$($p:tt)*] $m:ident $a:ident) => { $($p)*::$m::$a };
     (@ty channel [$($p:tt)*] $m:ident $a:ident) => { tauri::ipc::Channel<$($p)*::$m::$a> };
     (@ret [$($p:tt)*] $m:ident $rt:ident) => { $($p)*::$m::$rt };
+    // A result large enough to matter is noted, with its command, when it is sent to the page.
+    (@out fallible [$($p:tt)*] $m:ident $rt:ident) => { <$($p)*::$m::$rt as $crate::ipc_trace::NoteResult>::Noted };
+    (@out infallible [$($p:tt)*] $m:ident $rt:ident) => { $($p)*::$m::$rt };
+    (@note fallible $name:ident $result:expr) => {
+        $crate::ipc_trace::NoteResult::noted($result, stringify!($name))
+    };
+    (@note infallible $name:ident $result:expr) => { $result };
     (@fn [$($p:tt)*] $name:ident) => { $($p)*::$name };
     (@val $w:ident (inj host)) => { &tauri::Manager::state::<$crate::state::AppState>(&$w).host };
     (@val $w:ident (inj window)) => { $w.label() };
@@ -90,8 +97,9 @@ macro_rules! adapter {
         pub async fn $name(
             window: tauri::Window,
             $($x: $crate::commands::adapter!(@ty $k $pp $m $a)),*
-        ) $(-> $crate::commands::adapter!(@ret $pp $m $rt))? {
-            $crate::commands::adapter!(@fn $pp $name)($($crate::commands::adapter!(@val window $c)),*).await
+        ) $(-> $crate::commands::adapter!(@out $r $pp $m $rt))? {
+            $crate::commands::adapter!(@note $r $name
+                $crate::commands::adapter!(@fn $pp $name)($($crate::commands::adapter!(@val window $c)),*).await)
         }
         $crate::commands::adapter!(@command $pp $name $m);
     };
@@ -104,8 +112,9 @@ macro_rules! adapter {
         pub fn $name(
             window: tauri::Window,
             $($x: $crate::commands::adapter!(@ty $k $pp $m $a)),*
-        ) $(-> $crate::commands::adapter!(@ret $pp $m $rt))? {
-            $crate::commands::adapter!(@fn $pp $name)($($crate::commands::adapter!(@val window $c)),*)
+        ) $(-> $crate::commands::adapter!(@out $r $pp $m $rt))? {
+            $crate::commands::adapter!(@note $r $name
+                $crate::commands::adapter!(@fn $pp $name)($($crate::commands::adapter!(@val window $c)),*))
         }
         $crate::commands::adapter!(@command $pp $name $m);
     };
@@ -313,8 +322,9 @@ mod tests {
                 "lsp_restart",
                 "lsp_stop",
                 "plugin_web_page",
+                "tools_catalog",
                 "tools_install",
-                "tools_list"
+                "tools_list",
             ]
         );
     }

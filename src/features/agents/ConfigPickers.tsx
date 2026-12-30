@@ -451,6 +451,7 @@ export function ConfigPickers({ provider, config, values, onChange, modelRefresh
   });
   const anchor = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const base = useProviderBase(provider);
   const options = composerOptions(config, modelRefresh?.draft);
   const valueOf = (o: AgentConfigOption) => values?.[o.id] ?? o.current ?? null;
   const model = options.find((o) => o.category === "model");
@@ -589,6 +590,7 @@ export function ConfigPickers({ provider, config, values, onChange, modelRefresh
             ) : o === mode ? (
               <ModePicker
                 mode={o}
+                base={base}
                 modeValue={valueOf(o)}
                 allowAll={allowAll ?? null}
                 allowAllValue={allowAll ? valueOf(allowAll) : null}
@@ -596,7 +598,7 @@ export function ConfigPickers({ provider, config, values, onChange, modelRefresh
                 onChange={onChange}
               />
             ) : (
-              <ConfigPicker option={o} value={valueOf(o)} onChange={onChange} />
+              <ConfigPicker option={o} base={base} value={valueOf(o)} onChange={onChange} />
             )}
             {o === model && !combinedModel && modelRefresh?.loadingSettings && <LoadingSettingsChip />}
           </span>
@@ -610,7 +612,7 @@ export function ConfigPickers({ provider, config, values, onChange, modelRefresh
         >
           <IconButton
             ref={anchor}
-            icon={bypass ? "unlock" : !modeVisible && approval ? modeIcon(valueOf(approval) ?? "") : "settings"}
+            icon={bypass ? "unlock" : !modeVisible && approval ? modeIcon(valueOf(approval) ?? "", base) : "settings"}
             className={clsx(bypass && pickerStyles.bypass)}
             title={`${tx("Agent settings")}: ${summary}`}
             aria-label={tx("Agent settings")}
@@ -647,7 +649,7 @@ export function ConfigPickers({ provider, config, values, onChange, modelRefresh
                   <SelectListbox
                     aria-label={optionLabel(o, tx)}
                     value={valueOf(o)}
-                    options={settingOptions(o)}
+                    options={settingOptions(o, base)}
                     alignDetails
                     onChoose={(v) => {
                       onChange(o.id, v);
@@ -664,13 +666,20 @@ export function ConfigPickers({ provider, config, values, onChange, modelRefresh
   );
 }
 
+/** The built-in agent a provider runs: a user's copy of Codex behaves like Codex. */
+function useProviderBase(provider: string | undefined) {
+  return useAgents((s) => s.providers.find((p) => p.id === provider)?.base ?? provider);
+}
+
 function ConfigPicker({
   option,
+  base,
   value,
   onChange,
   framed = false,
 }: {
   option: AgentConfigOption;
+  base?: string;
   value: string | null;
   onChange: (option: string, value: string) => void;
   framed?: boolean;
@@ -701,7 +710,7 @@ function ConfigPicker({
       title={isClientApproval(option) ? tx(option.description ?? undefined) : undefined}
       value={value}
       placeholder={tx(option.name)}
-      options={settingOptions(option)}
+      options={settingOptions(option, base)}
       alignDetails
       searchable={option.category === "model" && isLongModelList(option)}
       onChange={(v) => onChange(option.id, v)}
@@ -720,7 +729,7 @@ function ConfigPicker({
 }
 
 /** A setting's choices with the icons the composer shows them with. */
-function settingOptions(option: AgentConfigOption): SelectOption[] {
+function settingOptions(option: AgentConfigOption, base?: string): SelectOption[] {
   return configPickerOptions(option).map((opt) => ({
     ...opt,
     icon:
@@ -729,7 +738,7 @@ function settingOptions(option: AgentConfigOption): SelectOption[] {
           ? "unlock"
           : "lock"
         : option.category === "mode"
-          ? modeIcon(opt.value)
+          ? modeIcon(opt.value, base)
           : option.category === "collaboration_mode"
             ? opt.value.toLowerCase().includes("plan")
               ? "todo"
@@ -1092,6 +1101,7 @@ const modeTone = (value: string): ModeTone =>
  */
 function ModePicker({
   mode,
+  base,
   modeValue,
   allowAll,
   allowAllValue,
@@ -1099,6 +1109,7 @@ function ModePicker({
   onChange,
 }: {
   mode: AgentConfigOption;
+  base?: string;
   modeValue: string | null;
   allowAll: AgentConfigOption | null;
   allowAllValue: string | null;
@@ -1205,7 +1216,7 @@ function ModePicker({
                   )}
                   aria-hidden
                 >
-                  <Icon name={modeIcon(v.value)} size={14} />
+                  <Icon name={modeIcon(v.value, base)} size={14} />
                 </span>
                 <span className={styles.modeText}>
                   <span

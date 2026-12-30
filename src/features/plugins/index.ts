@@ -1,3 +1,4 @@
+import { lazyWhen } from "@/ui";
 import { pluginLanguageVisuals } from "./languageVisuals";
 /**
  * Plugins: Settings › Plugins (installed list, enable/disable, install from
@@ -23,7 +24,7 @@ import { useProject } from "@/platform/project";
 import { editorService, registerOverlay } from "@/workbench/contributions";
 import { installDownloadedUpdatesAtStart } from "./autoUpdate";
 import { providePluginThemePreviews, startPluginBridge } from "./bridge";
-import { ConsentDialogHost, provideConsentDialog } from "./consent";
+import { provideConsentDialog, usePending } from "./consentQueue";
 import { pluginLineMarkerGutter } from "./lineMarkerGutter";
 import { reviewActions } from "./views/reviewActions";
 import { startViewUi } from "./uiPoints";
@@ -34,11 +35,13 @@ import { startPluginDecorations } from "./decorations";
 import { startPluginSyntaxDecorations } from "./syntaxDecorations";
 import { startPluginConsoleRules } from "./consoleRules";
 import { startPluginTabTitles } from "./tabTitles";
+import { startPluginInlayHints } from "./inlayHints";
 import { startPluginRenderedDocs } from "./renderedDocs";
 import { startOneDarkNotice } from "./oneDarkNotice";
 import { startIndexedMarkers } from "./indexedMarkers";
 import { startPluginNavigation } from "./navigation";
 import { startReviewNews } from "./reviewNews";
+import { startSearchPlugins } from "./searchPlugins";
 import { IntellijThemesDialogHost, registerPluginsPage } from "./settingsPages";
 import {
   installFromDisk,
@@ -49,6 +52,11 @@ import {
   updateAllPlugins,
   usePlugins,
 } from "./store";
+
+const ConsentDialogHost = lazyWhen(
+  () => usePending((s) => s.queue.length > 0),
+  () => import("./consent").then((m) => m.ConsentDialogHost),
+);
 
 export function activate(): () => void {
   const disposers = [
@@ -143,12 +151,14 @@ export function activate(): () => void {
     startPluginBridge(),
     installDownloadedUpdatesAtStart(),
     startReviewNews(),
+    startSearchPlugins(),
     startPluginNavigation(),
     startOneDarkNotice(),
     startIndexedMarkers(),
     startPluginDecorations(),
     startPluginSyntaxDecorations(),
     startPluginConsoleRules(),
+    startPluginInlayHints(),
     startPluginRenderedDocs(),
     startPluginTabTitles(),
     // Plugin custom editors (tab kind) and context menu entries.

@@ -64,10 +64,8 @@ const backend = vi.hoisted(() => ({
     data: null,
   })),
   pokeNetwork: vi.fn(async () => ({ status: "ok" as const, data: null })),
-  cancel: vi.fn(async (_task: string) => ({
-    status: "ok" as const,
-    data: null,
-  })),
+  backgroundOutput: vi.fn(),
+  cancel: vi.fn(async (_task: string) => ({ status: "ok" as const, data: null })),
   prompt: vi.fn(async (_task: string, _prompt: unknown, _now: boolean) => ({
     status: "ok" as const,
     data: null,
@@ -127,6 +125,8 @@ vi.mock("@/platform/ipc", async (original) => {
       agentPokeNetwork: () => backend.pokeNetwork(),
       agentCancel: (task: string) => backend.cancel(task),
       agentPrompt: (task: string, prompt: unknown, now: boolean) => backend.prompt(task, prompt, now),
+      agentBackgroundOutput: (task: string, id: string, from: number | null) =>
+        backend.backgroundOutput(task, id, from),
     },
   };
 });
@@ -327,6 +327,68 @@ describe("sidebar, tab dot, and status bar indicators for closed chat tabs", () 
     } finally {
       act(dispose);
     }
+  });
+});
+
+describe("background command output", () => {
+  const command = { id: "b1", kind: "local_bash", description: "npm run watch", startedMs: 1000, hasOutput: true };
+  const other = { id: "m1", kind: "monitor", description: "Watch the deploy", startedMs: 1000 };
+  const composer = (task: AgentTask) => (
+    <SessionComposer
+      task={task}
+      drafts={{ current: new Map() }}
+      focusRequest={0}
+      focusRoot={{ current: null }}
+      entries={[]}
+      changes={null}
+      commits={[]}
+      onOpenChanges={() => {}}
+      onOpenSubagent={() => {}}
+    />
+  );
+  const ok = (text: string, end: number, reset: boolean) => ({ status: "ok", data: { text, end, reset } });
+
+  it("opens below its row, grows while the command runs, and stays when it ends", async () => {
+    vi.useFakeTimers();
+    try {
+      const task = makeTask("t1", { background: [command] });
+      const { rerender } = render(composer(task));
+      await act(() => vi.advanceTimersByTimeAsync(3000));
+      expect(backend.backgroundOutput).not.toHaveBeenCalled();
+
+      backend.backgroundOutput.mockResolvedValueOnce(ok("one\n", 4, true));
+      const row = screen.getByRole("button", { name: "npm run watch" });
+      await act(async () => fireEvent.click(row));
+      expect(row).toHaveAttribute("aria-expanded", "true");
+      expect(screen.getByLabelText("Output")).toHaveTextContent("one");
+
+      backend.backgroundOutput.mockResolvedValueOnce(ok("\x1b[32mtwo\x1b[0m\n", 8, false));
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+      expect(backend.backgroundOutput).toHaveBeenLastCalledWith("t1", "b1", 4);
+      expect(screen.getByLabelText("Output").textContent).toBe("one\ntwo\n");
+
+      backend.backgroundOutput.mockResolvedValue(ok("one\ntwo\nend\n", 12, true));
+      await act(async () => rerender(composer({ ...task, background: [] })));
+      expect(screen.getByLabelText("Output")).toHaveTextContent("end");
+      expect(screen.getByText("Finished")).toBeInTheDocument();
+      const reads = backend.backgroundOutput.mock.calls.length;
+      await act(() => vi.advanceTimersByTimeAsync(3000));
+      expect(backend.backgroundOutput).toHaveBeenCalledTimes(reads);
+
+      fireEvent.click(screen.getByRole("button", { name: "npm run watch" }));
+      expect(screen.queryByText("npm run watch")).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says when the output can't be read, and leaves rows without one alone", async () => {
+    backend.backgroundOutput.mockResolvedValue({ status: "error", error: { kind: "notFound", message: "gone" } });
+    render(composer(makeTask("t1", { background: [command, other] })));
+    fireEvent.click(screen.getByRole("button", { expanded: false, name: /background/i }));
+    expect(screen.queryByRole("button", { name: "Watch the deploy" })).not.toBeInTheDocument();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "npm run watch" })));
+    expect(screen.getByText("The output isn't available")).toBeInTheDocument();
   });
 });
 

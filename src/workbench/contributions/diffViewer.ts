@@ -1,5 +1,6 @@
 /** What a diff shows, and the IDE's diff viewer for features that show diffs in their own pages. The VCS feature provides it. */
 import type { ComponentType, ReactNode } from "react";
+import type { AgentChangesView } from "@/bindings";
 import { create } from "zustand";
 
 /** The groups of the changes tree. */
@@ -45,6 +46,7 @@ export type DiffSide =
   /**
    * `absent`: the file doesn't exist on this side (added / deleted), as IDEA's EmptyContent.
    * `editable`: a scratch text the user edits in the diff (Open Blank Diff Window).
+   * `error`: why the text of an agent snapshot couldn't be read, shown in place of the diff.
    */
   | {
       type: "text";
@@ -53,10 +55,11 @@ export type DiffSide =
       labelDetail?: string;
       absent?: boolean;
       editable?: boolean;
+      error?: string;
       gitlinkSource?: GitDiffSide;
     }
-  /** The file at the start of an agent task, read when this diff is displayed. */
-  | { type: "agentBase"; task: string; label: string; beforeTask?: boolean }
+  /** The file at the start of an agent task, or as `view` compares it, read when this diff is displayed. */
+  | { type: "agentBase"; task: string; label: string; beforeTask?: boolean; view?: AgentChangesView }
   /** A Local History revision. */
   | { type: "history"; id: string; label: string };
 

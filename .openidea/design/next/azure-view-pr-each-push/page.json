@@ -20,5 +20,6 @@
         { "id": "usual", "title": "Usual" }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "What if: a fourth round, with and without Ask Before Each Push" }
 }

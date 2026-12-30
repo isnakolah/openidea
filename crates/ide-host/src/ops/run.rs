@@ -17,6 +17,25 @@ pub async fn run_configs(host: &Arc<Host>, window: &str) -> IdeResult<Vec<RunCon
     super::blocking(move || configs(&host, &window)).await
 }
 
+/// Ids of the configurations that loading the project in `dir` would add, for the "not loaded" banner
+/// above its build file; none when the user removed one of them.
+#[command(trust = trusted)]
+pub async fn run_linkable_configs(host: &Arc<Host>, window: &str, dir: PathBuf) -> IdeResult<Vec<String>> {
+    let project = host.project(window)?;
+    super::blocking(move || {
+        let root = &project.root;
+        if dir == *root || !dir.starts_with(root) {
+            return Ok(Vec::new());
+        }
+        let settings = project.settings.effective();
+        let configs = ide_run::detect_linkable(root, &dir, &settings.cmake, &settings.toolchains);
+        let ids: Vec<_> = configs.into_iter().map(|c| c.id).collect();
+        let suppressed = ide_run::load_suppressed_config_ids(root)?;
+        Ok(if ids.iter().any(|id| suppressed.contains(id)) { Vec::new() } else { ids })
+    })
+    .await
+}
+
 /// Cargo's runnable targets whose entry point is this source file.
 #[command(trust = trusted)]
 pub async fn run_cargo_targets(
@@ -146,7 +165,13 @@ pub(super) fn cmake_configs(
                 .filter(|rel| !rel.as_os_str().is_empty())
                 .is_some_and(|rel| excludes.is_match(rel))
         };
-        let detected = ide_run::detect_cmake(dir, &settings.cmake, &settings.toolchains, &skip_dir);
+        let detected = ide_run::detect_cmake(
+            dir,
+            &settings.cmake,
+            &settings.toolchains,
+            &skip_dir,
+            &settings.project_structure.linked_dirs(dir),
+        );
         ide_run::refresh_saved_cmake_profiles(&mut saved, &detected);
         let mut all: Vec<RunConfig> = detected
             .into_iter()
@@ -216,6 +241,7 @@ fn detected_and_saved(
         &settings.cmake,
         &settings.toolchains,
         &skip_dir,
+        &settings.project_structure.linked_dirs(root),
     );
     ide_run::refresh_saved_cmake_profiles(&mut saved, &detected);
     let (maven_dirs, gradle_dirs) = linked_build_dirs(root, settings, gradle.as_deref(), &detected);
@@ -455,7 +481,20 @@ pub async fn run_start(
     on_output: Channel<OutputChunk>,
     request: Option<ide_core::RequestId>,
 ) -> IdeResult<RunInfo> {
-    start(host, window, config, place, on_output, request, None).await
+    start(host, window, config, place, on_output, request, None, None).await
+}
+
+/// [`run_start`] with a one-shot sudo password for elevated launches on Remote Dev hosts.
+#[command(trust = trusted)]
+pub async fn run_start_elevated(
+    host: &Host,
+    window: &str,
+    config: RunConfig,
+    on_output: Channel<OutputChunk>,
+    request: Option<ide_core::RequestId>,
+    elevation_password: String,
+) -> IdeResult<RunInfo> {
+    start(host, window, config, None, on_output, request, None, Some(elevation_password)).await
 }
 
 /// A start an agent asked for that no window shows. `config` was moved into the starter's place
@@ -467,9 +506,10 @@ pub(crate) async fn start_for_agent(
     on_output: Channel<OutputChunk>,
     starter: Starter,
 ) -> IdeResult<RunInfo> {
-    start(host, window, config, None, on_output, None, Some(starter)).await
+    start(host, window, config, None, on_output, None, Some(starter), None).await
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn start(
     host: &Host,
     window: &str,
@@ -478,8 +518,11 @@ async fn start(
     on_output: Channel<OutputChunk>,
     request: Option<ide_core::RequestId>,
     starter: Option<Starter>,
+    elevation_password: Option<String>,
 ) -> IdeResult<RunInfo> {
     super::term::apply_output_rate(host, window);
+    let elevation_password =
+        if config.extras.elevated { elevation_password.map(ide_core::elevated::ElevationPassword::new) } else { None };
     let operation = config.extras.params.get("plugin.operation").cloned();
     let plugin_debug =
         config.extras.params.contains_key("__pluginJavaDebug") || config.extras.params.contains_key("__pluginDebug");
@@ -544,7 +587,7 @@ async fn start(
             origin.starter = Some(tab_starter(host, window, &config, origin.tab.clone()).await);
         }
     }
-    let result = start_inner(host, window, config, client, on_output, agent.as_ref(), origin).await;
+    let result = start_inner(host, window, config, client, on_output, agent.as_ref(), origin, elevation_password).await;
     if let Ok(info) = &result {
         host.run_clients.insert(host, info.id, window_end);
         announcer(host, &project, info.root.clone().unwrap_or_default())();
@@ -858,6 +901,7 @@ async fn wait_for_room<T>(
     Ok(room)
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn start_inner(
     host: &Host,
     window: &str,
@@ -866,6 +910,7 @@ async fn start_inner(
     on_output: Emit<OutputChunk>,
     agent: Option<&crate::mcp::run::agent::Launch>,
     origin: Origin,
+    elevation_password: Option<ide_core::elevated::ElevationPassword>,
 ) -> IdeResult<RunInfo> {
     let cancel = &origin.cancel;
     if cancel.is_cancelled() {
@@ -1016,6 +1061,7 @@ async fn start_inner(
                     conda: None,
                     direct_stop: None,
                     plugin_authorized: true,
+                    elevation_password: elevation_password.clone(),
                     ..belongs
                 },
                 client,
@@ -1051,6 +1097,7 @@ async fn start_inner(
                 conda: None,
                 direct_stop: None,
                 plugin_authorized,
+                elevation_password: elevation_password.clone(),
                 ..belongs
             };
             project.require_trust()?;
@@ -1159,12 +1206,16 @@ async fn start_inner(
             return Err(IdeError::invalid("This Tomcat configuration is already running"));
         }
         let (root, cache) = (root.clone(), project.cache_dir.clone());
-        config = tokio::task::spawn_blocking(move || {
-            ide_run::tomcat::prepare(&root, &cache, &mut config)?;
-            Ok::<_, IdeError>(config)
+        let note;
+        (config, note) = tokio::task::spawn_blocking(move || {
+            let note = ide_run::tomcat::prepare(&root, &cache, &mut config)?;
+            Ok::<_, IdeError>((config, note))
         })
         .await
         .map_err(|e| IdeError::internal(e.to_string()))??;
+        if let Some(note) = note {
+            on_output(OutputChunk::System { text: format!("{note}\n") });
+        }
     }
     // An Android App configuration builds with Gradle before its process starts: this reads the
     // console from here on, so whatever runs Gradle below reports its errors.
@@ -1307,6 +1358,7 @@ async fn start_inner(
         conda,
         direct_stop,
         plugin_authorized,
+        elevation_password,
         ..belongs
     };
     project.require_trust()?;
@@ -1344,7 +1396,12 @@ async fn start_inner(
         }
         None => on_output,
     };
-    host.processes.start_tapped(&project.root, &config, &options, client, sink, Box::new(move |c| on_output(c)))
+    // A conda environment's `activate.d` scripts run before the program starts.
+    let processes = host.processes.clone();
+    host.blocking(move || {
+        processes.start_tapped(&project.root, &config, &options, client, sink, Box::new(move |c| on_output(c)))
+    })
+    .await
 }
 
 /// The `-project` / `-workspace` an Xcode configuration builds, relative to its folder.
@@ -2201,7 +2258,18 @@ mod ownership_tests {
     async fn java_launch(orders: &Orders, module: PathBuf) -> IdeResult<ide_lsp::jdtls::JavaLaunchInfo> {
         let (request, silent) = (ide_core::RequestId::next(), Channel::new(|_| {}));
         let policy = ide_run::BuildPolicy::Make;
-        crate::ops::java::java_resolve_launch(&orders.host, "main", module, false, policy, request, false, silent).await
+        crate::ops::java::java_resolve_launch(
+            &orders.host,
+            "main",
+            module,
+            false,
+            policy,
+            request,
+            false,
+            false,
+            silent,
+        )
+        .await
     }
 
     /// Needs `mvn` and a JDK (`JAVA_HOME`), else it is skipped.
@@ -2481,6 +2549,47 @@ mod ownership_tests {
         settings.languages.java.gradle.linked_projects = Some(vec![]);
         let configs = detected_and_saved(root, &settings, &[], &[]);
         assert!(configs.is_empty(), "{configs:?}");
+    }
+
+    #[test]
+    fn linked_projects_of_any_kind_are_detected_at_any_depth() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        for (dir, file, text) in [
+            ("web", "package.json", r#"{"scripts":{"start":"ng serve"}}"#),
+            ("src/main/resources/webapp", "package.json", r#"{"scripts":{"start":"ng serve"}}"#),
+            ("a/b/c/d/py", "manage.py", ""),
+            ("a/b/c/d/rust", "Cargo.toml", "[package]\nname = \"tool\"\nversion = \"0.1.0\"\n"),
+            ("a/b/c/d/make", "Makefile", "all:\n\ttrue\n"),
+        ] {
+            std::fs::create_dir_all(root.join(dir)).unwrap();
+            std::fs::write(root.join(dir).join(file), text).unwrap();
+        }
+        let mut settings = ide_core::settings::Settings::default();
+        let dirs = |settings: &ide_core::settings::Settings| -> Vec<String> {
+            let configs = detected_and_saved(root, settings, &[], &[]);
+            let mut dirs: Vec<_> = configs
+                .iter()
+                .filter_map(|c| c.cwd.as_deref())
+                .map(|d| d.to_string_lossy().replace('\\', "/"))
+                .collect();
+            dirs.sort();
+            dirs.dedup();
+            dirs
+        };
+        assert_eq!(dirs(&settings), ["web"]);
+        let linkable = |dir: &str| {
+            let configs = ide_run::detect_linkable(root, &root.join(dir), &settings.cmake, &[]);
+            configs.into_iter().map(|c| c.id).collect::<Vec<_>>()
+        };
+        assert_eq!(linkable("src/main/resources/webapp"), ["npm:src/main/resources/webapp:start"]);
+        assert!(linkable("a/b/c").is_empty());
+        let all = ["a/b/c/d/make", "a/b/c/d/py", "a/b/c/d/rust", "src/main/resources/webapp", "web"];
+        // Missing folders and ones outside the project add nothing.
+        settings.project_structure.linked_projects = all.iter().chain(&["gone", "../x"]).map(|d| (*d).into()).collect();
+        assert_eq!(dirs(&settings), all);
+        let starts = detected_and_saved(root, &settings, &[], &[]).iter().filter(|c| c.id == "npm:web:start").count();
+        assert_eq!(starts, 1);
     }
 
     /// #4066: a build linked explicitly is detected beyond the folder search depth.
@@ -2885,12 +2994,14 @@ ide_command::domain!(
     run_container_path,
     run_container_xdebug,
     run_hand_back,
+    run_linkable_configs,
     run_list,
     run_place_list,
     run_resize,
     run_running,
     run_save_configs,
     run_start,
+    run_start_elevated,
     run_stdin,
     run_stop,
     run_take_over,

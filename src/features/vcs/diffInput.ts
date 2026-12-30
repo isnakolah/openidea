@@ -15,8 +15,15 @@ import {
   type StagingRange,
 } from "@/workbench/contributions";
 import { baseName, effectiveKind } from "./model";
-import { readWorkingText } from "./ops";
-import { changeFileNodes, groupFileNodes, renamedFromPath, stagingSide, type ChangeNode } from "./changes";
+import { errorMessage, readWorkingText } from "./ops";
+import {
+  changeFileNodes,
+  changeGroupPaths,
+  groupFileNodes,
+  renamedFromPath,
+  stagingSide,
+  type ChangeNode,
+} from "./changes";
 import { currentRepoRoot, repoOf, statusOf, vcsKindOf } from "./store";
 import { repositoryPath } from "./repositoryPaths";
 import { stagingAreaOn } from "./staging";
@@ -46,7 +53,7 @@ export function sideKey(s: DiffSide): string {
     case "text":
       return `text:${s.label}:${textHash(s.text)}`;
     case "agentBase":
-      return s.beforeTask ? `agentBefore:${s.task}` : `agentBase:${s.task}`;
+      return s.beforeTask ? `agentBefore:${s.task}` : `agentBase:${s.task}${s.view ? `:${s.view}` : ""}`;
     case "history":
       return `hist:${s.id}`;
   }
@@ -285,6 +292,29 @@ export function changeNodeDiffData(roots: readonly ChangeNode[], node: ChangeNod
   );
 }
 
+/** A changed file's working diff, with the other files of its group (in tree order) as the F7 chain. */
+export function groupDiffData(tree: readonly ChangeNode[], path: string): DiffData {
+  const siblings = changeGroupPaths(tree, path);
+  return withChain(
+    siblings.map((p) => workingDiffData(p)),
+    Math.max(0, siblings.indexOf(path)),
+  );
+}
+
+/**
+ * One diff of Show Diff's `targets`: several as one chain; one with the other files of its
+ * group (IntelliJ's chain of the change's changelist), as the diff window shows them.
+ */
+export function targetsDiffData(tree: readonly ChangeNode[], targets: readonly (ChangeNode | string)[]): DiffData {
+  const [first] = targets;
+  if (targets.length > 1)
+    return withChain(
+      targets.map((t) => (typeof t === "string" ? workingDiffData(t) : taggedDiff(tree, t))),
+      0,
+    );
+  return typeof first === "string" ? groupDiffData(tree, first) : changeNodeDiffData(tree, first!);
+}
+
 /**
  * The Commit window's diff of a file: every file of the tree (in tree order) as the F7 chain,
  * so past the last change it goes on into the unversioned files, as IDEA's Commit diff
@@ -392,6 +422,8 @@ export function revisionChangeDiffData(change: RevisionChange, root = currentRep
 // immutable snapshot only for the lifetime of this side of the diff.
 const agentBases = new WeakMap<DiffSide, { path: string; text: Promise<string | null> }>();
 
+const startUnavailable = (message: string) => new Error(tx`Cannot show how this file was at the start: ${message}`);
+
 export async function readDiffSide(path: string, side: DiffSide): Promise<string | null> {
   switch (side.type) {
     case "rev":
@@ -409,6 +441,7 @@ export async function readDiffSide(path: string, side: DiffSide): Promise<string
     case "file":
       return readWorkingText(side.path);
     case "text":
+      if (side.error) throw startUnavailable(side.error);
       return side.absent ? null : side.text;
     case "agentBase": {
       const cached = agentBases.get(side);
@@ -417,10 +450,12 @@ export async function readDiffSide(path: string, side: DiffSide): Promise<string
         ? typeof commands.agentBeforeText === "function"
           ? call(commands.agentBeforeText(side.task, path))
           : Promise.resolve(null)
-        : call(commands.agentBaseText(side.task, path, null));
-      const text = req.catch(() => {
+        : call(commands.agentBaseText(side.task, path, side.view ?? null));
+      const text = req.catch((error) => {
         agentBases.delete(side);
-        return null;
+        // Recorded edits say with `hasBefore` whether there is an older version.
+        if (side.beforeTask) return null;
+        throw startUnavailable(errorMessage(error));
       });
       agentBases.set(side, { path, text });
       return text;

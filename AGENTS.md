@@ -28,7 +28,7 @@ and metrics; `DESIGN.md` and `PRODUCT.md` describe the design system and who the
   Lombok agent, embedded into the app by `ide-sdk` / `ide-tools`.
 - `.openidea/design/` — the design book: `built/` is written only by the capture, designs go in `next/`.
   `crates/ide-design` reads, draws and checks it; `capture/` opens the product's screens and takes them.
-- `e2e/` — Playwright UI tests (`pnpm e2e`). `evals/` — code-intelligence evals (`pnpm eval`).
+- `e2e/` — Playwright UI tests (`pnpm e2e`). `evals/flows/` — Claude's API flow evals (`pnpm eval:flows`).
   `fixtures/` — sample projects per language for manual and automated testing.
 - `docs/` — the Mintlify documentation site (`docs.json` navigation, `en/` and `zh/` pages);
   preview with `npx mint dev` in `docs/`.
@@ -47,6 +47,9 @@ and metrics; `DESIGN.md` and `PRODUCT.md` describe the design system and who the
 - Frontend features never import each other; communicate via actions, contributions
   and services. All user-invocable behaviour is an action with a stable id; default
   shortcuts live in `src/platform/keymaps/`.
+- A feature's `index.ts` registers; views, dialogs, parsers and what actions do load on first use
+  (`lazyComponent`, `lazyWhen`, `lazyFunction`, `activateForLanguages`). `pnpm check:bundle` budgets
+  what each window loads at start (`docs/en/contribute/architecture/frontend.mdx`).
 - Styling: CSS Modules + tokens only (no hex literals in components). Inline SVG
   icons from `src/ui/icons.tsx`, never emoji. Real `<button>`/`<input>`; `aria-label` on icon buttons.
   `gap` uses the `--space-*` scale (`src/styles/tokens.css`, 4px grid) where a value is on it.
@@ -104,6 +107,13 @@ Follow `CONTRIBUTING.md` and `.github/pull_request_template.md`: one problem per
 (`Closes #<n>` when it resolves an issue), reproduce first, keep the diff focused, short plain
 description. Unclear product decisions → `needs-decision` and stop.
 
+When opening an issue, include version information: the **About OpenIDEA → Copy Info** block
+(OpenIDEA version, build, platform) and the operating system. If the user is reporting from
+their installed app, ask them to paste that block. If you built the app from a source checkout,
+report the version in `package.json` and the full commit SHA you built (`git rev-parse HEAD`).
+For bugs, check whether the problem also happens on the latest release, or say that you only
+tested a local build.
+
 Every PR carries evidence a reviewer can accept without re-running everything, in
 **How it was verified**. It must come from the final version of the branch:
 
@@ -112,7 +122,7 @@ Every PR carries evidence a reviewer can accept without re-running everything, i
 | Bug fix                                         | A test that fails before the fix and passes after, or exact reproduction steps with before/after result                                |
 | Visible UI                                      | Before/after screenshots at the same state and window size; each theme the change touches                                              |
 | Interaction (multi-step, drag, keyboard, focus) | A short recording or numbered screenshots                                                                                              |
-| Code intelligence / language support            | The fixture used and `language_smoke` output; `pnpm eval` numbers for Java                                                             |
+| Code intelligence / language support            | The fixture used and `language_smoke` output                                                                                           |
 | Run / debug                                     | `pnpm smoke smoke/run.test.ts` / `smoke/debug.test.ts -t <language>` output                                                            |
 | Performance                                     | Before/after numbers on the same machine (`pnpm perf`, `pnpm perf:rust` or a stated measurement), plus proof the results are unchanged |
 | Windows / Linux only                            | The platform's CI job, and a screenshot or log from a real machine                                                                     |
@@ -162,11 +172,6 @@ Shared agent skills live in `.agents/skills/` (`.claude/skills/` links to them):
 - `pnpm design:check` — is the design book in order (CI: `Design book`).
 - `pnpm perf` (UI interaction latency / frames / leaks), `pnpm perf:rust` (criterion
   benches vs budgets). Budgets: `perf/budgets.json`.
-- `pnpm eval [--only <id>] [--runs n] [--save-baseline]` — Java code intelligence (navigation,
-  usages, gutter markers) in the production workbench against a release `openidea-server` and
-  jdtls: time to feedback / first result / complete, results vs `evals/<language>/golden/`.
-  Report: `target/eval/report.json`. Goldens and `evals/budgets.json` are changed by people only.
-  Tool versions: `.github/tool-versions.env` (shared with Language smoke).
 - `pnpm eval:flows [-t <sample>]` — how well Claude builds API flows: it builds them for the sample
   APIs in `evals/flows/samples/`, then bugs are planted and the flows must find them. Uses your Claude
   account. Writes `evals/flows/last.json` (committed; `release:prepare` refuses a score older than the
@@ -182,7 +187,7 @@ Run what CI runs for the parts you touched:
   `cargo nextest run --workspace`. After changing IPC types, run `pnpm gen:bindings` and
   commit `src/bindings.ts`; CI fails if it differs.
 - Frontend: `pnpm typecheck` (vitest does not type-check), `pnpm lint`, `pnpm format:check`,
-  `pnpm knip`, `pnpm test`, `pnpm build`, and every `e2e/` spec of the feature you touched.
+  `pnpm knip`, `pnpm test`, `pnpm build`, `pnpm check:bundle`, and every `e2e/` spec of the feature you touched.
 - New text keys: `src/platform/locales/textCatalog.test.ts` and `src/platform/i18n.test.ts`.
   New or renamed tokens: `pnpm gen:theme-docs`.
 - Changed a `pub fn` signature in a crate: run that crate's whole `cargo test`, not one test.

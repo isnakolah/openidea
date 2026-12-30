@@ -22,5 +22,6 @@
         { "id": "without-card", "title": "Without card" }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Review: reading the change" }
 }

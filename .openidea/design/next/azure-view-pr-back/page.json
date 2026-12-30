@@ -21,5 +21,6 @@
         { "id": "the-lead-has-it", "title": "The Lead has it" }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Review: the comments, answered" }
 }

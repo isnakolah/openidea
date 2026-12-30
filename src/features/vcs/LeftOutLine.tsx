@@ -2,7 +2,8 @@
 import { t, tx, useTx } from "@/platform/i18n";
 import type { LeftFile } from "@/platform/ipc";
 import { Button, MotionGroup } from "@/ui";
-import { deleteFiles, rollbackCandidates, showRollbackDialog } from "./changeOps";
+import { deleteFiles, showRollbackDialog } from "./changeOps";
+import { rollbackCandidates } from "./changeTargets";
 import type { DiffData } from "./diffInput";
 import { LeftOutIcon, whyText } from "./SortCommit";
 import styles from "./SortCommit.module.css";

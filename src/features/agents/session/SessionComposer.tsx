@@ -33,7 +33,7 @@ import {
 } from "@/ui";
 import { notifications, useBrowserActivity, usePaneShown } from "@/workbench/contributions";
 import clsx from "clsx";
-import { useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { PhoneSession } from "../phoneTasks";
 import { Composer } from "../Composer";
 import { ComposerConfigPickers } from "../ConfigPickers";
@@ -88,7 +88,7 @@ import { ClaudeStatusline } from "../statusline/ClaudeStatusline";
 import {
   agentIcon,
   cancelQueuedEdit,
-  clearQueuedEdit,
+  clearConsumedDraft,
   dismissInterruptedTask,
   stopTask,
   editQueued,
@@ -116,6 +116,7 @@ import {
   useAgentCommands,
   useAgents,
 } from "../store";
+import { BackgroundOutput } from "./BackgroundOutput";
 import type { QuestionAnswer } from "./QuestionForm";
 import { shortDuration } from "./SessionHeader";
 import { Elapsed } from "./WorkingRow";
@@ -527,17 +528,29 @@ function ActivityBar({
   schedules: readonly SessionSchedule[];
   onOpenSubagent: (id: string) => void;
 }) {
+  /** The background task whose output is open; it stays listed when it ends, until it is closed. */
+  const [openOutput, setOpenOutput] = useState<{ task: string; background: AgentBackgroundTask } | null>(null);
   const workingSubagents = (entries ?? []).some(
     (e) => e.type === "subagent" && (e.status === "running" || e.status === "needsInput"),
   );
-  const background = (task.background ?? []).filter((b) => b.kind !== "local_agent");
+  const running = (task.background ?? []).filter((b) => b.kind !== "local_agent");
+  const open = openOutput?.task === task.id ? openOutput.background : null;
+  const background = open && !running.some((b) => b.id === open.id) ? [open, ...running] : running;
   const offScreen = useOffScreenBrowsers(task.id);
   if (!workingSubagents && !background.length && !offScreen.length && !schedules.length) return null;
 
   return (
     <div className={styles.activityBar}>
-      <WorkingSubagents entries={entries} onOpen={onOpenSubagent} />
-      {background.length > 0 && <BackgroundTasks key={task.id} task={task} running={background} />}
+      <WorkingSubagents taskId={task.id} entries={entries} onOpen={onOpenSubagent} />
+      {background.length > 0 && (
+        <BackgroundTasks
+          key={task.id}
+          task={task}
+          listed={background}
+          open={open}
+          setOpen={(next) => setOpenOutput(next && { task: task.id, background: next })}
+        />
+      )}
       {offScreen.length > 0 && <OffScreenBrowsers chats={offScreen} />}
       {schedules.length > 0 && <SessionScheduleStrip schedules={schedules} />}
     </div>
@@ -736,6 +749,8 @@ export function SessionComposer({
   }, [rawAgentCommands, asksAside, canStartSwarm, t]);
   const phone = useContext(PhoneSession);
   const busy = isBusy(task.status);
+  // While only subagents still work, a message starts a turn at once.
+  const queues = busy && !task.turnEnded;
   const shellRunning = useAgents((s) => s.shellRunning.has(task.id));
   const queuedEdit = useAgents((s) => s.queuedEdits.get(task.id) ?? null);
   const canStop = busy || shellRunning;
@@ -769,7 +784,7 @@ export function SessionComposer({
   const steers = whileRunning === "steer" && canSteer;
   // With "While the agent works: steer" and an agent that can't take the message mid-turn, it
   // waits for the turn rather than cancelling it.
-  const canAlternate = busy && !changingAgent && (whileRunning === "queue" || steers);
+  const canAlternate = queues && !changingAgent && (whileRunning === "queue" || steers);
   // Queue or Steer, as chosen beside Stop for this task; the setting decides until then.
   const [chosenMode, setChosenMode] = useState<{
     taskId: string;
@@ -779,12 +794,12 @@ export function SessionComposer({
   const altHeld = useAlternateModifier(canAlternate && hasDraft, sendWith);
   const effectiveNow = canAlternate ? modeNow !== altHeld : false;
   const nowLabel = canSteer ? "Steer" : "Send now";
-  const submitLabel = !busy ? (swarmOn ? "Start Swarm" : "Send") : effectiveNow ? nowLabel : "Queue";
+  const submitLabel = !queues ? (swarmOn ? "Start Swarm" : "Send") : effectiveNow ? nowLabel : "Queue";
   const primaryKey = sendWith === "enter" ? "↵" : isMacHost() ? "⌘↵" : "Ctrl+↵";
   const alternateKey = sendWith === "enter" ? (isMacHost() ? "⌘↵" : "Ctrl+↵") : isMacHost() ? "⌘⇧↵" : "Ctrl+Shift+↵";
   // When holding the alternate modifier, the other action is triggered by releasing back to the primary shortcut.
   const altShortcut = altHeld ? primaryKey : alternateKey;
-  const submitTooltip = !busy
+  const submitTooltip = !queues
     ? swarmOn
       ? t("Start Swarm")
       : t("Send")
@@ -837,8 +852,7 @@ export function SessionComposer({
       composer.images.length === 0 && !providerOwnsSlash ? parseScheduleSlashCommand(composer.text) : null;
     if (parsedSchedule) {
       if (parsedSchedule.kind === "automate") {
-        clearQueuedEdit(task.id);
-        updateComposer(task.id, emptyDraft());
+        clearConsumedDraft(task.id, composer);
         openAutomationDialog({
           prefillPrompt: parsedSchedule.prompt,
           prefillSettings: task,
@@ -863,8 +877,7 @@ export function SessionComposer({
           kind,
         })
         .then(async () => {
-          clearQueuedEdit(task.id);
-          updateComposer(task.id, emptyDraft());
+          clearConsumedDraft(task.id, composer);
           await refreshAutomations();
         })
         .catch((e: unknown) =>
@@ -1030,7 +1043,7 @@ export function SessionComposer({
           }
           mentions={mentions}
           focusRequest={focusRequest}
-          placeholder={queuedEdit ? "Edit queued message" : !busy ? "Reply to the agent" : "Message the agent"}
+          placeholder={queuedEdit ? "Edit queued message" : !queues ? "Reply to the agent" : "Message the agent"}
           root={task.cwd}
           projectRoot={task.projectRoot ?? project?.root ?? task.cwd}
           capabilities={task.capabilities}
@@ -1290,10 +1303,22 @@ const BACKGROUND_ICON: Record<string, IconName> = {
 };
 
 /** What the agent runs in the background; its subagents show as chips of their own. */
-function BackgroundTasks({ task, running }: { task: AgentTask; running: AgentBackgroundTask[] }) {
+function BackgroundTasks({
+  task,
+  listed,
+  open,
+  setOpen,
+}: {
+  task: AgentTask;
+  /** The running ones, and the one whose output is open when it ended. */
+  listed: AgentBackgroundTask[];
+  open: AgentBackgroundTask | null;
+  setOpen: (background: AgentBackgroundTask | null) => void;
+}) {
   const tx = useTx();
   const [expanded, setExpanded] = useState(false);
-  const grouped = running.length > 1;
+  const isRunning = (id: string) => (task.background ?? []).some((background) => background.id === id);
+  const grouped = listed.length > 1;
   const fail = (e: unknown) =>
     notifications().notify({
       level: "error",
@@ -1302,23 +1327,55 @@ function BackgroundTasks({ task, running }: { task: AgentTask; running: AgentBac
     });
   const rows =
     (!grouped || expanded) &&
-    running.map((background) => (
-      <div key={background.id} className={styles.backgroundTask}>
-        <Icon name={BACKGROUND_ICON[background.kind] ?? "clock"} size={12} className={styles.muted} />
-        <span className={styles.backgroundText} title={background.description}>
-          {background.description || background.kind}
-        </span>
-        {background.startedMs != null && <Elapsed since={background.startedMs} />}
-        {task.capabilities?.backgroundTasks && (
-          <IconButton
-            icon="stop"
-            title="Stop"
-            size="small"
-            onClick={() => void stopBackgroundTask(task.id, background.id).catch(fail)}
-          />
-        )}
-      </div>
-    ));
+    listed.map((background) => {
+      const ended = !isRunning(background.id);
+      const opened = open?.id === background.id;
+      const text = (
+        <>
+          <Icon name={BACKGROUND_ICON[background.kind] ?? "clock"} size={12} className={styles.muted} />
+          <span className={styles.backgroundText} title={background.description}>
+            {background.description || background.kind}
+          </span>
+        </>
+      );
+      return (
+        <Fragment key={background.id}>
+          <div className={styles.backgroundTask}>
+            {background.hasOutput ? (
+              <button
+                type="button"
+                className={styles.backgroundToggle}
+                aria-expanded={opened}
+                onClick={() => {
+                  setOpen(opened ? null : background);
+                  // Another task that starts would otherwise fold the list over the output.
+                  setExpanded(true);
+                }}
+              >
+                <Icon
+                  name="chevron-right"
+                  size={11}
+                  className={clsx(styles.activityChevron, opened && styles.activityChevronOpen)}
+                />
+                {text}
+              </button>
+            ) : (
+              text
+            )}
+            {ended ? <T>Finished</T> : background.startedMs != null && <Elapsed since={background.startedMs} />}
+            {!ended && task.capabilities?.backgroundTasks && (
+              <IconButton
+                icon="stop"
+                title="Stop"
+                size="small"
+                onClick={() => void stopBackgroundTask(task.id, background.id).catch(fail)}
+              />
+            )}
+          </div>
+          {opened && <BackgroundOutput key={background.id} task={task.id} id={background.id} running={!ended} />}
+        </Fragment>
+      );
+    });
   if (!grouped)
     return (
       <div className={styles.backgroundList} aria-label={tx("Running in the background")}>
@@ -1326,7 +1383,10 @@ function BackgroundTasks({ task, running }: { task: AgentTask; running: AgentBac
       </div>
     );
 
-  const label = tx("Background tasks · {count} running").replace("{count}", String(running.length));
+  const label = tx("Background tasks · {count} running").replace(
+    "{count}",
+    String(listed.filter((b) => isRunning(b.id)).length),
+  );
   return (
     <div className={styles.background}>
       <div className={styles.activityStrip}>

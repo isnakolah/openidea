@@ -147,7 +147,8 @@ describe.each(["run", "debug"] as const)("opened to %s", (chooserMode) => {
 
 it("keeps Run and Debug for a configuration that isn't running", () => {
   render(<ConfigChooserOverlay />);
-  fireEvent.pointerMove(row("idle"));
+  // Away from where the pointer rested at an earlier test's key press, which hovering ignores.
+  fireEvent.pointerMove(row("idle"), { clientX: 10, clientY: 10 });
   expect(screen.getByRole("button", { name: "Run 'idle'" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Stop 'idle'" })).not.toBeInTheDocument();
 });

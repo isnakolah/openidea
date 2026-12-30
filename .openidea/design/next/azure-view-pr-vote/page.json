@@ -20,5 +20,6 @@
         { "id": "usual", "title": "Usual", "height": 1170 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Review: a vote and Send, both hosts" }
 }

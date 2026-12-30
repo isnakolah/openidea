@@ -5,14 +5,9 @@
  * In the desktop app it has its own native window (`new-project-<parent>`, see `newProjectWindow.tsx`), which hands
  * what it made back to its project window; remote windows and the browser build show it as a dialog in the page.
  */
-import { emitTo } from "@tauri-apps/api/event";
-import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { create } from "zustand";
-import { call, commands, isTauri } from "@/platform/ipc";
 import { useTx } from "@/platform/i18n";
-import { logError } from "@/platform/errorLog";
-import { isRemoteWindow } from "@/platform/remote";
+import type { MavenParentOption } from "@/platform/mavenParent";
 import {
   loadGenerators,
   projectKindList,
@@ -25,64 +20,21 @@ import {
 import { closeUnlessUnsaved, KindForm, withCancel } from "@/workbench/newProject/holders";
 import { NO_FRAME, PaneHost, paneStyles, type PaneFrame } from "@/workbench/newProject/Pane";
 import { forgetPlace } from "@/workbench/newProject/place";
-import { windowBackgroundHex } from "@/workbench/theme";
 import { WindowDialogFrame } from "@/workbench/WindowDialogFrame";
 import { Dialog, SplitGroup, SplitHandle, SplitPanel } from "@/ui";
-import { leaveRequest, NEW_PROJECT_REQUEST } from "./newProjectRequest";
 import { NewProjectList, type Choice } from "./NewProjectList";
 import type { Values } from "./newProjectTemplate";
 import { TemplatePane, type GeneratorPreset, type TemplatePaneProps } from "./TemplatePane";
-import { openProjectWithPolicy } from "./windows";
+import { useNewProject } from "./newProjectState";
 import styles from "./newProject.module.css";
 
+export type { GeneratorPreset } from "./TemplatePane";
+
 const NOTHING_ASKED: NewProjectRequest = {};
-const useNewProject = create<{ open: boolean; request: NewProjectRequest }>(() => ({
-  open: false,
-  request: NOTHING_ASKED,
-}));
-const showInPage = (request: NewProjectRequest) => useNewProject.setState({ open: true, request });
-
-/** Sent by the New Project window to its project window with the created folder. */
-export const NEW_PROJECT_CREATED = "openidea://new-project/created";
-
-/** File › New Project…: its own window in the desktop app, else a dialog in this page. */
-export function showNewProject(request: NewProjectRequest = NOTHING_ASKED) {
-  if (!isTauri() || isRemoteWindow()) return showInPage(request);
-  const self = getCurrentWebviewWindow().label;
-  leaveRequest(self, request);
-  void call(commands.windowOpenNewProject(windowBackgroundHex()))
-    // A window that is open already takes it now; a new one, once it is there.
-    .then(() => emitTo(`new-project-${self}`, NEW_PROJECT_REQUEST, request))
-    .catch((e: unknown) => {
-      logError("cannot open the New Project window", e);
-      showInPage(request);
-    });
-}
-
-/** Opens a project the New Project window created, like the in-page dialog does. */
-export function openCreatedProject(dir: string) {
-  void getCurrentWebviewWindow()
-    .setFocus()
-    .catch(() => {});
-  return openProjectWithPolicy(dir);
-}
+const NO_MAVEN_PARENTS: readonly MavenParentOption[] = [];
 
 export function NewProjectOverlay() {
   const { open, request } = useNewProject();
-  useEffect(() => {
-    if (!isTauri()) return;
-    let disposed = false;
-    let off: (() => void) | undefined;
-    void getCurrentWebviewWindow()
-      .listen<{ dir: string }>(NEW_PROJECT_CREATED, ({ payload }) => {
-        void openCreatedProject(payload.dir).catch((e: unknown) => logError("cannot open the new project", e));
-      })
-      .then((u) => (disposed ? u() : (off = u)));
-    return () => {
-      disposed = true;
-      off?.();
-    };
-  }, []);
   const close = useCallback(() => useNewProject.setState({ open: false }), []);
   return open ? <NewProjectDialog request={request} onClose={close} /> : null;
 }
@@ -163,6 +115,7 @@ export function NewProjectDialog({
   moduleRoot,
   preset,
   location,
+  mavenParents = NO_MAVEN_PARENTS,
 }: {
   onClose: () => void;
   standalone?: boolean;
@@ -174,6 +127,8 @@ export function NewProjectDialog({
   moduleRoot?: string;
   preset?: GeneratorPreset;
   location?: string;
+  /** Maven POMs that can own a generated module. Only used by New Module. */
+  mavenParents?: readonly MavenParentOption[];
 }) {
   const tx = useTx();
   const isModule = moduleRoot !== undefined;
@@ -285,6 +240,7 @@ export function NewProjectDialog({
                 moduleRoot={moduleRoot}
                 preset={preset}
                 location={location}
+                mavenParents={mavenParents}
                 onClose={onClose}
                 onShow={noKind}
                 onFrame={onFrame}

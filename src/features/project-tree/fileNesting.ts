@@ -22,17 +22,16 @@ export interface FileNestingConfig {
   rules: readonly FileNestingRule[];
 }
 
-/** The rules before the .NET ones: a saved copy of exactly these takes the new defaults. */
+/** The first default rules, before the .NET ones: a saved copy of exactly these takes the new defaults. */
 const FIRST_DEFAULT_RULES: readonly FileNestingRule[] = [
   { parent: ".go", child: "_test.go" },
   { parent: ".tsx", child: ".test.tsx" },
   { parent: ".css", child: ".css.map" },
 ];
 
-export const DEFAULT_FILE_NESTING_RULES: readonly FileNestingRule[] = [
-  ...FIRST_DEFAULT_RULES,
-  // .NET, as Rider nests them: code-behind and generated code under the file they belong to,
-  // a class's partial files under its file, and per-environment settings under the base ones.
+// .NET, as Rider nests them: code-behind and generated code under the file they belong to,
+// a class's partial files under its file, and per-environment settings under the base ones.
+const DOTNET_RULES: readonly FileNestingRule[] = [
   { parent: ".razor", child: ".razor.cs" },
   { parent: ".razor", child: ".razor.css" },
   { parent: ".razor", child: ".razor.js" },
@@ -43,6 +42,36 @@ export const DEFAULT_FILE_NESTING_RULES: readonly FileNestingRule[] = [
   { parent: ".resx", child: ".Designer.cs" },
   { parent: ".cs", child: ".*.cs" },
   { parent: ".json", child: ".*.json" },
+];
+
+/** Earlier default rule sets: a saved copy of exactly one of these was never edited and takes the new defaults. */
+const EARLIER_DEFAULT_RULES: readonly (readonly FileNestingRule[])[] = [
+  FIRST_DEFAULT_RULES,
+  [...FIRST_DEFAULT_RULES, ...DOTNET_RULES],
+];
+
+const nest = (parent: string, ...children: string[]) => children.map((child) => ({ parent, child }));
+
+/** What a TypeScript compiler writes next to a source file, or a minifier next to a script. */
+const COMPILED = [".js", ".js.map", ".d.ts", ".d.ts.map"];
+const MINIFIED = [".min.js", ".min.js.map"];
+
+/**
+ * In order: a source file takes its whole output before the output's own files nest under a script,
+ * and a minified file goes under its script before it can take its own source map.
+ */
+export const DEFAULT_FILE_NESTING_RULES: readonly FileNestingRule[] = [
+  ...nest(".go", "_test.go"),
+  ...nest(".tsx", ".test.tsx", ".jsx", ".jsx.map", ...COMPILED, ...MINIFIED),
+  ...nest(".ts", ...COMPILED, ...MINIFIED),
+  ...nest(".mts", ".mjs", ".mjs.map", ".d.mts", ".d.mts.map"),
+  ...nest(".cts", ".cjs", ".cjs.map", ".d.cts", ".d.cts.map"),
+  ...nest(".js", ...MINIFIED, ".js.map", ".d.ts", ".d.ts.map"),
+  ...nest(".scss", ".css", ".css.map", ".min.css", ".min.css.map"),
+  ...nest(".sass", ".css", ".css.map", ".min.css", ".min.css.map"),
+  ...nest(".less", ".css", ".css.map", ".min.css", ".min.css.map"),
+  ...nest(".css", ".min.css", ".min.css.map", ".css.map"),
+  ...DOTNET_RULES,
 ];
 
 // On by default with the .NET rules, as in Rider.
@@ -59,10 +88,12 @@ function readConfig(): FileNestingConfig {
     if (!raw) return DEFAULT_FILE_NESTING;
     const parsed = JSON.parse(raw) as Partial<FileNestingConfig>;
     const rules = validRules(parsed.rules ?? []);
-    // Rules never edited since the .NET ones were added get them too.
+    // Rules never edited since an earlier default get the current defaults.
     return {
       enabled: parsed.enabled === true,
-      rules: sameRules(rules, FIRST_DEFAULT_RULES) ? [...DEFAULT_FILE_NESTING_RULES] : rules,
+      rules: EARLIER_DEFAULT_RULES.some((earlier) => sameRules(rules, earlier))
+        ? [...DEFAULT_FILE_NESTING_RULES]
+        : rules,
     };
   } catch {
     return DEFAULT_FILE_NESTING;
@@ -161,21 +192,23 @@ export function nestSiblings(nodes: readonly ProjectNode[], rules: readonly File
     if (!parentByStem.size) continue;
     // Shorter names first: whether `Button.dark.tsx` nests is known before its own variants look for a parent.
     const order = rule.child.includes("*") ? [...files].sort((a, b) => a.label.length - b.label.length) : files;
-    const nestedNow = new Set<ProjectNode>();
     for (const child of order) {
       if (parentOf.has(child) || childrenOf.has(child)) continue;
       for (const stem of childStems(child.label, rule.child)) {
         const parent = parentByStem.get(stem);
         if (!parent || parent === child || parentOf.has(parent)) continue;
         parentOf.set(child, parent);
-        nestedNow.add(child);
-        if (!childrenOf.has(parent)) childrenOf.set(parent, []);
+        childrenOf.set(parent, []);
         break;
       }
     }
-    for (const child of files) if (nestedNow.has(child)) childrenOf.get(parentOf.get(child)!)!.push(child);
   }
   if (!childrenOf.size) return null;
+  // In the directory's order, whichever rule nested them.
+  for (const child of files) {
+    const parent = parentOf.get(child);
+    if (parent) childrenOf.get(parent)!.push(child);
+  }
   const nested = new Map<string, ProjectNode[]>();
   const top: ProjectNode[] = [];
   for (const node of nodes) {

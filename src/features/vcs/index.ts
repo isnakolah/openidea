@@ -12,7 +12,7 @@ import { registerVcsToolWindow } from "./vcsToolWindow";
 import { installVcsArgContext } from "./vcsArgContext";
 import { installGitEnabledContext, whileVcsEnabled } from "@/platform/gitEnabled";
 import { useTodoSettings } from "@/platform/todo";
-import { editorsFor, registerEditorContribution } from "@/editor/api";
+import { registerEditorContribution } from "@/editor/api";
 import {
   editorService,
   notifications,
@@ -27,7 +27,7 @@ import {
 } from "@/workbench/contributions";
 import { provideRevisionComparisonService } from "@/workbench/gitActions";
 import { executeAction, getAction, isActionEnabled, registerActions } from "@/platform/actions";
-import { lazyComponent } from "@/ui";
+import { lazyWhen, lazyComponent } from "@/ui";
 import { commitWindowFocused, registerVcsActions } from "./actions";
 import { installPlaceRepository } from "./activeRepository";
 import { listedGroup } from "./changes";
@@ -53,23 +53,17 @@ import {
 import { annotationsShown, blameSlot } from "./blame";
 import { activateRevisionAnnotations } from "./annotateRevisionProvider";
 import { inlineBlame } from "./inlineBlame";
-import {
-  BranchWidget,
-  BranchesPopupHost,
-  STATUS_BRANCH_WIDGET,
-  StatusBranchWidget,
-  useBranchesPopup,
-} from "./BranchWidget";
-import { SyncCommitsPopupHost } from "./SyncCommitsPopup";
+import { BranchWidget, StatusBranchWidget } from "./BranchWidget";
+import { STATUS_BRANCH_WIDGET, useBranchesPopup } from "./branchesPopupState";
 import { clearUnstashConflictNotices, mergeResolved, showConflictsDialog } from "./conflictsUi";
 import { registerCompareActions } from "./compare";
 import { activateDiffViewer } from "./diffViewer";
 import { installDiffEditorHost } from "./DiffWindow";
 import { VcsDialogHost } from "./dialogs";
-import { installCloneFinishedEvents, installCloneHandoff } from "./clone";
+import { installCloneFinishedEvents, installCloneHandoff } from "./cloneHandoff";
 import { registerRepositoryKinds } from "./newProjectKinds";
 import { changeMarkers, hasLinkedHistory } from "./gutter";
-import { installHunkPopup } from "./HunkPopup";
+import { installHunkPopup } from "./hunkPopupLoader";
 import { LOCAL_HISTORY_KIND, LOCAL_SELECTION_HISTORY_KIND } from "./localHistoryKind";
 import { DIRECTORY_COMPARE_KIND, directoryCompareTitle, type DirectoryCompareData } from "./directoryCompareKind";
 import { SELECTION_HISTORY_KIND, type SelectionHistoryData } from "./selectionHistoryKind";
@@ -86,17 +80,19 @@ import { installDraftRevision, provideCommit } from "./commitSelection";
 import { activate as activateConflictBanner } from "./conflictBanner";
 import { registerWorktreeIncludeEditor } from "./worktreeInclude";
 import { activate as activateConflictMarkers } from "./conflictMarkers";
+import { activate as activateShallowBanner } from "./shallowBanner";
 import { MergeRebaseWidget } from "./MergeRebaseWidget";
 import { installFileConfirmations } from "./confirmations";
 import { installIgnoredAdditions } from "./ignoredAdditions";
 import { installIncomingCheck } from "./incoming";
 import { closeLogTab, installGitLog, selectGitTab, useGitLog } from "./logStore";
-import { installSvnToolWindow } from "./svnWorkingCopies";
+import { installSvnToolWindow } from "./svnDetection";
 import {
   currentRepoRoot,
   annotateLabel,
   existsOnDisk,
   installVcsStore,
+  lostRoots,
   trackOtherVcsRoots,
   onConflictsChanged,
   onConflictsCleared,
@@ -124,6 +120,17 @@ import { copyRepositoryPathActions, registerCopyRepositoryPath } from "./copyRep
 import { activateSettingsPages } from "./settingsPages";
 import { registerStagedEditor } from "./StagedEditor";
 import { provideVcsServices } from "./services";
+import { useSyncCommits } from "./syncCommitsState";
+
+const BranchesPopupHost = lazyWhen(
+  () => useBranchesPopup((s) => s.open),
+  () => import("./BranchesPopup").then((m) => m.BranchesPopupHost),
+);
+
+const SyncCommitsPopupHost = lazyWhen(
+  () => useSyncCommits((s) => s.source !== null),
+  () => import("./SyncCommitsPopup").then((m) => m.SyncCommitsPopupHost),
+);
 
 /** The Resolve/Continue/Abort buttons exist in the title bar only while there is something to resolve. */
 function trackMergeRebaseItem(): () => void {
@@ -200,7 +207,7 @@ export function trackCommitWindow(): () => void {
         icon: "toolwindow-commit",
         anchor: "left",
         order: 1,
-        component: lazyComponent(() => import("./CommitView").then((m) => m.CommitToolWindow), { prefetch: true }),
+        component: lazyComponent(() => import("./CommitView").then((m) => m.CommitToolWindow)),
         headerContent: lazyComponent(() => import("./CommitView").then((m) => m.CommitTabs)),
         tabsReplaceTitle: true,
         useBadge: () => {
@@ -279,6 +286,7 @@ function registerGitContributions(): () => void {
         },
       },
     ]),
+    activateShallowBanner(),
     trackCommitWindow(),
     trackSortAndCommit(),
     registerVcsToolWindow(),
@@ -288,23 +296,21 @@ function registerGitContributions(): () => void {
       id: "vcs.changeMarkers",
       order: 60,
       extensions: (ctx) => [changeMarkers(ctx), blameSlot(), inlineBlame(ctx)],
+      findPreviewGutter: blameSlot(),
     }),
     registerMenuGroup({
       id: "vcs.gutter",
       menus: ["editorGutter"],
       order: 10,
-      items: (_menu, { paths: [path] }) => {
+      items: (_menu, { paths: [path], gutterView: view }) => {
         const action = getAction("vcs.annotate");
-        if (!path || !action || !isActionEnabled(action, undefined, path)) return [];
-        const editors = editorsFor(path);
-        const shown = editors.some((h) => annotationsShown(h.view));
-        const label = editors.some(({ view }) => hasLinkedHistory(view.state))
-          ? "Annotate with Git Blame"
-          : annotateLabel(path);
+        const target = { path, view };
+        if (!path || !view || !action || !isActionEnabled(action, undefined, target)) return [];
+        const label = hasLinkedHistory(view.state) ? "Annotate with Git Blame" : annotateLabel(path);
         return [
           {
-            label: shown ? "Close Annotations" : label,
-            run: () => void executeAction("vcs.annotate", path),
+            label: annotationsShown(view) ? "Close Annotations" : label,
+            run: () => void executeAction("vcs.annotate", target),
           },
         ];
       },
@@ -410,11 +416,12 @@ export function installUnavailableReposNotice(): () => void {
     }
   };
   // A worktree that is shown is no directory mapping: the title bar and the Commit window say what it lacks.
-  const mapped = (s: Pick<VcsState, "unavailableRoots" | "place">) =>
-    s.place && !s.place.own ? NO_ROOTS : s.unavailableRoots;
+  const mapped = (s: Pick<VcsState, "unavailableRoots" | "deletedRoots" | "place">) =>
+    s.place && !s.place.own ? NO_ROOTS : lostRoots(s);
   sync(mapped(useVcs.getState()));
   const unsub = useVcs.subscribe((s, prev) => {
-    if (s.unavailableRoots !== prev.unavailableRoots || s.place !== prev.place) sync(mapped(s));
+    if (s.unavailableRoots !== prev.unavailableRoots || s.deletedRoots !== prev.deletedRoots || s.place !== prev.place)
+      sync(mapped(s));
   });
   return () => {
     unsub();

@@ -20,5 +20,6 @@
         { "id": "usual", "title": "Usual", "height": 1384 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Review: the narrowest" }
 }

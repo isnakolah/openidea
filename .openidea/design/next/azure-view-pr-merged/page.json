@@ -24,5 +24,6 @@
         { "id": "release-the-hold", "title": "Release the Hold…" }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Review: merged, then delivered" }
 }

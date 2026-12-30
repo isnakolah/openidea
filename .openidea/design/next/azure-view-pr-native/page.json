@@ -20,5 +20,6 @@
         { "id": "usual", "title": "Usual", "height": 2029 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Review: the code is the IDE’s own" }
 }

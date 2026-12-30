@@ -13,6 +13,7 @@ import {
   SearchField,
   firstSelectable,
   fuzzyMatch,
+  fuzzyMatchHit,
   listNavigate,
   T,
   type MenuItem,
@@ -66,6 +67,7 @@ import controlStyles from "./RunControl.module.css";
 import styles from "./Run.module.css";
 import { tx } from "@/platform/i18n";
 import { confirm } from "@/workbench/messages";
+import { chooserClosed } from "./chooserClosed";
 
 type Row =
   /** A labelled group (collapsible when `group` is set), or a thin separator when `label` is empty. */
@@ -120,8 +122,12 @@ export function buildRows(
   const matching = (list: readonly RunConfig[]) =>
     list
       .filter((c) => !running.has(c.id))
-      .map((c) => ({ c, indices: query ? fuzzyMatch(cmakeConfigName(c), query) : null }))
-      .filter((x) => !query || x.indices);
+      .map((c) => {
+        const hit = query ? fuzzyMatchHit(cmakeConfigName(c), query) : { indices: [], layout: false };
+        return { c, indices: hit ? hit.indices : null, layout: hit?.layout ?? false };
+      })
+      .filter((x) => !query || x.indices)
+      .sort((a, b) => Number(a.layout) - Number(b.layout));
   const pushGroup = (label: string | null, key: string, list: readonly RunConfig[], prefix = "c", group?: string) => {
     const matched = matching(list);
     if (matched.length === 0) return;
@@ -183,7 +189,7 @@ export function buildRows(
       pushGroup(group.label, `s:${group.kind}`, group.configs, "c", `kind:${group.kind}`);
   }
   // IDEA: the permanent "Current File" entry (runs the active file's context) follows the configurations.
-  const currentIndices = query ? fuzzyMatch(CURRENT_FILE_LABEL, query) : null;
+  const currentIndices = query ? (fuzzyMatchHit(CURRENT_FILE_LABEL, query)?.indices ?? null) : null;
   if ((!cmake || configs.some((c) => !isCMakeProjectConfig(c))) && (!query || currentIndices)) {
     if (rows.length) rows.push({ type: "section", key: "sep:current", label: "" });
     rows.push({ type: "current", key: "current", indices: currentIndices });
@@ -235,16 +241,6 @@ const isLiveRow = (r: Row | undefined) => r?.type === "run" || r?.type === "proc
 const runningTitle = (count: number) => tx`Running · ${count}`;
 
 const heightOf = (r: Row, rowHeight: number) => (r.type === "section" && !r.label ? SEPARATOR : rowHeight);
-
-let closedAt = 0;
-/** The chooser closed within the last moment (a click on its own anchor shouldn't reopen it). */
-export function chooserJustClosed(): boolean {
-  return Date.now() - closedAt < 250;
-}
-function close() {
-  closedAt = Date.now();
-  useRun.setState({ chooserOpen: false });
-}
 
 function anchorElement(): Element | { x: number; y: number } {
   return document.querySelector("[data-run-control]") ?? { x: Math.round(window.innerWidth / 2) - 150, y: 40 };
@@ -377,6 +373,10 @@ function ConfigChooser() {
   // Runs of other places come and go while the chooser is open: the row stays the same one.
   const kept = placed && active.key !== null ? rows.findIndex((r) => r.key === active.key) : -1;
   const at = kept < 0 ? active.index : kept;
+  const close = () => {
+    chooserClosed();
+    useRun.setState({ chooserOpen: false });
+  };
   // Negative: the first row that can be selected (on opening without a visible selection, after a search).
   const clamped = at < 0 ? firstSelectable(rows, isSection) : Math.min(at, rows.length - 1);
   const numbers = useMemo(

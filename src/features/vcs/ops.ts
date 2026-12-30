@@ -38,6 +38,9 @@ import {
   useVcs,
   vcsKindOf,
 } from "./store";
+import { errorMessage } from "./errorMessage";
+
+export { errorMessage };
 
 // ---------------------------------------------------------------------------
 // Console (Git tool window → Console tab)
@@ -85,10 +88,6 @@ export function clearConsole() {
   useVcsConsole.setState({ lines: [] });
 }
 
-export function errorMessage(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
-}
-
 /** Feedback for an explicit Git command stays visible when background VCS notifications are muted. */
 export function notify(n: Omit<Parameters<NotificationService["notify"]>[0], "group" | "userInitiated">) {
   // Hook output (linters, test runners) is often coloured; a balloon shows it as plain text.
@@ -124,6 +123,18 @@ export interface OpOptions<T> {
   quiet?: boolean;
   /** Called with the failure message; returning true suppresses the error balloon. */
   onError?: (message: string, error: unknown) => boolean | Promise<boolean>;
+}
+
+let stageQueue: Promise<void> = Promise.resolve();
+
+/** Serial only the index-writing `vcsStage` calls; the rest of each Git operation stays independent. */
+export function stageInOrder<T>(task: () => Promise<T>): Promise<T> {
+  const run = stageQueue.then(task, task);
+  stageQueue = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
 }
 
 /** Runs `fn`, logging to the console and reporting failures. `undefined` on error. */
@@ -174,6 +185,16 @@ export async function saveAll(written?: Set<string>): Promise<void> {
     // Saving is best effort; git then works on what is on disk.
   }
   await flushChangelists();
+}
+
+/** Refresh in Local Changes: unsaved edits are saved first, so the files they are in get listed. */
+export async function refreshChanges(): Promise<void> {
+  try {
+    await saveAll();
+  } catch {
+    // Reported by `saveAll`; what is on disk is still read again.
+  }
+  await refreshNow();
 }
 
 export function startShelfBatch(targets: readonly (string | null)[], enabled = true) {
@@ -367,6 +388,8 @@ export async function runRemoteRound<Op extends RemoteOp>(
     return null;
   }
   const [progressText, doneTitle] = REMOTE_TITLE[first.op];
+  // As plain text, "Delete … failed" could be matched by the catalog's "Delete {name}".
+  const failedTitle = doneTitle.startsWith("Delete ") ? tx`${txPart(doneTitle)} failed` : `${doneTitle} failed`;
   const isFetch = first.op === "fetch" || first.op === "fetchRemote";
   const project = useProject.getState().project;
   const state = useVcs.getState();
@@ -641,7 +664,7 @@ export async function runRemoteRound<Op extends RemoteOp>(
             ? tx("Push partially failed")
             : first.op === "unshallow"
               ? tx("Could not fetch full Git history")
-              : `${doneTitle} failed`;
+              : failedTitle;
         const help = await githubHttpsFailureHelp(remaining.map(({ error }) => errorMessage(error)));
         if (cancelRequested || useProject.getState().project !== project)
           throw new IpcError({ kind: "cancelled", message: "cancelled" });
@@ -716,7 +739,7 @@ export async function runRemoteRound<Op extends RemoteOp>(
       notify({
         level: "error",
         key: "vcs.remote",
-        title: `${doneTitle} failed`,
+        title: failedTitle,
         body: message,
         actions: actions.length ? actions : undefined,
       });

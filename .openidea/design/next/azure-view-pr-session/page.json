@@ -21,5 +21,6 @@
         { "id": "review-work-from-a-ticket", "title": "Review: work from a ticket" }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Review: an agent session" }
 }

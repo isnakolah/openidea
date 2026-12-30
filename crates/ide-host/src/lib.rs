@@ -49,6 +49,7 @@ pub(crate) mod singleflight;
 pub mod svn;
 pub mod swarm_machines;
 mod swiftlint;
+mod sync_output;
 pub mod trust;
 mod ts_code_style;
 mod tsc_watch;
@@ -166,7 +167,7 @@ pub struct Host {
     pub dependency_versions: Arc<ide_workspace::dependencies::VersionCache>,
     pub pypi_names: Arc<ide_workspace::dependencies::pypi::NameCache>,
     pub terminals: TerminalManager,
-    pub processes: ProcessManager,
+    pub processes: Arc<ProcessManager>,
     /// Debug sessions (adapters run on this machine, next to the project).
     pub debugger: Arc<ide_dap::DebugManager>,
     /// Heap snapshots open in any window, captured from a debug session or opened from a file.
@@ -425,7 +426,7 @@ impl Host {
             pypi_names: Arc::new(ide_workspace::dependencies::pypi::NameCache::new(data_dir.join("cache"))),
             // Sessions, runs and terminals report to the window that started them (`window_sink`).
             terminals: TerminalManager::new(),
-            processes: ProcessManager::new(),
+            processes: Arc::new(ProcessManager::new()),
             debugger: {
                 // Downloaded .NET symbols and Source Link files; ILSpy for assemblies without.
                 ide_dap::set_cache_root(local_data_dir.join("cache"));
@@ -468,6 +469,9 @@ impl Host {
             checkout_slots: checkout_ports::CheckoutSlots::new(&data_dir_for_slots),
         };
         host.apply_proxy();
+        // Children can't read a PAC script: they get a local proxy that follows it.
+        #[cfg(target_os = "macos")]
+        ide_core::process::set_auto_proxy(ide_http::child_proxy_url);
         host.apply_added_jdks();
         host.apply_git_executable();
         host.apply_worktree_dependencies();
@@ -1439,6 +1443,7 @@ mod tests {
                         port: None,
                         stderr: Arc::default(),
                         program_output: None,
+                        elevated: None,
                     })
                 })
             }
@@ -1477,6 +1482,7 @@ mod tests {
             cwd: Some(cwd.into()),
             env: Default::default(),
             extra_json: None,
+            elevated: false,
         };
 
         let other_id = ops::debug::debug_start(&host, "other", launch_cfg(&root_b)).await.unwrap();
@@ -1528,6 +1534,7 @@ mod tests {
                         port: None,
                         stderr: Arc::default(),
                         program_output: None,
+                        elevated: None,
                     })
                 })
             }
@@ -1570,6 +1577,7 @@ mod tests {
             cwd: Some(root.clone().into()),
             env: Default::default(),
             extra_json: Some(serde_json::json!({ "cargo": { "args": ["build", "--bin", "slowbuild"] } }).to_string()),
+            elevated: false,
         };
         let start = tokio::spawn({
             let host = host.clone();
@@ -1624,6 +1632,7 @@ mod tests {
                         port: None,
                         stderr: Arc::default(),
                         program_output: None,
+                        elevated: None,
                     })
                 })
             }
@@ -1649,6 +1658,7 @@ mod tests {
             cwd: Some(root.clone().into()),
             env: Default::default(),
             extra_json: None,
+            elevated: false,
         };
         let id = ops::debug::debug_start(&host, "main", cfg).await.unwrap();
         assert_eq!(

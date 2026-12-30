@@ -26,6 +26,7 @@ import {
   stageLocalDogfoodServer,
   type DogfoodRemoteArgs,
 } from "./dogfood-remote.ts";
+import { fluentTheme, hashFile, profileFiles, runtimeFiles } from "./windows/bundle.ts";
 import { dogfoodBuildInfo, previousBuildCommit, writeInstallRecord } from "./dogfoodNotes.ts";
 
 export const DEFAULT_DOGFOOD_APP_NAME = "openidea_dogfood";
@@ -160,8 +161,14 @@ export function dogfoodCliArgs(
   appName: string,
   iconPaths: readonly string[],
   platform: NodeJS.Platform = process.platform,
+  windowsFiles?: Record<string, string>,
 ): string[] {
-  const config = JSON.stringify(dogfoodTauriConfig(appName, iconPaths));
+  const base = dogfoodTauriConfig(appName, iconPaths);
+  const config = JSON.stringify(
+    platform === "darwin" && windowsFiles
+      ? { ...base, bundle: { ...base.bundle, macOS: { files: windowsFiles } } }
+      : base,
+  );
   if (platform === "darwin") {
     return ["build", "--bundles", "app", "--config", config];
   }
@@ -360,11 +367,54 @@ export function dogfoodInstallRecordPath(): string {
   return join(resolveAppDirs().localDataDir, "dogfood-install.json");
 }
 
+/** Local builds can embed a Wine distribution. Never include the user's Wine prefix. */
+export function windowsDeploymentFiles(root: string, runtime: string): Record<string, string> {
+  const files: Record<string, string> = { "Resources/windows/publish.sh": "../scripts/windows/publish.sh" };
+  if (!runtime) return files;
+  const wine = realpathSync(runtime);
+  for (const required of [...runtimeFiles, "share/licenses"]) {
+    if (!existsSync(join(wine, required))) throw new Error(`Missing Wine component ${required} in ${wine}`);
+  }
+  const output = join(root, "target", "dogfood-windows");
+  mkdirSync(output, { recursive: true });
+  const profile = join(root, "scripts/windows/profile");
+  const theme = join(output, "FluentLight.msstyles");
+  writeFileSync(theme, fluentTheme(wine, profile));
+  files["Resources/windows/environment.sh"] = "../scripts/windows/environment.sh";
+  files["Resources/windows/profile/FluentLight.msstyles"] = "../target/dogfood-windows/FluentLight.msstyles";
+  for (const name of profileFiles) {
+    files[`Resources/windows/profile/${name}`] = `../scripts/windows/profile/${name}`;
+  }
+  writeFileSync(
+    join(output, "profile.sha256"),
+    [
+      ...profileFiles.map((name) => `${hashFile(join(profile, name))}  ${name}\n`),
+      `${hashFile(theme)}  FluentLight.msstyles\n`,
+    ].join(""),
+  );
+  writeFileSync(
+    join(output, "runtime.sha256"),
+    runtimeFiles.map((name) => `${hashFile(join(wine, name))}  ${name}\n`).join(""),
+  );
+  const archive = join(output, "wine.tar.gz");
+  runChecked("/usr/bin/tar", ["-czf", archive, "-C", wine, "bin", "lib", "share"]);
+  writeFileSync(join(output, "wine.sha256"), hashFile(archive) + "\n");
+  for (const name of ["wine.tar.gz", "wine.sha256", "runtime.sha256", "profile.sha256"]) {
+    files[`Resources/windows/${name}`] = `../target/dogfood-windows/${name}`;
+  }
+  return files;
+}
+
 /** Builds the app with the commits since the installed build as its What's New; returns its commit. */
 export function buildDogfood(root: string, appName: string): string | null {
   const iconsDir = join(root, "target", "dogfood-icons");
   const iconPaths = generateDogfoodIcons(root, iconsDir);
-  const args = dogfoodCliArgs(appName, iconPaths);
+  const localWine = join(homedir(), "Library/Application Support/Wine Launcher/frame/wine-12.0-rc3");
+  const files =
+    process.platform === "darwin"
+      ? windowsDeploymentFiles(root, process.env.DOGFOOD_WINE_DIR?.trim() ?? (existsSync(localWine) ? localWine : ""))
+      : undefined;
+  const args = dogfoodCliArgs(appName, iconPaths, process.platform, files);
   const { installPath } = dogfoodPaths(cargoTargetDir(root), appName);
   // DOGFOOD_NOTES_SINCE=<commit> lists the changes since that commit instead of the installed build.
   const since =

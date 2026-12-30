@@ -20,5 +20,6 @@
         { "id": "usual", "title": "Usual", "height": 1208 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Review: write a comment" }
 }

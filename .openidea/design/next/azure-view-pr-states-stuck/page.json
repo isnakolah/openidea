@@ -20,5 +20,6 @@
         { "id": "usual", "title": "Usual", "height": 1704 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "States, samples: what stands in the way" }
 }

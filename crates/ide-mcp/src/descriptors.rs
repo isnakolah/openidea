@@ -222,6 +222,7 @@ pub const DESCRIPTORS: &[ToolDescriptor] = &[
     d("xdebug_list_breakpoints", K::Read, None, None, "Breakpoints", S::Debug),
     d("xdebug_get_threads", K::Read, None, None, "Threads", S::Debug),
     d("xdebug_get_stack", K::Read, None, None, "Stack", S::Debug),
+    d("xdebug_get_console_output", K::Read, None, None, "Debug console", S::Debug),
     d("xdebug_get_frame_values", K::Read, None, None, "Frame values", S::Debug),
     d("xdebug_get_value_by_path", K::Read, None, None, "Variable value", S::Debug),
     d("xdebug_evaluate_expression", K::Read, None, None, "Evaluate {expression}", S::Debug),
