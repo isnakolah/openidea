@@ -60,6 +60,16 @@ const SOURCES = ["source", "reads", "brought", "read", "leave", "again", "open"]
 const toSection = (name: string) => (page: Page) =>
   page.getByRole("navigation", { name: "Factory sections" }).getByRole("button", { name }).click();
 
+/** The sources of the scene say nothing about what is read there. */
+const withWhatIsRead = (page: Page) =>
+  page.evaluate(async () => {
+    const path = "/src/features/factory/store.ts";
+    const { useFactory } = await import(path);
+    const { factory } = useFactory.getState();
+    const sources = factory.sources.map((s: object) => ({ ...s, detail: "Tickets and their comments" }));
+    useFactory.setState({ factory: { ...factory, sources } });
+  });
+
 interface Case {
   scene: string;
   /** From the scene to the table. */
@@ -134,7 +144,14 @@ const CASES: Case[] = [
   ...[
     { width: 580, gone: [] },
     { width: 540, gone: ["brought"] },
-    { width: 420, gone: ["brought", "reads"], inRows: SOURCES.filter((col) => col !== "brought") },
+    // An empty cell takes no line of its own; with words it stands under the name.
+    { width: 420, gone: ["brought", "reads"] },
+    {
+      width: 430,
+      go: withWhatIsRead,
+      gone: ["brought", "reads"],
+      inRows: SOURCES.filter((col) => col !== "brought"),
+    },
   ].map((at) => ({ scene: "FactorySourcesNarrow", table: "Sources", all: SOURCES, ...at })),
 ];
 
@@ -143,6 +160,7 @@ for (const { scene, go, table: name, width, all, gone, inRows } of CASES)
     const done = await open(page, scene);
     await go?.(page);
     const table = page.getByRole("table", { name, exact: true });
+    if (go === withWhatIsRead) await expect(table.getByText("Tickets and their comments").first()).toBeVisible();
     await setWidth(table, width);
     const head = all.filter((col) => !gone.includes(col));
     const before = await shown(table);

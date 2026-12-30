@@ -48,8 +48,8 @@ describe("words that are read whole", () => {
   });
 
   it("what was given for one attempt, and the model of a look-back", () => {
-    for (const n of [2, 3, 4])
-      expect(given("TeamPage.module.css", `.grants [role="cell"]:nth-child(${n})`)).toMatch(/white-space: normal/);
+    for (const col of ["what", "given", "used"])
+      expect(given("TeamPage.module.css", `.grants [role="cell"][data-col="${col}"]`)).toMatch(/white-space: normal/);
     expect(given("health/rules.module.css", ".models > div > span:nth-child(2)")).toMatch(/white-space: normal/);
   });
 });
@@ -90,6 +90,6 @@ it("tells unsaved from waiting in the narrow list of sections: a ring and a dot"
 
 it("puts what a source gives under its name where the column has no room", () => {
   const css = read("records.module.css");
-  expect(given("records.module.css", '.sources [role="cell"]:nth-child(2)')).toMatch(/grid-row: 2/);
-  expect(rulesOf(css, '.sources [role="columnheader"]:nth-child(2)').join()).toMatch(/display: none/);
+  expect(given("records.module.css", '.sources [role="cell"][data-col="reads"]')).toMatch(/grid-row: 2/);
+  expect(rulesOf(css, '.sources [role="columnheader"][data-col="reads"]').join()).toMatch(/display: none/);
 });
