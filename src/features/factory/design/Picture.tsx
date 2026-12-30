@@ -33,8 +33,8 @@ const Paper = memo(function Paper({ html, title, size, scale, live, tabIndex = -
   const page = useRef<HTMLIFrameElement>(null);
   const [isLoaded, setLoaded] = useState(false);
   const [isPainted, setPainted] = useState(false);
-  // It is told when it is loaded, which is before it is painted, and out of view it is not painted at all: that is
-  // done when the second frame in view begins.
+  // It is told when it is loaded, which is before it is painted, and out of view it is not painted, or not kept so:
+  // each time it comes into view that is done when the second frame begins.
   useEffect(() => {
     if (!isLoaded) return;
     let wait = 0;
@@ -50,6 +50,7 @@ const Paper = memo(function Paper({ html, title, size, scale, live, tabIndex = -
     const inView = new IntersectionObserver((told) => {
       cancelAnimationFrame(wait);
       if (told.at(-1)!.isIntersecting) paintedSoon();
+      else setPainted(false);
     });
     inView.observe(page.current!);
     return () => {

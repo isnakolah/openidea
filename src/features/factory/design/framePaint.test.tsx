@@ -74,7 +74,7 @@ it.each([
   expect(below()).toBe(ground);
 });
 
-it("is not taken for painted before it was in view", async () => {
+it("is taken for painted only while it is in view, two frames after it came there", async () => {
   let tell = (_: boolean) => {};
   vi.stubGlobal(
     "IntersectionObserver",
@@ -97,6 +97,13 @@ it("is not taken for painted before it was in view", async () => {
   tell(true);
   await nextFrame();
   expect(page()).not.toHaveAttribute("data-painted");
+  await nextFrame();
+  expect(page()).toHaveAttribute("data-painted");
+
+  act(() => tell(false));
+  expect(page()).not.toHaveAttribute("data-painted");
+  tell(true);
+  await nextFrame();
   await nextFrame();
   expect(page()).toHaveAttribute("data-painted");
 });
