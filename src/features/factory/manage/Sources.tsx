@@ -110,13 +110,13 @@ function Row({ source, factory, brought, asked, busy, open, onToggle, onRead, on
       tip={last}
       cells={
         <>
-          <Cell>
+          <Cell col="source">
             <span className={own.line}>
               <Icon name={iconOf(source)} size={16} />
               <span className={own.words}>{title}</span>
             </span>
           </Cell>
-          <Cell act tone={failed ? "danger" : "secondary"}>
+          <Cell col="reads" act tone={failed ? "danger" : "secondary"}>
             <span className={own.what}>{withNames(worded(source.detail))}</span>
             {page && (state === "notSignedIn" || failed) && (
               <Button size="small" className={own.small} onClick={() => void executeAction("file.settings", page)}>
@@ -124,17 +124,17 @@ function Row({ source, factory, brought, asked, busy, open, onToggle, onRead, on
               </Button>
             )}
           </Cell>
-          <Cell tone={brought ? undefined : "muted"} live>
+          <Cell col="brought" tone={brought ? undefined : "muted"} live>
             {read && brought !== undefined
               ? brought === 0
                 ? tx("Up to date")
                 : t("factory.sources.new", { count: brought })
               : changes.length > 0 && t("factory.sources.changes", { count: changes.length })}
           </Cell>
-          <Cell end tone={failed ? "danger" : "muted"} tooltip={last}>
+          <Cell col="read" end tone={failed ? "danger" : "muted"} tooltip={last}>
             {reading ? t("factory.reading") : read ? clockOrDay(lastMs) : tx(WORDS[state])}
           </Cell>
-          <Cell act>
+          <Cell col="leave" act>
             {name && (
               <IconButton
                 icon={out ? "eye" : "hide"}
@@ -146,7 +146,7 @@ function Row({ source, factory, brought, asked, busy, open, onToggle, onRead, on
               />
             )}
           </Cell>
-          <Cell act>
+          <Cell col="again" act>
             {again && (
               <IconButton
                 icon="refresh"
@@ -321,6 +321,7 @@ export function SourcesView({ factory, page = false }: { factory: FactorySnapsho
         <GridTable
           label={t("factory.sources")}
           className={own.sources}
+          names={["source", "reads", "brought", "read", "leave", "again", "open"]}
           columns="150px minmax(0, 1fr) 100px 80px 24px 24px 20px"
           head={[
             "Source",

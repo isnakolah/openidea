@@ -1,6 +1,5 @@
 /**
- * Which columns a narrow table gives up: Limits, the team, where they work, and Access given. The rules name their
- * column, so that a drawing of the page, which leaves hidden cells out, shows the same ones.
+ * Which columns the narrow tables of the Factory view give up. The rules name their column, so that a drawing of the page, which leaves hidden cells out, shows the same ones.
  */
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
@@ -26,7 +25,9 @@ const setWidth = (table: Locator, width: number) =>
 const shown = (table: Locator) =>
   table.evaluate((el) => {
     const of = (role: string) =>
-      [...el.querySelectorAll<HTMLElement>(`[role=${role}]`)].filter((c) => getComputedStyle(c).display !== "none");
+      [...el.querySelectorAll<HTMLElement>(`[role=${role}][data-col]`)].filter(
+        (c) => getComputedStyle(c).display !== "none",
+      );
     const names = (cells: HTMLElement[]) => [...new Set(cells.map((c) => c.dataset.col))];
     const [head, cells] = [of("columnheader"), of("cell")];
     const places = [...head, ...cells].map((c) => {
@@ -48,8 +49,30 @@ const TEAM = ["role", "count", "model", "effort", "fallback", "work"];
 const PLACES = ["name", "builders", "testers", "build", "tests", "now"];
 const GRANTS = ["task", "what", "given", "used", "state"];
 
+const DAYS = ["day", "bar", "spend", "cores", "memory", "disk"];
+const OWN = ["task", "files", "lines", "when", "note", "open"];
+const DRAFTS = ["files", "lines", "when", "decide", "open"];
+const VERSIONS = ["version", "task", "request", "when", "act", "open"];
+const LANDED = ["version", "task", "when", "act", "open"];
+const SKILLS = ["skill", "about", "users", "lately", "turn", "open"];
+const SOURCES = ["source", "reads", "brought", "read", "leave", "again", "open"];
+
+const toSection = (name: string) => (page: Page) =>
+  page.getByRole("navigation", { name: "Factory sections" }).getByRole("button", { name }).click();
+
+interface Case {
+  scene: string;
+  /** From the scene to the table. */
+  go?: (page: Page) => Promise<void>;
+  table: string;
+  width: number;
+  all: string[];
+  gone: string[];
+  inRows?: string[];
+}
+
 /** Without `inRows` the rows have the columns of the head; else what has no head stands under its row. */
-const CASES: { scene: string; table: string; width: number; all: string[]; gone: string[]; inRows?: string[] }[] = [
+const CASES: Case[] = [
   ...["FactoryLimits", "FactoryLimitsEdit"].flatMap((scene) =>
     [
       { width: 720, gone: [] },
@@ -71,11 +94,54 @@ const CASES: { scene: string; table: string; width: number; all: string[]; gone:
     { width: 620, gone: ["used"], inRows: GRANTS },
     { width: 460, gone: ["used", "given"], inRows: GRANTS },
   ].map((at) => ({ scene: "FactoryAccess", table: "Access given", all: GRANTS, ...at })),
+  // Between the two the days stand beside another column.
+  ...[
+    { width: 760, gone: [] },
+    { width: 700, gone: ["disk"] },
+    { width: 620, gone: [] },
+    { width: 350, gone: ["bar"] },
+  ].map((at) => ({ scene: "FactoryLimits", table: "Use by day", all: DAYS, ...at })),
+  ...[
+    { width: 580, gone: [] },
+    { width: 540, gone: ["files", "when"] },
+    { width: 420, gone: ["files", "when", "note"] },
+  ].map((at) => ({ scene: "ManualEdits", table: "Your edits on a task", all: OWN, ...at })),
+  ...[
+    { width: 460, gone: [] },
+    { width: 420, gone: ["when"] },
+  ].map((at) => ({
+    scene: "ManualEdits",
+    go: (page: Page) => page.getByRole("button", { name: "Leave It", exact: true }).click(),
+    table: "Left as drafts",
+    all: DRAFTS,
+    ...at,
+  })),
+  ...[
+    { width: 580, gone: [] },
+    { width: 540, gone: ["request"] },
+    { width: 420, gone: ["request", "when"] },
+  ].map((at) => ({ scene: "Factory", go: toSection("Versions"), table: "Versions", all: VERSIONS, ...at })),
+  // No version here came by a pull request.
+  ...[
+    { width: 460, gone: [] },
+    { width: 420, gone: ["when"] },
+  ].map((at) => ({ scene: "Restore", table: "Versions", all: LANDED, ...at })),
+  ...[
+    { width: 580, gone: [] },
+    { width: 540, gone: ["lately"] },
+    { width: 420, gone: ["lately", "about"] },
+  ].map((at) => ({ scene: "Factory", go: toSection("Skills"), table: "Skills", all: SKILLS, ...at })),
+  ...[
+    { width: 580, gone: [] },
+    { width: 540, gone: ["brought"] },
+    { width: 420, gone: ["brought", "reads"], inRows: SOURCES.filter((col) => col !== "brought") },
+  ].map((at) => ({ scene: "FactorySourcesNarrow", table: "Sources", all: SOURCES, ...at })),
 ];
 
-for (const { scene, table: name, width, all, gone, inRows } of CASES)
+for (const { scene, go, table: name, width, all, gone, inRows } of CASES)
   test(`${scene}: "${name}" at ${width} px gives up ${gone.join(", ") || "nothing"}`, async ({ page }) => {
     const done = await open(page, scene);
+    await go?.(page);
     const table = page.getByRole("table", { name, exact: true });
     await setWidth(table, width);
     const head = all.filter((col) => !gone.includes(col));
