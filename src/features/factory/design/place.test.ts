@@ -245,6 +245,17 @@ describe("the places", () => {
     expect(placed.frameByKey.get("pick/b/paid#built")!.built).toEqual({ type: "picture", digest: "picture-1" });
   });
 
+  it("put a picture alone under the option that was chosen, else under the last design", () => {
+    const { book } = named("sketch");
+    const builtOf = (short: Short) =>
+      placeBook(whole(short))
+        .frames.filter((f) => f.role === "asBuilt")
+        .map((f) => f.key);
+    expect(builtOf(book)).toEqual(["closed/banner/usual#built", "plan/two/usual#built"]);
+    const pages = book.pages!.map((p) => (p.choice ? { ...p, choice: "open" } : p));
+    expect(builtOf({ ...book, pages })).toEqual(["closed/page/usual#built", "plan/two/usual#built"]);
+  });
+
   it("name a screen that is shown again, and its original", () => {
     const placed = placeBook(whole(named("phones").book));
     expect(placed.frameByKey.get("home/table/usual@tip")).toMatchObject({

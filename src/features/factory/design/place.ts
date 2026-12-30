@@ -299,18 +299,29 @@ function stacksOf(page: DesignPage, frames: readonly DesignFrame[], built: Reado
   return drafts;
 }
 
+/**
+ * What a picture was built from that says nothing of what is on it: the chosen option, else the last design. A
+ * sketch beside options is not what they are chosen from.
+ */
+function builtFrom(stacks: readonly Draft[]): PlacedFrame | undefined {
+  const drawn = stacks.flatMap((s) => s.runs.flatMap((r) => (r.role === "built" ? [] : r.frames)));
+  const chosen = drawn.find((f) => f.chosen === true);
+  if (chosen) return chosen;
+  const open = drawn.filter((f) => f.chosen !== false);
+  const last = open.findLast((f) => f.option !== null) ?? open.at(-1);
+  return last && open.find((f) => f.frame === last.frame);
+}
+
 /** Under each design what a task built from it: the captured document, else the Tester's picture. */
 function addBuilt(stacks: readonly Draft[], built: DesignBuilt) {
-  // A picture without a word of what is on it stands under the first drawing.
-  let alone = built.frames.length === 0;
+  const from = built.frames.length === 0 ? builtFrom(stacks) : undefined;
   for (const stack of stacks) {
     const runs = new Map<string, PlacedFrame[]>();
     for (const f of stack.runs.flatMap((r) => (r.role === "built" ? [] : r.frames))) {
       if (f.chosen === false) continue;
       const found = built.frames.find((b) => b.frame === f.frame && b.state === f.state);
       const document = found?.document ?? null;
-      const picture = found || alone ? built.picture : null;
-      alone = false;
+      const picture = found || f === from ? built.picture : null;
       const digest = document ?? picture;
       if (digest === null) continue;
       const type = document === null ? "picture" : "document";

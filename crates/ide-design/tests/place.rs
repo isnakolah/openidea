@@ -465,6 +465,18 @@ fn an_option_that_was_not_chosen_keeps_its_place() {
 }
 
 #[test]
+fn a_picture_alone_stands_under_the_chosen_option_else_under_the_last_design() {
+    let mut book = case(&data("place/sketch.json")).book;
+    let built = |book: &Short| -> Vec<String> {
+        let placed = place(&whole(book));
+        placed.frames.iter().filter(|f| f.role == Role::AsBuilt).map(|f| f.key.clone()).collect()
+    };
+    assert_eq!(built(&book), ["closed/banner/usual#built", "plan/two/usual#built"]);
+    book.pages[0].choice = Some("open".into());
+    assert_eq!(built(&book), ["closed/page/usual#built", "plan/two/usual#built"]);
+}
+
+#[test]
 fn a_page_alone_keeps_each_row_on_one_line() {
     let rows = alone(&[vec![(980.0, 40.0), (3000.0, 600.0)], vec![], vec![(10.0, 10.0)]]);
     let row = |y: f64, width: f64, xs: &[f64]| AloneRow { y, title_y: y - 260.0, width, xs: xs.to_vec() };
