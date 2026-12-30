@@ -130,7 +130,7 @@ function sized() {
     /** Something appears under a line that is there already. */
     grow: (by: number) => {
       length += by;
-      act(() => watching.get(log.querySelector("[data-line]")!)!());
+      act(() => watching.get(log.firstElementChild!)!());
     },
   };
 }
