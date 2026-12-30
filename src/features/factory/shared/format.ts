@@ -19,7 +19,8 @@ export function useNow(everyMs = 30_000): number {
     const timer = setInterval(() => setAt(now()), everyMs);
     return () => clearInterval(timer);
   }, [everyMs]);
-  return at;
+  // A scene starts after the workbench is up: what was mounted before it must not stay at the real date.
+  return fixed ?? at;
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
