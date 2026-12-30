@@ -284,6 +284,18 @@ export function DesignCanvas({ id, book, label, start, marked, faded, still, not
     [...root.current!.querySelectorAll<HTMLElement>("[data-frame]")].find((el) => el.dataset.frame === key);
   const focus = () =>
     cursor === null ? focusRoot() : (buttonOf(cursor) ?? root.current)?.focus({ preventScroll: true });
+  // The editor area gives the keyboard to the tab around the large canvas, which hands it on.
+  const takeOver = useEffectEvent(focus);
+  useEffect(() => {
+    const host = large ? root.current?.closest<HTMLElement>("[data-editor-focus]") : null;
+    if (!host) return;
+    const onFocus = (e: FocusEvent) => {
+      if (e.target === host) takeOver();
+    };
+    host.addEventListener("focus", onFocus);
+    if (document.activeElement === host) takeOver();
+    return () => host.removeEventListener("focus", onFocus);
+  }, [large]);
   useEffect(() => {
     if (wanted.current === null) return;
     const button = buttonOf(wanted.current);

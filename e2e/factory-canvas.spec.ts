@@ -337,6 +337,7 @@ test("Design in the bar over the board leads to the canvas, and back to where it
   await expect(sheet(page)).toBeHidden();
   await tab("design").press("Enter");
   await expect(sheet(page)).toBeVisible();
+  await expect(sheet(page)).toBeFocused();
   await expect(current).toHaveText("Design");
   await expect(views.getByRole("button", { name: /^Design/ })).toHaveCount(1);
   await expect.poll(async () => (await seen(page)).keys.length).toBeGreaterThan(0);
