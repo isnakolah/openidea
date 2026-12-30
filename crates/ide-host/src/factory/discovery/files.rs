@@ -61,6 +61,9 @@ fn is_not_its_own(folders: &str) -> bool {
     })
 }
 
+/// Folders of documentation and of written-out pages, beside those that stay closed.
+const WRITTEN_OUT: &[&str] = &["docs", "doc", "coverage", "out", "storybook-static"];
+
 pub(in crate::factory) fn list(root: &Path, cancel: &CancellationToken) -> IdeResult<Listing> {
     let mut out = Listing::default();
     let walk = ignore::WalkBuilder::new(root)
@@ -220,15 +223,17 @@ pub(super) fn facts(root: &Path, listing: &Listing) -> ProjectFacts {
     let has = |file: &str| listing.paths.binary_search_by(|p| p.as_str().cmp(file)).is_ok();
     let mut game = false;
     let mut pages = false;
-    // How deep the nearest one lies that gave a stack.
+    // How deep the nearest one lies that says what is built. How it is packed doesn't.
     let mut nearest: Option<usize> = None;
     for path in manifests {
         let depth = path.matches('/').count();
         let at_root = depth == 0;
-        let decides = nearest.is_none_or(|n| n >= depth);
+        let is_nearest = nearest.is_none_or(|n| n >= depth);
         let file = name(path);
         let mut stack = |what: &str| {
-            nearest.get_or_insert(depth);
+            if what != "Docker" {
+                nearest.get_or_insert(depth);
+            }
             if !p.stack.iter().any(|s| s == what) {
                 p.stack.push(what.to_owned());
             }
@@ -283,10 +288,12 @@ pub(super) fn facts(root: &Path, listing: &Listing) -> ProjectFacts {
             "Package.swift" => stack("Swift"),
             "project.godot" => {
                 stack("Godot");
-                game |= decides;
+                game |= is_nearest;
             }
             "Dockerfile" => stack("Docker"),
-            "index.html" => pages |= decides,
+            "index.html" => {
+                pages |= !path.split('/').any(|f| WRITTEN_OUT.contains(&f.to_lowercase().as_str()));
+            }
             _ if file.ends_with(".csproj") => stack("C#"),
             "Makefile" | "justfile" if at_root => {
                 let run = if file == "justfile" { "just" } else { "make" };
@@ -755,7 +762,7 @@ mod tests {
     }
 
     #[test]
-    fn the_nearest_to_the_root_says_what_is_built() {
+    fn a_game_is_one_when_nothing_nearer_to_the_root_says_otherwise() {
         let rust = ("Cargo.toml", "");
         assert_eq!(read_as(&[("project.godot", "")]), says("game", &["Godot"]));
         assert_eq!(read_as(&[("project.godot", ""), rust]), says("game", &["Rust", "Godot"]), "both at the root");
@@ -764,9 +771,25 @@ mod tests {
         // A part adds to the stack all the same.
         assert_eq!(read_as(&[rust, ("viewer/project.godot", "")]), says("service", &["Rust", "Godot"]));
 
-        assert_eq!(read_as(&[("index.html", ""), rust]), says("web", &["Rust"]));
+        // How it is packed and called says nothing about what it is.
+        let packed = [("Dockerfile", ""), ("Makefile", "test:\n"), ("justfile", "test:\n"), ("game/project.godot", "")];
+        assert_eq!(read_as(&packed), says("game", &["Docker", "Godot"]));
+    }
+
+    #[test]
+    fn a_page_makes_it_web_unless_it_was_written_out() {
+        let rust = ("Cargo.toml", "");
+        for page in ["index.html", "public/index.html", "crates/shop/pages/index.html"] {
+            assert_eq!(read_as(&[rust, (page, "")]), says("web", &["Rust"]), "{page}");
+        }
         assert_eq!(read_as(&[("site/index.html", "")]), says("web", &[]));
-        assert_eq!(read_as(&[("site/index.html", ""), rust]), says("service", &["Rust"]));
+        let express = ("package.json", r#"{"dependencies":{"express":"5"}}"#);
+        assert_eq!(read_as(&[express, ("public/index.html", "")]), says("web", &["Express"]));
+        for page in
+            ["docs/index.html", "docs/site/index.html", "coverage/index.html", "web/storybook-static/index.html"]
+        {
+            assert_eq!(read_as(&[rust, (page, "")]), says("service", &["Rust"]), "{page}");
+        }
         let pages = r#"{"dependencies":{"react":"19"}}"#;
         assert_eq!(read_as(&[rust, ("web/package.json", pages)]), says("web", &["Rust", "React"]));
     }
