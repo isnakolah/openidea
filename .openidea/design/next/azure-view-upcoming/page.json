@@ -57,6 +57,9 @@
     "options": [
       { "letter": "A", "title": "An agenda", "tradeoff": "Reads faster and has the actions in sight. Gaps and crowded weeks are harder to see." },
       { "letter": "B", "title": "A calendar", "tradeoff": "Five weeks, which show gaps and crowding better. The actions are one click away." }
-    ]
+    ],
+    "chosen": "B",
+    "by": "You",
+    "at": "2026-12-30T05:21:34Z"
   }
 }

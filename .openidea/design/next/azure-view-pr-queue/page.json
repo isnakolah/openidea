@@ -41,6 +41,9 @@
     "options": [
       { "letter": "A", "title": "One review after the other", "tradeoff": "Each opens in the window, and a vote is sent in two steps." },
       { "letter": "B", "title": "One question each", "tradeoff": "Answered in place, with the line that decides it. A vote goes out with one press, and Undo." }
-    ]
+    ],
+    "chosen": "A",
+    "by": "You",
+    "at": "2026-12-30T05:21:19Z"
   }
 }

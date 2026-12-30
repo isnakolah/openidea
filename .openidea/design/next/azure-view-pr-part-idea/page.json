@@ -21,5 +21,6 @@
         { "id": "checks-run-again", "title": "Checks run again" }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Idea: approve a part" }
 }

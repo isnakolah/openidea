@@ -22,5 +22,6 @@
         { "id": "review-moved-out-of-the-tab", "title": "Review: moved out of the tab" }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Review: as an editor tab" }
 }

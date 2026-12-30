@@ -21,5 +21,6 @@
         { "id": "you-choose", "title": "You choose" }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Idea: the smaller change is checked" }
 }

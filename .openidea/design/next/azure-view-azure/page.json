@@ -49,6 +49,10 @@
     "options": [
       { "letter": "A", "title": "A map", "tradeoff": "Shows who calls whom. When something happened is on the time control, not on the map." },
       { "letter": "B", "title": "Lanes of time", "tradeoff": "One lane per part, with a red line from the cause to what it broke. It loses who calls whom." }
-    ]
-  }
+    ],
+    "chosen": "A",
+    "by": "You",
+    "at": "2026-12-30T01:35:47Z"
+  },
+  "task": { "factory": "liuorzaz", "title": "Azure view of the whole Orders system" }
 }

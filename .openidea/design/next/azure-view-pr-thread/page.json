@@ -21,5 +21,6 @@
         { "id": "nothing", "title": "Nothing", "height": 1780 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Review: what became of a comment" }
 }

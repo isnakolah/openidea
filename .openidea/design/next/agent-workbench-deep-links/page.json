@@ -16,5 +16,6 @@
         { "id": "usual", "title": "Usual" }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Deep links" }
 }

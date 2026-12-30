@@ -20,5 +20,6 @@
         { "id": "usual", "title": "Usual" }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "What if: main moved, and the change is in conflict" }
 }

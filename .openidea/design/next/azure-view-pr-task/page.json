@@ -25,5 +25,6 @@
         { "id": "merged", "title": "Merged", "height": 1724 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Review: the task’s page" }
 }

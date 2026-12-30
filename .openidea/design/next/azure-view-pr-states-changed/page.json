@@ -20,5 +20,6 @@
         { "id": "usual", "title": "Usual", "height": 892 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "States, samples: it changed meanwhile" }
 }

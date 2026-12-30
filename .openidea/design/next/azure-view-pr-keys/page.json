@@ -20,5 +20,6 @@
         { "id": "usual", "title": "Usual", "height": 2020 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Review: without the mouse" }
 }

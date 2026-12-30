@@ -20,5 +20,6 @@
         { "id": "usual", "title": "Usual" }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Idea: follow one request through the change" }
 }

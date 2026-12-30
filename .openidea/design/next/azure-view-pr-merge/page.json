@@ -21,5 +21,6 @@
         { "id": "closed", "title": "Closed" }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Review: ready to merge" }
 }

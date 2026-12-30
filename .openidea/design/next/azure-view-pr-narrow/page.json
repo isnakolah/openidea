@@ -20,5 +20,6 @@
         { "id": "usual", "title": "Usual", "height": 1332 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Review: when there is less room" }
 }
