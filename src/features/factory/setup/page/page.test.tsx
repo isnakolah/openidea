@@ -775,7 +775,11 @@ describe("the facts", () => {
       await show(merging({ steps: steps(withChecks) }));
       await press(/^Workflow/);
       await click(dialog().getByRole("button", { name: "Where it lands" }));
-      expect(screen.getByRole("option", { name: /^Pull request to main/ })).toHaveAttribute("aria-disabled", "true");
+      const pull = screen.getByRole("option", { name: /^Pull request to main/ });
+      // A Select marks what is inside the row of its list.
+      expect(pull.querySelector("[aria-disabled=true]")).not.toBeNull();
+      await click(pull);
+      expect(client.setupEdit).not.toHaveBeenCalled();
     });
   });
 
