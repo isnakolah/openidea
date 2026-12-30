@@ -824,7 +824,7 @@ fn clone(
         let marker = Marker { factory: home.data.clone(), remote: key.to_owned(), process: std::process::id() };
         marker.write(&part.join(MARKER))?;
         let into = part.join(&folder);
-        let cloned = ide_vcs::clone(url, &into, None, submodules, cancel, &|line| {
+        let cloned = ide_vcs::clone(url, &into, None, submodules, None, cancel, &|line| {
             tracing::debug!("factory: clone: {}", secrets::mask(&line));
         });
         let done = cloned.and_then(|()| {

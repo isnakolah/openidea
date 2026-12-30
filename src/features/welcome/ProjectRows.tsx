@@ -4,7 +4,7 @@ import clsx from "clsx";
 import { stageLabel } from "@/features/remote-dev/model";
 import { tx, useTx } from "@/platform/i18n";
 import { useRemoteProgress } from "@/platform/remote";
-import { HighlightedText, Icon, IconButton, SearchField, showContextMenu, Spinner, T } from "@/ui";
+import { HighlightedText, Icon, IconButton, pointerRests, SearchField, showContextMenu, Spinner, T } from "@/ui";
 import { RemoteKindTag } from "@/workbench/ProjectBadge";
 import { FactoryStatus } from "./FactoryStatus";
 import { ProjectBadge, unavailableTitle } from "./projectMenu";
@@ -93,7 +93,7 @@ export function ProjectRows({
         entry.key === current && styles.selected,
       )}
       onMouseDown={(e) => e.button === 0 && e.preventDefault()}
-      onMouseMove={() => hoverSelects && entry.key !== current && list.select(entry)}
+      onMouseMove={(ev) => hoverSelects && entry.key !== current && !pointerRests(ev) && list.select(entry)}
       onClick={(e) => {
         list.select(entry);
         const plain = !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey;

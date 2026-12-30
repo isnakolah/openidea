@@ -267,7 +267,7 @@ export function activateApi(): () => void {
         when: "projectOpen",
         keyWhen: "activeToolWindow == endpoints",
         run: async () => {
-          const { useEndpointsView } = await import("../endpointsWindow/EndpointsView");
+          const { useEndpointsView } = await import("../endpointsWindow/viewState");
           const { picked, currentId } = useEndpointsView.getState();
           const list = useEndpoints
             .getState()

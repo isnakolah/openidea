@@ -3,7 +3,6 @@
  * them, and the selected one's request, sent from here.
  */
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { create } from "zustand";
 import clsx from "clsx";
 import { tx } from "@/platform/i18n";
 import { basename, useProject } from "@/platform/project";
@@ -27,7 +26,7 @@ import {
 } from "@/ui";
 import { routeName, type Covered } from "../api/cover";
 import { groupOf } from "../api/needs";
-import { ENDPOINTS_DRAG, openProfiles, openSetup } from "../api/open";
+import { ENDPOINTS_DRAG } from "../api/open";
 import { currentCoverage, useApi } from "../api/project";
 import { useRuns, type FlowResult } from "../api/runs";
 import { DebugPanel } from "../api/ui/DebugPanel";
@@ -51,101 +50,11 @@ import {
 } from "./model";
 import { refreshEndpoints, useEndpoints } from "./store";
 import styles from "./EndpointsView.module.css";
-
-export const ENDPOINTS_WINDOW = "endpoints";
-const OPTIONS_KEY = "openidea.endpoints.view.v1";
-
-interface ViewOptions {
-  groupByFile: boolean;
-  autoscroll: boolean;
-  details: boolean;
-}
-
-function loadOptions(): Partial<ViewOptions> {
-  try {
-    return JSON.parse(globalThis.localStorage?.getItem(OPTIONS_KEY) ?? "{}") as Partial<ViewOptions>;
-  } catch {
-    return {};
-  }
-}
-
-export const useEndpointsViewOptions = create<ViewOptions>(() => ({
-  groupByFile: false,
-  autoscroll: false,
-  details: true,
-  ...loadOptions(),
-}));
-
-useEndpointsViewOptions.subscribe((s) => {
-  try {
-    globalThis.localStorage?.setItem(OPTIONS_KEY, JSON.stringify(s));
-  } catch {
-    /* storage unavailable */
-  }
-});
+import { ENDPOINTS_WINDOW, useEndpointsViewOptions, useEndpointsView } from "./viewState";
 
 /** What a flow says about an endpoint: the Status filter. */
 type Status = "Covered" | "Failing" | "No flow";
 const STATUSES: readonly Status[] = ["No flow", "Covered", "Failing"];
-
-interface ViewState {
-  query: string;
-  hiddenModules: Set<string>;
-  hiddenTypes: Set<string>;
-  hiddenFrameworks: Set<string>;
-  collapsed: Set<string>;
-  hiddenStatuses: Set<string>;
-  /** The selected endpoints; more than one makes a flow. */
-  picked: ReadonlySet<string>;
-  currentId: string | null;
-  /** Show All Endpoints of Module: only the endpoints of this module folder. */
-  scope: string | null;
-}
-
-export const useEndpointsView = create<ViewState>(() => ({
-  query: "",
-  hiddenModules: new Set(),
-  hiddenTypes: new Set(),
-  hiddenFrameworks: new Set(),
-  collapsed: new Set(),
-  hiddenStatuses: new Set(),
-  picked: new Set(),
-  currentId: null,
-  scope: null,
-}));
-
-export function resetEndpointsView(): void {
-  useEndpointsView.setState({
-    query: "",
-    hiddenModules: new Set(),
-    hiddenTypes: new Set(),
-    hiddenFrameworks: new Set(),
-    hiddenStatuses: new Set(),
-    collapsed: new Set(),
-    picked: new Set(),
-    currentId: null,
-    scope: null,
-  });
-}
-
-/** Only the endpoints of the module at `dir`, whatever was filtered or searched before. */
-export function showModuleEndpoints(dir: string): void {
-  resetEndpointsView();
-  useEndpointsView.setState({ scope: dir });
-}
-
-export function useEndpointsHeaderMenu(): MenuItem[] {
-  const o = useEndpointsViewOptions();
-  const toggle = (key: keyof ViewOptions) => () => useEndpointsViewOptions.setState({ [key]: !o[key] });
-  return [
-    { id: "group", label: "Group by File", checked: o.groupByFile, run: toggle("groupByFile") },
-    { id: "details", label: "Show Details", checked: o.details, run: toggle("details") },
-    { id: "autoscroll", label: "Autoscroll to Source", checked: o.autoscroll, run: toggle("autoscroll") },
-    { kind: "separator" },
-    { id: "setup", label: "API Setup", run: openSetup },
-    { id: "profiles", label: "Sign-In Profiles…", run: () => openProfiles() },
-  ];
-}
 
 type Node =
   | { kind: "module"; key: string; name: string; endpoints: EndpointRow[] }

@@ -22,6 +22,8 @@ export type IncomingCheck = "auto" | "always" | "check" | "never";
 export type BuildToolWindowWhen = "always" | "onError" | "never";
 export type VcsConfirm = "ask" | "silently" | "never";
 export type PatchCreated = "ask" | "no" | "reveal";
+/** When the terminal's completion popup opens by itself. */
+export type CompletionPopupMode = "parameters" | "always" | "never";
 export type CursorShape = "block" | "underline" | "bar";
 
 export interface IssueLinkValid {
@@ -121,6 +123,7 @@ export interface VcsSettingsValid {
   commit: CommitSettingsValid;
   confirmation: {
     onCreate: VcsConfirm;
+    applyToExternalFiles: boolean;
     onDelete: VcsConfirm;
     showUpdateOptions: boolean;
     confirmDropCommits: boolean;
@@ -257,6 +260,7 @@ export interface TerminalSettingsValid {
   /** Meaning colours for output without colours of its own, in every terminal and console. */
   outputColors: boolean;
   runCommandsUsingIde: boolean;
+  completionPopup: CompletionPopupMode;
   optionAsMeta: boolean;
   escapeToEditor: boolean;
   cursorShape: CursorShape;
@@ -422,6 +426,7 @@ export const DEFAULT_WORKFLOW: WorkflowSettings = {
     },
     confirmation: {
       onCreate: "ask",
+      applyToExternalFiles: false,
       onDelete: "ask",
       showUpdateOptions: true,
       confirmDropCommits: true,
@@ -511,6 +516,7 @@ export const DEFAULT_WORKFLOW: WorkflowSettings = {
     commandColors: true,
     outputColors: true,
     runCommandsUsingIde: true,
+    completionPopup: "parameters",
     optionAsMeta: false,
     escapeToEditor: false,
     cursorShape: "block",
@@ -632,6 +638,7 @@ export function validateVcs(raw: unknown): VcsSettingsValid {
     },
     confirmation: {
       onCreate: oneOf(conf.onCreate, confirm, d.confirmation.onCreate),
+      applyToExternalFiles: bool(conf.applyToExternalFiles, d.confirmation.applyToExternalFiles),
       onDelete: oneOf(conf.onDelete, confirm, d.confirmation.onDelete),
       showUpdateOptions: bool(conf.showUpdateOptions, d.confirmation.showUpdateOptions),
       confirmDropCommits: bool(conf.confirmDropCommits, d.confirmation.confirmDropCommits),
@@ -802,6 +809,7 @@ export function validateTerminal(raw: unknown): TerminalSettingsValid {
     commandColors: bool(v.commandColors, d.commandColors),
     outputColors: bool(v.outputColors, d.outputColors),
     runCommandsUsingIde: bool(v.runCommandsUsingIde, d.runCommandsUsingIde),
+    completionPopup: oneOf(v.completionPopup, ["parameters", "always", "never"] as const, d.completionPopup),
     optionAsMeta: bool(v.optionAsMeta, d.optionAsMeta),
     escapeToEditor: bool(v.escapeToEditor, d.escapeToEditor),
     cursorShape: oneOf(v.cursorShape, ["block", "underline", "bar"] as const, d.cursorShape),

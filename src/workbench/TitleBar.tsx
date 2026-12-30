@@ -34,6 +34,7 @@ import {
   editableToolbar,
   entryAction,
   isActionEntry,
+  isSeparatorEntry,
   NO_ICON,
   PLACE_WIDGET,
   PROJECT_WIDGET,
@@ -47,6 +48,7 @@ import {
   useMainToolbarSettings,
   VCS_WIDGET,
   widgetTitle,
+  withoutLooseSeparators,
 } from "./mainToolbar";
 import { WindowControls } from "./WindowControls";
 import { captionButtons } from "./windowButtons";
@@ -227,7 +229,7 @@ export function customizeToolbarItems(
     ...(shown.center ?? []),
     ...shown.right,
     ...hidden.filter((id) => !isActionEntry(id)),
-  ];
+  ].filter((id) => !isSeparatorEntry(id));
   return [
     ...entries.map<MenuItem>((id) => ({
       id: `toolbar.${id}`,
@@ -292,7 +294,17 @@ export function gearMenuItems(
 function useToolbar() {
   const map = useContributions((s) => s.titleItems);
   const saved = useMainToolbarSettings();
-  const shown = useMemo(() => resolveToolbar(saved, map.values()), [saved, map]);
+  const actions = useActions((s) => s.actions);
+  const shown = useMemo(() => {
+    const { left, center, right } = resolveToolbar(saved, map.values());
+    const shows = (id: string) =>
+      isActionEntry(id) ? actions.has(entryAction(id)) : id === PROJECT_WIDGET || id === VCS_WIDGET || map.has(id);
+    const settled = (entries: string[]) => {
+      const visible = new Set(withoutLooseSeparators(entries, shows));
+      return entries.filter((id) => !isSeparatorEntry(id) || visible.has(id));
+    };
+    return { left: settled(left), center: settled(center), right: settled(right) };
+  }, [saved, map, actions]);
   const hidden = useMemo(() => editableToolbar(saved, map.values()).hidden, [saved, map]);
   const toggle = (id: string) => {
     const layout = editableToolbar(saved, map.values());
@@ -359,6 +371,8 @@ function ToolbarEntry({
   const action = isActionEntry(id) ? actions.get(entryAction(id)) : undefined;
   const icon = useEntryIcon(useMainToolbarSettings()?.icons?.[id], action?.icon ?? NO_ICON);
   if (id === PROJECT_WIDGET) return <ProjectButton flat={flat} />;
+  if (isSeparatorEntry(id))
+    return <span className={styles.entrySeparator} role="separator" aria-orientation="vertical" />;
   const item = items.get(id);
   // An item that sits in a group is shown by that group.
   if (item) return item.group ? null : <TitleItem item={item} />;

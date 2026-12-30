@@ -544,7 +544,10 @@ fn maven_up_to_date(root: &Path, cache: &Path, settings: &Settings) -> bool {
     if !root.join("pom.xml").is_file() || !matches!(ide_workspace::workspace::Workspace::load(root), Ok(None)) {
         return false;
     }
-    let model = with_profiles(load(root, cache, settings), cache);
+    let model = with_profiles(
+        load(&super::workspace::Scope::alone(root.to_path_buf(), cache.to_path_buf(), settings.clone())),
+        cache,
+    );
     compile::menu_up_to_date(cache, root, &model, None, &CancellationToken::new())
 }
 
@@ -790,7 +793,7 @@ mod tests {
             cmake: None,
             place: Some(task),
             by,
-            clear: Vec::new(),
+            clear: Some(Vec::new()),
         };
         let on_event = Channel::new(|_| {});
         let refused = crate::ops::build::build_order(&host, "main", order, RequestId::next(), on_event).await;
@@ -1015,6 +1018,7 @@ mod tests {
             warnings: 0,
             duration_ms: 1.0,
             messages: Vec::new(),
+            output_dirs: Vec::new(),
         };
         building.finish(&host, &Ok(result), true);
         let mark = orders.mark(&host, &orders.root).await.unwrap();

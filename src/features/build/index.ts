@@ -4,6 +4,7 @@
  * the build system of the project or module: Maven, Gradle, Cargo, Go,
  * TypeScript, CMake or javac.
  */
+import { lazyComponent } from "@/ui";
 import type { DotnetCommand } from "@/bindings";
 import { getContext, type ContextKeys } from "@/platform/context";
 import { registerActions } from "@/platform/actions";
@@ -22,7 +23,6 @@ import {
   useWorkPlaces,
 } from "@/workbench/contributions";
 import { BuildTitleItem } from "./BuildTitleItem";
-import { BuildHeader, BuildHeaderActions, BuildView } from "./BuildView";
 import { placeBuildState, useBuildMarks, watchBuildTools, watchMarks, workPlaceNow, worktreeOfPath } from "./places";
 import { useBuildSync } from "@/platform/buildSync";
 import {
@@ -42,6 +42,10 @@ import {
   useBuildRun,
   useBuildTab,
 } from "./store";
+
+const BuildHeaderActions = lazyComponent(() => import("./BuildView").then((m) => m.BuildHeaderActions));
+const BuildHeader = lazyComponent(() => import("./BuildView").then((m) => m.BuildHeader));
+const BuildView = lazyComponent(() => import("./BuildView").then((m) => m.BuildView));
 
 const WHEN = `projectOpen && !${BUILD_RUNNING}`;
 

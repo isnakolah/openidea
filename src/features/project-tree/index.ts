@@ -16,7 +16,7 @@ import { projectSession } from "@/platform/projectSession";
 import { useProject } from "@/platform/project";
 import { initProjectRoots, useProjectRoots } from "@/platform/projectRoots";
 import { onFilesMoved } from "@/platform/fileOps";
-import { folderIconName } from "@/ui";
+import { lazyWhen, folderIconName } from "@/ui";
 import {
   localChangedPaths,
   notifyProjectViewExpanded,
@@ -40,7 +40,6 @@ import { AddLibraryDialogHost } from "./AddLibraryDialog";
 import { mavenExternalRoots } from "./mavenRoots";
 import { moveMarkedFolders } from "./markDirectory";
 import { gradleModuleGroups } from "./moduleGroups";
-import { FileRefactorDialogHost } from "./FileRefactorDialogs";
 import { NewPopupHost } from "./NewPopup";
 import { RefactoringPreviewHost } from "./RefactoringPreview";
 import { RepositoryRootsHost } from "./RepositoryRootsHost";
@@ -74,6 +73,12 @@ import {
   startProjectViewPanes,
   useProjectTree,
 } from "./store";
+import { useRequest } from "./fileRefactorState";
+
+const FileRefactorDialogHost = lazyWhen(
+  () => useRequest((s) => s.request !== null),
+  () => import("./FileRefactorDialogs").then((m) => m.FileRefactorDialogHost),
+);
 
 export function activate(): () => void {
   loadHomeDir();

@@ -77,6 +77,19 @@ describe("nestSiblings", () => {
     ]);
   });
 
+  it.each([
+    ["a.ts", ["a.d.ts", "a.d.ts.map", "a.js", "a.js.map"]],
+    ["a.tsx", ["a.d.ts", "a.js", "a.js.map", "a.test.tsx"]],
+    ["a.mts", ["a.d.mts", "a.mjs", "a.mjs.map"]],
+    ["a.js", ["a.d.ts", "a.js.map", "a.min.js", "a.min.js.map"]],
+    ["a.scss", ["a.css", "a.css.map", "a.min.css"]],
+  ])("nests what is built from %s under it by default", (source, built) => {
+    const files = [source, ...built].sort().map((name) => node(`/demo/${name}`));
+    const result = nestSiblings(files, DEFAULT_FILE_NESTING_RULES)!;
+    expect(labels(result.nodes)).toEqual([source]);
+    expect(labels(result.nested.get(`/demo/${source}`)!)).toEqual(built);
+  });
+
   it("keeps a child flat when no parent of its directory matches", () => {
     const files = [node("/demo/orphan_test.go"), node("/demo/other.go")];
     expect(nestSiblings(files, DEFAULT_FILE_NESTING_RULES)).toBeNull();
@@ -217,7 +230,7 @@ describe("nestSiblings", () => {
       { parent: ".tsx", child: ".spec.tsx" },
     ])!;
     expect(labels(result.nodes)).toEqual(["App.tsx"]);
-    expect(result.nested.get("/demo/App.tsx")!.map((n) => n.label)).toEqual(["App.test.tsx", "App.spec.tsx"]);
+    expect(result.nested.get("/demo/App.tsx")!.map((n) => n.label)).toEqual(["App.spec.tsx", "App.test.tsx"]);
   });
 
   it("leaves directories, placeholders and member rows out of matching", () => {
@@ -270,18 +283,18 @@ describe("configuration", () => {
     localStorage.clear();
   });
 
-  it("ships on, with the first rules and the .NET ones Rider nests", () => {
+  it("ships on, with valid rules and the .NET ones Rider nests", () => {
     expect(DEFAULT_FILE_NESTING.enabled).toBe(true);
-    expect(DEFAULT_FILE_NESTING_RULES.slice(0, 3)).toEqual([
-      { parent: ".go", child: "_test.go" },
-      { parent: ".tsx", child: ".test.tsx" },
-      { parent: ".css", child: ".css.map" },
-    ]);
+    expect(validRules(DEFAULT_FILE_NESTING_RULES)).toEqual(DEFAULT_FILE_NESTING_RULES);
     expect(DEFAULT_FILE_NESTING_RULES).toContainEqual({ parent: ".cs", child: ".*.cs" });
   });
 
-  it("gives rules saved before the .NET ones those too, and keeps edited rules", async () => {
-    const first = DEFAULT_FILE_NESTING_RULES.slice(0, 3);
+  it("gives rules saved from an earlier default the current ones, and keeps edited rules", async () => {
+    const first = [
+      { parent: ".go", child: "_test.go" },
+      { parent: ".tsx", child: ".test.tsx" },
+      { parent: ".css", child: ".css.map" },
+    ];
     localStorage.setItem("openidea.projectTree.fileNesting", JSON.stringify({ enabled: false, rules: first }));
     vi.resetModules();
     let fresh = await import("./fileNesting");

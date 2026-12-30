@@ -62,6 +62,7 @@ import {
 import { TERMINAL_TAB_MIME, cliEditorPayload, moveEditorToTerminal } from "./cli";
 import { openTerminalFind, TerminalFindBar, useTerminalFind } from "./FindBar";
 import { TerminalFontZoomIndicator } from "./TerminalFontZoomIndicator";
+import { CompletionPopup } from "./CompletionPopup";
 import styles from "./Terminal.module.css";
 
 const TAB_PREFIX = "openidea-terminal";
@@ -104,6 +105,7 @@ function TerminalPane({ sessionKey, active, autofocus }: { sessionKey: string; a
         onContextMenu={(e) => paneMenu(e, sessionKey)}
       />
       {active && <TerminalFontZoomIndicator session={getSession(sessionKey)} />}
+      {active && <CompletionPopup session={getSession(sessionKey)} />}
     </>
   );
 }
@@ -509,7 +511,7 @@ function GroupTabs({ group }: { group: string }) {
     // by its own progress report (OSC 9;4), else by whether it keeps drawing.
     const busy = !!session?.working || status === "starting";
     const mark = busy ? (
-      <Spinner size={10} variant="spokes" label="Running" />
+      <Spinner size={10} variant="spokes" label={tx("Running")} />
     ) : dead ? (
       <Badge dot tone={status === "error" ? "danger" : "neutral"}>
         {status === "error" ? "Failed" : "Exited"}

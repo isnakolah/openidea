@@ -8,9 +8,8 @@ import { Channel } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { executeAction } from "@/platform/actions";
 import { tx } from "@/platform/i18n";
-import { call, callDesktop, commands, isCancelled, isTauri, nextRequestId, onIdeEvent } from "@/platform/ipc";
+import { call, callDesktop, commands, isCancelled, isTauri, nextRequestId } from "@/platform/ipc";
 import { ipcPath, isAbsolutePath } from "@/platform/paths";
-import { openProject, useProject } from "@/platform/project";
 import { useRemote } from "@/platform/remote";
 import { Button, Checkbox, IconButton, Input, ProgressBar, T, showContextMenu } from "@/ui";
 import {
@@ -25,9 +24,8 @@ import { closeDialogWindow, useDialogWindow } from "@/workbench/dialogWindow";
 import { PaneDialog } from "@/workbench/newProject/holders";
 import { PaneForm, PaneRow, PlaceFields, usePaneFrame, usePaneHost, useSettled } from "@/workbench/newProject/Pane";
 import { setPlace, usePlace } from "@/workbench/newProject/place";
-import { openRemoteProject } from "@/workbench/projectWindow";
 import { openDialog } from "./dialogs";
-import { baseName, progressFraction } from "./model";
+import { progressFraction } from "./model";
 import {
   SvnCheckoutOptionsDialog,
   SvnRepositoryTree,
@@ -37,8 +35,9 @@ import {
   type SvnTreeSelection,
 } from "./svnCheckout";
 import styles from "./clone.module.css";
+import { CLONED, openCloned } from "./cloneHandoff";
+import { readParent, writeParent, parentOf } from "./cloneParent";
 
-const PARENT_KEY = "openidea.vcs.cloneParent";
 const RECENT_URLS_KEY = "openidea.vcs.cloneRecentUrls";
 const MAX_RECENT_URLS = 10;
 
@@ -109,22 +108,6 @@ export function parseCloneDepth(value: string): number | null {
   return Number.isSafeInteger(depth) && depth > 0 && depth <= 4_294_967_295 ? depth : null;
 }
 
-function readParent(): string {
-  try {
-    return localStorage.getItem(PARENT_KEY) ?? "";
-  } catch {
-    return "";
-  }
-}
-
-function writeParent(path: string) {
-  try {
-    localStorage.setItem(PARENT_KEY, path);
-  } catch {
-    // remembering the folder is a convenience only
-  }
-}
-
 function readRecentUrls(): string[] {
   try {
     const value = JSON.parse(localStorage.getItem(RECENT_URLS_KEY) ?? "[]");
@@ -145,8 +128,6 @@ function rememberUrl(url: string) {
   }
 }
 
-const parentOf = (p: string) => p.replace(/[/\\]+$/, "").replace(/[/\\][^/\\]*$/, "");
-
 async function defaultParent(): Promise<string> {
   const saved = readParent();
   if (saved) return saved;
@@ -158,9 +139,6 @@ async function defaultParent(): Promise<string> {
   }
   return "";
 }
-
-/** Sent by the New Project window to its project window with the cloned folder. */
-export const CLONED = "openidea://clone/cloned";
 
 /** Clone Repository, among the kinds of New Project; with an address it is filled in. */
 export function showCloneDialog(url = "") {
@@ -196,94 +174,6 @@ function CheckoutDialog({ plan, onClose }: { plan: SvnCheckoutPlan; onClose: () 
 }
 const noKind = () => {};
 
-/**
- * Opens a cloned folder as File › Open does, following "Open project in". `remote`: the host it
- * was cloned on, from a remote window.
- */
-async function openCloned(dir: string, remote = useRemote.getState().session?.target) {
-  const failed = (e: unknown) => {
-    if (isCancelled(e)) return;
-    notifications().notify({
-      group: "vcs",
-      level: "error",
-      title: "Cloned, but the project could not be opened",
-      body: e instanceof Error ? e.message : String(e),
-    });
-  };
-  try {
-    // A folder in a WSL distro's share is that distro's project: the remote host knows it by its Linux path.
-    const wsl = remote ? await commands.wslResolve(dir).catch(() => null) : null;
-    // The phone has one window: the clone opens in it.
-    if (import.meta.env.VITE_OPENIDEA_PHONE) await openProject(dir);
-    else if (wsl) await openRemoteProject(wsl.target, wsl.path);
-    else if (remote) await openRemoteProject(remote, dir);
-    else await executeAction("file.openProjectPath", { path: dir, onFailed: failed });
-  } catch (e) {
-    failed(e);
-  }
-}
-
-/** Notifies once a clone/checkout that was moved to background finishes. */
-export function installCloneFinishedEvents(): () => void {
-  return onIdeEvent("cloneFinished", ({ dest, vcs, error, cancelled }) => {
-    if (cancelled) return;
-    const name = baseName(dest) || dest;
-    if (error) {
-      notifications().notify({
-        group: "vcs",
-        level: "error",
-        title: vcs === "subversion" ? tx("Checkout failed") : tx("Clone failed"),
-        body: error,
-      });
-      return;
-    }
-    writeParent(parentOf(dest));
-    // Where it was cloned, however the window has changed by the time Open is picked.
-    const remote = useRemote.getState().session?.target;
-    notifications().notify({
-      group: "vcs",
-      level: "info",
-      title: vcs === "subversion" ? tx`Checked out ${name}` : tx`Cloned ${name}`,
-      body: dest,
-      actions: [
-        {
-          label: tx("Open"),
-          run: () => {
-            const { project, lightEdit } = useProject.getState();
-            // On a phone, as a recent project opens there.
-            if (import.meta.env.VITE_OPENIDEA_PHONE && (project || lightEdit))
-              void executeAction("file.openRecentProject", { path: dest, window: "new" });
-            else void openCloned(dest, remote);
-          },
-        },
-      ],
-    });
-  });
-}
-
-/** Opens what the New Project window cloned, here in its project window. */
-export function installCloneHandoff(): () => void {
-  if (!isTauri()) return () => {};
-  let self: ReturnType<typeof getCurrentWebviewWindow>;
-  try {
-    self = getCurrentWebviewWindow();
-  } catch {
-    return () => {}; // Not a desktop window (tests).
-  }
-  let disposed = false;
-  let off: (() => void) | undefined;
-  void self
-    .listen<{ dir: string }>(CLONED, ({ payload }) => {
-      void self.setFocus().catch(() => {});
-      void openCloned(payload.dir);
-    })
-    .then((u) => (disposed ? u() : (off = u)));
-  return () => {
-    disposed = true;
-    off?.();
-  };
-}
-
 const BY_ADDRESS = {
   title: "Repository URL",
   about: "Copies a Git repository to this computer and opens it.",
@@ -303,6 +193,13 @@ export function RepositoryPane({
   const urlId = useId();
   const svn = kind === "subversion";
   const Source = kind === "url" || svn ? null : kind.component;
+  const [githubLogin, setGithubLogin] = useState<string | null>(null);
+  // A remote window can list the server's gh accounts, but callDesktop clones on this machine.
+  const localGithub =
+    !!Source &&
+    (kind as CloneSourceContribution).id === "github" &&
+    !useRemote.getState().session?.commands.includes("gh_account_repos");
+  const loadingAccount = localGithub && !githubLogin;
   const { text, close } = usePaneHost();
   /** In the New Project window: its project window opens what was cloned. */
   const parentWindow = useDialogWindow((s) => s.parent);
@@ -483,6 +380,7 @@ export function RepositoryPane({
     const cloneUrl = picked ?? url;
     const target = joinPath(parent.trim(), (place.name ?? cloneDirName(cloneUrl)).trim());
     if (
+      loadingAccount ||
       validateClone(cloneUrl, target) ||
       badName ||
       (target === dir && isTaken) ||
@@ -491,7 +389,14 @@ export function RepositoryPane({
     )
       return;
     await run(target, parentOf(target), async (id, onOutput) => {
-      await callDesktop("vcs_clone", { request: id, url: cloneUrl.trim(), dest: target, depth, onOutput });
+      await callDesktop("vcs_clone", {
+        request: id,
+        url: cloneUrl.trim(),
+        dest: target,
+        depth,
+        githubLogin: localGithub && cloneUrl.startsWith("https://github.com/") ? githubLogin : null,
+        onOutput,
+      });
       rememberUrl(cloneUrl.trim());
     });
   };
@@ -540,7 +445,15 @@ export function RepositoryPane({
           { label: "Cancel", role: "cancel" },
           ...(checkout
             ? []
-            : [{ id: "go", label, role: "default" as const, disabled: svn ? !svnSelected : !!invalid, onClick: go }]),
+            : [
+                {
+                  id: "go",
+                  label,
+                  role: "default" as const,
+                  disabled: svn ? !svnSelected : !!invalid || loadingAccount,
+                  onClick: go,
+                },
+              ]),
         ],
     busy,
     onCancel: busy ? moveToBackground : undefined,
@@ -561,7 +474,13 @@ export function RepositoryPane({
       <PaneForm title={heading.title} about={about}>
         {checkout ? null : Source ? (
           <div data-grow className={styles.sourcePane}>
-            <Source url={url} onUrl={setUrl} onClone={(u) => void clone(u)} disabled={busy} />
+            <Source
+              url={url}
+              onAccountChange={localGithub ? setGithubLogin : undefined}
+              onUrl={setUrl}
+              onClone={(u) => void clone(u)}
+              disabled={busy}
+            />
           </div>
         ) : svn ? (
           <div data-grow className={styles.sourcePane}>

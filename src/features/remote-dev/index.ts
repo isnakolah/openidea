@@ -17,7 +17,7 @@ import {
   upgradeRemoteServer,
   useRemote,
 } from "@/platform/remote";
-import { lazyComponent } from "@/ui";
+import { lazyWhen, lazyComponent } from "@/ui";
 import {
   maybeEditorService,
   notifications,
@@ -40,12 +40,16 @@ import {
   reopenInContainer,
 } from "./container";
 import { installDirenvNotifications, reloadEnvironment } from "./environment";
-import { REMOTE_RESOURCES_WIDGET, RemoteResources } from "./RemoteResources";
+import { REMOTE_RESOURCES_WIDGET, canMonitorRemoteHost, refreshRemoteResources, useRemoteResources } from "./resources";
 import { RemoteStatus } from "./RemoteStatus";
 import { ServerMismatchBanner } from "./ServerMismatchBanner";
 import { restorePorts, usePorts } from "./ports";
 import { installReconnect, reconnectNow } from "./reconnect";
-import { canMonitorRemoteHost, refreshRemoteResources, useRemoteResources } from "./resources";
+
+const RemoteResources = lazyWhen(
+  () => useRemote((s) => s.session !== null),
+  () => import("./RemoteResources").then((m) => m.RemoteResources),
+);
 
 /** Polls active iroh P2P transport diagnostics into `useRemote.irohLink` while connected. */
 function trackIrohLinkStatus(): () => void {

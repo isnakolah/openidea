@@ -3,6 +3,7 @@ import type { TitleItemContribution } from "./contributions";
 import {
   defaultToolbar,
   editableToolbar,
+  newSeparator,
   PLACE_WIDGET,
   PROJECT_WIDGET,
   resolveToolbar,
@@ -11,6 +12,7 @@ import {
   toggleWidget,
   VCS_WIDGET,
   widgetIcon,
+  withoutLooseSeparators,
   withPlace,
 } from "./mainToolbar";
 
@@ -141,5 +143,20 @@ describe("the place of Build and Run in the main toolbar", () => {
 
     // Never seen before: at its default place, so that the layout counts as made since.
     expect(withPlace(defaultToolbar(items), null).right[0]).toBe(PLACE_WIDGET);
+  });
+});
+
+describe("separators", () => {
+  const layout = { left: ["project", "separator:1", "action:a"], center: [], right: ["separator:3"], hidden: [] };
+
+  it("gives each new separator an id of its own", () => {
+    expect(newSeparator(layout)).toBe("separator:2");
+    expect(newSeparator({ ...layout, center: ["separator:2"] })).toBe("separator:4");
+  });
+
+  it("keeps saved separators and drops the ones that separate nothing", () => {
+    expect(resolveToolbar(layout, []).left).toContain("separator:1");
+    const entries = ["separator:1", "a", "separator:2", "gone", "separator:3", "b", "separator:4"];
+    expect(withoutLooseSeparators(entries, (id) => id !== "gone")).toEqual(["a", "separator:2", "b"]);
   });
 });

@@ -17,12 +17,13 @@ import {
 } from "@/platform/ipc";
 import { choosePath } from "@/platform/choosePath";
 import { dirname, useProject } from "@/platform/project";
+import { defaultMavenParent, mavenParentDir, type MavenParentOption } from "@/platform/mavenParent";
 import { isModuleLocation } from "@/platform/projectModules";
 import { useTx, useTxTemplate } from "@/platform/i18n";
 import { openRemoteProject } from "@/workbench/projectWindow";
 import { PaneForm, PaneRow, PlaceFields, usePaneFrame, usePaneHost, type PaneFrame } from "@/workbench/newProject/Pane";
 import { setPlace, usePlace } from "@/workbench/newProject/place";
-import { remoteLocation, useRemote } from "@/platform/remote";
+import { remoteLocation, routeNewProject, useRemote } from "@/platform/remote";
 import { Checkbox, DependencyPicker, Icon, Input, Select, type SelectOption, T, hasIcon } from "@/ui";
 import {
   effectiveValues,
@@ -50,8 +51,52 @@ export function joinPath(dir: string, name: string): string {
   return dir.endsWith("/") || dir.endsWith("\\") ? `${dir}${name.trim()}` : `${dir}${sep}${name.trim()}`;
 }
 
+/** A location on a machine: `distro` is its WSL distribution (`null`: this machine). */
+interface ProjectHost {
+  distro: string | null;
+  path: string;
+}
+
+/** Whether `location` is on a network share, which may be a WSL distribution's. */
+const isShare = (location: string) => /^[\\/]{2}/.test(location);
+
+/**
+ * MERGE-DESIGN(M10-N1, M10-N2).
+ * The machine and folder of `location`, so that a project on a `\\wsl.localhost` share is created
+ * by its distribution. `null` until that is known; `distro` is the last known one meanwhile.
+ */
+function useProjectHost(location: string, enabled: boolean): { host: ProjectHost | null; distro: string | null } {
+  const [resolved, setResolved] = useState<(ProjectHost & { location: string }) | null>(null);
+  const share = enabled && isShare(location);
+  useEffect(() => {
+    if (!share) return;
+    let live = true;
+    // Debounced: each distribution named while typing would be connected to.
+    const timer = setTimeout(() => {
+      const found = (host: ProjectHost) => live && setResolved({ location, ...host });
+      commands
+        .wslResolve(location)
+        .then((wsl) =>
+          found(
+            wsl?.target.kind === "wsl"
+              ? { distro: wsl.target.distro, path: wsl.path }
+              : { distro: null, path: location },
+          ),
+        )
+        .catch(() => found({ distro: null, path: location }));
+    }, 300);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [location, share]);
+  if (!share) return { host: { distro: null, path: location }, distro: null };
+  return { host: resolved?.location === location ? resolved : null, distro: resolved?.distro ?? null };
+}
+
 function errorText(e: unknown) {
-  return e instanceof Error ? e.message : String(e);
+  // A command without a result type rejects with the plain error object.
+  return typeof e === "object" && e !== null && "message" in e ? String(e.message) : String(e);
 }
 
 const LOCATION_KEY = "openidea.newProject.location";
@@ -130,6 +175,8 @@ function namePatternError(pattern: string | null | undefined, name: string): str
 
 const NO_VALUES: Values = {};
 const NO_FIELDS: Field[] = [];
+const NO_MAVEN_PARENTS: readonly MavenParentOption[] = [];
+const NO_GENERATORS: readonly GeneratorInfo[] = [];
 
 interface Job {
   steps: string[];
@@ -151,6 +198,8 @@ export interface TemplatePaneProps {
   /** Only this generator, with these values fixed and hidden; the result joins the open project. */
   preset?: GeneratorPreset;
   location?: string;
+  /** Maven POMs that can own a generated module. Only used by New Module. */
+  mavenParents?: readonly MavenParentOption[];
 }
 
 /** The wizard with one generator: no generator list, and the fields of `values` fixed and hidden. */
@@ -161,7 +210,7 @@ export interface GeneratorPreset {
 }
 
 export function TemplatePane({
-  catalog,
+  catalog: localCatalog,
   selected,
   onSelect,
   standalone = false,
@@ -169,6 +218,7 @@ export function TemplatePane({
   moduleRoot,
   preset,
   location: presetLocation,
+  mavenParents = NO_MAVEN_PARENTS,
 }: TemplatePaneProps) {
   /** The result joins the open project: no repository of its own, and its place isn't kept. */
   const joins = !!moduleRoot || !!preset;
@@ -193,6 +243,8 @@ export function TemplatePane({
   const [takenPath, setTakenPath] = useState<string | null>(null);
   const [start, setStart] = useState(() => presetLocation ?? initialLocation());
   const location = place.location ?? start;
+  /** The chosen parent POM (`""` = none); `null` until one is chosen. */
+  const [chosenParent, setChosenParent] = useState<string | null>(null);
   const [git, setGit] = useState(!joins);
   /** Values the user set, per generator; the rest are rendered defaults. */
   const [edited, setEdited] = useState<Record<string, Values>>({});
@@ -215,6 +267,48 @@ export function TemplatePane({
       .then(setStart)
       .catch(() => {});
   }, [presetLocation]);
+
+  const { host, distro } = useProjectHost(location.trim(), standalone);
+  const hostLocation = host?.path ?? "";
+
+  // Before the effects that call the backend: they run where the project will be.
+  useEffect(() => {
+    if (!standalone) return;
+    routeNewProject(distro);
+    return () => routeNewProject(null);
+  }, [standalone, distro]);
+
+  /** The templates of a WSL distribution the location is in; this machine's are `localCatalog`. */
+  const [distroCatalog, setDistroCatalog] = useState<{
+    distro: string;
+    list: readonly GeneratorInfo[] | null;
+    error: string | null;
+  } | null>(null);
+  useEffect(() => {
+    let live = true;
+    // What was detected or chosen on another machine doesn't apply to this one.
+    setSdks({});
+    setEdited({});
+    setDynamic(null);
+    detecting.current = new Set();
+    if (distro === null) return;
+    setDistroCatalog({ distro, list: null, error: null });
+    commands
+      .scaffoldCatalog()
+      .then((list) => {
+        if (!live) return;
+        setDistroCatalog({ distro, list, error: null });
+        if (!preset && !list.some((g) => g.id === selected)) onSelect("empty");
+      })
+      .catch((e: unknown) => live && setDistroCatalog({ distro, list: null, error: errorText(e) }));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reloaded per machine only
+  }, [distro]);
+  const away = distro !== null ? (distroCatalog?.distro === distro ? distroCatalog : null) : null;
+  const catalog = distro === null ? localCatalog : (away?.list ?? NO_GENERATORS);
+  const catalogError = away?.error ?? null;
 
   const generator = catalog.find((g) => g.id === selected) ?? null;
   const editedValues = edited[selected] ?? NO_VALUES;
@@ -241,6 +335,14 @@ export function TemplatePane({
     return out;
   }, [fields, name, ownValues, xcode, platform]);
   const valuesKey = JSON.stringify(values);
+  const mavenParentVisible =
+    !!moduleRoot &&
+    (generator?.id === "java" || generator?.id === "kotlin") &&
+    values.build === "maven" &&
+    mavenParents.length > 0;
+  const mavenParent = mavenParentVisible
+    ? (chosenParent ?? defaultMavenParent(mavenParents, presetLocation ?? moduleRoot))
+    : "";
 
   useEffect(() => {
     if (!generator?.dynamic) return;
@@ -281,7 +383,8 @@ export function TemplatePane({
     for (const kind of sdkKinds.split(",")) {
       if (!kind || sdks[kind] || detecting.current.has(kind)) continue;
       detecting.current.add(kind);
-      const found = (list: Sdk[]) => setSdks((all) => ({ ...all, [kind]: list }));
+      const machine = detecting.current;
+      const found = (list: Sdk[]) => machine === detecting.current && setSdks((all) => ({ ...all, [kind]: list }));
       call(commands.sdkDetect(kind as SdkKind))
         .then(found)
         .catch(() => found([]));
@@ -295,7 +398,7 @@ export function TemplatePane({
   const folder = projectFolder(generator?.directory, fields, name, ownValues);
   const remote = useRemote((s) => s.session);
   const invalidLocation = !!remote && remote.os !== "windows" && !location.trim().startsWith("/");
-  const path = location.trim() && !syntaxError && !invalidLocation ? joinPath(location.trim(), folder) : "";
+  const path = hostLocation && !syntaxError && !invalidLocation ? joinPath(hostLocation, folder) : "";
   const moduleLocationError = moduleRoot && path && !isModuleLocation(moduleRoot, path);
   const nameError =
     syntaxError ??
@@ -305,7 +408,7 @@ export function TemplatePane({
     (path && takenPath === path ? "A folder with this name already exists and is not empty" : null);
 
   useEffect(() => {
-    const dir = location.trim();
+    const dir = hostLocation;
     if (nameEdited || !dir || invalidLocation) return;
     let live = true;
     const timer = setTimeout(() => {
@@ -317,12 +420,12 @@ export function TemplatePane({
       live = false;
       clearTimeout(timer);
     };
-  }, [location, nameEdited, invalidLocation]);
+  }, [hostLocation, distro, nameEdited, invalidLocation]);
 
   useEffect(() => {
     if (!path) return;
     let live = true;
-    const dir = location.trim();
+    const dir = hostLocation;
     const timer = setTimeout(() => {
       call(commands.scaffoldTargetTaken(dir, folder))
         .then((taken) => live && setTakenPath(taken ? path : null))
@@ -334,14 +437,13 @@ export function TemplatePane({
     };
     // `path` already reflects `location` and `name`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [path]);
+  }, [path, distro]);
   const visibleFields = fields.filter((f) => isVisible(f, values) && !(preset && f.id in preset.values));
   const invalidField = visibleFields.find((f) => fieldError(f, values[f.id] ?? ""));
   const missing = requirements.generator === generator?.id ? requirements.list.filter((r) => !r.satisfied) : [];
   // A service with nothing to add (`dotnet` missing) leaves the fixed fields, which is a loaded answer.
   const loadingDynamic = !!generator?.dynamic && dynamic?.key !== dynamicKey && !dynamicError;
-  const invalid =
-    !generator || !!nameError || !location.trim() || !!invalidField || missing.length > 0 || loadingDynamic;
+  const invalid = !generator || !!nameError || !hostLocation || !!invalidField || missing.length > 0 || loadingDynamic;
 
   const browse = async () => {
     const dir = await choosePath({
@@ -370,13 +472,14 @@ export function TemplatePane({
       );
     const submitted: Values = {};
     for (const f of fields) if (isVisible(f, values)) submitted[f.id] = values[f.id] ?? "";
+    if (mavenParentVisible && mavenParent) submitted.mavenParent = mavenParent;
     if (xcode) submitted.platform = platform;
     try {
-      const dir = await call(
+      const created = await call(
         commands.scaffoldCreate(
           {
             generator: generator.id,
-            location: location.trim(),
+            location: hostLocation,
             name: name.trim(),
             git: git && generator.git,
             values: submitted,
@@ -385,6 +488,8 @@ export function TemplatePane({
           channel,
         ),
       );
+      // The project window opens the share's folder through the distribution.
+      const dir = distro === null ? created : `//wsl.localhost/${distro}${created}`;
       if (!joins) saveLocation(key, location.trim());
       saveRemembered(fields, submitted);
       if (onCreated) {
@@ -474,6 +579,37 @@ export function TemplatePane({
           path && txTemplate(moduleRoot ? `Module will be created in: ${path}` : `Project will be created in: ${path}`)
         }
       />
+      {catalogError && (
+        <PaneRow>
+          <div className={styles.error}>{txTemplate(catalogError)}</div>
+        </PaneRow>
+      )}
+      {distro !== null && !away?.list && !catalogError && (
+        <PaneRow>
+          <span className={styles.hint}>
+            <T>Connecting to the host…</T>
+          </span>
+        </PaneRow>
+      )}
+      {mavenParentVisible && (
+        <PaneRow label="Parent:" htmlFor="np-maven-parent">
+          <Select
+            id="np-maven-parent"
+            className={`${styles.fieldSelect} ${styles.parentSelect}`}
+            value={mavenParent}
+            options={[
+              { value: "", label: tx("None") },
+              ...mavenParents.map((parent) => ({ value: parent.value, label: parent.label })),
+            ]}
+            onChange={(value) => {
+              setChosenParent(value);
+              const parent = mavenParents.find((candidate) => candidate.value === value);
+              changePlace({ location: parent ? mavenParentDir(parent) : (presetLocation ?? moduleRoot) });
+            }}
+            aria-label={tx("Parent:")}
+          />
+        </PaneRow>
+      )}
       {generator?.git && !joins && (
         <PaneRow>
           <Checkbox checked={git} onChange={setGit} label="Create Git repository" />

@@ -1,6 +1,5 @@
 import {
   createContext,
-  useCallback,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -20,6 +19,7 @@ import { call, commands } from "@/platform/ipc";
 import { shortcutLabel } from "@/platform/keymap";
 import { useProject } from "@/platform/project";
 import {
+  preloadLazy,
   beginDrag,
   Button,
   dragRequiresAlt,
@@ -39,7 +39,6 @@ import { TabStripRegistry } from "@/ui/Tabs";
 import {
   StageLineSlot,
   ToolWindowShownProvider,
-  useContributions,
   type ToolWindowAnchor,
   type ToolWindowContribution,
   useStage,
@@ -59,8 +58,6 @@ import {
   moveToolWindow,
   openInActionId,
   openInEnabled,
-  panelSlotOf,
-  placed,
   resetToolWindowPlacements,
   hasStripeButton,
   removeFromStripe,
@@ -87,78 +84,9 @@ import { contentTabRegistry } from "./content";
 import { endPeek, peekEnter, peekHold, peekLeave, usePeek } from "./peek";
 import { resetStripeNames, setStripe, STRIPE_MAX, STRIPE_MIN, useStripes, type StripeSide } from "./stripes";
 import { toolWindowTitle } from "./title";
+import { isPeekSlot, useToolWindows, usePanelSlot, useEffectiveMaximized, useEffectiveVisible } from "./visible";
 import styles from "./ToolWindows.module.css";
 import { tx, useI18n } from "@/platform/i18n";
-
-function byOrder(a: ToolWindowContribution, b: ToolWindowContribution) {
-  return (a.order ?? 100) - (b.order ?? 100) || a.title.localeCompare(b.title);
-}
-
-/** Registered tool windows available in the current state (project open or not). */
-export function useToolWindows(): ToolWindowContribution[] {
-  const map = useContributions((s) => s.toolWindows);
-  const placements = useToolWindowLayout((s) => s.placements);
-  const hasProject = useProject((s) => !!s.project);
-  return useMemo(
-    () =>
-      [...map.values()]
-        .filter((t) => hasProject || t.requiresProject === false)
-        .map((t) => placed(t, placements))
-        .sort(byOrder),
-    [map, hasProject, placements],
-  );
-}
-
-/** The area a window (placements applied) opens in: its "Open In" area while that setting is on, else its button's. */
-export function usePanelSlot(): (w: ToolWindowContribution) => ToolWindowSlot {
-  const placements = useToolWindowLayout((s) => s.placements);
-  const enabled = useProject((s) => s.settings?.appearance?.toolWindowOpenIn === true);
-  return useCallback((w) => panelSlotOf(w, placements, enabled), [placements, enabled]);
-}
-
-/** Visible window per area, ignoring ids that aren't registered (yet) or don't dock there. */
-export function useEffectiveMaximized(windows: ToolWindowContribution[]): ToolWindowAnchor | null {
-  const visible = useToolWindowLayout((s) => s.visible);
-  const maximized = useToolWindowLayout((s) => s.maximized);
-  const panelSlot = usePanelSlot();
-  return useMemo(() => {
-    if (!maximized) return null;
-    const hasVisible = ([maximized, `${maximized}-split`] as const).some((slot) => {
-      const id = visible[slot];
-      return !!id && windows.some((w) => w.id === id && panelSlot(w) === slot);
-    });
-    return hasVisible ? maximized : null;
-  }, [visible, windows, maximized, panelSlot]);
-}
-
-export function useEffectiveVisible(windows: ToolWindowContribution[]): SlotRecord {
-  const visible = useToolWindowLayout((s) => s.visible);
-  const effectiveMaximized = useEffectiveMaximized(windows);
-  const peek = usePeek((s) => s.id);
-  const panelSlot = usePanelSlot();
-  return useMemo(() => {
-    const out = {} as SlotRecord;
-    for (const slot of SLOTS) {
-      const id = visible[slot];
-      out[slot] =
-        id &&
-        windows.some(
-          (w) =>
-            w.id === id && panelSlot(w) === slot && (!effectiveMaximized || slotAnchor(slot) === effectiveMaximized),
-        )
-          ? id
-          : null;
-    }
-    // A peeked window shows in its area while that area shows nothing else.
-    const peeked = peek && !effectiveMaximized ? windows.find((w) => w.id === peek) : undefined;
-    const peekSlot = peeked && panelSlot(peeked);
-    if (peeked && peekSlot && isPeekSlot(peekSlot) && !out[peekSlot]) out[peekSlot] = peeked.id;
-    return out;
-  }, [visible, windows, effectiveMaximized, peek, panelSlot]);
-}
-
-/** Side areas peek; the bottom one would cover the editor's lower half. */
-const isPeekSlot = (slot: ToolWindowSlot) => slot !== "bottom" && slot !== "bottom-split";
 
 // ---------------------------------------------------------------------------
 // Stripes
@@ -323,7 +251,7 @@ function StripeHandle({
     <div
       role="separator"
       aria-orientation="vertical"
-      aria-label={side === "left" ? "Resize tool window bar" : "Resize right tool window bar"}
+      aria-label={side === "left" ? tx("Resize tool window bar") : tx("Resize right tool window bar")}
       tabIndex={0}
       className={clsx(styles.stripeHandle, side === "right" && styles.stripeHandleRight)}
       onPointerDown={onPointerDown}
@@ -494,6 +422,7 @@ function StripeButton({
       data-stripe-button={tw.id}
       onPointerDown={(e) => startStripeDrag(e, tw.id)}
       onPointerEnter={(e) => {
+        preloadLazy(tw.component);
         if (e.pointerType === "mouse" && !active && isPeekSlot(slotOf(tw))) peekEnter(tw.id);
       }}
       onPointerLeave={() => peekLeave()}
@@ -580,7 +509,7 @@ function StripeMore({ side, windows }: { side: StripeSide; windows: ToolWindowCo
         anchor={ref}
         items={items}
         placement={side === "left" ? "right-start" : "left-start"}
-        aria-label="Tool windows"
+        aria-label={tx("Tool windows")}
       />
     </>
   );
@@ -647,7 +576,7 @@ export function ToolWindowStripe({
 
   return (
     <nav
-      aria-label={side === "left" ? "Tool windows" : "Right tool windows"}
+      aria-label={side === "left" ? tx("Tool windows") : tx("Right tool windows")}
       role="toolbar"
       aria-orientation="vertical"
       data-stripe-side={side}

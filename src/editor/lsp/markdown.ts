@@ -12,7 +12,7 @@ import { LanguageDescription, type Language } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
 import { classHighlighter, highlightTree, tagHighlighter, tags } from "@lezer/highlight";
 import type { Markup } from "@/bindings";
-import { findLanguageDescription } from "@/editor/core/cm/languages";
+import { findLanguageDescription, ownModes } from "@/editor/core/cm/languages";
 import { openExternalUrl } from "@/platform/openUrl";
 import { onOtherShare } from "@/platform/paths";
 import { useProject } from "@/platform/project";
@@ -112,20 +112,32 @@ export function declarationSummary(
 
 const langCache = new Map<string, LanguageDescription | null>();
 
+/** By name or alias; the editor's own modes add what `@codemirror/language-data` has no grammar for. */
 function findLanguage(name: string): LanguageDescription | null {
   const key = name.toLowerCase();
   if (!langCache.has(key)) {
-    const found = LanguageDescription.matchLanguageName(languages, key, true);
+    const known = LanguageDescription.matchLanguageName(languages, key, true);
     // The editor's own C# tells a parameter named `group` from the keyword, its HTTP reads `{{variables}}` and JSON.
-    const own = found?.name === "C#" || found?.name === "HTTP";
-    langCache.set(key, own ? findLanguageDescription(found.name, "") : found);
+    const contributed = known?.name === "C#" || known?.name === "HTTP";
+    // A loose match in the first list wins only when the second has no such name.
+    const own = ownModes.find((l) => l.name.toLowerCase() === key || l.alias.includes(key));
+    langCache.set(
+      key,
+      contributed ? findLanguageDescription(known.name, "") : own && !isNamed(known, key) ? own : known,
+    );
   }
   return langCache.get(key) ?? null;
 }
 
+const isNamed = (l: LanguageDescription | null, key: string) =>
+  !!l && (l.name.toLowerCase() === key || l.alias.includes(key));
+
 export function languageForPath(path: string): string | null {
   const name = path.slice(path.lastIndexOf("/") + 1);
-  return LanguageDescription.matchFilename(languages, name)?.name ?? null;
+  return (
+    (LanguageDescription.matchFilename(languages, name) ?? LanguageDescription.matchFilename(ownModes, name))?.name ??
+    null
+  );
 }
 
 export interface CodeToken {

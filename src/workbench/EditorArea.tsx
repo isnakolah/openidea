@@ -8,7 +8,7 @@ import { T } from "@/ui";
 import { useWorkbenchSlots } from "./contributions";
 import { ErrorBoundary, Slot } from "./ErrorBoundary";
 import { pageFailure } from "./PageFailure";
-import { useEffectiveVisible, useToolWindows } from "./toolwindows/ToolWindows";
+import { useEffectiveVisible, useToolWindows } from "./toolwindows/visible";
 import styles from "./EditorArea.module.css";
 
 /** `pointer`: only for a mouse and keyboard (dropping files, the navigation bar). */

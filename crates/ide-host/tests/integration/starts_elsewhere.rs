@@ -106,6 +106,7 @@ fn launch(cwd: Option<&Path>) -> LaunchConfig {
         cwd: cwd.map(Into::into),
         env: Default::default(),
         extra_json: None,
+        elevated: false,
     }
 }
 
@@ -246,6 +247,7 @@ async fn builds_ask_first() {
         false,
         ide_run::BuildPolicy::Automatic,
         id(),
+        false,
         false,
         events(),
     );

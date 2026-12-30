@@ -461,6 +461,8 @@ pub enum EventKind {
     /// `{path, line, col, settled}` with 0-based UTF-16 positions; `settled`
     /// marks the final position once the caret rests).
     CaretMoved,
+    /// The focused editor entered a different syntax context or language (API 1.27, requires `events`).
+    EditorContextChanged,
     /// Needs `events.input`.
     ActionPerformed,
     VcsChanged,
@@ -515,6 +517,7 @@ impl EventKind {
             Self::FilesChanged => "files-changed",
             Self::EditorFocused => "editor-focused",
             Self::CaretMoved => "caret-moved",
+            Self::EditorContextChanged => "editor-context-changed",
             Self::ActionPerformed => "action-performed",
             Self::VcsChanged => "vcs-changed",
             Self::ProblemsChanged => "problems-changed",
@@ -1107,6 +1110,14 @@ pub struct CardAction {
     pub tooltip: Option<String>,
     pub command: String,
     pub argument: Option<String>,
+}
+/// A plugin banner above a file's text editors (API 1.27).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EditorNotice {
+    pub level: String,
+    pub text: String,
+    pub icon: Option<String>,
+    pub actions: Vec<CardAction>,
 }
 /// An editor annotation with its own colors and hover-card actions (API 1.21).
 /// Like [`StyledDecoration`], with buttons rendered on the Markdown hover card.

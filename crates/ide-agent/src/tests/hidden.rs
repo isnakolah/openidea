@@ -383,6 +383,9 @@ fn every_text_of_an_entry_is_masked() {
             started_ms: 0.0,
             ended_ms: None,
             cancellable: false,
+            // A model's name, not the person's text.
+            model: Some("sonnet".into()),
+            context: None,
         },
         AgentEntry::Message { incoming: true, text: text() },
         AgentEntry::Permission {
@@ -648,8 +651,13 @@ fn fill(task: &Arc<Task>, said: &str) {
         error: Some(said.into()),
         deadline_ms: None,
     });
-    *s.task.background =
-        vec![AgentBackgroundTask { id: "b".into(), kind: "monitor".into(), description: said.into(), started_ms: 0.0 }];
+    *s.task.background = vec![AgentBackgroundTask {
+        id: "b".into(),
+        kind: "monitor".into(),
+        description: said.into(),
+        started_ms: 0.0,
+        has_output: false,
+    }];
     *s.task.prompt_suggestions = vec![said.into()];
 }
 

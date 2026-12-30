@@ -41,7 +41,7 @@ import { goToRefRepositories } from "../logStore";
 import { updateRepos } from "../remoteUi";
 import { StashesPanel } from "../StashesPanel";
 import { currentRepo, installVcsStore, refreshNow, useVcs } from "../store";
-import { useSyncCommits } from "../SyncCommitsPopup";
+import { useSyncCommits } from "../syncCommitsState";
 import { WorktreesPanel } from "../WorktreesPanel";
 
 const project = "/dev/orders";
@@ -210,7 +210,7 @@ it("Update, Commit, Create Patch, Log, Copy Branch Name and Incoming take the sh
 
 it.each([
   ["vcs.rebase.skip", "rebase", null, "vcsRebaseWithEditor", { kind: "skip" }],
-  ["vcs.cherryPick.abort", "cherry-pick", null, "vcsOperation", { op: "abort" }],
+  ["vcs.cherryPick.abort", "cherry-pick", "Abort", "vcsOperation", { op: "abort" }],
   ["vcs.rebase.abort", "rebase", "Abort", "vcsOperation", { op: "abort" }],
 ] as const)("%s acts on what is going on in the shown worktree", async (action, going, then, command, op) => {
   operation = going;

@@ -884,6 +884,15 @@ export const hasMention = (text: string, mention: string) =>
 export const isMentioned = (text: string, rel: string) =>
   new RegExp(`@${escapeRe(rel)}(?![\\w./-])|@${escapeRe(rel)}:`).test(text);
 
+/** A selection chip needs both a registered file and a line mention still in the draft. */
+export function hasLineReference(draft: ComposerDraft, file: FileRef): boolean {
+  if (!draft.files.some((ref) => ref.path === file.path && ref.rel === file.rel)) return false;
+  return messageTokens(draft.text).some((token) => {
+    const mention = token.kind === "file" ? parseMention(token.value) : null;
+    return mention?.rel === file.rel && !!mention.lines;
+  });
+}
+
 /** The prompt to send: attached files, files still mentioned in the text (each once), and the images. */
 export function toPrompt(draft: ComposerDraft): AgentPrompt {
   const seen = new Set<string>();
@@ -1046,7 +1055,7 @@ export const modeOption = (config: readonly AgentConfigOption[]) => config.find(
  * Claude `acceptEdits`, Gemini `auto_edit`, Codex `full-access`…). Unknown modes ask. Codex's
  * `auto-review` has its own icon: a reviewer agent answers the requests `auto` puts to the user.
  */
-export function modeIcon(mode: string): string {
+export function modeIcon(mode: string, base?: string): string {
   const m =
     mode
       .toLowerCase()
@@ -1055,6 +1064,8 @@ export function modeIcon(mode: string): string {
       ?.replace(/[^a-z]/g, "") ?? "";
   if (m.includes("plan") || m === "architect") return "todo";
   if (m.includes("bypass") || m === "yolo" || m.includes("fullaccess") || m === "dangerous") return "unlock";
+  // Codex's Ask writes to the workspace once approved; elsewhere "ask" only answers questions.
+  if (m === "ask" && base === "codex") return "lock";
   if (m.includes("readonly") || m === "ask" || m === "chat") return "eye";
   if (m.includes("edit") || m === "code") return "edit";
   if (m === "autoreview") return "toolwindow-inspection";
@@ -1223,6 +1234,15 @@ export function contextShareLabel(used: number, max: number): string {
   const pct = (used / max) * 100;
   if (pct < 0.05) return "<0.1%";
   return `${pct.toFixed(1)}%`;
+}
+
+/** Visual severity for a usage percentage meter: quiet until nearing the cap. */
+export type MeterTone = "warning" | "danger";
+
+export function meterTone(percent: number): MeterTone | undefined {
+  if (percent >= 95) return "danger";
+  if (percent >= 80) return "warning";
+  return undefined;
 }
 
 /** Structured fields for a usage-limit window, shared by inline badges and the detail popover. */

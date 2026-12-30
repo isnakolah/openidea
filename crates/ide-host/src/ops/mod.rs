@@ -42,6 +42,7 @@ pub mod ios;
 pub mod java;
 pub mod jira;
 pub mod jvm_icons;
+pub(crate) mod library_classes;
 pub(crate) mod library_files;
 pub mod lsp;
 pub mod maven_placeholder;
