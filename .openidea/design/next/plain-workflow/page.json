@@ -40,7 +40,7 @@
     {
       "id": "team",
       "title": "On the Team page",
-      "caption": "The same steps, on the page where the team is. Only the steps the project has are shown; Edit shows them all.",
+      "caption": "The same steps, on the page where the team is. All steps are shown, those left out are faint. Edit puts ticks where the faces are; nothing moves.",
       "x": 0,
       "y": 1896,
       "width": 1400,
@@ -50,7 +50,10 @@
         { "id": "usual", "title": "Quick", "from": "factory-factory/factory-team/usual" },
         { "id": "with-checks", "title": "With checks", "from": "factory-factory/factory-team/usual" },
         { "id": "jira-and-pull-requests", "title": "Jira and pull requests", "from": "factory-factory/factory-team/usual" },
-        { "id": "edit", "title": "Edit", "from": "factory-factory/factory-team/usual" }
+        { "id": "edit", "title": "Edit", "from": "factory-factory/factory-team/usual" },
+        { "id": "edit-by-pull-request", "title": "Edit, by pull request", "from": "factory-factory/factory-team/usual" },
+        { "id": "narrow", "title": "Narrow window", "from": "factory-factory/factory-team/usual" },
+        { "id": "narrow-edit", "title": "Narrow window, edit", "from": "factory-factory/factory-team/usual" }
       ]
     }
   ],
