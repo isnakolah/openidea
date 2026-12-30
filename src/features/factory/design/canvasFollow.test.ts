@@ -6,7 +6,7 @@ import { lead, member } from "../sample/people";
 import { tableForTwo } from "../sample/table";
 import { useFactory } from "../store";
 import type { CanvasFollow } from "./canvasApi";
-import { drawnStates, followFor, openDrawn, spotOfStep, startCanvasFollow, type Watched } from "./canvasFollow";
+import { followFor, openDrawn, spotOfStep, startCanvasFollow, type Watched } from "./canvasFollow";
 import { placeBook } from "./place";
 import { useDesign } from "./state";
 
@@ -14,27 +14,22 @@ const canvas = vi.hoisted(() => ({ followOnCanvas: vi.fn(), openLargeCanvas: vi.
 vi.mock("./canvasApi", async (real) => ({ ...(await real<object>()), ...canvas }));
 
 const TIP = "checkout-tip/checkout";
+const MIDDLE = { x: 0.5, y: 0.5 };
 const designer = member("designer", null, { state: "working" });
 const second = member("designer", 2, { state: "working", task: 47 });
 const team = { members: [lead, designer, second] };
-const on = (who: string, frame: string | null, x = 32, y = 110) => ({
+type Presence = DesignBook["present"][number];
+const on = (who: string, frame: string | null, over: Partial<Presence> = {}): Presence => ({
   member: who,
   page: frame?.split("/")[0] ?? "email",
   frame,
-  x,
-  y,
+  state: null,
+  doing: "draws",
+  x: 0.5,
+  y: 0.5,
+  ...over,
 });
 const bookWith = (...present: DesignBook["present"]) => tableDesign({ present });
-/** The same book with another drawing of some states of a frame. */
-const redrawn = (book: DesignBook, frame: string, ...states: string[]): DesignBook => ({
-  ...book,
-  frames: book.frames.map((f) =>
-    f.id === frame
-      ? { ...f, states: f.states.map((s) => (states.includes(s.id) ? { ...s, digest: `${s.digest}-new` } : s)) }
-      : f,
-  ),
-});
-
 const watch = (over: Partial<Watched> = {}): Watched => {
   const book = over.book ?? bookWith(on("Designer", TIP), on("Designer-2", "email/no-table"));
   return {
@@ -44,7 +39,6 @@ const watch = (over: Partial<Watched> = {}): Watched => {
     book,
     placement: placeBook(book),
     factory: team,
-    drawn: new Map(),
     ...over,
   };
 };
@@ -59,22 +53,25 @@ describe("what the canvas is told", () => {
   it("is each agent on its frame, whoever did something last first", () => {
     expect(followFor(watch())).toEqual({
       agents: [
-        { name: "Designer 2", frame: "email/no-table/usual" },
-        { name: "Designer", frame: `${TIP}/usual` },
+        { name: "Designer 2", frame: "email/no-table/usual", at: MIDDLE },
+        { name: "Designer", frame: `${TIP}/usual`, at: MIDDLE },
       ],
       goAlong: true,
     });
   });
 
-  it("is the state that is drawn", () => {
-    expect(frames(watch({ drawn: new Map([[TIP, "declined"]]) }))).toContain(`${TIP}/declined`);
+  it.each(["reads", "draws"] as const)("is the state somebody %s, else the first one", (doing) => {
+    const at = (state: string | null) => frames(watch({ book: bookWith(on("Designer", TIP, { state, doing })) }));
+    expect(at("declined")).toEqual([`${TIP}/declined`]);
+    expect(at(null)).toEqual([`${TIP}/usual`]);
+    expect(at("gone")).toEqual([`${TIP}/usual`]);
   });
 
-  it("has the place of a comment, and not that of a frame on its page", () => {
-    const at = (x: number, y: number) => followFor(watch({ book: bookWith(on("Designer", TIP, x, y)) }))?.agents[0]?.at;
+  it("has the place in the frame, and not one on the page from an earlier version", () => {
+    const at = (x: number, y: number) =>
+      followFor(watch({ book: bookWith(on("Designer", TIP, { x, y })) }))?.agents[0]?.at;
     expect(at(0.6, 0.42)).toEqual({ x: 0.6, y: 0.42 });
     expect(at(32, 110)).toBeUndefined();
-    expect(at(0, 0)).toBeUndefined();
   });
 
   it("leaves out who is on no frame, is not at work or is not in the team", () => {
@@ -99,25 +96,6 @@ describe("what the canvas is told", () => {
     const follow = followFor(watch({ left: true }));
     expect(follow?.agents).toHaveLength(2);
     expect(follow?.goAlong).toBe(false);
-  });
-});
-
-describe("the state that is drawn", () => {
-  const book = bookWith(on("Designer", TIP));
-
-  it("is the one whose drawing changed", () => {
-    expect(drawnStates(undefined, book, new Map())).toEqual(new Map());
-    expect(drawnStates(book, redrawn(book, TIP, "declined"), new Map())).toEqual(new Map([[TIP, "declined"]]));
-  });
-
-  it("stays when all of them change at once, or none", () => {
-    const known = new Map([[TIP, "declined"]]);
-    expect(drawnStates(book, redrawn(book, TIP, "usual", "declined"), known)).toEqual(known);
-    expect(drawnStates(book, { ...book }, known)).toEqual(known);
-  });
-
-  it("is forgotten when nobody is on the frame", () => {
-    expect(drawnStates(book, bookWith(), new Map([[TIP, "declined"]]))).toEqual(new Map());
   });
 });
 
@@ -146,17 +124,19 @@ describe("the switch", () => {
   });
 
   it("off tells the canvas nothing, whatever is drawn", () => {
-    draw(redrawn(useDesign.getState().book!, TIP, "declined"));
+    draw(bookWith(on("Designer", TIP, { state: "declined" })));
     expect(canvas.followOnCanvas).not.toHaveBeenCalled();
   });
 
   it("on tells it each change once, and off that it is over", () => {
     useFollow.setState({ target: { type: "lead" } });
     expect(last()).toMatchObject({ agents: [{ frame: `${TIP}/usual` }], goAlong: true });
-    draw(redrawn(useDesign.getState().book!, TIP, "declined"));
+    draw(bookWith(on("Designer", TIP, { state: "declined" })));
     expect(last()).toMatchObject({ agents: [{ frame: `${TIP}/declined` }] });
     draw({ ...useDesign.getState().book! });
     expect(canvas.followOnCanvas).toHaveBeenCalledTimes(2);
+    draw(bookWith());
+    expect(last()?.agents).toEqual([]);
     useFollow.setState({ target: null });
     expect(last()).toBeNull();
   });
@@ -197,8 +177,17 @@ describe("a step that draws", () => {
 
   it("is where its member is when it names no frame, and nowhere when nobody knows", () => {
     expect(spot("Designer", "the design")).toBe(TIP);
-    expect(spot("Designer-2", "the design")).toBeNull();
-    expect(spot("Designer-2", "checkout")).toBeNull();
+    expect(spot("Designer-3", "the design")).toBeNull();
+    expect(spot("Designer-3", "checkout")).toBeNull();
+  });
+
+  it("is the state that is drawn, not what is read, and the frame that is held once the turn is over", () => {
+    const now = (over: Partial<Presence>) =>
+      spotOfStep(bookWith(on("Designer", TIP, over)), { member: "Designer", object: "the design" });
+    expect(now({ state: "declined" })).toBe(`${TIP}/declined`);
+    expect(now({ state: "gone" })).toBe(TIP);
+    expect(now({ doing: "reads" })).toBe("email/header");
+    expect(spot("Designer-2", "the design")).toBe("email/no-table");
   });
 
   it("opens the canvas there", async () => {

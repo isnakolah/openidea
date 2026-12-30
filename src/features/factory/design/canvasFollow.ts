@@ -15,44 +15,21 @@ import { frameAt, type PlacedFrame, type Placement } from "./place";
 import { loadBook, useDesign } from "./state";
 import type { Point } from "./viewport";
 
-/** The state of a frame, `page/frame`, that was drawn last while somebody was on it. */
-type Drawn = ReadonlyMap<string, string>;
-
-/** The book says which frame somebody is on; which of its states is drawn shows in the drawing that changed. */
-export function drawnStates(before: DesignBook | undefined, book: DesignBook, known: Drawn): Drawn {
-  const drawn = new Map<string, string>();
-  for (const { frame: id } of book.present) {
-    const frame = book.frames.find((f) => f.id === id);
-    if (!frame) continue;
-    const was = before?.frames.find((f) => f.id === id);
-    const anew = before
-      ? frame.states.filter((s) => s.digest !== null && s.digest !== was?.states.find((old) => old.id === s.id)?.digest)
-      : [];
-    const last = known.get(frame.id);
-    // The styles of a page change all its states at once: then it is still the one from before.
-    const state = anew.some((s) => s.id === last) ? last : (anew[0]?.id ?? last);
-    if (state !== undefined) drawn.set(frame.id, state);
-  }
-  return drawn;
-}
-
-function placedOf(placement: Placement, { page, frame }: DesignPresence, drawn: Drawn): PlacedFrame | null {
+/** The state somebody reads or draws; the first one of the frame when none is named, or when it is gone. */
+function placedOf(placement: Placement, { page, frame, state }: DesignPresence): PlacedFrame | null {
   // On a page without a frame nobody knows which one it is about.
   if (frame === null) return null;
   if (page === WHOLE_BOOK) {
     const [first] = placement.designByKey.get(`entry:${frame}`)?.frames ?? [];
     return first === undefined ? null : (placement.frameByKey.get(first) ?? null);
   }
-  const state = drawn.get(frame);
-  return (
-    (state === undefined ? undefined : placement.frameBySpot.get(`${frame}/${state}`)) ?? frameAt(placement, frame)
-  );
+  return (state == null ? undefined : placement.frameBySpot.get(`${frame}/${state}`)) ?? frameAt(placement, frame);
 }
 
-/** Whoever comments is at a share of the frame. Whoever draws it has the place of the frame on its page there. */
+/** Shares of the frame. A record from before can have the frame's place on its page there. */
 function shareOf({ x, y }: DesignPresence): Point | undefined {
   const isShare = (n: number) => n >= 0 && n <= 1;
-  return isShare(x) && isShare(y) && (x !== 0 || y !== 0) ? { x, y } : undefined;
+  return isShare(x) && isShare(y) ? { x, y } : undefined;
 }
 
 const isThere = (m: Member) => m.state !== "gone" && m.state !== "idle";
@@ -66,7 +43,6 @@ export interface Watched {
   book: DesignBook | undefined;
   placement: Placement | null;
   factory: Pick<FactorySnapshot, "members"> | null | undefined;
-  drawn: Drawn;
 }
 
 /**
@@ -74,7 +50,7 @@ export interface Watched {
  * something last; for a task the canvas goes along with nobody else.
  */
 export function followFor(watched: Watched): Omit<CanvasFollow, "onLeft"> | null {
-  const { on, target, left, book, placement, factory, drawn } = watched;
+  const { on, target, left, book, placement, factory } = watched;
   if (!on || !target) return null;
   if (!book || !placement || !factory) return { agents: [], goAlong: !left };
   const isFollowed = (m: Member) => target.type !== "task" || (m.task === target.task && m.role !== "lead");
@@ -83,7 +59,7 @@ export function followFor(watched: Watched): Omit<CanvasFollow, "onLeft"> | null
   // The book has the newest last.
   for (const presence of [...book.present].reverse()) {
     const member = factory.members.find((m) => m.name === presence.member);
-    const frame = member && isThere(member) ? placedOf(placement, presence, drawn) : null;
+    const frame = member && isThere(member) ? placedOf(placement, presence) : null;
     if (!member || !frame) continue;
     const at = shareOf(presence);
     const agent = { name: calledIn(member.name, factory.members), frame: frame.key, ...(at && { at }) };
@@ -95,7 +71,6 @@ export function followFor(watched: Watched): Omit<CanvasFollow, "onLeft"> | null
 /** Tells the canvas at each change of the book, the team or the switch. */
 export function startCanvasFollow(): () => void {
   let left = false;
-  let drawn: Drawn = new Map();
   let told = "null";
   const tell = () => {
     const { target } = useFollow.getState();
@@ -104,7 +79,7 @@ export function startCanvasFollow(): () => void {
     const on = isOn();
     if (!on) left = false;
     const placement = on ? placementNow() : null;
-    const follow = followFor({ on, target, left, book, placement, factory, drawn });
+    const follow = followFor({ on, target, left, book, placement, factory });
     const now = JSON.stringify(follow);
     if (now === told) return;
     told = now;
@@ -116,9 +91,7 @@ export function startCanvasFollow(): () => void {
   };
   const offs = [
     useDesign.subscribe((s, before) => {
-      if (s.book === before.book) return;
-      drawn = s.book ? drawnStates(before.book, s.book, drawn) : new Map();
-      tell();
+      if (s.book !== before.book) tell();
     }),
     useFollow.subscribe((s, before) => {
       if (s.target === before.target) return;
@@ -154,7 +127,10 @@ const wordOf = (frame: string) =>
     .filter(Boolean)
     .join(" ");
 
-/** The spot a step drew: the frame it names, the one its member is on when several are called so; `null` without any. */
+/**
+ * The spot a step drew: the frame it names, the one its member is on when several are called so. When it names none,
+ * the one its member draws, or holds since its turn ended. `null`: nobody knows.
+ */
 export function spotOfStep(book: DesignBook, { member, object }: Pick<WorkStep, "member" | "object">): string | null {
   const here = book.present.find((p) => p.member === member && p.page !== WHOLE_BOOK);
   const named =
@@ -170,7 +146,12 @@ export function spotOfStep(book: DesignBook, { member, object }: Pick<WorkStep, 
     named.find(({ frame }) => frame.holder === member) ??
     named.find(({ frame }) => frame.page === here?.page) ??
     (named.length === 1 ? named[0] : undefined);
-  return found?.spot ?? here?.frame ?? here?.page ?? null;
+  if (found) return found.spot;
+  const held = book.frames.filter((f) => f.holder === member);
+  if (here?.doing === "reads" || !here) return held.length === 1 ? held[0]!.id : (here?.frame ?? here?.page ?? null);
+  const drawn = book.frames.find((f) => f.id === here.frame);
+  const hasState = drawn?.states.some((s) => s.id === here.state);
+  return hasState ? `${here.frame}/${here.state}` : (here.frame ?? here.page);
 }
 
 /** Opens the canvas at what a step drew; where nobody knows that any more, as it stands. */
