@@ -406,7 +406,8 @@ button.fact:hover {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  max-height: 320px;
+  /* The window over it keeps its height in a low window of the IDE. */
+  max-height: clamp(96px, calc(100vh - 560px), 320px);
   padding: var(--space-2) var(--space-3);
   overflow: auto;
   border: 1px solid var(--border-content);

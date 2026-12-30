@@ -28,6 +28,7 @@ import { attach } from "../task/activityState";
 import { Checked, checkedIn, failedIn, LeftOut, leftOutIn, Made, madeBy } from "../task/Brought";
 import { NoteRow, type RowState } from "./CommentCard";
 import { answerWord } from "./decide";
+import { DesignPeek } from "./DesignPeek";
 import { ToldDecision } from "./DecisionLine";
 import { clock, duration, useStamp } from "./format";
 import { worded } from "./hostWords";
@@ -706,6 +707,11 @@ function saidIn({ author, kind, decision, text }: Message): string {
 /** Written under Health, about one of its suggestions or rules when it has a quote. */
 const isFromHealth = ({ about }: Message) => about?.place === "health";
 
+/** The design its author drew, offered or compared in the turn it closed. */
+export function MessageDesign({ message: { id, design } }: { message: Message }) {
+  return design ? <DesignPeek of={`message:${id}`} spot={design.spot} shelf={design.shelf} /> : null;
+}
+
 /** The words themselves, or the box that changes them. */
 function Words({ message, editing, onDone }: { message: Message; editing: boolean; onDone: () => void }) {
   const tx = useTx();
@@ -780,6 +786,7 @@ export const MessageView = memo(function MessageView({ message, members, above, 
         {answered && answered.id !== above && <Answered message={answered} />}
         {!isTold && <Words message={message} editing={editing} onDone={() => setEditing(false)} />}
         <Earlier message={message} />
+        <MessageDesign message={message} />
         <Carried message={message} detail={detail}>
           {children}
         </Carried>
@@ -1022,6 +1029,7 @@ function RowOfMessage({ message, detail, answered, unread }: MessageRowProps) {
         <Words message={message} editing={editing} onDone={() => setEditing(false)} />
       </div>
       <Earlier message={message} />
+      <MessageDesign message={message} />
       <Brought message={message} detail={detail} />
       {/* What was decided with it has its own line in the activity. */}
       <GrantRecord message={message} detail={detail} />

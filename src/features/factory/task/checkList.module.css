@@ -178,15 +178,12 @@ button.row:hover:not([aria-disabled]) {
 }
 
 /* A design that has to look as drawn */
-.picture {
-  flex: none;
-  width: 44px;
-  height: 52px;
-  margin-block: 6px;
-  overflow: hidden;
-  border-radius: var(--radius-small);
-  background: var(--bg-elev);
-  box-shadow: 0 0 0 1px var(--border-content);
+.window {
+  margin-block: var(--space-1) var(--space-2);
+}
+.row.marked,
+button.row.marked:hover {
+  background: var(--bg-selected);
 }
 .name {
   color: var(--link);
