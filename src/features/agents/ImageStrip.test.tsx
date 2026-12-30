@@ -246,6 +246,77 @@ it("places beside the thumbnail when neither above nor below fits but a side doe
   }
 });
 
+async function openPlacedPreview() {
+  Object.defineProperty(document.documentElement, "clientWidth", { configurable: true, value: window.innerWidth });
+  Object.defineProperty(document.documentElement, "clientHeight", { configurable: true, value: window.innerHeight });
+  const { container } = render(<ImageStrip images={[image]} />);
+  const thumbnail = screen.getByRole("img").closest("button")!;
+  const moveTo = (top: number) => setRect(thumbnail, { left: 100, top, width: 170, height: 95 });
+  moveTo(500);
+  fireEvent.click(thumbnail);
+  const dialog = screen.getByRole("dialog", { name: "preview.png" });
+  setRect(dialog, { left: 0, top: 0, width: 300, height: 200 });
+  fireEvent.load(dialog.querySelector("img")!);
+  // Above the thumbnail: 500 - 200 - 6.
+  await waitFor(() => expect(parseTranslate(dialog)).toEqual({ x: 100, y: 294 }));
+  return { container, dialog, moveTo };
+}
+
+it("keeps the preview open on a scroll that does not move the thumbnail", async () => {
+  const { dialog, moveTo } = await openPlacedPreview();
+  fireEvent.scroll(document);
+  moveTo(501);
+  fireEvent.scroll(document);
+  await act(async () => {});
+  expect(dialog).toBeInTheDocument();
+  expect(parseTranslate(dialog)).toEqual({ x: 100, y: 294 });
+});
+
+it("moves the preview along when a scroll moves the thumbnail inside the window", async () => {
+  const { dialog, moveTo } = await openPlacedPreview();
+  moveTo(460);
+  fireEvent.scroll(document);
+  await waitFor(() => expect(parseTranslate(dialog)).toEqual({ x: 100, y: 254 }));
+  // Back to the first place: compared with the last placement, not the first.
+  moveTo(500);
+  fireEvent.scroll(document);
+  await waitFor(() => expect(parseTranslate(dialog)).toEqual({ x: 100, y: 294 }));
+  expect(dialog).toBeInTheDocument();
+});
+
+it("closes the preview when a scroll takes the thumbnail out of the window", async () => {
+  const { dialog, moveTo } = await openPlacedPreview();
+  moveTo(-94);
+  fireEvent.scroll(document);
+  expect(dialog).toBeInTheDocument();
+  moveTo(-96);
+  fireEvent.scroll(document);
+  expect(dialog).not.toBeInTheDocument();
+});
+
+it("closes the preview when the thumbnail leaves the container that scrolled, still inside the window", async () => {
+  const { container, dialog, moveTo } = await openPlacedPreview();
+  setRect(container, { left: 0, top: 100, width: 600, height: 500 });
+  moveTo(10);
+  fireEvent.scroll(container);
+  expect(dialog).toBeInTheDocument();
+  moveTo(4);
+  fireEvent.scroll(container);
+  expect(dialog).not.toBeInTheDocument();
+});
+
+it.each([
+  ["Escape", () => fireEvent.keyDown(document.activeElement!, { key: "Escape" })],
+  ["a pointer down outside", () => fireEvent.pointerDown(document.body)],
+])("still closes the preview on %s after a scroll", async (_name, dismiss) => {
+  const { dialog, moveTo } = await openPlacedPreview();
+  moveTo(460);
+  fireEvent.scroll(document);
+  expect(dialog).toBeInTheDocument();
+  dismiss();
+  expect(dialog).not.toBeInTheDocument();
+});
+
 it("fetches a nearby thumbnail once and resolves the original only on demand", async () => {
   const attachment = { ...image, data: "" };
   const ref = { entry: 53, index: 0, hash: "hash", width: 1024, height: 512 };
