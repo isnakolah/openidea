@@ -1218,6 +1218,7 @@ fn notice(text: &str, at_ms: f64) -> Message {
         about: None,
         passed: Vec::new(),
         through: None,
+        design: None,
     }
 }
 

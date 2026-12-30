@@ -53,6 +53,7 @@ export const task47 = (): TaskDetail =>
         at("15:48", -1),
         "Both layouts are attached. Date and time come first, because that is what people open the email for.",
         {
+          design: { spot: "email/narrow/usual", shelf: "next" },
           proof: [
             proof("email-narrow", "screenshot", "confirmation-email-narrow.png", "375 px"),
             proof("email-wide", "file", "confirmation-email-wide.png", "600 px"),

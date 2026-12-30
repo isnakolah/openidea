@@ -3238,7 +3238,14 @@ impl Running {
             model: task.model.clone(),
             total_usd: dollars.map(|c| c.amount),
         };
-        let paid = self.factory.record(|c| Ok(ide_factory::usage::settled(c, report))).await?;
+        let began = self.seats.lock().get(name).map(|s| now_ms() - s.began.elapsed().as_secs_f64() * 1000.0);
+        let paid = self
+            .factory
+            .record(|c| {
+                ide_factory::design::turn_over(c, name, began.unwrap_or(c.now_ms));
+                Ok(ide_factory::usage::settled(c, report))
+            })
+            .await?;
         // Beside the loop: the agent is asked what fills its context, and may take a while to say.
         let (running, name, session) = (self.clone(), name.to_owned(), task.id.clone());
         super::spawn(&self.runtime, async move {
@@ -4080,6 +4087,7 @@ pub(super) fn committers_word(state: &State, task: u32, text: &str, at_ms: f64) 
         about: None,
         passed: Vec::new(),
         through: None,
+        design: None,
     }
 }
 

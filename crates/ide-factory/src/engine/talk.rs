@@ -39,6 +39,7 @@ pub(super) fn say(c: &mut Change<'_>, task: Option<u32>, kind: MessageKind, auth
         about: None,
         passed: Vec::new(),
         through: None,
+        design: None,
     };
     c.state.messages.push(message);
     if let Some(task) = task {

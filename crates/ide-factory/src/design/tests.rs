@@ -1423,3 +1423,143 @@ fn a_frame_whose_place_is_taken_is_not_put_back() {
 }
 
 mod stories;
+
+// ---------------------------------------------------------------------------------------------
+// The design a message is about
+
+/// `by` says something at `at_ms`; answers the id.
+fn says(s: &mut State, by: &str, task: Option<u32>, at_ms: f64) -> String {
+    let id = format!("m{}", s.messages.len() + 1);
+    s.messages.push(crate::limits::fixture::message(&id, task, by, "Have a look.", at_ms));
+    id
+}
+
+/// Ends the turn of `by` that began at `began_ms` and answers the cards it touched.
+fn ends(s: &mut State, by: &str, began_ms: f64) -> Vec<u32> {
+    let mut change = Change::new(s, &Actor::Host, NOW + 60_000.0);
+    turn_over(&mut change, by, began_ms);
+    assert!(change.effects.is_empty(), "nobody is asked or woken for it");
+    change.tasks.into_iter().collect()
+}
+
+fn spots(s: &State) -> Vec<Option<&str>> {
+    s.messages.iter().map(|m| m.design.as_ref().map(|d| d.spot.as_str())).collect()
+}
+
+#[test]
+fn the_last_message_of_a_turn_that_drew_keeps_the_place() {
+    let mut s = state();
+    let p = page(&mut s, "Tip at checkout");
+    says(&mut s, "Designer", None, NOW - 9_000.0);
+    says(&mut s, "Designer", None, NOW - 1_000.0);
+    draw_it(&mut s, &designer(1), frame(&p, "thanks", &[("usual", "Usual", "a")]));
+    let bar = |drawn| frame(&p, "bar", &[("usual", "Usual", "b"), ("declined", "Declined", drawn)]);
+    draw_it(&mut s, &designer(1), bar("c"));
+    draw_it(&mut s, &designer(1), bar("d"));
+    says(&mut s, "Designer", Some(7), NOW + 1_000.0);
+    says(&mut s, "Lead", None, NOW + 2_000.0);
+    assert_eq!(ends(&mut s, "Designer", NOW - 2_000.0), [7]);
+    assert_eq!(spots(&s), [None, None, Some("tip-at-checkout/bar/declined"), None]);
+    assert_eq!(s.messages[2].design.as_ref().unwrap().shelf, DesignShelf::Next);
+
+    // Said before it drew, and nothing after.
+    says(&mut s, "Designer", None, NOW - 1_000.0);
+    draw_it(&mut s, &designer(1), bar("e"));
+    ends(&mut s, "Designer", NOW - 2_000.0);
+    assert_eq!(spots(&s)[4], Some("tip-at-checkout/bar/declined"));
+}
+
+#[test]
+fn a_turn_that_offered_keeps_the_place_of_the_options() {
+    let mut s = state();
+    let p = page(&mut s, "Staff view");
+    for (letter, name) in [("A", "times"), ("B", "tables")] {
+        let f = DesignFrame { option: Some(letter.into()), ..frame(&p, name, &[("usual", "Usual", name)]) };
+        draw_it(&mut s, &designer(1), f);
+    }
+    let options = vec![option("A", "By time"), option("B", "By table")];
+    let offer = FactoryAction::DesignOffer { page: p, question: "How should staff see it?".into(), options };
+    act(&mut s, &lead(), offer).unwrap();
+    says(&mut s, "Lead", None, NOW);
+    ends(&mut s, "Lead", NOW);
+    assert_eq!(spots(&s), [Some("staff-view/times/usual")]);
+}
+
+#[test]
+fn a_turn_that_compared_keeps_the_state_that_differs() {
+    let mut s = state();
+    let p = page(&mut s, "Staff view");
+    draw_it(&mut s, &designer(1), frame(&p, "list", &[("usual", "Usual", "a"), ("empty", "Empty", "b")]));
+    let task = made_task(&mut s, &p);
+    s.tasks.get_mut(&task).unwrap().card.candidate = Some("A".into());
+    let differs = DesignDifference { kind: DifferenceKind::Text, at: "h1".into(), was: None, now: None };
+    let held = |state: &str, differences| DesignBuiltFrame {
+        frame: format!("{p}/list"),
+        state: state.into(),
+        document: None,
+        differences,
+    };
+    let compare = |frames| FactoryAction::DesignCompare {
+        page: p.clone(),
+        picture: None,
+        checked: None,
+        differences: vec![],
+        frames,
+    };
+    let tester = Actor::Member { name: "Tester-1".into(), role: Role::Tester };
+    for (frames, spot) in [
+        (vec![held("usual", vec![]), held("empty", vec![differs])], "staff-view/list/empty"),
+        (vec![], "staff-view/list/usual"),
+    ] {
+        run(&mut s, &tester, true, compare(frames)).unwrap();
+        says(&mut s, "Tester-1", Some(task), NOW);
+        ends(&mut s, "Tester-1", NOW);
+        assert_eq!(spots(&s).last(), Some(&Some(spot)));
+    }
+}
+
+#[test]
+fn a_turn_without_a_design_gives_no_place_and_takes_none_from_another() {
+    let mut s = state();
+    let p = page(&mut s, "Staff view");
+    // It drew and said nothing.
+    draw_it(&mut s, &designer(1), frame(&p, "list", &[("usual", "Usual", "a")]));
+    ends(&mut s, "Designer", NOW);
+    // It read, or commented, and said so.
+    let note = FactoryAction::DesignComment {
+        page: p.clone(),
+        frame: Some(format!("{p}/list")),
+        frame_state: None,
+        x: 0.5,
+        y: 0.5,
+        text: "Larger times?".into(),
+    };
+    act(&mut s, &designer(1), note).unwrap();
+    says(&mut s, "Designer", None, NOW);
+    ends(&mut s, "Designer", NOW);
+    // Two at once keep theirs apart, and what the person draws is nobody's turn.
+    draw_it(&mut s, &designer(2), frame(&p, "bar", &[("usual", "Usual", "b")]));
+    draw_it(&mut s, &Actor::Person, frame(&p, "own", &[("usual", "Usual", "c")]));
+    says(&mut s, "Designer", None, NOW);
+    says(&mut s, "Designer-2", None, NOW);
+    ends(&mut s, "Designer", NOW);
+    ends(&mut s, "Designer-2", NOW);
+    assert_eq!(spots(&s), [None, None, Some("staff-view/bar/usual")]);
+    assert!(s.turn_designs.is_empty());
+
+    // What it took away again is not shown.
+    draw_it(&mut s, &designer(1), frame(&p, "gone", &[("usual", "Usual", "d")]));
+    let remove = FactoryAction::DesignFrameRemove { frame: format!("{p}/gone"), state: None };
+    act(&mut s, &designer(1), remove).unwrap();
+    says(&mut s, "Designer", None, NOW);
+    ends(&mut s, "Designer", NOW);
+    assert_eq!(spots(&s).last(), Some(&None));
+}
+
+#[test]
+fn a_message_from_before_has_no_design() {
+    let new = crate::limits::fixture::message("m1", Some(7), "Designer", "Drew Tip at checkout", NOW);
+    let mut old = serde_json::to_value(&new).unwrap();
+    old.as_object_mut().unwrap().remove("design").unwrap();
+    assert_eq!(serde_json::from_value::<Message>(old).unwrap(), new);
+}
