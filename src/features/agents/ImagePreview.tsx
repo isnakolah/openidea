@@ -16,7 +16,7 @@ const VIEWPORT_PADDING = 12;
 /**
  * A clicked image thumbnail as a floating card next to it, in the style of the reference chips'
  * hover cards (head: icon, name and a copy button; body: the image). Copy Image also stays on
- * the image's context menu. A pointer down outside, `Esc` or a scroll closes the card.
+ * the image's context menu. A pointer down outside, `Esc` or the thumbnail leaving the window closes the card.
  */
 export function ImagePreview({
   image,
@@ -91,7 +91,7 @@ export function ImagePreview({
       });
     };
     reposition.current = update;
-    // Re-place when the image finishes decoding or the window resizes; scroll closes the card.
+    // Re-place when the image finishes decoding or the window resizes; the effect below handles scrolls.
     const stopAutoUpdate = autoUpdate(anchor, el, update, { ancestorScroll: false });
     return () => {
       alive = false;
@@ -119,7 +119,16 @@ export function ImagePreview({
     el.focus({ preventScroll: true });
     document.addEventListener("pointerdown", down, true);
     document.addEventListener("keydown", key, true);
-    const scroll = () => close.current();
+    let placed = anchor.getBoundingClientRect();
+    const scroll = () => {
+      const now = anchor.getBoundingClientRect();
+      // A late scroll event, or a scroll somewhere else.
+      if (Math.abs(now.left - placed.left) <= 1 && Math.abs(now.top - placed.top) <= 1) return;
+      const inView = now.bottom > 0 && now.right > 0 && now.top < window.innerHeight && now.left < window.innerWidth;
+      if (!inView) return close.current();
+      placed = now;
+      reposition.current?.();
+    };
     document.addEventListener("scroll", scroll, true);
     return () => {
       document.removeEventListener("pointerdown", down, true);
