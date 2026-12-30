@@ -4,7 +4,7 @@ import type { DesignBook, DesignLeft } from "@/platform/ipc";
 import { EmptyState } from "@/ui";
 import { clock, day } from "../shared/format";
 import { LinkedText } from "../shared/ui";
-import { openFrame } from "./state";
+import { openLargeCanvas } from "./canvasApi";
 import styles from "./Book.module.css";
 
 export function HistoryView({ book }: { book: DesignBook }) {
@@ -64,7 +64,12 @@ function Left({ book, left }: { book: DesignBook; left: DesignLeft }) {
             const frame = book.frames.find((f) => f.id === id);
             // A screen the capture no longer has is only a name.
             return frame ? (
-              <button key={id} type="button" className={styles.toFrame} onClick={() => openFrame(id)}>
+              <button
+                key={id}
+                type="button"
+                className={styles.toFrame}
+                onClick={() => void openLargeCanvas({ at: "spot", spot: id }, { choose: true })}
+              >
                 {frame.title}
               </button>
             ) : (

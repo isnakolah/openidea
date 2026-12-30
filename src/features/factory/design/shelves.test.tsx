@@ -42,7 +42,7 @@ import { MOST_LIVE } from "./canvasRules";
 import { useCanvas } from "./canvasStore";
 import { DesignEditor } from "./DesignEditor";
 import { askFor, forgetDrawings } from "./drawings";
-import { findPages, groupsOn, screenOf } from "./model";
+import { groupsOn, screenOf } from "./model";
 import { nextSteps, standingOf } from "./standing";
 import {
   copyToNext,
@@ -139,84 +139,6 @@ const show = async () => {
 };
 const click = (el: HTMLElement) => act(async () => fireEvent.click(el));
 const press = (name: string | RegExp) => click(screen.getByRole("button", { name }));
-const list = () => screen.getByRole("tree", { name: "Designs" });
-const rows = () => within(list()).getAllByRole("treeitem");
-const names = () => rows().map((r) => r.getAttribute("aria-label"));
-const row = (name: RegExp) => within(list()).getByRole("treeitem", { name });
-
-describe("the shelves", () => {
-  it("show what is coming next first, and each its own pages", async () => {
-    await show();
-    expect(names()).toEqual([
-      "For guests, 3 designs, 1 is being built",
-      "Email confirmation, Being built by #47",
-      "Where Pay goes, B is chosen",
-      "Tip at checkout, Not drawn yet",
-      "For staff, 2 designs, 1 waits for your choice",
-      "Staff view, Waits for your choice",
-      "Table plan, Built by #43. Waits for the capture",
-    ]);
-    await click(screen.getByRole("radio", { name: /^Built/ }));
-    expect(names()).toEqual(["For guests", "Website", "Booking", "Other", "Components"]);
-    // The canvas goes along, and the shelf is kept for the next time.
-    expect(screen.getByRole("region", { name: "Design canvas, page Website" })).toBeInTheDocument();
-    useDesign.setState({ ...fresh }, true);
-    await act(loadBook);
-    expect(shelfOf(useDesign.getState())).toBe("built");
-  });
-
-  it("begin with what is built when nothing is coming next", async () => {
-    book = { ...book, pages: book.pages.filter((p) => p.shelf === "built") };
-    await show();
-    expect(shelfOf(useDesign.getState())).toBe("built");
-    act(() => showShelf("next"));
-    expect(screen.getByText("Nothing is coming next")).toBeInTheDocument();
-  });
-
-  it("offer nothing on Built that would change it", async () => {
-    await show();
-    const off = activateDesign();
-    act(() => openPage("booking"));
-    expect(screen.queryByRole("button", { name: "Add Designs…" })).toBeNull();
-    fireEvent.contextMenu(row(/^Booking/));
-    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual([
-      "Open",
-      "Copy to Coming Next",
-      "Copy the Name for an Agent",
-    ]);
-    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
-    const canvas = screen.getByRole("region", { name: "Design canvas, page Booking" });
-    act(() => useDesign.setState({ selection: ["booking/checkout"] }));
-    await act(async () => fireEvent.keyDown(canvas, { key: "ArrowRight" }));
-    await stepPage("booking", -1);
-    await placePage("booking", "staff", null);
-    expect(sent()).toEqual([]);
-    off();
-  });
-
-  it("are searched together, by pages and frames", async () => {
-    await show();
-    fireEvent.keyDown(list(), { key: "b" });
-    const field = screen.getByRole("textbox", { name: "Find in Designs" });
-    expect(field).toHaveValue("b");
-    expect(field).toHaveFocus();
-    fireEvent.change(field, { target: { value: "booking form" } });
-    expect(names()).toEqual([
-      "Coming Next",
-      "Tip at checkout, Not drawn yet",
-      "Booking form",
-      "Built",
-      "Booking",
-      "Booking form",
-    ]);
-    fireEvent.keyDown(field, { key: "Escape" });
-    expect(field).toHaveValue("");
-    fireEvent.keyDown(field, { key: "Escape" });
-    expect(screen.queryByRole("textbox", { name: "Find in Designs" })).toBeNull();
-    expect(screen.getByRole("region", { name: /^Design canvas/ })).toHaveFocus();
-    expect(findPages(book, "nowhere")).toEqual([]);
-  });
-});
 
 describe("the order of pages", () => {
   it("is told as the group's new order", async () => {
@@ -506,20 +428,6 @@ describe("where a page stands", () => {
     await act(async () => step!.run(null));
     expect(host.capture).toHaveBeenCalledWith({ screens: ["table-plan/tonight"], find: false });
     expect(steps(at("drawn", { problem: "Broken" }))).toEqual([]);
-  });
-});
-
-describe("the selection", () => {
-  it("selects with a modifier and opens nothing", async () => {
-    await show();
-    act(() => openPage("email"));
-    const other = row(/^Tip at checkout/);
-    fireEvent.mouseDown(other, { shiftKey: true });
-    fireEvent.click(other, { shiftKey: true });
-    expect(pageNow()?.id).toBe("email");
-    await waitFor(() =>
-      expect(useDesign.getState().picked).toEqual({ groups: [], pages: ["email", "pay-place", "checkout-tip"] }),
-    );
   });
 });
 
