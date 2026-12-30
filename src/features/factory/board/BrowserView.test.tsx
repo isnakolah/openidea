@@ -145,6 +145,20 @@ it("keeps the keyboard in the view while a result starts, when it shows and when
   elsewhere.remove();
 });
 
+it("leaves the keyboard where it went when the view is drawn after the start", () => {
+  useWebRunConfigs.setState({ configs: [MAIN] });
+  const answer = document.body.appendChild(document.createElement("button"));
+  answer.focus();
+  useBrowserView.setState({ starting: "merged" });
+  show("BrowserStart");
+  expect(screen.getByText("Starting the app")).toBeTruthy();
+  expect(document.activeElement).toBe(answer);
+  act(() => useWebRunConfigs.setState({ configs: [{ ...MAIN, running: true }] }));
+  expect(screen.getByTitle("Trattoria Nove")).toBeTruthy();
+  expect(document.activeElement).toBe(answer);
+  answer.remove();
+});
+
 it("changes what is watched from the App row", () => {
   useWebRunConfigs.setState({ configs: [{ ...MAIN, running: true }] });
   show("Browser", DRIVEN);

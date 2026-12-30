@@ -483,13 +483,16 @@ function Address({
   );
 }
 
-/** The button that was pressed goes away; the keyboard waits on this line and says so when it leaves. */
+/**
+ * The button that was pressed goes away; the keyboard waits on this line and says so when it leaves. This is drawn
+ * late when the view opens for the first time: who went on elsewhere by then, as to the answers in Agents, stays there.
+ */
 function Starting({ shown, onLeave }: { shown: Shown; onLeave: (hadKeyboard: boolean) => void }) {
   const tx = useTx();
   const line = useRef<HTMLParagraphElement>(null);
   useLayoutEffect(() => {
     const el = line.current;
-    el?.focus();
+    if (document.activeElement === document.body) el?.focus();
     onLeave(false);
     return () => onLeave(document.activeElement === el);
   }, [onLeave]);
