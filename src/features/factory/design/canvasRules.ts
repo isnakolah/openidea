@@ -353,13 +353,27 @@ export function revealed(view: View, frame: Rect, screen: Size, around: Around):
 // ---------------------------------------------------------------------------
 // What is in the page, and what is live
 
-/** The frames in view and half a window around it, the nearest first when there are too many. */
+/**
+ * `near` and `extra` in the order of the sheet. A frame that changed places among its siblings would be put into
+ * the page anew, and the document in it would load again.
+ */
+export function withFrames(
+  p: Placement,
+  near: readonly PlacedFrame[],
+  extra: readonly PlacedFrame[],
+): readonly PlacedFrame[] {
+  const all = new Set([...near, ...extra]);
+  return all.size === near.length ? near : p.frames.filter((f) => all.has(f));
+}
+
+/** The frames in view and half a window around it in the order of the sheet, only the nearest when there are too many. */
 export function framesNear(p: Placement, view: View, screen: Size): PlacedFrame[] {
   if (!screen.width || !screen.height) return [];
   const found = framesIn(p, drawnArea(view, screen));
   if (found.length <= MOST_FRAMES) return found;
   const at = toCanvas(view, middleOf(screen));
-  return found.sort((a, b) => farOf(a, at) - farOf(b, at)).slice(0, MOST_FRAMES);
+  const nearest = new Set([...found].sort((a, b) => farOf(a, at) - farOf(b, at)).slice(0, MOST_FRAMES));
+  return found.filter((f) => nearest.has(f));
 }
 
 export const nearestFirst = (frames: readonly PlacedFrame[], view: View, screen: Size): PlacedFrame[] => {

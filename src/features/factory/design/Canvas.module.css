@@ -103,6 +103,7 @@
   position: absolute;
   inset: 0;
 }
+/* Until something is painted in it, a frame's place has the colour of the sheet, never that of paper. */
 .paper,
 .kept {
   display: block;
@@ -110,11 +111,12 @@
   height: 100%;
   overflow: hidden;
   border-radius: 8px;
-  background: white;
+  background: var(--bg-island);
   box-shadow: 0 0 0 1px var(--border-strong);
 }
-.unpainted {
-  visibility: hidden;
+.layers > .paper {
+  background: none;
+  box-shadow: none;
 }
 .sheet {
   display: flex;

@@ -1,5 +1,5 @@
 /** Designs as pictures: frames in one of their states, kept documents, and entries of the book. */
-import { memo, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import clsx from "clsx";
 import { useTx } from "@/platform/i18n";
 import type { DesignDrawing, DesignDrawingOf, DesignEntry, DesignFrame } from "@/platform/ipc";
@@ -22,20 +22,32 @@ interface PaperProps {
   /** It can be scrolled, hovered and typed in; scripts still do not run. */
   live?: boolean;
   tabIndex?: number;
-  /** It is on the screen. */
-  onPainted?: () => void;
 }
 
-/** A drawing in a document of its own that can do nothing but draw. */
-const Paper = memo(function Paper({ html, title, size, scale, live, tabIndex = -1, onPainted }: PaperProps) {
+/**
+ * A drawing in a document of its own that can do nothing but draw. A frame is white until its document is
+ * painted, so till then it is not seen, and what lies behind it is.
+ */
+const Paper = memo(function Paper({ html, title, size, scale, live, tabIndex = -1 }: PaperProps) {
   const doc = useMemo(() => frameDocument(html), [html]);
+  const [isPainted, setPainted] = useState(false);
+  const wait = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(wait.current), []);
+  // It is told when it is loaded, which is before it is painted: that is done when the second frame begins.
+  const onLoad = () => {
+    cancelAnimationFrame(wait.current);
+    wait.current = requestAnimationFrame(() => {
+      wait.current = requestAnimationFrame(() => setPainted(true));
+    });
+  };
   return (
     <iframe
       title={title}
       sandbox={FRAME_SANDBOX}
       referrerPolicy="no-referrer"
       srcDoc={doc}
-      onLoad={onPainted}
+      onLoad={onLoad}
+      data-painted={isPainted ? "" : undefined}
       inert={!live}
       tabIndex={tabIndex}
       scrolling={live ? "auto" : "no"}
@@ -84,13 +96,12 @@ interface DrawnProps {
   scale?: number;
   live?: boolean;
   tabIndex?: number;
-  onPainted?: () => void;
   /** Shown in its place when there is no document. */
   none: (drawing: DesignDrawing) => ReactNode;
 }
 
-/** One drawing at its own size, or at a share of it; paper until it is read. While it is drawn again the one before stays. */
-function Drawn({ of, digest, title, size, scale = 1, live, tabIndex, onPainted, none }: DrawnProps) {
+/** One drawing at its own size, or at a share of it; nothing until it is read. While it is drawn again the one before stays. */
+function Drawn({ of, digest, title, size, scale = 1, live, tabIndex, none }: DrawnProps) {
   const place = useRef<HTMLSpanElement>(null);
   const read = useDrawing(of, digest, place);
   const name = "spot" in of ? of.spot : of.digest;
@@ -108,15 +119,7 @@ function Drawn({ of, digest, title, size, scale = 1, live, tabIndex, onPainted, 
       {!drawing ? null : drawing.document === null ? (
         none(drawing)
       ) : (
-        <Paper
-          html={drawing.document}
-          title={title}
-          size={size}
-          scale={scale}
-          live={live}
-          tabIndex={tabIndex}
-          onPainted={onPainted}
-        />
+        <Paper html={drawing.document} title={title} size={size} scale={scale} live={live} tabIndex={tabIndex} />
       )}
     </span>
   );
@@ -139,7 +142,6 @@ export const FramePicture = memo(function FramePicture({
   live,
   tabIndex,
   still,
-  onPainted,
 }: {
   frame: DesignFrame;
   state?: string | null;
@@ -151,7 +153,6 @@ export const FramePicture = memo(function FramePicture({
   still?: boolean;
   /** 0 puts a live one among the stops of the Tab key: its place has no focus ring of its own. */
   tabIndex?: number;
-  onPainted?: () => void;
 }) {
   const state = stateOf(frame, picked);
   return (
@@ -163,7 +164,6 @@ export const FramePicture = memo(function FramePicture({
       scale={scale}
       live={live}
       tabIndex={tabIndex}
-      onPainted={onPainted}
       none={({ problem }) => {
         const reason = state?.problem ?? problem;
         return <NoDrawing reason={reason} path={still ? null : fileOf(frame, state?.id, reason !== null)} />;
@@ -178,13 +178,11 @@ export const DocumentPicture = memo(function DocumentPicture({
   size,
   title,
   scale,
-  onPainted,
 }: {
   digest: string;
   size: Size;
   title: string;
   scale?: number;
-  onPainted?: () => void;
 }) {
   return (
     <Drawn
@@ -193,7 +191,6 @@ export const DocumentPicture = memo(function DocumentPicture({
       title={title}
       size={size}
       scale={scale}
-      onPainted={onPainted}
       none={({ problem }) => <NoDrawing reason={problem} path={null} />}
     />
   );

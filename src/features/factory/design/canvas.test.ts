@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { tableDesign } from "../sample/design";
+import { largeDesign } from "../sample/designCanvas";
 import {
   bandTop,
   besideNames,
@@ -35,6 +36,7 @@ import {
   wantsLive,
   widthZoom,
   windowView,
+  withFrames,
   zoomed,
 } from "./canvasRules";
 import { FRAME_POLICY, FRAME_SANDBOX, frameDocument } from "./frameDocument";
@@ -252,6 +254,30 @@ describe("the names", () => {
     const shown = fitNames(names, screen);
     shown.forEach((n, i) => i && expect(n.left).toBeGreaterThan(shown[i - 1]!.right));
     expect(shown.map((n) => n.key)).toContain("3");
+  });
+});
+
+describe("the frames in the page", () => {
+  const large = placeBook(largeDesign());
+  const order = (frames: readonly { key: string }[]) => {
+    const keys = new Set(frames.map((f) => f.key));
+    return large.frames.filter((f) => keys.has(f.key)).map((f) => f.key);
+  };
+
+  it("keep the order of the sheet at every zoom, also when there are too many", () => {
+    const wide = { width: 20_000, height: 20_000 };
+    for (const zoom of [0.05, 0.06, 0.08]) {
+      const near = framesNear(large, { x: 0, y: 0, zoom }, wide);
+      expect(near).toHaveLength(400);
+      expect(near.map((f) => f.key)).toEqual(order(near));
+    }
+  });
+
+  it("have the chosen one at its own place while it is out of view", () => {
+    const near = large.frames.slice(10, 20);
+    const all = withFrames(large, near, [large.frames[3]!]);
+    expect(all.map((f) => f.key)).toEqual(order([large.frames[3]!, ...near]));
+    expect(withFrames(large, near, [near[2]!])).toBe(near);
   });
 });
 

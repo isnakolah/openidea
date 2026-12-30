@@ -1,5 +1,5 @@
 /** The frames of the canvas: what is drawn in them, and what lies on them at the size of the window. */
-import { memo, useCallback, useState, type ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import clsx from "clsx";
 import { useTx } from "@/platform/i18n";
 import type { DesignBook, DesignEntry, DesignFrame, Proof } from "@/platform/ipc";
@@ -114,14 +114,14 @@ const Drawing = memo(function Drawing({ book, placed, live, tried, faded, inPlac
   );
 });
 
-/** A sheet, over it the kept picture, and over both the live drawing once it is painted. */
+/**
+ * The kept picture, or a sheet while there is none, and over it the live drawing, which is not seen until it is
+ * painted. What lies below stays: it is there at once when the live one goes.
+ */
 function FrameBody({ book, placed, live, tried }: Pick<DrawingProps, "book" | "placed" | "live" | "tried">) {
   const tx = useTx();
   const { drawn, entry, digest, problem, title } = factsOf(book, placed, tx);
   const kept = useKeptPicture(placed.built?.type === "picture" ? null : digest, placed);
-  const [painted, setPainted] = useState(false);
-  const paint = useCallback(() => setPainted(true), []);
-  if (!live && painted) setPainted(false);
   if (placed.built?.type === "picture") return <Shot digest={placed.built.digest} title={title} />;
   if (entry && !drawn)
     return (
@@ -131,25 +131,17 @@ function FrameBody({ book, placed, live, tried }: Pick<DrawingProps, "book" | "p
     );
   return (
     <span className={styles.layers}>
-      {!(live && painted) &&
-        (kept ? (
-          <img className={styles.kept} src={kept} alt="" draggable={false} />
-        ) : (
-          <span className={styles.sheet} data-sheet="" />
-        ))}
+      {kept ? (
+        <img className={styles.kept} src={kept} alt="" draggable={false} />
+      ) : (
+        <span className={styles.sheet} data-sheet="" />
+      )}
       {live && digest !== null && problem === null && (
-        <span className={clsx(styles.paper, !painted && styles.unpainted)}>
+        <span className={styles.paper}>
           {placed.built ? (
-            <DocumentPicture digest={digest} size={placed} title={title} onPainted={paint} />
+            <DocumentPicture digest={digest} size={placed} title={title} />
           ) : (
-            <FramePicture
-              frame={drawn!}
-              state={placed.state}
-              title={title}
-              live={tried}
-              tabIndex={tried ? 0 : -1}
-              onPainted={paint}
-            />
+            <FramePicture frame={drawn!} state={placed.state} title={title} live={tried} tabIndex={tried ? 0 : -1} />
           )}
         </span>
       )}
