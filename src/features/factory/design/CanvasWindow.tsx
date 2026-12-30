@@ -1,5 +1,5 @@
 /** A small window onto the design canvas, in a page, a message or a box. */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTx } from "@/platform/i18n";
 import type { DesignBook } from "@/platform/ipc";
 import { Spinner } from "@/ui";
@@ -22,14 +22,14 @@ export function startIn(book: DesignBook, start: CanvasPlace): { place: CanvasPl
 
 /** Whether an element is in view, or almost; always where that can't be known. */
 function useIsNear() {
-  const ref = useRef<HTMLDivElement>(null);
   const [isNear, setNear] = useState(typeof IntersectionObserver === "undefined");
-  useEffect(() => {
-    if (typeof IntersectionObserver === "undefined") return;
+  // A window whose design is gone has no element, until the design is there again.
+  const ref = useCallback((el: HTMLDivElement | null) => {
+    if (!el || typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver((entries) => setNear(entries.some((e) => e.isIntersecting)), {
       rootMargin: "200px",
     });
-    observer.observe(ref.current!);
+    observer.observe(el);
     return () => observer.disconnect();
   }, []);
   return [ref, isNear] as const;
