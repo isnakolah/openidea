@@ -122,8 +122,9 @@ export function Talk(props: TalkProps) {
     const up = el.scrollTop < lastTop.current;
     lastTop.current = el.scrollTop;
     if (short > 0 && performance.now() - hand.current < HAND_MS) byHand();
-    // Not the reader: something came and went under the conversation, and the browser moved it.
-    else if (atEnd.current && short > 0) return toEnd();
+    // Not the reader: something came and went under the conversation, and the browser moved it. Only so near that
+    // no Jump to Latest shows: a longer way may be a screen reader's, which sends no input.
+    else if (atEnd.current && short > 0 && near) return toEnd();
     // Not the reader: the window became smaller again before this scroll was told.
     if (atEnd.current && !near && !up) return toEnd();
     atEnd.current = near;

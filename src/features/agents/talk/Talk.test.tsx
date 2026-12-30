@@ -275,3 +275,20 @@ it("rests at the start of long news, and takes nobody back who has read on in it
   scrollTo(500);
   expect(log.scrollTop).toBe(500);
 });
+
+it("leaves a longer way up alone, whoever went it, and shows the way back", () => {
+  const { log, scrollTo } = sized();
+  fireEvent.scroll(log);
+  scrollTo(540);
+  expect(log.scrollTop).toBe(540);
+  expect(jump()).not.toBeNull();
+});
+
+it("goes back to its end over a longer way when the conversation did not move up", () => {
+  const { log, become } = sized();
+  fireEvent.scroll(log);
+  become(340);
+  fireEvent.scroll(log);
+  expect(log.scrollTop).toBe(660);
+  expect(jump()).toBeNull();
+});
