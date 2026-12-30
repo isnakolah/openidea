@@ -524,14 +524,27 @@ pub async fn text(running: &Arc<Running>, seat: &AgentTaskFactory, asked: ReadIn
             Some(factory.read(own).await?.ok_or_else(nothing)?)
         }
     };
-    blocking(move || {
+    // A class of the sheets is read at no place.
+    let place = brief.clone().or_else(|| asked.at.clone().filter(|_| asked.styles.is_none()));
+    let told = blocking(move || {
         let shared = drawings::shared(&desk, &paths.root)?.1;
         match brief {
             Some(page) => brief_text(&paths.root, &book, &shared, &page),
             None => read_text(&paths.root, &book, &shared, &asked),
         }
     })
-    .await
+    .await?;
+    if let Some(place) = place {
+        let here = factory.record(|c| {
+            engine::reads(c, &seat.member, &place);
+            Ok(())
+        });
+        // It has what it asked for, whether that is shown or not.
+        if let Err(e) = here.await {
+            tracing::debug!("factory: where {} reads: {}", seat.member, e.message);
+        }
+    }
+    Ok(told)
 }
 
 /// Holds what was built beside its design, and answers what differs.

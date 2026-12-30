@@ -216,24 +216,23 @@ test("the same views are over every page of the Work tab, and Board is the board
   done();
 });
 
-test("a view of the bar comes back on the page that was left there, and More Pages has the view itself", async ({
+test("the design book is a page of the Work tab: named in the bar while it shows, and no view of it", async ({
   page,
 }) => {
   const done = await open(page, "DesignBook");
-  const book = page.getByRole("toolbar", { name: "Design book" });
   const entry = page.getByRole("complementary", { name: "Checkout" });
   const current = views(page).locator("[aria-current=page]");
   await expect(entry).toBeVisible();
   await expect(current).toHaveText("Design");
   await views(page).getByRole("button", { name: "Board" }).click();
   await expect(current).toHaveText("Board");
-  await expect(book).toBeHidden();
-  await views(page).getByRole("button", { name: "Design" }).press("Enter");
+  await expect(entry).toBeHidden();
+  await expect(views(page).getByRole("button", { name: "Design", exact: true })).toHaveCount(0);
+  await page.evaluate(async () => {
+    const actions = "/src/platform/actions.ts";
+    await (await import(/* @vite-ignore */ actions)).executeAction("factory.design.open");
+  });
   await expect(entry).toBeVisible();
-  await expect(current).toHaveText("Design");
-  await page.getByRole("button", { name: "More Pages" }).click();
-  await page.getByRole("menuitem", { name: "Choose Designs" }).click();
-  await expect(book).toBeHidden();
   await expect(current).toHaveText("Design");
   done();
 });

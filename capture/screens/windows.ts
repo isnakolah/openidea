@@ -55,12 +55,11 @@ async function openWelcome(at: Page, projects: string[]) {
 
 const WELCOME: Size = { width: 800, height: 650 };
 
-/** In the head of the page: the features in the tree have one too. */
+/** Beside the design's name on the canvas: its row in the tree has one too. */
 const approveOf = (at: Page) =>
   at
-    .locator("header")
-    .filter({ has: at.getByRole("heading", { level: 2 }) })
-    .getByRole("button", { name: /^Approve/ });
+    .locator('[data-design-canvas=design] [data-name="pay-place"]')
+    .getByRole("button", { name: "Approve This Design" });
 
 /** Without a factory the box says that the approval is kept. */
 async function pressApprove(at: Page) {

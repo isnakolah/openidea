@@ -1,12 +1,11 @@
 /**
- * The design canvas: pan, zoom, select and move, with comments pinned to what they are about.
+ * The design canvas: every design of the book on one sheet. The large one of the Design tool and the small
+ * windows elsewhere are this same component; they differ in where they start and in what stands around the sheet.
  *
- * Drawings lie in one scaled layer; everything that keeps its size (titles, pins, cursors,
- * outlines) lies over it at computed places. Frames take no pointer events of their own, so the
- * canvas sees every gesture. Only what is near the screen is drawn.
+ * Drawings lie in one scaled layer; everything that keeps its size (names, pins, cursors, outlines) lies over
+ * it. The pointer goes to the canvas, which finds the frame under it. Only what is near is in the page.
  */
 import {
-  memo,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -21,32 +20,78 @@ import {
 } from "react";
 import clsx from "clsx";
 import { setContext } from "@/platform/context";
-import { tx as translate, useTx } from "@/platform/i18n";
-import type { DesignComment, DesignPresence } from "@/platform/ipc";
-import { showStatusInfo } from "@/workbench/contributions";
-import { Icon, Spinner, tooltipAttrs } from "@/ui";
-import { calledIn } from "../shared/mentions";
-import { useMembers } from "../shared/people";
-import { anchorAt, pinOnScreen, type Anchor } from "./anchor";
-import { Composer } from "./Composer";
-import { stepComment } from "./model";
-import { snapMove, type Guide } from "./snap";
-import { moveFrames, newCommentDraft, openComment, sendComment, setView, useDesign, writeAt } from "./state";
-import { PinMark, ThreadActions, ThreadMessages, usePlace } from "./Thread";
+import { useTx } from "@/platform/i18n";
+import type { DesignBook, DesignComment } from "@/platform/ipc";
+import { reducedMotion } from "@/platform/motion";
+import { projectIdentity, useProject } from "@/platform/project";
+import { IconButton, showContextMenu } from "@/ui";
+import { LARGE_CANVAS, openLargeCanvas, showBeside, showInPlace, type CanvasPlace, type FlyOptions } from "./canvasApi";
+import { BesideCard, Cursor, CURSOR_COLOURS, FrameToolbar, NewComment, Pin, PinCard, UnderFrame } from "./CanvasCards";
+import { Drawings, factsOf, FrameHits, MARK_ROOM, pictureOf } from "./CanvasFrames";
+import { Names } from "./CanvasNames";
 import {
-  between,
+  clampView,
+  exactOf,
+  firstOf,
+  firstPlace,
+  fitArea,
+  fitWidth,
+  framesNear,
+  isFilled,
+  keepPlace,
+  keptPlace,
+  keptView,
+  LARGE,
+  LEAST_LIVE_ZOOM,
+  LOOK_WIDTH,
+  lookOn,
+  namesBeside,
+  nearestFirst,
+  NO_LOOKS,
+  onScreen,
+  openedView,
+  resized,
+  revealed,
+  scrolled,
+  SMALL,
+  targetOf,
+  topOf,
+  topView,
+  viewAt,
+  viewOf,
+  wantsLive,
+  zoomed,
+} from "./canvasRules";
+import {
+  focusOn,
+  goesAlong,
+  leaveFollow,
+  registerCanvas,
+  tellLookedAt,
+  useCanvas,
+  useLive,
+  wantLive,
+  type CanvasControls,
+  type CanvasUi,
+} from "./canvasStore";
+import { CanvasScroll } from "./CanvasScroll";
+import { addItems, CanvasTools, zoomItems } from "./CanvasView";
+import { menuOfFrame } from "./frameMenu";
+import { keptPicturesMoving, wantKeptPictures } from "./keptPictures";
+import { WHOLE_BOOK } from "./model";
+import { frameAt, framesIn, nearestFrame, nextFrame, type PlacedFrame, type Placement } from "./place";
+import { placementOf } from "./placement";
+import { openComment, useDesign, writeAt } from "./state";
+import { ThreadActions, ThreadMessages } from "./Thread";
+import {
   boundsOf,
   drawnArea,
-  firstView,
-  fitTo,
   HOME,
   intersects,
   panBy,
-  reveal,
   toCanvas,
   toScreen,
   wheelFactor,
-  zoomAt,
   zoomStep,
   type Point,
   type Rect,
@@ -55,145 +100,126 @@ import {
 } from "./viewport";
 import styles from "./Canvas.module.css";
 
-export interface CanvasNode extends Rect {
-  id: string;
-  title: string;
-  /** Under the title, one line of it. */
-  caption?: string | null;
-  /** The title of a row, over its first frame. */
-  heading?: string | null;
-  /** At the end of the title: a switch, a mark. It keeps its size at every zoom. */
-  tools?: ReactNode;
-  /** For looking only: nothing on it is selected, moved or commented on. */
-  looks?: boolean;
-  /** A press opens it, though nothing else is done with it here. */
-  open?: () => void;
-  /** `content` is a whole document. Only the nearest ones are drawn, the others are a sheet with their title. */
-  heavy?: boolean;
-  titled?: "above" | "below" | "none";
-  /** Who draws it now. */
-  holder?: string | null;
-  /** The person may move it. */
-  movable?: boolean;
-  /** Outlined without being selected (the option on top). */
-  marked?: boolean;
-  opacity?: number;
-  /** Must not be a new element on every render: a frame's document would be compared again. */
-  content: ReactNode;
-}
-
-export interface CanvasControls {
-  view: View;
-  focus(): void;
-  zoomIn(): void;
-  zoomOut(): void;
-  actualSize(): void;
-  fit(): void;
-  fitSelection(): void;
-}
-
-/** The canvas on screen, for its actions and the zoom menu. */
-let shown: CanvasControls | null = null;
-export const canvasControls = () => shown;
-
-const SNAP = 6;
-const CLICK = 3;
+const CLICK = 6;
 const UI = "data-canvas-ui";
-const TITLE_ROOM = 44;
-/** Narrower than this a title has no room for what stands at its end. */
-const TOOLS_ROOM = 150;
-/** Documents drawn at once. */
-export const MOST_LIVE = 24;
-/** Under this zoom nobody can read a drawing. */
-export const LEAST_LIVE_ZOOM = 0.12;
+const REST_MS = 150;
+const FLY_MS = 200;
+const FOLLOW_MS = 2000;
+/** Wheel events closer than this are one scroll. */
+const SCROLL_GAP = 200;
+const NOWHERE: Size = { width: 0, height: 0 };
+const NONE: readonly string[] = [];
+const NO_MARKS: CanvasUi["marks"] = new Map();
 
-const LINE = 18;
-/** How far over a frame its words begin. */
-const wordsOver = (n: CanvasNode) =>
-  n.titled === "none" ? 0 : 22 + (n.caption ? LINE : 0) + (n.heading ? LINE + 8 : 0);
-
-/** Which documents are drawn: those nearest to the middle of the screen, none when all are too small. */
-export function liveOf(nodes: readonly CanvasNode[], view: View, screen: Size): ReadonlySet<string> {
-  if (view.zoom < LEAST_LIVE_ZOOM) return new Set();
-  const middle = toCanvas(view, { x: screen.width / 2, y: screen.height / 2 });
-  const far = (n: Rect) => Math.hypot(n.x + n.width / 2 - middle.x, n.y + n.height / 2 - middle.y);
-  return new Set(
-    nodes
-      .filter((n) => n.heavy)
-      .sort((a, b) => far(a) - far(b))
-      .slice(0, MOST_LIVE)
-      .map((n) => n.id),
-  );
+interface At {
+  view: View;
+  placement: Placement;
+  screen: Size;
 }
 
 type Gesture =
   | { kind: "pan"; from: Point; view: View }
   | { kind: "place"; from: Point }
-  | { kind: "press"; from: Point; open: () => void }
-  | { kind: "area"; from: Point; keep: readonly string[] }
-  | { kind: "move"; from: Point; ids: readonly string[]; bounds: Rect; clicked: string; add: boolean; moved: boolean };
+  | { kind: "press"; from: Point; key: string | null; add: boolean };
 
-export interface CanvasProps {
-  /** Comments are kept and the view is remembered under it. */
-  page: string;
+export interface DesignCanvasProps {
+  id: string;
+  book: DesignBook;
   label: string;
-  nodes: readonly CanvasNode[];
-  comments: readonly DesignComment[];
-  present: readonly DesignPresence[];
-  /** Drawn with the frames, at canvas scale. */
-  backdrop?: ReactNode;
-  /** Drawn over the frames, at the size of the window. */
-  children?: (view: View, screen: Size) => ReactNode;
-  /** More of the canvas the first view has to show, such as the titles of options. */
-  frame?: Rect | null;
-  /** Brought into view when it appears. */
-  look?: Rect | null;
-  onMenu?: (e: { clientX: number; clientY: number }, node: string | null) => void;
-  /** Where a comment was asked for, when it is not written on this canvas. */
-  onPlace?: (anchor: Anchor) => void;
+  /** Where a small window starts; the large canvas starts where the person was. */
+  start?: CanvasPlace;
+  marked?: readonly string[];
+  faded?: readonly string[];
+  still?: boolean;
+  notes?: ReadonlyMap<string, string>;
+  /** At the corner of a small window. */
+  corner?: ReactNode;
 }
 
-export function Canvas({
-  page,
-  label,
-  nodes,
-  comments,
-  present,
-  backdrop,
-  children,
-  frame,
-  look: shows,
-  onMenu,
-  onPlace,
-}: CanvasProps) {
+/** Where a comment is on the sheet, and where on that frame. */
+function pinOf(p: Placement, c: Pick<DesignComment, "page" | "frame" | "frameState" | "x" | "y">) {
+  if (c.frame === null) {
+    const design = p.designByKey.get(c.page);
+    const frame = design && firstOf(p, design);
+    return frame ? { frame, x: 0, y: 0 } : null;
+  }
+  const entry = c.page === WHOLE_BOOK ? p.frameByKey.get(`entry:${c.frame}`) : undefined;
+  const frame = entry ?? (c.frameState === null ? null : p.frameBySpot.get(`${c.frame}/${c.frameState}`));
+  const on = frame ?? frameAt(p, c.frame);
+  return on && { frame: on, x: c.x, y: c.y };
+}
+
+const partOf = ({ frame, x, y }: { frame: Rect; x: number; y: number }): Point => ({
+  x: frame.x + x * frame.width,
+  y: frame.y + y * frame.height,
+});
+
+export function DesignCanvas({ id, book, label, start, marked, faded, still, notes, corner }: DesignCanvasProps) {
   const tx = useTx();
+  const large = id === LARGE_CANVAS;
+  const around = large ? LARGE : SMALL;
+  const placement = placementOf(book);
+  const project = useProject((s) => projectIdentity(s.project) ?? "");
   const root = useRef<HTMLDivElement>(null);
-  const [screen, setScreen] = useState<Size>({ width: 0, height: 0 });
-  const kept = useDesign((s) => s.views[page]);
-  const tool = useDesign((s) => s.tool);
-  const selection = useDesign((s) => s.selection);
-  const current = useDesign((s) => s.comment);
-  const writing = useDesign((s) => (s.writing?.page === page ? s.writing : null));
+
+  const chosen = useDesign((s) => (large ? s.selection : NONE));
+  const [own, setOwn] = useState<readonly string[]>(NONE);
+  const selection = large ? chosen : own;
+  const tool = useDesign((s) => (large ? s.tool : "select"));
+  const current = useDesign((s) => (large ? s.comment : null));
+  const writing = useDesign((s) => (large ? s.writing : null));
   const commentsShown = useDesign((s) => s.commentsShown);
-  const [shift, setShift] = useState<{ ids: ReadonlySet<string>; dx: number; dy: number; guides: Guide[] } | null>(
-    null,
-  );
-  const [area, setArea] = useState<Rect | null>(null);
+  const going = useDesign((s) => (large ? s.going : null));
+  const ui = useCanvas((s) => (large ? s : null));
+  const [entered, setEntered] = useState(false);
   const [panning, setPanning] = useState<"ready" | "now" | null>(null);
   const gesture = useRef<Gesture | null>(null);
 
-  const extent = useMemo(() => {
-    const all = nodes.map((n) => {
-      const over = n.titled === "none" ? 0 : wordsOver(n) + 2;
-      return { ...n, y: n.y - over, height: n.height + over };
-    });
-    return boundsOf(frame ? [...all, frame] : all);
-  }, [nodes, frame]);
-  const view = kept ?? (screen.width ? firstView(extent, screen) : HOME);
+  // -------------------------------------------------------------------------
+  // Where it is looked at from
+
+  const [screen, setScreen] = useState<Size>(NOWHERE);
+  const [at, setAt] = useState<At | null>(null);
+  const isShown = screen.width > 0 && screen.height > 0;
+  let now = at;
+  if (isShown) {
+    if (!at) {
+      const first = large
+        ? firstPlace(placement, keptPlace(project), screen, around)
+        : ((start && viewAt(placement, start, screen, around, true)) ?? topView(placement, screen, around));
+      now = { view: first, placement, screen };
+    } else if (at.placement !== placement || at.screen !== screen) {
+      let { view } = at;
+      if (at.placement !== placement) {
+        view = keptView(view, at.placement, placement, at.screen);
+        // What was in view is gone, and nothing else is there.
+        if (!framesIn(placement, drawnArea(view, at.screen, 0)).length)
+          view = clampView(view, placement, at.screen, around);
+      }
+      if (at.screen !== screen) view = resized(view, placement, at.screen, screen, around);
+      now = { view, placement, screen };
+    }
+    if (now !== at) setAt(now);
+  }
+  const view = now?.view ?? HOME;
+
+  /** Several events may come before the canvas is drawn again, so they go on from here. */
+  const latest = useRef(view);
+  useLayoutEffect(() => {
+    latest.current = view;
+  }, [view]);
+  const flight = useRef<{ frame: number; to: View } | null>(null);
+  const [isMoving, setMoving] = useState(false);
+  const rest = useRef(0);
 
   useLayoutEffect(() => {
     const el = root.current!;
-    const measure = () => setScreen({ width: el.clientWidth, height: el.clientHeight });
+    // A hidden canvas has no size; the last one it had is kept with its view.
+    const measure = () =>
+      setScreen((s) => {
+        const next = { width: el.clientWidth, height: el.clientHeight };
+        return s.width === next.width && s.height === next.height ? s : next;
+      });
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
@@ -201,53 +227,406 @@ export function Canvas({
     return () => observer.disconnect();
   }, []);
 
-  const look = useCallback((next: View) => setView(page, next), [page]);
+  const place = (next: View) => {
+    latest.current = next;
+    setAt({ view: next, placement, screen });
+    setMoving(true);
+    keptPicturesMoving(true, id);
+    window.clearTimeout(rest.current);
+    rest.current = window.setTimeout(() => {
+      setMoving(false);
+      keptPicturesMoving(false, id);
+    }, REST_MS);
+  };
+  const land = () => {
+    if (flight.current) cancelAnimationFrame(flight.current.frame);
+    flight.current = null;
+  };
+  /** Where the canvas is, or will be in a moment. */
+  const base = () => flight.current?.to ?? latest.current;
+  /** The person moves it themselves. */
+  const look = (next: View) => {
+    land();
+    if (large) leaveFollow();
+    place(next);
+  };
+  const flyOver = (to: View, atOnce = false) => {
+    land();
+    const from = latest.current;
+    if (atOnce || reducedMotion()) return place(to);
+    const middle = { x: screen.width / 2, y: screen.height / 2 };
+    const [a, b] = [toCanvas(from, middle), toCanvas(to, middle)];
+    let began: number | null = null;
+    const step = (time: number) => {
+      began ??= time;
+      const t = Math.min(1, (time - began) / FLY_MS);
+      if (t >= 1) {
+        flight.current = null;
+        return place(to);
+      }
+      const zoom = from.zoom * (to.zoom / from.zoom) ** t;
+      const on = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+      place({ zoom, x: middle.x - on.x * zoom, y: middle.y - on.y * zoom });
+      flight.current = { frame: requestAnimationFrame(step), to };
+    };
+    flight.current = { frame: requestAnimationFrame(step), to };
+  };
+
+  // -------------------------------------------------------------------------
+  // Choosing, going and opening
+
+  const cursor = selection.findLast((key) => placement.frameByKey.has(key)) ?? null;
+  const cursorFrame = cursor === null ? null : placement.frameByKey.get(cursor)!;
+  /** The frame that takes the keyboard once it is drawn. */
+  const wanted = useRef<string | null>(null);
+  const focusRoot = () => root.current?.focus({ preventScroll: true });
+  const buttonOf = (key: string) =>
+    [...root.current!.querySelectorAll<HTMLElement>("[data-frame]")].find((el) => el.dataset.frame === key);
+  const focus = () =>
+    cursor === null ? focusRoot() : (buttonOf(cursor) ?? root.current)?.focus({ preventScroll: true });
+  useEffect(() => {
+    if (wanted.current === null) return;
+    const button = buttonOf(wanted.current);
+    if (!button) return;
+    wanted.current = null;
+    button.focus({ preventScroll: true });
+  });
+
+  const choose = (keys: readonly string[], focusOnIt = true) => {
+    if (large) useDesign.setState({ selection: keys });
+    else setOwn(keys);
+    if (!focusOnIt) return;
+    wanted.current = keys.at(-1) ?? null;
+    if (!keys.length) focusRoot();
+  };
+
+  const fly = (to: CanvasPlace, options: Omit<FlyOptions, "canvas"> = {}, atOnce = false): boolean => {
+    if (!isShown) return false;
+    const target = targetOf(placement, to);
+    const next = viewAt(placement, to, screen, around, !large);
+    if (!target || !next) return false;
+    if (large) {
+      const { follow } = useCanvas.getState();
+      if (options.choose && !follow?.agents.some((a) => a.frame === target.frame?.key)) leaveFollow();
+      useCanvas.setState({ opened: null, tried: null });
+    }
+    if (options.choose && target.frame) choose([target.frame.key], options.focus === true);
+    else if (options.focus) focusRoot();
+    flyOver(next, atOnce);
+    return true;
+  };
+
+  const openFrame = (key: string) => {
+    const frame = placement.frameByKey.get(key);
+    if (!frame || !isShown) return;
+    if (!large) return void openLargeCanvas({ at: "spot", spot: key }, { choose: true, focus: true });
+    const { opened } = useCanvas.getState();
+    if (opened?.key === key) return useCanvas.setState({ tried: key });
+    leaveFollow();
+    useCanvas.setState({
+      tried: null,
+      opened: { key, back: opened?.back ?? exactOf(placement, base(), screen), chosen: opened?.chosen ?? [key] },
+    });
+    choose([key]);
+    flyOver(openedView(frame, placement, screen, around));
+    tellLookedAt(frame);
+  };
+  const closeOpened = () => {
+    const { opened } = useCanvas.getState();
+    useCanvas.setState({ opened: null, tried: null });
+    if (!opened) return;
+    choose(opened.chosen);
+    const back = opened.back && viewOf(placement, opened.back, screen);
+    if (back) flyOver(back);
+  };
+
+  const comment = (frame: PlacedFrame, x = 0.5, y = 0.5) => {
+    const page = frame.role === "entry" ? WHOLE_BOOK : frame.frame?.split("/")[0];
+    if (!page) return;
+    writeAt(page, { frame: frame.entry ?? frame.frame, state: frame.state, x, y }, undefined, frame.key);
+  };
+
+  const middle = { x: screen.width / 2, y: screen.height / 2 };
+  const zoomTo = (zoom: number) => look(zoomed(base(), placement, screen, around, zoom, middle));
+  const controls: CanvasControls = {
+    focus,
+    zoomIn: () => zoomTo(zoomStep(base().zoom, 1)),
+    zoomOut: () => zoomTo(zoomStep(base().zoom, -1)),
+    actualSize: () => zoomTo(1),
+    fit: () => look(fitWidth(base(), placement, screen, around)),
+    fitSelection: () => {
+      const area = boundsOf(selection.flatMap((key) => placement.frameByKey.get(key) ?? []));
+      if (large) leaveFollow();
+      if (area) flyOver(fitArea(area, placement, screen, around));
+    },
+    step: (direction) => {
+      const next = cursor ? nextFrame(placement, cursor, direction) : nearestFrame(placement, toCanvas(base(), middle));
+      if (!next) return;
+      if (large && useCanvas.getState().opened) return openFrame(next.key);
+      if (large) leaveFollow();
+      choose([next.key]);
+      const to = revealed(base(), next, screen, around);
+      if (to !== base()) flyOver(to);
+    },
+    page: (by) => {
+      if (large) leaveFollow();
+      const height = Math.max(80, screen.height - around.bar - around.bottom);
+      flyOver(scrolled(base(), placement, screen, around, 0, -by * height));
+    },
+    end: (which) => {
+      if (large) leaveFollow();
+      const far = which === "top" ? Infinity : -Infinity;
+      flyOver(clampView({ ...base(), y: far }, placement, screen, around));
+    },
+    open: () => {
+      if (cursor !== null) openFrame(cursor);
+      else if (!large) openHere();
+    },
+    comment: () => {
+      if (cursorFrame) comment(cursorFrame);
+      else useDesign.setState({ tool: "comment" });
+    },
+  };
+  const openHere = () => {
+    const exact = isShown && exactOf(placement, base(), screen);
+    void openLargeCanvas(exact ? { at: "view", view: exact } : (start ?? { at: "top" }), { focus: true });
+  };
+  const handle = {
+    fly: (to: CanvasPlace, options?: Omit<FlyOptions, "canvas">) => fly(to, options),
+    where: (): CanvasPlace | null => {
+      const exact = isShown ? exactOf(placement, base(), screen) : null;
+      return exact && { at: "view", view: exact };
+    },
+    controls,
+    open: openFrame,
+  };
+  const newest = useRef(handle);
+  useLayoutEffect(() => {
+    newest.current = handle;
+  });
+  useEffect(() => {
+    const call =
+      (name: keyof CanvasControls) =>
+      (...args: unknown[]) =>
+        (newest.current.controls[name] as (...given: unknown[]) => void)(...args);
+    const off = registerCanvas({
+      id,
+      controls: {
+        focus: call("focus"),
+        zoomIn: call("zoomIn"),
+        zoomOut: call("zoomOut"),
+        actualSize: call("actualSize"),
+        fit: call("fit"),
+        fitSelection: call("fitSelection"),
+        step: call("step"),
+        page: call("page"),
+        end: call("end"),
+        open: call("open"),
+        comment: call("comment"),
+      },
+      fly: (to, options) => newest.current.fly(to, options),
+      where: () => newest.current.where(),
+    });
+    return () => {
+      off();
+      if (flight.current) cancelAnimationFrame(flight.current.frame);
+      window.clearTimeout(rest.current);
+      keptPicturesMoving(false, id);
+      wantKeptPictures([], id);
+      wantLive(id, null);
+      setContext(large ? "factoryDesignCanvas" : "factoryDesignWindow", false);
+      if (large) useCanvas.setState({ top: null, opened: null, tried: null });
+    };
+  }, [id, large]);
+
+  // Where it was sent before it was there, or from somewhere else.
+  const arrived = useRef(false);
+  const go = useEffectEvent(() => {
+    const { going: to } = useDesign.getState();
+    if (to) {
+      useDesign.setState({ going: null });
+      fly(to.place, to.options, !arrived.current);
+    }
+    arrived.current = true;
+  });
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- the canvas is sent from outside React
+    if (isShown) go();
+  }, [going, isShown]);
+
+  // -------------------------------------------------------------------------
+  // At rest: what is live, what is kept, and what was looked at
+
+  const looks = useRef(NO_LOOKS);
+  const lookAround = useEffectEvent((): number | null => {
+    const visible = isShown
+      ? framesIn(placement, drawnArea(view, screen, 0)).filter((f) => f.width * view.zoom >= LOOK_WIDTH)
+      : [];
+    const names = new Map(visible.map((f) => [`${f.key}\n${factsOf(book, f, tx).digest ?? ""}`, f]));
+    const { looks: next, due, wait } = lookOn(looks.current, [...names.keys()], Date.now());
+    looks.current = next;
+    for (const name of due) tellLookedAt(names.get(name)!);
+    return wait;
+  });
+  const settle = useEffectEvent(() => {
+    const near = isShown ? nearestFirst(framesNear(placement, view, screen), view, screen) : [];
+    wantLive(id, still && !entered ? [] : wantsLive(near, view, screen));
+    wantKeptPictures(
+      near.flatMap((f) => pictureOf(book, f) ?? []),
+      id,
+    );
+    if (!large || !isShown) return;
+    const exact = exactOf(placement, view, screen);
+    if (exact) keepPlace(project, { ...exact, filled: isFilled(view, placement, screen, around) });
+    const { top } = useCanvas.getState();
+    const inView = cursorFrame && intersects(cursorFrame, drawnArea(view, screen, 0));
+    const design = inView ? cursorFrame.design : top?.design;
+    const page = design == null ? null : (placement.designByKey.get(design)?.page ?? null);
+    if (page !== null && page !== useDesign.getState().page) useDesign.setState({ page });
+  });
+  // The list goes along while the canvas moves.
+  useEffect(() => {
+    if (!large || !isShown) return;
+    const top = topOf(placement, view, around);
+    const before = useCanvas.getState().top;
+    if (top?.band !== before?.band || top?.design !== before?.design) useCanvas.setState({ top });
+  }, [large, isShown, placement, view, around]);
+  useEffect(() => {
+    if (isMoving) return;
+    settle();
+    let timer = 0;
+    const next = () => {
+      const wait = lookAround();
+      if (wait !== null) timer = window.setTimeout(next, wait);
+    };
+    next();
+    return () => window.clearTimeout(timer);
+  }, [isMoving, view, placement, screen, entered, cursor]);
+
+  // -------------------------------------------------------------------------
+  // Comments, agents, and what is shown at a frame
+
+  const showComment = useEffectEvent((opened: string) => {
+    const c = book.comments.find((x) => x.id === opened);
+    const pin = c && pinOf(placement, c);
+    if (!pin || !isShown) return;
+    const p = partOf(pin);
+    // Far out there is no pin to see.
+    const near = pin.frame.width * base().zoom >= LOOK_WIDTH ? base() : fitArea(pin.frame, placement, screen, around);
+    flyOver(revealed(near, { x: p.x, y: p.y, width: 1, height: 1 }, screen, around));
+  });
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- a comment is opened from the list too
+    if (current !== null && isShown) showComment(current);
+  }, [current, isShown]);
+
+  const follow = ui?.follow ?? null;
+  const went = useRef<{ frame: string | null; at: number }>({ frame: null, at: -Infinity });
+  const along = useEffectEvent((frame: string) => {
+    if (!goesAlong()) return;
+    went.current = { frame, at: Date.now() };
+    const to = viewAt(placement, { at: "spot", spot: frame }, screen, around, false);
+    if (to && isShown) flyOver(to);
+  });
+  const first = follow?.agents[0]?.frame ?? null;
+  const goAlong = follow?.goAlong ?? false;
+  useEffect(() => {
+    if (!goAlong) went.current.frame = null;
+    if (!goAlong || first === null || first === went.current.frame) return;
+    const timer = window.setTimeout(() => along(first), Math.max(0, went.current.at + FOLLOW_MS - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [first, goAlong]);
+
+  const inPlace = ui?.inPlace ?? null;
+  const isInPlace = inPlace !== null;
+  useEffect(() => {
+    if (!large) return;
+    setContext("factoryDesignInPlace", isInPlace);
+    return () => setContext("factoryDesignInPlace", false);
+  }, [large, isInPlace]);
+
+  const tried = ui?.tried ?? null;
+  const give = useEffectEvent((key: string) => {
+    const frame = placement.frameByKey.get(key);
+    if (!frame) return useCanvas.setState({ tried: null });
+    const { opened } = useCanvas.getState();
+    if (opened?.key === key) return;
+    useCanvas.setState({
+      opened: { key, back: opened?.back ?? exactOf(placement, base(), screen), chosen: opened?.chosen ?? [key] },
+    });
+    flyOver(openedView(frame, placement, screen, around));
+  });
+  useEffect(() => {
+    if (tried === null) return;
+    // oxlint-disable-next-line react/set-state-in-effect -- a frame is tried from its toolbar too
+    give(tried);
+    // Its document may still have to be read.
+    let left = 40;
+    const timer = window.setInterval(() => {
+      const drawing = [...root.current!.querySelectorAll<HTMLElement>("[data-drawing]")].find(
+        (el) => el.dataset.drawing === tried,
+      );
+      const page = drawing?.querySelector("iframe");
+      page?.focus({ preventScroll: true });
+      if (page || --left <= 0) window.clearInterval(timer);
+    }, 50);
+    return () => window.clearInterval(timer);
+  }, [tried]);
+
+  // -------------------------------------------------------------------------
+  // The pointer
+
   const pointOf = (e: { clientX: number; clientY: number }): Point => {
     const r = root.current!.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
-  const middle = { x: screen.width / 2, y: screen.height / 2 };
-  const chosen = nodes.filter((n) => selection.includes(n.id));
+  const frameUnder = (p: Point): PlacedFrame | null =>
+    framesIn(placement, { ...toCanvas(latest.current, p), width: 0.01, height: 0.01 }).at(-1) ?? null;
 
-  const controls: CanvasControls = {
-    view,
-    focus: () => root.current?.focus({ preventScroll: true }),
-    zoomIn: () => look(zoomAt(view, zoomStep(view.zoom, 1), middle)),
-    zoomOut: () => look(zoomAt(view, zoomStep(view.zoom, -1), middle)),
-    actualSize: () => look(zoomAt(view, 1, middle)),
-    fit: () => look(fitTo(extent, screen)),
-    fitSelection: () => look(fitTo(boundsOf(chosen) ?? extent, screen, 2)),
+  /** The frame an event is about: its button when it has the event, else what lies there. */
+  const frameOf = (e: { target: EventTarget; clientX: number; clientY: number }): PlacedFrame | null => {
+    const key = (e.target as Element).closest<HTMLElement>("[data-frame]")?.dataset.frame;
+    return (key !== undefined && placement.frameByKey.get(key)) || frameUnder(pointOf(e));
   };
+
+  // A scroll that began on the page around a small window stays the page's.
+  const began = useRef<{ on: EventTarget | null; last: number }>({ on: null, last: -Infinity });
   useEffect(() => {
-    shown = controls;
-  });
-  useEffect(
-    () => () => {
-      shown = null;
-      setContext("factoryDesignCanvas", false);
-    },
-    [],
-  );
+    if (large) return;
+    const onAny = (e: WheelEvent) => {
+      if (e.timeStamp - began.current.last > SCROLL_GAP) began.current.on = e.target;
+      began.current.last = e.timeStamp;
+    };
+    window.addEventListener("wheel", onAny, { capture: true, passive: true });
+    return () => window.removeEventListener("wheel", onAny, { capture: true });
+  }, [large]);
 
   // Wheel and pinch need listeners that may cancel the event.
   const onWheel = useEffectEvent((e: WheelEvent) => {
-    if ((e.target as Element).closest(`[${UI}=scrolls]`)) return;
+    if (!isShown || (e.target as Element).closest(`[${UI}=scrolls]`)) return;
+    const isZoom = e.ctrlKey || e.metaKey;
+    if (!isZoom && !large && (!entered || !root.current!.contains(began.current.on as Node | null))) return;
     e.preventDefault();
-    if (e.ctrlKey || e.metaKey) look(zoomAt(view, view.zoom * wheelFactor(e.deltaY, e.deltaMode), pointOf(e)));
-    else {
-      const unit = e.deltaMode === 1 ? 16 : 1;
-      // A mouse has one wheel: Shift turns it sideways.
-      const sideways = e.shiftKey && !e.deltaX;
-      look(panBy(view, -(sideways ? e.deltaY : e.deltaX) * unit, sideways ? 0 : -e.deltaY * unit));
+    if (isZoom) {
+      const zoom = base().zoom * wheelFactor(e.deltaY, e.deltaMode);
+      return look(zoomed(latest.current, placement, screen, around, zoom, pointOf(e)));
     }
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? screen.height : 1;
+    // A mouse has one wheel: Shift turns it sideways.
+    const sideways = e.shiftKey && !e.deltaX;
+    const [dx, dy] = [sideways ? e.deltaY : e.deltaX, sideways ? 0 : e.deltaY];
+    look(scrolled(latest.current, placement, screen, around, -dx * unit, -dy * unit));
   });
   const pinch = useRef(1);
   // WebKit reports a trackpad pinch as a gesture instead of a wheel.
   const onPinch = useEffectEvent((e: Event & { scale?: number; clientX?: number; clientY?: number }) => {
+    if (!isShown) return;
     e.preventDefault();
-    if (e.type === "gesturestart") pinch.current = view.zoom;
-    else if (e.type === "gesturechange" && e.scale)
-      look(zoomAt(view, pinch.current * e.scale, pointOf({ clientX: e.clientX ?? 0, clientY: e.clientY ?? 0 })));
+    if (e.type === "gesturestart") pinch.current = latest.current.zoom;
+    else if (e.type === "gesturechange" && e.scale) {
+      const on = pointOf({ clientX: e.clientX ?? 0, clientY: e.clientY ?? 0 });
+      look(zoomed(latest.current, placement, screen, around, pinch.current * e.scale, on));
+    }
   });
   useEffect(() => {
     const el = root.current!;
@@ -261,221 +640,175 @@ export function Canvas({
     };
   }, []);
 
-  // A comment opened from the list, or a frame picked there, comes into view.
-  const rects = useMemo(() => new Map<string, Rect>(nodes.map((n) => [n.id, n])), [nodes]);
-  const showComment = useEffectEvent((id: string) => {
-    const c = comments.find((x) => x.id === id);
-    const at = c && pinOnScreen({ frame: c.frame, x: c.x, y: c.y }, rects, view);
-    if (!at || !screen.width) return;
-    const p = toCanvas(view, at);
-    look(reveal(view, { ...p, width: 1, height: 1 }, screen, 80));
-  });
-  useEffect(() => {
-    if (current) showComment(current);
-  }, [current]);
-  const showSelection = useEffectEvent(() => {
-    const rect = boundsOf(chosen);
-    // One picked on the canvas is already there.
-    if (rect && screen.width && !gesture.current && !intersects(rect, drawnArea(view, screen, 0)))
-      look(reveal(view, rect, screen));
-  });
-  useEffect(() => {
-    showSelection();
-  }, [selection]);
-
-  const showArea = useEffectEvent(() => {
-    if (shows && screen.width) look(reveal(view, shows, screen));
-  });
-  const areaKey = shows ? [shows.x, shows.y, shows.width, shows.height].join() : null;
-  const isMeasured = screen.width > 0;
-  useEffect(() => {
-    showArea();
-  }, [areaKey, isMeasured]);
-
-  const select = (ids: readonly string[]) => useDesign.setState({ selection: ids });
-  const nodeAt = (p: Point) => {
-    const c = toCanvas(view, p);
-    return nodes.findLast(
-      (n) => n.opacity !== 0 && !n.looks && c.x >= n.x && c.x <= n.x + n.width && c.y >= n.y && c.y <= n.y + n.height,
-    );
-  };
-  const openAt = (p: Point) => {
-    const c = toCanvas(view, p);
-    return nodes.findLast((n) => n.open && c.x >= n.x && c.x <= n.x + n.width && c.y >= n.y && c.y <= n.y + n.height);
-  };
-  const held = () => showStatusInfo(translate("This frame is being drawn. Comment on it instead."));
+  /** On the canvas itself, and on nothing that stands over it. */
+  const isOn = ({ target }: { target: EventTarget }) =>
+    root.current!.contains(target as Element) && !(target as Element).closest(`[${UI}]`);
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    const target = e.target as Element;
-    if (target.closest(`[${UI}]`)) return;
+    // A menu of the canvas is outside it on the page, but its presses come here too.
+    if (!isOn(e) || !isShown) return;
     const p = pointOf(e);
-    root.current!.focus({ preventScroll: true });
-    const start = (g: Gesture) => {
+    if (tried !== null) useCanvas.setState({ tried: null });
+    if (!large) setEntered(true);
+    focusRoot();
+    const begin = (g: Gesture) => {
       e.preventDefault();
+      land();
       gesture.current = g;
-      root.current!.setPointerCapture(e.pointerId);
+      root.current!.setPointerCapture?.(e.pointerId);
     };
     if (e.button === 1 || (e.button === 0 && panning)) {
-      start({ kind: "pan", from: p, view });
+      begin({ kind: "pan", from: p, view: latest.current });
       return setPanning("now");
     }
     if (e.button !== 0) return;
-    if (tool === "comment") return start({ kind: "place", from: p });
-    const titled = target.closest<HTMLElement>("[data-node]")?.dataset.node;
-    const node = titled ? nodes.find((n) => n.id === titled) : nodeAt(p);
-    const press = node ? undefined : openAt(p)?.open;
-    if (press) return start({ kind: "press", from: p, open: press });
-    if (!node) return start({ kind: "area", from: p, keep: e.shiftKey ? selection : [] });
-    const already = selection.includes(node.id);
-    const ids = already ? selection : e.shiftKey ? [...selection, node.id] : [node.id];
-    if (!already) select(ids);
-    const movable = nodes.filter((n) => ids.includes(n.id) && n.movable);
-    start({
-      kind: "move",
-      from: p,
-      ids: movable.map((n) => n.id),
-      bounds: boundsOf(movable) ?? node,
-      clicked: node.id,
-      add: e.shiftKey && already,
-      moved: false,
-    });
+    if (tool === "comment") return begin({ kind: "place", from: p });
+    begin({ kind: "press", from: p, key: frameOf(e)?.key ?? null, add: e.shiftKey });
   };
-
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     const g = gesture.current;
-    if (!g) return;
+    if (g?.kind !== "pan") return;
     const p = pointOf(e);
-    const dx = p.x - g.from.x;
-    const dy = p.y - g.from.y;
-    if (g.kind === "pan") look(panBy(g.view, dx, dy));
-    else if (g.kind === "area") {
-      const rect = between(toCanvas(view, g.from), toCanvas(view, p));
-      setArea(rect);
-      const inside = nodes.filter((n) => n.opacity !== 0 && !n.looks && intersects(n, rect)).map((n) => n.id);
-      select([...new Set([...g.keep, ...inside])]);
-    } else if (g.kind === "move") {
-      if (!g.moved && Math.hypot(dx, dy) < CLICK) return;
-      if (!g.moved && !g.ids.length) {
-        const node = nodes.find((n) => n.id === g.clicked);
-        if (node?.holder && !node.movable) held();
-        gesture.current = null;
-        return;
-      }
-      g.moved = true;
-      const ids = new Set(g.ids);
-      // Holding ⌘ (Ctrl) moves freely.
-      const others = e.metaKey || e.ctrlKey ? [] : nodes.filter((n) => !ids.has(n.id) && !n.looks);
-      setShift({ ids, ...snapMove(g.bounds, dx / view.zoom, dy / view.zoom, others, SNAP / view.zoom) });
-    }
+    look(clampView(panBy(g.view, p.x - g.from.x, p.y - g.from.y), placement, screen, around, g.view));
   };
-
   const stop = () => {
     gesture.current = null;
-    setArea(null);
-    setShift(null);
-    setPanning((now) => (now === "now" ? null : now));
+    setPanning((was) => (was === "now" ? null : was));
   };
   const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
     const g = gesture.current;
     if (!g) return;
     const p = pointOf(e);
-    const still = Math.hypot(p.x - g.from.x, p.y - g.from.y) < CLICK * 2;
-    if (g.kind === "place" && still) {
-      const anchor = anchorAt(
-        toCanvas(view, p),
-        nodes.filter((n) => n.opacity !== 0 && (n.open || !n.looks)),
-      );
-      if (onPlace) onPlace(anchor);
-      else writeAt(page, anchor);
-    } else if (g.kind === "press" && still) g.open();
-    else if (g.kind === "move" && !g.moved)
-      select(g.add ? selection.filter((id) => id !== g.clicked) : e.shiftKey ? selection : [g.clicked]);
-    else if (g.kind === "move" && shift && (shift.dx || shift.dy)) moveBy(g.ids, shift.dx, shift.dy);
-    else if (g.kind === "area" && !area) {
-      if (!g.keep.length) select([]);
-      openComment(null);
-    }
+    const isStill = Math.hypot(p.x - g.from.x, p.y - g.from.y) < CLICK;
     stop();
+    if (!isStill || g.kind === "pan") return;
+    if (g.kind === "place") {
+      const frame = frameUnder(p);
+      const on = frame && toCanvas(latest.current, p);
+      if (frame && on) comment(frame, (on.x - frame.x) / frame.width, (on.y - frame.y) / frame.height);
+      return;
+    }
+    if (large) leaveFollow();
+    if (g.key === null) {
+      if (!g.add) choose(NONE);
+      return large ? openComment(null) : undefined;
+    }
+    if (!g.add || !large) return choose([g.key]);
+    choose(selection.includes(g.key) ? selection.filter((key) => key !== g.key) : [...selection, g.key]);
   };
-  const moveBy = (ids: readonly string[], dx: number, dy: number) =>
-    void moveFrames(
-      Object.fromEntries(nodes.filter((n) => ids.includes(n.id)).map((n) => [n.id, { x: n.x + dx, y: n.y + dy }])),
-    );
 
+  // -------------------------------------------------------------------------
+  // The keyboard. What has an action of its own is in the keymap.
+
+  const closeBeside = () => {
+    const card = useCanvas.getState().beside;
+    showBeside(null);
+    card?.onClose?.();
+    focus();
+  };
+  const escape = (): boolean => {
+    if (gesture.current) return (stop(), true);
+    if (!large) {
+      if (entered) return (setEntered(false), true);
+      if (own.length) return (choose(NONE), true);
+      return false;
+    }
+    if (tool === "comment") return (useDesign.setState({ tool: "select" }), true);
+    if (ui?.beside) return (closeBeside(), true);
+    if (inPlace) {
+      showInPlace(null);
+      inPlace.onClose?.();
+      focus();
+      return true;
+    }
+    if (current !== null) return (openComment(null), focus(), true);
+    if (tried !== null) return (useCanvas.setState({ tried: null }), (wanted.current = tried), true);
+    if (ui?.opened) return (closeOpened(), true);
+    if (selection.length) return (choose(NONE), true);
+    return false;
+  };
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const target = e.target as Element;
     if (target.closest("textarea, input, select, [role=menu], [role=combobox]")) return;
-    const onButton = target.closest("button") !== null;
-    const command = e.metaKey || e.ctrlKey;
-    const done = (run?: () => void) => {
-      e.preventDefault();
-      e.stopPropagation();
-      run?.();
-    };
-    const arrow = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    const isOnSheet = !target.closest(`[${UI}]`);
     if (e.key === "Escape") {
-      if (gesture.current) stop();
-      else if (tool === "comment") useDesign.setState({ tool: "select" });
-      else if (current) {
-        openComment(null);
-        root.current!.focus({ preventScroll: true });
-      } else if (selection.length) select([]);
-      else return;
-      done();
-    } else if (command && (e.key === "=" || e.key === "+")) done(() => controls.zoomIn());
-    else if (command && e.key === "-") done(() => controls.zoomOut());
-    else if (command && e.key === "0") done(() => controls.actualSize());
-    else if (command && e.key === "a") done(() => select(nodes.filter((n) => !n.looks).map((n) => n.id)));
-    else if (command || e.altKey) return;
-    else if (e.key === " " && !onButton) {
+      if (!escape()) return;
+    } else if (e.key === " " && isOnSheet && !e.metaKey && !e.ctrlKey && !e.altKey) {
       if (!panning) setPanning("ready");
-      done();
-    } else if (e.code === "Digit1" && e.shiftKey) done(() => controls.fit());
-    else if (e.code === "Digit2" && e.shiftKey) done(() => controls.fitSelection());
-    else if (arrow) {
-      const [ax, ay] = arrow as [number, number];
-      const movable = chosen.filter((n) => n.movable);
-      if (movable.length) {
-        const by = e.shiftKey ? 10 : 1;
-        moveBy(
-          movable.map((n) => n.id),
-          ax * by,
-          ay * by,
-        );
-      } else if (chosen.some((n) => n.holder)) held();
-      else look(panBy(view, -ax * 60, -ay * 60));
-      done();
-    } else if (e.key.toLowerCase() === "n") {
-      openComment(stepComment(comments, current, e.shiftKey ? -1 : 1)?.id ?? null);
-      done();
-    } else if (e.key === "v") done(() => useDesign.setState({ tool: "select" }));
-    else if (e.key === "c") {
-      // With a frame selected the comment starts on it, so no pointer is needed.
-      const on = chosen[0];
-      if (on) writeAt(page, { frame: on.id, x: 0.5, y: 0.5 });
-      else useDesign.setState({ tool: "comment" });
-      done();
-    }
+    } else return;
+    e.preventDefault();
+    e.stopPropagation();
   };
 
-  const drawn = drawnArea(view, screen);
-  const visible = screen.width
-    ? nodes.filter((n) => n.opacity !== 0 || n.titled === "none").filter((n) => intersects(n, drawn))
-    : [];
-  const live = liveOf(visible, view, screen);
-  const shifted = (n: CanvasNode): Rect => (shift?.ids.has(n.id) ? { ...n, x: n.x + shift.dx, y: n.y + shift.dy } : n);
-  const places = shift ? new Map<string, Rect>(nodes.map((n) => [n.id, shifted(n)])) : rects;
-  const thread = current ? comments.find((c) => c.id === current) : undefined;
+  // -------------------------------------------------------------------------
+
+  /** Moving by less than an eighth of the view leaves the same frames in the page. */
+  const [stepX, stepY] = [Math.max(1, screen.width / 4), Math.max(1, screen.height / 4)];
+  const [aboutX, aboutY] = [Math.round(view.x / stepX) * stepX, Math.round(view.y / stepY) * stepY];
+  const near = useMemo(
+    () => framesNear(placement, { zoom: view.zoom, x: aboutX, y: aboutY }, screen),
+    [placement, view.zoom, aboutX, aboutY, screen],
+  );
+  const kept = useMemo(() => {
+    // What has the keyboard, or is shown at a frame, does not go while it is out of view.
+    const extra = [cursor, tried, inPlace?.frame].flatMap((key) => (key && placement.frameByKey.get(key)) || []);
+    const all = new Set([...near, ...extra]);
+    return all.size === near.length ? near : [...all];
+  }, [near, cursor, tried, inPlace?.frame, placement]);
+  const live = useLive((s) => s.live.get(id));
+  const fades = useMemo(
+    () => (large ? (ui?.faded ?? null) : faded?.length ? new Set(faded) : null),
+    [large, ui?.faded, faded],
+  );
+  const watched = useMemo(() => {
+    const keys = new Set(follow?.agents.map((a) => a.frame));
+    for (const design of marked ?? NONE)
+      for (const key of placement.designByKey.get(design)?.frames ?? NONE) keys.add(key);
+    return keys;
+  }, [follow, marked, placement]);
+  // The same functions each time: the frames are not drawn again for them.
+  const onOpen = useCallback((key: string) => newest.current.open(key), []);
+  const onGo = useCallback(
+    (key: string) => void newest.current.fly({ at: "spot", spot: key }, { choose: true, focus: true }),
+    [],
+  );
+
+  const pins = useMemo(
+    () =>
+      large
+        ? book.comments.flatMap((c) => {
+            const pin = pinOf(placement, c);
+            return pin ? [{ comment: c, ...pin }] : [];
+          })
+        : [],
+    [large, book.comments, placement],
+  );
+  const thread = current === null ? undefined : book.comments.find((c) => c.id === current);
+  const threadPin = thread && pinOf(placement, thread);
+  const writingOn = writing && (writing.on === null ? null : placement.frameByKey.get(writing.on));
+  const writingPin =
+    writing &&
+    (writingOn
+      ? { ...writing, frame: writingOn }
+      : pinOf(placement, { ...writing, frameState: writing.state ?? null }));
+  const Steps = ui?.steps ?? null;
+  const shownIn = inPlace ? placement.frameByKey.get(inPlace.frame) : undefined;
+  const chosenFrames = selection.flatMap((key) => placement.frameByKey.get(key) ?? []);
+  const besideFrame = ui?.beside ? placement.frameByKey.get(ui.beside.frame) : undefined;
+  const noted = !large && start ? (targetOf(placement, start)?.frame?.key ?? null) : null;
 
   return (
     <div
       ref={root}
       role="region"
       aria-label={label}
+      data-design-canvas={id}
       // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the canvas has keys of its own
-      tabIndex={0}
+      tabIndex={large && cursor !== null ? -1 : 0}
       className={clsx(
         styles.canvas,
+        !large && styles.window,
+        entered && styles.entered,
         tool === "comment" && styles.commenting,
         panning && styles.panReady,
         panning === "now" && styles.panning,
@@ -486,108 +819,156 @@ export function Canvas({
       onPointerUp={onPointerUp}
       onPointerCancel={stop}
       onMouseDown={(e) => e.button === 1 && e.preventDefault()}
+      onDoubleClick={(e) => {
+        if (!isOn(e) || tool === "comment") return;
+        const frame = frameOf(e);
+        if (frame) openFrame(frame.key);
+      }}
       onContextMenu={(e) => {
-        if ((e.target as Element).closest(`[${UI}]`) || !onMenu) return;
+        if (!isOn(e)) return;
         e.preventDefault();
-        const titled = (e.target as Element).closest<HTMLElement>("[data-node]")?.dataset.node;
-        const node = titled ?? nodeAt(pointOf(e))?.id ?? null;
-        const opens = node === null ? openAt(pointOf(e)) : undefined;
-        if (opens) return onMenu(e, opens.id);
-        if (node && !selection.includes(node)) select([node]);
-        onMenu(e, node);
+        if (!large) return;
+        const frame = frameOf(e);
+        if (!frame) return showContextMenu(e, [...addItems(), { kind: "separator" }, ...zoomItems()]);
+        if (!selection.includes(frame.key)) choose([frame.key]);
+        showContextMenu(e, menuOfFrame(book, frame));
       }}
       onKeyDown={onKeyDown}
-      onKeyUp={(e) => e.key === " " && setPanning((now) => (now === "ready" ? null : now))}
-      onFocus={() => setContext("factoryDesignCanvas", true)}
+      onKeyUp={(e) => {
+        if (e.key !== " " || !panning) return;
+        // A frame is a button, which a Space would press.
+        e.preventDefault();
+        setPanning((was) => (was === "ready" ? null : was));
+      }}
+      onFocus={() => {
+        focusOn(id);
+        setContext(large ? "factoryDesignCanvas" : "factoryDesignWindow", true);
+      }}
       onBlur={(e) => {
         if (e.currentTarget.contains(e.relatedTarget)) return;
         setPanning(null);
-        setContext("factoryDesignCanvas", false);
+        setEntered(false);
+        setContext(large ? "factoryDesignCanvas" : "factoryDesignWindow", false);
       }}
     >
-      <div className={styles.world} style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})` }}>
-        {backdrop}
-        {visible.map((n) => {
-          const r = shifted(n);
-          return (
-            <Drawing
-              key={n.id}
-              x={r.x}
-              y={r.y}
-              width={n.width}
-              height={n.height}
-              opacity={n.opacity}
-              content={!n.heavy || live.has(n.id) ? n.content : <Sheet title={n.title} />}
+      {isShown && (
+        <>
+          <div
+            className={styles.world}
+            style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})` }}
+          >
+            <Drawings
+              book={book}
+              frames={kept}
+              live={view.zoom < LEAST_LIVE_ZOOM ? undefined : live}
+              tried={tried}
+              faded={fades}
+              inPlace={inPlace}
             />
-          );
-        })}
-      </div>
-
-      {visible.map((n) => {
-        const r = shifted(n);
-        const at = toScreen(view, r);
-        const width = r.width * view.zoom;
-        const height = r.height * view.zoom;
-        const on = selection.includes(n.id);
-        return (
-          <div key={n.id}>
-            {(on || n.marked) && n.opacity !== 0 && (
-              <span
-                className={styles.outline}
-                style={{ left: at.x - 5, top: at.y - 5, width: width + 10, height: height + 10 }}
-              />
-            )}
-            {n.titled !== "none" && width >= TITLE_ROOM && (
-              <NodeWords node={n} on={on} left={at.x} frame={at.y} below={at.y + height + 5} width={width} />
-            )}
           </div>
-        );
-      })}
+          <div className={styles.over} style={{ transform: `translate(${view.x}px, ${view.y}px)` }}>
+            <FrameHits
+              book={book}
+              frames={kept}
+              zoom={view.zoom}
+              selection={selection}
+              cursor={large ? cursor : null}
+              tried={tried}
+              watched={watched}
+              faded={fades}
+              marks={ui?.marks ?? NO_MARKS}
+              bare={namesBeside(placement, view.zoom, screen, around)}
+              uncaptioned={inPlace?.under ? inPlace.frame : null}
+              onOpen={onOpen}
+              onGo={onGo}
+            />
+          </div>
 
-      {shift?.guides.map((g) => {
-        const a = toScreen(view, g.axis === "x" ? { x: g.at, y: g.from } : { x: g.from, y: g.at });
-        const length = (g.to - g.from) * view.zoom;
-        return (
-          <i
-            key={`${g.axis}${g.at}`}
-            className={styles.guide}
-            style={{ left: a.x, top: a.y, width: g.axis === "x" ? 1 : length, height: g.axis === "x" ? length : 1 }}
+          <Names
+            book={book}
+            placement={placement}
+            view={view}
+            screen={screen}
+            around={around}
+            notes={notes}
+            noted={noted}
+            faded={fades}
+            large={large}
+            onBand={(band) => fly({ at: "band", band }, { focus: true })}
+            onDesign={(design) => fly({ at: "design", design }, { choose: true, focus: true })}
           />
-        );
-      })}
-      {area && <Area rect={area} view={view} />}
 
-      {children?.(view, screen)}
-
-      {comments.map((c) => {
-        const at = pinOnScreen({ frame: c.frame, x: c.x, y: c.y }, places, view);
-        if (!at || at.x < -30 || at.y < -30 || at.x > screen.width + 30 || at.y > screen.height + 30) return null;
-        return <Pin key={c.id} comment={c} at={at} open={c.id === current} />;
-      })}
-      {present.map((p, i) => {
-        const at = p.member === "You" ? null : pinOnScreen({ frame: p.frame, x: p.x, y: p.y }, places, view);
-        return at && <Cursor key={p.member} at={at} color={CURSOR_COLOURS[i % CURSOR_COLOURS.length]!} />;
-      })}
-      {thread && !commentsShown && !writing && (
-        <Card
-          at={pinOnScreen({ frame: thread.frame, x: thread.x, y: thread.y }, places, view)}
-          screen={screen}
-          label={tx`Comment ${thread.number}`}
-        >
-          <ThreadMessages comment={thread} />
-          <ThreadActions comment={thread} onResolved={() => root.current?.focus({ preventScroll: true })} />
-        </Card>
+          {pins.map(({ comment: c, frame, ...share }) => {
+            const p = toScreen(view, partOf({ frame, ...share }));
+            const isOut = p.x < -30 || p.y < -30 || p.x > screen.width + 30 || p.y > screen.height + 30;
+            if (isOut || (frame.width * view.zoom < MARK_ROOM && c.id !== current)) return null;
+            return <Pin key={c.id} comment={c} at={p} open={c.id === current} />;
+          })}
+          {follow?.agents.map((agent, i) => {
+            const frame = placement.frameByKey.get(agent.frame);
+            if (!frame) return null;
+            const p = toScreen(view, partOf({ frame, ...(agent.at ?? { x: 0.5, y: 0.5 }) }));
+            return (
+              <Cursor key={agent.name} at={p} name={agent.name} color={CURSOR_COLOURS[i % CURSOR_COLOURS.length]!} />
+            );
+          })}
+          {thread && !commentsShown && !writing && (
+            <PinCard
+              // A comment on what stands nowhere here still has its words.
+              at={threadPin ? toScreen(view, partOf(threadPin)) : { x: middle.x, y: 80 }}
+              screen={screen}
+              label={tx`Comment ${thread.number}`}
+            >
+              <ThreadMessages comment={thread} />
+              <ThreadActions comment={thread} onResolved={focus} />
+            </PinCard>
+          )}
+          {writing && writingPin && (
+            <NewComment
+              writing={writing}
+              at={toScreen(view, partOf(writingPin))}
+              screen={screen}
+              onClose={() => {
+                useDesign.setState({ writing: null });
+                focus();
+              }}
+            />
+          )}
+          {ui?.beside && besideFrame && (
+            <BesideCard
+              card={ui.beside}
+              frame={onScreen(view, besideFrame)}
+              screen={screen}
+              around={around}
+              onClose={closeBeside}
+            />
+          )}
+          {inPlace && shownIn ? (
+            <>
+              <FrameToolbar frame={onScreen(view, shownIn)} screen={screen} around={around} label={inPlace.label}>
+                {inPlace.steps}
+              </FrameToolbar>
+              {inPlace.under && <UnderFrame frame={onScreen(view, shownIn)}>{inPlace.under}</UnderFrame>}
+            </>
+          ) : (
+            Steps &&
+            cursorFrame && (
+              <FrameToolbar frame={onScreen(view, cursorFrame)} screen={screen} around={around}>
+                <Steps frames={chosenFrames} />
+              </FrameToolbar>
+            )
+          )}
+          <CanvasScroll axis="y" view={view} placement={placement} screen={screen} around={around} onLook={look} />
+          <CanvasScroll axis="x" view={view} placement={placement} screen={screen} around={around} onLook={look} />
+        </>
       )}
-      {writing && (
-        <NewComment
-          writing={writing}
-          at={pinOnScreen(writing, places, view)}
-          screen={screen}
-          onClose={() => {
-            useDesign.setState({ writing: null });
-            root.current!.focus({ preventScroll: true });
-          }}
-        />
+      {large ? (
+        <CanvasTools zoom={view.zoom} />
+      ) : (
+        <div className={styles.corner} data-canvas-ui="">
+          <IconButton size="small" icon="open-in-tool-window" title="Open on the Canvas" onClick={openHere} />
+          {corner}
+        </div>
       )}
     </div>
   );
@@ -599,210 +980,3 @@ const dots = (view: View): CSSProperties => {
   while (gap < 10) gap *= 2;
   return { backgroundSize: `${gap}px ${gap}px`, backgroundPosition: `${view.x}px ${view.y}px` };
 };
-
-const Drawing = memo(function Drawing({
-  x,
-  y,
-  width,
-  height,
-  opacity,
-  content,
-}: Rect & { opacity?: number; content: ReactNode }) {
-  return (
-    <div
-      className={styles.drawing}
-      style={{ left: x, top: y, width, height, opacity, visibility: opacity === 0 ? "hidden" : undefined }}
-    >
-      {content}
-    </div>
-  );
-});
-
-/** A drawing that is not drawn now: too far away, too small, or one too many. */
-const Sheet = memo(function Sheet({ title }: { title: string }) {
-  return (
-    <span className={styles.sheet} data-sheet="">
-      {title}
-    </span>
-  );
-});
-
-/** The words over a frame, or its title under it. */
-function NodeWords({
-  node,
-  on,
-  left,
-  frame,
-  below,
-  width,
-}: {
-  node: CanvasNode;
-  on: boolean;
-  left: number;
-  /** The top of the frame on screen. */
-  frame: number;
-  below: number;
-  width: number;
-}) {
-  const under = node.titled === "below";
-  const caption = under ? null : node.caption;
-  const title = under ? below : frame - 22 - (caption ? LINE : 0);
-  return (
-    <>
-      {node.heading && !under && (
-        <h3 className={styles.rowTitle} style={{ left, top: title - LINE - 8 }}>
-          {node.heading}
-        </h3>
-      )}
-      <div className={styles.titleRow} style={{ left, top: title, width: under ? undefined : width, maxWidth: width }}>
-        <NodeTitle node={node} on={on} width={width} />
-        {node.tools && width >= TOOLS_ROOM && <span className={styles.titleTools}>{node.tools}</span>}
-      </div>
-      {caption && (
-        <p
-          className={styles.caption}
-          style={{ left, top: title + LINE, maxWidth: width }}
-          {...tooltipAttrs(caption, undefined, true)}
-        >
-          {caption}
-        </p>
-      )}
-    </>
-  );
-}
-
-function NodeTitle({ node, on, width }: { node: CanvasNode; on: boolean; width: number }) {
-  const tx = useTx();
-  const held = !!node.holder && node.holder !== "You";
-  const said = [node.title, held && tx("Being drawn")].filter(Boolean).join(", ");
-  if (node.looks)
-    return (
-      <span className={styles.title}>
-        <b>{node.title}</b>
-      </span>
-    );
-  return (
-    <button
-      type="button"
-      data-node={node.id}
-      aria-pressed={on}
-      aria-label={said}
-      className={clsx(styles.title, node.titled === "below" && styles.below, on && styles.titleOn)}
-      // The pointer selects through the canvas; this is the keyboard's way.
-      onClick={(e) => e.detail === 0 && useDesign.setState({ selection: on ? [] : [node.id] })}
-      {...tooltipAttrs(said, undefined, true)}
-    >
-      <b>{node.title}</b>
-      {held && <span>{tx("Being drawn")}</span>}
-      {held && width > 120 && <Spinner size={12} />}
-    </button>
-  );
-}
-
-function Area({ rect, view }: { rect: Rect; view: View }) {
-  const at = toScreen(view, rect);
-  return (
-    <i
-      className={styles.area}
-      style={{ left: at.x, top: at.y, width: rect.width * view.zoom, height: rect.height * view.zoom }}
-    />
-  );
-}
-
-function Pin({ comment, at, open }: { comment: DesignComment; at: Point; open: boolean }) {
-  const tx = useTx();
-  const place = usePlace(comment);
-  const first = comment.messages[0];
-  const by = tx(calledIn(first?.by ?? "", useMembers()));
-  return (
-    <button
-      type="button"
-      data-canvas-ui=""
-      className={styles.pin}
-      style={{ left: at.x, top: at.y - 24, zIndex: open ? 1 : undefined }}
-      aria-expanded={open}
-      aria-label={tx`Comment ${comment.number}, ${place}`}
-      onClick={() => openComment(open ? null : comment.id)}
-      {...tooltipAttrs(first && `${by}: ${first.text}`, undefined, true)}
-    >
-      <PinMark comment={comment} open={open} />
-    </button>
-  );
-}
-
-const CURSOR_COLOURS = ["var(--accent)", "var(--success)", "var(--warning)", "var(--danger)"];
-
-function Cursor({ at, color }: { at: Point; color: string }) {
-  return (
-    <span
-      className={styles.cursor}
-      style={{ left: at.x, top: at.y, "--cursor": color } as CSSProperties}
-      aria-hidden="true"
-    >
-      <svg width="14" height="16" viewBox="0 0 14 16">
-        <path d="M1 1l12 6-5.5 1.5L5 14z" />
-      </svg>
-    </span>
-  );
-}
-
-const CARD_WIDTH = 270;
-
-/** A card beside a pin that stays inside the canvas. */
-function Card({ at, screen, label, children }: { at: Point | null; screen: Size; label: string; children: ReactNode }) {
-  const card = useRef<HTMLDivElement>(null);
-  const [height, setHeight] = useState(0);
-  // Measured on every render: a reply or a longer draft makes the card taller.
-  // oxlint-disable-next-line react-hooks/exhaustive-deps -- setting the same height again ends it
-  useLayoutEffect(() => setHeight(card.current?.offsetHeight ?? 0));
-  if (!at) return null;
-  const left = Math.max(8, Math.min(at.x - 28, screen.width - CARD_WIDTH - 8));
-  const below = at.y + 8;
-  const top = below + height > screen.height - 8 ? Math.max(8, at.y - 32 - height) : below;
-  return (
-    <div
-      ref={card}
-      data-canvas-ui="scrolls"
-      role="dialog"
-      aria-label={label}
-      className={styles.card}
-      style={{ left, top, width: CARD_WIDTH, maxHeight: Math.max(120, screen.height - 16) }}
-    >
-      {children}
-    </div>
-  );
-}
-
-function NewComment({
-  writing,
-  at,
-  screen,
-  onClose,
-}: {
-  writing: Anchor & { page: string };
-  at: Point | null;
-  screen: Size;
-  onClose: () => void;
-}) {
-  const tx = useTx();
-  const place = usePlace(writing);
-  if (!at) return null;
-  return (
-    <>
-      <span className={clsx(styles.pin, styles.newPin)} style={{ left: at.x, top: at.y - 24 }} aria-hidden="true">
-        <Icon name="plus" size={12} />
-      </span>
-      <Card at={at} screen={screen} label={tx`New comment on ${place}`}>
-        <Composer
-          compact
-          autoFocus
-          place={newCommentDraft(writing.page)}
-          label={tx`Comment on ${place}`}
-          placeholder={tx`Comment on ${place}`}
-          onSend={sendComment}
-          onCancel={onClose}
-        />
-      </Card>
-    </>
-  );
-}

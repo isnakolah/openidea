@@ -77,16 +77,19 @@ export function Talk(props: TalkProps) {
   useLayoutEffect(() => {
     if (atEnd.current || last?.kind === "you") toEnd();
   }, [last?.id, last?.kind, working?.text, toEnd]);
-  // The end stays in view while the window, the dock or the box changes height.
-  useEffect(() => {
-    const el = list.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const watch = new ResizeObserver(() => {
-      if (atEnd.current) el.scrollTop = endOf(el);
-    });
-    watch.observe(el);
-    return () => watch.disconnect();
+  // The end stays in view while the window, the dock or the box changes height, or a row does.
+  const sizes = useRef<ResizeObserver | null>(null);
+  /** The `ref` of each row: watched from when it is there until it leaves. */
+  const watched = useCallback((row: HTMLElement | null) => {
+    if (!row || typeof ResizeObserver === "undefined") return () => {};
+    const observer = (sizes.current ??= new ResizeObserver(() => {
+      const el = list.current;
+      if (el && atEnd.current) el.scrollTop = endOf(el);
+    }));
+    observer.observe(row);
+    return () => observer.unobserve(row);
   }, []);
+  useEffect(() => (list.current ? watched(list.current) : undefined), [watched]);
   const onScroll = (e: UIEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
     const near = Math.min(endOf(el), el.scrollHeight - el.clientHeight) - el.scrollTop < NEAR_END;
@@ -142,24 +145,32 @@ export function Talk(props: TalkProps) {
             onScroll={onScroll}
           >
             {before.map((line) => (
-              <div key={line.id} className={session.conversationRow} data-line={line.id}>
+              <div key={line.id} ref={watched} className={session.conversationRow} data-line={line.id}>
                 <Line line={line} />
               </div>
             ))}
-            {news && <div data-news="">{news.node}</div>}
+            {news && (
+              <div ref={watched} data-news="">
+                {news.node}
+              </div>
+            )}
             {lines.slice(before.length).map((line) => (
-              <div key={line.id} className={session.conversationRow} data-line={line.id}>
+              <div key={line.id} ref={watched} className={session.conversationRow} data-line={line.id}>
                 <Line line={line} />
               </div>
             ))}
             {working && (
-              <div className={session.working} role="status">
+              <div ref={watched} className={session.working} role="status">
                 <Spinner size={12} />
                 <span className={styles.now}>{working.text}</span>
                 {working.sinceMs !== null && <Elapsed since={working.sinceMs} />}
               </div>
             )}
-            {after && <div data-after="">{after}</div>}
+            {after && (
+              <div ref={watched} data-after="">
+                {after}
+              </div>
+            )}
           </div>
           {away && (
             <IconButton icon="arrow-down" title="Jump to Latest" className={session.jumpToLatest} onClick={toEnd} />

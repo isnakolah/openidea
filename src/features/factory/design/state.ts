@@ -26,22 +26,18 @@ import { factoryClient } from "../client";
 import { worded } from "../shared/hostWords";
 import { act, onlyHere, refreshFactory, refused, setDraft, useFactory } from "../store";
 import type { Anchor } from "./anchor";
-import { featureOf, featuresOn, storyOf, type Feature, type Wanted } from "./features";
-import { framesOn, groupsOn, isEditable, isToChoose, pagesOn, spotOf, stateOf, WHOLE_BOOK } from "./model";
+import type { CanvasPlace, FlyOptions } from "./canvasApi";
+import { storyOf, type Feature, type Wanted } from "./features";
+import { groupsOn, isEditable, pagesOn, spotOf, stateOf, WHOLE_BOOK } from "./model";
+import type { PlacedFrame } from "./place";
+import { placementOf } from "./placement";
 import type { Show } from "./standing";
-import type { Point, View } from "./viewport";
 
 export type DesignView = "book" | "canvas" | "history";
-export type CompareMode = "side" | "one" | "try";
 export type CommentFilter = "open" | "resolved" | "all";
 
-/**
- * What lies over the canvas: an entry or a state beside an earlier drawing of it, or a state beside
- * the built one it was copied from. `digest` picks the earlier one, `atMs` the one of that time.
- */
-export type Compare =
-  | { of: "entry" | "state"; id: string; digest: string | null; atMs?: number | null }
-  | { of: "built"; id: string };
+/** Where a comment is, and on which state of its frame. */
+type CommentPlace = Anchor & { state?: string | null };
 
 export interface DesignUi {
   /** `undefined` until it was read. */
@@ -55,31 +51,26 @@ export interface DesignUi {
   entry: string | null;
   /** The shelf the list shows; `null` until the person picked one in this project. */
   shelf: DesignShelf | null;
-  /** The page on the canvas; `null` shows the feature or all of Coming Next, and of Built the first page. */
+  /** The page the canvas is at: of the chosen frame, else of the design at the top. */
   page: string | null;
-  /** The feature on the canvas while no page of Coming Next is. */
+  /** The feature the canvas was sent to while it is at no page. */
   feature: string | null;
-  /** The design or feature that was left for what is over it: it is in view and has the keyboard. */
-  cameFrom: string | null;
-  /** The only kind of designs the list and the canvas show. */
+  /** Where the large canvas goes as soon as it can. */
+  going: { place: CanvasPlace; options: Omit<FlyOptions, "canvas"> } | null;
+  /** Where the canvas was when the search in the list began. */
+  searchedFrom: CanvasPlace | null;
+  /** The only kind of designs the list shows; the others stand back on the canvas. */
   only: Show | null;
-  /** The story of the feature shown is being typed. */
-  telling: boolean;
-  /** A decided page shows its options again. */
-  options: boolean;
+  /** The feature whose story is being typed. */
+  telling: string | null;
   tool: "select" | "comment";
+  /** The frames chosen on the canvas, by their keys in the placement. */
   selection: readonly string[];
   comment: string | null;
-  /** Where a comment is being written. */
-  writing: (Anchor & { page: string }) | null;
-  /** Frames the person moved that the factory has not confirmed yet. */
-  moves: Readonly<Record<string, Point>>;
-  /** Where each page is looked at from. */
-  views: Readonly<Record<string, View>>;
-  /** Which state each frame shows, by frame; the first one when it is not here. */
+  /** Where a comment is being written; `on` is the key of the frame its box stands at. */
+  writing: (CommentPlace & { page: string; on: string | null }) | null;
+  /** Which state each frame shows where only one is shown; the first one when it is not here. */
   states: Readonly<Record<string, string>>;
-  /** Frames whose states are all drawn under them. */
-  spread: readonly string[];
   /** The page or group with the cursor in the list. */
   listed: string | null;
   /** What is typed to find pages; `null` while the field is not there. */
@@ -94,8 +85,6 @@ export interface DesignUi {
   approving: boolean;
   /** Counts up when the list has to take the keyboard. */
   toList: number;
-  compare: Compare | null;
-  compareMode: CompareMode;
   filter: CommentFilter;
   /** Only comments this person wrote in. */
   author: string | null;
@@ -117,24 +106,21 @@ const FRESH: DesignUi = {
   book: undefined,
   stamp: null,
   error: null,
-  view: "book",
-  kind: "screen",
+  view: "canvas",
+  kind: "colour",
   entry: null,
   shelf: null,
   page: null,
   feature: null,
-  cameFrom: null,
+  going: null,
+  searchedFrom: null,
   only: null,
-  telling: false,
-  options: false,
+  telling: null,
   tool: "select",
   selection: [],
   comment: null,
   writing: null,
-  moves: {},
-  views: {},
   states: {},
-  spread: [],
   listed: null,
   finding: null,
   renaming: null,
@@ -142,8 +128,6 @@ const FRESH: DesignUi = {
   picked: null,
   approving: false,
   toList: 0,
-  compare: null,
-  compareMode: "side",
   filter: "open",
   author: null,
   commentsShown: false,
@@ -217,18 +201,11 @@ function keepShelf(shelf: DesignShelf) {
   }
 }
 
-/** Shows a shelf, all of it unless one of its pages is on the canvas; of Built its first page. */
+/** Goes to the first design of a shelf. */
 export function showShelf(shelf: DesignShelf) {
-  const s = get();
-  const shown = s.book?.pages.find((p) => p.id === pageOf(s));
   keepShelf(shelf);
-  set({
-    view: "canvas",
-    shelf,
-    finding: null,
-    renaming: null,
-    ...(shown?.shelf === shelf ? {} : { page: null, feature: null, cameFrom: null, options: false, ...CLEAR }),
-  });
+  set({ ...NO_SEARCH, shelf, page: null, feature: null, renaming: null, ...CLEAR });
+  goTo({ at: shelf === "built" ? "built" : "top" });
 }
 
 // ---------------------------------------------------------------------------
@@ -417,9 +394,15 @@ const CLEAR = {
   selection: [],
   comment: null,
   writing: null,
-  compare: null,
-  telling: false,
+  telling: null,
 } satisfies Partial<DesignUi>;
+
+/** The search in the list is over, and nothing goes back to where it began. */
+const NO_SEARCH = { finding: null, searchedFrom: null } satisfies Partial<DesignUi>;
+
+/** Sends the large canvas to a place: now when it is on screen, else as soon as it is and the book is read. */
+export const goTo = (place: CanvasPlace, options: Omit<FlyOptions, "canvas"> = {}) =>
+  set({ view: "canvas", going: { place, options } });
 
 export function pageOf(s: Pick<DesignUi, "book" | "page" | "shelf">): string {
   const pages = s.book?.pages ?? [];
@@ -430,84 +413,60 @@ export function pageOf(s: Pick<DesignUi, "book" | "page" | "shelf">): string {
   return groupsOn(s.book!, "built").flatMap((g) => g.pages)[0]?.id ?? NO_PAGE;
 }
 
-/** The feature the canvas shows whole; `undefined` on one design, on the whole shelf and on Built. */
-export function shownFeature(s: Pick<DesignUi, "book" | "page" | "shelf" | "feature">): Feature | undefined {
-  if (!s.book || s.feature === null || shelfOf(s) !== "next" || pageOf(s) !== NO_PAGE) return undefined;
-  return featuresOn(s.book).find((f) => f.id === s.feature);
-}
-
 export const shownPage = (s: DesignUi): DesignPage | undefined => s.book?.pages.find((p) => p.id === pageOf(s));
 
-/** Whether the canvas shows the options of `page` instead of its frames. */
-export function showsOptions(s: Pick<DesignUi, "book" | "page" | "shelf" | "options">): boolean {
-  const page = s.book?.pages.find((p) => p.id === pageOf(s));
-  return !!page?.choice && (isToChoose(page) || s.options);
-}
-
-export function openPage(page: string, options = false) {
+/** Goes to a design and chooses its frame. */
+export function openPage(page: string) {
   const shelf = get().book?.pages.find((p) => p.id === page)?.shelf;
   if (shelf && shelf !== get().shelf) keepShelf(shelf);
-  set({ view: "canvas", page, options, cameFrom: null, ...(shelf ? { shelf } : {}), ...CLEAR });
+  set({ page, ...(shelf ? { shelf } : {}), ...CLEAR });
+  goTo(page === WHOLE_BOOK ? { at: "top" } : { at: "design", design: page }, { choose: true });
 }
 
-const showNext = (over: Pick<DesignUi, "feature" | "cameFrom">) => {
+/** Goes to the start of a feature. */
+export function openFeature(feature: string) {
   keepShelf("next");
-  set({ view: "canvas", shelf: "next", page: null, options: false, ...CLEAR, ...over });
-};
-
-/** Shows a whole feature. `up`: from one of its designs, which stays in view and in focus. */
-export function openFeature(feature: string, up = false) {
-  const { page } = get();
-  showNext({ feature, cameFrom: up ? page : null });
+  set({ shelf: "next", page: null, feature, ...CLEAR });
+  goTo({ at: "band", band: `coming:${feature}` });
 }
 
-/** Shows all of Coming Next, with what is left for it in view and in focus. */
-export function openShelf() {
-  const s = get();
-  const from = shownFeature(s)?.id ?? (s.book && featureOf(s.book, pageOf(s))?.id) ?? null;
-  showNext({ feature: null, cameFrom: from });
-}
-
-/** Shows only one kind of designs in the list and on the canvas; the same one again shows all. */
+/** Shows only one kind of designs in the list; the same one again shows all. */
 export const showOnly = (only: Show | null) => set((s) => ({ only: s.only === only ? null : only }));
 
 /** Shows a frame, by its name or by that of one of its states. */
 export function openFrame(spot: string) {
-  const [page = "", name, state] = spot.split("/");
-  const frame = get().book?.frames.find((f) => f.id === `${page}/${name}`);
-  if (!frame) return;
-  openPage(frame.page);
-  if (state) showState(frame.id, state);
-  set({ selection: [frame.id] });
+  const [page, name] = spot.split("/");
+  if (!get().book?.frames.some((f) => f.id === `${page}/${name}`)) return;
+  openPage(page!);
+  goTo({ at: "spot", spot }, { choose: true });
 }
 
 export const openEntry = (entry: string | null, kind?: DesignKind) =>
-  set({ view: "book", entry, compare: null, ...(kind ? { kind } : {}) });
+  set({ view: "book", entry, ...(kind ? { kind } : {}) });
 
-/** Shows an entry's frame on its page, else the entry among the whole book. */
+/** Goes to an entry: to its frame among the pages, else to its own place in the book. */
 export function openOnCanvas(entryId: string) {
   const { book } = get();
   const entry = book?.entries.find((e) => e.id === entryId);
   const frame = book?.frames.find((f) => f.id === entry?.frame && book.pages.some((p) => p.id === f.page));
-  openPage(frame?.page ?? WHOLE_BOOK);
-  set({ selection: [frame?.id ?? entryId] });
+  if (frame) return openFrame(frame.id);
+  set(CLEAR);
+  goTo({ at: "design", design: `entry:${entryId}` }, { choose: true });
 }
 
+/** Opens a comment at its pin, which comes into view. */
 export function openComment(id: string | null) {
   const comment = get().book?.comments.find((c) => c.id === id);
   if (!comment) return set({ comment: null });
-  if (get().view !== "canvas" || pageOf(get()) !== comment.page) openPage(comment.page);
   if (comment.frame !== null && comment.frameState !== null) showState(comment.frame, comment.frameState);
-  set({ comment: comment.id, writing: null, tool: "select", selection: comment.frame === null ? [] : [comment.frame] });
+  set({ view: "canvas", comment: comment.id, writing: null, tool: "select" });
 }
 
-export const setView = (page: string, view: View) => set((s) => ({ views: { ...s.views, [page]: view } }));
-
-/** The page an action is about: the one named, the one with the cursor when the list has the keyboard, else the one shown. */
+/** The page an action is about: the one named, the one with the cursor when the list has the keyboard, else that of the chosen frame. */
 export function pageNow(named?: string | null): DesignPage | undefined {
   const s = get();
-  // On a row of the list that is no page there is none: the one shown must not be taken for it.
-  const id = named ?? (getContext().factoryDesignList ? s.listed : pageOf(s));
+  // On a row of the list that is no page there is none: the one chosen must not be taken for it.
+  const id = named ?? (getContext().factoryDesignList ? s.listed : lastChosen(s)?.design);
   return s.book?.pages.find((p) => p.id === id);
 }
 
@@ -516,63 +475,24 @@ export function pageNow(named?: string | null): DesignPage | undefined {
 
 export const showState = (frame: string, state: string) => set((s) => ({ states: { ...s.states, [frame]: state } }));
 
-/** The frame an action is about: the one selected, else the only one on the page. */
-export function frameNow(s: DesignUi = get()): DesignFrame | undefined {
-  const page = shownPage(s);
-  if (!s.book || !page) return undefined;
-  const frames = showsOptions(s) ? s.book.frames.filter((f) => f.page === page.id) : framesOn(s.book, page);
-  if (s.selection.length === 1) return frames.find((f) => f.id === s.selection[0]);
-  return !s.selection.length && frames.length === 1 ? frames[0] : undefined;
-}
-
-/** The name of what a frame shows now. */
-export const spotNow = (frame: DesignFrame, s: DesignUi = get()) => spotOf(frame, stateOf(frame, s.states[frame.id]));
-
-export function stepState(by: 1 | -1) {
-  const frame = frameNow();
-  if (!frame || frame.states.length < 2) return;
-  const at = frame.states.indexOf(stateOf(frame, get().states[frame.id])!);
-  showState(frame.id, frame.states[(at + by + frame.states.length) % frame.states.length]!.id);
-}
-
-/** Lays a state beside the built one it was copied from, or puts that away again. */
-export function toggleChanges(frame: DesignFrame) {
-  const s = get();
-  const state = stateOf(frame, s.states[frame.id]);
-  if (s.compare?.of === "built") set({ compare: null });
-  else if (state?.from) set({ compare: { of: "built", id: spotOf(frame, state) } });
-}
-
-/** Draws all states of a frame under it, or puts them away again. */
-export const toggleSpread = (frame: string) =>
-  set(({ spread }) => ({ spread: spread.includes(frame) ? spread.filter((f) => f !== frame) : [...spread, frame] }));
-
-// ---------------------------------------------------------------------------
-// Moving frames
-
-let sending: Promise<void> = Promise.resolve();
-
-/**
- * Moves frames at once on screen, then asks the factory in one change. A refused move goes back to
- * where the record has the frames; one moved again before its turn is only sent with its last place.
- */
-export function moveFrames(to: Readonly<Record<string, Point>>): Promise<void> {
-  set((s) => ({ moves: { ...s.moves, ...to } }));
-  const still = () => Object.entries(to).filter(([frame, place]) => get().moves[frame] === place);
-  sending = sending.then(async () => {
-    const moves = still().map(([frame, { x, y }]) => ({ frame, x, y }));
-    if (!moves.length) return;
-    await change({ type: "designFramesMove", moves });
-    const done = new Set(still().map(([frame]) => frame));
-    set((s) => ({ moves: Object.fromEntries(Object.entries(s.moves).filter(([frame]) => !done.has(frame))) }));
-  });
-  return sending;
-}
-
-export const placed = (frame: DesignFrame, moves: DesignUi["moves"]): DesignFrame => {
-  const to = moves[frame.id];
-  return to ? { ...frame, x: to.x, y: to.y } : frame;
+const lastChosen = ({ book, selection }: Pick<DesignUi, "book" | "selection">): PlacedFrame | undefined => {
+  const key = selection.at(-1);
+  return book && key !== undefined ? placementOf(book).frameByKey.get(key) : undefined;
 };
+
+/** The frame an action is about: that of the only one chosen. */
+export function frameNow(s: DesignUi = get()): DesignFrame | undefined {
+  const id = s.selection.length === 1 ? lastChosen(s)?.frame : null;
+  return id == null ? undefined : s.book?.frames.find((f) => f.id === id);
+}
+
+/** The state of a frame an action is about: the chosen one. */
+export function stateNow(frame: DesignFrame, s: DesignUi = get()): DesignFrameState | undefined {
+  const chosen = lastChosen(s);
+  return stateOf(frame, chosen?.frame === frame.id ? chosen.state : s.states[frame.id]);
+}
+
+export const spotNow = (frame: DesignFrame, s: DesignUi = get()) => spotOf(frame, stateNow(frame, s));
 
 // ---------------------------------------------------------------------------
 // Pages and frames of Coming Next
@@ -606,19 +526,19 @@ export const changeFrame = (frame: string, over: Partial<DesignFrameChange>) =>
     },
   });
 
-/** A new page in the feature that is shown, with its name open for typing. */
+/** A new page in the feature the canvas is at, with its name open for typing. */
 export async function addPage() {
   const s = get();
   const shown = shownPage(s);
   const receipt = await change({
     type: "designPageAdd",
     title: tx("New page"),
-    group: shown?.shelf === "next" ? shown.group : (shownFeature(s)?.group?.id ?? null),
+    group: shown?.shelf === "next" ? shown.group : s.book?.groups.some((g) => g.id === s.feature) ? s.feature : null,
   });
   if (!receipt?.made) return;
   setNarrow(false);
   openPage(receipt.made);
-  set({ finding: null, renaming: receipt.made });
+  set({ ...NO_SEARCH, renaming: receipt.made });
 }
 
 export async function addGroup() {
@@ -667,7 +587,8 @@ export async function removePage(id: string) {
     if (next) openPage(next);
     else set({ page: null, ...CLEAR });
   }
-  set((s) => ({ toList: s.toList + 1 }));
+  // The keyboard goes to the list, on the next one.
+  set((s) => ({ toList: s.toList + 1, listed: next ?? null }));
 }
 
 /** Who wants a feature, and why; nothing is asked when it is as before. The refusal is shown and `false` returned. */
@@ -693,6 +614,12 @@ export async function removeGroup(id: string) {
 export async function removeFrame({ id, page, title }: DesignFrame) {
   // Asked for before the change, so that it is of the project the frame is in.
   const undo = onlyHere(() => void putBack(page, id));
+  const project = projectKey();
+  // Loaded when it is pressed: the canvas is built on this file.
+  const goThere = async () => {
+    const { openLargeCanvas } = await import("./canvasApi");
+    if (projectKey() === project) await openLargeCanvas({ at: "design", design: page }, { choose: true, focus: true });
+  };
   if (!(await change({ type: "designFrameRemove", frame: id, state: null }))) return;
   notifications().notify({
     level: "info",
@@ -701,7 +628,10 @@ export async function removeFrame({ id, page, title }: DesignFrame) {
     verbatim: true,
     userInitiated: true,
     system: false,
-    actions: [{ label: tx("Undo"), undo: true, run: undo }],
+    actions: [
+      { label: tx("Undo"), undo: true, run: undo },
+      { label: tx("Go There"), run: () => void goThere() },
+    ],
   });
 }
 
@@ -778,18 +708,18 @@ export const newCommentDraft = (page: string) => `design:new:${page}`;
 export const replyDraft = (comment: string) => `design:${comment}`;
 
 /** Opens the box for a new comment at a place; what was written there before is still in it. */
-export function writeAt(page: string, anchor: Anchor, text?: string) {
+export function writeAt(page: string, anchor: CommentPlace, text?: string, on: string | null = null) {
   if (text !== undefined && !useFactory.getState().drafts[newCommentDraft(page)]) setDraft(newCommentDraft(page), text);
-  set({ writing: { ...anchor, page }, comment: null });
+  set({ writing: { ...anchor, page, on }, comment: null });
 }
 
 export async function sendComment(text: string): Promise<boolean> {
   const { writing } = get();
   if (!writing) return false;
-  const { page, frame, x, y } = writing;
+  const { page, frame, state, x, y } = writing;
   const on = get().book?.frames.find((f) => f.id === frame);
   // A frame with one state needs no word about it: the comment stays when a second one is drawn.
-  const frameState = on && on.states.length > 1 ? (stateOf(on, get().states[on.id])?.id ?? null) : null;
+  const frameState = on && on.states.length > 1 ? (stateOf(on, state ?? get().states[on.id])?.id ?? null) : null;
   const receipt = await change({ type: "designComment", page, frame, frameState, x, y, text });
   if (!receipt) return false;
   if (get().writing === writing) set({ writing: null, tool: "select", comment: receipt.made });

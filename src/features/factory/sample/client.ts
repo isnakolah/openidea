@@ -41,7 +41,7 @@ import { cardOfTicket } from "../shared/ticketSummary";
 import { TRACKERS } from "../shared/trackers";
 import { isQuick } from "../shared/workflow";
 import { columnOf } from "../task/ticketModel";
-import { waits } from "../design/work";
+import { isToChoose } from "../design/model";
 import { comment, keepAnswer, onComment } from "./comments";
 import { approveDesigns, takeBackDesigns, writeStory } from "./approve";
 import { applyDesign, applyDraw, captureSample, drawingOf, SAMPLE_TASK } from "./design";
@@ -1540,7 +1540,10 @@ const own: FactoryClient = {
     } else if (action.type.startsWith("design") && scene.design) {
       const applied = applyDesign(scene.design, action);
       scene.design = applied.book;
-      next = { ...next, designsWaiting: applied.book.pages.filter(waits).length };
+      next = {
+        ...next,
+        designsWaiting: applied.book.pages.filter((p) => isToChoose(p) && p.choice?.mix == null).length,
+      };
       made = applied.made;
       if (action.type === "designMakeTask") task = SAMPLE_TASK;
     } else if (action.type === "answerProposal" && ofLookBack(scene, action.proposal)) {
@@ -1729,6 +1732,17 @@ const own: FactoryClient = {
   draw: async (request) => {
     const scene = currentScene();
     if (!scene?.design || !scene.factory) return missing("design book");
+    if (request.type === "restore") {
+      const { spot } = request;
+      const [page, name, id] = spot.split("/");
+      const states = scene.design.frames.find((f) => f.id === `${page}/${name}`)?.states;
+      const before = states?.find((s) => s.id === id)?.digest;
+      const earlier = scene.designVersions?.[spot] ?? [];
+      if (before && earlier[0]?.digest !== before) {
+        const replaced = { digest: before, atMs: now(), by: "You", note: "" };
+        scene.designVersions = { ...scene.designVersions, [spot]: [replaced, ...earlier] };
+      }
+    }
     const applied = applyDraw(scene.design, request);
     scene.design = applied.book;
     scene.factory = { ...scene.factory, revision: scene.factory.revision + 1 };

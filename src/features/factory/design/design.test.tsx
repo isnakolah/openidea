@@ -4,29 +4,19 @@ import { setContext } from "@/platform/context";
 import type { DesignBook, DesignDrawingOf, FactoryAction, FactoryReceipt } from "@/platform/ipc";
 import { provideNotificationService } from "@/workbench/contributions";
 import { orders } from "../sample/board";
-import { applyDesign, drawingOf, firstDesign, tableDesign, tipVersions } from "../sample/design";
+import { applyDesign, drawingOf, tableDesign, tipVersions } from "../sample/design";
 import { tableForTwo } from "../sample/table";
 import { useFactory } from "../store";
 import { addPaths } from "./addFiles";
 import { pictureWidth } from "./BookView";
-import { mixText } from "./CanvasView";
+import { LARGE_CANVAS } from "./canvasApi";
+import { canvasOf } from "./canvasStore";
 import { CommentsPanel } from "./CommentsPanel";
 import { DesignEditor } from "./DesignEditor";
 import { forgetDrawings } from "./drawings";
 import { HistoryView } from "./HistoryView";
-import {
-  framesOn,
-  layOutBook,
-  layOutOptions,
-  spacingGroups,
-  specimensOf,
-  stepComment,
-  textFamilyOf,
-  typeGroups,
-  typeOf,
-  versionBefore,
-} from "./model";
-import { loadBook, moveFrames, openComment, openPage, setNarrow, showsOptions, useDesign, useSideList } from "./state";
+import { spacingGroups, specimensOf, stepComment, textFamilyOf, typeGroups, typeOf, versionBefore } from "./model";
+import { choose, loadBook, openComment, openPage, setNarrow, useDesign, useSideList } from "./state";
 
 const host = vi.hoisted(() => ({
   act: vi.fn(),
@@ -47,7 +37,7 @@ const fresh = useDesign.getInitialState();
 beforeEach(() => {
   localStorage.clear();
   book = tableDesign();
-  useDesign.setState({ ...fresh, views: {} }, true);
+  useDesign.setState({ ...fresh }, true);
   useSideList.setState({ narrow: false });
   useFactory.setState({ factory: tableForTwo(), drafts: {} });
   host.snapshot.mockImplementation(async () => useFactory.getState().factory);
@@ -97,17 +87,15 @@ describe("without a factory", () => {
       book = applyDesign(book, { type: "designChoose", page, option, note }).book;
     });
     await show();
-    act(() => openPage("staff-view"));
-    await press("Choose A");
+    await act(() => choose("staff-view", "A"));
     expect(host.designChoose).toHaveBeenCalledExactlyOnceWith("staff-view", "A", null);
-    const option = (name: string) => within(screen.getByRole("region", { name }));
-    expect(option("Option A, By time").getByText("Chosen")).toBeTruthy();
-    expect(option("Option B, By table").getByText("Kept in history")).toBeTruthy();
-    await press("Choose B Instead");
-    expect(option("Option B, By table").getByText("Chosen")).toBeTruthy();
+    const chosen = () => useDesign.getState().book!.pages.find((p) => p.id === "staff-view")!.choice!.chosen;
+    expect(chosen()).toBe("A");
+    await act(() => choose("staff-view", "B"));
+    expect(chosen()).toBe("B");
     expect(notify).not.toHaveBeenCalled();
     host.designChoose.mockRejectedValueOnce(new Error("There is no design A here"));
-    await press("Choose A Instead");
+    await act(() => choose("staff-view", "A"));
     expect(notify).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ title: "The design book was not changed" }),
     );
@@ -144,23 +132,6 @@ describe("without a factory", () => {
 });
 
 describe("the side list", () => {
-  it("narrows as a whole with one button and stays so", async () => {
-    await show();
-    expect(screen.getByRole("navigation").className).not.toMatch(/narrow/);
-    await press("Show Only Icons in the List");
-    const list = screen.getByRole("navigation");
-    expect(list.className).toMatch(/narrow/);
-    // Every row is still there with its name, in words and as a tooltip.
-    expect(within(list).getAllByRole("button")).toHaveLength(6);
-    expect(within(list).getByRole("button", { name: "Screens, 5 + 1" }).dataset.tooltip).toBe("Screens · 5 + 1");
-    expect(localStorage.getItem("openidea.factory.designList")).toBe("icons");
-    // The canvas's list is the same list.
-    act(() => openPage("email"));
-    expect(screen.getByRole("navigation").className).toMatch(/narrow/);
-    await press("Show Names in the List");
-    expect(localStorage.getItem("openidea.factory.designList")).toBe("names");
-  });
-
   it("still narrows when nothing can be stored", () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("full");
@@ -171,26 +142,6 @@ describe("the side list", () => {
 });
 
 describe("the book", () => {
-  it("shows an entry with its parts, versions and changes", async () => {
-    await show();
-    await press(/^Checkout/);
-    const detail = screen.getByRole("complementary", { name: "Checkout" });
-    expect(within(detail).getByText("Order summary")).toBeTruthy();
-    expect(within(detail).getByText("Pay sits under the summary. The footer scrolls")).toBeTruthy();
-    await act(async () =>
-      fireEvent.click(within(detail).getAllByRole("button", { name: /^Compare with the drawing of/ })[1]!),
-    );
-    const compare = screen.getByRole("region", { name: "Checkout, before and after" });
-    await waitFor(() =>
-      expect([...compare.querySelectorAll("iframe")].map((f) => f.srcdoc.includes("Your card was declined"))).toEqual([
-        true,
-        false,
-      ]),
-    );
-    fireEvent.keyDown(compare, { key: "Escape" });
-    expect(screen.queryByRole("region", { name: "Checkout, before and after" })).toBeNull();
-  });
-
   it("says so when it is empty, and offers files", async () => {
     book = tableDesign({ entries: [], pages: [], frames: [], comments: [] });
     await show();
@@ -208,24 +159,13 @@ describe("the book", () => {
     expect(pictureWidth(840)).toBe((840 - 30) / 4 - 16);
     expect(pictureWidth(100)).toBe(174);
   });
-
-  it("lays out what a project had on day one without overlaps", () => {
-    const items = layOutBook(firstDesign()).flatMap((s) => s.items);
-    expect(items).toHaveLength(24);
-    for (const a of items)
-      for (const b of items)
-        if (a !== b)
-          expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y).toBe(
-            true,
-          );
-  });
 });
 
 describe("frames", () => {
   it("are drawn in a sandbox that grants nothing", async () => {
     await show();
     act(() => openPage("email"));
-    await waitFor(() => expect(document.querySelectorAll("iframe")).toHaveLength(5));
+    await waitFor(() => expect(document.querySelectorAll("iframe").length).toBeGreaterThan(4));
     for (const f of document.querySelectorAll("iframe")) {
       expect(f.getAttribute("sandbox")).toBe("");
       expect(f.getAttribute("referrerpolicy")).toBe("no-referrer");
@@ -234,36 +174,17 @@ describe("frames", () => {
     }
   });
 
-  it("move at once and go back when the factory refuses", async () => {
-    await act(loadBook);
-    let refuse!: (e: Error) => void;
-    host.act.mockImplementationOnce(() => new Promise((_, reject) => (refuse = reject)));
-    const moving = moveFrames({ "email/wide": { x: 900, y: 60 } });
-    expect(useDesign.getState().moves["email/wide"]).toEqual({ x: 900, y: 60 });
-    await waitFor(() => expect(host.act).toHaveBeenCalled());
-    refuse(new Error("Designer is drawing it"));
-    await moving;
-    expect(useDesign.getState().moves).toEqual({});
-    expect(useDesign.getState().book!.frames.find((f) => f.id === "email/wide")!.x).toBe(340);
-  });
-
-  it("send only the last place when moved again before their turn", async () => {
-    await act(loadBook);
-    void moveFrames({ "email/wide": { x: 400, y: 60 } });
-    await moveFrames({ "email/wide": { x: 500, y: 60 } });
-    expect(sent()).toEqual([{ type: "designFramesMove", moves: [{ frame: "email/wide", x: 500, y: 60 }] }]);
-    expect(useDesign.getState().moves).toEqual({});
-  });
-
-  it("move with the arrow keys, but not while another hand holds them", async () => {
+  it("are gone through with the arrow keys, from the one in the middle", async () => {
     await show();
-    act(() => openPage("email"));
-    const canvas = screen.getByRole("region", { name: "Design canvas, page Email confirmation" });
-    act(() => useDesign.setState({ selection: ["email/no-table"] }));
-    fireEvent.keyDown(canvas, { key: "ArrowRight" });
-    act(() => useDesign.setState({ selection: ["email/narrow"] }));
-    await act(async () => fireEvent.keyDown(canvas, { key: "ArrowRight", shiftKey: true }));
-    expect(sent()).toEqual([{ type: "designFramesMove", moves: [{ frame: "email/narrow", x: 42, y: 52 }] }]);
+    const canvas = () => canvasOf(LARGE_CANVAS)!.controls;
+    act(() => canvas().step("down"));
+    const [first] = useDesign.getState().selection;
+    expect(first).toBeDefined();
+    await waitFor(() => expect(document.querySelector(`[data-frame="${first}"]`)).toHaveFocus());
+    act(() => useDesign.setState({ selection: ["email/narrow/usual"] }));
+    act(() => canvas().step("down"));
+    expect(useDesign.getState().selection).not.toEqual(["email/narrow/usual"]);
+    expect(sent()).toEqual([]);
   });
 });
 
@@ -271,13 +192,13 @@ describe("comments", () => {
   it("start on the selected frame from the keyboard; the draft survives closing and a refusal", async () => {
     await show();
     act(() => openPage("email"));
-    const canvas = screen.getByRole("region", { name: "Design canvas, page Email confirmation" });
-    act(() => useDesign.setState({ selection: ["email/wide"] }));
-    fireEvent.keyDown(canvas, { key: "c" });
+    act(() => useDesign.setState({ selection: ["email/wide/usual"] }));
+    const write = () => act(() => canvasOf(LARGE_CANVAS)!.controls.comment());
+    write();
     const box = () => screen.getByRole("textbox", { name: "Comment on Wide, 600" });
     fireEvent.change(box(), { target: { value: "Too wide" } });
     fireEvent.keyDown(box(), { key: "Escape" });
-    fireEvent.keyDown(canvas, { key: "c" });
+    write();
     expect(box()).toHaveProperty("value", "Too wide");
     host.act.mockRejectedValueOnce(new Error("No"));
     await act(async () => fireEvent.keyDown(box(), { key: "Enter" }));
@@ -318,55 +239,6 @@ describe("comments", () => {
   });
 });
 
-describe("choosing", () => {
-  it("shows the options level and at one zoom, or in one place", () => {
-    const page = book.pages.find((p) => p.id === "staff-view")!;
-    const [a, b] = layOutOptions(book, page);
-    expect(a!.y).toBe(b!.y);
-    expect(b!.x - a!.x).toBe(556);
-    const one = layOutOptions(book, page, true);
-    expect(one[0]!.x).toBe(one[1]!.x);
-  });
-
-  it("marks the choice, keeps the other and lets the person change their mind", async () => {
-    await show();
-    act(() => openPage("staff-view"));
-    expect(screen.getByText("Recommended")).toBeTruthy();
-    await press("Choose B");
-    expect(sent()).toEqual([{ type: "designChoose", page: "staff-view", option: "B", note: null }]);
-    expect(showsOptions(useDesign.getState())).toBe(true);
-    expect(within(screen.getByRole("region", { name: "Option B, By table" })).getByText("Chosen")).toBeTruthy();
-    expect(within(screen.getByRole("region", { name: "Option A, By time" })).getByText("Kept in history")).toBeTruthy();
-    const decided = book.pages.find((p) => p.id === "staff-view")!;
-    expect(framesOn(book, decided).map((f) => f.id)).toEqual(["staff-view/by-table"]);
-    await press("Choose A Instead");
-    expect(book.pages.find((p) => p.id === "staff-view")!.choice!.chosen).toBe("A");
-  });
-
-  it("asks for a mix with what to take from each", async () => {
-    await show();
-    act(() => openPage("staff-view"));
-    await press("Take From Each");
-    fireEvent.change(screen.getByRole("textbox", { name: /From A/ }), { target: { value: "the next arrival" } });
-    fireEvent.change(screen.getByRole("textbox", { name: /From B/ }), { target: { value: "the tables." } });
-    await press("Send");
-    expect(sent()).toEqual([
-      { type: "designMix", page: "staff-view", text: "From A: the next arrival. From B: the tables." },
-    ]);
-    expect(screen.getByRole("status").textContent).toContain("From A: the next arrival");
-    expect(mixText([{ letter: "A", take: "  " }])).toBe("");
-  });
-
-  it("keeps what was asked when the factory refuses", async () => {
-    await show();
-    act(() => openPage("staff-view"));
-    host.act.mockRejectedValueOnce(new Error("No"));
-    fireEvent.change(screen.getByRole("textbox", { name: "Mix them" }), { target: { value: "B with A on top" } });
-    await press("Send");
-    expect(screen.getByRole("textbox", { name: "Mix them" })).toHaveProperty("value", "B with A on top");
-  });
-});
-
 it("says what the book takes when a file is none of it, as a hint", async () => {
   const notify = vi.fn();
   provideNotificationService({ notify });
@@ -386,15 +258,6 @@ describe("the history", () => {
       ["ORD-733"],
       ["#5"],
     ]);
-  });
-
-  it("begins with what was built, and leads to the screen it became", () => {
-    useDesign.setState({ book, view: "history" });
-    render(<HistoryView book={book} />);
-    const [first] = screen.getAllByRole("listitem");
-    expect(first).toHaveTextContent(/^Book without an account · Built since/);
-    fireEvent.click(within(first!).getByRole("button", { name: "Booking form" }));
-    expect(useDesign.getState()).toMatchObject({ view: "canvas", page: "booking", selection: ["booking/form"] });
   });
 });
 

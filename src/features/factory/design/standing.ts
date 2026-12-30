@@ -8,8 +8,10 @@ import { withNames } from "../shared/names";
 import type { Tone } from "../shared/ui";
 import { takeBack } from "./approve";
 import { wantedPages, type Feature, type Wanted } from "./features";
-import { framesOn, isToChoose, lettersOf, screenOf, spotOf } from "./model";
-import { capture, openPage, sayWhyOff, useDesign } from "./state";
+import { framesOn, isToChoose, screenOf } from "./model";
+import type { PlacedFrame } from "./place";
+import { placementOf } from "./placement";
+import { capture, goTo, openPage, sayWhyOff, useDesign } from "./state";
 
 export interface Standing {
   text: string;
@@ -27,7 +29,7 @@ const LOOKS: Record<DesignStanding, Omit<Standing, "text">> = {
 };
 
 /** The story a design is in; for a design of a big one not the sub-task that builds it. */
-const numberOf = (page: DesignPage): number | null => page.approval?.story ?? page.task?.number ?? null;
+export const numberOf = (page: DesignPage): number | null => page.approval?.story ?? page.task?.number ?? null;
 
 /** Approved while there is no factory: the approval waits with the project. */
 export const isKept = (page: DesignPage): boolean => page.approval?.kept === true;
@@ -116,16 +118,6 @@ export function countOf({ pages }: Pick<Feature, "pages">): string {
   return built || having(pages, "building").length ? `${built}/${pages.length}` : String(pages.length);
 }
 
-/** What stands beside the words of a feature. */
-export function besideFeature({ pages }: Pick<Feature, "pages">): string | null {
-  const [built, total] = [having(pages, "built").length, pages.length];
-  if (built === total && total > 0) return allDifferences(pages) ? null : designsText(total);
-  if (built || having(pages, "building").length) return tx`${built} of ${total} built`;
-  if (having(pages, "offered").length) return designsText(total);
-  const approved = having(pages, "task").filter((p) => !isKept(p));
-  return approved.length && approved.every(canTakeBack) ? tx("Waits to be picked up") : null;
-}
-
 /** The kinds the list counts and filters by. */
 export type Show = "ready" | "offered" | "approved" | "building" | "built";
 
@@ -169,11 +161,25 @@ const openStep = (page: DesignPage): NextStep => ({
   run: () => openPage(page.id),
 });
 
+/** Goes to a design, at the first of its frames that `is` one; that frame, when there is one. */
+function openAt(page: string, is: (frame: PlacedFrame) => boolean): PlacedFrame | undefined {
+  openPage(page);
+  const { book } = useDesign.getState();
+  if (!book) return undefined;
+  const { designByKey, frameByKey } = placementOf(book);
+  const at = designByKey
+    .get(page)
+    ?.frames.map((key) => frameByKey.get(key)!)
+    .find(is);
+  if (at) goTo({ at: "spot", spot: at.key }, { choose: true });
+  return at;
+}
+
 const chooseStep = (page: DesignPage): NextStep => ({
   label: tx("Choose"),
   icon: "scale",
   look: "word",
-  run: () => openPage(page.id),
+  run: () => void openAt(page.id, (f) => f.role === "option"),
 });
 
 /** The first frame without a drawing, or the page itself when it has no frame. */
@@ -224,6 +230,8 @@ export interface NextStep {
   /** Its name where nothing beside it says what it is about. */
   alone?: string;
   icon: IconName;
+  /** The action that does the same from the keyboard. */
+  action?: string;
   /** In the head: an icon, the word, or the word as the main button. */
   look?: "word" | "primary";
   /** What it does, in one line. */
@@ -265,6 +273,7 @@ export function askApproval(wanted: Wanted, anchor: HTMLElement | null, toList =
 const approveStep = (wanted: Wanted, over: Partial<NextStep> = {}): NextStep => ({
   label: tx("Approve"),
   icon: "check",
+  action: "factory.design.makeTask",
   why: busy(),
   run: (anchor, toList) => askApproval(wanted, anchor, toList),
   ...over,
@@ -284,20 +293,16 @@ const storyStep = (number: number): NextStep => ({
   run: () => openTask(number),
 });
 
-/** The first drawing that was not built as it is drawn, beside what was built. */
-export function openDifferences(book: DesignBook, page: DesignPage) {
-  const seen = page.built?.frames.find((f) => f.differences.length > 0);
-  const frame = book.frames.find((f) => f.id === seen?.frame) ?? framesOn(book, page)[0];
-  if (!frame) return;
-  openPage(page.id);
-  const state = frame.states.find((s) => s.id === seen?.state) ?? frame.states[0];
-  useDesign.setState({ compare: { of: "built", id: spotOf(frame, state) } });
+/** Goes to the first state that was not built as it is drawn, under its design, where its differences are. */
+function openDifferences({ id, built }: DesignPage) {
+  const seen = built?.frames.find((f) => f.differences.length > 0);
+  openAt(id, (f) => f.role === "asBuilt" && (!seen || (f.frame === seen.frame && f.state === seen.state)));
 }
 
-const compareStep = (book: DesignBook, page: DesignPage): NextStep => ({
+const compareStep = (page: DesignPage): NextStep => ({
   label: tx("Compare with What Was Built"),
   icon: "diff",
-  run: () => openDifferences(book, page),
+  run: () => openDifferences(page),
 });
 
 /** What can be done with a design now; the first one is its next step. */
@@ -318,7 +323,7 @@ export function nextSteps(book: DesignBook, page: DesignPage): NextStep[] {
       ];
     case "built":
       if (!differencesOf(page)) return captureStep(book, page);
-      return [compareStep(book, page), ...(number === null ? [] : [storyStep(number)])];
+      return [compareStep(page), ...(number === null ? [] : [storyStep(number)])];
     default:
       return [approve()];
   }
@@ -344,7 +349,7 @@ export function featureSteps(book: DesignBook, { id, pages, group }: Feature): N
     ...(offered ? [chooseStep(offered)] : []),
     ...(back.length ? [takeBackStep(group?.title ?? tx("Other"), back)] : []),
     ...(story == null ? [] : [storyStep(story)]),
-    ...(different ? [{ ...compareStep(book, different), alone: tx("Compare"), look: "word" as const }] : []),
+    ...(different ? [{ ...compareStep(different), alone: tx("Compare"), look: "word" as const }] : []),
   ];
   return steps.length || !group || !pages.length ? steps : [approve()];
 }
@@ -378,30 +383,3 @@ export const screensOf = (book: DesignBook, page: DesignPage): string[] => [
 /** The project's command, for the screens this page will be. */
 export const captureOf = (book: DesignBook, page?: DesignPage): string | null =>
   book.capture?.replace("{frames}", () => (page ? screensOf(book, page).join(",") : "")) ?? null;
-
-/** What stands beside the words: how much is drawn, the letters, the option chosen, or what it waits for. */
-export function besideStanding(book: DesignBook, page: DesignPage): string | null {
-  const frames = framesOn(book, page);
-  switch (page.standing) {
-    case "drawn": {
-      const states = frames.reduce((n, f) => n + f.states.length, 0);
-      if (frames.length !== 1) return tx`${frames.length} frames, ${states} states`;
-      return states === 1 ? tx("1 frame, 1 state") : tx`1 frame, ${states} states`;
-    }
-    case "offered":
-      return page.choice && lettersOf(page.choice, (a, b) => tx`${a} or ${b}`);
-    case "chosen":
-      return page.choice?.options.find((o) => o.letter === page.choice!.chosen)?.title ?? null;
-    case "task":
-      return !isKept(page) && canTakeBack(page) ? tx("Waits to be picked up") : null;
-    case "built": {
-      const lacks = frames.filter((f) => {
-        const built = book.frames.find((b) => b.id === screenOf(f));
-        return !built || f.states.some((s) => !built.states.some((b) => b.id === s.id));
-      });
-      return lacks.length ? tx`Not captured yet: ${lacks.map((f) => f.title).join(", ")}` : null;
-    }
-    default:
-      return null;
-  }
-}

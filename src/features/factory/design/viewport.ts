@@ -16,7 +16,6 @@ export interface View extends Point {
 export const HOME: View = { x: 0, y: 0, zoom: 1 };
 export const MIN_ZOOM = 0.05;
 export const MAX_ZOOM = 8;
-const FIT_MARGIN = 48;
 /** The steps of Zoom In and Zoom Out. */
 const STEPS = [0.05, 0.1, 0.17, 0.25, 0.33, 0.5, 0.67, 0.75, 1, 1.25, 1.5, 2, 3, 4, 6, 8];
 
@@ -65,32 +64,6 @@ export function boundsOf(rects: readonly Rect[]): Rect | null {
   };
 }
 
-/** Shows all of `area` in the middle of `screen`, never larger than `max`. */
-export function fitTo(area: Rect | null, screen: Size, max = 1): View {
-  if (!area || !screen.width || !screen.height) return HOME;
-  const zoom = clamp(
-    Math.min(
-      Math.max(1, screen.width - 2 * FIT_MARGIN) / Math.max(1, area.width),
-      Math.max(1, screen.height - 2 * FIT_MARGIN) / Math.max(1, area.height),
-    ),
-    MIN_ZOOM,
-    max,
-  );
-  return {
-    zoom,
-    x: (screen.width - area.width * zoom) / 2 - area.x * zoom,
-    y: (screen.height - area.height * zoom) / 2 - area.y * zoom,
-  };
-}
-
-/** A page seen for the first time: as it was laid out when that fits, else all of it. */
-export function firstView(area: Rect | null, screen: Size): View {
-  if (!area) return HOME;
-  const fits =
-    area.x >= 0 && area.y >= 0 && area.x + area.width <= screen.width && area.y + area.height <= screen.height;
-  return fits ? HOME : fitTo(area, screen);
-}
-
 /** The smallest move that brings `area` on screen; the same view when it already is. */
 export function reveal(view: View, area: Rect, screen: Size, margin = 24): View {
   const a = toScreen(view, area);
@@ -113,11 +86,3 @@ export function drawnArea(view: View, screen: Size, margin = 0.5): Rect {
   const size = 1 + 2 * margin;
   return { ...from, width: (screen.width * size) / view.zoom, height: (screen.height * size) / view.zoom };
 }
-
-/** The rectangle between two corners, in any order. */
-export const between = (a: Point, b: Point): Rect => ({
-  x: Math.min(a.x, b.x),
-  y: Math.min(a.y, b.y),
-  width: Math.abs(a.x - b.x),
-  height: Math.abs(a.y - b.y),
-});

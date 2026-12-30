@@ -20,4 +20,9 @@ specta.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+criterion = { version = "0.5", default-features = false }
 tempfile.workspace = true
+
+[[bench]]
+name = "place"
+harness = false

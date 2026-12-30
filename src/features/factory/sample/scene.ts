@@ -14,6 +14,7 @@ import { activityScenes } from "./scenes/activity";
 import { boardScenes } from "./scenes/board";
 import { briefScenes } from "./scenes/brief";
 import { browserScenes } from "./scenes/browser";
+import { BESIDE_LEAD, canvasScenes, canvasTalks } from "./scenes/canvas";
 import { changesScenes } from "./scenes/changes";
 import { coinScenes } from "./scenes/coin";
 import { commitScenes } from "./scenes/commit";
@@ -67,6 +68,7 @@ export const sceneGroups: readonly Scenes[] = [
   manageScenes,
   besideLead(healthScenes, Object.keys(healthScenes)),
   besideLead(designScenes, ["Design", "DesignChosen", "DesignLight", "DesignChosenLight"]),
+  besideLead(canvasScenes, BESIDE_LEAD, canvasTalks),
   coinScenes,
   onePageScenes,
   commitScenes,

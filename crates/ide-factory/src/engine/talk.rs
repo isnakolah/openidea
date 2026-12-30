@@ -39,12 +39,20 @@ pub(super) fn say(c: &mut Change<'_>, task: Option<u32>, kind: MessageKind, auth
         about: None,
         passed: Vec::new(),
         through: None,
+        design: None,
     };
     c.state.messages.push(message);
     if let Some(task) = task {
         c.touch(task);
     }
     id
+}
+
+/// `message` has the words of whoever acts, not some the factory found for it.
+pub(super) fn wrote(c: &mut Change<'_>, message: &str) {
+    if let Actor::Member { name, .. } = c.actor {
+        c.state.book.wrote.insert(name.clone(), message.into());
+    }
 }
 
 /// One request to one recipient under a message, without waking anyone: starting the work on a
@@ -715,6 +723,7 @@ pub(super) fn post(
         (false, false) => MessageKind::Text,
     };
     let id = say(c, task, kind, &author, text);
+    wrote(c, &id);
     if let Some(m) = c.state.message_mut(&id) {
         m.reply_to = reply_to;
         m.proof = proof;
@@ -946,6 +955,7 @@ pub(super) fn tell(c: &mut Change<'_>, task: Option<u32>, text: &str, proof: Vec
     }
     let lead = lead_name(c.state).unwrap_or_else(|| "Lead".into());
     let id = say(c, task, MessageKind::Told, &lead, &text);
+    wrote(c, &id);
     if let Some(m) = c.state.message_mut(&id) {
         m.proof = proof;
     }

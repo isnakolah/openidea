@@ -1674,6 +1674,7 @@ pub(crate) mod fixture {
             about: None,
             passed: Vec::new(),
             through: None,
+            design: None,
         }
     }
 }

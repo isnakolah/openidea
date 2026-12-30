@@ -1,6 +1,7 @@
 /** One design comment with its replies: in the comments window, and beside its pin on the canvas. */
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
+import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import type { DesignComment } from "@/platform/ipc";
 import { Button, Icon } from "@/ui";
@@ -11,7 +12,7 @@ import { Tag, TaskRef } from "../shared/ui";
 import { setDraft, useFactory } from "../store";
 import { Composer } from "./Composer";
 import { spotOf, stateOf, versionBefore, WHOLE_BOOK } from "./model";
-import { openComment, replyDraft, resolveComment, sendReply, useDesign, type Compare } from "./state";
+import { openComment, replyDraft, resolveComment, sendReply, useDesign } from "./state";
 import styles from "./Comments.module.css";
 
 /** A message's words with its mentions and task numbers marked. */
@@ -85,21 +86,8 @@ export function ThreadMessages({ comment }: { comment: DesignComment }) {
   ));
 }
 
-const showBefore = (compare: Compare) => useDesign.setState({ compare });
-
-/**
- * What the person can do with the comment. `onBefore` shows the version before it elsewhere than here;
- * `onResolved` gives the keyboard a place, as these buttons are gone then.
- */
-export function ThreadActions({
-  comment,
-  onBefore = showBefore,
-  onResolved,
-}: {
-  comment: DesignComment;
-  onBefore?: (before: Compare) => void;
-  onResolved: () => void;
-}) {
+/** What the person can do with the comment. `onResolved` gives the keyboard a place, as these buttons are gone then. */
+export function ThreadActions({ comment, onResolved }: { comment: DesignComment; onResolved: () => void }) {
   const tx = useTx();
   const [asked, setAsked] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -118,13 +106,13 @@ export function ThreadActions({
   const atMs = comment.messages[0]?.atMs ?? null;
   const version = entry && comment.state === "changed" ? versionBefore(entry, atMs ?? undefined) : undefined;
   // A drawing has its own past; an entry without one on a page has its versions.
-  const before: Compare | null =
+  const before =
     comment.state !== "changed"
       ? null
       : frame
-        ? { of: "state", id: spotOf(frame, stateOf(frame, comment.frameState)), digest: null, atMs }
+        ? spotOf(frame, stateOf(frame, comment.frameState))
         : version
-          ? { of: "entry", id: entry!.id, digest: version.digest, atMs }
+          ? `entry:${entry!.id}`
           : null;
   const theirs = comment.messages[0]?.by !== "You";
   const colour = entry?.kind === "colour" && theirs;
@@ -178,7 +166,11 @@ export function ThreadActions({
         </Button>
       )}
       {before && (
-        <Button size="small" variant="ghost" onClick={() => onBefore(before)}>
+        <Button
+          size="small"
+          variant="ghost"
+          onClick={() => void executeAction("factory.design.earlier", { key: before, atMs })}
+        >
           Show Before
         </Button>
       )}

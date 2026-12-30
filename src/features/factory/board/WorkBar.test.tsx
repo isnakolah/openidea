@@ -7,7 +7,6 @@ import {
   type EditorInput,
 } from "@/workbench/contributions";
 import { TOOLTIP_DELAY, TooltipHost } from "@/ui/Tooltip";
-import { DESIGN_KIND } from "../design/kind";
 import { workScenes } from "../sample/board";
 import { samplePages } from "../sample/browserPages";
 import { useFactory } from "../store";
@@ -62,7 +61,7 @@ beforeEach(() => {
     });
   useFactory.setState({ factory });
   setView(factory.projectId, { view: "board", adding: false, pages: {} });
-  off = (["standup", "design", "browser", "health"] satisfies WorkView[]).map((id) =>
+  off = (["standup", "browser", "health"] satisfies WorkView[]).map((id) =>
     registerWorkView({ id, render: () => null }),
   );
   off.push(registerEditorKind({ kind: "plan", component: () => null, title: () => "Plan", icon: () => "document" }));
@@ -76,16 +75,16 @@ afterEach(() => {
 
 it("moves the views that find no room into More Pages, but never the Factory, and brings them back", () => {
   render(<WorkBar factory={factory} slot={() => {}} />);
-  expect(inRow()).toEqual(["board", "standup", "design", "browser", "health"]);
+  expect(inRow()).toEqual(["board", "standup", "browser", "health"]);
   resize(320);
   expect(inRow()).toEqual(["board", "standup", "health"]);
-  expect(more().slice(0, 2)).toEqual(["Design", "Browser"]);
+  expect(more()[0]).toBe("Browser");
   fireEvent.click(screen.getByRole("menuitem", { name: "Browser" }));
   expect(viewOf(factory.projectId).view).toBe("browser");
   resize(90);
   expect(inRow()).toEqual(["browser", "health"]);
   resize(1000);
-  expect(inRow()).toHaveLength(5);
+  expect(inRow()).toHaveLength(4);
 });
 
 const told = (healthWaiting: number) => {
@@ -155,18 +154,12 @@ it("keeps the view that shows in the row, however narrow it is", () => {
 it("is over every other page of the tab too, with that page beside the views", () => {
   render(<PageBar input={page("plan")} slot={() => {}} />);
   expect(current()).toHaveTextContent("Plan");
-  expect(tabs().map((t) => t.textContent)).toEqual(["Board", "Standup", "Design", "Browser", "Factory", "Plan"]);
+  expect(tabs().map((t) => t.textContent)).toEqual(["Board", "Standup", "Browser", "Factory", "Plan"]);
   setView(factory.projectId, { view: "standup" });
   // Board is always the board, not the view it was left on.
   fireEvent.click(tabs()[0]!);
   expect(openTab).toHaveBeenCalledWith(BOARD);
   expect(viewOf(factory.projectId).view).toBe("board");
-});
-
-it("marks Design over a design that is open in the tab", () => {
-  render(<PageBar input={page(DESIGN_KIND)} slot={() => {}} />);
-  expect(current()).toHaveTextContent("Design");
-  expect(tabs()).toHaveLength(5);
 });
 
 /** Leaves `kind` for the board, and answers what the bar over the board then opens. */
@@ -194,24 +187,22 @@ const withPages = () => {
   return pages;
 };
 
-it.each([
-  ["Design", DESIGN_KIND, "design", "Choose Designs"],
-  ["Browser", "browser", "browser", "Watch the Product Run"],
-])("goes back to the page left under %s, and to the view itself from More Pages", (name, kind, view, itself) => {
+it("goes back to the page left under Browser, and to the view itself from More Pages", () => {
+  const [name, itself] = ["Browser", "Watch the Product Run"];
   withPages().open("http://orders.example.test/");
-  const openInput = leave(kind);
+  const openInput = leave("browser");
   fireEvent.click(screen.getByRole("button", { name }));
-  expect(openInput.mock.calls[0]![0]).toMatchObject({ kind });
+  expect(openInput.mock.calls[0]![0]).toMatchObject({ kind: "browser" });
   expect(viewOf(factory.projectId).view).toBe("board");
   expect(more()).toContain(itself);
   fireEvent.click(screen.getByRole("menuitem", { name: itself }));
-  expect(viewOf(factory.projectId).view).toBe(view);
+  expect(viewOf(factory.projectId).view).toBe("browser");
   expect(current()).toHaveTextContent(name);
   // The view itself is what is gone back to now.
   fireEvent.click(tabs()[0]!);
   fireEvent.click(screen.getByRole("button", { name }));
   expect(openInput).toHaveBeenCalledOnce();
-  expect(viewOf(factory.projectId).view).toBe(view);
+  expect(viewOf(factory.projectId).view).toBe("browser");
 });
 
 it("shows the running result under Browser once the person has no page of their own left", () => {

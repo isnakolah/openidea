@@ -704,6 +704,21 @@ describe("Dialog focus containment", () => {
     editor.remove();
   });
 
+  it("gives the focus back when a field of its own took it with autoFocus", () => {
+    const opener = document.body.appendChild(document.createElement("button"));
+    opener.focus();
+    const dialog = (open: boolean) => (
+      <Dialog open={open} popup aria-label="Search" onClose={() => {}}>
+        <input aria-label="Words" autoFocus />
+      </Dialog>
+    );
+    const { rerender } = render(dialog(true));
+    expect(document.activeElement).toBe(screen.getByLabelText("Words"));
+    rerender(dialog(false));
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
+  });
+
   it("lets nested dialogs own focus, then restores the last field in the parent", () => {
     const { rerender } = render(
       <Dialog open title="Parent" onClose={() => {}}>

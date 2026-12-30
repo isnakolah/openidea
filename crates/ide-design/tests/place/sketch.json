@@ -1,0 +1,111 @@
+{
+  "about": "A picture that names no drawing stands under the option that was chosen, not under the sketch beside it; without a choice under the last design.",
+  "book": {
+    "pages": [
+      {
+        "id": "closed",
+        "shelf": "next",
+        "choice": "A",
+        "built": {
+          "picture": "picture-1",
+          "frames": []
+        },
+        "frames": [
+          {
+            "id": "sketch",
+            "width": 300,
+            "height": 600,
+            "states": [
+              {
+                "id": "usual"
+              }
+            ]
+          },
+          {
+            "id": "banner",
+            "width": 300,
+            "height": 600,
+            "states": [
+              {
+                "id": "usual"
+              },
+              {
+                "id": "late"
+              }
+            ],
+            "option": "A"
+          },
+          {
+            "id": "page",
+            "width": 300,
+            "height": 600,
+            "states": [
+              {
+                "id": "usual"
+              }
+            ],
+            "option": "B"
+          }
+        ]
+      },
+      {
+        "id": "plan",
+        "shelf": "next",
+        "built": {
+          "picture": "picture-2",
+          "frames": []
+        },
+        "frames": [
+          {
+            "id": "one",
+            "width": 300,
+            "height": 600,
+            "states": [
+              {
+                "id": "usual"
+              }
+            ]
+          },
+          {
+            "id": "two",
+            "width": 300,
+            "height": 600,
+            "states": [
+              {
+                "id": "usual"
+              },
+              {
+                "id": "full"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "places": {
+    "sheet": [1800, 3420],
+    "bands": [["coming:", 390, 3030, 2]],
+    "lines": [
+      ["coming:", 240, 1750],
+      ["coming:", 1910, 3420]
+    ],
+    "titles": [],
+    "designs": [
+      ["closed", 0, 390, 1520, 1360],
+      ["plan", 0, 2060, 1140, 1360]
+    ],
+    "frames": [
+      ["closed/sketch/usual", "proposal", 0, 390, 300, 600],
+      ["closed/banner/usual", "option", 460, 390, 300, 600],
+      ["closed/banner/late", "option", 840, 390, 300, 600],
+      ["closed/page/usual", "option", 1220, 390, 300, 600],
+      ["closed/banner/usual#built", "asBuilt", 460, 1150, 300, 600],
+      ["plan/one/usual", "proposal", 0, 2060, 300, 600],
+      ["plan/two/usual", "proposal", 460, 2060, 300, 600],
+      ["plan/two/full", "proposal", 840, 2060, 300, 600],
+      ["plan/two/usual#built", "asBuilt", 460, 2820, 300, 600]
+    ],
+    "coming": []
+  }
+}

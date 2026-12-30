@@ -4,17 +4,15 @@ import { create } from "zustand";
 import { t, tx } from "@/platform/i18n";
 import type { FactorySnapshot } from "@/platform/ipc";
 import { maybeEditorService, useBrowserPages, type EditorInput } from "@/workbench/contributions";
-import { DESIGN_KIND } from "../design/kind";
 import { useFactory } from "../store";
 import { BOARD, openTab } from "./tabs";
 import { keepPage, setView, useBoardView, viewOf } from "./view";
 
-export type WorkView = "board" | "standup" | "design" | "browser" | "health" | "azure";
+export type WorkView = "board" | "standup" | "browser" | "health" | "azure";
 
 const TITLES: readonly [WorkView, string][] = [
   ["board", "Board"],
   ["standup", "Standup"],
-  ["design", "Design"],
   ["browser", "Browser"],
   // Its id is what is kept and asked for since it was Health alone.
   ["health", "Factory"],
@@ -62,7 +60,6 @@ interface PageOfView {
 }
 
 const PAGES: Readonly<Record<string, PageOfView>> = {
-  [DESIGN_KIND]: { view: "design", itself: "Choose Designs" },
   // The person's own Browser tabs; the view itself is the product as it runs.
   browser: {
     view: "browser",

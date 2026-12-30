@@ -17,12 +17,12 @@ import { drawingOf, frame, page, tableDesign } from "../sample/design";
 import { tableForTwo } from "../sample/table";
 import { useFactory } from "../store";
 import { activateDesign } from "./activate";
+import { useCanvas } from "./canvasStore";
 import { DesignEditor } from "./DesignEditor";
 import { forgetDrawings } from "./drawings";
 import { featuresOn, isBig, partsOf } from "./features";
-import { layOutFeature, layOutShelf } from "./overviewLayout";
 import { blockedBy, countOf, featureSteps, nextSteps, standingOf, standingOfFeature } from "./standing";
-import { loadBook, openFeature, openPage, openShelf, showOnly, useDesign, useSideList } from "./state";
+import { loadBook, openFeature, openPage, useDesign, useSideList } from "./state";
 
 const host = vi.hoisted(() => ({
   act: vi.fn(),
@@ -102,7 +102,7 @@ beforeEach(() => {
   forgetDrawings();
   for (const name of ["factoryDesignList", "factoryDesignCanvas"]) setContext(name, false);
   setContext("projectOpen", true);
-  useDesign.setState({ ...fresh, view: "canvas", views: {} }, true);
+  useDesign.setState({ ...fresh, view: "canvas" }, true);
   useSideList.setState({ narrow: false });
   useFactory.setState({ factory: tableForTwo(), drafts: {} });
   provideNotificationService({ notify });
@@ -148,16 +148,13 @@ const show = async () => {
   await act(loadBook);
 };
 const click = (el: HTMLElement) => act(async () => fireEvent.click(el));
-const list = () => screen.getByRole("tree", { name: "Designs" });
-const rows = () => within(list()).getAllByRole("treeitem");
-const names = () => rows().map((r) => r.getAttribute("aria-label"));
-const row = (name: RegExp) => within(list()).getByRole("treeitem", { name });
-const head = () => within(screen.getAllByRole("heading", { level: 2 })[0]!.closest("header")!);
 const key = (el: HTMLElement, name: string, over = {}) =>
   act(async () => fireEvent.keyDown(el, { key: name, ...over }));
 const box = () => screen.getByRole("dialog", { name: "Approve" });
 const inBox = () => within(box());
-const canvas = (name: string) => screen.getByRole("region", { name: `Design canvas, ${name}` });
+const canvas = () => screen.getByRole("region", { name: "Design canvas, the whole book" });
+const run = (name: string, arg: { feature: string } | { page: string }) =>
+  act(async () => void (await executeAction(`factory.design.${name}`, arg)));
 const toFeature = async (id: string) => {
   await show();
   act(() => openFeature(id));
@@ -280,128 +277,54 @@ describe("where a feature stands", () => {
 });
 
 describe("the canvas", () => {
-  it("lays nothing over another", () => {
-    for (const of of [small(), large()])
-      for (const sections of [
-        layOutShelf(of, featuresOn(of)),
-        ...featuresOn(of).map((f) => layOutFeature(of, f, f.pages)),
-      ]) {
-        const items = sections.flatMap((s) => s.items);
-        for (const a of items)
-          for (const b of items)
-            if (a !== b)
-              expect(
-                a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y,
-              ).toBe(true);
-      }
-  });
-
-  it("goes from all features to one, to a design, and back with the keyboard where it came from", async () => {
+  it("has every feature under its title, and every design under its name", async () => {
     await show();
-    expect(head().getByRole("heading")).toHaveTextContent("Coming Next");
-    expect(head().getByText("2 features, 4 designs")).toBeInTheDocument();
-    await click(within(canvas("everything in Coming Next")).getByRole("button", { name: "Open The pay" }));
-    await click(within(canvas("The pay")).getByRole("button", { name: "Open Tip at checkout" }));
-    expect(head().getByRole("heading")).toHaveTextContent("Tip at checkout");
-    await click(head().getByRole("button", { name: "The pay" }));
-    await waitFor(() =>
-      expect(within(canvas("The pay")).getByRole("button", { name: "Open Tip at checkout" })).toHaveFocus(),
-    );
-    await click(head().getByRole("button", { name: "Coming Next" }));
-    await waitFor(() =>
-      expect(within(canvas("everything in Coming Next")).getByRole("button", { name: "Open The pay" })).toHaveFocus(),
-    );
+    // Only what is in view is drawn: each is gone to.
+    for (const [id, title] of [
+      ["pay", "The pay"],
+      ["staff", "The staff"],
+    ] as const) {
+      act(() => openFeature(id));
+      // oxlint-disable-next-line no-await-in-loop -- one feature after the other
+      expect(await within(canvas()).findByRole("button", { name: `Open ${title}` })).toHaveTextContent(title);
+    }
+    for (const { id, title } of book.pages) {
+      act(() => openPage(id));
+      // oxlint-disable-next-line no-await-in-loop -- one design after the other
+      expect(await within(canvas()).findByRole("button", { name: `Open ${title}` })).toBeInTheDocument();
+    }
   });
 
-  it("shows a big feature by its parts", async () => {
-    book = large();
-    await toFeature("whole");
-    const on = within(canvas("The whole"));
-    expect(on.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Look", "Book", "Other"]);
-    await click(on.getByRole("button", { name: "Design 3" }));
-    expect(useDesign.getState().page).toBe("d3");
+  it("opens a frame with Enter, and steps back with Escape to the same place", async () => {
+    await show();
+    await click(within(canvas()).getByRole("button", { name: "Open Tip at checkout" }));
+    const frame = () => document.querySelector<HTMLElement>('[data-frame="tip/one/usual"]')!;
+    await waitFor(() => expect(frame()).toHaveFocus());
+    expect(frame()).toHaveAttribute("aria-pressed", "true");
+    await click(frame());
+    expect(useCanvas.getState().opened?.key).toBe("tip/one/usual");
+    await key(frame(), "Escape");
+    expect(useCanvas.getState().opened).toBeNull();
+    expect(useDesign.getState().selection).toEqual(["tip/one/usual"]);
+    await key(frame(), "Escape");
+    expect(useDesign.getState().selection).toEqual([]);
+    expect(canvas()).toHaveFocus();
   });
 
-  it("is opened at a feature by an action, and at the shelf when that is gone", async () => {
+  it("is sent to a feature by an action, and stays where it is when that is gone", async () => {
     await show();
     await act(() => executeAction("factory.design.open", { feature: "staff" }));
-    expect(canvas("The staff")).toBeInTheDocument();
+    expect(useDesign.getState()).toMatchObject({ feature: "staff", view: "canvas", going: null });
     await act(() => executeAction("factory.design.open", { feature: "gone" }));
-    expect(canvas("everything in Coming Next")).toBeInTheDocument();
+    expect(useDesign.getState().going).toBeNull();
+    expect(canvas()).toBeInTheDocument();
   });
 
-  it("says that nothing is coming, and leads to Built", async () => {
-    const all = tableDesign();
-    book = { ...all, pages: all.pages.filter((p) => p.shelf === "built") };
-    useDesign.setState({ shelf: "next" });
+  it("says so when there is no design at all", async () => {
+    book = tableDesign({ entries: [], pages: [], frames: [], comments: [], present: [] });
     await show();
-    expect(screen.getByText("A design you ask an agent for comes here.")).toBeInTheDocument();
-    await click(screen.getByRole("button", { name: "Show Built" }));
-    expect(useDesign.getState().shelf).toBe("built");
-  });
-});
-
-describe("the list", () => {
-  it("counts each kind, and shows only one of them until it is pressed again", async () => {
-    await show();
-    const chips = within(screen.getByRole("toolbar", { name: "Show only" }));
-    expect(chips.getAllByRole("button").map((b) => b.textContent)).toEqual(["3", "1", ""]);
-    await click(chips.getByRole("button", { name: /^Waits for you/ }));
-    expect(names()).toEqual(["The staff, 2 designs, 1 waits for your choice", "Staff view, Waits for your choice"]);
-    expect(head().getByText("1 waits for your choice")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Open The pay" })).toBeNull();
-    list().focus();
-    await key(list(), "Escape");
-    expect(useDesign.getState().only).toBeNull();
-    expect(rows()).toHaveLength(6);
-    act(() => showOnly("offered"));
-    act(() => showOnly("offered"));
-    expect(useDesign.getState().only).toBeNull();
-  });
-
-  it("moves without opening, opens with Enter, and goes to the feature with Left", async () => {
-    await show();
-    list().focus();
-    await key(list(), "ArrowDown");
-    await key(list(), "ArrowDown");
-    expect(useDesign.getState().page).toBeNull();
-    await key(list(), " ");
-    expect(screen.queryByRole("textbox", { name: "Find in Designs" })).toBeNull();
-    await key(list(), "Enter");
-    expect(useDesign.getState().page).toBe("where");
-    await key(list(), "ArrowLeft");
-    expect(row(/^The pay/)).toHaveAttribute("aria-selected", "true");
-    await key(list(), "Enter");
-    expect(canvas("The pay")).toBeInTheDocument();
-    await key(list(), "ArrowLeft");
-    expect(rows()).toHaveLength(4);
-    await key(list(), "ArrowRight");
-    expect(rows()).toHaveLength(6);
-  });
-
-  it("has every step in the menu", async () => {
-    await show();
-    fireEvent.contextMenu(row(/^The pay/));
-    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual([
-      "Open",
-      "Approve",
-      "Change the Story",
-      expect.stringMatching(/^Rename…/),
-      "Remove Group",
-    ]);
-  });
-
-  it("says what is chosen together, and approves that", async () => {
-    await show();
-    fireEvent.mouseDown(row(/^The pay/));
-    for (const name of [/^The staff/]) {
-      fireEvent.mouseDown(row(name), { metaKey: true });
-      fireEvent.click(row(name), { metaKey: true });
-    }
-    await waitFor(() => expect(head().getByRole("heading")).toHaveTextContent("2 features"));
-    await click(head().getByRole("button", { name: "Approve" }));
-    expect(inBox().queryByRole("radio")).toBeNull();
-    expect(inBox().getByText("2 stories, in the order of the list.")).toBeInTheDocument();
+    expect(screen.getByText("No designs yet")).toBeInTheDocument();
+    expect(screen.queryByRole("toolbar", { name: "Canvas tools" })).toBeNull();
   });
 });
 
@@ -434,14 +357,16 @@ describe("the story", () => {
     fireEvent.change(field(), { target: { value: "" } });
     await act(async () => fireEvent.blur(field()));
     expect(host.designStory).toHaveBeenCalledExactlyOnceWith("pay", "");
-    expect(screen.getByRole("button", { name: "Say who wants this and why" })).toBeInTheDocument();
+    expect(screen.queryByText(STORY)).toBeNull();
+    // The other feature has none either, when it is in view.
+    expect(screen.getAllByRole("button", { name: "Say who wants this and why" })[0]).toBeInTheDocument();
   });
 });
 
 describe("the box", () => {
   const ask = async (id: string) => {
-    await toFeature(id);
-    await click(head().getByRole("button", { name: "Approve" }));
+    await show();
+    await run("makeTask", { feature: id });
   };
   const approve = () => click(inBox().getByRole("button", { name: "Approve" }));
 
@@ -456,6 +381,16 @@ describe("the box", () => {
     expect(screen.queryByRole("dialog", { name: "Approve" })).toBeNull();
     expect(told()).toMatchObject({ title: "The pay", body: "#952 is on the board." });
     expect(told().actions?.map((a) => a.label)).toEqual(["Open the Board"]);
+  });
+
+  it("has a small canvas without a step or a story at its names; the large one has them", async () => {
+    await ask("pay");
+    const steps = (el: HTMLElement) => within(el).queryAllByRole("button", { name: /^(Approve|Choose)$/ });
+    const small = await inBox().findByRole("region", { name: "Design canvas, The pay" });
+    expect(await within(small).findAllByRole("button", { name: /^Open / })).not.toHaveLength(0);
+    expect(steps(small)).toEqual([]);
+    expect(within(small).queryByText(STORY)).toBeNull();
+    expect(steps(canvas())).not.toHaveLength(0);
   });
 
   it("makes one story for each design", async () => {
@@ -489,8 +424,7 @@ describe("the box", () => {
 
   it("has no segments for one design, and is named by it", async () => {
     await show();
-    act(() => openPage("tip"));
-    await click(head().getByRole("button", { name: "Approve This Design" }));
+    await run("makeTask", { page: "tip" });
     expect(inBox().getByRole("heading")).toHaveTextContent("Tip at checkout");
     expect(inBox().queryByRole("radio")).toBeNull();
     await approve();
@@ -544,8 +478,7 @@ describe("the box", () => {
 describe("the answers", () => {
   it("say why the only design is blocked, with its step", async () => {
     await show();
-    act(() => openPage("view"));
-    await click(head().getByRole("button", { name: "Approve This Design" }));
+    await run("makeTask", { page: "view" });
     expect(screen.queryByRole("dialog", { name: "Approve" })).toBeNull();
     expect(told()).toMatchObject({ title: "Staff view", body: "Choose an option first." });
     expect(told().actions?.map((a) => a.label)).toEqual(["Choose"]);
@@ -560,12 +493,11 @@ describe("the answers", () => {
   it("take the whole story back once, and approve it again without the box", async () => {
     approved();
     await toFeature("pay");
-    expect(head().getByText("Waits to be picked up")).toBeInTheDocument();
-    await click(head().getByRole("button", { name: "Take Back the Approval" }));
+    await run("takeBack", { feature: "pay" });
     expect(host.designTakeBack.mock.calls).toEqual([["approval-952"]]);
     expect(told()).toMatchObject({ title: "The pay", body: "The approval is taken back." });
     const [again] = told().actions!;
-    expect(again!.label).toBe("Approve Again");
+    expect(told().actions!.map((a) => a.label)).toEqual(["Approve Again", "Go There"]);
     await act(async () => again!.run());
     await waitFor(() => expect(asked()).toEqual([{ groups: ["pay"] }]));
     expect(screen.queryByRole("dialog", { name: "Approve" })).toBeNull();
@@ -575,11 +507,11 @@ describe("the answers", () => {
     approved();
     host.designTakeBack.mockRejectedValue(new Error("Work has begun on #952."));
     await toFeature("pay");
-    await click(head().getByRole("button", { name: "Take Back the Approval" }));
+    await run("takeBack", { feature: "pay" });
     expect(told()).toMatchObject({ title: "The pay", body: "Work has begun on #952." });
   });
 
-  it("name the Builder, and open the story", async () => {
+  it("open the story", async () => {
     const opened = vi.fn();
     const done = registerAction({ id: "factory.task.open", title: "Open", run: ({ arg }) => opened(arg) });
     const picked = approval(952, { canTakeBack: false, pickedUp: { by: "Builder-2", atMs: 1 } });
@@ -587,10 +519,7 @@ describe("the answers", () => {
       pay: [at("where", "Where", "built", { approval: picked }), at("tip", "Tip", "building", { approval: picked })],
     });
     await toFeature("pay");
-    expect(head().getByText("1 of 2 built")).toBeInTheDocument();
-    expect(head().getByText("Picked up by Builder 2")).toBeInTheDocument();
-    expect(head().queryByRole("button", { name: "Take Back the Approval" })).toBeNull();
-    await click(head().getByRole("button", { name: "Open the Story" }));
+    await run("openTask", { feature: "pay" });
     expect(opened).toHaveBeenCalledWith({ task: 952 });
     done();
   });
@@ -599,22 +528,45 @@ describe("the answers", () => {
     book = bookOf({
       pay: [
         at("where", "Where", "built", { approval: approval(952) }),
-        at("tip", "Tip", "built", { approval: approval(952), differences: 2 }),
+        at("tip", "Tip", "built", {
+          approval: approval(952),
+          differences: 2,
+          built: {
+            candidate: "A",
+            picture: null,
+            checked: null,
+            differences: [],
+            frames: [
+              {
+                frame: "tip/one",
+                state: "usual",
+                document: "tip-built",
+                differences: [{ kind: "text", at: "h1", was: "Tip", now: "Tips" }],
+              },
+            ],
+            by: "Tester-1",
+            atMs: 1,
+            accepted: false,
+          },
+        }),
       ],
     });
     await toFeature("pay");
-    await click(head().getByRole("button", { name: "Compare" }));
-    expect(useDesign.getState()).toMatchObject({ page: "tip", compare: { of: "built", id: "tip/one/usual" } });
+    await run("compare", { feature: "pay" });
+    expect(useDesign.getState().page).toBe("tip");
+    // Under its design, where what differs stands beside it.
+    await waitFor(() => expect(useDesign.getState().selection).toEqual(["tip/one/usual#built"]));
+    expect(useCanvas.getState().beside).toMatchObject({ frame: "tip/one/usual#built", label: "1 difference" });
   });
 });
 
-it("approves what the head shows with the shortcut's action, not while something is typed", async () => {
-  await toFeature("pay");
-  act(() => canvas("The pay").focus());
+it("approves the chosen frame's design with the shortcut's action, and nothing when none is chosen", async () => {
+  await show();
+  act(() => useDesign.setState({ selection: ["tip/one/usual"] }));
   await act(() => executeAction("factory.design.makeTask"));
-  expect(box()).toBeInTheDocument();
+  expect(inBox().getByRole("heading")).toHaveTextContent("Tip at checkout");
   await click(inBox().getByRole("button", { name: "Cancel" }));
-  act(() => openShelf());
+  act(() => useDesign.setState({ selection: [] }));
   await act(async () => void executeAction("factory.design.makeTask"));
   expect(screen.queryByRole("dialog", { name: "Approve" })).toBeNull();
 });

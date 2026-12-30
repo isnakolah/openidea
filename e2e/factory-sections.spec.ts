@@ -113,7 +113,10 @@ test("Factory opens at the section it was left at, and what names Health opens H
   await expect(list(page)).toHaveCount(0);
   await tab(page).click();
   await expect(head(page, "Versions")).toBeVisible();
-  await page.getByRole("button", { name: "Open Health" }).first().click();
+  await page
+    .getByRole("button", { name: /suggestions? waits? in Health$/ })
+    .first()
+    .click();
   await expect(head(page, "Health")).toBeVisible();
   done();
 });

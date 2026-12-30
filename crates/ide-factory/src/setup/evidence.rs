@@ -585,8 +585,36 @@ mod tests {
 
     #[test]
     fn tickets_are_found_in_text() {
-        assert_eq!(refs("Merge pull request #27 (TFT-12), UTF-8, RUSTSEC-2024-0001, #27"), ["#27", "TFT-12"]);
+        assert_eq!(refs("Merge pull request #27 (TFT-12), UTF-8, #27"), ["#27", "TFT-12"]);
         assert_eq!(refs("owner/repo#9 and colour #0a7f"), ["#9"]);
         assert_eq!(closes("Table plan. Fixes #27, see #30"), ["#27"]);
+    }
+
+    #[test]
+    fn names_of_standards_and_advisories_are_no_tickets() {
+        // Each has the shape of a ticket: a key, one dash and a number.
+        let names = [
+            "UTF-8",
+            "ISO-8601",
+            "SHA-256",
+            "RFC-9110",
+            "CVE-2024",
+            "CWE-79",
+            "GPT-5",
+            "ES-2022",
+            "MD-5",
+            "AES-256",
+            "DSA-5678",
+            "ECMA-262",
+            "HTTP-404",
+            "ORA-12154",
+            "RUSTSEC-2024",
+            "COVID-19",
+        ];
+        for name in names {
+            assert_eq!(refs(&format!("Mend {name} for ORD-123")), ["ORD-123"], "{name}");
+        }
+        let keys: Vec<&str> = names.iter().filter_map(|name| Some(name.split_once('-')?.0)).collect();
+        assert_eq!(keys, NOT_TICKETS, "each has its example");
     }
 }

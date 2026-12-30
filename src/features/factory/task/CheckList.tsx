@@ -13,7 +13,7 @@ import { CodeText } from "../shared/ui";
 import { useFactory } from "../store";
 import { useKnownTicket } from "./jira";
 import { keyOf, type PageOf } from "./pageOf";
-import { DesignLine } from "./DesignLine";
+import { DesignLine, useStoryWindow } from "./DesignLine";
 import { didFor, expectedOf, facesOf, worksOf, type Did } from "./standing";
 import { openTaskSubView, useTaskSubViews, type TaskSubView, type TaskSubViewEntry } from "./taskViews";
 import { criteriaOf } from "./ticketModel";
@@ -239,7 +239,18 @@ function TaskCriteria({ detail, issue }: { detail: TaskDetail; issue: JiraIssue 
   const tx = useTx();
   const factory = useFactory((s) => s.factory) ?? NOBODY;
   const works = worksOf(detail);
-  if (!works.length) return null;
+  const designs = useStoryWindow(detail);
+  if (!works.length)
+    return (
+      designs.node && (
+        <section className={styles.checks} aria-label={tx("Designs")}>
+          <header>
+            <h2>{tx("Designs")}</h2>
+          </header>
+          {designs.node}
+        </section>
+      )
+    );
   const added = addedTo(issue, detail);
   const total = works.length;
   const passed = works.filter((w) => w.state === "passed").length;
@@ -264,11 +275,18 @@ function TaskCriteria({ detail, issue }: { detail: TaskDetail; issue: JiraIssue 
             />
           </small>
         </header>
+        {designs.node}
         <ul className={styles.list}>
           {works.map(({ check, state }) => {
             const design = detail.story?.designs.find((d) => d.check === check.id && d.task === detail.card.id);
             return design ? (
-              <DesignLine key={check.id} design={design} state={state} mark={<StateIcon state={state} />} />
+              <DesignLine
+                key={check.id}
+                design={design}
+                state={state}
+                mark={<StateIcon state={state} />}
+                view={designs}
+              />
             ) : (
               <Row
                 key={check.id}
@@ -298,7 +316,7 @@ function TaskCriteria({ detail, issue }: { detail: TaskDetail; issue: JiraIssue 
 
 export function CheckList({ page }: { page: PageOf }) {
   const known = useKnownTicket(keyOf(page) ?? "");
-  if (page.kind !== "ticket") return <TaskCriteria detail={page.detail} issue={known} />;
+  if (page.kind !== "ticket") return <TaskCriteria key={page.detail.card.id} detail={page.detail} issue={known} />;
   const issue = page.dossier?.issue ?? known;
   if (!issue?.acceptance.length) return null;
   return <TicketCriteria issue={issue} mine={page.card?.mirror?.kind === "assigned"} />;
