@@ -225,7 +225,8 @@ describe("frames", () => {
     expect(screen.getByText("It is too large")).toBeInTheDocument();
     expect(screen.getByText("This drawing can't be shown")).toBeInTheDocument();
     expect(screen.getAllByText("Not drawn yet")).not.toHaveLength(0);
-    expect(screen.getAllByRole("button", { name: "Open File" })).toHaveLength(2);
+    // One that is not drawn yet has no file to look at.
+    expect(screen.getAllByRole("button", { name: "Open File" })).toHaveLength(1);
     expect(host.drawing).not.toHaveBeenCalledWith({ type: "state", spot: `${TIP}/usual` });
   });
 
