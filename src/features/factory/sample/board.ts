@@ -21,7 +21,7 @@ import { inUse } from "./limits";
 import { at, busy, lead, member, pausedTeam } from "./people";
 import { draftedReview, REVIEW } from "./review";
 import type { Scene, Scenes } from "./current";
-import { card, columns, decision, landed, tableForTwo } from "./table";
+import { byPullRequest, card, columns, decision, landed, tableForTwo } from "./table";
 import { firstTalk, leadTalk, startTalk } from "./talk";
 import { treeOf } from "./task-files";
 
@@ -333,7 +333,7 @@ export function orders(over: Partial<FactorySnapshot> = {}): FactorySnapshot {
     projectId: PROJECT,
     title: "orders",
     ...inUse(f),
-    delegation: { ...f.delegation, autoLand: false, landing: { type: "pullRequest", target: null } },
+    delegation: byPullRequest(f),
     columns: columns({ building: 4, testing: 2, needsYou: 4 }),
     flow: { ...f.flow, doneToday: 1, sentBack: 1, stuck: [] },
     cards,

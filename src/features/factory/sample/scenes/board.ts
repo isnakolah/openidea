@@ -8,6 +8,7 @@ import { at, busy, member, team } from "../people";
 import type { Scene, Scenes } from "../current";
 import { offer, OLDER_ONLY } from "../models";
 import {
+  byPullRequest,
   card,
   coinCard,
   coinRun,
@@ -731,7 +732,7 @@ function PullRequests(): Scene {
     "11:10",
     {
       ...f,
-      delegation: { ...f.delegation, autoLand: false, landing: { type: "pullRequest", target: null } },
+      delegation: byPullRequest(f),
       cards: [
         card(47, {
           line: "The Lead is looking for its Jira ticket.",

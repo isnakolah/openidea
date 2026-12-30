@@ -20,7 +20,7 @@ import { comment as taskComment } from "./comments";
 import { at } from "./people";
 import type { Scene, Scenes } from "./current";
 import { press } from "./press";
-import { card, message, tableForTwo } from "./table";
+import { byPullRequest, card, message, tableForTwo } from "./table";
 import { checksOf, detailOf } from "./task-parts";
 
 export const SITE = "https://jira.example.org";
@@ -351,6 +351,7 @@ function ticketScene(key: string, over: Partial<Scene> = {}): Scene {
   return {
     factory: {
       ...base,
+      delegation: byPullRequest(base),
       host: { ...base.host, asOfMs: at(NOW) },
       cards: [...base.cards.filter((c) => c.id !== 52), task52.card, ...own],
       decisions: [...base.decisions, ...task52.decisions],

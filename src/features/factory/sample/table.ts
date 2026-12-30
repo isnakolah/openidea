@@ -227,6 +227,13 @@ export const paymentRule = decision("d50", "Allow the change to the payment rule
   ].join("\n"),
 });
 
+/** The terms of a project whose work goes out by pull request; Table for Two merges its own. */
+export const byPullRequest = ({ delegation }: FactorySnapshot): FactorySnapshot["delegation"] => ({
+  ...delegation,
+  autoLand: false,
+  landing: { type: "pullRequest", target: null },
+});
+
 /** Table for Two on 22 December 2026, 10:10. */
 export function tableForTwo(over: Partial<FactorySnapshot> = {}): FactorySnapshot {
   return {
