@@ -197,11 +197,6 @@ export function chosenNow(): readonly PlacedFrame[] {
   return framesOf(placementNow(), useDesign.getState().selection);
 }
 
-/** Chooses frames by key, without moving; an empty list chooses none. */
-export function chooseFrames(keys: readonly string[]): void {
-  useDesign.setState({ selection: keys });
-}
-
 /** Gives a frame the pointer and the keyboard, as Enter on an opened one does; Escape gives them back. */
 export function tryFrame(key: string): void {
   useDesign.setState({ selection: [key] });

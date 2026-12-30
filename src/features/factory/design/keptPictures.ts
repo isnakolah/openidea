@@ -17,9 +17,6 @@ import { atSpot, sizeOf } from "./model";
 import { useDesign } from "./state";
 import type { Size } from "./viewport";
 
-/** How wide a kept picture is, in pixels; its height follows the drawing's. */
-export const KEPT_PICTURE_WIDTH = 320;
-
 /** A drawing to have a picture of: what `useDrawing` asks for, and the size it is drawn at. */
 export interface WantedPicture {
   of: DesignDrawingOf;

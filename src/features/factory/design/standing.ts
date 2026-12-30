@@ -8,7 +8,7 @@ import { withNames } from "../shared/names";
 import type { Tone } from "../shared/ui";
 import { takeBack } from "./approve";
 import { wantedPages, type Feature, type Wanted } from "./features";
-import { framesOn, isToChoose, lettersOf, screenOf } from "./model";
+import { framesOn, isToChoose, screenOf } from "./model";
 import type { PlacedFrame } from "./place";
 import { placementOf } from "./placement";
 import { capture, goTo, openPage, sayWhyOff, useDesign } from "./state";
@@ -116,16 +116,6 @@ export function standingOfFeature({ pages }: Pick<Feature, "pages">): Standing {
 export function countOf({ pages }: Pick<Feature, "pages">): string {
   const built = having(pages, "built").length;
   return built || having(pages, "building").length ? `${built}/${pages.length}` : String(pages.length);
-}
-
-/** What stands beside the words of a feature. */
-export function besideFeature({ pages }: Pick<Feature, "pages">): string | null {
-  const [built, total] = [having(pages, "built").length, pages.length];
-  if (built === total && total > 0) return allDifferences(pages) ? null : designsText(total);
-  if (built || having(pages, "building").length) return tx`${built} of ${total} built`;
-  if (having(pages, "offered").length) return designsText(total);
-  const approved = having(pages, "task").filter((p) => !isKept(p));
-  return approved.length && approved.every(canTakeBack) ? tx("Waits to be picked up") : null;
 }
 
 /** The kinds the list counts and filters by. */
@@ -393,30 +383,3 @@ export const screensOf = (book: DesignBook, page: DesignPage): string[] => [
 /** The project's command, for the screens this page will be. */
 export const captureOf = (book: DesignBook, page?: DesignPage): string | null =>
   book.capture?.replace("{frames}", () => (page ? screensOf(book, page).join(",") : "")) ?? null;
-
-/** What stands beside the words: how much is drawn, the letters, the option chosen, or what it waits for. */
-export function besideStanding(book: DesignBook, page: DesignPage): string | null {
-  const frames = framesOn(book, page);
-  switch (page.standing) {
-    case "drawn": {
-      const states = frames.reduce((n, f) => n + f.states.length, 0);
-      if (frames.length !== 1) return tx`${frames.length} frames, ${states} states`;
-      return states === 1 ? tx("1 frame, 1 state") : tx`1 frame, ${states} states`;
-    }
-    case "offered":
-      return page.choice && lettersOf(page.choice, (a, b) => tx`${a} or ${b}`);
-    case "chosen":
-      return page.choice?.options.find((o) => o.letter === page.choice!.chosen)?.title ?? null;
-    case "task":
-      return !isKept(page) && canTakeBack(page) ? tx("Waits to be picked up") : null;
-    case "built": {
-      const lacks = frames.filter((f) => {
-        const built = book.frames.find((b) => b.id === screenOf(f));
-        return !built || f.states.some((s) => !built.states.some((b) => b.id === s.id));
-      });
-      return lacks.length ? tx`Not captured yet: ${lacks.map((f) => f.title).join(", ")}` : null;
-    }
-    default:
-      return null;
-  }
-}

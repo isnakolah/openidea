@@ -2,7 +2,6 @@
 import { t } from "@/platform/i18n";
 import type {
   DesignBook,
-  DesignChoice,
   DesignComment,
   DesignEntry,
   DesignFrame,
@@ -73,13 +72,6 @@ export const versionBefore = (entry: DesignEntry, atMs?: number): DesignVersion 
 /** Of versions with the newest first, the one that was there at `atMs`; without a time the newest. */
 export const versionAt = (versions: readonly DesignVersion[], atMs?: number | null): DesignVersion | undefined =>
   (atMs == null ? undefined : versions.find((v) => v.atMs <= atMs)) ?? versions[0];
-
-/** "A or B", "A, B or C": the letters joined by the locale's own word. */
-export const lettersOf = (choice: DesignChoice, join: (first: string, last: string) => string) => {
-  const letters = choice.options.map((o) => o.letter);
-  const last = letters.pop();
-  return last === undefined ? "" : letters.length ? join(letters.join(", "), last) : last;
-};
 
 // ---------------------------------------------------------------------------
 // Shelves, groups and states

@@ -199,15 +199,6 @@ export const DocumentPicture = memo(function DocumentPicture({
   );
 });
 
-/** The top of a frame at the width of the box. */
-export function FrameTop({ frame, box }: { frame: DesignFrame; box: Size }) {
-  return (
-    <span className={styles.crop} style={box}>
-      <FramePicture still frame={frame} scale={box.width / sizeOf(frame, frame.states[0]).width} />
-    </span>
-  );
-}
-
 /** An earlier drawing, or the built one a state was copied from, fitted to the width of the box. */
 export function EarlierPicture({
   of,
