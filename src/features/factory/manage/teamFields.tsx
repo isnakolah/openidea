@@ -2,8 +2,9 @@
 import clsx from "clsx";
 import { useId, useState, type ClipboardEvent, type ReactNode } from "react";
 import { tx as translate, useI18n, useTx } from "@/platform/i18n";
-import type { Delegation, FactoryKind, FactorySnapshot } from "@/platform/ipc";
-import { Input, Select, type SelectOption } from "@/ui";
+import type { Delegation, FactoryBranches, FactoryKind, FactorySnapshot } from "@/platform/ipc";
+import { EditableCombo, Input, Select, type SelectOption } from "@/ui";
+import { useBranches } from "../shared/branches";
 import { now } from "../shared/format";
 import { kindOptions, useKinds } from "../shared/kinds";
 import { TaskRef } from "../shared/ui";
@@ -267,6 +268,83 @@ export function KindFact({ factory, edit }: { factory: FactorySnapshot; edit: Ed
     <Fact name={tx("Kind")}>
       <span className={clsx(styles.value, styles.kindShown)}>{tx(factory.kind.title)}</span>
       <KindFrom {...factory} />
+    </Fact>
+  );
+}
+
+// The branch the work starts from
+
+/** Each once, the main one and the one the person is on first. */
+function branchOptions({ main, here, others }: FactoryBranches): SelectOption[] {
+  const named = (value: string, detail?: string): SelectOption => ({ value, label: value, verbatim: true, detail });
+  return [
+    ...(main ? [named(main, "the main branch")] : []),
+    ...(here && here !== main ? [named(here, "you are on it")] : []),
+    ...others.filter((b) => b !== main && b !== here).map((b) => named(b)),
+  ];
+}
+
+/** What saving `to` does to new work, and to what is under way. */
+function branchDoes(from: string, to: string, found: FactoryBranches | null): string {
+  const [fresh, own] = [found?.untouched.length ?? 0, found?.underWay.length ?? 0];
+  return [
+    translate`New work starts from ${to} and lands there.`,
+    fresh === 1 && translate("1 task with nothing of its own starts over from it."),
+    fresh > 1 && translate`${fresh} tasks with nothing of their own start over from it.`,
+    own === 1 && translate`1 task under way finishes on ${from}.`,
+    own > 1 && translate`${own} tasks under way finish on ${from}.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/** The field keeps Enter to itself, which saves the page in every other one. */
+const saveFrom = (id: string) =>
+  document.getElementById(id)?.closest("[data-page]")?.querySelector<HTMLElement>("[data-save]")?.click();
+
+interface BranchFactProps {
+  /** The one the factory has. */
+  branch: string;
+  landing: Delegation["landing"];
+  edit: Editing | null;
+}
+
+function BranchField({ id, branch, landing, edit }: BranchFactProps & { id: string; edit: Editing }) {
+  const tx = useTx();
+  const found = useBranches();
+  const to = edit.draft.branch.trim();
+  const wrong = edit.read.errors.branch;
+  const asPull = landing?.type === "pullRequest";
+  const does = asPull
+    ? tx("Work for a pull request still starts from the branch the project's workflow names.")
+    : branchDoes(branch, to, found);
+  const isChanged = to !== "" && to !== branch;
+  return (
+    <Fact name={tx("Works from")} id={id} wrong={wrong} does={isChanged ? does : null}>
+      <EditableCombo
+        id={id}
+        className={styles.branch}
+        aria-label={tx("Works from")}
+        liveEdit
+        value={edit.draft.branch}
+        options={found ? branchOptions(found) : []}
+        invalid={!!wrong}
+        onChange={(to) => edit.set({ branch: to })}
+        onEnter={() => saveFrom(id)}
+      />
+      {!isChanged && !asPull && <Note>{tx("work starts there and lands there")}</Note>}
+    </Fact>
+  );
+}
+
+export function BranchFact({ branch, landing, edit }: BranchFactProps) {
+  const tx = useTx();
+  const id = useId();
+  if (edit) return <BranchField id={id} branch={branch} landing={landing} edit={edit} />;
+  return (
+    <Fact name={tx("Works from")}>
+      <span className={clsx(styles.value, styles.mono, styles.branchShown)}>{branch}</span>
+      {landing?.type !== "pullRequest" && <Note>{tx("work starts there and lands there")}</Note>}
     </Fact>
   );
 }

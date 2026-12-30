@@ -1106,6 +1106,7 @@ mod tests {
         let new_in_2 = new_in_2.iter().copied().chain(["card.own"]).filter(|_| format < 2);
         let new_in_3 = ["card.repository", "workspace.on", "sheetContents", "sheetIncluded"];
         let new = new_in_2.chain(new_in_3.into_iter().filter(|_| format < 3));
+        let new = new.chain(["card.fromBranch", "card.startsOver"]);
         for field in new.map(|f| format!("$.{f}")) {
             sqlx::query("UPDATE item SET json = json_remove(json, ?) WHERE kind = 'task'")
                 .bind(field)

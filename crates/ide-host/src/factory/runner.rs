@@ -9,6 +9,7 @@
 use super::gate::{self, Gate};
 use super::permit::{self, Ground};
 use super::resources::{self, Places, Sampler};
+use super::workspace::Standing;
 use super::{
     FactoryService, Listed, brief, by_hand, comments, committer, design, erase, git, landing, looks, made, mirror,
     names, now_ms, prompts, quick, reading, review, reviewing, saved, serving, skills, sub_tasks, tools, undo_start,
@@ -1376,6 +1377,7 @@ impl Running {
                 | EffectKind::PushUpdate { .. }
                 | EffectKind::Recommit { .. }
                 | EffectKind::SwitchBranch { .. }
+                | EffectKind::StartOver { .. }
                 | EffectKind::DropWork
                 | EffectKind::BringWorkBack,
                 Some(task),
@@ -1391,6 +1393,11 @@ impl Running {
                 {
                     tracing::info!("factory: {note}");
                 }
+                let _commits = match &effect.kind {
+                    EffectKind::Wake { .. } => self.before_turn(member).await?,
+                    // It takes the commits itself.
+                    _ => None,
+                };
                 let done = erase(self.with_a_model(effect, member)).await;
                 if let (EffectKind::Wake { .. }, Err(e)) = (&effect.kind, &done) {
                     self.lead_failed(member, &e.message).await;
@@ -1503,6 +1510,11 @@ impl Running {
                 let at = at.ok_or_else(|| Stopped::because("The task has no folder of its own"))?;
                 let branch = branch.clone();
                 blocking_step(move || switch_back(&places.root, &at, &branch)).await?;
+                Ok(EffectOutcome::Done)
+            }
+            EffectKind::StartOver { .. } => {
+                let task = effect.task.ok_or_else(|| IdeError::internal("a new start without a task"))?;
+                self.start_over(task).await?;
                 Ok(EffectOutcome::Done)
             }
             EffectKind::PrepareRepository { repository } => {
@@ -1667,7 +1679,9 @@ impl Running {
         let (known, repository) = (record.not_secret, record.card.repository);
         let read = |s: &State| {
             let repository = repository.as_deref();
-            (s.terms(repository).branch, review::by_pull_request(s, repository))
+            let of_task = effect.task.and_then(|t| s.tasks.get(&t)).map(|t| s.branch_of(t));
+            let branch = of_task.unwrap_or_else(|| s.terms(repository).branch);
+            (branch, review::by_pull_request(s, repository))
         };
         let (branch, by_pull_request) = self.factory.read(read).await?;
         let (root, commit) = (self.places_in(repository.as_deref()).await?.root, commit.to_owned());
@@ -1981,6 +1995,10 @@ impl Running {
             drop(room);
             drop(self.commits_of(task).await);
         };
+        if let Err(e) = self.start_over(task).await {
+            // It goes on from where it is and is looked at again.
+            tracing::warn!("factory: starting #{task} over: {}", e.message);
+        }
         let state = self.factory.read(State::clone).await?;
         let (Some(member), Some(record)) = (state.member(name), state.tasks.get(&task)) else {
             return Ok(EffectOutcome::Done);
@@ -2086,7 +2104,7 @@ impl Running {
             patch: record.left_patch.as_ref().map(|file| self.places.data.join(file)),
             ticket: record.ticket.clone().filter(|_| pull_request),
             pull_request,
-            base: state.terms(repository).branch,
+            base: state.branch_of(record),
             repository: record.card.repository.clone(),
         };
         let (alive, places) = (self.clone(), self.places.of_task(state, record)?);
@@ -3027,6 +3045,7 @@ impl Running {
         if let Err(e) = erase(self.note_left(&task.cwd.0, &name)).await {
             tracing::debug!("factory: what {name} left: {}", e.message);
         }
+        self.after_turn().await;
         if stopping {
             return Ok(());
         }
@@ -3044,6 +3063,84 @@ impl Running {
             }
             AgentStatus::Failed => erase(self.session_failed(&name, &task)).await,
             _ => Ok(()),
+        }
+    }
+
+    /// Makes a task that waits for it anew from the branch the factory works from now, unless there is work of
+    /// its own in it. While a turn runs in its folder it goes on waiting. Who calls this has its commits.
+    async fn start_over(&self, task: u32) -> Result<(), Stopped> {
+        let read = self.factory.read(|s| {
+            let t = s.tasks.get(&task).filter(|t| t.card.starts_over)?;
+            let (path, branch) = (t.workspace.path.clone().map(|p| p.0), t.workspace.branch.clone());
+            Some((engine::branch::may_start_over(t), path, branch, s.branch_of(t), s.delegation.branch.clone()))
+        });
+        let Some((may, path, branch, from, to)) = read.await? else { return Ok(()) };
+        let standing = if may {
+            let (places, path, branch, from, to) =
+                (self.places.clone(), path.clone(), branch.clone(), from.clone(), to.clone());
+            super::blocking(move || {
+                workspace::standing(&places, task, path.as_deref(), branch.as_deref(), [&from, &to])
+            })
+            .await?
+        } else {
+            Standing::OwnWork
+        };
+        let made = match standing {
+            Standing::OwnWork => standing,
+            Standing::Nothing if path.as_ref().is_some_and(|at| self.turn_runs_in(at)) => return Ok(()),
+            Standing::Nothing => {
+                let (places, to) = (self.places.clone(), to.clone());
+                blocking_step(move || {
+                    workspace::start_over(&places, task, path.as_deref(), branch.as_deref(), &from, &to)
+                })
+                .await?
+            }
+        };
+        self.factory
+            .record(|c| match made {
+                Standing::OwnWork => engine::branch::stays(c, task),
+                Standing::Nothing => engine::branch::started_over(c, task, &to),
+            })
+            .await?;
+        self.sampler.lock().disk_changed();
+        Ok(())
+    }
+
+    /// Whether a member is at work in the folder at `at`, or about to be.
+    fn turn_runs_in(&self, at: &Path) -> bool {
+        let Ok(agents) = self.agents_now() else { return false };
+        let sessions: Vec<String> = self.seats.lock().values().map(|s| s.session.clone()).collect();
+        sessions.iter().filter_map(|id| agents.task_snapshot(id)).any(|t| {
+            let works = matches!(t.status, AgentStatus::Running | AgentStatus::Starting | AgentStatus::NeedsInput);
+            (works || !t.queue.is_empty()) && versions::same(&t.cwd.0, at)
+        })
+    }
+
+    /// The task of `member` starts over, if it waits for that, before a turn begins in it. What this answers
+    /// keeps its commits until the turn has begun.
+    async fn before_turn(&self, member: &str) -> IdeResult<Option<tokio::sync::OwnedMutexGuard<()>>> {
+        let read = self.factory.read(|s| {
+            let task = s.member(member)?.task?;
+            s.tasks.get(&task).is_some_and(|t| t.card.starts_over).then_some(task)
+        });
+        let Some(task) = read.await? else { return Ok(None) };
+        let commits = self.commits_of(task).await;
+        if let Err(e) = self.start_over(task).await {
+            tracing::warn!("factory: starting #{task} over: {}", e.message);
+        }
+        Ok(Some(commits))
+    }
+
+    /// A turn ended: tasks that waited for that start over before the next one begins.
+    async fn after_turn(&self) {
+        let waiting =
+            |s: &State| -> Vec<u32> { s.tasks.values().filter(|t| t.card.starts_over).map(|t| t.card.id).collect() };
+        for task in self.factory.read(waiting).await.unwrap_or_default() {
+            // Whoever has them looks by itself, and this loop waits for nobody.
+            let Ok(_commits) = self.commits_lock(task).try_lock_owned() else { continue };
+            if let Err(e) = self.start_over(task).await {
+                tracing::warn!("factory: starting #{task} over: {}", e.message);
+            }
         }
     }
 
@@ -4027,6 +4124,10 @@ fn lane_of(effect: &Effect) -> String {
     match &effect.kind {
         // Beside the member's own steps: one of them may be what is stopped.
         EffectKind::StopTurn { member, .. } => format!("stop {member}"),
+        EffectKind::StartOver { member } => match member {
+            Some(member) => format!("member {member}"),
+            None => "folders".into(),
+        },
         EffectKind::StartWork { member }
         | EffectKind::Wake { member, .. }
         | EffectKind::EndTurn { member }
@@ -5213,6 +5314,110 @@ mod tests {
             let action = FactoryAction::SetAside { task: 1, reason: String::new() };
             self.running.act(Actor::Person, action).await.unwrap();
         }
+    }
+
+    impl Shop {
+        /// Task 1 has begun on `main`, and the person changes the branch to `next`.
+        async fn works_from_next(&self, before: impl FnOnce(&Path)) -> PathBuf {
+            git_in(&self.p.root, &["switch", "-q", "-c", "next"]);
+            std::fs::write(self.p.root.join("next.txt"), "next\n").unwrap();
+            commit(&self.p.root, "What the work needs");
+            git_in(&self.p.root, &["switch", "-q", "main"]);
+            let at = self.work_in(1, Role::Builder).await;
+            let path = at.clone();
+            let branch = git_in(&at, &["branch", "--show-current"]);
+            let noted = self.running.factory.record(move |c| {
+                let task = c.state.tasks.get_mut(&1).unwrap();
+                task.workspace.path = Some(IpcPath(path));
+                task.workspace.branch = Some(branch);
+                task.workspace.state = WorkspaceState::Ready;
+                Ok(())
+            });
+            noted.await.unwrap();
+            before(&at);
+            let action = FactoryAction::SetBranch { branch: "next".into() };
+            self.running.act(Actor::Person, action).await.unwrap();
+            at
+        }
+
+        async fn lands_on(&self, task: u32) -> (String, bool) {
+            let read = |s: &State| (s.branch_of(&s.tasks[&task]), s.tasks[&task].card.starts_over);
+            self.running.factory.read(read).await.unwrap()
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn an_untouched_task_starts_over_when_the_turn_in_it_ends() {
+        let shop = Shop::new().await;
+        let at = shop.works_from_next(|_| {}).await;
+        assert_eq!(shop.lands_on(1).await, ("main".into(), true));
+        // Somebody has its commits: nothing happens until they are free.
+        let held = shop.running.commits_of(1).await;
+        shop.running.after_turn().await;
+        assert!(!at.join("next.txt").exists());
+        drop(held);
+        shop.running.after_turn().await;
+        assert_eq!(shop.lands_on(1).await, ("next".into(), false));
+        assert!(at.join("next.txt").is_file());
+        let said = |s: &State| s.messages.iter().any(|m| m.task == Some(1) && m.text.starts_with("Started over"));
+        assert!(shop.running.factory.read(said).await.unwrap());
+        // A task that begins now begins there.
+        let second = shop.work_in(2, Role::Builder).await;
+        assert!(second.join("next.txt").is_file());
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_task_with_a_commit_stays_on_its_branch() {
+        let shop = Shop::new().await;
+        let late = |at: &Path| {
+            std::fs::write(at.join("late.txt"), "no\n").unwrap();
+            commit(at, "Refuse late orders");
+        };
+        let at = shop.works_from_next(late).await;
+        let look = shop.perform(EffectKind::StartOver { member: Some(shop.builder.clone()) }).await;
+        assert_eq!((look, shop.lands_on(1).await), (EffectOutcome::Done, ("main".into(), false)));
+        assert!(at.join("late.txt").is_file() && !at.join("next.txt").exists());
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_task_lands_on_the_branch_it_began_on() {
+        let shop = Shop::new().await;
+        let at = shop.works_from_next(|at| std::fs::write(at.join("late.txt"), "no\n").unwrap()).await;
+        shop.perform(EffectKind::StartOver { member: None }).await;
+        let tip = commit(&at, "Refuse late orders");
+        let candidate = passed(tip, &git_in(&at, &["branch", "--show-current"]));
+        let handed = shop.running.factory.record(move |c| {
+            let task = c.state.tasks.get_mut(&1).unwrap();
+            task.card.state = TaskState::NeedsYou;
+            task.may_touch = vec!["late.txt".into()];
+            task.candidates = vec![candidate];
+            Ok(())
+        });
+        handed.await.unwrap();
+        let next = git_in(&shop.p.root, &["rev-parse", "next"]);
+        let landed = shop.perform(EffectKind::Integrate { candidate: "A".into() }).await;
+        let EffectOutcome::Integrated { landing } = landed else { panic!("{landed:?}") };
+        assert_eq!(landing.branch, "main");
+        assert_eq!(git_in(&shop.p.root, &["rev-parse", "next"]), next);
+        git_in(&shop.p.root, &["cat-file", "-e", "main:late.txt"]);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_branch_that_is_not_there_is_refused() {
+        let shop = Shop::new().await;
+        let paths = FactoryPaths { root: shop.p.root.clone(), data: shop.running.places.data.clone() };
+        let factory = &shop.running.factory;
+        let ask = |branch: &str| ide_factory::FactoryRequest {
+            id: format!("to-{branch}"),
+            action: FactoryAction::SetBranch { branch: branch.into() },
+        };
+        let host = &shop._host;
+        let error = crate::ops::factory::act(host, &paths, factory, ask("nowhere")).await.unwrap_err();
+        assert_eq!(error.message, "The branch nowhere does not exist");
+        assert_eq!(factory.read(|s| s.delegation.branch.clone()).await.unwrap(), "main");
+        git_in(&shop.p.root, &["branch", "next"]);
+        crate::ops::factory::act(host, &paths, factory, ask("next")).await.unwrap();
+        assert_eq!(factory.read(|s| s.delegation.branch.clone()).await.unwrap(), "next");
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

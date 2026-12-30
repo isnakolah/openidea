@@ -97,6 +97,7 @@ export async function saveTeam(): Promise<boolean> {
   if (sent.done.includes("limits")) saved.limits = terms.limits;
   if (sent.done.includes("repositories")) saved.repositories = terms.repositories;
   if (sent.done.includes("kind")) saved.kind = terms.kind;
+  if (sent.done.includes("branch")) saved.branch = terms.branch;
   const after = draftsOf(projectId).team;
   const typed = after && after.draft !== kept.draft ? after.draft : null;
   if (sent.refused || typed) {

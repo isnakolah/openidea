@@ -228,8 +228,7 @@ pub(super) fn not_landed(
     if let Some(quick) = &mut t.quick {
         quick.suite = None;
     }
-    let repository = t.repository().map(str::to_owned);
-    let branch = c.state.terms(repository.as_deref()).branch;
+    let branch = work::get(c.state, task).map(|t| c.state.branch_of(t))?;
     let (question, line) = match failure.failed {
         Some((failed, all)) => {
             let fail = if failed == 1 { "fails" } else { "fail" };

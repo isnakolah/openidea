@@ -260,6 +260,14 @@ ipc! {
         /// A quick task: one Builder, no checks, and the person looks before it lands.
         #[serde(default)]
         quick: Option<QuickCard>,
+        /// The branch it began on and lands on, when its repository is home and the factory works from another
+        /// one by now.
+        #[serde(default)]
+        from_branch: Option<String>,
+        /// It starts over from the branch the factory works from now, as soon as no turn runs in it, unless
+        /// there is work of its own in it by then.
+        #[serde(default)]
+        starts_over: bool,
     }
 }
 ipc! { enum TaskKind { Story } }
@@ -3379,6 +3387,12 @@ pub enum FactoryAction {
     /// [`ide_core::error::ErrorData::KindRefused`] while a task is merged or a check runs.
     SetKind {
         kind: String,
+    },
+    /// Changes the branch the factory's own repository is worked on from ([`Delegation::branch`]). Refused for a
+    /// branch that is not there, and with [`ide_core::error::ErrorData::KindRefused`] while a task is merged or
+    /// a check runs. What has work of its own stays on the branch it began on.
+    SetBranch {
+        branch: String,
     },
     /// `revision` is the plan's own ([`Plan::revision`]).
     SetPlan {

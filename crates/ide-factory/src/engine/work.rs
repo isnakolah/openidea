@@ -550,7 +550,7 @@ pub(super) fn branch_answered(c: &mut Change<'_>, id: u32, back: bool) -> IdeRes
         return Ok(());
     }
     let no = |why: String| Err(IdeError::invalid(format!("{why} Switch the folder back to `{own}`.")));
-    if on == c.state.terms(task.repository()).branch {
+    if on == c.state.branch_of(task) || on == c.state.terms(task.repository()).branch {
         return no(format!("`{on}` is the branch work lands on, and nobody works on it directly."));
     }
     let has = |t: &&TaskRecord| {
@@ -3568,7 +3568,6 @@ pub(super) fn rejected(
     if !current || task.is_aside() {
         return Ok(());
     }
-    let repository = task.repository().map(str::to_owned);
     let text = if conflict.is_some() {
         format!("It works, and something that landed meanwhile has to be joined with it: {reason}")
     } else if reason.starts_with(HOLDS_SECRET) {
@@ -3592,7 +3591,7 @@ pub(super) fn rejected(
         send_back(c, id, &message, &[reason]);
         return Ok(());
     };
-    let (branch, at_ms) = (c.state.terms(repository.as_deref()).branch, c.now_ms);
+    let (branch, at_ms) = (c.state.branch_of(get(c.state, id)?), c.now_ms);
     get_mut(c.state, id)?.conflict = Some(MergeConflict { branch, files, at_ms, proof: lines, with_person: false });
     let note = format!("{REJOIN}{reason}");
     if no_fault(c, id) {
@@ -4028,6 +4027,7 @@ pub(super) fn restore(c: &mut Change<'_>, version: u32) -> IdeResult<()> {
     if v.current {
         return Err(IdeError::invalid(format!("Version {version} is the current one.")));
     }
+    super::branch::may_restore(c.state, v)?;
     if c.pending(None, |k| matches!(k, EffectKind::RestoreVersion { .. })) {
         return Err(IdeError::unavailable("Going back to a version is already under way."));
     }

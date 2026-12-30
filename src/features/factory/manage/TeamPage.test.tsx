@@ -1,9 +1,15 @@
 import { act as reactAct, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "@/platform/i18n";
-import { IpcError, type FactoryAction, type FactorySnapshot, type RoleSetup } from "@/platform/ipc";
+import {
+  IpcError,
+  type FactoryAction,
+  type FactoryBranches,
+  type FactorySnapshot,
+  type RoleSetup,
+} from "@/platform/ipc";
 import { at } from "../sample/people";
-import { gameKind, KINDS, leadChange, tableForTwo, webKind } from "../sample/table";
+import { BRANCHES, byPullRequest, gameKind, KINDS, leadChange, tableForTwo, webKind } from "../sample/table";
 import { offer, OLDER_ONLY } from "../sample/models";
 import { setNow } from "../shared/format";
 import { useModels } from "../shared/models";
@@ -25,6 +31,7 @@ const client = vi.hoisted(() => ({
   health: vi.fn(),
   models: vi.fn(),
   kinds: vi.fn(),
+  branches: vi.fn(),
 }));
 vi.mock("../client", () => ({ factoryClient: () => client }));
 const notify = vi.hoisted(() => vi.fn());
@@ -117,12 +124,14 @@ beforeEach(() => {
   client.health.mockResolvedValue({ rules: [] });
   client.models.mockResolvedValue([]);
   client.kinds.mockResolvedValue(KINDS);
+  client.branches.mockResolvedValue(BRANCHES);
   useModels.setState(useModels.getInitialState(), true);
   client.act.mockImplementation(async (action: FactoryAction) => {
     if (action.type === refuses) throw new Error("The factory is being restored");
     if (action.type === "setTeam") host = { ...host, team: action.team };
     if (action.type === "setDelegation") host = { ...host, delegation: action.delegation };
     if (action.type === "setLimits") host = { ...host, limits: action.limits };
+    if (action.type === "setBranch") host = { ...host, delegation: { ...host.delegation, branch: action.branch } };
     if (action.type === "setKind")
       host = {
         ...host,
@@ -630,6 +639,129 @@ describe("the kind of software", () => {
     try {
       await show(game());
       expect(screen.getByText("类型").closest("div")).toHaveTextContent(`游戏识别为游戏，依据 ${FILE}`);
+    } finally {
+      await setLocale("en");
+    }
+  });
+});
+
+describe("the branch it works from", () => {
+  const part = () => screen.getByRole("region", { name: "What you delegated to the Lead" });
+  const combo = () => within(part()).getByRole<HTMLInputElement>("combobox", { name: "Works from" });
+  const name = (value: string) => fireEvent.change(combo(), { target: { value } });
+  const said = () => within(part()).queryByRole("status")?.textContent ?? null;
+  const row = () => within(part()).getByText("Works from").closest("div")!;
+  const found = (over: Partial<FactoryBranches>) => client.branches.mockResolvedValue({ ...BRANCHES, ...over });
+
+  it("stands in one line under the kind", async () => {
+    await show();
+    expect(part().querySelectorAll("dt")[1]).toHaveTextContent("Works from");
+    expect(row()).toHaveTextContent("Works frommainwork starts there and lands there");
+    expect(client.branches).not.toHaveBeenCalled();
+  });
+
+  it("offers the main branch, the one that is checked out, then the others, each once", async () => {
+    found({ others: ["main", "release/2.4", "next"] });
+    await show();
+    await press("Edit");
+    fireEvent.click(within(part()).getByRole("button", { name: "Show list" }));
+    const options = screen.getAllByRole("option").map((o) => o.textContent);
+    expect(options).toEqual(["mainthe main branch", "nextyou are on it", "release/2.4"]);
+    await reactAct(async () => fireEvent.click(screen.getByRole("option", { name: /^next/ })));
+    expect(combo().value).toBe("next");
+    expect(screen.getByText("Put finished work on next once it works")).toBeInTheDocument();
+  });
+
+  const NEW = "New work starts from next and lands there.";
+  it.each([
+    [[], [], NEW],
+    [[50], [], `${NEW} 1 task with nothing of its own starts over from it.`],
+    [[], [43], `${NEW} 1 task under way finishes on main.`],
+    [
+      [50, 51],
+      [43, 44],
+      `${NEW} 2 tasks with nothing of their own start over from it. 2 tasks under way finish on main.`,
+    ],
+  ])("says what Save will do (%j, %j)", async (untouched, underWay, text) => {
+    found({ untouched, underWay });
+    await show();
+    await press("Edit");
+    expect(said()).toBeNull();
+    name("next");
+    expect(said()).toBe(text);
+    name("main");
+    expect(said()).toBeNull();
+  });
+
+  it("promises nothing for pull requests, which start where the workflow says", async () => {
+    await show(orders({ delegation: byPullRequest(tableForTwo()) }));
+    expect(row()).not.toHaveTextContent("lands there");
+    await press("Edit");
+    name("next");
+    expect(said()).toBe("Work for a pull request still starts from the branch the project's workflow names.");
+  });
+
+  it("is saved last with Enter, and Undo takes it back", async () => {
+    await show();
+    await press("Edit");
+    name(" next ");
+    type("Goal", "Orders by phone");
+    await reactAct(async () => void fireEvent.keyDown(combo(), { key: "Enter" }));
+    expect(acted().map((a) => a.type)).toEqual(["setDelegation", "setBranch"]);
+    expect(acted()[1]).toEqual({ type: "setBranch", branch: "next" });
+    expect(row()).toHaveTextContent("Works fromnext");
+    await reactAct(async () => lastNotice().actions![0]!.run());
+    expect(acted().at(-1)).toEqual({ type: "setBranch", branch: "main" });
+  });
+
+  it.each([
+    [new Error("The branch nowhere does not exist"), "The branch nowhere does not exist."],
+    [
+      new IpcError({ kind: "unavailable", message: "No", data: { type: "kindRefused", why: "merging", task: 43 } }),
+      "#43 is being merged right now. Try again when it is done.",
+    ],
+  ])("says why it is not saved, saves the rest and keeps the name", async (error, why) => {
+    const takes = client.act.getMockImplementation()!;
+    client.act.mockImplementation(async (action: FactoryAction) => {
+      if (action.type === "setBranch") throw error;
+      return takes(action);
+    });
+    await show();
+    await press("Edit");
+    name("nowhere");
+    await choose("Kind", "Service");
+    await press("Save");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      `The kind is saved. The branch is not saved. ${why} Your changes are still here.`,
+    );
+    expect(host.kind.id).toBe("service");
+    expect(combo().value).toBe("nowhere");
+  });
+
+  it("wants a name", async () => {
+    await show();
+    await press("Edit");
+    name(" ");
+    expect(within(part()).getByRole("alert")).toHaveTextContent("Name a branch");
+    await press("Save");
+    expect(acted()).toEqual([]);
+  });
+
+  it("asks when somebody else changed it meanwhile", async () => {
+    await show();
+    await press("Edit");
+    name("next");
+    const { delegation } = orders();
+    const theirs = orders({ delegation: { ...delegation, branch: "release/2.4" } });
+    await reactAct(async () => useFactory.setState({ factory: theirs }));
+    expect(screen.getByText("Works from is now release/2.4.")).toBeInTheDocument();
+  });
+
+  it("speaks Chinese", async () => {
+    await setLocale("zh");
+    try {
+      await show();
+      expect(screen.getByText("工作分支").closest("div")).toHaveTextContent("main工作从这里开始，也合并到这里");
     } finally {
       await setLocale("en");
     }

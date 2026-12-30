@@ -586,7 +586,7 @@ pub fn candidate_diff(
             let base = match landed {
                 Some(before) => before,
                 None => {
-                    let branch = state.terms(record.card.repository.as_deref()).branch;
+                    let branch = state.branch_of(record);
                     needed(root, &branch_ref(&branch), "The branch")?
                 }
             };
@@ -616,7 +616,7 @@ pub fn work_diff(root: &Path, state: &State, task: u32) -> IdeResult<FactoryWork
     };
     in_same_repository(root, path)?;
     let top = checkout_root(path, &git::project_folder(path)?);
-    let branch = state.terms(record.card.repository.as_deref()).branch;
+    let branch = state.branch_of(record);
     let base = git::text(&top, &["merge-base", &branch_ref(&branch), "HEAD"])?;
 
     // A copy of its index: it knows which files are unchanged, and new files are added to the copy.

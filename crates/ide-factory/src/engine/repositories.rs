@@ -630,17 +630,23 @@ struct Edit {
     several: bool,
 }
 
+/// `text` as the name of a branch, when it can be one.
+pub(super) fn branch_name(text: &str) -> IdeResult<String> {
+    let name = text.trim();
+    let odd = |c: char| c.is_whitespace() || c.is_control() || "~^:?*[\\".contains(c);
+    if name.is_empty() || name.starts_with(['-', '/']) || name.contains("..") || name.contains(odd) {
+        return Err(IdeError::invalid(format!("`{name}` is not the name of a branch.")));
+    }
+    Ok(name.to_owned())
+}
+
 /// Terms somebody can work by.
 fn checked(state: &State, r: &RepositoryRecord, mut terms: Terms, how: Edit) -> IdeResult<Terms> {
     let name = &r.name;
-    terms.branch = terms.branch.trim().to_owned();
-    if terms.branch.is_empty() {
+    if terms.branch.trim().is_empty() {
         return Err(IdeError::invalid(format!("Say which branch the work in {name} starts from.")));
     }
-    let odd = |c: char| c.is_whitespace() || c.is_control() || "~^:?*[\\".contains(c);
-    if terms.branch.starts_with(['-', '/']) || terms.branch.contains("..") || terms.branch.contains(odd) {
-        return Err(IdeError::invalid(format!("`{}` is not the name of a branch.", terms.branch)));
-    }
+    terms.branch = branch_name(&terms.branch)?;
     let lowered = state.book.lowered.get(&r.id).cloned().unwrap_or_default();
     for (asked, had, most, before, one, more) in [
         (terms.builders, r.terms.builders, state.limits.builders.max(1), lowered.builders, "Builder", "Builders"),

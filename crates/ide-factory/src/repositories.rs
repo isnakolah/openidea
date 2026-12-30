@@ -190,6 +190,13 @@ impl State {
         }
     }
 
+    /// The branch the work of a task starts from and lands on: the one of its repository, or of home the one it
+    /// began on before that was changed.
+    pub fn branch_of(&self, task: &crate::state::TaskRecord) -> String {
+        let began = task.card.from_branch.clone().filter(|_| task.repository().is_none());
+        began.unwrap_or_else(|| self.terms(task.repository()).branch)
+    }
+
     /// The terms a repository beside home begins with. What is done there always goes out by pull
     /// request.
     pub fn first_terms(&self, branch: &str) -> Terms {

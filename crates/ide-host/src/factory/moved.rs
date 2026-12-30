@@ -170,7 +170,7 @@ pub async fn said(running: &Arc<Running>, seat: &AgentTaskFactory, role: Role, w
             (of, l)
         });
         let lines: Vec<_> = lines.collect();
-        let branch = s.terms(here.as_deref()).branch;
+        let branch = s.branch_of(t);
         IdeResult::Ok((to, here, t.workspace.path.clone(), lines, branch))
     });
     let (to, here, folder, lines, branch) = asked.await??;

@@ -493,7 +493,7 @@ impl Bench {
             Some(Case {
                 task,
                 rules: terms.commit,
-                branch: terms.branch,
+                branch: s.branch_of(&record),
                 pull_request,
                 record,
                 wanted: rules::to_ignore(s),

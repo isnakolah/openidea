@@ -13,7 +13,9 @@ use crate::factory::reading::githost::{self, NamedRepository};
 use crate::factory::repositories::{self, RepositoryFound};
 use crate::factory::resources::Places;
 use crate::factory::work_history::{self, TicketWorkHistory};
-use crate::factory::{blocking, committer, coverage, discovery, gate, landing, reviewing, undo_start, versions};
+use crate::factory::{
+    blocking, committer, coverage, discovery, gate, has_branch, landing, reviewing, undo_start, versions, work_branches,
+};
 use base64::Engine as _;
 use ide_command::command;
 use ide_core::{CancellationToken, IdeError, IdeResult, IpcPath, RequestId};
@@ -28,7 +30,7 @@ use ide_factory::{
 };
 use serde::{Deserialize, Serialize};
 use specta::Type;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 /// A recorded file, for showing it.
@@ -64,6 +66,21 @@ pub struct FactoryRestorePreview {
     pub files: Vec<String>,
     /// Effects outside the project that a restore can't undo.
     pub cannot_undo: Vec<String>,
+}
+
+/// The branches the factory's own repository can be worked on from, and what a change of it is about.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct FactoryBranches {
+    pub main: Option<String>,
+    /// The one that is checked out in the project's folder.
+    pub here: Option<String>,
+    /// Every other local one but those of the tasks, the newest first.
+    pub others: Vec<String>,
+    /// Open tasks that have begun and hold nothing of their own yet: they start over.
+    pub untouched: Vec<u32>,
+    /// Open tasks with work of their own: they finish on the present branch.
+    pub under_way: Vec<u32>,
 }
 
 /// The work in a task's worktree before it is handed over.
@@ -201,7 +218,7 @@ pub async fn factory_act(host: &Arc<Host>, window: &str, request: FactoryRequest
 }
 
 /// [`factory_act`] on the factory at `paths`, whether or not a window shows its project.
-pub(super) async fn act(
+pub(crate) async fn act(
     host: &Arc<Host>,
     paths: &FactoryPaths,
     factory: &Factory,
@@ -252,6 +269,10 @@ pub(super) async fn act(
             request.action,
             FactoryAction::AddRepository { .. } | FactoryAction::ReadRepositories { .. } | FactoryAction::TakeIn { .. }
         );
+    if let FactoryAction::SetBranch { branch } = &mut request.action {
+        *branch = branch.trim().to_owned();
+        may_work_from(host, root, factory, branch).await?;
+    }
     committer::check(factory, &request.action).await?;
     if let FactoryAction::SetKind { kind } = &request.action
         && let Some(running) = host.factory.running(root)
@@ -293,6 +314,19 @@ pub(super) async fn act(
         tracing::warn!("factory: the files of the design book: {}", e.message);
     }
     Ok(receipt)
+}
+
+/// Refuses a branch that is not there, and any other while a proof runs that began on the present one.
+async fn may_work_from(host: &Arc<Host>, root: &Path, factory: &Factory, branch: &str) -> IdeResult<()> {
+    let to = branch.to_owned();
+    if factory.read(move |s| s.delegation.branch == to).await? {
+        return Ok(());
+    }
+    let (at, name) = (root.to_path_buf(), branch.to_owned());
+    if !blocking(move || has_branch(&at, &name)).await? {
+        return Err(IdeError::not_found(format!("The branch {branch} does not exist")));
+    }
+    host.factory.running(root).and_then(|running| gate::proof_runs(&running)).map_or(Ok(()), Err)
 }
 
 /// What is in a repository the person thinks of adding, or was asked about. Nothing there is run or
@@ -856,6 +890,12 @@ pub async fn factory_work_diff(host: &Arc<Host>, window: &str, task: u32) -> Ide
     .await
 }
 
+/// What the factory's own repository can be worked on from ([`FactoryAction::SetBranch`]). Changes nothing.
+#[command(trust = always)]
+pub async fn factory_branches(host: &Arc<Host>, window: &str) -> IdeResult<FactoryBranches> {
+    from_git(host, window, |_| None, work_branches).await
+}
+
 /// What the runs of candidate `letter` covered; `None` when none of them left a report.
 #[command(trust = always)]
 pub async fn factory_coverage(
@@ -1075,6 +1115,7 @@ ide_command::domain!(
     factory_commit_undo,
     factory_push_check,
     factory_work_diff,
+    factory_branches,
     factory_coverage,
     factory_restore_preview,
     factory_refresh_sources,

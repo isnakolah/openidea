@@ -100,12 +100,19 @@ const elseChosen = (key: string, has: unknown) => {
     : tx`${name} was changed.`;
 };
 
-const wordsOf = ({ goal, review, target, kind }: TeamDraft) => ({ goal, review, target, kind });
+const wordsOf = ({ goal, review, target, kind, branch }: TeamDraft) => ({
+  goal,
+  review,
+  target,
+  kind,
+  branch,
+});
 const WORD_NAMES: Record<keyof ReturnType<typeof wordsOf>, string> = {
   goal: "Goal",
   review: "Review date",
   target: "Into branch",
   kind: "Kind",
+  branch: "Works from",
 };
 /** `id`: of the kind the factory has now. */
 function kindName(id: string): string {

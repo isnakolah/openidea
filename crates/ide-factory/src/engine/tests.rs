@@ -6,6 +6,7 @@ use ide_core::error::ErrorKind;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+mod branch;
 mod kind;
 mod on_word;
 mod quick;

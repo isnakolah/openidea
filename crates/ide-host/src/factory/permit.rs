@@ -846,7 +846,8 @@ fn facts(state: &State, seat: &AgentTaskFactory) -> (String, bool, BTreeSet<Stri
     let task = seat.task.and_then(|id| state.tasks.get(&id));
     let not_secret = task.map(|t| t.not_secret.clone()).unwrap_or_default();
     let repository = task.and_then(|t| t.card.repository.as_deref());
-    (state.terms(repository).branch, review::by_pull_request(state, repository), not_secret)
+    let branch = task.map_or_else(|| state.terms(repository).branch, |t| state.branch_of(t));
+    (branch, review::by_pull_request(state, repository), not_secret)
 }
 
 fn holds_nothing(
