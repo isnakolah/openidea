@@ -14,12 +14,16 @@ import { currentScene, type Scene, type Scenes } from "../current";
 import { designTexts, TIP, tipChanges, tipVersions } from "../design";
 import {
   asksStaffView,
+  builtDesign,
+  builtFactory,
   builtSince,
   designerOn,
   drawnAgain,
+  drawnDesign,
   drewTip,
   emptyDesign,
   largeDesign,
+  longChanges,
   longNamesDesign,
   payDesign,
   thrownAway,
@@ -85,6 +89,16 @@ const lookAt = (frame: string, below: number, zoom?: number) => () => {
 };
 const near = (spot: string, over?: Parameters<typeof canvas>[1]) =>
   canvas({ at: "spot", spot }, { options: { choose: true, focus: true }, ...over });
+
+/** The tip is chosen, and `action` of the canvas shows more of it. */
+const onTip = (action: string, over?: Parameters<typeof canvas>[1]) => {
+  const key = `${TIP}/usual`;
+  return near(key, {
+    design: drawnDesign(),
+    then: () => executeAction(`factory.design.${action}`, { key }),
+    ...over,
+  });
+};
 
 /** Types into the field over the list. */
 const find = (query: string, then?: () => unknown) => async () => {
@@ -194,8 +208,17 @@ export const canvasScenes: Scenes = {
   CanvasLarge: () => canvas(TOP, { design: largeDesign(), open: () => executeAction("factory.board.open") }),
 
   CanvasNearProposal: () => canvas({ at: "design", design: TIP_PAGE }),
-  CanvasNearOptions: () => canvas({ at: "design", design: "staff-view" }),
-  CanvasNearSelected: () => near(`${TIP}/usual`),
+  CanvasNearOptions: () => near("staff-view/by-time/usual"),
+  CanvasNearSelected: () => near(`${TIP}/usual`, { design: drawnDesign() }),
+  CanvasNearAsBuilt: () =>
+    near(`${TIP}/usual#built`, {
+      design: builtDesign(),
+      factory: builtFactory(tableForTwo({ members: people, decisions: [] })),
+    }),
+  CanvasNearWhatChanged: () => onTip("changes"),
+  CanvasNearWhatChangedLong: () => onTip("changes", { designChanges: longChanges() }),
+  CanvasNearEarlier: () => onTip("earlier"),
+  CanvasNearNoEarlier: () => onTip("earlier", { designVersions: {} }),
   CanvasNearOpened: () => near(`${TIP}/usual`, { then: control((c) => c.open()) }),
   CanvasNearKeyboard: () => near(`${TIP}/usual`, { then: control((c) => c.step("right")) }),
   CanvasNearCannotBeDrawn: () => near(UNDRAWN, { design: troubledDesign() }),

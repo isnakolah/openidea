@@ -63,7 +63,9 @@ const start = (over: Partial<Scene> = {}) => scene("09:20", openStart, { design:
 /** The Designer waits beside the two options. */
 const choosing = (over: Partial<Scene> = {}) =>
   scene("14:00", openChoose, {
-    design: tableDesign({ present: [{ member: "Designer", page: "staff-view", frame: "gone", x: 0, y: 0 }] }),
+    design: tableDesign({
+      present: [{ member: "Designer", page: "staff-view", frame: "gone", state: null, doing: "reads", x: 0, y: 0 }],
+    }),
     ...over,
   });
 

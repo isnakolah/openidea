@@ -1,7 +1,17 @@
 /** Books for the design canvas: one long enough to scroll through, and what each of its drawn states needs. */
-import type { DesignBook, DesignFrame, DesignLeft, DesignPage, DesignPresence, Message } from "@/platform/ipc";
-import { designTexts, frame, keep, page, state, tableDesign } from "./design";
+import type {
+  DesignBook,
+  DesignDifferences,
+  DesignFrame,
+  DesignLeft,
+  DesignPage,
+  DesignPresence,
+  FactorySnapshot,
+  Message,
+} from "@/platform/ipc";
+import { designTexts, frame, keep, page, state, tableDesign, TIP, tipChanges } from "./design";
 import * as pages from "./designPages";
+import { at } from "./people";
 import { PLACE, storyDesign, TIP_PAGE } from "./stories";
 import { say } from "./task-parts";
 
@@ -99,6 +109,107 @@ export function troubledDesign(): DesignBook {
           : f,
       ),
     trouble: [{ path: ".openidea/design/next/late/page.json", page: "late", text }],
+  };
+}
+
+/** Every screen of the tip is drawn, so that it can be approved. */
+export function drawnDesign(): DesignBook {
+  const book = wholeDesign();
+  return { ...book, frames: book.frames.filter((f) => f.id !== `${TIP_PAGE}/thanks`) };
+}
+
+/** The task that built the tip. */
+const BUILDS = 52;
+/** The tip as a task built it: one state has two differences, the other one matches. */
+export function builtDesign(): DesignBook {
+  const book = drawnDesign();
+  const digestOf = (id: string) => book.frames.find((f) => f.id === TIP)?.states.find((s) => s.id === id)?.digest ?? "";
+  const usual = keep(
+    designTexts[digestOf("usual")]!.replace("border-top:1px solid #ececec;padding-top:4px", "padding-top:4px").replace(
+      ".pay{height:36px;",
+      ".pay{height:36px;margin-top:8px;",
+    ),
+  );
+  return {
+    ...book,
+    pages: book.pages.map((p) => {
+      // The sample's other design of the same task.
+      if (p.id === "staff-view") return { ...p, task: null };
+      if (p.id !== TIP_PAGE) return p;
+      return {
+        ...p,
+        task: { number: BUILDS, title: p.title },
+        standing: "built",
+        differences: 2,
+        approval: {
+          id: "approval-tip",
+          story: BUILDS,
+          kept: false,
+          by: "You",
+          atMs: at("11:50"),
+          pickedUp: { by: "Builder-5", atMs: at("12:10") },
+          canTakeBack: false,
+        },
+        built: {
+          candidate: "A",
+          picture: null,
+          checked: "Checked at 393 and 320 px wide, and with large text.",
+          differences: ["The sum has no line above it."],
+          frames: [
+            {
+              frame: TIP,
+              state: "usual",
+              document: usual,
+              differences: [{ kind: "style", at: ".pay", was: null, now: "margin-top: 8px;" }],
+            },
+            { frame: TIP, state: "declined", document: digestOf("declined"), differences: [] },
+          ],
+          by: "Tester-1",
+          atMs: at("14:20"),
+          accepted: false,
+        },
+      };
+    }),
+  };
+}
+/** The board while the Tester holds what was built from the tip beside it. */
+export const builtFactory = (factory: FactorySnapshot): FactorySnapshot => ({
+  ...factory,
+  cards: factory.cards.map((c) =>
+    c.id === BUILDS
+      ? {
+          ...c,
+          title: "Tip at checkout",
+          state: "testing",
+          candidate: "A",
+          people: ["Tester-1"],
+          after: [],
+          line: "Candidate A is held beside its design",
+        }
+      : c,
+  ),
+});
+
+/** The tip changes more than fits beside it, in a screen that has changed itself since. */
+export function longChanges(): Record<string, DesignDifferences> {
+  const spot = `${TIP}/usual`;
+  const tip = tipChanges[spot]!;
+  return {
+    [spot]: {
+      ...tip,
+      movedOn: true,
+      differences: [
+        { kind: "text", at: ".rw:nth-child(2) > span", was: "Window table", now: "Window table, by the river" },
+        {
+          kind: "text",
+          at: ".mu",
+          was: "You can cancel until noon",
+          now: "You can cancel until noon. The tip comes back too",
+        },
+        { kind: "text", at: ".pay", was: "Pay $20.00", now: "Pay $22.00" },
+        ...tip.differences,
+      ],
+    },
   };
 }
 

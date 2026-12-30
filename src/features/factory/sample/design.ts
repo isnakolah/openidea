@@ -599,7 +599,7 @@ export function firstDesign(): DesignBook {
         ["Designer", "09:15", "No page uses these three photos. I kept them for the Menu page."],
       ]),
     ],
-    present: [{ member: "Designer", page: "book", frame: "gone", x: 0, y: 0 }],
+    present: [{ member: "Designer", page: "book", frame: "gone", state: null, doing: "reads", x: 0, y: 0 }],
     left: [],
     builtBy: "browser",
     capture: null,
