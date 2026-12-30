@@ -17,7 +17,8 @@
         { "id": "usual", "title": "Usual", "from": "factory-setup-page/setup-merge/usual" },
         { "id": "open", "title": "Open, quick", "from": "factory-setup-page/setup-merge/usual" },
         { "id": "open-with-checks", "title": "Open, with checks", "from": "factory-setup-page/setup-merge/usual" },
-        { "id": "jira-and-pull-requests", "title": "Jira and pull requests", "from": "factory-setup-page/setup-merge/usual" }
+        { "id": "jira-and-pull-requests", "title": "Jira and pull requests", "from": "factory-setup-page/setup-merge/usual" },
+        { "id": "ticket-required", "title": "Open, a ticket is required", "from": "factory-setup-page/setup-merge/usual" }
       ]
     },
     {
