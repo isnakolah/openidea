@@ -282,15 +282,15 @@
                                         </section>
                                         <div class="FactoryView__table TeamPage__team" style="--own-columns: 104px 52px 128px 96px 148px minmax(0, 1fr);" aria-label="Team" role="table">
                                           <div class="FactoryView__tableHead" role="row">
-                                            <span role="columnheader">Role</span>
-                                            <span role="columnheader">At once</span>
-                                            <span role="columnheader">Model</span>
-                                            <span role="columnheader">Effort</span>
-                                            <span role="columnheader">If it is not available</span>
-                                            <span role="columnheader">Works on</span>
+                                            <span data-col="role" role="columnheader">Role</span>
+                                            <span data-col="count" role="columnheader">At once</span>
+                                            <span data-col="model" role="columnheader">Model</span>
+                                            <span data-col="effort" role="columnheader">Effort</span>
+                                            <span data-col="fallback" role="columnheader">If it is not available</span>
+                                            <span data-col="work" role="columnheader">Works on</span>
                                           </div>
                                           <div aria-description="Lead&#10;Plans the work, gives it out, settles requests inside what you delegated and keeps you informed." role="row" tabindex="0">
-                                            <span class="TeamPage__role" role="cell">
+                                            <span class="TeamPage__role" data-col="role" role="cell">
                                               <span aria-hidden="true">
                                                 <span class="RoleFace__face RoleFace__lead" style="width: 18px; height: 18px;" aria-label="Lead" data-role="lead" role="img">
                                                   <svg class="icons__icon icons__mono" data-icon="role-lead" aria-hidden="true" height="13" width="13"></svg>
@@ -298,29 +298,29 @@
                                               </span>
                                               <b>Lead</b>
                                             </span>
-                                            <span role="cell"><span class="TeamPage__shown">1</span></span>
-                                            <span role="cell">
+                                            <span data-col="count" role="cell"><span class="TeamPage__shown">1</span></span>
+                                            <span data-col="model" role="cell">
                                               <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Model of Lead" data-shown="focus focus-visible" type="button">
                                                 <span class="Select__value">Opus 5.6</span>
                                                 <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
                                               </button>
                                             </span>
-                                            <span class="TeamPage__secondary" role="cell">
+                                            <span class="TeamPage__secondary" data-col="effort" role="cell">
                                               <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Effort of Lead" type="button">
                                                 <span class="Select__value">High</span>
                                                 <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
                                               </button>
                                             </span>
-                                            <span class="TeamPage__secondary" role="cell">
+                                            <span class="TeamPage__secondary" data-col="fallback" role="cell">
                                               <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Fallback models of Lead" type="button">
                                                 <span class="Select__value">Waits</span>
                                                 <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
                                               </button>
                                             </span>
-                                            <span class="TeamPage__secondary" role="cell">The whole board</span>
+                                            <span class="TeamPage__secondary" data-col="work" role="cell">The whole board</span>
                                           </div>
                                           <div aria-description="Builder&#10;Building one task at a time and handing over a candidate. Cannot pass its own checks." role="row">
-                                            <span class="TeamPage__role" role="cell">
+                                            <span class="TeamPage__role" data-col="role" role="cell">
                                               <span aria-hidden="true">
                                                 <span class="RoleFace__face RoleFace__builder" style="width: 18px; height: 18px;" aria-label="Builder" data-role="builder" role="img">
                                                   <svg class="icons__icon icons__mono" data-icon="role-builder" aria-hidden="true" height="13" width="13"></svg>
@@ -328,34 +328,34 @@
                                               </span>
                                               <b>Builder</b>
                                             </span>
-                                            <span role="cell">
+                                            <span data-col="count" role="cell">
                                               <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="How many: Builder" type="button">
                                                 <span class="Select__value">3</span>
                                                 <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
                                               </button>
                                             </span>
-                                            <span role="cell">
+                                            <span data-col="model" role="cell">
                                               <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Model of Builder" type="button">
                                                 <span class="Select__value">Opus 5.6</span>
                                                 <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
                                               </button>
                                             </span>
-                                            <span class="TeamPage__secondary" role="cell">
+                                            <span class="TeamPage__secondary" data-col="effort" role="cell">
                                               <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Effort of Builder" type="button">
                                                 <span class="Select__value">High</span>
                                                 <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
                                               </button>
                                             </span>
-                                            <span class="TeamPage__secondary" role="cell">
+                                            <span class="TeamPage__secondary" data-col="fallback" role="cell">
                                               <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Fallback models of Builder" type="button">
                                                 <span class="Select__value">Sonnet 5.6</span>
                                                 <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
                                               </button>
                                             </span>
-                                            <span class="TeamPage__secondary" data-keep="" role="cell"><span><button class="shared-ui__link shared-ui__whole" aria-description="Narrow-screen fixes" type="button">#48</button></span><span> <button class="shared-ui__link shared-ui__whole" aria-description="Waiting list" type="button">#49</button></span><span> <button class="shared-ui__link shared-ui__whole" aria-description="Right currency on refund receipts" type="button">ORD-840</button></span><span class="TeamPage__muted">, waiting: <span><button class="shared-ui__link shared-ui__whole" aria-description="Card deposits" type="button">#50</button></span></span></span>
+                                            <span class="TeamPage__secondary" data-col="work" data-keep="" role="cell"><span><button class="shared-ui__link shared-ui__whole" aria-description="Narrow-screen fixes" type="button">#48</button></span><span> <button class="shared-ui__link shared-ui__whole" aria-description="Waiting list" type="button">#49</button></span><span> <button class="shared-ui__link shared-ui__whole" aria-description="Right currency on refund receipts" type="button">ORD-840</button></span><span class="TeamPage__muted">, waiting: <span><button class="shared-ui__link shared-ui__whole" aria-description="Card deposits" type="button">#50</button></span></span></span>
                                           </div>
                                           <div aria-description="Committer&#10;Sorts what a hand-over changed, leaves out what the task did not need, and writes the commits." role="row">
-                                            <span class="TeamPage__role" role="cell">
+                                            <span class="TeamPage__role" data-col="role" role="cell">
                                               <span aria-hidden="true">
                                                 <span class="RoleFace__face RoleFace__committer" style="width: 18px; height: 18px;" aria-label="Committer" data-role="committer" role="img">
                                                   <svg class="icons__icon icons__mono" data-icon="role-committer" aria-hidden="true" height="13" width="13"></svg>
@@ -363,24 +363,24 @@
                                               </span>
                                               <b>Committer</b>
                                             </span>
-                                            <span role="cell"><span class="TeamPage__shown">1</span></span>
-                                            <span role="cell">
+                                            <span data-col="count" role="cell"><span class="TeamPage__shown">1</span></span>
+                                            <span data-col="model" role="cell">
                                               <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Model of Committer" type="button">
                                                 <span class="Select__value">Sonnet 5.6</span>
                                                 <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
                                               </button>
                                             </span>
-                                            <span class="TeamPage__secondary" role="cell"><span class="TeamPage__shown">By the model</span></span>
-                                            <span class="TeamPage__secondary" role="cell">
+                                            <span class="TeamPage__secondary" data-col="effort" role="cell"><span class="TeamPage__shown">By the model</span></span>
+                                            <span class="TeamPage__secondary" data-col="fallback" role="cell">
                                               <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Fallback models of Committer" type="button">
                                                 <span class="Select__value">Haiku 5.5</span>
                                                 <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
                                               </button>
                                             </span>
-                                            <span class="TeamPage__secondary" role="cell">Every hand-over</span>
+                                            <span class="TeamPage__secondary" data-col="work" role="cell">Every hand-over</span>
                                           </div>
                                           <div aria-description="Tester&#10;Checking the exact candidate, with recorded proof. Never edits the product." role="row">
-                                            <span class="TeamPage__role" role="cell">
+                                            <span class="TeamPage__role" data-col="role" role="cell">
                                               <span aria-hidden="true">
                                                 <span class="RoleFace__face RoleFace__tester" style="width: 18px; height: 18px;" aria-label="Tester" data-role="tester" role="img">
                                                   <svg class="icons__icon icons__mono" data-icon="role-tester" aria-hidden="true" height="13" width="13"></svg>
@@ -388,34 +388,34 @@
                                               </span>
                                               <b>Tester</b>
                                             </span>
-                                            <span role="cell">
+                                            <span data-col="count" role="cell">
                                               <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="How many: Tester" type="button">
                                                 <span class="Select__value">2</span>
                                                 <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
                                               </button>
                                             </span>
-                                            <span role="cell">
+                                            <span data-col="model" role="cell">
                                               <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Model of Tester" type="button">
                                                 <span class="Select__value">Sonnet 5.6</span>
                                                 <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
                                               </button>
                                             </span>
-                                            <span class="TeamPage__secondary" role="cell">
+                                            <span class="TeamPage__secondary" data-col="effort" role="cell">
                                               <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Effort of Tester" type="button">
                                                 <span class="Select__value">Medium</span>
                                                 <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
                                               </button>
                                             </span>
-                                            <span class="TeamPage__secondary" role="cell">
+                                            <span class="TeamPage__secondary" data-col="fallback" role="cell">
                                               <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Fallback models of Tester" type="button">
                                                 <span class="Select__value">Haiku 5.5</span>
                                                 <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
                                               </button>
                                             </span>
-                                            <span class="TeamPage__secondary" data-keep="" role="cell"><span><button class="shared-ui__link shared-ui__whole" aria-description="Photo menu" type="button">ORD-741</button></span><span> <button class="shared-ui__link shared-ui__whole" aria-description="Bigger type on the kitchen list" type="button">ORD-851</button></span></span>
+                                            <span class="TeamPage__secondary" data-col="work" data-keep="" role="cell"><span><button class="shared-ui__link shared-ui__whole" aria-description="Photo menu" type="button">ORD-741</button></span><span> <button class="shared-ui__link shared-ui__whole" aria-description="Bigger type on the kitchen list" type="button">ORD-851</button></span></span>
                                           </div>
                                           <div aria-description="Reviewer&#10;Reading a change before it is tested, when asked." role="row">
-                                            <span class="TeamPage__role" role="cell">
+                                            <span class="TeamPage__role" data-col="role" role="cell">
                                               <span aria-hidden="true">
                                                 <span class="RoleFace__face RoleFace__reviewer" style="width: 18px; height: 18px;" aria-label="Reviewer" data-role="reviewer" role="img">
                                                   <svg class="icons__icon icons__mono" data-icon="role-reviewer" aria-hidden="true" height="13" width="13"></svg>
@@ -423,26 +423,26 @@
                                               </span>
                                               <b>Reviewer</b>
                                             </span>
-                                            <span role="cell"><span class="TeamPage__shown">1</span></span>
-                                            <span role="cell">
+                                            <span data-col="count" role="cell"><span class="TeamPage__shown">1</span></span>
+                                            <span data-col="model" role="cell">
                                               <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Model of Reviewer" type="button">
                                                 <span class="Select__value">Sonnet 5.6</span>
                                                 <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
                                               </button>
                                             </span>
-                                            <span class="TeamPage__secondary" role="cell">
+                                            <span class="TeamPage__secondary" data-col="effort" role="cell">
                                               <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Effort of Reviewer" type="button">
                                                 <span class="Select__value">High</span>
                                                 <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
                                               </button>
                                             </span>
-                                            <span class="TeamPage__secondary" role="cell">
+                                            <span class="TeamPage__secondary" data-col="fallback" role="cell">
                                               <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Fallback models of Reviewer" type="button">
                                                 <span class="Select__value">Opus 5.6</span>
                                                 <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
                                               </button>
                                             </span>
-                                            <span class="TeamPage__secondary" data-keep="" role="cell"><span><button class="shared-ui__link shared-ui__whole" aria-description="Table plan" type="button">#43</button></span><span> <button class="shared-ui__link shared-ui__whole" aria-description="Refuse orders after closing" type="button">ORD-733</button></span></span>
+                                            <span class="TeamPage__secondary" data-col="work" data-keep="" role="cell"><span><button class="shared-ui__link shared-ui__whole" aria-description="Table plan" type="button">#43</button></span><span> <button class="shared-ui__link shared-ui__whole" aria-description="Refuse orders after closing" type="button">ORD-733</button></span></span>
                                           </div>
                                         </div>
                                         <section class="TeamPage__where" aria-label="Where they work">
@@ -452,90 +452,90 @@
                                           </header>
                                           <div class="FactoryView__table TeamPage__places" style="--own-columns: 140px 66px 60px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);" aria-label="Builders and Testers of each repository" role="table">
                                             <div class="FactoryView__tableHead" role="row">
-                                              <span role="columnheader">Repository</span>
-                                              <span role="columnheader">Builders</span>
-                                              <span role="columnheader">Testers</span>
-                                              <span role="columnheader">Build</span>
-                                              <span role="columnheader">Tests</span>
-                                              <span role="columnheader">Now</span>
+                                              <span data-col="name" role="columnheader">Repository</span>
+                                              <span data-col="builders" role="columnheader">Builders</span>
+                                              <span data-col="testers" role="columnheader">Testers</span>
+                                              <span data-col="build" role="columnheader">Build</span>
+                                              <span data-col="tests" role="columnheader">Tests</span>
+                                              <span data-col="now" role="columnheader">Now</span>
                                             </div>
                                             <div aria-description="orders&#10;Build: dotnet build orders.sln&#10;Tests: dotnet test tests/Orders.Tests" role="row" tabindex="0">
-                                              <span class="TeamPage__role" role="cell">
+                                              <span class="TeamPage__role" data-col="name" role="cell">
                                                 <span aria-hidden="true" data-home=""><svg class="icons__icon icons__mono" data-icon="repository" aria-hidden="true" height="16" width="16"></svg></span>
                                                 <b>orders</b>
                                               </span>
-                                              <span role="cell">3</span>
-                                              <span role="cell">2</span>
-                                              <span role="cell"><code>dotnet build orders.sln</code></span>
-                                              <span role="cell"><code>dotnet test tests/Orders.Tests</code></span>
-                                              <span data-keep="" role="cell"><span><button class="shared-ui__link shared-ui__whole" aria-description="Narrow-screen fixes" type="button">#48</button></span><span> <button class="shared-ui__link shared-ui__whole" aria-description="Waiting list" type="button">#49</button></span><span> <button class="shared-ui__link shared-ui__whole" aria-description="Photo menu" type="button">ORD-741</button></span></span>
+                                              <span data-col="builders" role="cell">3</span>
+                                              <span data-col="testers" role="cell">2</span>
+                                              <span data-col="build" role="cell"><code>dotnet build orders.sln</code></span>
+                                              <span data-col="tests" role="cell"><code>dotnet test tests/Orders.Tests</code></span>
+                                              <span data-col="now" data-keep="" role="cell"><span><button class="shared-ui__link shared-ui__whole" aria-description="Narrow-screen fixes" type="button">#48</button></span><span> <button class="shared-ui__link shared-ui__whole" aria-description="Waiting list" type="button">#49</button></span><span> <button class="shared-ui__link shared-ui__whole" aria-description="Photo menu" type="button">ORD-741</button></span></span>
                                             </div>
                                             <div aria-description="payments&#10;Build: dotnet build payments.sln&#10;Tests: dotnet test" role="row">
-                                              <span class="TeamPage__role" role="cell">
+                                              <span class="TeamPage__role" data-col="name" role="cell">
                                                 <span aria-hidden="true"><svg class="icons__icon icons__mono" data-icon="repository" aria-hidden="true" height="16" width="16"></svg></span>
                                                 <b>payments</b>
                                               </span>
-                                              <span role="cell">
+                                              <span data-col="builders" role="cell">
                                                 <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Builders at most in payments" type="button">
                                                   <span class="Select__value">1</span>
                                                   <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
                                                 </button>
                                               </span>
-                                              <span role="cell">
+                                              <span data-col="testers" role="cell">
                                                 <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Testers at most in payments" type="button">
                                                   <span class="Select__value">1</span>
                                                   <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
                                                 </button>
                                               </span>
-                                              <span role="cell"><code>dotnet build payments.sln</code></span>
-                                              <span role="cell"><code>dotnet test</code></span>
-                                              <span role="cell">
+                                              <span data-col="build" role="cell"><code>dotnet build payments.sln</code></span>
+                                              <span data-col="tests" role="cell"><code>dotnet test</code></span>
+                                              <span data-col="now" role="cell">
                                                 <span>
                                                   <button class="shared-ui__link shared-ui__whole" aria-description="Right currency on refund receipts" type="button">ORD-840</button>
                                                 </span>
                                               </span>
                                             </div>
                                             <div aria-description="shared-contracts&#10;Build: dotnet build&#10;Tests: dotnet test" role="row">
-                                              <span class="TeamPage__role" role="cell">
+                                              <span class="TeamPage__role" data-col="name" role="cell">
                                                 <span aria-hidden="true"><svg class="icons__icon icons__mono" data-icon="repository" aria-hidden="true" height="16" width="16"></svg></span>
                                                 <b>shared-contracts</b>
                                               </span>
-                                              <span role="cell">
+                                              <span data-col="builders" role="cell">
                                                 <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Builders at most in shared-contracts" type="button">
                                                   <span class="Select__value">1</span>
                                                   <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
                                                 </button>
                                               </span>
-                                              <span role="cell">
+                                              <span data-col="testers" role="cell">
                                                 <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Testers at most in shared-contracts" type="button">
                                                   <span class="Select__value">1</span>
                                                   <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
                                                 </button>
                                               </span>
-                                              <span role="cell"><code>dotnet build</code></span>
-                                              <span role="cell"><code>dotnet test</code></span>
-                                              <span role="cell">Nothing</span>
+                                              <span data-col="build" role="cell"><code>dotnet build</code></span>
+                                              <span data-col="tests" role="cell"><code>dotnet test</code></span>
+                                              <span data-col="now" role="cell">Nothing</span>
                                             </div>
                                             <div aria-description="kitchen-screen&#10;Build: npm run build&#10;Tests: npm test" role="row">
-                                              <span class="TeamPage__role" role="cell">
+                                              <span class="TeamPage__role" data-col="name" role="cell">
                                                 <span aria-hidden="true"><svg class="icons__icon icons__mono" data-icon="repository" aria-hidden="true" height="16" width="16"></svg></span>
                                                 <b>kitchen-screen</b>
                                               </span>
-                                              <span role="cell">
+                                              <span data-col="builders" role="cell">
                                                 <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Builders at most in kitchen-screen" type="button">
                                                   <span class="Select__value">1</span>
                                                   <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
                                                 </button>
                                               </span>
-                                              <span role="cell">
+                                              <span data-col="testers" role="cell">
                                                 <button class="Select__trigger Select__framed" aria-expanded="false" aria-haspopup="listbox" aria-label="Testers at most in kitchen-screen" type="button">
                                                   <span class="Select__value">1</span>
                                                   <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
                                                 </button>
                                               </span>
-                                              <span role="cell"><code>npm run build</code></span>
-                                              <span role="cell"><code>npm test</code></span>
-                                              <span role="cell">
+                                              <span data-col="build" role="cell"><code>npm run build</code></span>
+                                              <span data-col="tests" role="cell"><code>npm test</code></span>
+                                              <span data-col="now" role="cell">
                                                 <span>
                                                   <button class="shared-ui__link shared-ui__whole" aria-description="Bigger type on the kitchen list" type="button">ORD-851</button>
                                                 </span>

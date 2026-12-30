@@ -331,10 +331,20 @@ Full capture of the product at 210ace0ecc: 572 screens, 600 states, none failed.
 - New: the quick task on the board and beside its result (`factory-quick`, 17 screens), and the workflow in the setup, on the
   Team page and in the limits (`factory-workflow`, 11).
 - 60 drawings changed: the Workflow part on the Team page, the limit of a quick task, the head of the setup and the task pages.
-- **A fault in 8 drawings: the limits table has no Limit column, and so no fields in Edit.** The product shows it. The table hides
-  two columns by their position when it is narrow, the capture leaves hidden cells out, and Limit then stands in a hidden position.
-  They are `factory-factory`: `factory-limits`, `factory-limits-edit`, `factory-limits-narrow`, `factory-full`, `factory-full-narrow`;
-  `factory-manage`: `usage`; `factory-workflow`: `workflow-limit`, `workflow-limit-edit`. The drawing of `factory-limits-edit` before
-  this capture had it too. The other drawings with tables of this kind, 61 in all, have no cell hidden wrongly.
-- 27 drawings are "not alike", 0.6% to 2.4%. The new one is `workflow-limit-edit`, for the fault above.
+- 27 drawings are "not alike", 0.6% to 2.4%. The new one is `workflow-limit-edit`: the tip
+  over its first field is not drawn.
 - A repeat of the whole book with `--check` right after it: no file differs. 477 screens are left out, 456 of them for later.
+
+### Taken again at aed47fbdbb
+
+A second full capture, because the first left the Limit column out of the 8 drawings of the limits table. The table hid two
+columns by their position when it was narrow, the capture leaves hidden cells out, and Limit then stood in a hidden position.
+The tables of the Factory pages, except the one of the repositories, now name the columns they hide.
+
+- 572 screens, 600 states, none failed; 36 drawings changed. All 8 show the Limit column. None of the 61 drawings with tables
+  of this kind has a cell hidden wrongly.
+- A capture with `--only` could not mend it: it adds rules to a sheet and never takes away one that no page uses any more. The
+  old rule stayed and still hid the column. Only a full capture drops such a rule.
+- The repeat of the whole book differs in one drawing, `factory-lead/lead-long`: the caret in the message box stood at the end of
+  the text and not at its start, by when the text came. The capture now puts it at the end, where a person who writes has it
+  (`capture/screens/registered.ts`). The page was taken again, and four repeats of it are the same.

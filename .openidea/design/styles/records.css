@@ -247,25 +247,25 @@ div.records__entry div.records__detail > [role="cell"] {
   .records__own {
     --columns: minmax(0, 1fr) 80px minmax(0, 1.2fr) 20px;
   }
-  .records__own [role="row"] > :nth-child(2), .records__own [role="row"] > :nth-child(4) {
+  .records__own [role="row"] > [data-col="files"], .records__own [role="row"] > [data-col="when"] {
     display: none;
   }
   .records__versions {
     --columns: 76px minmax(0, 1fr) 80px 84px 20px;
   }
-  .records__versions [role="row"] > :nth-child(3) {
+  .records__versions [role="row"] > [data-col="request"] {
     display: none;
   }
   .records__skills {
     --columns: minmax(110px, 0.6fr) minmax(0, 1fr) 64px 78px 20px;
   }
-  .records__skills [role="row"] > :nth-child(4) {
+  .records__skills [role="row"] > [data-col="lately"] {
     display: none;
   }
   .records__sources {
     --columns: 150px minmax(0, 1fr) 80px 24px 24px 20px;
   }
-  .records__sources [role="row"] > :nth-child(3) {
+  .records__sources [role="row"] > [data-col="brought"] {
     display: none;
   }
 }
@@ -273,50 +273,50 @@ div.records__entry div.records__detail > [role="cell"] {
   .records__own {
     --columns: minmax(0, 1fr) 80px 20px;
   }
-  .records__own [role="row"] > :nth-child(5) {
+  .records__own [role="row"] > [data-col="note"] {
     display: none;
   }
   .records__drafts {
     --columns: minmax(0, 1fr) 80px 104px 20px;
   }
-  .records__drafts [role="row"] > :nth-child(3) {
+  .records__drafts [role="row"] > [data-col="when"] {
     display: none;
   }
   .records__versions {
     --columns: 76px minmax(0, 1fr) 84px 20px;
   }
-  .records__versions [role="row"] > :nth-child(4) {
+  .records__versions [role="row"] > [data-col="when"] {
     display: none;
   }
   .records__landed {
     --columns: 76px minmax(0, 1fr) 84px 20px;
   }
-  .records__landed [role="row"] > :nth-child(3) {
+  .records__landed [role="row"] > [data-col="when"] {
     display: none;
   }
   .records__skills {
     --columns: minmax(0, 1fr) 64px 78px 20px;
   }
-  .records__skills [role="row"] > :nth-child(2) {
+  .records__skills [role="row"] > [data-col="about"] {
     display: none;
   }
   .records__sources {
     --columns: minmax(0, 1fr) 80px 24px 24px 20px;
   }
-  .records__sources [role="columnheader"]:nth-child(2) {
+  .records__sources [role="columnheader"][data-col="reads"] {
     display: none;
   }
-  .records__sources [role="cell"]:nth-child(2) {
+  .records__sources [role="cell"][data-col="reads"] {
     grid-row: 2;
     grid-column: 1 / -1;
     justify-content: flex-start;
     padding: 0 0 6px 24px;
   }
-  .records__sources [role="cell"]:nth-child(2) > .records__what {
+  .records__sources [role="cell"][data-col="reads"] > .records__what {
     flex: 0 1 auto;
     white-space: normal;
   }
-  .records__sources [role="cell"]:nth-child(2):has(> .records__what:empty:only-child) {
+  .records__sources [role="cell"][data-col="reads"]:has(> .records__what:empty:only-child) {
     display: none;
   }
 }

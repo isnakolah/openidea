@@ -149,7 +149,7 @@
   .LimitsTable__table {
     --columns: minmax(96px, 1.6fr) minmax(48px, 1fr) 68px 32px 64px 112px;
   }
-  .LimitsTable__table.LimitsTable__table [role="row"] > :nth-child(6), .LimitsTable__table.LimitsTable__table [role="row"] > :nth-child(7) {
+  .LimitsTable__table.LimitsTable__table [role="row"] > [data-col="reserved"], .LimitsTable__table.LimitsTable__table [role="row"] > [data-col="peak"] {
     display: none;
   }
 }
@@ -157,7 +157,7 @@
   .LimitsTable__table {
     --columns: minmax(96px, 2.4fr) minmax(40px, 1fr) 68px 112px;
   }
-  .LimitsTable__table.LimitsTable__table [role="row"] > :nth-child(4), .LimitsTable__table.LimitsTable__table [role="row"] > :nth-child(5) {
+  .LimitsTable__table.LimitsTable__table [role="row"] > [data-col="ide"], .LimitsTable__table.LimitsTable__table [role="row"] > [data-col="project"] {
     display: none;
   }
 }
@@ -165,7 +165,7 @@
   .LimitsTable__table {
     --columns: minmax(0, 1fr) 60px 122px;
   }
-  .LimitsTable__table.LimitsTable__table [role="row"] > :nth-child(2), .LimitsTable__legend {
+  .LimitsTable__table.LimitsTable__table [role="row"] > [data-col="use"], .LimitsTable__legend {
     display: none;
   }
 }
