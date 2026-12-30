@@ -831,6 +831,11 @@ export const SENTENCES: readonly Rule[] = [
   "There are more than {n} files here. Leave out what is no source with a .gitignore first",
   // The start of the team, and taking it back
   "You started the team.",
+  // The kind of software, corrected
+  "This project is “{kindName}” now. It was “{kindBefore}”.",
+  "The person corrected what kind of software this is: it is “{kindName}” now, not “{kindBefore}”.",
+  "What you were told about play tests and about running the game is over. The project's own tests prove a check now: name one for each at the hand-over.",
+  "These need another test:",
   "The factory is running. No task is started. Hand a card to the team or create a task.",
   "Write the checks of #{id}: it can't start without them.",
   "Write the checks of #{id} from its ticket: it can't start without them.",
@@ -2015,6 +2020,7 @@ export const SENTENCES: readonly Rule[] = [
 
 /** The words that fill a place of a sentence, by its kind. */
 export const WORDS = {
+  kind: ["Web app", "Service", "Library or command line tool", "Game"],
   count: [
     ["factory.host.checksFailed", "{n} <check|checks> failed"],
     ["factory.host.checksPassed", "{n} <check|checks> passed"],

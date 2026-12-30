@@ -362,6 +362,21 @@ fn an_added_folder_is_a_source_of_its_own() {
 }
 
 #[test]
+fn the_plan_keeps_what_decided_the_kind() {
+    let project = ProjectFacts { kind: "game".into(), kind_from: "game/project.godot".into(), ..Default::default() };
+    let mut r = review(Evidence { project, ..Default::default() });
+    assert_eq!(r.setup.kind.id, "game");
+    assert_eq!(r.setup.kind_from, Some(KindFrom::File { path: "game/project.godot".into() }));
+    edit(&mut r, SetupEdit::SetKind { kind: "service".into() });
+    assert_eq!(r.setup.kind_from, Some(KindFrom::Person));
+    // Reading again leaves the person's word.
+    let kinds = kinds();
+    r.conclude(&Rules { kinds: &kinds, files: &files });
+    assert_eq!((r.setup.kind.id.as_str(), &r.setup.kind_from), ("service", &Some(KindFrom::Person)));
+    assert_eq!(review(Evidence::default()).setup.kind_from, None, "nothing said it");
+}
+
+#[test]
 fn a_half_done_review_continues_after_a_restart() {
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("setup.json");

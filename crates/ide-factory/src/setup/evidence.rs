@@ -23,6 +23,8 @@ facts! {
         here: String,
         /// [`FactoryKind::id`] the files point to.
         kind: String,
+        /// The file that decided it, relative to the project.
+        kind_from: String,
         /// "TypeScript, React, Vite".
         stack: Vec<String>,
         tests: Vec<Command>,

@@ -56,7 +56,7 @@ import { currentScene, type Scene } from "./scene";
 import { leftOut } from "./setup";
 import { applyStandup, standupOf } from "./standup";
 import { quickDetail, quickLine, quickQuestion, type SampleAsk } from "./scenes/quick";
-import { card, decision, leadChange, message } from "./table";
+import { card, decision, KINDS, leadChange, message, stages } from "./table";
 
 const missing = (what: string) => Promise.reject(new Error(`The sample has no ${what}`));
 let posted = 0;
@@ -431,6 +431,18 @@ function changed(factory: FactorySnapshot, action: FactoryAction): { next: Facto
       };
     case "setTeam":
       return { next: { ...factory, team: action.team }, task: null };
+    case "setKind": {
+      const kind = KINDS.find((k) => k.id === action.kind);
+      if (!kind) throw new Error(`There is no kind of software called ${action.kind}`);
+      const at = Math.max(
+        0,
+        factory.stages.findIndex((s) => s.state === "now"),
+      );
+      return {
+        next: { ...factory, kind, kindFrom: { type: "person" }, openPlayTests: 0, stages: stages(kind, at) },
+        task: null,
+      };
+    }
     case "setPlan": {
       const { plan } = factory;
       if (action.revision !== plan.revision) throw new Error("The plan has changed since you read it");
@@ -1686,7 +1698,8 @@ const own: FactoryClient = {
     scene.factory = null;
     if (scene.setup) scene.setup = { ...scene.setup, acceptedMs: null };
   },
-  kinds: async () => [currentScene()?.factory?.kind].filter((k) => k !== undefined),
+  // A review of the sample is about the one kind it was read as.
+  kinds: async () => (currentScene()?.factory ? [...KINDS] : []),
   hosts: async () => currentScene()?.hosts ?? [],
   projects: async () => currentScene()?.projects ?? [],
   design: async (known) => {

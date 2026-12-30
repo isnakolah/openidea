@@ -294,6 +294,12 @@ impl Line {
         self.waiting.iter().any(|w| w.start.kind == StartKind::Session && w.start.task == Some(task))
     }
 
+    /// A check that runs now: its task, and whether it is a play test. Only those have no command.
+    pub fn proving(&self) -> Option<(u32, bool)> {
+        let checks = self.going.iter().filter(|g| g.start.kind == StartKind::Check && !g.loose);
+        checks.filter_map(|g| Some((g.start.task?, g.start.what.is_none()))).next()
+    }
+
     /// Nothing that was let in still runs or is on its way.
     pub fn is_quiet(&self) -> bool {
         self.going.is_empty()
@@ -388,6 +394,23 @@ mod tests {
         s.usage.memory_gb.used = 16.0;
         assert!(!line.let_in(&s, T0));
         assert_eq!(states(&line), [Held, Held]);
+    }
+
+    #[test]
+    fn a_check_is_proving_from_its_start_to_its_end() {
+        let s = state();
+        let mut line = line();
+        line.join(start(StartKind::Build, 7), T0);
+        let play = line.join(start(StartKind::Check, 1), T0);
+        assert_eq!(line.proving(), None, "it waits");
+        assert!(line.let_in(&s, T0));
+        assert_eq!(line.proving(), Some((1, true)));
+        line.leave(play);
+        assert_eq!(line.proving(), None, "it has ended");
+        let suite = Start { what: Some("npm test".into()), ..start(StartKind::Check, 2) };
+        line.join(suite, T0);
+        assert!(line.let_in(&s, T0));
+        assert_eq!(line.proving(), Some((2, false)));
     }
 
     #[test]

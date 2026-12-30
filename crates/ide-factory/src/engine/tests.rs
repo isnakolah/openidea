@@ -6,6 +6,7 @@ use ide_core::error::ErrorKind;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+mod kind;
 mod on_word;
 mod quick;
 mod repositories;
@@ -131,7 +132,9 @@ impl World {
     ) -> IdeResult<R> {
         self.now += 1000.0;
         let mut after = self.state.clone();
+        let kinds = crate::kinds::built_in();
         let mut c = Change::new(&mut after, actor, self.now);
+        c.kinds = &kinds;
         c.proof = Arc::new(self.proof.clone());
         c.open.clone_from(&self.effects);
         c.facts = facts;

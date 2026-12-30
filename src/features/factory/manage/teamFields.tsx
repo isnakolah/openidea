@@ -1,10 +1,11 @@
 /** The rows of facts on Team and delegation: a value, or the field it becomes in the same place. */
 import clsx from "clsx";
 import { useId, useState, type ClipboardEvent, type ReactNode } from "react";
-import { useI18n, useTx } from "@/platform/i18n";
-import type { Delegation } from "@/platform/ipc";
+import { tx as translate, useI18n, useTx } from "@/platform/i18n";
+import type { Delegation, FactoryKind, FactorySnapshot } from "@/platform/ipc";
 import { Input, Select, type SelectOption } from "@/ui";
 import { now } from "../shared/format";
+import { kindOptions, useKinds } from "../shared/kinds";
 import { TaskRef } from "../shared/ui";
 import { dateOf } from "./limits";
 import { keyTip } from "./rowKeys";
@@ -30,8 +31,17 @@ export const Tasks = ({ ids }: { ids: readonly number[] }) =>
 
 const wrongId = (id: string) => `${id}-wrong`;
 
-/** `id`: of the field the name belongs to. */
-function Fact({ name, id, wrong, children }: { name: string; id?: string; wrong?: string; children: ReactNode }) {
+interface FactProps {
+  name: string;
+  /** Of the field the name belongs to. */
+  id?: string;
+  wrong?: string;
+  /** What saving the field does, under it. */
+  does?: string | null;
+  children: ReactNode;
+}
+
+function Fact({ name, id, wrong, does, children }: FactProps) {
   return (
     <div className={styles.fact}>
       <dt>{id ? <label htmlFor={id}>{name}</label> : name}</dt>
@@ -41,6 +51,11 @@ function Fact({ name, id, wrong, children }: { name: string; id?: string; wrong?
           <span id={wrongId(id)} role="alert">
             {wrong}
           </span>
+        </dd>
+      )}
+      {does && (
+        <dd className={styles.does}>
+          <span role="status">{does}</span>
         </dd>
       )}
     </div>
@@ -180,6 +195,78 @@ export function PickFact<V extends string>({ name, value, choices, edit, onPick,
       )}
       {children}
       {picked?.note && <Note mono={picked.mono}>{picked.note}</Note>}
+    </Fact>
+  );
+}
+
+// The kind of software
+
+/** Whose rules the members get, by the kind; one the project describes goes by its name. */
+const RULES_OF: Record<string, string> = {
+  web: "When you save: members get the rules of a web app at their next turn.",
+  service: "When you save: members get the rules of a service at their next turn.",
+  library: "When you save: members get the rules of a library or command line tool at their next turn.",
+  game: "When you save: members get the rules of a game at their next turn.",
+};
+
+/** What saving `to` does. Play tests stay what they are between kinds that both have them. */
+function kindDoes(to: FactoryKind, open: number): string {
+  const rules = RULES_OF[to.id];
+  const again = to.prover === "play" ? 0 : open;
+  return [
+    rules ? translate(rules) : translate`When you save: members get the rules of “${to.title}” at their next turn.`,
+    again === 1 && translate("1 play test still open is asked for again."),
+    again > 1 && translate`${again} play tests still open are asked for again.`,
+    translate("Finished work and its proofs stay."),
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/** What decided the kind; a factory from before does not know. */
+function KindFrom({ kind, kindFrom: from }: Pick<FactorySnapshot, "kind" | "kindFrom">) {
+  const tx = useTx();
+  if (!from) return null;
+  if (from.type === "person") return <Note>{tx("you chose it")}</Note>;
+  return (
+    <span className={styles.note}>
+      {tx`read as ${tx(kind.title)} from`}{" "}
+      <code tabIndex={0} {...keyTip(from.path)}>
+        {from.path}
+      </code>
+    </span>
+  );
+}
+
+function KindField({ id, factory, edit }: { id: string; factory: FactorySnapshot; edit: Editing }) {
+  const tx = useTx();
+  const offered = useKinds();
+  const { kind: has } = factory;
+  const kinds = offered.some((k) => k.id === has.id) ? offered : [has, ...offered];
+  const to = kinds.find((k) => k.id === edit.draft.kind);
+  return (
+    <Fact name={tx("Kind")} id={id} does={to && to.id !== has.id ? kindDoes(to, factory.openPlayTests ?? 0) : null}>
+      <Select
+        id={id}
+        className={styles.kind}
+        aria-label="Kind"
+        value={edit.draft.kind}
+        options={kindOptions(kinds)}
+        onChange={(kind) => edit.set({ kind })}
+      />
+      <KindFrom {...factory} />
+    </Fact>
+  );
+}
+
+export function KindFact({ factory, edit }: { factory: FactorySnapshot; edit: Editing | null }) {
+  const tx = useTx();
+  const id = useId();
+  if (edit) return <KindField id={id} factory={factory} edit={edit} />;
+  return (
+    <Fact name={tx("Kind")}>
+      <span className={clsx(styles.value, styles.kindShown)}>{tx(factory.kind.title)}</span>
+      <KindFrom {...factory} />
     </Fact>
   );
 }

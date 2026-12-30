@@ -738,6 +738,9 @@ pub struct State {
     pub title: String,
     /// [`FactoryKind::id`].
     pub kind: String,
+    /// What decided it; a record from before doesn't say.
+    #[serde(default)]
+    pub kind_from: Option<KindFrom>,
     /// Grows with every change.
     pub revision: u32,
     pub external: ExternalMode,
@@ -813,6 +816,7 @@ impl State {
             project_id: project_id.into(),
             title: title.into(),
             kind: kind.into(),
+            kind_from: None,
             revision: 0,
             external: ExternalMode::None,
             paused: false,

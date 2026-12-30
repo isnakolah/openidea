@@ -16,6 +16,7 @@ const LEFT: &str = "The factory started without tasks.";
 /// The record an accepted review begins with. `without_tasks`: the plan's open cards are set aside.
 pub(crate) fn begin(title: &str, setup: &Setup, without_tasks: bool, now: f64) -> State {
     let mut state = State::new(&setup.id, title, &setup.kind.id);
+    state.kind_from = setup.kind_from.clone();
     state.external = setup.external;
     state.plan = Plan { revision: 1, approved_ms: Some(now), changes: Vec::new(), met: None, ..setup.plan.clone() };
     state.delegation = setup.delegation.clone();

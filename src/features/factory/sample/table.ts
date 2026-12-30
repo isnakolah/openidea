@@ -27,6 +27,32 @@ export const webKind: FactoryKind = {
   runners: ["browser"],
 };
 
+const serviceKind: FactoryKind = {
+  id: "service",
+  title: "Service",
+  surface: "http",
+  surfaceTitle: "HTTP",
+  productWord: "In the service",
+  testerWord: "Tester",
+  stages: ["Idea", "Plan", "Contract", "First endpoint", "Build", "Trial", "Hardening", "Release", "Live"],
+  prover: "flow",
+  pins: false,
+  runners: ["http"],
+};
+
+const libraryKind: FactoryKind = {
+  id: "library",
+  title: "Library or command line tool",
+  surface: "terminal",
+  surfaceTitle: "Terminal",
+  productWord: "In the package",
+  testerWord: "Tester",
+  stages: ["Idea", "Plan", "Interface", "First use", "Build", "Trial", "Documentation", "Release", "Live"],
+  prover: "tests",
+  pins: false,
+  runners: ["tests"],
+};
+
 export const gameKind: FactoryKind = {
   id: "game",
   title: "Game",
@@ -40,7 +66,10 @@ export const gameKind: FactoryKind = {
   runners: ["godot"],
 };
 
-const stages = (kind: FactoryKind, current: number): Stage[] =>
+/** In the order the host has them. */
+export const KINDS: readonly FactoryKind[] = [webKind, serviceKind, libraryKind, gameKind];
+
+export const stages = (kind: FactoryKind, current: number): Stage[] =>
   kind.stages.map((title, i) => ({
     id: title.toLowerCase().replace(/ /g, "-"),
     title,
@@ -241,6 +270,7 @@ export function tableForTwo(over: Partial<FactorySnapshot> = {}): FactorySnapsho
     title: "Table for Two",
     revision: 118,
     kind: webKind,
+    kindFrom: { type: "file", path: "package.json" },
     host: {
       kind: "server",
       name: "atlas",
@@ -563,6 +593,8 @@ export function coinRun(over: Partial<FactorySnapshot> = {}): FactorySnapshot {
     title: "Coin Run",
     revision: 31,
     kind: gameKind,
+    kindFrom: { type: "file", path: "project.godot" },
+    openPlayTests: 2,
     host: {
       kind: "thisComputer",
       name: "This Mac",

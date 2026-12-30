@@ -2916,6 +2916,7 @@ fn twice(action: &FactoryAction) -> Twice {
         | A::SetLimits { .. }
         | A::SetDelegation { .. }
         | A::SetTeam { .. }
+        | A::SetKind { .. }
         | A::SetPlan { .. }
         | A::AnswerProposal { .. }
         | A::ReopenProposal { .. }

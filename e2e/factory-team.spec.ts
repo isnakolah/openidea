@@ -112,6 +112,25 @@ test("a menu takes Escape for itself, then the keyboard saves and Undo takes it 
   done();
 });
 
+for (const width of [1440, 900])
+  test(`the kind is corrected, and Undo takes it back, ${width}`, async ({ page }) => {
+    const done = await open(page, "FactoryTeam", width);
+    const facts = page.getByRole("region", { name: "What you delegated to the Lead" });
+    await expect(facts.locator("dd").first()).toContainText("read as Web app from package.json");
+    await button(page, "Edit").click();
+    await button(page, "Kind").click();
+    await page.getByRole("option", { name: "Library or command line tool" }).click();
+    await expect(facts.getByRole("status")).toHaveText(
+      "When you save: members get the rules of a library or command line tool at their next turn. Finished work and its proofs stay.",
+    );
+    expect(await tooWide(page, "Team and delegation")).toEqual([]);
+    await button(page, "Save").click();
+    await expect(facts.locator("dd").first()).toContainText("you chose it");
+    await button(page, "Undo").last().click();
+    await expect(facts.locator("dd").first()).toContainText("Web app");
+    done();
+  });
+
 test("no menu of the form lets Escape through to it, and a changed form asks first", async ({ page }) => {
   const done = await open(page, "FactoryTeam");
   await button(page, "Edit").press("Enter");

@@ -1,8 +1,9 @@
 import { act as reactAct, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { FactoryAction, FactorySnapshot, RoleSetup } from "@/platform/ipc";
+import { setLocale } from "@/platform/i18n";
+import { IpcError, type FactoryAction, type FactorySnapshot, type RoleSetup } from "@/platform/ipc";
 import { at } from "../sample/people";
-import { leadChange, tableForTwo } from "../sample/table";
+import { gameKind, KINDS, leadChange, tableForTwo, webKind } from "../sample/table";
 import { offer, OLDER_ONLY } from "../sample/models";
 import { setNow } from "../shared/format";
 import { useModels } from "../shared/models";
@@ -17,7 +18,14 @@ import { ordersFactory } from "../sample/factory";
 import { noHealth } from "../sample/health";
 import { TeamPage } from "./TeamPage";
 
-const client = vi.hoisted(() => ({ snapshot: vi.fn(), task: vi.fn(), act: vi.fn(), health: vi.fn(), models: vi.fn() }));
+const client = vi.hoisted(() => ({
+  snapshot: vi.fn(),
+  task: vi.fn(),
+  act: vi.fn(),
+  health: vi.fn(),
+  models: vi.fn(),
+  kinds: vi.fn(),
+}));
 vi.mock("../client", () => ({ factoryClient: () => client }));
 const notify = vi.hoisted(() => vi.fn());
 vi.mock("@/workbench/contributions", async (original) => ({
@@ -108,12 +116,20 @@ beforeEach(() => {
   client.snapshot.mockImplementation(async () => host);
   client.health.mockResolvedValue({ rules: [] });
   client.models.mockResolvedValue([]);
+  client.kinds.mockResolvedValue(KINDS);
   useModels.setState(useModels.getInitialState(), true);
   client.act.mockImplementation(async (action: FactoryAction) => {
     if (action.type === refuses) throw new Error("The factory is being restored");
     if (action.type === "setTeam") host = { ...host, team: action.team };
     if (action.type === "setDelegation") host = { ...host, delegation: action.delegation };
     if (action.type === "setLimits") host = { ...host, limits: action.limits };
+    if (action.type === "setKind")
+      host = {
+        ...host,
+        kind: KINDS.find((k) => k.id === action.kind)!,
+        kindFrom: { type: "person" },
+        openPlayTests: 0,
+      };
     return done;
   });
   useManage.setState({ ...useManage.getInitialState(), overlays: true }, true);
@@ -511,6 +527,112 @@ describe("editing", () => {
       commit: { largerThanKb: 5120, lastLine: "signedOff", never: [".openidea/**", ".env*"] },
       ownFiles: "inHistory",
     });
+  });
+});
+
+describe("the kind of software", () => {
+  const FILE = "fixtures/godot-csharp/project.godot";
+  const game = (over: Partial<FactorySnapshot> = {}) =>
+    orders({ kind: gameKind, kindFrom: { type: "file", path: FILE }, openPlayTests: 2, ...over });
+  const part = () => screen.getByRole("region", { name: "What you delegated to the Lead" });
+  const refuseKind = (why: "merging" | "playTest" | "check", task: number) => {
+    const takes = client.act.getMockImplementation()!;
+    client.act.mockImplementation(async (action: FactoryAction) => {
+      if (action.type !== "setKind") return takes(action);
+      throw new IpcError({ kind: "unavailable", message: "No", data: { type: "kindRefused", why, task } });
+    });
+  };
+
+  it("stands first in one line, with the file it was read from", async () => {
+    await show(game());
+    expect(part().querySelector("dt")).toHaveTextContent("Kind");
+    expect(part().querySelector("dd")).toHaveTextContent(`Gameread as Game from ${FILE}`);
+    expect(client.kinds).not.toHaveBeenCalled();
+  });
+
+  it("says when a person chose it, and nothing in a factory from before", async () => {
+    await show(game({ kindFrom: { type: "person" } }));
+    expect(part().querySelector("dd")).toHaveTextContent("you chose it");
+    await reactAct(async () => useFactory.setState({ factory: game({ kindFrom: undefined }) }));
+    expect(part().querySelector("dd")!.textContent).toBe("Game");
+  });
+
+  it("says what Save will do, and counts play tests only where some are open", async () => {
+    await show(game());
+    await press("Edit");
+    expect(within(part()).queryByRole("status")).toBeNull();
+    await choose("Kind", "Web app");
+    expect(within(part()).getByRole("status")).toHaveTextContent(
+      "When you save: members get the rules of a web app at their next turn. 2 play tests still open are asked for again. Finished work and its proofs stay.",
+    );
+    expect(acted()).toEqual([]);
+    await reactAct(async () => useFactory.setState({ factory: game({ openPlayTests: 1 }) }));
+    expect(within(part()).getByRole("status")).toHaveTextContent("1 play test still open is asked for again.");
+    await reactAct(async () => useFactory.setState({ factory: game({ openPlayTests: undefined }) }));
+    expect(within(part()).getByRole("status")).toHaveTextContent(
+      "at their next turn. Finished work and its proofs stay.",
+    );
+    await choose("Kind", "Game");
+    expect(within(part()).queryByRole("status")).toBeNull();
+  });
+
+  it("offers the kinds of the project by their own names", async () => {
+    client.kinds.mockResolvedValue([...KINDS, { ...webKind, id: "firmware", title: "Firmware" }]);
+    await show(game());
+    await press("Edit");
+    await choose("Kind", "Firmware");
+    expect(within(part()).getByRole("status")).toHaveTextContent("members get the rules of “Firmware” at their next");
+  });
+
+  it("is saved after the rest, and Undo takes it back", async () => {
+    await show(game());
+    await press("Edit");
+    await choose("Kind", "Service");
+    type("Goal", "Orders by phone");
+    await press("Save");
+    expect(acted().map((a) => a.type)).toEqual(["setDelegation", "setKind"]);
+    expect(part().querySelector("dd")).toHaveTextContent("Serviceyou chose it");
+    await reactAct(async () => lastNotice().actions![0]!.run());
+    expect(acted().at(-1)).toEqual({ type: "setKind", kind: "game" });
+    expect(host.delegation.goal).toBe("Usable checkout and menu");
+  });
+
+  it.each([
+    ["merging", 43, "#43 is being merged right now."],
+    ["playTest", 49, "A play test of #49 is running."],
+    ["check", 49, "A check of #49 is running."],
+  ] as const)("says why it is not saved (%s), saves the rest and keeps the choice", async (why, task, said) => {
+    refuseKind(why, task);
+    await show(game());
+    await press("Edit");
+    await choose("Kind", "Web app");
+    await choose("Effort of Builder", "Medium");
+    await press("Save");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      `The team is saved. The kind is not saved. ${said} Try again when it is done. Your changes are still here.`,
+    );
+    expect(host.team[1]!.effort).toBe("medium");
+    expect(button("Kind")).toHaveTextContent("Web app");
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("asks when somebody else corrected it meanwhile", async () => {
+    await show(game());
+    await press("Edit");
+    await choose("Kind", "Web app");
+    const service = KINDS.find((k) => k.id === "service")!;
+    await reactAct(async () => useFactory.setState({ factory: game({ kind: service }) }));
+    expect(screen.getByText("Kind is now Service.")).toBeInTheDocument();
+  });
+
+  it("speaks Chinese", async () => {
+    await setLocale("zh");
+    try {
+      await show(game());
+      expect(screen.getByText("类型").closest("div")).toHaveTextContent(`游戏识别为游戏，依据 ${FILE}`);
+    } finally {
+      await setLocale("en");
+    }
   });
 });
 

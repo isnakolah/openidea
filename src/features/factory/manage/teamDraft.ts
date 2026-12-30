@@ -6,9 +6,11 @@ import type {
   FactoryAction,
   FactoryHost,
   FactorySnapshot,
+  IdeError,
   Limits,
   RoleSetup,
 } from "@/platform/ipc";
+import { IpcError } from "@/platform/ipc";
 import { factoryClient } from "../client";
 import { type RepositoryId, type WithRepositories } from "../shared/repositoryTypes";
 import { refreshFactory, useFactory } from "../store";
@@ -21,6 +23,8 @@ export interface Terms {
   limits: Limits;
   /** The repositories beside home the team works in; none while home is alone. */
   repositories: PlacesThere[];
+  /** The id of the kind of software. */
+  kind: string;
 }
 
 /** How many work at once in one repository, within what this machine takes. */
@@ -31,7 +35,7 @@ export interface PlacesThere {
   testers: number;
 }
 
-type Has = Pick<FactorySnapshot, "projectId" | "team" | "delegation" | "limits"> & WithRepositories;
+type Has = Pick<FactorySnapshot, "projectId" | "team" | "delegation" | "limits" | "kind"> & WithRepositories;
 
 export const termsOf = (factory: Has): Terms => ({
   team: factory.team,
@@ -43,6 +47,7 @@ export const termsOf = (factory: Has): Terms => ({
     builders: terms.builders,
     testers: terms.testers,
   })),
+  kind: factory.kind.id,
 });
 
 /** Commit messages read like the ones before them. */
@@ -162,13 +167,14 @@ export interface TeamDraft {
   places: PlacesDraft;
   /** Everything that is chosen, not typed. */
   chosen: Delegation;
+  kind: string;
 }
 
 const listOf = (d: Delegation, field: ListField) => (field === "never" ? commitRulesOf(d).never : d[field]);
 
 const targetOf = ({ landing }: Delegation) => (landing?.type === "pullRequest" ? (landing.target ?? "") : "");
 
-export function draftFrom({ team, delegation, limits, repositories }: Terms): TeamDraft {
+export function draftFrom({ team, delegation, limits, repositories, kind }: Terms): TeamDraft {
   return {
     roles: team.map((r) => ({ ...roleDraft(r), count: String(placesOfRole(r, limits)) })),
     goal: delegation.goal,
@@ -184,6 +190,7 @@ export function draftFrom({ team, delegation, limits, repositories }: Terms): Te
       repositories.map((r) => [r.id, { builders: String(r.builders), testers: String(r.testers) }]),
     ),
     chosen: delegation,
+    kind,
   };
 }
 
@@ -281,7 +288,8 @@ export function readDraft(draft: TeamDraft, base: Terms, nowMs: number, host: Fa
       : {}),
   };
   const right = team && Object.keys(errors).length === 0 && Object.keys(places).length === 0;
-  return { terms: right ? { team, delegation, limits, repositories } : null, roles: read.errors, errors, places };
+  const terms = right ? { team, delegation, limits, repositories, kind: draft.kind } : null;
+  return { terms, roles: read.errors, errors, places };
 }
 
 // What changed
@@ -291,6 +299,7 @@ interface Patch {
   delegation: Partial<Delegation>;
   limits: Partial<Limits>;
   repositories: { of: RepositoryId; to: Partial<PlacesThere> }[];
+  kind?: string;
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -314,6 +323,7 @@ export const changes = (from: Terms, to: Terms): Patch => ({
     const over = changed(r, to.repositories.find(({ id }) => id === r.id) ?? r);
     return Object.keys(over).length ? [{ of: r.id, to: over }] : [];
   }),
+  ...(from.kind !== to.kind && { kind: to.kind }),
 });
 
 export const applied = (patch: Patch, now: Terms): Terms => ({
@@ -324,14 +334,20 @@ export const applied = (patch: Patch, now: Terms): Terms => ({
   delegation: { ...now.delegation, ...patch.delegation },
   limits: { ...now.limits, ...patch.limits },
   repositories: now.repositories.map((r) => ({ ...r, ...patch.repositories.find(({ of }) => of === r.id)?.to })),
+  kind: patch.kind ?? now.kind,
 });
 
-/** The repositories last: their counts keep within the limits. */
-const STEPS = ["team", "delegation", "limits", "repositories"] as const;
+/**
+ * The repositories after the limits their counts keep within. The kind last: what runs can hold it up, and the rest
+ * is saved then.
+ */
+const STEPS = ["team", "delegation", "limits", "repositories", "kind"] as const;
 type Step = (typeof STEPS)[number];
 
-const touches = (patch: Patch, step: Step) =>
-  step === "team" || step === "repositories" ? patch[step].length > 0 : Object.keys(patch[step]).length > 0;
+function touches(patch: Patch, step: Step): boolean {
+  if (step === "kind") return patch.kind !== undefined;
+  return step === "team" || step === "repositories" ? patch[step].length > 0 : Object.keys(patch[step]).length > 0;
+}
 
 export const isEmpty = (patch: Patch) => !STEPS.some((step) => touches(patch, step));
 
@@ -340,6 +356,7 @@ function actionOf(step: Step, patch: Patch, terms: Terms, factory: Has, undo: bo
   if (step === "team") return { type: "setTeam", team: terms.team };
   if (step === "delegation") return { type: "setDelegation", delegation: terms.delegation };
   if (step === "limits") return { type: "setLimits", limits: terms.limits };
+  if (step === "kind") return { type: "setKind", kind: terms.kind };
   const [first, ...also] = patch.repositories.flatMap(({ of }) => {
     const has = factory.repositories?.find((r) => r.id === of);
     const to = terms.repositories.find((r) => r.id === of);
@@ -355,7 +372,7 @@ function actionOf(step: Step, patch: Patch, terms: Terms, factory: Has, undo: bo
 export interface Sent {
   done: Step[];
   /** The factory took the steps before it and none after it. */
-  refused: { step: Step; why: string; repositories: RepositoryId[] } | null;
+  refused: { step: Step; why: string; data: IdeError["data"]; repositories: RepositoryId[] } | null;
 }
 
 /**
@@ -376,7 +393,8 @@ export async function send(patch: Patch, factory: FactorySnapshot, undo = false)
       sent.done.push(step);
     } catch (e) {
       const repositories = step === "repositories" ? patch.repositories.map(({ of }) => of) : [];
-      sent.refused = { step, why: e instanceof Error ? e.message : String(e), repositories };
+      const data = e instanceof IpcError ? e.data : null;
+      sent.refused = { step, why: e instanceof Error ? e.message : String(e), data, repositories };
       break;
     }
   }

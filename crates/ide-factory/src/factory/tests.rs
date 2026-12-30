@@ -58,6 +58,7 @@ fn setup(found: Vec<FoundTask>) -> Setup {
         corrections: vec![],
         questions: vec![],
         kind,
+        kind_from: None,
         host: host(),
         plan: Plan { outcome: "People can book".into(), ..state.plan },
         delegation: state.delegation,
@@ -687,6 +688,54 @@ async fn nobody_hands_over_by_describing_it_and_proof_is_what_was_recorded() {
     let card = std::fs::read_dir(place.file(".openidea/factory/cards")).unwrap().flatten().next().unwrap();
     assert!(std::fs::read_to_string(card.path()).unwrap().contains("Landed as Version 1"));
     assert!(place.file(".openidea/factory/versions.jsonl").exists());
+}
+
+#[tokio::test]
+async fn a_corrected_kind_is_in_the_history_and_the_agreement_and_survives_a_restart() {
+    let place = Place::new();
+    let read = KindFrom::File { path: "web/index.html".into() };
+    let f = place.activate(Setup { kind_from: Some(read.clone()), ..setup(vec![]) }).await;
+    let set = |kind: &str| FactoryAction::SetKind { kind: kind.into() };
+    let agreement = || std::fs::read_to_string(place.file(".openidea/factory/factory.toml")).unwrap();
+    let shown = f.snapshot(host()).await.unwrap();
+    assert_eq!((shown.kind.id.as_str(), shown.kind_from), ("web", Some(read)));
+
+    let revision = state(&f).await.revision;
+    f.act(Actor::Person, ask("r1", set("web"))).await.unwrap();
+    assert!(f.act(lead(), ask("r2", set("service"))).await.is_err());
+    assert!(f.act(Actor::Person, ask("r3", set("spaceship"))).await.is_err());
+    assert_eq!(state(&f).await.revision, revision, "nothing was recorded");
+    assert!(agreement().contains("kind = \"web\""), "{}", agreement());
+
+    f.act(Actor::Person, ask("r4", set("service"))).await.unwrap();
+    let past = f.events(20).await.unwrap();
+    assert_eq!(past.iter().filter(|e| e.what == "setKind").count(), 1);
+    assert!(agreement().contains("kind = \"service\""), "{}", agreement());
+    f.close().await.unwrap();
+    drop(f);
+    let f = place.open().await;
+    let shown = f.snapshot(host()).await.unwrap();
+    assert_eq!((shown.kind.id.as_str(), shown.kind_from), ("service", Some(KindFrom::Person)));
+}
+
+#[tokio::test]
+async fn a_kind_the_project_describes_can_be_chosen_as_soon_as_it_is_there() {
+    let place = Place::new();
+    let f = place.activate(setup(vec![])).await;
+    let folder = place.file(".openidea/factory/kinds");
+    std::fs::create_dir_all(&folder).unwrap();
+    let own = "id = \"firmware\"\ntitle = \"Firmware\"\nsurface = \"terminal\"\nsurface_title = \"Terminal\"\n\
+               product_word = \"On the board\"\nstages = [\"Idea\", \"Build\"]\nprover = \"tests\"\n";
+    std::fs::write(folder.join("firmware.toml"), own).unwrap();
+    f.act(Actor::Person, ask("r1", FactoryAction::SetKind { kind: "firmware".into() })).await.unwrap();
+    assert_eq!(f.snapshot(host()).await.unwrap().kind.title, "Firmware");
+}
+
+#[test]
+fn a_state_from_before_says_nothing_of_what_decided_the_kind() {
+    let mut old = serde_json::to_value(project(1, 1)).unwrap();
+    assert!(old.as_object_mut().unwrap().remove("kindFrom").is_some());
+    assert_eq!(serde_json::from_value::<State>(old).unwrap().kind_from, None);
 }
 
 #[tokio::test]

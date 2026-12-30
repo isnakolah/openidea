@@ -82,6 +82,9 @@ pub fn rules(state: &State, member: &Member) -> String {
             hash.update(text.as_bytes());
         }
     }
+    if state.kind == super::game::kind().id {
+        hash.update(b"game");
+    }
     // How Built is filled decides what design_capture takes, and a session keeps the tools it began with.
     hash.update(on_built(state, member.role).as_bytes());
     if matches!(member.role, Role::Builder | Role::Specialist) && !quick {
@@ -1494,6 +1497,11 @@ pub fn wake(state: &State, member: &Member, deliveries: &[String]) -> String {
     } else {
         out.push_str("Go on with your work if this lets you. If not, end your turn without a message.");
     }
+    let told_kind = |m: &&Message| engine::kind::is_told(m) && m.deliveries.iter().any(|d| deliveries.contains(&d.id));
+    if state.kind == super::game::kind().id && state.messages.iter().any(|m| told_kind(&m)) {
+        let rules = if is_quick(state, member) { GAME.split_inclusive('\n').next().unwrap_or_default() } else { GAME };
+        let _ = write!(out, "\n\nThe rules for a game:\n{}", rules.trim_end());
+    }
     if member.role == Role::Lead {
         let theirs = |m: &&Message| m.author == "You" && m.deliveries.iter().any(|d| deliveries.contains(&d.id));
         let informs = |m: &Message| m.deliveries.iter().all(|d| d.state == DeliveryState::ForInformation);
@@ -2045,6 +2053,40 @@ mod tests {
         state.design.built_by = by;
         state.design.capture = (by == DesignBuiltBy::Command).then(|| "pnpm capture --only {frames}".into());
         state
+    }
+
+    #[test]
+    fn a_corrected_kind_brings_its_rules_and_takes_the_old_ones() {
+        let kinds = ide_factory::kinds::built_in();
+        let mut state = orders();
+        state.kind = "game".into();
+        let mut record = TaskRecord::new(1, "Open the gate", 0.0);
+        let builder = of_role(&state, Role::Builder).name;
+        record.lease = Some(ide_factory::state::Lease { member: builder.clone(), generation: 1, until_ms: 1.0 });
+        record.card.state = TaskState::Building;
+        state.tasks.insert(1, record);
+        let correct = |state: &mut State, kind: &str| {
+            let mut c = Change::new(state, &Actor::Person, 1.0);
+            c.kinds = &kinds;
+            engine::apply(&mut c, FactoryAction::SetKind { kind: kind.into() }).unwrap();
+            let told = state.messages.iter().rev().find(|m| engine::kind::is_told(m)).expect("the Builder is told");
+            assert_eq!(told.deliveries[0].member.as_deref(), Some(builder.as_str()));
+            told.deliveries[0].id.clone()
+        };
+        let member = of_role(&state, Role::Builder);
+        let told = |state: &State| role(state, &member, Path::new("/w"));
+        let before = rules(&state, &member);
+        assert!(told(&state).contains(GAME));
+
+        let word = correct(&mut state, "web");
+        assert!(!told(&state).contains(GAME));
+        assert_ne!(rules(&state, &member), before, "the next session begins anew");
+        assert!(!wake(&state, &member, &[word]).contains(GAME.trim_end()));
+
+        let word = correct(&mut state, "game");
+        assert!(told(&state).contains(GAME));
+        assert_eq!(rules(&state, &member), before);
+        assert!(wake(&state, &member, &[word]).contains(GAME.trim_end()), "its session has none of them");
     }
 
     #[test]

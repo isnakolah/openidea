@@ -2196,6 +2196,16 @@ pub(crate) fn kept_out() -> OwnFiles {
     OwnFiles::KeptOut
 }
 
+/// What decided a factory's kind.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum KindFrom {
+    /// It was read from this file, relative to the project.
+    File { path: String },
+    /// The person chose it.
+    Person,
+}
+
 /// How finished work lands.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
@@ -2429,6 +2439,12 @@ ipc! {
         title: String,
         revision: u32,
         kind: FactoryKind,
+        /// What decided the kind; `None` where nothing says it.
+        #[serde(default)]
+        kind_from: Option<KindFrom>,
+        /// Play tests of unfinished work that a kind without play tests would have proven anew.
+        #[serde(default)]
+        open_play_tests: u32,
         host: FactoryHost,
         /// Another tool (Quipu) stays in charge: the board only reads.
         external: ExternalMode,
@@ -2889,6 +2905,8 @@ ipc! {
         corrections: Vec<Correction>,
         questions: Vec<SetupQuestion>,
         kind: FactoryKind,
+        #[serde(default)]
+        kind_from: Option<KindFrom>,
         host: FactoryHost,
         plan: Plan,
         delegation: Delegation,
@@ -3356,6 +3374,11 @@ pub enum FactoryAction {
     },
     SetTeam {
         team: Vec<RoleSetup>,
+    },
+    /// Corrects what kind of software the project is ([`FactoryKind::id`]). Refused with
+    /// [`ide_core::error::ErrorData::KindRefused`] while a task is merged or a check runs.
+    SetKind {
+        kind: String,
     },
     /// `revision` is the plan's own ([`Plan::revision`]).
     SetPlan {

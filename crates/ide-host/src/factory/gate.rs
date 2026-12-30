@@ -8,6 +8,7 @@ use super::permit;
 use super::runner::Running;
 use crate::Host;
 use ide_agent::{AgentTaskFactory, FactoryCall};
+use ide_core::error::KindRefusal;
 use ide_core::{CancellationToken, IdeError, IdeResult};
 use ide_factory::line::{self, Line, Start, StartNow, Yours};
 use ide_factory::{HoldReason, MemberState, StartKind, State, engine, limits};
@@ -265,6 +266,13 @@ pub async fn start_now(running: &Running, id: &str) -> IdeResult<()> {
     running.factory.read(|state| gate.let_in(state, super::now_ms())).await?;
     show(running).await;
     Ok(())
+}
+
+/// Why the kind of the factory can't change now: a proof runs that began by the old one.
+pub fn proof_runs(running: &Running) -> Option<IdeError> {
+    let (task, plays) = running.gate.line.lock().proving()?;
+    let why = if plays { KindRefusal::PlayTest } else { KindRefusal::Check };
+    Some(engine::kind::refused(why, task))
 }
 
 /// Waits in the place that `room` has in the line.
@@ -644,6 +652,34 @@ mod tests {
             let left: Vec<_> = queue.iter().map(|w| (w.id.as_deref(), w.yours)).collect();
             assert_eq!(left, [(Some(self.agents.as_str()), false)]);
         }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_running_proof_holds_the_kind_and_says_which_task() {
+        use ide_core::error::ErrorData;
+        let temp = tempfile::tempdir().unwrap();
+        let base = ide_core::canonicalize(temp.path()).unwrap();
+        let root = base.join("orders");
+        std::fs::create_dir(&root).unwrap();
+        let host = Host::new(crate::HostConfig::for_test(&base)).shared();
+        let running = super::super::testing::running(&host, &root).await;
+        assert!(proof_runs(&running).is_none());
+        let state = running.factory.read(State::clone).await.unwrap();
+        let play = Start { kind: StartKind::Check, task: Some(49), member: None, what: None };
+        let id = {
+            let mut line = running.gate.line.lock();
+            let look = line.look();
+            line.looked(look);
+            let now = super::super::now_ms();
+            let id = line.join(play, now);
+            assert!(line.admit(&state, now, |_, _| None));
+            id
+        };
+        let refusal = proof_runs(&running).unwrap();
+        assert_eq!(refusal.data, Some(ErrorData::KindRefused { why: KindRefusal::PlayTest, task: 49 }));
+        running.gate.line.lock().leave(id);
+        assert!(proof_runs(&running).is_none());
+        running.halt();
     }
 
     const SOON: Duration = Duration::from_secs(20);

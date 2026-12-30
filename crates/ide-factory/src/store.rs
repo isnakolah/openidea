@@ -1117,7 +1117,7 @@ mod tests {
         let new = new_in_2.into_iter().filter(|_| format < 2);
         let new_in_3 = ["$.repositories", "$.network", "$.connections", "$.notices"];
         let new = new.chain(new_in_3.into_iter().filter(|_| format < 3));
-        for field in new.chain(["$.designLocal"]) {
+        for field in new.chain(["$.designLocal", "$.kindFrom"]) {
             sqlx::query("UPDATE item SET json = json_remove(json, ?) WHERE kind = 'project'")
                 .bind(field)
                 .execute(&mut store.conn)
