@@ -127,8 +127,8 @@ export function placeOfStep(step: ToolEntry): string | null {
 
 /**
  * The design the last turn was about, read from its steps. Only for a turn that left no message in the factory's
- * record (`designInRecord`): an offer or a comparison names no place in its answer. `null` when it only read, or closed without
- * a word.
+ * record (`designInRecord`): an offer or a comparison names no place in its answer. `null` when it only read, or
+ * closed without a word.
  */
 export function designOfTurn(entries: readonly AgentEntry[]): string | null {
   const began = entries.findLastIndex((e) => e.type === "user" && !e.steered);
