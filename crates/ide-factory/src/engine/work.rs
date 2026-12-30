@@ -767,11 +767,16 @@ fn put_on_board(c: &mut Change<'_>, new: NewTask, from_design: bool) -> IdeResul
     if let Some(quick) = &mut task.quick {
         quick.by_person = c.is_person();
     }
+    let own_wish = task.quick.as_ref().is_some_and(|q| q.by_person);
     c.state.tasks.insert(id, task);
     c.touch(id);
     goal::repairs(c, id, &new.fixes)?;
     // There is more to do than what the person was asked to try.
-    goal::goes_further(c);
+    if own_wish {
+        goal::wished(c);
+    } else {
+        goal::goes_further(c);
+    }
     let by = c.author();
     let message = new.from_message.as_deref();
     for before in &new.after {

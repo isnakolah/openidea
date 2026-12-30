@@ -329,8 +329,11 @@ pub(super) fn answered(
     let quick = work::get_mut(c.state, task)?.quick.as_mut();
     let quick = quick.ok_or_else(|| IdeError::invalid("This question no longer needs an answer."))?;
     if d.id.starts_with(CAP) && !matches!(option, decide::TEST | decide::DROP) {
-        // Also where the last turn went far past it, or the limit is lower now.
-        quick.granted = (quick.granted + limit).max(quick.tokens);
+        quick.granted += limit;
+        // Where the last turn went far past it, or the limit is lower now, it would ask again at once.
+        if limit + quick.granted <= quick.tokens {
+            quick.granted = quick.tokens;
+        }
     }
     match option {
         decide::TEST => test_properly(c, task),

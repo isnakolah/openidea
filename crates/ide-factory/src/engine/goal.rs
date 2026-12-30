@@ -40,6 +40,15 @@ pub(super) fn goes_further(c: &mut Change<'_>) {
     decide::withdraw_goal(c);
 }
 
+/// The person made a quick task, a wish of its own: the Lead is not asked again about the board it knows. A
+/// goal that was being closed is closed anew, because the product changes.
+pub(super) fn wished(c: &mut Change<'_>) {
+    let asked = c.state.waiting().any(|d| d.task.is_none() && d.id.starts_with("goal-"));
+    if asked || c.state.book.closing.is_some() {
+        goes_further(c);
+    }
+}
+
 /// A task that was set aside is taken back. Set aside once more, it leaves the board the Lead was already
 /// asked about, so only the question to the person is asked anew.
 pub(super) fn taken_back(c: &mut Change<'_>) {

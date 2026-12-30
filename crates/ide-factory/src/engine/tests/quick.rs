@@ -376,6 +376,19 @@ fn it_asks_once_at_the_cap() {
 }
 
 #[test]
+fn going_on_far_past_the_cap_does_not_ask_again_at_once() {
+    let mut w = World::new(1, 1);
+    let id = w.wish(quick("Blue buttons"));
+    w.start_all();
+    w.as_host(|c| used(c, id, 400_000.0));
+    w.answer("goOn", None).unwrap();
+    assert_eq!(w.card_of(id).unwrap().quick.unwrap().cap, 550_000.0);
+    w.start_all();
+    w.as_host(|c| used(c, id, 401_000.0));
+    assert_eq!(w.is(id), TaskState::Building);
+}
+
+#[test]
 fn what_is_ready_is_not_asked_about_its_tokens() {
     let mut w = World::new(1, 1);
     let id = w.ready();
@@ -596,4 +609,14 @@ fn the_lead_plans_on_after_its_own_quick_tasks_and_not_after_the_persons() {
         assert_eq!(w.is(id), TaskState::Done);
         assert_eq!(told_lead(&w, "Nothing is planned or being built"), asked, "{by_person} {chooses}");
     }
+}
+
+#[test]
+fn a_quick_task_of_the_person_stops_the_closing_of_the_goal() {
+    let mut w = planned(1, &["Booking"]);
+    w.tick(1.0);
+    w.state.book.closing = Some(Default::default());
+    w.wish(quick("Blue buttons"));
+    // The Lead is asked for the goal again once it has landed.
+    assert!(w.state.book.closing.is_none() && w.state.book.fed.is_none());
 }
