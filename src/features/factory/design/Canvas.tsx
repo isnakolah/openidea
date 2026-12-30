@@ -640,8 +640,13 @@ export function DesignCanvas({ id, book, label, start, marked, faded, still, not
     };
   }, []);
 
+  /** On the canvas itself, and on nothing that stands over it. */
+  const isOn = ({ target }: { target: EventTarget }) =>
+    root.current!.contains(target as Element) && !(target as Element).closest(`[${UI}]`);
+
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    if ((e.target as Element).closest(`[${UI}]`) || !isShown) return;
+    // A menu of the canvas is outside it on the page, but its presses come here too.
+    if (!isOn(e) || !isShown) return;
     const p = pointOf(e);
     if (tried !== null) useCanvas.setState({ tried: null });
     if (!large) setEntered(true);
@@ -815,12 +820,12 @@ export function DesignCanvas({ id, book, label, start, marked, faded, still, not
       onPointerCancel={stop}
       onMouseDown={(e) => e.button === 1 && e.preventDefault()}
       onDoubleClick={(e) => {
-        if ((e.target as Element).closest(`[${UI}]`) || tool === "comment") return;
+        if (!isOn(e) || tool === "comment") return;
         const frame = frameOf(e);
         if (frame) openFrame(frame.key);
       }}
       onContextMenu={(e) => {
-        if ((e.target as Element).closest(`[${UI}]`)) return;
+        if (!isOn(e)) return;
         e.preventDefault();
         if (!large) return;
         const frame = frameOf(e);
