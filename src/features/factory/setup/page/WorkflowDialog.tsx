@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { useTx } from "@/platform/i18n";
 import type { Delegation, Setup } from "@/platform/ipc";
 import { Popup } from "@/ui";
+import { land } from "../../manage/land";
 import { WorkflowSteps } from "../../shared/WorkflowSteps";
 import { change } from "../plan/corrections";
 import { useSetup } from "../store";
@@ -23,9 +24,10 @@ export function WorkflowDialog({ setup, anchor, onClose }: WorkflowDialogProps) 
   const [chosen, setChosen] = useState<Delegation | null>(null);
   const latest = useRef<Delegation | null>(null);
 
-  // On the chosen one of the two; the popup itself would take the first.
+  // On the chosen one of the two; the popup itself would take the first. A tab that has just opened takes it back.
+  const opener = useRef(anchor);
   useLayoutEffect(() => {
-    panel.current?.querySelector<HTMLElement>('[role="radio"][tabindex="0"]')?.focus({ preventScroll: true });
+    land(panel.current?.querySelector<HTMLElement>('[role="radio"][tabindex="0"]'), undefined, opener.current);
   }, []);
 
   const send = async (delegation: Delegation) => {
