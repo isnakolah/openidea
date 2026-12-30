@@ -17,13 +17,13 @@ const session = (patch: Partial<TicketSession> = {}): TicketSession => ({
   stage: "Review",
   progress: "6/6",
   branch: "feature/ORD-719-round",
-  pr: { id: "8768", url: "https://dev.example.org/pullrequest/8768" },
+  pr: { id: "123", url: "https://dev.example.org/pullrequest/123" },
   openThreads: 1,
   openThread: {
-    id: 66944,
-    url: "https://dev.example.org/pullrequest/8768?discussionId=66944",
-    path: "src/Extensions/ScopeExtensions.cs",
-    line: 492,
+    id: 456,
+    url: "https://dev.example.org/pullrequest/123?discussionId=456",
+    path: "src/Extensions/OrderExtensions.cs",
+    line: 42,
   },
   updatedMs: 1,
   ...patch,
@@ -36,18 +36,18 @@ afterEach(() => {
 
 describe("the ticket tab's pull request", () => {
   it("names the open thread's place and opens the pull request on it", () => {
-    render(<OpenThreads session={session()} prId="8768" />);
+    render(<OpenThreads session={session()} prId="123" />);
     expect(screen.getByText(/1 thread open/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("link", { name: "ScopeExtensions.cs:492" }));
+    fireEvent.click(screen.getByRole("link", { name: "OrderExtensions.cs:42" }));
     expect(executeAction).toHaveBeenCalledWith("azureDevOps.pullRequest.open", {
-      id: 8768,
-      thread: 66944,
-      url: "https://dev.example.org/pullrequest/8768?discussionId=66944",
+      id: 123,
+      thread: 456,
+      url: "https://dev.example.org/pullrequest/123?discussionId=456",
     });
   });
 
   it("says nothing without open threads", () => {
-    const { container } = render(<OpenThreads session={session({ openThreads: 0 })} prId="8768" />);
+    const { container } = render(<OpenThreads session={session({ openThreads: 0 })} prId="123" />);
     expect(container.textContent).toBe("");
   });
 });

@@ -48,7 +48,7 @@ describe("votes", () => {
 
 describe("cards", () => {
   it("finds the pull request of a card", () => {
-    expect(cardPrId({ title: null, data: { pr: { provider: "azureDevOps", id: "8768", url: "" } } })).toBe(8768);
+    expect(cardPrId({ title: null, data: { pr: { provider: "azureDevOps", id: "123", url: "" } } })).toBe(123);
     expect(cardPrId({ title: "Your review of PR 8800", data: {} })).toBe(8800);
     expect(cardPrId({ title: "Review !8801", data: null })).toBe(8801);
     expect(cardPrId({ title: "Review", data: {} })).toBeNull();
@@ -60,7 +60,7 @@ describe("cards", () => {
     expect(absolutePath("/w/repo", "/abs/a.cs")).toBe("/abs/a.cs");
     expect(repoRelative("/w/repo", "/w/repo/sub", "a.cs")).toBe("sub/a.cs");
     expect(repoRelative("/w/repo", "/w/other", "a.cs")).toBeNull();
-    expect(fileRefLabel({ path: "src/x/ScopeExtensions.cs", line: 492 })).toBe("ScopeExtensions.cs:492");
+    expect(fileRefLabel({ path: "src/x/OrderExtensions.cs", line: 42 })).toBe("OrderExtensions.cs:42");
     expect(fileRefLabel({ path: "a.cs" })).toBe("a.cs");
   });
 

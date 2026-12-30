@@ -148,7 +148,7 @@ fn parses_iterations_and_changes() {
     let page: wire::IterationChanges = serde_json::from_str(include_str!("fixtures/pr_changes.json")).unwrap();
     let changes: Vec<AdoPrChange> = page.change_entries.into_iter().filter_map(AdoPrChange::from_wire).collect();
     assert_eq!(changes.len(), 8);
-    assert_eq!(changes[0].path, "source/.eventids.md");
+    assert_eq!(changes[0].path, "source/.notes.md");
     assert_eq!(changes[0].kind, AdoChangeKind::Modified);
     assert_eq!(changes[5].kind, AdoChangeKind::Added);
     let renamed = &changes[6];

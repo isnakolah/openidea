@@ -439,7 +439,7 @@ function TaskStageBar({ task, kind }: { task: AgentTask; kind: SessionRow["kind"
   return progress ? <StageBar stages={stages} progress={progress} tone={stageTone(kind, open)} /> : null;
 }
 
-/** `ScopeExtensions.cs:492`: the thread's file name and line. */
+/** `OrderExtensions.cs:42`: the thread's file name and line. */
 function threadPlace(path: string | null, line: number | null): string | null {
   if (!path) return null;
   return line ? `${basename(path)}:${line}` : basename(path);

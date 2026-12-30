@@ -196,7 +196,7 @@ function openPr(id: string, url: string, thread: number | null = null) {
 
 const fileName = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 
-/** `1 thread open · ScopeExtensions.cs:492` under the pull request's link; the place opens the thread. */
+/** `1 thread open · OrderExtensions.cs:42` under the pull request's link; the place opens the thread. */
 export function OpenThreads({ session, prId }: { session: TicketSession | undefined; prId: string }) {
   const t = useTx();
   const open = session?.openThreads ?? 0;

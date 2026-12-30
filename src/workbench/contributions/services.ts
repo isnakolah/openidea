@@ -313,7 +313,7 @@ export interface TicketSession {
   pr: { id: string; url: string } | null;
   /** The pull request's open threads, once Sessions or the ticket tab read them. */
   openThreads?: number | null;
-  /** The first open thread people wrote on a file, to point at: `ScopeExtensions.cs:492`. */
+  /** The first open thread people wrote on a file, to point at: `OrderExtensions.cs:42`. */
   openThread?: { id: number; url: string; path: string | null; line: number | null } | null;
   updatedMs: number;
 }

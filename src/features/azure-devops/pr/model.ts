@@ -28,7 +28,7 @@ export function prIdOfInput(input: EditorInput): number | null {
   return typeof id === "number" && Number.isInteger(id) && id > 0 ? id : null;
 }
 
-/** A positive integer from a number or a string (`8768`, `"8768"`, `"!8768"`, `"#8768"`). */
+/** A positive integer from a number or a string (`123`, `"123"`, `"!123"`, `"#123"`). */
 export function positiveInt(v: unknown): number | null {
   const n = typeof v === "number" ? v : typeof v === "string" ? Number(v.trim().replace(/^[!#]/, "")) : NaN;
   return Number.isInteger(n) && n > 0 ? n : null;
@@ -146,7 +146,7 @@ export function prFileOf(uri: string): PrFileTarget | null {
   }
 }
 
-/** The tab title of a pull request's file: `ScopeExtensions.cs @ PR 8768`. */
+/** The tab title of a pull request's file: `OrderExtensions.cs @ PR 123`. */
 export const prFileTitle = (t: Pick<PrFileTarget, "pr" | "path">) => `${fileName(t.path)} @ PR ${t.pr}`;
 
 // ---------------------------------------------------------------------------

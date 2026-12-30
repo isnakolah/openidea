@@ -44,7 +44,7 @@ export async function openPrTab(id: number, opts: { thread?: number | null; tab?
 
 const titles = new Map<string, FileDecoration>();
 
-/** Names the tab of a pull request file `ScopeExtensions.cs @ PR 8768`. */
+/** Names the tab of a pull request file `OrderExtensions.cs @ PR 123`. */
 function nameTab(uri: string, title: string) {
   if (titles.get(uri)?.tabTitle === title) return;
   titles.set(uri, { tabTitle: title, tooltip: title });

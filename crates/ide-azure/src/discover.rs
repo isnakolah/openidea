@@ -192,7 +192,7 @@ mod tests {
         let subs = vec![
             sub("1", "sub-orders-dev"),
             sub("2", "sub-orders-prod"),
-            sub("3", "sub-commgct-prod"),
+            sub("3", "sub-shared-prod"),
             sub("4", "sub-orders-nonprod"),
         ];
         let (word, with) = matching(&subs, &["IntegrationOrders".to_owned()]).expect("a match");
