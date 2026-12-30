@@ -99,7 +99,8 @@
         { "id": "usual", "title": "Pay and tip", "from": "factory-stories/story-page/usual" },
         { "id": "moved", "title": "One line pressed", "from": "factory-stories/story-page/usual" },
         { "id": "activity", "title": "In its activity", "from": "factory-stories/story-page/usual" },
-        { "id": "gone", "title": "In its activity, not in the book any more", "from": "factory-stories/story-page/usual" }
+        { "id": "built-since", "title": "In its activity, built since", "from": "factory-stories/story-page/usual" },
+        { "id": "gone", "title": "In its activity, thrown away since", "from": "factory-stories/story-page/usual" }
       ]
     },
     {
