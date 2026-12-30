@@ -1,5 +1,6 @@
 /** What is seen at a frame's place while its drawing comes and goes, as it does when the canvas zooms. */
 import { readFileSync } from "node:fs";
+import { StrictMode } from "react";
 import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { DesignDrawingOf } from "@/platform/ipc";
@@ -71,6 +72,33 @@ it.each([
   rerender(drawings(false));
   expect(page()).toBeNull();
   expect(below()).toBe(ground);
+});
+
+it("is not taken for painted before it was in view", async () => {
+  let tell = (_: boolean) => {};
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      constructor(told: (entries: { isIntersecting: boolean }[]) => void) {
+        tell = (isIntersecting) => told([{ isIntersecting }]);
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+  // Effects run twice, as while the product is developed: that takes nothing back.
+  render(<StrictMode>{drawings(true)}</StrictMode>);
+  await waitFor(() => expect(page()).not.toBeNull());
+  fireEvent.load(page()!);
+  tell(false);
+  await nextFrame();
+  await nextFrame();
+  expect(page()).not.toHaveAttribute("data-painted");
+  tell(true);
+  await nextFrame();
+  expect(page()).not.toHaveAttribute("data-painted");
+  await nextFrame();
+  expect(page()).toHaveAttribute("data-painted");
 });
 
 it("has the colour of the sheet as its ground, and shows no frame that is not painted", () => {

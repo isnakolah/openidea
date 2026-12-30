@@ -30,23 +30,41 @@ interface PaperProps {
  */
 const Paper = memo(function Paper({ html, title, size, scale, live, tabIndex = -1 }: PaperProps) {
   const doc = useMemo(() => frameDocument(html), [html]);
+  const page = useRef<HTMLIFrameElement>(null);
+  const [isLoaded, setLoaded] = useState(false);
   const [isPainted, setPainted] = useState(false);
-  const wait = useRef(0);
-  useEffect(() => () => cancelAnimationFrame(wait.current), []);
-  // It is told when it is loaded, which is before it is painted: that is done when the second frame begins.
-  const onLoad = () => {
-    cancelAnimationFrame(wait.current);
-    wait.current = requestAnimationFrame(() => {
-      wait.current = requestAnimationFrame(() => setPainted(true));
+  // It is told when it is loaded, which is before it is painted, and out of view it is not painted at all: that is
+  // done when the second frame in view begins.
+  useEffect(() => {
+    if (!isLoaded) return;
+    let wait = 0;
+    const paintedSoon = () => {
+      wait = requestAnimationFrame(() => {
+        wait = requestAnimationFrame(() => setPainted(true));
+      });
+    };
+    if (typeof IntersectionObserver === "undefined") {
+      paintedSoon();
+      return () => cancelAnimationFrame(wait);
+    }
+    const inView = new IntersectionObserver((told) => {
+      cancelAnimationFrame(wait);
+      if (told.at(-1)!.isIntersecting) paintedSoon();
     });
-  };
+    inView.observe(page.current!);
+    return () => {
+      inView.disconnect();
+      cancelAnimationFrame(wait);
+    };
+  }, [isLoaded]);
   return (
     <iframe
+      ref={page}
       title={title}
       sandbox={FRAME_SANDBOX}
       referrerPolicy="no-referrer"
       srcDoc={doc}
-      onLoad={onLoad}
+      onLoad={() => setLoaded(true)}
       data-painted={isPainted ? "" : undefined}
       inert={!live}
       tabIndex={tabIndex}
