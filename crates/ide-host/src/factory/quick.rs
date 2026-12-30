@@ -746,6 +746,17 @@ mod tests {
         use ide_factory::state::Lease;
         use ide_factory::{Factory, FactoryPaths, Role};
 
+        const LIMIT: std::time::Duration = std::time::Duration::from_secs(60);
+
+        /// A test that hangs fails instead. The token ends a command that still runs: the runtime waits for it.
+        async fn in_time(test: impl AsyncFnOnce(CancellationToken)) {
+            let cancel = CancellationToken::new();
+            if tokio::time::timeout(LIMIT, test(cancel.clone())).await.is_err() {
+                cancel.cancel();
+                panic!("it did not end in {LIMIT:?}");
+            }
+        }
+
         struct Shop {
             p: Project,
             running: Arc<Running>,
@@ -790,48 +801,64 @@ mod tests {
                 std::fs::write(agreement.join("factory.toml"), format!("build = {line:?}\n")).unwrap();
             }
             let running = Running::start(&host, factory, places, "orders".into(), false);
+            // Nothing goes before the machine was looked at, and only a factory that works does that.
+            running.gate.looked(running.gate.look());
             Shop { p, running, _host: host }
         }
 
-        async fn build(shop: &Shop) -> IdeResult<Built> {
-            super::super::build(&shop.running, 1, &CancellationToken::new()).await
+        async fn build(shop: &Shop, cancel: &CancellationToken) -> IdeResult<Built> {
+            super::super::build(&shop.running, 1, cancel).await
         }
 
         #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
         async fn a_build_runs_in_the_folder_of_the_task() {
-            let shop = shop(Some("test -f late.go")).await;
-            assert!(!shop.p.root.join("late.go").exists());
-            assert!(matches!(build(&shop).await.unwrap(), Built::Yes));
+            in_time(async |cancel| {
+                let shop = shop(Some("test -f late.go")).await;
+                assert!(!shop.p.root.join("late.go").exists());
+                assert!(matches!(build(&shop, &cancel).await.unwrap(), Built::Yes));
+            })
+            .await;
         }
 
         #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
         async fn a_build_that_fails_is_said_to_its_builder() {
-            let shop = shop(Some("echo late.go:3:5: undefined: open; exit 2")).await;
-            let Built::No { said } = build(&shop).await.unwrap() else { panic!("it does not build") };
-            assert!(said.contains("exit code 2") && said.contains("undefined: open"), "{said}");
-            assert!(said.contains("board_built"), "{said}");
+            in_time(async |cancel| {
+                let shop = shop(Some("echo late.go:3:5: undefined: open; exit 2")).await;
+                let Built::No { said } = build(&shop, &cancel).await.unwrap() else { panic!("it does not build") };
+                assert!(said.contains("exit code 2") && said.contains("undefined: open"), "{said}");
+                assert!(said.contains("board_built"), "{said}");
+            })
+            .await;
         }
 
         #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
         async fn without_a_build_or_its_program_nothing_is_held_up() {
-            for line in [None, Some("exit 127")] {
-                assert!(matches!(build(&shop(line).await).await.unwrap(), Built::Skipped), "{line:?}");
-            }
+            in_time(async |cancel| {
+                for line in [None, Some("exit 127")] {
+                    let shop = shop(line).await;
+                    assert!(matches!(build(&shop, &cancel).await.unwrap(), Built::Skipped), "{line:?}");
+                }
+            })
+            .await;
         }
 
         #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
         async fn a_build_that_is_stopped_is_no_try() {
-            let shop = shop(Some("sleep 60")).await;
-            let cancel = CancellationToken::new();
-            let stop = cancel.clone();
-            tokio::spawn(async move {
-                tokio::time::sleep(std::time::Duration::from_millis(300)).await;
-                stop.cancel();
-            });
-            let ended = super::super::build(&shop.running, 1, &cancel).await;
-            assert!(matches!(ended, Err(e) if e.kind == ide_core::error::ErrorKind::Cancelled));
-            let tries = shop.running.factory.read(|s| s.tasks[&1].quick.as_ref().unwrap().build_tries).await;
-            assert_eq!(tries.unwrap(), 0);
+            in_time(async |cancel| {
+                let shop = shop(Some("touch begun; sleep 600")).await;
+                let begun = shop.p.state.tasks[&1].workspace.path.as_ref().unwrap().0.join("begun");
+                let stop = async {
+                    while !begun.exists() {
+                        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+                    }
+                    cancel.cancel();
+                };
+                let (ended, ()) = tokio::join!(build(&shop, &cancel), stop);
+                assert!(matches!(ended, Err(e) if e.kind == ide_core::error::ErrorKind::Cancelled));
+                let tries = shop.running.factory.read(|s| s.tasks[&1].quick.as_ref().unwrap().build_tries).await;
+                assert_eq!(tries.unwrap(), 0);
+            })
+            .await;
         }
     }
 }
