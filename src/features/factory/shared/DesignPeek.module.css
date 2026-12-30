@@ -1,0 +1,12 @@
+.peek {
+  min-width: 0;
+  margin-block: var(--space-1);
+}
+.since {
+  margin: var(--space-1) 0 0;
+  overflow: hidden;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

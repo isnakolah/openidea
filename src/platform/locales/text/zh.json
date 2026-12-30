@@ -25726,5 +25726,7 @@
   "A pull request needs every step.": "拉取请求需要每个步骤。",
   "It could not land in {branch}. What now?": "无法合入 {branch}。接下来怎么办？",
   "It could not land in {branch}. Nothing landed.": "无法合入 {branch}。没有合入任何内容。",
-  "Nothing has landed. {why}.": "没有合入任何内容。{why}。"
+  "Nothing has landed. {why}.": "没有合入任何内容。{why}。",
+  "Show It Above": "在上方显示",
+  "{title}, built since": "{title}，之后已构建"
 }

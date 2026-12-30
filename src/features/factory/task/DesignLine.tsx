@@ -1,58 +1,86 @@
-/** One acceptance line of a story: a design that has to look as drawn. Opens it, or what was built beside it. */
+/** The acceptance lines of a story that are designs, and the one small window over them. */
 import clsx from "clsx";
-import { useEffect, type ReactNode } from "react";
-import { executeAction } from "@/platform/actions";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTx } from "@/platform/i18n";
-import type { CheckState, DesignBook, StoryDesign } from "@/platform/ipc";
+import type { CheckState, StoryDesign, TaskDetail } from "@/platform/ipc";
 import { mo, tooltipAttrs } from "@/ui";
-import { atSpot } from "../design/model";
-import { FrameTop } from "../design/Picture";
+import { DesignWindow, flyTo, openLargeCanvas } from "../design/canvasApi";
 import { useDesign, wantBook } from "../design/state";
+import { shownOf, WINDOW_HEIGHT, type ShownDesign } from "../shared/designPlace";
+import { BuiltSince, keyOfStart, useStart } from "../shared/DesignPeek";
 import styles from "./checkList.module.css";
-
-const PICTURE = { width: 44, height: 52 };
 
 /** Stands for the name in its sentence, which every language orders in its own way. */
 const NAME = "\u2063";
 
-/** The built screen a design became once it left Coming Next. */
-const becameOf = (book: DesignBook | null | undefined, page: string) =>
-  book?.left.find((l) => l.page === page)?.became[0] ?? null;
-
-interface Place {
-  tip: string;
-  open: () => void;
+interface StoryWindow {
+  shown: ReadonlyMap<string, ShownDesign>;
+  /** The page of the line that was pressed last. */
+  marked: string | null;
+  /** The first press flies the window there, the second one opens the large canvas. */
+  press: (page: string) => void;
+  /** Stands over the lines; `null` for a task without designs of its own. */
+  node: ReactNode;
 }
 
-/** Where the line leads; `null` when the design is in the book no more. */
-function placeOf(design: StoryDesign, state: CheckState, book: DesignBook | null | undefined): Place | null {
-  const { page } = design;
-  const open = (id: string): Place => ({
-    tip: "Open",
-    open: () => void executeAction("factory.design.open", { page: id }),
-  });
-  // Until the book is read it is taken to be there.
-  if (book && !book.pages.some((p) => p.id === page && p.shelf === "next")) {
-    const built = becameOf(book, page)?.split("/")[0] ?? page;
-    return book.pages.some((p) => p.id === built) ? open(built) : null;
-  }
-  const isCompared = state === "passed" || state === "failed" || design.differences > 0;
-  return isCompared
-    ? {
-        tip: "Compare with What Was Built",
-        open: () => void executeAction("factory.design.decide", { page, step: "built" }),
-      }
-    : open(page);
-}
+const NO_DESIGNS: readonly StoryDesign[] = [];
 
-export function DesignLine({ design, state, mark }: { design: StoryDesign; state: CheckState; mark: ReactNode }) {
+/** The window of a story, or of a sub-task at its own designs. */
+export function useStoryWindow({ card, story }: Pick<TaskDetail, "card" | "story">): StoryWindow {
   const tx = useTx();
   const book = useDesign((s) => s.book);
-  useEffect(wantBook, []);
-  const { page, title, screens, picture } = design;
-  const place = placeOf(design, state, book);
-  const spot = picture ?? becameOf(book, page);
-  const frame = book && spot !== null ? atSpot(book, spot)?.frame : undefined;
+  const designs = story?.designs.filter((d) => d.task === card.id) ?? NO_DESIGNS;
+  const has = designs.length > 0;
+  useEffect(() => {
+    if (has) wantBook();
+  }, [has]);
+  const [marked, setMarked] = useState<string | null>(null);
+  const shown = new Map(designs.map((d) => [d.page, shownOf(book, d.page)]));
+  const all = [...shown.values()];
+  const start = useStart(all);
+  const id = `story:${card.id}`;
+  const at = marked === null ? undefined : shown.get(marked);
+  const now = at ?? all.find((s) => !s.gone);
+  const title = story?.feature?.title ?? designs[0]?.title ?? "";
+  return {
+    shown,
+    marked,
+    press: (page) => {
+      const to = shown.get(page);
+      if (!to || to.gone) return;
+      if (page === marked) return void openLargeCanvas(to.start, { choose: true, focus: true });
+      setMarked(page);
+      flyTo(to.start, { canvas: id });
+    },
+    node: start && (
+      <div className={styles.window} data-design-window={id}>
+        <DesignWindow
+          key={keyOfStart(start)}
+          id={id}
+          start={at?.start ?? start}
+          height={WINDOW_HEIGHT}
+          label={tx`Design canvas, ${title}`}
+          marked={at && [at.design]}
+        />
+        {now?.since != null && <BuiltSince title={now.since} />}
+      </div>
+    ),
+  };
+}
+
+interface DesignLineProps {
+  design: StoryDesign;
+  state: CheckState;
+  mark: ReactNode;
+  view: StoryWindow;
+}
+
+/** One design that has to look as drawn. */
+export function DesignLine({ design, state, mark, view }: DesignLineProps) {
+  const tx = useTx();
+  const { page, title, screens } = design;
+  const gone = view.shown.get(page)?.gone ?? false;
+  const pressed = view.marked === page;
   const count = screens;
   const name = NAME;
   const [before, after] = tx`${name} looks as drawn`.split(NAME);
@@ -60,20 +88,18 @@ export function DesignLine({ design, state, mark }: { design: StoryDesign; state
     <li data-check={state} data-design={page} {...mo(`criterion:${design.check}`, "row", { trace: true })}>
       <button
         type="button"
-        className={clsx(styles.row, styles.design)}
-        aria-disabled={!place || undefined}
-        onClick={() => place?.open()}
-        {...tooltipAttrs(place ? tx(place.tip) : undefined, undefined, true)}
+        className={clsx(styles.row, styles.design, pressed && styles.marked)}
+        aria-pressed={pressed}
+        aria-disabled={gone || undefined}
+        onClick={() => view.press(page)}
+        {...tooltipAttrs(gone ? undefined : pressed ? tx("Open on the Canvas") : tx("Show It Above"), undefined, true)}
       >
         <span className={styles.mark} {...mo(`criterion:mark:${design.check}`, undefined, { value: state })}>
           {mark}
         </span>
-        <span className={styles.picture} aria-hidden="true">
-          {frame && <FrameTop frame={frame} box={PICTURE} />}
-        </span>
         <span className={styles.text}>
           {before}
-          <b className={place ? styles.name : undefined}>{title}</b>
+          <b className={gone ? undefined : styles.name}>{title}</b>
           {after}
         </span>
         <span className={styles.screens}>{count === 1 ? tx`${count} screen` : tx`${screens} screens`}</span>

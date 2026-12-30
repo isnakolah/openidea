@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import * as actions from "@/platform/actions";
 import type { DesignBook, TaskDetail } from "@/platform/ipc";
+import type { DesignWindowProps } from "../design/canvasApi";
 import { useDesign } from "../design/state";
 import { at } from "../sample/people";
 import {
@@ -24,8 +25,16 @@ import { overviewLines } from "./overviewLines";
 import { SubTasks } from "./parts/SubTasks";
 
 vi.mock("../design/state", async (load) => ({ ...(await load<object>()), wantBook: () => {} }));
-vi.mock("../design/Picture", () => ({
-  FrameTop: ({ frame }: { frame: { id: string } }) => <i data-frame={frame.id} />,
+const canvas = vi.hoisted(() => ({ flyTo: vi.fn(() => true), openLargeCanvas: vi.fn(async () => {}) }));
+vi.mock("../design/canvasApi", async (load) => ({
+  ...(await load<object>()),
+  ...canvas,
+  usePlacement: () => null,
+  DesignWindow: ({ id, start, label, marked, height }: DesignWindowProps) => (
+    <div role="region" aria-label={label} data-id={id} data-start={JSON.stringify(start)} data-height={height}>
+      {marked?.join()}
+    </div>
+  ),
 }));
 
 beforeEach(() => {
@@ -36,6 +45,8 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  canvas.flyTo.mockClear();
+  canvas.openLargeCanvas.mockClear();
   setNow(null);
   useFactory.setState(useFactory.getInitialState(), true);
   useDesign.setState({ book: undefined });
@@ -49,39 +60,57 @@ const criteria = (detail: TaskDetail) => {
 const line = (page: string) => within(document.querySelector<HTMLElement>(`[data-design="${page}"]`)!);
 const said = (detail: TaskDetail) => overviewLines({ kind: "task", detail }, storyOrders(), null).map((l) => l.text);
 
-it("has one line for each design, with its picture and its screens, that opens the design", () => {
+const small = () => screen.getByRole("region", { name: "Design canvas, Pay and tip" });
+const startOf = () => JSON.parse(small().dataset.start!) as unknown;
+
+it("has one window over a line for each design, at the first of them", () => {
   const list = criteria(storyTask());
   expect(list.getByText("0 of 2 pass")).toBeVisible();
-  const tip = line(TIP_PAGE).getByRole("button");
-  expect(tip).toHaveTextContent("Tip at checkout looks as drawn2 screens");
-  expect(tip.querySelector("[data-frame]")).toHaveAttribute("data-frame", `${TIP_PAGE}/checkout`);
+  expect(small()).toHaveAttribute("data-id", `story:${STORY}`);
+  expect(small()).toHaveAttribute("data-height", "258");
+  expect(startOf()).toEqual({ at: "design", design: PLACE });
+  expect(line(TIP_PAGE).getByRole("button")).toHaveTextContent("Tip at checkout looks as drawn2 screens");
   expect(line(PLACE).getByRole("button")).toHaveTextContent("1 screen");
+});
+
+it("counts a design that looks as drawn", () => {
+  expect(criteria(storyTask(PICKED_UP, ["passed"])).getByText("1 of 2 pass")).toBeVisible();
+  expect(document.querySelector(`[data-design="${PLACE}"]`)).toHaveAttribute("data-check", "passed");
+});
+
+it("flies the window to a line that is pressed, and opens the large canvas when it is pressed again", () => {
+  criteria(storyTask());
+  const place = { at: "design", design: TIP_PAGE };
+  const tip = line(TIP_PAGE).getByRole("button");
+  expect(tip).toHaveAttribute("data-tooltip", "Show It Above");
   fireEvent.click(tip);
-  expect(actions.executeAction).toHaveBeenCalledWith("factory.design.open", { page: TIP_PAGE });
+  expect(canvas.flyTo).toHaveBeenCalledWith(place, { canvas: `story:${STORY}` });
+  expect(canvas.openLargeCanvas).not.toHaveBeenCalled();
+  expect(tip).toHaveAttribute("aria-pressed", "true");
+  expect(line(PLACE).getByRole("button")).toHaveAttribute("aria-pressed", "false");
+  expect(small()).toHaveTextContent(TIP_PAGE);
+
+  expect(tip).toHaveAttribute("data-tooltip", "Open on the Canvas");
+  fireEvent.click(tip);
+  expect(canvas.flyTo).toHaveBeenCalledTimes(1);
+  expect(canvas.openLargeCanvas).toHaveBeenCalledWith(place, { choose: true, focus: true });
 });
 
-it("opens the comparison once a design is built", () => {
-  const passed = storyTask(PICKED_UP, ["passed"]);
-  expect(criteria(passed).getByText("1 of 2 pass")).toBeVisible();
-  const place = line(PLACE).getByRole("button");
-  expect(place).toHaveAttribute("data-tooltip", "Compare with What Was Built");
-  fireEvent.click(place);
-  expect(actions.executeAction).toHaveBeenCalledWith("factory.design.decide", { page: PLACE, step: "built" });
-});
-
-it("leads to the built screen when the design has left Coming Next, and nowhere when it is gone", () => {
+it("shows the built screen when the design has left Coming Next, and goes nowhere when it is gone", () => {
   const book = storyDesign();
   const pages = book.pages.filter((p) => p.id !== PLACE && p.id !== TIP_PAGE);
   const left: DesignBook["left"] = [
     { page: PLACE, title: "Where Pay goes", why: "built", became: ["booking/checkout"], task: null, on: "2026-12-22" },
   ];
   useDesign.setState({ book: { ...book, pages, left } });
-  criteria(storyTask());
-  fireEvent.click(line(PLACE).getByRole("button"));
-  expect(actions.executeAction).toHaveBeenCalledWith("factory.design.open", { page: "booking" });
+  const list = criteria(storyTask());
+  expect(startOf()).toEqual({ at: "spot", spot: "booking/checkout" });
+  expect(list.getByText("Where Pay goes, built since")).toBeVisible();
   const gone = line(TIP_PAGE).getByRole("button");
   expect(gone).toHaveTextContent("Tip at checkout");
   expect(gone).toHaveAttribute("aria-disabled", "true");
+  fireEvent.click(gone);
+  expect(canvas.flyTo).not.toHaveBeenCalled();
 });
 
 it("says when it is done, by how many designs it has", () => {
