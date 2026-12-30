@@ -309,3 +309,17 @@ Full capture of the product at 26c86bdd24: 539 screens, 566 states, none failed.
   `design-choose`. In those that were looked at it is the softer look of pictures drawn smaller. `factory-design-read-only` left the list.
 - `styles/earlier.css` has one label of the Design page that the product no longer has and `next/design-view-feature` still uses.
 - A repeat of the whole book with `--check` right after it: no file differs.
+
+## Built with the plain project
+
+Two full captures of the product with the plain project's fixes: 544 screens, 572 states.
+
+- New: the branch the team works from, Jira on offer before the start, the board after a start without tasks and what it sets
+  aside, and a choice on the Design page without a factory (5 screens, 6 states).
+- 91 drawings changed: a project that merges its own work has no In review and its tasks no row for a pull request, the head
+  of the setup has the branch and the start without tasks, and the made-up tickets have new titles.
+- The first run missed one screen, Go to Line, so it kept the old order of the pages and one old rule. The second run missed
+  none; its drawings were the same, and what it made was taken into the book with `openidea-design take`. The book and the second
+  run's copy are the same, byte for byte.
+- 26 drawings are "not alike", 0.6% to 2.4%. The two new ones are the choice without a factory: pictures drawn smaller.
+- The tip of a card is not captured: a tooltip came out 21.5% different.
