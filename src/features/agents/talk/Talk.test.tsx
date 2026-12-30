@@ -102,7 +102,7 @@ it("keeps Send and + in the window however long the message is, and the talk in 
 });
 
 /** The conversation with a height and a length, and what says that its height is another one. */
-function sized() {
+function sized(over: Partial<TalkProps> = {}) {
   const watching = new Map<Element, () => void>();
   vi.stubGlobal(
     "ResizeObserver",
@@ -117,16 +117,31 @@ function sized() {
       disconnect() {}
     },
   );
-  show({ lines: [{ id: "1", kind: "you", atMs: 1, text: "Go on", node: "Go on" } as TalkProps["lines"][number]] });
+  const line = { id: "1", kind: "you", atMs: 1, text: "Go on", node: "Go on" } as TalkProps["lines"][number];
+  show({ lines: [line], ...over });
   const log = screen.getByRole("log");
   let [height, top, length] = [400, 600, 1000];
+  let moves = 0;
   Object.defineProperties(log, {
     scrollHeight: { get: () => length },
     clientHeight: { get: () => height },
-    scrollTop: { get: () => top, set: (to: number) => (top = Math.max(0, Math.min(to, length - height))) },
+    scrollTop: {
+      get: () => top,
+      set: (to: number) => {
+        const next = Math.max(0, Math.min(to, length - height));
+        if (next !== top) moves += 1;
+        top = next;
+      },
+    },
   });
   return {
     log,
+    /** The place is another one, and the browser says so. */
+    scrollTo: (to: number) => {
+      log.scrollTop = to;
+      fireEvent.scroll(log);
+    },
+    moves: () => moves,
     isWatched: (el: Element) => watching.has(el),
     become: (to: number) => (height = to),
     told: () => act(() => watching.get(log)!()),
@@ -157,6 +172,7 @@ it("lets go of its end when the reader scrolls up", () => {
   become(300);
   told();
   fireEvent.scroll(log);
+  fireEvent.wheel(log, { deltaY: -500 });
   log.scrollTop = 200;
   fireEvent.scroll(log);
   expect(jump()).not.toBeNull();
@@ -175,6 +191,7 @@ it("stays at its end when a line that is there already grows", () => {
 it("moves nothing when a line grows while the reader is further up", () => {
   const { log, grow } = sized();
   fireEvent.scroll(log);
+  fireEvent.wheel(log, { deltaY: -400 });
   log.scrollTop = 200;
   fireEvent.scroll(log);
   grow(258);
@@ -187,4 +204,91 @@ it("lets go of a line that leaves", () => {
   expect(isWatched(line)).toBe(true);
   cleanup();
   expect(isWatched(line)).toBe(false);
+});
+
+it("goes back to its end when a line over the message field goes and comes back in one frame", () => {
+  const { log, scrollTo } = sized();
+  fireEvent.scroll(log);
+  // Without the line the end is 28 px higher; with it the height is as before, and nothing tells of it.
+  scrollTo(572);
+  expect(log.scrollTop).toBe(600);
+  expect(jump()).toBeNull();
+});
+
+it.each<[string, (log: HTMLElement) => void]>([
+  ["the wheel", (log) => fireEvent.wheel(log, { deltaY: -30 })],
+  ["a key", (log) => fireEvent.keyDown(log, { key: "ArrowUp" })],
+  ["a finger", (log) => fireEvent.touchMove(log)],
+  [
+    "the scroll bar",
+    (log) => {
+      fireEvent.pointerDown(log);
+      fireEvent.blur(screen.getByRole("textbox", { name: "Message" }));
+    },
+  ],
+])("stays where the reader put it a little over its end with %s", (_, move) => {
+  const { log, scrollTo } = sized();
+  fireEvent.scroll(log);
+  move(log);
+  scrollTo(570);
+  expect(log.scrollTop).toBe(570);
+});
+
+it("takes a click in the text for no scroll of the reader's", () => {
+  const { log, scrollTo } = sized();
+  fireEvent.scroll(log);
+  const line = log.querySelector("[data-line]")!;
+  fireEvent.pointerDown(line);
+  fireEvent.pointerUp(line);
+  scrollTo(572);
+  expect(log.scrollTop).toBe(600);
+});
+
+it("goes to its end once, and rests when that is told", () => {
+  const { log, scrollTo, moves } = sized();
+  fireEvent.scroll(log);
+  scrollTo(572);
+  expect(moves()).toBe(2);
+  fireEvent.scroll(log);
+  expect(moves()).toBe(2);
+  expect(log.scrollTop).toBe(600);
+});
+
+it("moves nothing for the reader further up when a line over the field goes and comes back", () => {
+  const { log, scrollTo } = sized();
+  fireEvent.scroll(log);
+  fireEvent.wheel(log, { deltaY: -400 });
+  scrollTo(200);
+  const now = performance.now();
+  const later = vi.spyOn(performance, "now").mockReturnValue(now + 5000);
+  fireEvent.scroll(log);
+  later.mockRestore();
+  expect(log.scrollTop).toBe(200);
+  expect(jump()).not.toBeNull();
+});
+
+it("rests at the start of long news, and takes nobody back who has read on in it", () => {
+  const { log, scrollTo } = sized({ news: { atMs: 5, node: "News" } });
+  Object.defineProperty(log.querySelector("[data-news]")!, "offsetTop", { get: () => 300 });
+  scrollTo(272);
+  expect(log.scrollTop).toBe(300);
+  scrollTo(500);
+  expect(log.scrollTop).toBe(500);
+});
+
+it("leaves a longer way up alone, whoever went it, and shows the way back", () => {
+  const { log, scrollTo } = sized();
+  fireEvent.scroll(log);
+  scrollTo(540);
+  expect(log.scrollTop).toBe(540);
+  expect(jump()).not.toBeNull();
+});
+
+it("goes back to its end over a longer way when the conversation did not move up", () => {
+  const { log, become } = sized();
+  fireEvent.scroll(log);
+  become(340);
+  fireEvent.scroll(log);
+  expect(log.scrollTop).toBe(660);
+  expect(jump()).toBeNull();
 });

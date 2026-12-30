@@ -115,6 +115,30 @@ test("a message from a task says where it was written, and may be about another 
   done();
 });
 
+test("the newest message stays whole when the line over the box goes and comes back at once", async ({ page }) => {
+  const done = await open(page, "LeadTask");
+  await box(page).fill("how is #50 going?");
+  await box(page).press("Enter");
+  const talk = side(page).getByRole("log");
+  await expect(talk).toContainText("how is #50 going?");
+  const short = () => talk.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
+  await expect.poll(short).toBeLessThan(2);
+  const line = (await context(page).elementHandle())!;
+  const moved = await talk.evaluate((el, line) => {
+    const before = el.scrollTop;
+    const { style } = line as HTMLElement;
+    style.display = "none";
+    // Laid out without the line: the browser moves the conversation.
+    const without = el.scrollTop;
+    style.display = "";
+    return before - without;
+  }, line);
+  expect(moved).toBeGreaterThan(2);
+  await expect.poll(short).toBeLessThan(2);
+  await expect(side(page).getByRole("button", { name: "Jump to Latest" })).toHaveCount(0);
+  done();
+});
+
 test("a page left out is named again after another one was looked at", async ({ page }) => {
   const done = await open(page, "LeadTask");
   const show = (task: number) =>
