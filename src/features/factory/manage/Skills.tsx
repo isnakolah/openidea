@@ -273,10 +273,10 @@ function Row({ skill, all, open, onToggle }: RowProps) {
       tip={[usedBy({ ...skill, enabled: true }), lately.why].filter(Boolean).join("\n")}
       cells={
         <>
-          <Cell tone={enabled ? undefined : "off"}>
+          <Cell col="skill" tone={enabled ? undefined : "off"}>
             <code>{name}</code>
           </Cell>
-          <Cell tone={enabled || problem ? "secondary" : "off"}>
+          <Cell col="about" tone={enabled || problem ? "secondary" : "off"}>
             {problem ? (
               <span className={own.line}>
                 <Icon name="warning" size={14} className={own.warn} />
@@ -286,13 +286,13 @@ function Row({ skill, all, open, onToggle }: RowProps) {
               skill.description
             )}
           </Cell>
-          <Cell>
+          <Cell col="users">
             <UsedBy skill={skill} />
           </Cell>
-          <Cell tone={skill.uses.length > 0 ? undefined : "secondary"} tooltip={lately.why}>
+          <Cell col="lately" tone={skill.uses.length > 0 ? undefined : "secondary"} tooltip={lately.why}>
             {lately.text}
           </Cell>
-          <Cell act>
+          <Cell col="turn" act>
             <Button
               size="small"
               variant="ghost"
@@ -584,6 +584,7 @@ export function SkillsView({ factory, page = false }: { factory: FactorySnapshot
           <GridTable
             label="Skills"
             className={own.skills}
+            names={["skill", "about", "users", "lately", "turn", "open"]}
             columns="minmax(110px, 0.6fr) minmax(0, 1fr) 64px 80px 78px 20px"
             head={["Skill", "What for", "Used by", "Last 7 days", "", ""]}
           >

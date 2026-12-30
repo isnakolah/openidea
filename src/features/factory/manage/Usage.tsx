@@ -284,6 +284,7 @@ function Days({ days }: { days: readonly UsageDay[] }) {
       <GridTable
         label="Use by day"
         className={clsx(page.table, page.days)}
+        names={["day", "bar", "spend", "cores", "memory", "disk"]}
         columns="40px minmax(40px, 1fr) 56px 40px 50px 50px"
         head={[
           "Day",
@@ -307,20 +308,22 @@ function Days({ days }: { days: readonly UsageDay[] }) {
               {...keys(d.day)}
               {...tooltipAttrs(wholeOf(d), undefined, true)}
             >
-              <span role="cell">{today ? tx("Today") : weekday(at)}</span>
-              <span role="cell">
+              <span role="cell" data-col="day">
+                {today ? tx("Today") : weekday(at)}
+              </span>
+              <span role="cell" data-col="bar">
                 <span className={page.dayBar} aria-hidden="true">
                   <i style={{ transform: `translateX(${(d.usd / most) * 100 - 100}%)` }} />
                 </span>
               </span>
-              <span role="cell" data-end="">
+              <span role="cell" data-col="spend" data-end="">
                 <CountText value={money(d.usd)} />
               </span>
-              <span role="cell" data-end="" className={page.quiet}>
+              <span role="cell" data-col="cores" data-end="" className={page.quiet}>
                 {cores}
               </span>
-              <span role="cell" data-end="" className={page.quiet}>{tx`${memory} GB`}</span>
-              <span role="cell" data-end="" className={page.quiet}>{tx`${disk} GB`}</span>
+              <span role="cell" data-col="memory" data-end="" className={page.quiet}>{tx`${memory} GB`}</span>
+              <span role="cell" data-col="disk" data-end="" className={page.quiet}>{tx`${disk} GB`}</span>
             </div>
           );
         })}

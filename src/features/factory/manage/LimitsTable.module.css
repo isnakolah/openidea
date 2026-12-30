@@ -188,8 +188,8 @@
     --columns: minmax(96px, 1.6fr) minmax(48px, 1fr) 68px 32px 64px 112px;
   }
 
-  .table.table [role="row"] > :nth-child(6),
-  .table.table [role="row"] > :nth-child(7) {
+  .table.table [role="row"] > [data-col="reserved"],
+  .table.table [role="row"] > [data-col="peak"] {
     display: none;
   }
 }
@@ -199,8 +199,8 @@
     --columns: minmax(96px, 2.4fr) minmax(40px, 1fr) 68px 112px;
   }
 
-  .table.table [role="row"] > :nth-child(4),
-  .table.table [role="row"] > :nth-child(5) {
+  .table.table [role="row"] > [data-col="ide"],
+  .table.table [role="row"] > [data-col="project"] {
     display: none;
   }
 }
@@ -210,7 +210,7 @@
     --columns: minmax(0, 1fr) 60px 122px;
   }
 
-  .table.table [role="row"] > :nth-child(2),
+  .table.table [role="row"] > [data-col="use"],
   .legend {
     display: none;
   }

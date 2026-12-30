@@ -113,13 +113,13 @@ function RoleRow({ role: r, trouble, at, terms, tasks, waiting, edit, keys }: Ro
   if (r.effort && !efforts.includes(r.effort)) efforts.push(r.effort);
   return (
     <div role="row" {...keys} {...keyTip([role, worded(r.responsibility)].join("\n"))}>
-      <span role="cell" className={styles.role}>
+      <span role="cell" data-col="role" className={styles.role}>
         <span aria-hidden="true">
           <RoleFace role={r.role} />
         </span>
         <b>{role}</b>
       </span>
-      <span role="cell">
+      <span role="cell" data-col="count">
         {draft && !fixedCount({ role: r.role, count }) ? (
           <Select
             aria-label={tx`How many: ${role}`}
@@ -131,7 +131,7 @@ function RoleRow({ role: r, trouble, at, terms, tasks, waiting, edit, keys }: Ro
           <span className={styles.shown}>{count}</span>
         )}
       </span>
-      <span role="cell">
+      <span role="cell" data-col="model">
         {draft ? (
           <ModelField
             label={tx`Model of ${role}`}
@@ -157,7 +157,7 @@ function RoleRow({ role: r, trouble, at, terms, tasks, waiting, edit, keys }: Ro
           />
         )}
       </span>
-      <span role="cell" className={styles.secondary}>
+      <span role="cell" data-col="effort" className={styles.secondary}>
         {draft && r.role !== "committer" ? (
           <Select
             aria-label={tx`Effort of ${role}`}
@@ -169,7 +169,7 @@ function RoleRow({ role: r, trouble, at, terms, tasks, waiting, edit, keys }: Ro
           <span className={styles.shown}>{effortOf(r)}</span>
         )}
       </span>
-      <span role="cell" className={styles.secondary}>
+      <span role="cell" data-col="fallback" className={styles.secondary}>
         <span className={styles.lead} aria-hidden="true">
           {tx("If it is not available")}
         </span>
@@ -187,7 +187,7 @@ function RoleRow({ role: r, trouble, at, terms, tasks, waiting, edit, keys }: Ro
           <ModelShown models={r.fallback.join(", ")} missing={missing(r.fallback.join(", "))} none={tx("Waits")} />
         )}
       </span>
-      <span role="cell" className={styles.secondary}>
+      <span role="cell" data-col="work" className={styles.secondary}>
         {r.role === "lead" ? (
           tx("The whole board")
         ) : r.role === "committer" ? (
@@ -229,6 +229,7 @@ function Team({ factory, terms, edit }: { factory: FactorySnapshot; terms: Terms
       <GridTable
         label="Team"
         columns={COLUMNS}
+        names={["role", "count", "model", "effort", "fallback", "work"]}
         className={styles.team}
         head={["Role", "At once", "Model", "Effort", "If it is not available", "Works on"].map((name) => tx(name))}
       >

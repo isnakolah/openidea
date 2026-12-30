@@ -60,6 +60,8 @@ export function Part({ title, action, children }: { title: string; action?: Reac
 }
 
 interface CellProps {
+  /** The name of its column, as in the `names` of the table. */
+  col?: string;
   /** Set to the right. */
   end?: boolean;
   /** It holds buttons, which are not cut. */
@@ -71,10 +73,11 @@ interface CellProps {
   children?: ReactNode;
 }
 
-export function Cell({ end, act, tone, live, tooltip, children }: CellProps) {
+export function Cell({ col, end, act, tone, live, tooltip, children }: CellProps) {
   return (
     <span
       role="cell"
+      data-col={col}
       data-end={end ? "" : undefined}
       className={clsx(act && styles.act, tone && styles[tone])}
       aria-live={live ? "polite" : undefined}
@@ -100,7 +103,7 @@ interface EntryProps {
   children?: ReactNode;
 }
 
-/** A row of a `GridTable`. Its last column, 20 px wide, is the button that opens it. */
+/** A row of a `GridTable`. Its last column, `open` and 20 px wide, is the button that opens it. */
 export function Entry({ id, name, cells, open = false, onToggle, tip, motion, children }: EntryProps) {
   const tx = useTx();
   const detail = useId();
@@ -115,7 +118,7 @@ export function Entry({ id, name, cells, open = false, onToggle, tip, motion, ch
     <div role="rowgroup" className={styles.entry} data-entry={id} data-open={shown ? "" : undefined} {...motion}>
       <div role="row" onClick={more ? press : undefined} {...(!more && tip ? { tabIndex: 0, ...keyTip(tip) } : {})}>
         {cells}
-        <Cell act>
+        <Cell col="open" act>
           {more && (
             <IconButton
               icon="chevron-right"

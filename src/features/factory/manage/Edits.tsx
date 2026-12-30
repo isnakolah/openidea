@@ -152,15 +152,17 @@ function OnTask({ item, open, onToggle }: { item: OwnEdit; open: boolean; onTogg
       motion={mo(`edit:${id}`, "row", { list: "tasks", trace: true })}
       cells={
         <>
-          <Cell>
+          <Cell col="task">
             <TaskLink id={card.id} title={card.title} />
           </Cell>
-          <Cell>{paths.length > 0 && filesIn(paths.length)}</Cell>
-          <Cell>{paths.length > 0 && linesIn(sum("added"), sum("removed"))}</Cell>
-          <Cell tone="muted" tooltip={when(atMs)}>
+          <Cell col="files">{paths.length > 0 && filesIn(paths.length)}</Cell>
+          <Cell col="lines">{paths.length > 0 && linesIn(sum("added"), sum("removed"))}</Cell>
+          <Cell col="when" tone="muted" tooltip={when(atMs)}>
             {clockOrDay(atMs)}
           </Cell>
-          <Cell tone="secondary">{note}</Cell>
+          <Cell col="note" tone="secondary">
+            {note}
+          </Cell>
         </>
       }
     >
@@ -386,14 +388,14 @@ function Draft({
       motion={mo(`edit:${edit.id}`, "row", { list: "left" })}
       cells={
         <>
-          <Cell tooltip={edit.files.join("\n")}>
+          <Cell col="files" tooltip={edit.files.join("\n")}>
             <code>{names}</code>
           </Cell>
-          <Cell>{linesIn(edit.added, edit.removed)}</Cell>
-          <Cell tone="muted" tooltip={when(edit.atMs)}>
+          <Cell col="lines">{linesIn(edit.added, edit.removed)}</Cell>
+          <Cell col="when" tone="muted" tooltip={when(edit.atMs)}>
             {clockOrDay(edit.atMs)}
           </Cell>
-          <Cell act>
+          <Cell col="decide" act>
             <Button size="small" className={own.small} onClick={(e) => void keepFocus(e.currentTarget, onDecide)}>
               Decide Now
             </Button>
@@ -496,6 +498,7 @@ export function EditsSection({ factory }: { factory: FactorySnapshot }) {
           <GridTable
             label="Your edits on a task"
             className={own.own}
+            names={["task", "files", "lines", "when", "note", "open"]}
             columns="minmax(0, 1fr) 52px 80px 72px minmax(0, 1.2fr) 20px"
             head={["Task", "Files", "Lines", "When", "", ""]}
           >
@@ -510,6 +513,7 @@ export function EditsSection({ factory }: { factory: FactorySnapshot }) {
           <GridTable
             label="Left as drafts"
             className={own.drafts}
+            names={["files", "lines", "when", "decide", "open"]}
             columns="minmax(0, 1fr) 80px 72px 104px 20px"
             head={["Files", "Lines", "When", "", ""]}
           >

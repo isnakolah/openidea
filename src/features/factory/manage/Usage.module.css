@@ -195,7 +195,7 @@
     --columns: 40px minmax(40px, 1fr) 56px 40px 50px;
   }
 
-  .days.days [role="row"] > :nth-child(6) {
+  .days.days [role="row"] > [data-col="disk"] {
     display: none;
   }
 }
@@ -211,7 +211,7 @@
     --columns: minmax(40px, 1fr) 56px 40px 50px 50px;
   }
 
-  .days.days [role="row"] > :nth-child(2) {
+  .days.days [role="row"] > [data-col="bar"] {
     display: none;
   }
 }
