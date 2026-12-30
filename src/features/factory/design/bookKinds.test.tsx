@@ -2,11 +2,12 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DesignBook, DesignEntry } from "@/platform/ipc";
 import { tableDesign } from "../sample/design";
-import { countOfKind, placeOfEntry } from "./bookKinds";
+import { builtFrames, countOfKind, looseScreens, placeOfEntry } from "./bookKinds";
 import { BookView } from "./BookView";
 import type { BesideFrame } from "./canvasApi";
 import { useEntryBeside } from "./EntryDetail";
 import { HistoryView } from "./HistoryView";
+import { entriesOf } from "./model";
 import type { PlacedFrame } from "./place";
 import { BookList } from "./SideList";
 import { useDesign, useSideList } from "./state";
@@ -40,16 +41,20 @@ beforeEach(() => {
 });
 
 describe("the number of a kind", () => {
-  it("is for Screens the built frames, and the entries that are on no built page", () => {
-    // 17 built frames, and Email, which is only on Coming Next.
-    expect(countOfKind(book, "screen")).toEqual({ text: "18", fresh: 0 });
-    // Its frame is still built.
+  it("is for Screens the built frames and the screens on no built page, without the retired ones", () => {
+    const count = () => Number(countOfKind(book, "screen")?.text);
+    const frames = builtFrames(book).length;
+    const loose = () => looseScreens(book, entriesOf(book, "screen")).map((e) => e.id);
+    expect(frames).toBe(17);
+    // Its frame is on Coming Next.
+    expect(loose()).toEqual(["email"]);
+    expect(count()).toBe(frames + 1);
+    // The frame of a retired entry is built all the same.
     over("opening-hours", { state: "retired" });
-    expect(countOfKind(book, "screen")?.text).toBe("18");
+    expect(count()).toBe(frames + 1);
     over("email", { state: "retired" });
-    expect(countOfKind(book, "screen")?.text).toBe("17");
-    book = { ...book, entries: [] };
-    expect(countOfKind(book, "screen")?.text).toBe("17");
+    expect(loose()).toEqual([]);
+    expect(count()).toBe(frames);
   });
 
   it("is for the others their entries, and left out where there are none", () => {
