@@ -1,19 +1,22 @@
 {
-  "title": "The endless canvas",
+  "title": "The canvas",
   "group": "design-view",
   "place": 5,
   "frames": [
     {
       "id": "whole",
       "title": "The whole book",
-      "caption": "Every page has its place, worked out from the book alone. What is coming stands first, then what is built. Far out only the names of the bands keep their size.",
+      "caption": "One path down: a sheet as wide as the view, every design on it, nothing to a side. The feature and the name of each design stay at the edge while they pass.",
       "x": 0,
       "y": 0,
       "width": 1400,
       "height": 828,
       "becomes": "factory-design/shelf",
       "states": [
-        { "id": "usual", "title": "Far out", "from": "factory-design/design-next/usual" },
+        { "id": "usual", "title": "The start", "from": "factory-design/design-next/usual" },
+        { "id": "on-the-way", "title": "On the way down", "from": "factory-design/design-next/usual" },
+        { "id": "next-band", "title": "Where the next one begins", "from": "factory-design/design-next/usual" },
+        { "id": "far", "title": "Zoomed out", "from": "factory-design/design-next/usual" },
         { "id": "loading", "title": "Loading", "from": "factory-design/design-next/usual" },
         { "id": "empty", "title": "Nothing yet", "from": "factory-design/design-next/usual" },
         { "id": "narrow", "title": "Narrow window", "width": 760, "from": "factory-design/design-next/usual" }
@@ -22,20 +25,34 @@
     {
       "id": "near",
       "title": "Near",
-      "caption": "A design stands under the built screen it becomes, its states side by side. A new screen stands at the end. The frame chosen has its actions over it.",
+      "caption": "A design stands under the built screen it becomes, its states side by side, and what was built from it under that. The frame chosen has its actions over it.",
       "x": 0,
       "y": 980,
       "width": 1400,
       "height": 828,
       "becomes": "factory-design/feature",
       "states": [
-        { "id": "usual", "title": "A feature", "from": "factory-design/design-next/usual" },
         { "id": "proposal", "title": "Built, and what comes", "from": "factory-design/design-next/usual" },
         { "id": "options", "title": "Options", "from": "factory-design/design-next/usual" },
         { "id": "selected", "title": "One chosen", "from": "factory-design/design-next/usual" },
+        { "id": "opened", "title": "A page with its states", "from": "factory-design/design-next/usual" },
+        { "id": "as-built", "title": "What was built", "from": "factory-design/design-next/usual" },
         { "id": "keyboard", "title": "By keyboard", "from": "factory-design/design-next/usual" },
         { "id": "cannot-be-drawn", "title": "A drawing that fails", "from": "factory-design/design-next/usual" },
         { "id": "long-names", "title": "Long names", "from": "factory-design/design-next/usual" }
+      ]
+    },
+    {
+      "id": "kinds",
+      "title": "Components and assets",
+      "caption": "They are bands of the same canvas, after the screens. Colours, type and spacing stay lists.",
+      "x": 0,
+      "y": 1960,
+      "width": 1400,
+      "height": 828,
+      "becomes": "factory-design/design-book",
+      "states": [
+        { "id": "usual", "title": "Components and assets", "from": "factory-design/design-book/usual" }
       ]
     },
     {
@@ -43,7 +60,7 @@
       "title": "Find and go there",
       "caption": "The field of the list finds; Enter goes there. Escape comes back to where he was.",
       "x": 0,
-      "y": 1960,
+      "y": 2940,
       "width": 1400,
       "height": 828,
       "becomes": "factory-design/design-start",
@@ -57,12 +74,52 @@
       "title": "An agent draws",
       "caption": "With Follow on the canvas goes along. A dot is on what is new since he looked.",
       "x": 0,
-      "y": 2940,
+      "y": 3920,
       "width": 1400,
       "height": 828,
       "becomes": "factory-design/design-built-shelf",
       "states": [
         { "id": "usual", "title": "Follow is on", "height": 860, "from": "factory-design/design-next/usual" }
+      ]
+    },
+    {
+      "id": "in-story",
+      "title": "In a story",
+      "caption": "A small window onto the same canvas. A press on a line goes to its design; the icon opens the canvas right there.",
+      "x": 0,
+      "y": 4900,
+      "width": 1400,
+      "height": 828,
+      "becomes": "factory-stories/story-page",
+      "states": [
+        { "id": "usual", "title": "Pay and tip", "from": "factory-stories/story-page/usual" },
+        { "id": "moved", "title": "One line pressed", "from": "factory-stories/story-page/usual" }
+      ]
+    },
+    {
+      "id": "in-chat",
+      "title": "In the chat",
+      "caption": "The Lead shows what it speaks of. He can move about in it, choose there, or open the canvas at that frame.",
+      "x": 0,
+      "y": 5880,
+      "width": 1400,
+      "height": 828,
+      "becomes": "factory-lead/lead",
+      "states": [
+        { "id": "usual", "title": "The Lead asks", "from": "factory-lead/lead/usual" }
+      ]
+    },
+    {
+      "id": "at-approval",
+      "title": "At an approval",
+      "caption": "What is approved is seen in the box, not only named.",
+      "x": 0,
+      "y": 6860,
+      "width": 420,
+      "height": 522,
+      "becomes": "factory-design/approve",
+      "states": [
+        { "id": "usual", "title": "Two designs", "from": "factory-design/approve/usual" }
       ]
     }
   ]
