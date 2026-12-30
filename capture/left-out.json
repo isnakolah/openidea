@@ -269,6 +269,7 @@
   "file:src/features/factory/setup/page/SetupHead.tsx": "later: a scene may show it; which one is not confirmed.",
   "file:src/features/factory/setup/page/StartPage.tsx": "later: a scene may show it; which one is not confirmed.",
   "file:src/features/factory/setup/page/UndoStart.tsx": "later: a scene may show it; which one is not confirmed.",
+  "file:src/features/factory/setup/page/WorkflowDialog.tsx": "Its screens are scenes of the factory, which are made by themselves.",
   "file:src/features/factory/setup/plan/PlanBoard.tsx": "later: a scene may show it; which one is not confirmed.",
   "file:src/features/factory/setup/plan/PlanPopover.tsx": "later: a scene may show it; which one is not confirmed.",
   "file:src/features/factory/shared/DocTable.tsx": "later: a scene may show it; which one is not confirmed.",
