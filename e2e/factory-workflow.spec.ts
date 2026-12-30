@@ -47,7 +47,8 @@ test("a quick task has no pull request, and says why", async ({ page }) => {
   const done = await open(page, "WorkflowOpen");
   await expect(dialog(page).getByRole("checkbox", { name: "You look" })).toBeDisabled();
   await dialog(page).getByRole("button", { name: "Where it lands" }).click();
-  await expect(page.getByRole("option", { name: /^Pull request to main/ })).toBeDisabled();
+  const pull = page.getByRole("option", { name: /^Pull request to main/ });
+  await expect(pull.locator("[aria-disabled=true]")).toContainText("Each task needs a ticket there.");
   done();
 });
 
