@@ -68,6 +68,27 @@ async function pressApprove(at: Page) {
   await expect(at.getByRole("dialog", { name: "Approve", exact: true })).toContainText("The approval is kept.");
 }
 
+/** Before the start of a project that names no tickets, with Jira signed in on the computer. */
+async function openJiraOffered(at: Page) {
+  await openScene(at, "SetupNothing");
+  await at.evaluate(async () => {
+    const { useSetup } = await window.load("features/factory/setup/store.ts");
+    const { OFFERED } = await window.load("features/factory/shared/trackers.ts");
+    const { setup } = useSetup.getState();
+    const jira = { ...setup.sources[0], id: "jira", title: "Jira", state: "skipped", detail: OFFERED, read: 0 };
+    useSetup.setState({ setup: { ...setup, sources: [...setup.sources, { ...jira, total: null, lastMs: null }] } });
+  });
+  await expect(at.getByRole("button", { name: "Add It", exact: true })).toBeVisible();
+}
+
+const setAside = (at: Page) => at.getByRole("button", { name: /^Set aside \d+/ });
+
+async function openWithoutTasks(at: Page) {
+  await openScene(at, "SetupReady");
+  await at.getByRole("button", { name: "Start Without Tasks" }).press("Enter");
+  await expect(setAside(at)).toBeVisible();
+}
+
 /** The status bar's sign while agents work. The setting itself is on the page System. */
 async function keepAwake(at: Page) {
   await at.evaluate(async () => {
@@ -152,6 +173,32 @@ export const windowScreens: Screen[] = [
       await expect(approveOf(at)).toBeVisible();
     },
     { part: FLOATING, states: [{ id: "usual", title: "Approve pressed", do: pressApprove }] },
+  ),
+  page(
+    "factory-start-branch",
+    "Software Factory, the branch it works from",
+    async (at) => {
+      await openScene(at, "SetupReady");
+      await at.locator('[data-fact="branch"]').press("Enter");
+      await expect(at.getByRole("menu")).toBeVisible();
+    },
+    { part: FLOATING },
+  ),
+  page("factory-start-jira", "Software Factory, Jira offered before the start", openJiraOffered, {
+    part: "[data-toolwindow-frame]",
+  }),
+  page("factory-start-without-tasks", "Software Factory, started without tasks", openWithoutTasks, {
+    part: "[data-toolwindow-frame]",
+  }),
+  page(
+    "factory-start-set-aside",
+    "Software Factory, what a start without tasks sets aside",
+    async (at) => {
+      await openWithoutTasks(at);
+      await setAside(at).press("Enter");
+      await expect(at.locator("[data-take-back]").first()).toBeVisible();
+    },
+    { part: FLOATING },
   ),
   page("factory-manage", "Software Factory, Factory", (at) => openScene(at, "Factory"), {
     covers: ["editorKind:factory.manage"],
