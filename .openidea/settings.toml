@@ -3,3 +3,6 @@ daemon = true
 delegateBuild = true
 downloadSources = true
 runTestsUsing = "maven"
+
+[languages.python]
+interpreter = "/opt/homebrew/bin/python3.14"
