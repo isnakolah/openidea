@@ -228,8 +228,8 @@ fn turn_is_about(change: &mut Change<'_>, frame: &str, state: Option<&str>) {
     change.state.turn_designs.insert(name.clone(), TurnDesign { design, from_ms });
 }
 
-/// The turn of `member` that began at `began_ms` has ended: the last thing it said keeps the design the
-/// turn was about.
+/// The turn of `member` that began at `began_ms` has ended: the last message it wrote itself in it keeps
+/// the design the turn was about. Without one nothing keeps it.
 pub fn turn_over(change: &mut Change<'_>, member: &str, began_ms: f64) {
     let Some(TurnDesign { design, from_ms }) = change.state.turn_designs.remove(member) else { return };
     // It may have taken it away again.
@@ -239,12 +239,8 @@ pub fn turn_over(change: &mut Change<'_>, member: &str, began_ms: f64) {
     }
     // An answered question in the middle of a turn looks like a new beginning.
     let from = began_ms.min(from_ms);
-    let says = |kind| {
-        use MessageKind::{Decision, Handoff, Question, Result, Text, Told};
-        matches!(kind, Text | Handoff | Result | Question | Decision | Told)
-    };
-    let mut messages = change.state.messages.iter_mut();
-    if let Some(m) = messages.rfind(|m| m.author == member && m.at_ms >= from && says(m.kind)) {
+    let Some(id) = change.state.book.wrote.get(member).cloned() else { return };
+    if let Some(m) = change.state.message_mut(&id).filter(|m| m.at_ms >= from) {
         m.design = Some(design);
         change.tasks.extend(m.task);
     }

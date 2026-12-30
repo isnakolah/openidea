@@ -4450,6 +4450,60 @@ mod tests {
         assert_eq!(state().await, (DeliveryState::NotDelivered, Some("No network".into())));
     }
 
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_turn_that_ends_leaves_its_design_on_the_last_message() {
+        let shop = Shop::new().await;
+        let (running, host) = (&shop.running, &shop._host);
+        let agents = host.automations.factory_agents(host, &shop.p.root).unwrap();
+        let mut state = running.factory.read(State::clone).await.unwrap();
+        state.team.iter_mut().for_each(|r| r.provider = "claude".into());
+        let lead = state.members.iter().find(|m| m.role == Role::Lead).unwrap().clone();
+        let seat = AgentTaskFactory {
+            project: "orders".into(),
+            member: lead.name.clone(),
+            role: role_id(lead.role).into(),
+            task: None,
+            candidate: None,
+            rules: None,
+        };
+        // It is idle: no agent starts.
+        let opened = running.open_session(&agents, &state, &lead, seat, None, lead.label.clone());
+        let session = erase(opened).await.unwrap();
+        running.seats.lock().insert(lead.name.clone(), Seated::new(session.id.clone()));
+
+        let actor = Actor::Member { name: lead.name.clone(), role: Role::Lead };
+        let page = ide_factory::DesignPage { id: "tips".into(), title: "Tips".into(), ..Default::default() };
+        let usual = ide_factory::DesignFrameState {
+            id: "usual".into(),
+            title: "Usual".into(),
+            digest: Some(ide_factory::design::digest("<p>Tip</p>")),
+            ..Default::default()
+        };
+        let frame = ide_factory::DesignFrame {
+            id: "tips/bar".into(),
+            page: "tips".into(),
+            title: "Bar".into(),
+            width: 300.0,
+            height: 40.0,
+            states: vec![usual],
+            ..Default::default()
+        };
+        let action = FactoryAction::DesignDraw { page: Box::new(page), frames: vec![frame] };
+        running.factory.draw(actor.clone(), FactoryRequest { id: "draw".into(), action }).await.unwrap();
+        let says = async |text: &str| {
+            let post = FactoryAction::Post { task: None, text: text.into(), reply_to: None, proof: vec![], pin: None };
+            running.act(actor.clone(), post).await.unwrap();
+            erase(running.settle_cost(&lead.name, &session)).await.unwrap();
+            let read = |s: &State| {
+                let said = s.messages.iter().rev().find(|m| m.text == text).unwrap();
+                said.design.as_ref().map(|d| (d.spot.clone(), d.shelf))
+            };
+            running.factory.read(read).await.unwrap()
+        };
+        assert_eq!(says("The bar has a tip now.").await, Some(("tips/bar/usual".into(), DesignShelf::Next)));
+        assert_eq!(says("Nothing else is open.").await, None, "the next turn came to no design");
+    }
+
     #[test]
     fn a_stop_does_not_wait_for_the_step_it_stops() {
         let member = || "Lead".to_owned();

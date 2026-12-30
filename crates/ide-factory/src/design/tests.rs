@@ -1427,11 +1427,11 @@ mod stories;
 // ---------------------------------------------------------------------------------------------
 // The design a message is about
 
-/// `by` says something at `at_ms`; answers the id.
-fn says(s: &mut State, by: &str, task: Option<u32>, at_ms: f64) -> String {
-    let id = format!("m{}", s.messages.len() + 1);
-    s.messages.push(crate::limits::fixture::message(&id, task, by, "Have a look.", at_ms));
-    id
+/// `by` writes something at `at_ms`.
+fn says(s: &mut State, by: &str, task: Option<u32>, at_ms: f64) {
+    let actor = Actor::Member { name: by.into(), role: s.member(by).unwrap().role };
+    let post = FactoryAction::Post { task, text: "Have a look.".into(), reply_to: None, proof: Vec::new(), pin: None };
+    crate::engine::apply(&mut Change::new(s, &actor, at_ms), post).unwrap();
 }
 
 /// Ends the turn of `by` that began at `began_ms` and answers the cards it touched.
@@ -1450,6 +1450,7 @@ fn spots(s: &State) -> Vec<Option<&str>> {
 fn the_last_message_of_a_turn_that_drew_keeps_the_place() {
     let mut s = state();
     let p = page(&mut s, "Tip at checkout");
+    s.tasks.insert(7, TaskRecord::new(7, "Tip at checkout", NOW));
     says(&mut s, "Designer", None, NOW - 9_000.0);
     says(&mut s, "Designer", None, NOW - 1_000.0);
     draw_it(&mut s, &designer(1), frame(&p, "thanks", &[("usual", "Usual", "a")]));
