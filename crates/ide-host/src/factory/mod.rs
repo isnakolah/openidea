@@ -90,6 +90,7 @@ const TURNED_OFF: &str = "The factory was turned off.";
 const LOOK_AGAIN: Duration = Duration::from_secs(30);
 
 pub(crate) use crate::ops::blocking;
+pub(crate) use workspace::{has_branch, work_branches};
 
 /// Hides the type of a large future. The compiler otherwise proves again for every caller that all
 /// of it, with everything it awaits, may move between threads; that takes minutes.

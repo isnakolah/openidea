@@ -48,7 +48,7 @@ import {
 import { titleOfSection } from "./sections";
 import { troubleSaid } from "./troubleSaid";
 import { draftFrom, placesOfRole, readDraft, termsOf, type Sent, type TeamDraft, type Terms } from "./teamDraft";
-import { KindFact, ListFact, ReviewFact, Tasks, TextFact, type Editing } from "./teamFields";
+import { BranchFact, KindFact, ListFact, ReviewFact, Tasks, TextFact, type Editing } from "./teamFields";
 import { WhereTheyWork } from "./WhereTheyWork";
 import styles from "./TeamPage.module.css";
 
@@ -349,9 +349,16 @@ function Workflow({
 }) {
   const chosen = edit?.draft.chosen ?? delegation;
   const target = edit?.draft.target.trim() || null;
+  const branch = edit?.draft.branch.trim() || delegation.branch;
   const facts: WorkflowFacts = {
-    delegation:
-      edit && chosen.landing?.type === "pullRequest" ? { ...chosen, landing: { type: "pullRequest", target } } : chosen,
+    delegation: {
+      ...chosen,
+      branch,
+      ...(edit &&
+        chosen.landing?.type === "pullRequest" && {
+          landing: { type: "pullRequest" as const, target },
+        }),
+    },
     tests: testsOf(factory),
     jira: hasJira(factory),
     canOpenPullRequests: true,
@@ -375,6 +382,7 @@ function Delegated({ factory, terms, edit }: { factory: FactorySnapshot; terms: 
   return (
     <dl className={styles.facts}>
       <KindFact factory={factory} edit={edit} />
+      <BranchFact branch={terms.branch} landing={landing} edit={edit} />
       <TextFact
         name={tx("Goal")}
         field="goal"
@@ -421,6 +429,7 @@ function Decides({ delegation, edit }: { delegation: Delegation; edit: Editing |
   const tx = useTx();
   const { health } = useHealth();
   const d = edit?.draft.chosen ?? delegation;
+  const branch = edit?.draft.branch.trim() || delegation.branch;
   const asPull = goesOut(d);
   /** What can be taken from the Lead: a line while it is given, a box to tick while the page is edited. */
   const given = (is: boolean, words: string, over: (to: boolean) => Partial<Delegation>) =>
@@ -451,7 +460,7 @@ function Decides({ delegation, edit }: { delegation: Delegation; edit: Editing |
             {given(d.leadMayAddSpecialists, tx("Add a specialist when a task needs one"), (leadMayAddSpecialists) => ({
               leadMayAddSpecialists,
             }))}
-            {!looks(d) && <Line icon="check">{tx`Put finished work on ${d.branch} once it works`}</Line>}
+            {!looks(d) && <Line icon="check">{tx`Put finished work on ${branch} once it works`}</Line>}
           </ul>
         </Part>
         <Part title="Comes to you">
@@ -561,10 +570,14 @@ function partlySaved({ done, refused: no }: Sent, repositories: Terms["repositor
         ? translate`How many work at once in ${name} is not saved.`
         : translate("How many work at once in each repository is not saved."),
     kind: () => translate("The kind is not saved."),
+    branch: () => translate("The branch is not saved."),
   }[no.step]();
   const counts = done.includes("limits") ? translate("The review date and how many work at once are saved.") : null;
   const places = done.includes("repositories") ? translate("How many work at once in each repository is saved.") : null;
-  return [saved, counts, places, not, whyNot(no), translate("Your changes are still here.")].filter(Boolean).join(" ");
+  const kind = done.includes("kind") ? translate("The kind is saved.") : null;
+  return [saved, counts, places, kind, not, whyNot(no), translate("Your changes are still here.")]
+    .filter(Boolean)
+    .join(" ");
 }
 
 function TeamView({ factory }: { factory: FactorySnapshot }) {

@@ -350,6 +350,7 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         | A::SetDelegation { .. }
         | A::SetTeam { .. }
         | A::SetKind { .. }
+        | A::SetBranch { .. }
         | A::SetPlan { .. }
         | A::WaiveDefect { .. }
         | A::RunChecks { .. }
@@ -943,6 +944,7 @@ mod tests {
         };
         let undo = FactoryAction::UndoChange { change: "c".into() };
         let kind = FactoryAction::SetKind { kind: "service".into() };
+        let branch = FactoryAction::SetBranch { branch: "next".into() };
         let post = FactoryAction::Post { task: None, text: "x".into(), reply_to: None, proof: vec![], pin: None };
         let ask = FactoryAction::AskLead { text: "x".into(), about: None, proof: vec![] };
         let pass = FactoryAction::PassToTeam { task: 1, text: "@Builder x".into(), message: "m".into() };
@@ -981,6 +983,7 @@ mod tests {
             (&read, [true, true, false, false, false]),
             (&learned, [true, false, true, false, false]),
             (&kind, [true, false, false, false, false]),
+            (&branch, [true, false, false, false, false]),
         ];
         for (action, allowed) in table {
             for (actor, allowed) in [&Actor::Person, &lead, &builder, &tester, &Actor::Host].into_iter().zip(allowed) {

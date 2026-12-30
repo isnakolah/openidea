@@ -6,6 +6,7 @@
 //! functions over a [`Change`]; storing and undoing on error is the caller's.
 
 mod access;
+pub mod branch;
 pub mod brief;
 pub mod comments;
 pub mod commits;
@@ -337,11 +338,14 @@ pub fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
         A::UndoChange { change } => decide::undo(c, &change),
         A::SetDelegation { delegation } => {
             policy::workflow_holds(&delegation)?;
-            c.state.delegation = delegation;
+            // Changed with [`FactoryAction::SetBranch`] only, which sees to the work that is under way.
+            let branch = std::mem::take(&mut c.state.delegation.branch);
+            c.state.delegation = Delegation { branch, ..delegation };
             Ok(())
         }
         A::SetTeam { team } => team::set(c, team),
         A::SetKind { kind } => kind::set(c, &kind),
+        A::SetBranch { branch } => branch::set(c, &branch),
         A::SetPlan { revision, change } => plan::edit(c, revision, change),
         A::RestoreVersion { version } => work::restore(c, version),
         A::DismissRecap => {
@@ -987,6 +991,12 @@ pub fn outcome(c: &mut Change<'_>, effect: &Effect, outcome: EffectOutcome, gave
                 work::not_switched_back(c, required(effect)?, &reason)?;
             }
         }
+        // The runner records by itself what it found; until then the task waits for a turn to end.
+        (K::StartOver { .. }, O::Failed { reason }) => {
+            if gave_up {
+                branch::not_started_over(c, required(effect)?, &reason)?;
+            }
+        }
         (K::PrepareRepository { repository }, O::RepositoryReady { root, cloned, tried, .. }) => {
             repositories::ready(c, repository, root, cloned, tried)?;
         }
@@ -1371,6 +1381,7 @@ pub fn resume(c: &mut Change<'_>, closed: bool) {
         return;
     }
     repositories::resume(c);
+    branch::resume(c);
     network::resume(c);
     comments::cut_off(c);
     review::ask_no_more(c);

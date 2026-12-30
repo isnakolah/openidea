@@ -9,10 +9,11 @@ use super::git::{self, branch_ref};
 use super::made::{self, MadeBranch};
 use super::resources::Places;
 use super::runner::Stopped;
-use super::{names, review, versions};
+use super::{discovery, names, review, versions};
+use crate::ops::factory::FactoryBranches;
 use ide_core::{IdeError, IdeResult};
 use ide_factory::repositories::elsewhere;
-use ide_factory::{RepositoryId, Ticket};
+use ide_factory::{RepositoryId, State, Ticket, engine};
 use ide_vcs::Repo;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -101,6 +102,35 @@ pub fn branch_of(data: &Path, task: u32, repository: Option<&str>) -> IdeResult<
     Ok(made::read(data)?.branches.into_iter().rev().find(own).map(|b| b.name))
 }
 
+/// The branches home can be worked on from, and which open tasks a change would start over. Changes nothing.
+pub fn work_branches(places: &Places, state: &State) -> IdeResult<FactoryBranches> {
+    let (main, here, mut others) = discovery::local_branches(&places.root)?;
+    let noted = made::read(&places.data)?.branches;
+    let of_task = |name: &String| {
+        noted.iter().any(|b| b.name == *name && elsewhere(b.repository.as_deref()).is_none())
+            || state.tasks.values().any(|t| t.workspace.branch.as_ref() == Some(name))
+    };
+    others.retain(|b| Some(b) != main.as_ref() && Some(b) != here.as_ref() && !of_task(b));
+    let now = state.delegation.branch.as_str();
+    let (mut untouched, mut under_way) = (Vec::new(), Vec::new());
+    for t in engine::branch::under_way(state) {
+        let (path, branch) = (t.workspace.path.as_ref().map(|p| p.0.as_path()), t.workspace.branch.as_deref());
+        let stands = match engine::branch::may_start_over(t) {
+            true => standing(places, t.card.id, path, branch, [now, now])?,
+            false => Standing::OwnWork,
+        };
+        match stands {
+            Standing::Nothing => untouched.push(t.card.id),
+            Standing::OwnWork => under_way.push(t.card.id),
+        }
+    }
+    Ok(FactoryBranches { main, here, others, untouched, under_way })
+}
+
+pub fn has_branch(root: &Path, name: &str) -> IdeResult<bool> {
+    git::commit_of(root, &branch_ref(name)).map(|c| c.is_some())
+}
+
 /// Whether the factory made the branch `name` for the task. One that is older than the notes goes by its
 /// name: a branch the person gave the task is called otherwise.
 pub fn is_made(places: &Places, task: u32, repository: Option<&str>, name: &str) -> IdeResult<bool> {
@@ -162,6 +192,102 @@ pub fn let_go(
         git::text(at, &["switch", "--quiet", "--no-guess", branch])?;
     }
     gone.map(|()| None)
+}
+
+/// Whether there is something in a task's branch and folder that is only there.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Standing {
+    /// Commits, changed files, or something the factory did not make: nobody takes that away.
+    OwnWork,
+    Nothing,
+}
+
+/// The branch and the folder of a task of home, as they stand.
+struct Stand {
+    standing: Standing,
+    name: Option<String>,
+    /// The checkout of its branch.
+    at: Option<PathBuf>,
+}
+
+/// `path` and `branch` as the record has them. `bases`: branches of the project. What they have is not the
+/// task's own.
+pub fn standing(
+    places: &Places,
+    task: u32,
+    path: Option<&Path>,
+    branch: Option<&str>,
+    bases: [&str; 2],
+) -> IdeResult<Standing> {
+    stand(places, task, path, branch, bases).map(|s| s.standing)
+}
+
+fn stand(places: &Places, task: u32, path: Option<&Path>, branch: Option<&str>, bases: [&str; 2]) -> IdeResult<Stand> {
+    let root = &places.root;
+    let mut noted = made::read(&places.data)?.branches;
+    noted.retain(|b| b.task == task && elsewhere(b.repository.as_deref()).is_none());
+    // Begun by an attempt that was cut off before the record had it.
+    let name = branch.map(str::to_owned).or_else(|| noted.last().map(|b| b.name.clone()));
+    let is = |standing, at| Ok(Stand { standing, name: name.clone(), at });
+    let has_folder = path.is_some_and(Path::is_dir);
+    let tip = match &name {
+        Some(name) => git::commit_of(root, &branch_ref(name))?,
+        None => None,
+    };
+    let (Some(name), Some(tip)) = (&name, tip) else {
+        return is(if has_folder { Standing::OwnWork } else { Standing::Nothing }, None);
+    };
+    if !is_made(places, task, None, name)? {
+        return is(Standing::OwnWork, None);
+    }
+    let mut is_known = noted.iter().any(|b| b.name == *name && b.start == tip);
+    for base in bases {
+        is_known = is_known || git::contains(root, &branch_ref(base), &tip)?;
+    }
+    if !is_known {
+        return is(Standing::OwnWork, None);
+    }
+    let Some(at) = git::checkout_of(root, name)? else {
+        // Its folder is on another branch, or on none.
+        return is(if has_folder { Standing::OwnWork } else { Standing::Nothing }, None);
+    };
+    let is_ours = !versions::same(&at, &git::top(root)?) && is_in(&at, &places.worktrees);
+    if !is_ours || path.is_some_and(|p| !is_in(p, &at)) || !git::uncommitted(&at, "")?.is_empty() {
+        return is(Standing::OwnWork, None);
+    }
+    let repo = Repo::discover(&at)?.ok_or_else(|| IdeError::unavailable("The worktree can't be read"))?;
+    let in_the_middle = repo.operation()?.is_some();
+    is(if in_the_middle { Standing::OwnWork } else { Standing::Nothing }, Some(at))
+}
+
+/// Begins the branch and the folder of a task of home again at `to`, when they hold nothing of its own. The
+/// folder stays where it is, so that a conversation in it can go on. Asked again after a cut-off it finds
+/// the same. `from`: the branch they were made from.
+pub fn start_over(
+    places: &Places,
+    task: u32,
+    path: Option<&Path>,
+    branch: Option<&str>,
+    from: &str,
+    to: &str,
+) -> Result<Standing, Stopped> {
+    let root = &places.root;
+    let Stand { standing, name, at } = stand(places, task, path, branch, [from, to])?;
+    let Some(name) = name.filter(|_| standing == Standing::Nothing) else { return Ok(standing) };
+    let start = git::commit_of(root, &branch_ref(to))?;
+    let start = start.ok_or_else(|| Stopped::because(format!("The branch {to} does not exist")))?;
+    if let Some(at) = &at {
+        // A file Git ignores is nobody's work, and still not written over.
+        git::text(at, &["switch", "--quiet", "--no-track", "--no-overwrite-ignore", "-C", &name, &start])?;
+    } else if git::commit_of(root, &branch_ref(&name))?.is_some() {
+        git::text(root, &["branch", "--quiet", "--no-track", "--force", &name, &start])?;
+    }
+    let mut noted = made::read(&places.data)?.branches;
+    noted.retain(|b| b.task == task && b.name == name && elsewhere(b.repository.as_deref()).is_none());
+    if let Some(ours) = noted.pop() {
+        made::branch(&places.data, MadeBranch { start, ..ours })?;
+    }
+    Ok(standing)
 }
 
 /// Whether `path` is `folder` or lies in it, whatever links lead there.
@@ -395,6 +521,93 @@ mod tests {
 
     fn on(dir: &Path) -> String {
         git_in(dir, &["branch", "--show-current"])
+    }
+
+    /// `main` and `next`, which has a commit more, and a task that began on `main`.
+    fn begun_on_main() -> (Project, Places, PathBuf) {
+        let p = project();
+        let places = places(&p);
+        git_in(&p.root, &["switch", "-q", "-c", "next"]);
+        std::fs::write(p.root.join("next.txt"), "next\n").unwrap();
+        commit(&p.root, "What the work needs");
+        git_in(&p.root, &["switch", "-q", "main"]);
+        let at = of_task(&places, &wanted(2)).unwrap();
+        (p, places, at)
+    }
+
+    fn over(places: &Places, at: &Path) -> Standing {
+        start_over(places, 2, Some(at), Some("factory/2"), "main", "next").unwrap()
+    }
+
+    #[test]
+    fn a_task_with_nothing_of_its_own_is_made_anew_in_its_folder() {
+        let (p, places, at) = begun_on_main();
+        std::fs::create_dir(at.join("node_modules")).unwrap();
+        std::fs::write(at.join("node_modules/x"), "x").unwrap();
+        let next = git_in(&p.root, &["rev-parse", "next"]);
+        // The second time as after a cut-off.
+        for _ in 0..2 {
+            assert_eq!(over(&places, &at), Standing::Nothing);
+            assert_eq!((on(&at).as_str(), git_in(&at, &["rev-parse", "HEAD"])), ("factory/2", next.clone()));
+        }
+        assert!(at.join("next.txt").is_file() && at.join("node_modules/x").is_file());
+        assert_eq!(git_in(&at, &["status", "--porcelain"]), "");
+        assert_eq!(made::read(&places.data).unwrap().branches[0].start, next);
+        assert_eq!(on(&p.root), "main", "the person's checkout stays");
+    }
+
+    #[test]
+    fn a_task_with_a_commit_or_a_changed_file_is_left_alone() {
+        for commits in [true, false] {
+            let (_p, places, at) = begun_on_main();
+            std::fs::write(at.join("late.txt"), "no\n").unwrap();
+            if commits {
+                commit(&at, "Refuse late orders");
+            }
+            let before = (git_in(&at, &["rev-parse", "HEAD"]), git_in(&at, &["status", "--porcelain"]));
+            assert_eq!(over(&places, &at), Standing::OwnWork);
+            assert_eq!((git_in(&at, &["rev-parse", "HEAD"]), git_in(&at, &["status", "--porcelain"])), before);
+            assert!(!at.join("next.txt").exists());
+        }
+    }
+
+    #[test]
+    fn a_branch_of_the_person_is_never_begun_again() {
+        let (p, places, at) = begun_on_main();
+        git_in(&at, &["switch", "-q", "-c", "mine"]);
+        assert_eq!(over(&places, &at), Standing::OwnWork, "its folder is on another branch");
+        let mine = start_over(&places, 2, Some(&at), Some("mine"), "main", "next").unwrap();
+        assert_eq!(mine, Standing::OwnWork);
+        assert_eq!(git_in(&p.root, &["rev-parse", "mine"]), git_in(&p.root, &["rev-parse", "main"]));
+    }
+
+    #[test]
+    fn without_a_folder_only_the_branch_begins_again() {
+        let (p, places, at) = begun_on_main();
+        git_in(&p.root, &["worktree", "remove", at.to_str().unwrap()]);
+        assert_eq!(over(&places, &at), Standing::Nothing);
+        assert_eq!(git_in(&p.root, &["rev-parse", "factory/2"]), git_in(&p.root, &["rev-parse", "next"]));
+        assert_eq!(start_over(&places, 7, None, None, "main", "next").unwrap(), Standing::Nothing, "nothing was made");
+    }
+
+    #[test]
+    fn the_branches_to_choose_from_are_the_projects_own() {
+        let (p, places, at) = begun_on_main();
+        git_in(&p.root, &["branch", "release/2.4"]);
+        git_in(&p.root, &["switch", "-q", "next"]);
+        let mut state = State::new("p", "Orders", "web");
+        state.delegation.branch = "main".into();
+        let mut task = ide_factory::state::TaskRecord::new(2, "Refuse late orders", 1.0);
+        task.workspace.path = Some(ide_core::IpcPath(at.clone()));
+        task.workspace.branch = Some("factory/2".into());
+        state.tasks.insert(2, task);
+        let found = work_branches(&places, &state).unwrap();
+        assert_eq!((found.main.as_deref(), found.here.as_deref()), (Some("main"), Some("next")));
+        assert_eq!(found.others, ["release/2.4"]);
+        assert_eq!((found.untouched, found.under_way), (vec![2], vec![]));
+        std::fs::write(at.join("late.txt"), "no\n").unwrap();
+        let found = work_branches(&places, &state).unwrap();
+        assert_eq!((found.untouched, found.under_way), (vec![], vec![2]));
     }
 
     #[test]

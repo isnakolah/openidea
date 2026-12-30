@@ -540,7 +540,12 @@ pub(super) fn settle(c: &mut Change<'_>) {
     for (from, by, at) in goes_on.into_iter().rev() {
         let Some(left) = c.state.tasks.get_mut(&from).map(|t| t.left.remove(at)) else { continue };
         let now = c.now_ms;
+        // What was begun there goes on from the branch it began on.
+        let began = c.state.tasks.get(&from).and_then(|t| t.card.from_branch.clone());
         if let Some(t) = c.state.tasks.get_mut(&by) {
+            if left.repository == HOME {
+                t.card.from_branch = began;
+            }
             t.workspace = workspace_of(&left);
             t.workspace_ms = Some(now);
         }

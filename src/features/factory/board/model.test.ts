@@ -20,6 +20,7 @@ import {
   isFiltered,
   isNewlyDone,
   landsHere,
+  landsIn,
   lanesOf,
   matches,
   isMovable,
@@ -93,6 +94,18 @@ describe("columns", () => {
     expect([hasJira(factory), hasJira(orders)]).toEqual([false, true]);
     const skipped = orders.sources.map((s) => ({ ...s, state: "skipped" as const }));
     expect(hasJira({ sources: skipped, cards: [] })).toBe(false);
+  });
+
+  it("know the branch a task lands on: the one it began on, at home", () => {
+    const works = { ...factory, delegation: { ...factory.delegation, branch: "next" } };
+    const task = makeCard(47);
+    expect(landsIn(task, works)).toBe("next");
+    expect(landsIn({ ...task, fromBranch: "main" }, works)).toBe("main");
+    const repositories = reposOrders().repositories!;
+    const away = repositories.find((r) => !r.home)!;
+    expect(landsIn({ ...task, repository: away.id, fromBranch: "old" }, { ...works, repositories })).toBe(
+      away.terms.branch,
+    );
   });
 
   it("keep a card that needs the person where its work has come to", () => {

@@ -467,6 +467,7 @@ it("answers every call, or says what the scene does not have", async () => {
     readComments: () => c.readComments(1, 52),
     act: () => c.act({ type: "resume" }),
     kinds: () => c.kinds(),
+    branches: () => c.branches(),
     hosts: () => c.hosts(),
     projects: () => c.projects(),
     design: () => c.design(null),

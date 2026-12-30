@@ -280,14 +280,21 @@
   width: 170px;
 }
 
-.facts .kind {
+.facts .kind,
+.facts .branch {
   flex: none;
   width: 210px;
 }
 
-.kindShown {
+.kindShown,
+.branchShown {
   flex: none;
   min-width: 210px;
+}
+
+.facts .branchShown {
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .facts .day {

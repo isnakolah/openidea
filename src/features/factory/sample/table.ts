@@ -3,6 +3,7 @@ import type {
   Briefing,
   ColumnState,
   Decision,
+  FactoryBranches,
   FactoryKind,
   FactorySnapshot,
   LeadChange,
@@ -68,6 +69,14 @@ export const gameKind: FactoryKind = {
 
 /** In the order the host has them. */
 export const KINDS: readonly FactoryKind[] = [webKind, serviceKind, libraryKind, gameKind];
+
+export const BRANCHES: FactoryBranches = {
+  main: "main",
+  here: "next",
+  others: ["release/2.4", "try/phone-orders"],
+  untouched: [50],
+  underWay: [43, 44],
+};
 
 export const stages = (kind: FactoryKind, current: number): Stage[] =>
   kind.stages.map((title, i) => ({

@@ -25,6 +25,8 @@ export interface Terms {
   repositories: PlacesThere[];
   /** The id of the kind of software. */
   kind: string;
+  /** Where work in the factory's own repository starts and lands. */
+  branch: string;
 }
 
 /** How many work at once in one repository, within what this machine takes. */
@@ -48,6 +50,7 @@ export const termsOf = (factory: Has): Terms => ({
     testers: terms.testers,
   })),
   kind: factory.kind.id,
+  branch: factory.delegation.branch,
 });
 
 /** Commit messages read like the ones before them. */
@@ -168,13 +171,15 @@ export interface TeamDraft {
   /** Everything that is chosen, not typed. */
   chosen: Delegation;
   kind: string;
+  /** As it is typed. */
+  branch: string;
 }
 
 const listOf = (d: Delegation, field: ListField) => (field === "never" ? commitRulesOf(d).never : d[field]);
 
 const targetOf = ({ landing }: Delegation) => (landing?.type === "pullRequest" ? (landing.target ?? "") : "");
 
-export function draftFrom({ team, delegation, limits, repositories, kind }: Terms): TeamDraft {
+export function draftFrom({ team, delegation, limits, repositories, kind, branch }: Terms): TeamDraft {
   return {
     roles: team.map((r) => ({ ...roleDraft(r), count: String(placesOfRole(r, limits)) })),
     goal: delegation.goal,
@@ -191,10 +196,11 @@ export function draftFrom({ team, delegation, limits, repositories, kind }: Term
     ),
     chosen: delegation,
     kind,
+    branch,
   };
 }
 
-export type DraftField = ListField | "goal" | "review";
+export type DraftField = ListField | "goal" | "review" | "branch";
 
 export interface ReadDraft {
   /** `null` while a field is wrong. */
@@ -274,6 +280,9 @@ export function readDraft(draft: TeamDraft, base: Terms, nowMs: number, host: Fa
   if (both && (touched || guarded !== base.delegation.protected))
     errors.mayChange ??= tx`${both} is protected, so the team can't change it freely`;
 
+  const branch = draft.branch.trim();
+  if (!branch) errors.branch = tx("Name a branch");
+
   const { chosen } = draft;
   const sameNever = never === listOf(base.delegation, "never");
   const delegation: Delegation = {
@@ -288,7 +297,7 @@ export function readDraft(draft: TeamDraft, base: Terms, nowMs: number, host: Fa
       : {}),
   };
   const right = team && Object.keys(errors).length === 0 && Object.keys(places).length === 0;
-  const terms = right ? { team, delegation, limits, repositories, kind: draft.kind } : null;
+  const terms = right ? { team, delegation, limits, repositories, kind: draft.kind, branch } : null;
   return { terms, roles: read.errors, errors, places };
 }
 
@@ -300,6 +309,7 @@ interface Patch {
   limits: Partial<Limits>;
   repositories: { of: RepositoryId; to: Partial<PlacesThere> }[];
   kind?: string;
+  branch?: string;
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -317,13 +327,15 @@ export const changes = (from: Terms, to: Terms): Patch => ({
     const over = changed(role, to.team[i] ?? role);
     return Object.keys(over).length ? [{ of: { role: role.role, provider: role.provider }, to: over }] : [];
   }),
-  delegation: changed(from.delegation, to.delegation),
+  // Its branch is changed by a step of its own.
+  delegation: changed(from.delegation, { ...to.delegation, branch: from.delegation.branch }),
   limits: changed(from.limits, to.limits),
   repositories: from.repositories.flatMap((r) => {
     const over = changed(r, to.repositories.find(({ id }) => id === r.id) ?? r);
     return Object.keys(over).length ? [{ of: r.id, to: over }] : [];
   }),
   ...(from.kind !== to.kind && { kind: to.kind }),
+  ...(from.branch !== to.branch && { branch: to.branch }),
 });
 
 export const applied = (patch: Patch, now: Terms): Terms => ({
@@ -335,17 +347,18 @@ export const applied = (patch: Patch, now: Terms): Terms => ({
   limits: { ...now.limits, ...patch.limits },
   repositories: now.repositories.map((r) => ({ ...r, ...patch.repositories.find(({ of }) => of === r.id)?.to })),
   kind: patch.kind ?? now.kind,
+  branch: patch.branch ?? now.branch,
 });
 
 /**
- * The repositories after the limits their counts keep within. The kind last: what runs can hold it up, and the rest
- * is saved then.
+ * The repositories after the limits their counts keep within. The kind and the branch last: what runs can hold them
+ * up, and the rest is saved then.
  */
-const STEPS = ["team", "delegation", "limits", "repositories", "kind"] as const;
+const STEPS = ["team", "delegation", "limits", "repositories", "kind", "branch"] as const;
 type Step = (typeof STEPS)[number];
 
 function touches(patch: Patch, step: Step): boolean {
-  if (step === "kind") return patch.kind !== undefined;
+  if (step === "kind" || step === "branch") return patch[step] !== undefined;
   return step === "team" || step === "repositories" ? patch[step].length > 0 : Object.keys(patch[step]).length > 0;
 }
 
@@ -357,6 +370,7 @@ function actionOf(step: Step, patch: Patch, terms: Terms, factory: Has, undo: bo
   if (step === "delegation") return { type: "setDelegation", delegation: terms.delegation };
   if (step === "limits") return { type: "setLimits", limits: terms.limits };
   if (step === "kind") return { type: "setKind", kind: terms.kind };
+  if (step === "branch") return { type: "setBranch", branch: terms.branch };
   const [first, ...also] = patch.repositories.flatMap(({ of }) => {
     const has = factory.repositories?.find((r) => r.id === of);
     const to = terms.repositories.find((r) => r.id === of);

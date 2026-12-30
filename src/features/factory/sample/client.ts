@@ -56,7 +56,7 @@ import { currentScene, type Scene } from "./scene";
 import { leftOut } from "./setup";
 import { applyStandup, standupOf } from "./standup";
 import { quickDetail, quickLine, quickQuestion, type SampleAsk } from "./scenes/quick";
-import { card, decision, KINDS, leadChange, message, stages } from "./table";
+import { BRANCHES, card, decision, KINDS, leadChange, message, stages } from "./table";
 
 const missing = (what: string) => Promise.reject(new Error(`The sample has no ${what}`));
 let posted = 0;
@@ -440,6 +440,20 @@ function changed(factory: FactorySnapshot, action: FactoryAction): { next: Facto
       );
       return {
         next: { ...factory, kind, kindFrom: { type: "person" }, openPlayTests: 0, stages: stages(kind, at) },
+        task: null,
+      };
+    }
+    case "setBranch": {
+      const { branch } = action;
+      const from = factory.delegation.branch;
+      const { main, here, others, underWay } = BRANCHES;
+      if (![main, here, ...others].includes(branch)) throw new Error(`The branch ${branch} does not exist`);
+      const kept = (c: TaskCard) => {
+        const began = c.fromBranch ?? (underWay.includes(c.id) ? from : null);
+        return { ...c, fromBranch: began === branch ? null : began };
+      };
+      return {
+        next: { ...factory, delegation: { ...factory.delegation, branch }, cards: factory.cards.map(kept) },
         task: null,
       };
     }
@@ -1700,6 +1714,7 @@ const own: FactoryClient = {
   },
   // A review of the sample is about the one kind it was read as.
   kinds: async () => (currentScene()?.factory ? [...KINDS] : []),
+  branches: async () => BRANCHES,
   hosts: async () => currentScene()?.hosts ?? [],
   projects: async () => currentScene()?.projects ?? [],
   design: async (known) => {

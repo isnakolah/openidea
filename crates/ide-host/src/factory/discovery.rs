@@ -1678,6 +1678,23 @@ fn read_text(root: &Path, id: &str, cancel: &CancellationToken) -> IdeResult<Tex
     Ok(out)
 }
 
+/// The main branch, the one the person works on, and every local one, the newest first.
+pub fn local_branches(root: &Path) -> IdeResult<(Option<String>, Option<String>, Vec<String>)> {
+    let cancel = CancellationToken::new();
+    let main = history::main_branch(root, None, &cancel)?;
+    let here = history::here(root, None, "", &cancel)?;
+    let all = history::git(
+        root,
+        None,
+        &["for-each-ref", "--sort=-committerdate", "--format=%(refname:lstrip=2)", "refs/heads/"],
+        &cancel,
+    )?;
+    let all: Vec<String> = all.lines().map(str::to_owned).collect();
+    // The main one can be on the remote only.
+    let (main, here) = (main.filter(|b| all.contains(b)), Some(here).filter(|b| all.contains(b)));
+    Ok((main, here, all))
+}
+
 /// The branches and the checkouts: what is under way.
 fn read_branches(open: &Open, git: Option<&Path>, cancel: &CancellationToken, tell: &dyn Fn()) -> IdeResult<()> {
     let root = open.root.as_path();

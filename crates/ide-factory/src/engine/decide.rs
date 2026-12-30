@@ -327,7 +327,7 @@ pub(super) fn result(c: &mut Change<'_>, task: u32, candidate: &str) {
         option(STOP, "Stop", "Work ends. What was built is kept aside.", false),
     ];
     if t.quick.is_some() {
-        d.options = quick::result_options(&c.state.terms(t.repository()).branch);
+        d.options = quick::result_options(&c.state.branch_of(t));
     }
     d.blocks = c.state.tasks.values().filter(|o| o.card.after.contains(&task)).map(|o| o.card.id).collect();
     d.id = id;

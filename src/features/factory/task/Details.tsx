@@ -487,6 +487,8 @@ function useWorkRows(detail: TaskDetail, needs: readonly Need[], factory: Factor
     if (landing) return { mark: "ok", text: tx`Into ${landing.branch}, version ${landing.version}` };
     if (pr?.state === "merged") return { mark: "ok", text: tx`Into ${pr.target}` };
     if (done) return nothing("");
+    if (card.startsOver)
+      return { mark: "now", text: tx`Starts over from ${factory.delegation.branch} when the turn ends` };
     if (needs.some((n) => n.kind === "question" && n.blocking))
       return { mark: "you", text: tx("Waits for your answer") };
     if (pr?.state !== "open") return nothing(tx("Not yet"));

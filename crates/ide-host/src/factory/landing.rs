@@ -85,7 +85,7 @@ pub async fn integrate(
             let tests: Vec<TaskCheck> = record.checks.iter().filter(|k| k.test.is_some()).cloned().collect();
             let made_in = record.workspace.path.as_ref().map(|p| p.0.clone());
             let repository = elsewhere(record.card.repository.as_deref());
-            let branch = s.terms(repository).branch;
+            let branch = s.branch_of(record);
             // The agreement and the design book are home's.
             let own_files = repository.is_none().then_some((s.delegation.own_files, s.delegation.knowledge_files));
             let not_secret = record.not_secret.clone();

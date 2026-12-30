@@ -131,6 +131,31 @@ for (const width of [1440, 900])
     done();
   });
 
+for (const width of [1440, 900])
+  test(`the branch is chosen from the list, refused when it is not there, and saved, ${width}`, async ({ page }) => {
+    const done = await open(page, "FactoryTeam", width);
+    const facts = page.getByRole("region", { name: "What you delegated to the Lead" });
+    const field = facts.getByRole("combobox", { name: "Works from" });
+    await expect(facts.locator("dd").nth(1)).toContainText("main");
+    await button(page, "Edit").click();
+    await field.fill("nowhere");
+    await button(page, "Save").click();
+    await expect(page.getByRole("alert")).toContainText("The branch nowhere does not exist.");
+    await expect(field).toHaveValue("nowhere");
+    await facts.getByRole("button", { name: "Show list" }).click();
+    await page.getByRole("option", { name: "next" }).click();
+    await expect(facts.getByRole("status")).toHaveText(
+      // This project's work goes out by pull request.
+      "Work for a pull request still starts from the branch the project's workflow names.",
+    );
+    expect(await tooWide(page, "Team and delegation")).toEqual([]);
+    await button(page, "Save").click();
+    await expect(facts.locator("dd").nth(1)).toContainText("next");
+    await button(page, "Undo").last().click();
+    await expect(facts.locator("dd").nth(1)).toContainText("main");
+    done();
+  });
+
 test("no menu of the form lets Escape through to it, and a changed form asks first", async ({ page }) => {
   const done = await open(page, "FactoryTeam");
   await button(page, "Edit").press("Enter");

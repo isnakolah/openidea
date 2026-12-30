@@ -58,7 +58,7 @@ pub enum ErrorData {
         /// The file it is about, as the plan names it.
         file: Option<String>,
     },
-    /// The kind of the project's factory was not changed, because `task` is in the middle of something
+    /// The kind of the project's factory, or its branch, was not changed, because `task` is in the middle of something
     /// that goes by it.
     KindRefused {
         why: KindRefusal,

@@ -119,6 +119,12 @@ pub enum EffectKind {
     SwitchBranch {
         branch: String,
     },
+    /// The factory works from another branch now. Makes the branch and the folder of a task anew from it when
+    /// they hold nothing of its own, once no turn runs in there. `member`: who has the task. The host records
+    /// what came of it itself ([`crate::engine::branch`]).
+    StartOver {
+        member: Option<String>,
+    },
     /// Make a repository ready to work in: its folder found or cloned, trusted, and its commands tried.
     /// After a cut-off the clone and its address are looked for first.
     PrepareRepository {
@@ -989,6 +995,8 @@ impl TaskRecord {
                 kind: None,
                 designs: None,
                 quick: None,
+                from_branch: None,
+                starts_over: false,
             },
             goal: String::new(),
             includes: Vec::new(),

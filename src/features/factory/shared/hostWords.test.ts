@@ -813,6 +813,18 @@ describe("in Chinese", () => {
         "你更正了这个软件的类型：现在是“服务”，不是“Web 应用”。",
     }));
 
+  it("says which branch the factory works from now, and what a task begun before does", () =>
+    says({
+      "The factory works from `next` now, not from `main`.": "工厂现在基于 `next` 工作，不再基于 `main`。",
+      "The factory works from `next` now, not from `main`. New work starts there and lands there. A task with work of its own finishes on its branch.":
+        "工厂现在基于 `next` 工作，不再基于 `main`。新工作从那里开始，也合并到那里。已有自己改动的任务在原来的分支上完成。",
+      "Started over from `next`: it had nothing of its own yet.": "已从 `next` 重新开始：它还没有自己的改动。",
+      "`factory/43` is the branch of #43.": "`factory/43` 是 #43 的分支。",
+      "Version 3 is on `main`, and the factory works from `next` now.":
+        "版本 3 在 `main` 上，而工厂现在基于 `next` 工作。",
+      "The branch nowhere does not exist": "分支 nowhere 不存在",
+    }));
+
   it("says what the work writes into a conversation and on a card", () =>
     says({
       "#4 is being merged right now. Try again when it is done.": "#4 正在合并。请在完成后重试。",

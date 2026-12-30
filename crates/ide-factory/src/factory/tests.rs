@@ -719,6 +719,32 @@ async fn a_corrected_kind_is_in_the_history_and_the_agreement_and_survives_a_res
 }
 
 #[tokio::test]
+async fn a_changed_branch_is_in_the_agreement_and_survives_a_restart() {
+    let place = Place::new();
+    let f = place.activate(setup(vec![])).await;
+    let set = |branch: &str| FactoryAction::SetBranch { branch: branch.into() };
+    let agreement = || std::fs::read_to_string(place.file(".openidea/factory/factory.toml")).unwrap();
+    f.act(lead(), ask("r1", add("Runs"))).await.unwrap();
+    // It has begun, and has work of its own.
+    f.record(|c| {
+        let t = c.state.tasks.get_mut(&1).unwrap();
+        (t.workspace.branch, t.start_commit) = (Some("factory/1".into()), Some("c1".into()));
+        Ok(())
+    })
+    .await
+    .unwrap();
+    assert!(f.act(lead(), ask("r2", set("next"))).await.is_err());
+    f.act(Actor::Person, ask("r3", set("next"))).await.unwrap();
+    assert_eq!(f.events(20).await.unwrap().iter().filter(|e| e.what == "setBranch").count(), 1);
+    assert!(agreement().contains("branch = \"next\""), "{}", agreement());
+    f.close().await.unwrap();
+    drop(f);
+    let f = place.open().await;
+    let s = state(&f).await;
+    assert_eq!((s.delegation.branch.as_str(), s.branch_of(&s.tasks[&1])), ("next", "main".to_owned()));
+}
+
+#[tokio::test]
 async fn a_kind_the_project_describes_can_be_chosen_as_soon_as_it_is_there() {
     let place = Place::new();
     let f = place.activate(setup(vec![])).await;

@@ -166,6 +166,18 @@ describe("where the work of a task is", () => {
     expect(Object.keys(rows())).toEqual(EVERY_ROW);
   });
 
+  it("lands on the branch it began on, or waits to start over from the new one", async () => {
+    const next = { delegation: { ...tableForTwo().delegation, branch: "next" } };
+    await showTask(detailOf(card(60)), next);
+    expect(rows().merged).toBe("none: In nextNot yet");
+    cleanup();
+    await showTask(detailOf(card(60, { state: "building", fromBranch: "main" })), next);
+    expect(rows().merged).toBe("none: In mainNot yet");
+    cleanup();
+    await showTask(detailOf(card(60, { state: "building", fromBranch: "main", startsOver: true })), next);
+    expect(rows().merged).toBe("now: In mainStarts over from next when the turn ends");
+  });
+
   it("is with the Committer while the files are sorted", async () => {
     const detail = { ...lateOrdersFailed(), sheet: sheetOf("work") };
     const members = [member("committer", null, { task: detail.card.id, state: "working" })];

@@ -13,6 +13,7 @@ import type {
   DesignTakenBack,
   DesignVersion,
   FactoryAction,
+  FactoryBranches,
   FactoryCoverage,
   FactoryFlowRun,
   FactoryHost,
@@ -87,6 +88,8 @@ export interface FactoryClient {
   undoStartPreview(): Promise<StartUndo>;
   undoStart(): Promise<void>;
   kinds(): Promise<FactoryKind[]>;
+  /** Those the factory can work from, and what a change would do to work that has begun. */
+  branches(): Promise<FactoryBranches>;
   hosts(): Promise<FactoryHost[]>;
   projects(): Promise<FactoryProject[]>;
   /** The design book; without one when it is still the one `known` is the stamp of. */
@@ -242,6 +245,7 @@ const hostClient: FactoryClient = {
   undoStartPreview: () => orBefore(call(commands.factoryUndoStartPreview()), noUndo),
   undoStart: async () => void (await call(commands.factoryUndoStart())),
   kinds: () => call(commands.factoryKinds()),
+  branches: () => call(commands.factoryBranches()),
   hosts: () => call(commands.factoryHosts()),
   projects: () => call(commands.factoryProjects()),
   design: (known) => call(commands.factoryDesign(known)),
