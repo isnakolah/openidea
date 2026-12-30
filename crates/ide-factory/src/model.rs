@@ -838,6 +838,17 @@ ipc! {
         /// The person's message this one passes on to a team.
         #[serde(default)]
         through: Option<PassedFrom>,
+        /// The design its author drew, offered or compared in the turn this message closed.
+        #[serde(default)]
+        design: Option<MessageDesign>,
+    }
+}
+ipc! {
+    /// Where a design stands in the book. It is shown as it is now, and may be gone.
+    struct MessageDesign {
+        /// `page/frame/state`
+        spot: String,
+        shelf: DesignShelf,
     }
 }
 ipc! {

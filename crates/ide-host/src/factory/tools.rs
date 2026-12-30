@@ -3727,6 +3727,71 @@ mod tests {
         assert_eq!((built("page.json"), built("bar.usual.html")), before);
     }
 
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_read_shows_where_the_member_is_and_answers_as_before() {
+        struct Stop(Arc<Running>);
+        impl Drop for Stop {
+            fn drop(&mut self) {
+                self.0.halt();
+            }
+        }
+        let p = super::super::versions::tests::project();
+        put_book(&p.root);
+        let base = p.dir.path().join("host");
+        std::fs::create_dir_all(&base).unwrap();
+        let host = crate::Host::new(crate::HostConfig::for_test(&base)).shared();
+        let places = super::super::resources::Places {
+            root: p.root.clone(),
+            data: p.dir.path().join("data"),
+            worktrees: p.worktrees.clone(),
+            tag: String::new(),
+        };
+        let paths = ide_factory::FactoryPaths { root: places.root.clone(), data: places.data.clone() };
+        let factory = ide_factory::Factory::activate(paths, super::super::on_word::tests::setup()).await.unwrap();
+        let running = Running::start(&host, factory, places, "orders".into(), false);
+        let _stop = Stop(running.clone());
+        design::start(&running.factory, &running.paths(), CancellationToken::new()).await.unwrap();
+
+        let seat = AgentTaskFactory {
+            project: "orders".into(),
+            member: "Lead".into(),
+            role: "lead".into(),
+            task: None,
+            candidate: None,
+            rules: None,
+        };
+        let shared = ide_design::Shared::read(&p.root).unwrap();
+        let (bar, reads) = (Some("work-board/bar"), ide_factory::DesignDoing::Reads);
+        for (args, at) in [
+            // Without a place nobody is anywhere.
+            (json!({}), None),
+            (json!({ "styles": "Button__button", "at": "work-board" }), None),
+            (json!({ "at": "work-board/gone" }), None),
+            (json!({ "at": "work-board" }), Some((None, None))),
+            (json!({ "at": "work-board/bar" }), Some((bar, None))),
+            (json!({ "at": "work-board/bar/paused", "whole": true }), Some((bar, Some("paused")))),
+            (json!({ "at": "work-board/bar/usual", "find": "Order" }), Some((bar, Some("usual")))),
+            // It is still where it was.
+            (json!({ "at": "work-board/bar/gone" }), Some((bar, Some("usual")))),
+            (json!({ "query": "board" }), Some((bar, Some("usual")))),
+        ] {
+            let book = running.factory.read(ide_factory::design::shown).await.unwrap();
+            let asked = serde_json::from_value(args.clone()).unwrap();
+            let expected = ide_design::draw::read_text(&p.root, &book, &shared, &asked).map_err(|e| e.message);
+            let call = call(&running, "s1", &seat, "design_read", args.clone(), CancellationToken::new());
+            let told = super::super::erase(call).await.map_err(|e| e.message);
+            assert_eq!(told, expected, "{args}");
+
+            let present = running.factory.read(|s| s.design.present.clone()).await.unwrap();
+            let there = present.iter().map(|p| (p.member.as_str(), p.page.as_str(), p.doing));
+            let wanted = at.map(|_| ("Lead", "work-board", reads));
+            assert_eq!(there.collect::<Vec<_>>(), wanted.into_iter().collect::<Vec<_>>(), "{args}");
+            let spot = present.first().map(|p| (p.frame.as_deref(), p.state.as_deref()));
+            assert_eq!(spot, at, "{args}");
+        }
+        assert!(running.factory.read(|s| s.turn_designs.is_empty()).await.unwrap(), "reading is no design of its turn");
+    }
+
     #[test]
     fn one_call_draws_one_thing() {
         let of = |v: Value| args::<DrawInput>(v).and_then(drawing);

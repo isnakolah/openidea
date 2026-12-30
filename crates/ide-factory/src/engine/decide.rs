@@ -707,7 +707,11 @@ pub(super) fn ask(c: &mut Change<'_>, new: NewDecision) -> IdeResult<()> {
         }
         c.task = Some(id);
     }
-    put(c, d);
+    let asked = put(c, d);
+    let message = c.state.messages.iter().rfind(|m| m.decision.as_ref() == Some(&asked)).map(|m| m.id.clone());
+    if let Some(message) = message {
+        talk::wrote(c, &message);
+    }
     c.next = Some("The person has been asked. Go on with everything that does not need the answer.".into());
     Ok(())
 }

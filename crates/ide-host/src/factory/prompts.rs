@@ -1931,6 +1931,26 @@ mod tests {
         assert!(said("Is all well?", None).contains("is about a task, read that one"));
     }
 
+    #[test]
+    fn the_design_of_a_message_is_not_told_to_an_agent() {
+        let mut state = orders();
+        let actor = Actor::Member { name: "Lead".into(), role: Role::Lead };
+        let post = FactoryAction::Post {
+            task: None,
+            text: "Pay sits under the summary now.".into(),
+            reply_to: None,
+            proof: vec![],
+            pin: None,
+        };
+        ide_factory::engine::apply(&mut Change::new(&mut state, &actor, 1.0), post).unwrap();
+        let plain = state.messages.last().unwrap().clone();
+        let design = ide_factory::MessageDesign {
+            spot: "pay-place/checkout/usual".into(),
+            shelf: ide_factory::DesignShelf::Next,
+        };
+        assert_eq!(message(&Message { design: Some(design), ..plain.clone() }), message(&plain));
+    }
+
     /// A team with a Lead and the rest, and nothing on the board.
     fn orders() -> State {
         let mut state = State::new("p", "Orders", "web");

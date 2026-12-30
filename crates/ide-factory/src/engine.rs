@@ -97,6 +97,8 @@ pub struct Book {
     pub running: BTreeSet<String>,
     /// When each member last gave a sign of life.
     pub heard: BTreeMap<String, f64>,
+    /// The last message each member wrote itself. What the factory says in its name is not among them.
+    pub wrote: BTreeMap<String, String>,
     /// A stronger model was given for this task only.
     pub model_for: BTreeMap<String, u32>,
     /// Paused because a limit was reached: goes on by itself when there is room again.

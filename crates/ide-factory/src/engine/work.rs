@@ -1944,6 +1944,7 @@ pub(super) fn stuck(c: &mut Change<'_>, id: u32, reason: &str) -> IdeResult<()> 
     }
     set_hold(get_mut(c.state, id)?, now, Some((HoldReason::Blocked, reason.into())));
     let message = talk::say(c, Some(id), MessageKind::Question, &author, &format!("@Lead I am stuck: {reason}"));
+    talk::wrote(c, &message);
     match talk::lead_name(c.state) {
         Some(lead) => {
             talk::send(c, &message, "Lead", Some(&lead), DeliveryState::Queued, None);
@@ -2396,6 +2397,9 @@ pub(super) fn handover(
         (false, _) => note.trim().to_owned(),
     };
     let message = talk::say(c, Some(id), MessageKind::Handoff, &author, &text);
+    if !note.trim().is_empty() {
+        talk::wrote(c, &message);
+    }
     talk::deliver(c, &message, &to, None, DeliveryState::Queued, None);
     talk::dispatch(c, &message, Some(id), &others);
     // It answers whatever had asked for this work.
@@ -2416,6 +2420,9 @@ pub(super) fn handover(
 fn built(c: &mut Change<'_>, id: u32, author: &str, note: &str, name: &str) {
     let text = if note.trim().is_empty() { format!("Candidate {name} is ready.") } else { note.trim().to_owned() };
     let message = talk::say(c, Some(id), MessageKind::Handoff, author, &text);
+    if !note.trim().is_empty() {
+        talk::wrote(c, &message);
+    }
     settle_requests(c, id, author, &message);
     c.message = Some(message);
     c.made = Some(name.to_owned());
@@ -2953,7 +2960,9 @@ pub(super) fn report(
     c.touch(id);
     if running {
         if !note.trim().is_empty() {
-            c.message = Some(say_result(c, id, &author, note, proof));
+            let message = say_result(c, id, &author, note, proof);
+            talk::wrote(c, &message);
+            c.message = Some(message);
         }
         c.next = Some("Recorded. Report the other checks when they have run.".into());
         return Ok(());
@@ -2973,6 +2982,9 @@ pub(super) fn report(
         note.trim().to_owned()
     };
     let message = say_result(c, id, &author, &words, proof);
+    if !note.trim().is_empty() {
+        talk::wrote(c, &message);
+    }
     settle_requests(c, id, &author, &message);
     c.message = Some(message.clone());
     let task = get(c.state, id)?;
