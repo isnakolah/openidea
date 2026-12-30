@@ -1,0 +1,59 @@
+{
+  "title": "The kind and the branch of a factory",
+  "group": "plain-project",
+  "place": 50,
+  "frames": [
+    {
+      "id": "edit",
+      "title": "What the setup found, corrected",
+      "caption": "What the setup read can be wrong, and a started factory lives with it for long, so both are changed where the rest of the team is. The file it was read from says why it is a game.",
+      "x": 0,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "becomes": "factory-workflow/workflow-team-edit",
+      "states": [
+        { "id": "usual", "title": "Edit open", "from": "factory-workflow/workflow-team-edit/usual" },
+        { "id": "kind", "title": "The kinds", "from": "factory-workflow/workflow-team-edit/usual" },
+        { "id": "kind-changed", "title": "Another kind, not saved", "from": "factory-workflow/workflow-team-edit/usual" },
+        { "id": "kind-refused", "title": "Save, while something lands", "from": "factory-workflow/workflow-team-edit/usual" },
+        { "id": "branch", "title": "The branches", "from": "factory-workflow/workflow-team-edit/usual" }
+      ]
+    },
+    {
+      "id": "from-now-on",
+      "title": "From now on",
+      "caption": "Only new work moves, so nothing can conflict and it is cheap to build. Costs: two branches for a while, and main has to be brought into next by hand.",
+      "x": 0,
+      "y": 980,
+      "width": 1400,
+      "height": 828,
+      "option": "A",
+      "becomes": "factory-factory/factory-unsaved",
+      "states": [
+        { "id": "usual", "title": "Another branch, not saved", "from": "factory-workflow/workflow-team-edit/usual" }
+      ]
+    },
+    {
+      "id": "everything-moves",
+      "title": "Everything moves",
+      "caption": "There is one branch at once, and nothing is left behind. Costs: more to build, and a move can stop on a conflict that waits for him.",
+      "x": 0,
+      "y": 1960,
+      "width": 1400,
+      "height": 828,
+      "option": "B",
+      "becomes": "factory-factory/factory-unsaved",
+      "states": [
+        { "id": "usual", "title": "Another branch, not saved", "from": "factory-workflow/workflow-team-edit/usual" }
+      ]
+    }
+  ],
+  "choice": {
+    "question": "What happens to work in progress when the branch changes?",
+    "options": [
+      { "letter": "A", "title": "From now on", "tradeoff": "Cheap, and nothing can conflict. Two branches for a while." },
+      { "letter": "B", "title": "Everything moves", "tradeoff": "One branch at once. More to build, and a move can stop on a conflict." }
+    ]
+  }
+}
