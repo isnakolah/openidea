@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { DesignDrawing, DesignDrawingOf, KeptPictureOf } from "@/platform/ipc";
+import type { DesignDrawing, DesignDrawingOf, DesignRead, KeptPictureOf } from "@/platform/ipc";
 import { usePlatform } from "@/platform/platformInfo";
 import { useRemote } from "@/platform/remote";
 import {
@@ -17,6 +17,7 @@ const host = vi.hoisted(() => ({
   read: vi.fn<(of: KeptPictureOf[]) => Promise<unknown>>(),
   make: vi.fn<(of: KeptPictureOf, html: string) => Promise<unknown>>(),
   drawing: vi.fn<(of: DesignDrawingOf) => Promise<DesignDrawing>>(),
+  design: vi.fn<(known: string | null) => Promise<DesignRead>>(),
 }));
 vi.mock("@/platform/ipc", async (importOriginal) => {
   const ipc = await importOriginal<typeof import("@/platform/ipc")>();
@@ -26,7 +27,7 @@ vi.mock("@/platform/ipc", async (importOriginal) => {
     commands: { ...ipc.commands, keptPicturesRead: host.read, keptPictureMake: host.make },
   };
 });
-vi.mock("../client", () => ({ factoryClient: () => ({ drawing: host.drawing }) }));
+vi.mock("../client", () => ({ factoryClient: () => ({ drawing: host.drawing, design: host.design }) }));
 
 const SIZE = { width: 1400, height: 828 };
 const want = (digest: string): WantedPicture => ({
@@ -37,6 +38,19 @@ const want = (digest: string): WantedPicture => ({
 const ok = (data: unknown) => ({ status: "ok", data });
 const made = () => host.make.mock.calls.map(([of]) => of.digest);
 const flush = () => act(() => vi.advanceTimersByTimeAsync(0));
+
+/** The book as the host has it now: each drawing under its own digest, but for those in `changed`. */
+const bookNow = (changed: Record<string, string> = {}) =>
+  ({
+    stamp: "now",
+    book: {
+      frames: ["near", "far", "a", "b", "c", "s", "t", "late"].map((name) => ({
+        id: `orders/${name}`,
+        ...SIZE,
+        states: [{ id: "usual", digest: changed[name] ?? name, width: null, height: null }],
+      })),
+    },
+  }) as unknown as DesignRead;
 
 /** What the cache on disk has. */
 const disk = new Map<string, string>();
@@ -51,6 +65,7 @@ beforeEach(() => {
   usePlatform.setState({ os: "macos" });
   host.read.mockReset().mockImplementation(async (of) => ok(of.map((one) => disk.get(one.digest) ?? null)));
   host.drawing.mockReset().mockResolvedValue({ document: "<p>ORD-123</p>", problem: null });
+  host.design.mockReset().mockResolvedValue(bookNow());
   host.make.mockReset().mockImplementation(
     ({ digest }) =>
       new Promise((done) => {
@@ -149,6 +164,28 @@ describe("making", () => {
     wantKeptPictures([want("empty"), want("none")]);
     await flush();
     expect(host.drawing).toHaveBeenCalledTimes(2);
+    expect(host.make).not.toHaveBeenCalled();
+  });
+
+  it("keeps no picture under the old digest of a drawing that changed since it was wanted", async () => {
+    host.drawing.mockImplementationOnce(async () => {
+      host.design.mockResolvedValue(bookNow({ a: "a2" }));
+      return { document: "<p>ORD-456</p>", problem: null };
+    });
+    wantKeptPictures([want("a"), want("b")]);
+    await flush();
+    expect(made()).toEqual(["b"]);
+    await finishOne();
+    expect(disk.has("a")).toBe(false);
+    wantKeptPictures([{ ...want("a"), digest: "a2" }]);
+    await flush();
+    await finishOne();
+    expect([...disk.keys()]).toEqual(["b", "a2"]);
+  });
+
+  it("keeps no picture of a drawing whose digest leaves out its styles", async () => {
+    wantKeptPictures([{ of: { type: "entry", digest: "a" }, digest: "a", size: SIZE }]);
+    await flush();
     expect(host.make).not.toHaveBeenCalled();
   });
 

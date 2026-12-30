@@ -13,6 +13,8 @@ import { isWebMode } from "@/platform/webBridge";
 import { factoryClient } from "../client";
 import { onOtherProject } from "../store";
 import { frameDocument } from "./frameDocument";
+import { atSpot, sizeOf } from "./model";
+import { useDesign } from "./state";
 import type { Size } from "./viewport";
 
 /** How wide a kept picture is, in pixels; its height follows the drawing's. */
@@ -149,6 +151,22 @@ function isEmpty(html: string): boolean {
   return !body.childElementCount && !body.textContent?.trim();
 }
 
+/**
+ * Whether the document just read for `want` is the one its digest names. For a state the book says so: it had
+ * this digest when it was wanted and has it still. The digest of an entry or of an earlier drawing leaves out
+ * the styles it is drawn with, so nothing can tell, and it gets no picture.
+ */
+async function isStill({ of, digest, size }: WantedPicture): Promise<boolean> {
+  if (of.type === "document") return of.digest === digest;
+  if (of.type !== "state") return false;
+  const { stamp, book } = useDesign.getState();
+  const now = await factoryClient().design(book ? stamp : null);
+  const there = now.book ?? (now.stamp === stamp ? book : null);
+  const at = there && atSpot(there, of.spot);
+  if (!at?.state?.digest) return false;
+  return keyOf(pictureOf(at.state.digest, sizeOf(at.frame, at.state))) === keyOf(pictureOf(digest, size));
+}
+
 const mayMake = () => !moving.size && !document.hidden && available();
 
 async function make(want: WantedPicture) {
@@ -159,9 +177,10 @@ async function make(want: WantedPicture) {
     if (!inCache.has(key)) await look([of]);
     if (inCache.get(key)) return;
     const { document: html } = await factoryClient().drawing(want.of);
+    const isIt = html !== null && !isEmpty(html) && (await isStill(want));
     // It began to move meanwhile, or this is another project's: asked for again when it is wanted.
     if (mine !== round || !mayMake()) return;
-    const url = html === null || isEmpty(html) ? null : await call(commands.keptPictureMake(of, frameDocument(html)));
+    const url = isIt ? await call(commands.keptPictureMake(of, frameDocument(html))) : null;
     if (url === null) notBefore.set(key, Date.now() + AGAIN_MS);
     else {
       inCache.set(key, true);
