@@ -587,7 +587,8 @@ export async function removePage(id: string) {
     if (next) openPage(next);
     else set({ page: null, ...CLEAR });
   }
-  set((s) => ({ toList: s.toList + 1 }));
+  // The keyboard goes to the list, on the next one.
+  set((s) => ({ toList: s.toList + 1, listed: next ?? null }));
 }
 
 /** Who wants a feature, and why; nothing is asked when it is as before. The refusal is shown and `false` returned. */
