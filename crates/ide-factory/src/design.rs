@@ -16,7 +16,7 @@ mod task;
 
 use crate::change::Change;
 use crate::model::*;
-use crate::state::{Actor, State};
+use crate::state::{Actor, State, TurnDesign};
 use ide_core::error::ErrorKind;
 use ide_core::{IdeError, IdeResult};
 use ide_design::draw::one_line;
@@ -214,6 +214,36 @@ fn present(change: &mut Change<'_>, page: &str, frame: Option<&str>, x: f64, y: 
     let all = &mut change.state.design.present;
     all.retain(|p| p.member != *name);
     all.push(here);
+}
+
+/// Notes the design a member's turn is about; the last one counts. The person's own doing is no turn.
+fn turn_is_about(change: &mut Change<'_>, frame: &str, state: Option<&str>) {
+    let Actor::Member { name, .. } = change.actor else { return };
+    let book = &change.state.design;
+    let Some(f) = book.frames.iter().find(|f| f.id == frame) else { return };
+    let Some(state) = state.or_else(|| f.states.first().map(|s| s.id.as_str())) else { return };
+    let Some(page) = book.pages.iter().find(|p| p.id == f.page) else { return };
+    let design = MessageDesign { spot: format!("{frame}/{state}"), shelf: page.shelf };
+    let from_ms = change.state.turn_designs.get(name).map_or(change.now_ms, |t| t.from_ms);
+    change.state.turn_designs.insert(name.clone(), TurnDesign { design, from_ms });
+}
+
+/// The turn of `member` that began at `began_ms` has ended: the last message it wrote itself in it keeps
+/// the design the turn was about. Without one nothing keeps it.
+pub fn turn_over(change: &mut Change<'_>, member: &str, began_ms: f64) {
+    let Some(TurnDesign { design, from_ms }) = change.state.turn_designs.remove(member) else { return };
+    // It may have taken it away again.
+    let mut frames = change.state.design.frames.iter();
+    if !frames.any(|f| f.states.iter().any(|s| format!("{}/{}", f.id, s.id) == design.spot)) {
+        return;
+    }
+    // An answered question in the middle of a turn looks like a new beginning.
+    let from = began_ms.min(from_ms);
+    let Some(id) = change.state.book.wrote.get(member).cloned() else { return };
+    if let Some(m) = change.state.message_mut(&id).filter(|m| m.at_ms >= from) {
+        m.design = Some(design);
+        change.tasks.extend(m.task);
+    }
 }
 
 /// Takes a member off the canvas and lets go of its frames: its session ended.
@@ -792,6 +822,7 @@ fn draw_frame(change: &mut Change<'_>, mut frame: DesignFrame) -> IdeResult<Vec<
         change.state.design.frames.push(frame);
     }
     present(change, &page, Some(&id), x, y);
+    turn_is_about(change, &id, drawn.first().map(|(state, _)| state.as_str()));
     Ok(drawn.into_iter().map(|(_, title)| title).collect())
 }
 
@@ -1012,6 +1043,10 @@ fn offer(change: &mut Change<'_>, page: &str, question: &str, options: Vec<Choic
         return Err(IdeError::invalid("Recommend one design at most"));
     }
     note(change, format!("{} asked: {question}", voice(&change.author())));
+    let first = |f: &&DesignFrame| f.page == page && f.option.as_ref() == Some(&options[0].letter);
+    if let Some(frame) = change.state.design.frames.iter().find(first).map(|f| f.id.clone()) {
+        turn_is_about(change, &frame, None);
+    }
     change.state.design.pages[at].choice = Some(DesignChoice {
         question,
         options,
@@ -1179,6 +1214,14 @@ fn compare(
         n => format!("{n} things differ"),
     };
     note(change, format!("{} held {title} beside its design. {found}", voice(&change.author())));
+    let differs = frames.iter().find(|f| !f.differences.is_empty()).or(frames.first());
+    let held = differs.map(|f| (f.frame.clone(), Some(f.state.clone()))).or_else(|| {
+        let book = &change.state.design;
+        task::wanted(book, &book.pages[at]).first().map(|f| (f.id.clone(), None))
+    });
+    if let Some((frame, state)) = held {
+        turn_is_about(change, &frame, state.as_deref());
+    }
     let built = DesignBuilt {
         candidate,
         picture,

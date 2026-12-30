@@ -722,6 +722,14 @@ pub struct StoryPage {
     pub check: String,
 }
 
+/// The last design a member drew, offered or compared in the turn it is in.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TurnDesign {
+    pub design: MessageDesign,
+    /// When the turn first came to a design.
+    pub from_ms: f64,
+}
+
 /// The project's record.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -792,6 +800,9 @@ pub struct State {
     /// What the other open factories of this machine use now. Never stored.
     #[serde(skip)]
     pub elsewhere: crate::limits::Elsewhere,
+    /// By member, until its turn ends ([`crate::design::turn_over`]). Never stored: no turn outlives the host.
+    #[serde(skip)]
+    pub turn_designs: BTreeMap<String, TurnDesign>,
 }
 
 impl State {
@@ -894,6 +905,7 @@ impl State {
             notices: Vec::new(),
             readings: Vec::new(),
             elsewhere: Default::default(),
+            turn_designs: BTreeMap::new(),
         }
     }
 

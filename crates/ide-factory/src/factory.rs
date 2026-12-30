@@ -191,8 +191,10 @@ impl Core {
     async fn load(&mut self) -> IdeResult<bool> {
         let loaded = self.store.load().await?;
         let elsewhere = std::mem::take(&mut self.state.elsewhere);
+        let turn_designs = std::mem::take(&mut self.state.turn_designs);
         self.state = loaded.state;
         self.state.elsewhere = elsewhere;
+        self.state.turn_designs = turn_designs;
         self.effects = loaded.effects;
         self.proof = Arc::new(loaded.proof);
         self.stale = false;
