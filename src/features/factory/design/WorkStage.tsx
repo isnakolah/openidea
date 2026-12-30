@@ -23,7 +23,7 @@ import { Composer } from "./Composer";
 import { DifferenceList, Differences } from "./Differences";
 import { MakeTask } from "./MakeTask";
 import { spotOf } from "./model";
-import { DocumentPicture, FramePicture, KeptPicture } from "./Picture";
+import { DocumentPicture, EarlierPicture, FramePicture } from "./Picture";
 import { approvingNow, blockedBy, sayBlocked, standingOf } from "./standing";
 import { change, choose, newCommentDraft, sayWhyOff, showState, useDesign } from "./state";
 import { StateSwitch } from "./StateSwitch";
@@ -154,7 +154,7 @@ function From({ shown: { frame, state, width, height }, scale }: { shown: Shown;
   return (
     <span className={styles.drawing} style={box}>
       <span className={clsx(styles.paper, width <= PHONE && styles.phone)}>
-        <KeptPicture
+        <EarlierPicture
           of={{ type: "from", spot: spotOf(frame, state) }}
           digest={state!.from!}
           title={tx`${frame.title}, as it was built`}

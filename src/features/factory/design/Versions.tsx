@@ -10,7 +10,7 @@ import { worded } from "../shared/hostWords";
 import { voiceOf } from "../shared/ui";
 import { Differences } from "./Differences";
 import { atSpot, earlierVersions, isEditable, sizeOf, spotOf, versionAt, versionsOf } from "./model";
-import { EntryPicture, FramePicture, KeptPicture } from "./Picture";
+import { EarlierPicture, EntryPicture, FramePicture } from "./Picture";
 import { draw, useDesign, type Compare } from "./state";
 import type { Size } from "./viewport";
 import styles from "./Versions.module.css";
@@ -264,7 +264,7 @@ function EntryVersions({ book, compare }: { book: DesignBook; compare: EarlierOn
       shown={earlier.find((v) => v.digest === compare.digest) ?? versionAt(earlier, compare.atMs)}
       onShow={(digest) => show(compare, digest)}
       picture={(v, box) => (
-        <KeptPicture
+        <EarlierPicture
           of={{ type: "entry", digest: v.digest }}
           digest={v.digest}
           title={tx`${entry.name}, before`}
@@ -311,7 +311,7 @@ function StateVersions({ book, compare }: { book: DesignBook; compare: EarlierOn
       shown={versions?.find((v) => v.digest === compare.digest) ?? versionAt(versions ?? [], compare.atMs)}
       onShow={(picked) => show(compare, picked)}
       picture={(v, box) => (
-        <KeptPicture
+        <EarlierPicture
           of={{ type: "version", spot, digest: v.digest }}
           digest={v.digest}
           title={tx`${title}, before`}
@@ -356,7 +356,7 @@ function Changes({ book, spot }: { book: DesignBook; spot: string }) {
           return (
             <>
               <Side caption={tx("Built")} by="" box={box}>
-                <KeptPicture
+                <EarlierPicture
                   of={{ type: "from", spot }}
                   digest={state.from ?? "from"}
                   title={tx`${title}, as it is built`}
