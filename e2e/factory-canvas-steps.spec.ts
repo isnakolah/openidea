@@ -232,9 +232,9 @@ test("earlier drawings are leafed through in the frame's place, and one is broug
   await expect(which).toHaveText("2 of 2");
   await earlier(page).getByRole("button", { name: "Bring Back" }).click();
   await expect(earlier(page)).toHaveCount(0);
-  // The one that was brought back is the drawing of now, and no earlier one any more.
+  // The one that was brought back is the drawing of now, and the one it replaced is an earlier one.
   await show();
-  await expect(which).toHaveText("1 of 1");
+  await expect(which).toHaveText("2 of 2");
   await earlier(page).getByRole("button", { name: "Back to Now" }).click();
   await expect(steps(page)).toBeVisible();
   done();

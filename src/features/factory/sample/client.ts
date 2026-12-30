@@ -1732,6 +1732,17 @@ const own: FactoryClient = {
   draw: async (request) => {
     const scene = currentScene();
     if (!scene?.design || !scene.factory) return missing("design book");
+    if (request.type === "restore") {
+      const { spot } = request;
+      const [page, name, id] = spot.split("/");
+      const states = scene.design.frames.find((f) => f.id === `${page}/${name}`)?.states;
+      const before = states?.find((s) => s.id === id)?.digest;
+      const earlier = scene.designVersions?.[spot] ?? [];
+      if (before && earlier[0]?.digest !== before) {
+        const replaced = { digest: before, atMs: now(), by: "You", note: "" };
+        scene.designVersions = { ...scene.designVersions, [spot]: [replaced, ...earlier] };
+      }
+    }
     const applied = applyDraw(scene.design, request);
     scene.design = applied.book;
     scene.factory = { ...scene.factory, revision: scene.factory.revision + 1 };
