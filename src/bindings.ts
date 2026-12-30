@@ -2603,6 +2603,13 @@ export const commands = {
 	keepAwakeSetLid: (on: boolean) => typedError<KeepAwakeLidAnswer, IdeError>(__TAURI_INVOKE("keep_awake_set_lid", { on })),
 	/**  Whether this computer is kept awake and why, for the status bar and Settings. */
 	keepAwakeStatus: () => typedError<KeepAwakeStatus, IdeError>(__TAURI_INVOKE("keep_awake_status")),
+	/**
+	 *  Draws `html`, the document as the canvas shows it, where nobody sees it and keeps its picture. Null where
+	 *  no picture can be taken, and when nothing was drawn: a blank picture is never kept.
+	 */
+	keptPictureMake: (of: KeptPictureOf, html: string) => typedError<string | null, IdeError>(__TAURI_INVOKE("kept_picture_make", { of, html })),
+	/**  The kept pictures of drawings, as `data:` URLs in the order asked for; null where there is none. */
+	keptPicturesRead: (of: KeptPictureOf[]) => typedError<(string | null)[], IdeError>(__TAURI_INVOKE("kept_pictures_read", { of })),
 	languages: () => __TAURI_INVOKE<LanguageInfo_Serialize[]>("languages"),
 	/**
 	 *  Edits the loose file `path` in this window without a project (LightEdit);
@@ -15456,6 +15463,11 @@ export type DesignDifferences = {
 	sources: string[],
 };
 
+/**  What a member does where it is on the canvas. */
+export type DesignDoing = 
+/**  It reads there, or says something about it. */
+"reads" | "draws";
+
 /**  What the page itself can draw: no markup passes through the window. */
 export type DesignDrawRequest = 
 /**
@@ -15703,10 +15715,15 @@ export type DesignPickedUp = {
 	atMs: number,
 };
 
+/**  Where a member is now. In a frame, `x` and `y` are parts of its size. */
 export type DesignPresence = {
 	member: string,
 	page: string,
+	/**  `page/frame` */
 	frame: string | null,
+	/**  Id of a state of the frame, when one was named. */
+	state?: string | null,
+	doing?: DesignDoing,
 	x: number,
 	y: number,
 };
@@ -22592,6 +22609,16 @@ export type Kept = {
 	unseen?: string[],
 };
 
+/**
+ *  What a picture depends on: the drawing, by its digest in the book, and the size it is drawn at. Not the
+ *  theme of the IDE: a drawing is always on light paper.
+ */
+export type KeptPictureOf = {
+	digest: string,
+	width: number,
+	height: number,
+};
+
 /**  A kernel spec a Jupyter server offers. */
 export type KernelSpec = {
 	name: string,
@@ -25008,6 +25035,15 @@ export type Message = {
 	passed?: PassedOn[],
 	/**  The person's message this one passes on to a team. */
 	through?: PassedFrom | null,
+	/**  The design its author drew, offered or compared in the turn this message closed. */
+	design?: MessageDesign | null,
+};
+
+/**  Where a design stands in the book. It is shown as it is now, and may be gone. */
+export type MessageDesign = {
+	/**  `page/frame/state` */
+	spot: string,
+	shelf: DesignShelf,
 };
 
 /**  What a message in the task conversation is. */
