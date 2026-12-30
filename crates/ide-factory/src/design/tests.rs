@@ -1557,6 +1557,92 @@ fn a_turn_without_a_design_gives_no_place_and_takes_none_from_another() {
     assert_eq!(spots(&s).last(), Some(&None));
 }
 
+/// Who is where on the canvas, as `Designer reads tips: tips/bar/usual`.
+fn places(s: &State) -> Vec<String> {
+    let place = |p: &DesignPresence| {
+        let does = if p.doing == DesignDoing::Reads { "reads" } else { "draws" };
+        let spot: Vec<&str> = p.frame.as_deref().into_iter().chain(p.state.as_deref()).collect();
+        format!("{} {does} {}: {}", p.member, p.page, spot.join("/"))
+    };
+    s.design.present.iter().map(place).collect()
+}
+
+fn read_at(s: &mut State, member: &str, place: &str) {
+    reads(&mut Change::new(s, &Actor::Host, NOW), member, place);
+}
+
+#[test]
+fn a_member_is_shown_where_it_reads_and_where_it_draws() {
+    let mut s = state();
+    built(&mut s, "orders", "list", &[("usual", "Usual", "as built"), ("empty", "Empty", "nothing")]);
+    let p = page(&mut s, "Tips");
+    draw_it(&mut s, &designer(2), frame(&p, "bar", &[("usual", "Usual", "a"), ("narrow", "Narrow", "b")]));
+    draw_it(&mut s, &designer(2), frame(&p, "bar", &[("usual", "Usual", "a"), ("narrow", "Narrow", "c")]));
+    let draws = "Designer-2 draws tips: tips/bar/narrow";
+    assert_eq!(places(&s), [draws]);
+
+    for (place, there) in [
+        ("orders", "Designer reads orders: "),
+        ("orders/list", "Designer reads orders: orders/list"),
+        (" orders/list/empty ", "Designer reads orders: orders/list/empty"),
+    ] {
+        read_at(&mut s, "Designer", place);
+        assert_eq!(places(&s), [draws, there], "{place}");
+    }
+    let here = &s.design.present[1];
+    assert_eq!((here.x, here.y), (0.5, 0.5), "in the frame, wherever that stands");
+
+    // What is not there, or not on the team, is not shown. The same place again is no change.
+    let before = s.clone();
+    for place in ["gone", "orders/gone", "orders/list/gone", "a/b/c/d", ""] {
+        read_at(&mut s, "Designer", place);
+    }
+    read_at(&mut s, "Nobody", "orders");
+    read_at(&mut s, "Designer", "orders/list/empty");
+    assert_eq!(s, before);
+
+    // Reading takes nothing from who draws there, and who draws may read elsewhere.
+    read_at(&mut s, "Designer", "tips/bar/narrow");
+    read_at(&mut s, "Designer-2", "orders");
+    let frame = s.design.frames.iter().find(|f| f.id == "tips/bar").unwrap();
+    assert_eq!(frame.holder.as_deref(), Some("Designer-2"));
+    assert_eq!(places(&s), ["Designer-2 reads orders: ", "Designer reads tips: tips/bar/narrow"]);
+
+    // A state that goes takes its name along, and a frame both.
+    let remove = |state: Option<&str>| FactoryAction::DesignFrameRemove {
+        frame: "tips/bar".into(),
+        state: state.map(Into::into),
+    };
+    act(&mut s, &designer(2), remove(Some("narrow"))).unwrap();
+    assert_eq!(places(&s)[1], "Designer reads tips: tips/bar");
+    act(&mut s, &designer(2), remove(None)).unwrap();
+    assert_eq!(places(&s)[1], "Designer reads tips: ");
+}
+
+#[test]
+fn a_member_that_read_is_gone_from_the_canvas_with_its_turn_and_gives_no_place() {
+    let mut s = state();
+    let p = page(&mut s, "Tips");
+    draw_it(&mut s, &Actor::Person, frame(&p, "bar", &[("usual", "Usual", "a")]));
+    read_at(&mut s, "Designer", "tips/bar/usual");
+    read_at(&mut s, "Designer-2", "tips/bar");
+    assert!(s.turn_designs.is_empty());
+    says(&mut s, "Designer", None, NOW);
+    ends(&mut s, "Designer", NOW);
+    assert_eq!(spots(&s), [None]);
+    assert_eq!(places(&s), ["Designer-2 reads tips: tips/bar"]);
+    leave(&mut s, "Designer-2");
+    assert!(s.design.present.is_empty());
+}
+
+#[test]
+fn a_place_from_before_reads_as_it_was() {
+    let old = serde_json::json!({ "member": "Designer", "page": "tips", "frame": "tips/bar", "x": 0.5, "y": 0.25 });
+    let read: DesignPresence = serde_json::from_value(old).unwrap();
+    assert_eq!((read.frame.as_deref(), read.state, read.doing), (Some("tips/bar"), None, DesignDoing::Draws));
+    assert_eq!((read.x, read.y), (0.5, 0.25));
+}
+
 #[test]
 fn a_message_from_before_has_no_design() {
     let new = crate::limits::fixture::message("m1", Some(7), "Designer", "Drew Tip at checkout", NOW);

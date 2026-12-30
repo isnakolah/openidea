@@ -408,9 +408,17 @@ export function tableDesign(over: Partial<DesignBook> = {}): DesignBook {
     samples: [],
     trouble: [],
     present: [
-      { member: "Designer", page: "email", frame: "email/header", x: 0.6, y: 0.42 },
-      { member: "Designer-2", page: "email", frame: "email/no-table", x: 0.66, y: 0.66 },
-      { member: "Builder-2", page: "email", frame: null, x: -400, y: -400 },
+      { member: "Designer", page: "email", frame: "email/header", state: "usual", doing: "draws", x: 0.6, y: 0.42 },
+      {
+        member: "Designer-2",
+        page: "email",
+        frame: "email/no-table",
+        state: "usual",
+        doing: "reads",
+        x: 0.66,
+        y: 0.66,
+      },
+      { member: "Builder-2", page: "email", frame: null, doing: "reads", x: -400, y: -400 },
     ],
     history: [
       { text: "The project's own files gave 24 designs", atMs: at("09:12", -4) },
@@ -640,7 +648,7 @@ function withoutFrame(book: DesignBook, frame: DesignFrame): Partial<DesignBook>
     frames: book.frames.filter((f) => f !== frame),
     comments: book.comments.map((c) => (c.frame === id ? { ...c, frame: null, frameState: null } : c)),
     entries: book.entries.map((e) => (e.frame === id ? { ...e, frame: null } : e)),
-    present: book.present.map((p) => (p.frame === id ? { ...p, frame: null } : p)),
+    present: book.present.map((p) => (p.frame === id ? { ...p, frame: null, state: null } : p)),
   };
 }
 
