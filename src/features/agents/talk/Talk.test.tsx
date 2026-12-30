@@ -111,7 +111,9 @@ function sized() {
       observe(el: Element) {
         watching.set(el, () => this.said());
       }
-      unobserve() {}
+      unobserve(el: Element) {
+        watching.delete(el);
+      }
       disconnect() {}
     },
   );
@@ -125,6 +127,7 @@ function sized() {
   });
   return {
     log,
+    isWatched: (el: Element) => watching.has(el),
     become: (to: number) => (height = to),
     told: () => act(() => watching.get(log)!()),
     /** Something appears under a line that is there already. */
@@ -176,4 +179,12 @@ it("moves nothing when a line grows while the reader is further up", () => {
   fireEvent.scroll(log);
   grow(258);
   expect(log.scrollTop).toBe(200);
+});
+
+it("lets go of a line that leaves", () => {
+  const { log, isWatched } = sized();
+  const line = log.querySelector("[data-line]")!;
+  expect(isWatched(line)).toBe(true);
+  cleanup();
+  expect(isWatched(line)).toBe(false);
 });
