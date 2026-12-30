@@ -1455,7 +1455,11 @@ async function loadLargeBook(h: Harness) {
 
 /** Shows the canvas; resolves with the time until its frames stand there. */
 async function openCanvas(h: Harness): Promise<number> {
-  const ms = await h.measure(() => runProbeAction(h, "factory.design.open"), `${SHEET} [data-drawing]`);
+  // Only a real input starts the time, so a key goes just before the action.
+  const ms = await h.measure(async () => {
+    await h.page.keyboard.press("Shift");
+    return runProbeAction(h, "factory.design.open");
+  }, `${SHEET} [data-drawing]`);
   const box = (await h.page.locator(SHEET).boundingBox())!;
   await h.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   return ms;
