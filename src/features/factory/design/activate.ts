@@ -239,12 +239,11 @@ const canvas = (run: (c: CanvasControls) => void) => () => {
 
 /** What the keys of the canvas do. `keyWhen` is narrower than `when` for keys that something in a frame needs. */
 const canvasAction = (
-  id: string,
-  title: string,
+  { id, title }: { id: string; title: string },
   run: (c: CanvasControls) => void,
   { keyWhen = ON_CANVAS, sheet = false }: { keyWhen?: string; sheet?: boolean } = {},
 ) => ({
-  id: `factory.design.${id}`,
+  id,
   title,
   category: "Software Factory",
   when: ON_CANVAS,
@@ -353,24 +352,46 @@ export function activateDesign(): () => void {
         enabled: () => useFactory.getState().factory != null,
         run: async () => (await import("./addFiles")).addFiles(),
       },
-      canvasAction("zoomIn", "Design: Zoom In", (c) => c.zoomIn()),
-      canvasAction("zoomOut", "Design: Zoom Out", (c) => c.zoomOut()),
-      canvasAction("actualSize", "Design: Actual Size", (c) => c.actualSize()),
-      canvasAction("fit", "Design: Fit Width", (c) => c.fit(), { sheet: true }),
-      canvasAction("fitSelection", "Design: Zoom to the Selection", (c) => c.fitSelection(), { sheet: true }),
-      canvasAction("frameUp", "Design: Frame Above", (c) => c.step("up"), { keyWhen: ARROWS, sheet: true }),
-      canvasAction("frameDown", "Design: Frame Below", (c) => c.step("down"), { keyWhen: ARROWS, sheet: true }),
-      canvasAction("frameLeft", "Design: Frame on the Left", (c) => c.step("left"), { keyWhen: ARROWS, sheet: true }),
-      canvasAction("frameRight", "Design: Frame on the Right", (c) => c.step("right"), {
+      canvasAction({ id: "factory.design.zoomIn", title: "Design: Zoom In" }, (c) => c.zoomIn()),
+      canvasAction({ id: "factory.design.zoomOut", title: "Design: Zoom Out" }, (c) => c.zoomOut()),
+      canvasAction({ id: "factory.design.actualSize", title: "Design: Actual Size" }, (c) => c.actualSize()),
+      canvasAction({ id: "factory.design.fit", title: "Design: Fit Width" }, (c) => c.fit(), { sheet: true }),
+      canvasAction(
+        { id: "factory.design.fitSelection", title: "Design: Zoom to the Selection" },
+        (c) => c.fitSelection(),
+        { sheet: true },
+      ),
+      canvasAction({ id: "factory.design.frameUp", title: "Design: Frame Above" }, (c) => c.step("up"), {
         keyWhen: ARROWS,
         sheet: true,
       }),
-      canvasAction("viewUp", "Design: Page Up", (c) => c.page(-1), { sheet: true }),
-      canvasAction("viewDown", "Design: Page Down", (c) => c.page(1), { sheet: true }),
-      canvasAction("top", "Design: Top of the Canvas", (c) => c.end("top"), { sheet: true }),
-      canvasAction("end", "Design: End of the Canvas", (c) => c.end("bottom"), { sheet: true }),
-      canvasAction("openFrame", "Design: Open the Frame", (c) => c.open(), { sheet: true }),
-      canvasAction("comment", "Design: Comment", (c) => c.comment(), { keyWhen: "factoryDesignCanvas", sheet: true }),
+      canvasAction({ id: "factory.design.frameDown", title: "Design: Frame Below" }, (c) => c.step("down"), {
+        keyWhen: ARROWS,
+        sheet: true,
+      }),
+      canvasAction({ id: "factory.design.frameLeft", title: "Design: Frame on the Left" }, (c) => c.step("left"), {
+        keyWhen: ARROWS,
+        sheet: true,
+      }),
+      canvasAction({ id: "factory.design.frameRight", title: "Design: Frame on the Right" }, (c) => c.step("right"), {
+        keyWhen: ARROWS,
+        sheet: true,
+      }),
+      canvasAction({ id: "factory.design.viewUp", title: "Design: Page Up" }, (c) => c.page(-1), { sheet: true }),
+      canvasAction({ id: "factory.design.viewDown", title: "Design: Page Down" }, (c) => c.page(1), { sheet: true }),
+      canvasAction({ id: "factory.design.top", title: "Design: Top of the Canvas" }, (c) => c.end("top"), {
+        sheet: true,
+      }),
+      canvasAction({ id: "factory.design.end", title: "Design: End of the Canvas" }, (c) => c.end("bottom"), {
+        sheet: true,
+      }),
+      canvasAction({ id: "factory.design.openFrame", title: "Design: Open the Frame" }, (c) => c.open(), {
+        sheet: true,
+      }),
+      canvasAction({ id: "factory.design.comment", title: "Design: Comment" }, (c) => c.comment(), {
+        keyWhen: "factoryDesignCanvas",
+        sheet: true,
+      }),
       {
         id: "factory.design.nextComment",
         title: "Design: Next Comment",
