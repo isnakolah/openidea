@@ -105,6 +105,9 @@ export function holdPlace(el: Element, top = el.getBoundingClientRect().top): vo
   correct(scroller, hold);
 }
 
+/** Whether something on the page is kept in its place right now. */
+export const isHolding = (scroller: HTMLElement): boolean => !!holds.get(scroller)?.stays;
+
 /** Lets the page be scrolled by code: nothing stays, and the room is given back once it is still. */
 export function letGo(el: Element): void {
   const scroller = scrollerOf(el);

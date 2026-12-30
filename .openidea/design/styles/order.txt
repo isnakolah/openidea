@@ -247,6 +247,7 @@ shared-ui
 HistoryWords
 MiddleCut
 DecisionLine
+WorkflowSteps
 FactoryView
 manage
 records

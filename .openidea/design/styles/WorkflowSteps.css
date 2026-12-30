@@ -1,0 +1,144 @@
+/* src/features/factory/shared/WorkflowSteps.module.css */
+.WorkflowSteps__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin-bottom: 8px;
+}
+.WorkflowSteps__agents {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  line-height: 17px;
+}
+.WorkflowSteps__who {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  color: var(--fg-icon);
+}
+.WorkflowSteps__note {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.WorkflowSteps__note code {
+  font-family: var(--font-mono);
+}
+.WorkflowSteps__steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.WorkflowSteps__steps li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+}
+.WorkflowSteps__steps .WorkflowSteps__tick {
+  flex: 1;
+  min-width: 0;
+}
+.WorkflowSteps__words {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.WorkflowSteps__steps b {
+  flex: none;
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.WorkflowSteps__steps .WorkflowSteps__note {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.WorkflowSteps__steps .WorkflowSteps__out b {
+  color: var(--fg-muted);
+  font-weight: 400;
+}
+.WorkflowSteps__steps .WorkflowSteps__out .WorkflowSteps__note {
+  color: var(--fg-muted);
+}
+.WorkflowSteps__noBox {
+  flex: none;
+  width: 16px;
+}
+.WorkflowSteps__steps .WorkflowSteps__lands {
+  min-width: 0;
+  max-width: 100%;
+}
+.WorkflowSteps__way {
+  flex: none;
+}
+.WorkflowSteps__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+  padding: 4px 6px 12px;
+  list-style: none;
+}
+.WorkflowSteps__grid > li {
+  display: grid;
+  min-width: 0;
+  min-height: 52px;
+}
+.WorkflowSteps__grid .WorkflowSteps__press {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-content: start;
+  align-items: center;
+  gap: 0 var(--space-1-5);
+  position: relative;
+}
+.WorkflowSteps__grid label.WorkflowSteps__press > :first-child {
+  justify-self: center;
+}
+.WorkflowSteps__grid label.WorkflowSteps__press > :last-child {
+  display: contents;
+}
+.WorkflowSteps__grid b {
+  color: var(--fg-strong);
+  font-weight: 600;
+  line-height: 18px;
+}
+.WorkflowSteps__grid .WorkflowSteps__note {
+  grid-column: 2;
+  align-self: start;
+  min-height: 22px;
+  line-height: 17px;
+  overflow-wrap: anywhere;
+}
+.WorkflowSteps__grid [data-step="lands"] .WorkflowSteps__note {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.WorkflowSteps__grid .WorkflowSteps__lands {
+  grid-column: 2;
+  justify-self: start;
+  max-width: calc(100% + 6px);
+  margin-inline-start: -6px;
+}
+.WorkflowSteps__grid [data-off] b, .WorkflowSteps__grid [data-off] .WorkflowSteps__note {
+  color: var(--fg-muted);
+  font-weight: 400;
+}
+.WorkflowSteps__grid [data-off] .WorkflowSteps__who {
+  opacity: 0.4;
+}
+.WorkflowSteps__unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

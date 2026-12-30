@@ -90,42 +90,90 @@
   max-width: 100%;
 }
 
-/* As it is told: the steps with arrows between them, on as many lines as they take. */
+/* On the Team page: a cell for each step. Its slot has the face or the tick, and the line under its name the note or the
+   menu, so that both states are equally high: two lines of a note are as high as the least cell. */
 
-.flow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-2);
+.way {
+  flex: none;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--space-2) var(--space-3);
   margin: 0;
   padding: 4px 6px 12px;
   list-style: none;
 }
 
-.step {
+.grid > li {
   display: grid;
-  grid-template-columns: 18px auto;
-  align-items: center;
-  column-gap: var(--space-1-5);
   min-width: 0;
-  max-width: 168px;
+  min-height: 52px;
 }
 
-.step b {
+.grid .press {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-content: start;
+  align-items: center;
+  gap: 0 var(--space-1-5);
+  position: relative;
+}
+
+/* The box of a tick, 16px, in the middle of the slot. */
+.grid label.press > :first-child {
+  justify-self: center;
+}
+
+/* Its name and its note stand where they stand without a tick. */
+.grid label.press > :last-child {
+  display: contents;
+}
+
+.grid b {
   color: var(--fg-strong);
   font-weight: 600;
+  line-height: 18px;
 }
 
-.step .note {
+.grid .note {
   grid-column: 2;
+  align-self: start;
+  min-height: 22px;
   line-height: 17px;
   overflow-wrap: anywhere;
-  text-wrap: pretty;
 }
 
-.arrow {
-  display: flex;
-  align-items: center;
-  height: 18px;
+/* A menu takes its place: a long name of a branch must not make it higher than that. */
+.grid [data-step="lands"] .note {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.grid .lands {
+  grid-column: 2;
+  justify-self: start;
+  max-width: calc(100% + 6px);
+  margin-inline-start: -6px;
+}
+
+.grid [data-off] b,
+.grid [data-off] .note {
   color: var(--fg-muted);
+  font-weight: 400;
+}
+
+.grid [data-off] .who {
+  opacity: 0.4;
+}
+
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }

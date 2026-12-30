@@ -175,6 +175,111 @@
                                             <button class="Button__button Button__primary Button__small" aria-description="Save  ↵" type="button">Save</button>
                                           </span>
                                         </header>
+                                        <section class="TeamPage__part" aria-label="Workflow">
+                                          <header>
+                                            <h2>Workflow</h2>
+                                            <div class="ChoiceGroup__segmented WorkflowSteps__way" aria-label="Workflow" role="radiogroup">
+                                              <button class="ChoiceGroup__segment" aria-checked="false" disabled="" role="radio" type="button">
+                                                <span class="ChoiceGroup__label"><span class="ChoiceGroup__text">Quick</span></span>
+                                              </button>
+                                              <button class="ChoiceGroup__segment ChoiceGroup__selected" aria-checked="true" role="radio" tabindex="0" type="button">
+                                                <span class="ChoiceGroup__label"><span class="ChoiceGroup__text">With Checks</span></span>
+                                              </button>
+                                            </div>
+                                            <span class="WorkflowSteps__agents" role="status">4 agents for a task</span>
+                                          </header>
+                                          <ol class="WorkflowSteps__grid" aria-label="Workflow">
+                                            <li data-step="ask">
+                                              <div class="WorkflowSteps__press">
+                                                <span class="WorkflowSteps__who" aria-hidden="true">
+                                                  <span class="RoleFace__face RoleFace__you" style="width: 18px; height: 18px;" aria-label="You" data-role="person" role="img">
+                                                    <svg class="icons__icon icons__mono" data-icon="role-person" aria-hidden="true" height="13" width="13"></svg>
+                                                  </span>
+                                                </span>
+                                                <b>You ask</b>
+                                                <span class="WorkflowSteps__note">On the board, or a ticket in Jira</span>
+                                              </div>
+                                            </li>
+                                            <li data-step="checks">
+                                              <label class="Checkbox__row Checkbox__disabled WorkflowSteps__press">
+                                                <span class="Checkbox__boxWrap">
+                                                  <input class="Checkbox__native" aria-checked="true" aria-label="Checks first" checked="" disabled="" type="checkbox">
+                                                  <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                                                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                                                  </span>
+                                                </span>
+                                                <span class="Checkbox__label"><b>Checks first</b><span class="WorkflowSteps__note">The Lead writes what must be true</span></span>
+                                              </label>
+                                            </li>
+                                            <li data-step="build">
+                                              <label class="Checkbox__row Checkbox__disabled WorkflowSteps__press">
+                                                <span class="Checkbox__boxWrap">
+                                                  <input class="Checkbox__native" aria-checked="true" aria-label="Build" checked="" disabled="" type="checkbox">
+                                                  <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                                                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                                                  </span>
+                                                </span>
+                                                <span class="Checkbox__label"><b>Build</b><span class="WorkflowSteps__note">A Builder, in a folder and branch of its own</span></span>
+                                              </label>
+                                            </li>
+                                            <li data-step="commits">
+                                              <label class="Checkbox__row Checkbox__disabled WorkflowSteps__press">
+                                                <span class="Checkbox__boxWrap">
+                                                  <input class="Checkbox__native" aria-checked="true" aria-label="Clean commits" checked="" disabled="" type="checkbox">
+                                                  <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                                                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                                                  </span>
+                                                </span>
+                                                <span class="Checkbox__label"><b>Clean commits</b><span class="WorkflowSteps__note">A Committer</span></span>
+                                              </label>
+                                            </li>
+                                            <li data-step="test">
+                                              <label class="Checkbox__row Checkbox__disabled WorkflowSteps__press">
+                                                <span class="Checkbox__boxWrap">
+                                                  <input class="Checkbox__native" aria-checked="true" aria-label="Test" checked="" disabled="" type="checkbox">
+                                                  <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                                                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                                                  </span>
+                                                </span>
+                                                <span class="Checkbox__label"><b>Test</b><span class="WorkflowSteps__note">A Tester, in another copy</span></span>
+                                              </label>
+                                            </li>
+                                            <li data-step="look">
+                                              <label class="Checkbox__row Checkbox__disabled WorkflowSteps__press">
+                                                <span class="Checkbox__boxWrap">
+                                                  <input class="Checkbox__native" aria-checked="true" aria-label="You look" checked="" disabled="" type="checkbox">
+                                                  <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                                                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                                                  </span>
+                                                </span>
+                                                <span class="Checkbox__label"><b>You look</b><span class="WorkflowSteps__note">It runs in front of you</span></span>
+                                              </label>
+                                            </li>
+                                            <li data-step="suite">
+                                              <label class="Checkbox__row Checkbox__disabled WorkflowSteps__press">
+                                                <span class="Checkbox__boxWrap">
+                                                  <input class="Checkbox__native" aria-checked="true" aria-label="Whole suite" checked="" disabled="" type="checkbox">
+                                                  <span class="Checkbox__box Checkbox__on" aria-hidden="true">
+                                                    <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
+                                                  </span>
+                                                </span>
+                                                <span class="Checkbox__label"><b>Whole suite</b><span class="WorkflowSteps__note"><code>dotnet test tests/Orders.Tests</code>, once, with it in main</span></span>
+                                              </label>
+                                            </li>
+                                            <li data-step="lands">
+                                              <div class="WorkflowSteps__press">
+                                                <span class="WorkflowSteps__who" aria-hidden="true">
+                                                  <svg class="icons__icon icons__mono" data-icon="git-merge" aria-hidden="true" height="16" width="16"></svg>
+                                                </span>
+                                                <b>Pull request</b>
+                                                <button class="Select__trigger Select__chip Chip__surface WorkflowSteps__lands" aria-expanded="false" aria-haspopup="listbox" aria-label="Where it lands" type="button">
+                                                  <span class="Select__value">Pull request to main</span>
+                                                  <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
+                                                </button>
+                                              </div>
+                                            </li>
+                                          </ol>
+                                        </section>
                                         <div class="FactoryView__table TeamPage__team" style="--own-columns: 104px 52px 128px 96px 148px minmax(0, 1fr);" aria-label="Team" role="table">
                                           <div class="FactoryView__tableHead" role="row">
                                             <span role="columnheader">Role</span>
@@ -478,14 +583,10 @@
                                             </div>
                                             <div class="TeamPage__fact">
                                               <dt>
-                                                <label>Finished work</label>
+                                                <label>Into branch</label>
                                               </dt>
                                               <dd>
-                                                <button class="Select__trigger Select__framed TeamPage__pick" aria-expanded="false" aria-haspopup="listbox" aria-label="Finished work" type="button">
-                                                  <span class="Select__value">Open a pull request</span>
-                                                  <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
-                                                </button>
-                                                <input class="Input__input Input__framed TeamPage__branch" aria-label="Into branch" placeholder="The repository's default branch" title="Into branch">
+                                                <input class="Input__input Input__framed TeamPage__text" aria-invalid="false" placeholder="The repository's default branch">
                                               </dd>
                                             </div>
                                             <div class="TeamPage__fact">
@@ -582,58 +683,10 @@
                                         </section>
                                         <div class="TeamPage__halves">
                                           <section class="TeamPage__part" aria-label="The Lead decides alone">
-                                            <header>
-                                              <h2>The Lead decides alone</h2>
-                                            </header>
-                                            <ul>
-                                              <li data-icon="check">
-                                                <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="14" width="14"></svg>
-                                                <span>Assign tasks and order the backlog</span>
-                                              </li>
-                                              <li data-icon="check">
-                                                <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="14" width="14"></svg>
-                                                <span>Open one more file for one attempt</span>
-                                              </li>
-                                              <li data-icon="check">
-                                                <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="14" width="14"></svg>
-                                                <span>Start again with someone else</span>
-                                              </li>
-                                              <li data-icon="check">
-                                                <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="14" width="14"></svg>
-                                                <span>Push fixes to an open pull request</span>
-                                              </li>
-                                              <li>
-                                                <label class="Checkbox__row">
-                                                  <span class="Checkbox__boxWrap">
-                                                    <input class="Checkbox__native" aria-checked="true" checked="" type="checkbox">
-                                                    <span class="Checkbox__box Checkbox__on" aria-hidden="true">
-                                                      <svg class="icons__icon icons__mono" data-icon="check" aria-hidden="true" height="12" width="12"></svg>
-                                                    </span>
-                                                  </span>
-                                                  <span class="Checkbox__label">Add linked tasks inside the goal</span>
-                                                </label>
-                                              </li>
-                                              <li style="flex:none;height:24px;list-style:none"></li>
-                                            </ul>
+                                            <div style="flex:none;height:174px;list-style:none"></div>
                                           </section>
                                           <section class="TeamPage__part" aria-label="Comes to you">
-                                            <header>
-                                              <h2>Comes to you</h2>
-                                            </header>
-                                            <ul>
-                                              <li data-icon="lock"><svg class="icons__icon icons__mono" data-icon="lock" aria-hidden="true" height="14" width="14"></svg><span>Anything protected</span></li>
-                                              <li data-icon="lock">
-                                                <svg class="icons__icon icons__mono" data-icon="lock" aria-hidden="true" height="14" width="14"></svg>
-                                                <span>Opening a pull request</span>
-                                              </li>
-                                              <li data-icon="lock"><svg class="icons__icon icons__mono" data-icon="lock" aria-hidden="true" height="14" width="14"></svg><span>Going past a limit</span></li>
-                                              <li data-icon="lock">
-                                                <svg class="icons__icon icons__mono" data-icon="lock" aria-hidden="true" height="14" width="14"></svg>
-                                                <span>Changing a check you set</span>
-                                              </li>
-                                              <li data-icon="lock"><svg class="icons__icon icons__mono" data-icon="lock" aria-hidden="true" height="14" width="14"></svg><span>Payment rules</span></li>
-                                              <li style="flex:none;height:48px;list-style:none"></li>
-                                            </ul>
+                                            <div style="flex:none;height:198px;list-style:none"></div>
                                           </section>
                                         </div>
                                         <p class="TeamPage__rule">

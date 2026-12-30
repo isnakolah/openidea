@@ -416,6 +416,12 @@
   font-size: var(--fs-ui);
   resize: vertical;
 }
+.board__newTaskNote {
+  margin: 0;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  line-height: 17px;
+}
 .board__newTaskRow {
   display: flex;
   flex-wrap: wrap;

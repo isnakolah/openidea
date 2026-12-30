@@ -163,7 +163,7 @@
                                       <div class="Usage__limits">
                                         <header class="FactoryView__head">
                                           <h1>Limits and use</h1>
-                                          <span class="FactoryView__fact">New starts wait at a limit. Nothing that runs is stopped.</span>
+                                          <span class="FactoryView__fact">New starts wait at a limit. Nothing that runs is stopped, but a quick task asks at its own.</span>
                                           <span class="FactoryView__actions">
                                             <button class="Button__button Button__secondary Button__small" aria-description="Cancel  Esc" type="button">Cancel</button>
                                             <button class="Button__button Button__primary Button__small Usage__save" aria-description="Save  ↵" aria-disabled="false" type="button">Save</button>
@@ -300,6 +300,19 @@
                                                     <svg class="icons__icon Select__chevron" data-icon="chevron-down" aria-hidden="true" height="14" width="14"></svg>
                                                   </button>
                                                   <span class="LimitsTable__unit"></span>
+                                                </span>
+                                              </span>
+                                            </div>
+                                            <div data-tone="ok" role="row">
+                                              <span class="LimitsTable__name" role="cell"><span>Quick task</span></span>
+                                              <span class="LimitsTable__use" role="cell"></span>
+                                              <span class="LimitsTable__strong" data-end="" role="cell"></span>
+                                              <span class="LimitsTable__number" data-end="" role="cell"></span>
+                                              <span class="LimitsTable__number" data-end="" role="cell"></span>
+                                              <span class="LimitsTable__limit" data-end="" role="cell">
+                                                <span class="LimitsTable__edit">
+                                                  <input class="Input__input Input__framed LimitsTable__input" aria-description="A quick task that needs more asks you." aria-label="Tokens for a quick task, in thousands" value="150">
+                                                  <span class="LimitsTable__unit">k tokens</span>
                                                 </span>
                                               </span>
                                             </div>

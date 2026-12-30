@@ -89,10 +89,10 @@ export function stepsOf({ delegation, tests, jira }: WorkflowFacts): WorkflowSte
   ];
 }
 
-/** The steps a task takes here, as the Team page tells them. */
-export function stepsTaken(facts: WorkflowFacts): WorkflowStep[] {
+/** All the steps, as the Team page tells them. */
+export function stepsTold(facts: WorkflowFacts): WorkflowStep[] {
   const { delegation, jira } = facts;
-  const steps = stepsOf(facts).filter((step) => step.on);
+  const steps = stepsOf(facts);
   if (!goesOut(delegation)) return steps;
   return steps.map((step) =>
     step.id === "ask" && jira

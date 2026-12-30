@@ -77,32 +77,49 @@ test("the dialog fits a narrow window", async ({ page }) => {
   done();
 });
 
-for (const [scene, names, agents] of [
-  ["WorkflowTeam", ["You ask", "Build", "You look", "Whole suite", "Lands"], "1 agent for a task"],
-  [
-    "WorkflowTeamChecks",
-    ["You ask", "Checks first", "Build", "Clean commits", "Test", "You look", "Whole suite", "Lands"],
-    "4 agents for a task",
-  ],
-  [
-    "WorkflowTeamPulls",
-    ["You ask", "Checks first", "Build", "Clean commits", "Test", "You look", "Whole suite", "Pull request"],
-    "4 agents for a task",
-  ],
+const STEPS = ["You ask", "Checks first", "Build", "Clean commits", "Test", "You look", "Whole suite"];
+
+for (const [scene, last, off, agents] of [
+  ["WorkflowTeam", "Lands", ["Checks first", "Clean commits", "Test"], "1 agent for a task"],
+  ["WorkflowTeamChecks", "Lands", [], "4 agents for a task"],
+  ["WorkflowTeamPulls", "Pull request", [], "4 agents for a task"],
 ] as const)
   test(`${scene} tells the steps in their order`, async ({ page }) => {
     const done = await open(page, scene);
-    await expect(steps(page)).toHaveText([...names]);
+    await expect(steps(page)).toHaveText([...STEPS, last]);
+    await expect(team(page).locator("[data-off] b")).toHaveText([...off]);
     await expect(team(page).getByText(agents)).toBeVisible();
     done();
   });
+
+for (const scene of ["WorkflowTeam", "WorkflowTeamChecks", "WorkflowTeamPulls"])
+  for (const width of [1440, 900])
+    test(`Edit moves nothing in ${scene}, ${width}`, async ({ page }) => {
+      const done = await open(page, scene, width);
+      // Within the part and right below it: the head of the page may take a second line for its buttons.
+      const places = () =>
+        team(page).evaluate((root) => {
+          const from = root.querySelector('section[aria-label="Workflow"]')!.getBoundingClientRect();
+          return [...root.querySelectorAll("[data-step], [data-step] b, [role=columnheader]")].map((el) => {
+            const { x, y } = el.getBoundingClientRect();
+            const { height } = el.closest("[data-step]")?.getBoundingClientRect() ?? { height: 0 };
+            return [x - from.x, y - from.y, height].map(Math.round);
+          });
+        });
+      const before = await places();
+      await team(page).getByRole("button", { name: "Edit", exact: true }).click();
+      await expect(team(page).getByRole("radio", { name: "With Checks" })).toBeVisible();
+      expect(await places()).toEqual(before);
+      done();
+    });
 
 test("the Team page changes the workflow with its other fields", async ({ page }) => {
   const done = await open(page, "WorkflowTeamEdit");
   await team(page).getByRole("radio", { name: "With Checks" }).click();
   await expect(team(page).getByText("4 agents for a task")).toBeVisible();
   await team(page).getByRole("button", { name: "Save" }).click();
-  await expect(steps(page)).toHaveCount(8);
+  await expect(team(page).getByRole("checkbox")).toHaveCount(0);
+  await expect(team(page).locator("[data-off]")).toHaveCount(0);
   done();
 });
 

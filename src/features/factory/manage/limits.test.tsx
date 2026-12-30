@@ -242,6 +242,17 @@ describe("the ring and its popup", () => {
     expect(ring().dataset.tone).toBe("full");
   });
 
+  it("stands at the moment of a scene that starts after it, whatever the date is", async () => {
+    const factory = using({ memoryGb: meter(2.9, 8) });
+    // The week of the plan has ended by then.
+    setNow(at("09:00", 8));
+    await start(factory);
+    expect(ring()).toHaveAccessibleName("Limits: the processor is the fullest, at 45%");
+    setNow(NOW);
+    reactAct(() => useFactory.setState({ factory: { ...factory } }));
+    expect(ring()).toHaveAccessibleName("Limits: the plan is the fullest, at 61%");
+  });
+
   it("opens over the ring and gives the focus back to it", async () => {
     await start(withLimits());
     const p = await open();

@@ -329,6 +329,55 @@ describe("where the person reads", () => {
     expect(page.scrollTop).toBe(300 + HIGH);
   });
 
+  it("stays while something above it folds, until the person scrolls", async () => {
+    const watching = new Set<() => void>();
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        private readonly told: () => void;
+        constructor(told: () => void) {
+          this.told = told;
+        }
+        observe(el: HTMLElement) {
+          if (el.parentElement?.dataset.testid === "page") watching.add(this.told);
+        }
+        unobserve() {}
+        disconnect() {
+          watching.delete(this.told);
+        }
+      },
+    );
+    try {
+      await open(lateOrders());
+      const page = layout(100);
+      vi.spyOn(page, "clientHeight", "get").mockReturnValue(600);
+      vi.spyOn(page, "scrollHeight", "get").mockReturnValue(2000);
+      const scroll = (to: number) => {
+        page.scrollTop = to;
+        fireEvent.scroll(page);
+      };
+      // The list did not change; what is over it did, a frame at a time.
+      const above = (px: number) => {
+        layout(px);
+        act(() => watching.forEach((told) => told()));
+      };
+      scroll(300);
+      above(90);
+      expect(page.scrollTop).toBe(290);
+      above(67);
+      expect(page.scrollTop).toBe(267);
+      // What arrives meanwhile is counted once.
+      arrive(52, "new-1", "Added `opensAt` to the refusal.");
+      expect(page.scrollTop).toBe(267 + HIGH);
+      scroll(200);
+      expect(page.scrollTop).toBe(200);
+      above(100);
+      expect(page.scrollTop).toBe(233);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("keeps the header where it is when the tab changes, though the list gets shorter", async () => {
     await open(lateOrders());
     const page = layout(400);

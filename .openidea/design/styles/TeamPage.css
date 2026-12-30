@@ -224,10 +224,6 @@
   flex: 0 1 140px;
   width: 140px;
 }
-.TeamPage__facts .TeamPage__branch {
-  flex: 0 100000 282px;
-  min-width: 90px;
-}
 .TeamPage__facts dd.TeamPage__wrong {
   grid-column: 2;
   min-height: 0;

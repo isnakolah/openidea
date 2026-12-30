@@ -168,6 +168,98 @@
                                             <button class="Button__button Button__secondary Button__small" title="Change the team and what the Lead may decide, here" type="button">Edit</button>
                                           </span>
                                         </header>
+                                        <section class="TeamPage__part" aria-label="Workflow">
+                                          <header>
+                                            <h2>Workflow</h2>
+                                            <span>With Checks</span>
+                                            <span class="WorkflowSteps__agents">4 agents for a task</span>
+                                          </header>
+                                          <ol class="WorkflowSteps__grid" aria-label="Workflow">
+                                            <li data-step="ask">
+                                              <div class="WorkflowSteps__press">
+                                                <span class="WorkflowSteps__who" aria-hidden="true">
+                                                  <span class="RoleFace__face RoleFace__you" style="width: 18px; height: 18px;" aria-label="You" data-role="person" role="img">
+                                                    <svg class="icons__icon icons__mono" data-icon="role-person" aria-hidden="true" height="13" width="13"></svg>
+                                                  </span>
+                                                </span>
+                                                <b>You ask</b>
+                                                <span class="WorkflowSteps__note">On the board</span>
+                                              </div>
+                                            </li>
+                                            <li data-step="checks">
+                                              <div class="WorkflowSteps__press">
+                                                <span class="WorkflowSteps__who" aria-hidden="true">
+                                                  <span class="RoleFace__face RoleFace__lead" style="width: 18px; height: 18px;" aria-label="Lead" data-role="lead" role="img">
+                                                    <svg class="icons__icon icons__mono" data-icon="role-lead" aria-hidden="true" height="13" width="13"></svg>
+                                                  </span>
+                                                </span>
+                                                <b>Checks first</b>
+                                                <span class="WorkflowSteps__note">The Lead writes what must be true</span>
+                                              </div>
+                                            </li>
+                                            <li data-step="build">
+                                              <div class="WorkflowSteps__press">
+                                                <span class="WorkflowSteps__who" aria-hidden="true">
+                                                  <span class="RoleFace__face RoleFace__builder" style="width: 18px; height: 18px;" aria-label="Builder" data-role="builder" role="img">
+                                                    <svg class="icons__icon icons__mono" data-icon="role-builder" aria-hidden="true" height="13" width="13"></svg>
+                                                  </span>
+                                                </span>
+                                                <b>Build</b>
+                                                <span class="WorkflowSteps__note">A Builder, in a folder and branch of its own</span>
+                                              </div>
+                                            </li>
+                                            <li data-step="commits">
+                                              <div class="WorkflowSteps__press">
+                                                <span class="WorkflowSteps__who" aria-hidden="true">
+                                                  <span class="RoleFace__face RoleFace__committer" style="width: 18px; height: 18px;" aria-label="Committer" data-role="committer" role="img">
+                                                    <svg class="icons__icon icons__mono" data-icon="role-committer" aria-hidden="true" height="13" width="13"></svg>
+                                                  </span>
+                                                </span>
+                                                <b>Clean commits</b>
+                                                <span class="WorkflowSteps__note">A Committer</span>
+                                              </div>
+                                            </li>
+                                            <li data-step="test">
+                                              <div class="WorkflowSteps__press">
+                                                <span class="WorkflowSteps__who" aria-hidden="true">
+                                                  <span class="RoleFace__face RoleFace__tester" style="width: 18px; height: 18px;" aria-label="Tester" data-role="tester" role="img">
+                                                    <svg class="icons__icon icons__mono" data-icon="role-tester" aria-hidden="true" height="13" width="13"></svg>
+                                                  </span>
+                                                </span>
+                                                <b>Test</b>
+                                                <span class="WorkflowSteps__note">A Tester, in another copy</span>
+                                              </div>
+                                            </li>
+                                            <li data-off="" data-step="look">
+                                              <div class="WorkflowSteps__press">
+                                                <span class="WorkflowSteps__who" aria-hidden="true">
+                                                  <span class="RoleFace__face RoleFace__you" style="width: 18px; height: 18px;" aria-label="You" data-role="person" role="img">
+                                                    <svg class="icons__icon icons__mono" data-icon="role-person" aria-hidden="true" height="13" width="13"></svg>
+                                                  </span>
+                                                </span>
+                                                <b>You look</b>
+                                                <span class="WorkflowSteps__note">It runs in front of you</span>
+                                                <span class="WorkflowSteps__unseen">Off</span>
+                                              </div>
+                                            </li>
+                                            <li data-step="suite">
+                                              <div class="WorkflowSteps__press">
+                                                <span class="WorkflowSteps__who" aria-hidden="true"><svg class="icons__icon" data-icon="test-passed" aria-hidden="true" height="16" width="16"></svg></span>
+                                                <b>Whole suite</b>
+                                                <span class="WorkflowSteps__note">Once, with it in main</span>
+                                              </div>
+                                            </li>
+                                            <li data-step="lands">
+                                              <div class="WorkflowSteps__press">
+                                                <span class="WorkflowSteps__who" aria-hidden="true">
+                                                  <svg class="icons__icon icons__mono" data-icon="git-merge" aria-hidden="true" height="16" width="16"></svg>
+                                                </span>
+                                                <b>Lands</b>
+                                                <span class="WorkflowSteps__note">In main</span>
+                                              </div>
+                                            </li>
+                                          </ol>
+                                        </section>
                                         <div class="FactoryView__table TeamPage__team" style="--own-columns: 104px 52px 128px 96px 148px minmax(0, 1fr);" aria-label="Team" role="table">
                                           <div class="FactoryView__tableHead" role="row">
                                             <span role="columnheader">Role</span>
@@ -254,10 +346,6 @@
                                                   <span><code>src/payments/rules/**</code></span>
                                                 </span>
                                               </dd>
-                                            </div>
-                                            <div class="TeamPage__fact">
-                                              <dt>Finished work</dt>
-                                              <dd><span class="TeamPage__value TeamPage__picked">Merge into main here</span><span class="TeamPage__note">as soon as it works</span></dd>
                                             </div>
                                             <div class="TeamPage__fact">
                                               <dt>Review date</dt>

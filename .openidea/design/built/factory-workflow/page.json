@@ -1,0 +1,128 @@
+{
+  "title": "Workflow",
+  "group": "factory",
+  "place": 390,
+  "frames": [
+    {
+      "id": "workflow-quick",
+      "title": "Workflow quick",
+      "x": 0,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "workflow-open",
+      "title": "Workflow open",
+      "x": 1480,
+      "y": 0,
+      "width": 460,
+      "height": 286,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "workflow-open-checks",
+      "title": "Workflow open checks",
+      "x": 2020,
+      "y": 0,
+      "width": 460,
+      "height": 286,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "workflow-pulls",
+      "title": "Workflow pulls",
+      "x": 2560,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "workflow-ticket",
+      "title": "Workflow ticket",
+      "x": 4040,
+      "y": 0,
+      "width": 460,
+      "height": 286,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "workflow-team",
+      "title": "Workflow team",
+      "x": 4580,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "workflow-team-checks",
+      "title": "Workflow team checks",
+      "x": 6060,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "workflow-team-pulls",
+      "title": "Workflow team pulls",
+      "x": 7540,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "workflow-team-edit",
+      "title": "Workflow team edit",
+      "x": 9020,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "workflow-limit",
+      "title": "Workflow limit",
+      "x": 10500,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    },
+    {
+      "id": "workflow-limit-edit",
+      "title": "Workflow limit edit",
+      "x": 11980,
+      "y": 0,
+      "width": 1400,
+      "height": 828,
+      "states": [
+        { "id": "usual", "title": "Usual" }
+      ]
+    }
+  ]
+}

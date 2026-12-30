@@ -83,7 +83,7 @@
   width: 52px;
 }
 .LimitsTable__unit {
-  min-width: 36px;
+  min-width: 46px;
   color: var(--fg-muted);
   font-size: var(--fs-small);
   text-align: start;
