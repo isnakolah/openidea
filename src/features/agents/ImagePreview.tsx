@@ -16,7 +16,7 @@ const VIEWPORT_PADDING = 12;
 /**
  * A clicked image thumbnail as a floating card next to it, in the style of the reference chips'
  * hover cards (head: icon, name and a copy button; body: the image). Copy Image also stays on
- * the image's context menu. A pointer down outside, `Esc` or the thumbnail leaving the window closes the card.
+ * the image's context menu. A pointer down outside, `Esc` or the thumbnail scrolling out of view closes the card.
  */
 export function ImagePreview({
   image,
@@ -120,11 +120,17 @@ export function ImagePreview({
     document.addEventListener("pointerdown", down, true);
     document.addEventListener("keydown", key, true);
     let placed = anchor.getBoundingClientRect();
-    const scroll = () => {
+    const scroll = (event: Event) => {
       const now = anchor.getBoundingClientRect();
       // A late scroll event, or a scroll somewhere else.
       if (Math.abs(now.left - placed.left) <= 1 && Math.abs(now.top - placed.top) <= 1) return;
-      const inView = now.bottom > 0 && now.right > 0 && now.top < window.innerHeight && now.left < window.innerWidth;
+      const overlaps = (box: { left: number; top: number; right: number; bottom: number }) =>
+        now.bottom > box.top && now.right > box.left && now.top < box.bottom && now.left < box.right;
+      const scrolled = event.target;
+      const inView =
+        overlaps({ left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight }) &&
+        // Under the edge of what scrolled (the chat's header, the composer) is out of view too.
+        (!(scrolled instanceof Element && scrolled.contains(anchor)) || overlaps(scrolled.getBoundingClientRect()));
       if (!inView) return close.current();
       placed = now;
       reposition.current?.();
