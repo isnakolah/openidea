@@ -13,9 +13,8 @@ import type {
   DesignShelf,
   DesignVersion,
 } from "@/platform/ipc";
-import { boundsOf, type Point, type Rect } from "./viewport";
 
-/** The page that lays out the whole book; comments on an entry are kept under it. */
+/** Comments on an entry are kept under this name instead of a page's. */
 export const WHOLE_BOOK = "book";
 
 export const KINDS: readonly { kind: DesignKind; title: string; icon: string; group: "Foundations" | "Parts" }[] = [
@@ -335,145 +334,6 @@ export function specimensOf(book: DesignBook, project: string): string[] {
   const pages = groupsOn(book, "built").flatMap((g) => g.pages);
   const titles = pages.flatMap((p) => book.frames.filter((f) => f.page === p.id && !parts.has(f.id)));
   return titles.length ? titles.map((f) => f.title) : [project];
-}
-
-// ---------------------------------------------------------------------------
-// The whole book on one canvas
-
-export interface BookItem extends Rect {
-  entry: DesignEntry;
-  /** The frame's size before it was drawn smaller. */
-  natural?: { width: number; height: number };
-}
-export interface BookSection extends Point {
-  kind: DesignKind;
-  items: BookItem[];
-  /** The card behind entries that share one. */
-  card?: Rect;
-}
-
-const LEFT = 32;
-const TOP = 26;
-const HEADING = 24;
-const RIGHT = 848;
-const CARD = 248;
-const PAD = 12;
-const SECTION_GAP = 40;
-
-/** Colours and screens on the left; type, spacing, components and assets beside them. */
-export function layOutBook(book: DesignBook): BookSection[] {
-  const frames = new Map(book.frames.map((f) => [f.id, f]));
-  const of = (kind: DesignKind) => entriesOf(book, kind);
-  const out: BookSection[] = [];
-
-  const colours = of("colour");
-  let y = TOP;
-  if (colours.length) {
-    const items = colours.map((entry, i) => ({
-      entry,
-      x: LEFT + (i % 9) * 85,
-      y: y + HEADING + Math.floor(i / 9) * 92,
-      width: 75,
-      height: 56,
-    }));
-    out.push({ kind: "colour", x: LEFT, y, items });
-    // Room under a row of colours for the question on one of them.
-    y = Math.max(276, y + HEADING + Math.ceil(colours.length / 9) * 92 + SECTION_GAP);
-  }
-  const screens = of("screen");
-  if (screens.length)
-    out.push({
-      kind: "screen",
-      x: LEFT,
-      y,
-      items: screens.map((entry, i) => {
-        const f = entry.frame ? frames.get(entry.frame) : undefined;
-        return {
-          entry,
-          x: LEFT + (i % 4) * 198,
-          y: y + HEADING + Math.floor(i / 4) * 306,
-          width: 180,
-          height: 262,
-          ...(f ? { natural: { width: f.width, height: f.height } } : {}),
-        };
-      }),
-    });
-
-  let ry = TOP;
-  const stack = (kind: DesignKind, sizes: (entry: DesignEntry) => { width: number; height: number }) => {
-    const entries = of(kind);
-    if (!entries.length) return;
-    const inner = CARD - 2 * PAD;
-    let x = RIGHT + PAD;
-    let at = ry + HEADING + 10;
-    let row = 0;
-    const items = entries.map((entry) => {
-      const natural = sizes(entry);
-      const width = Math.min(inner, natural.width);
-      const height = natural.height * (width / natural.width);
-      if (x > RIGHT + PAD && x + width > RIGHT + PAD + inner + 0.5) {
-        x = RIGHT + PAD;
-        at += row + 8;
-        row = 0;
-      }
-      const item: BookItem = { entry, x, y: at, width, height, natural };
-      x += width + 8;
-      row = Math.max(row, height);
-      return item;
-    });
-    const bottom = at + row + 10;
-    out.push({
-      kind,
-      x: RIGHT,
-      y: ry,
-      items,
-      card: { x: RIGHT, y: ry + HEADING, width: CARD, height: bottom - ry - HEADING },
-    });
-    ry = bottom + SECTION_GAP;
-  };
-  const inner = CARD - 2 * PAD;
-  stack("type", (e) => ({ width: inner, height: Math.max(16, Math.round(Math.min(typeOf(e).px ?? 12, 48) * 1.35)) }));
-  stack("spacing", () => ({ width: inner, height: 18 }));
-  stack("component", (e) => frames.get(e.frame ?? "") ?? { width: inner, height: 32 });
-  stack("asset", (e) => frames.get(e.frame ?? "") ?? { width: 69, height: 56 });
-  return out;
-}
-
-// ---------------------------------------------------------------------------
-// Options side by side
-
-export interface OptionGroup extends Rect {
-  letter: string;
-  frames: (DesignFrame & Rect)[];
-}
-
-const OPTION_TOP = 98;
-const OPTION_GAP = 56;
-
-/** Each option's frames as they lie to each other, the options beside each other or in one place. */
-export function layOutOptions(
-  book: DesignBook,
-  page: DesignPage,
-  onePlace = false,
-  shown: Readonly<Record<string, string>> = {},
-): OptionGroup[] {
-  let x = LEFT;
-  return (page.choice?.options ?? []).map(({ letter }) => {
-    const frames = book.frames
-      .filter((f) => f.page === page.id && f.option === letter)
-      .map((f) => ({ ...f, ...sizeOf(f, stateOf(f, shown[f.id])) }));
-    const area = boundsOf(frames) ?? { x: 0, y: 0, width: 320, height: 200 };
-    const group: OptionGroup = {
-      letter,
-      x,
-      y: OPTION_TOP,
-      width: area.width,
-      height: area.height,
-      frames: frames.map((f) => ({ ...f, x: x + f.x - area.x, y: OPTION_TOP + f.y - area.y })),
-    };
-    if (!onePlace) x += area.width + OPTION_GAP;
-    return group;
-  });
 }
 
 /** A built screen, or a state of it, as a person knows it: by its titles. A name that is not known stays. */

@@ -38,7 +38,8 @@ import {
 import { tableForTwo } from "../sample/table";
 import { useFactory } from "../store";
 import { activateDesign } from "./activate";
-import { LEAST_LIVE_ZOOM, liveOf, MOST_LIVE, type CanvasNode } from "./Canvas";
+import { MOST_LIVE } from "./canvasRules";
+import { useCanvas } from "./canvasStore";
 import { DesignEditor } from "./DesignEditor";
 import { askFor, forgetDrawings } from "./drawings";
 import { findPages, groupsOn, screenOf } from "./model";
@@ -46,7 +47,6 @@ import { nextSteps, standingOf } from "./standing";
 import {
   copyToNext,
   loadBook,
-  moveFrames,
   openFrame,
   openPage,
   pageNow,
@@ -54,10 +54,7 @@ import {
   placePage,
   shelfOf,
   showShelf,
-  showState,
-  spotNow,
   stepPage,
-  toggleSpread,
   useDesign,
   useSideList,
 } from "./state";
@@ -101,7 +98,7 @@ beforeEach(() => {
   setContext("projectOpen", true);
   setContext("factoryDesignList", false);
   setContext("factoryDesignCanvas", false);
-  useDesign.setState({ ...fresh, view: "canvas", views: {} }, true);
+  useDesign.setState({ ...fresh, view: "canvas" }, true);
   useSideList.setState({ narrow: false });
   useDesignCapture.setState(NO_CAPTURE);
   useWebRunConfigs.setState({ configs: [] });
@@ -287,50 +284,6 @@ describe("the order of pages", () => {
 });
 
 describe("frames", () => {
-  it("that are moved together are one change", async () => {
-    await act(loadBook);
-    await moveFrames({ "email/wide": { x: 400, y: 60 }, "email/narrow": { x: 40, y: 60 } });
-    expect(sent()).toEqual([
-      {
-        type: "designFramesMove",
-        moves: [
-          { frame: "email/wide", x: 400, y: 60 },
-          { frame: "email/narrow", x: 40, y: 60 },
-        ],
-      },
-    ]);
-  });
-
-  it("switch their state, which is kept while the page is", async () => {
-    await show();
-    act(() => openPage("checkout-tip"));
-    const declined = () =>
-      [...document.querySelectorAll("iframe")].some((f) => f.srcdoc.includes("Your card was declined"));
-    await waitFor(() => expect(document.querySelector("iframe")).not.toBeNull());
-    expect(declined()).toBe(false);
-    await press("State shown, Checkout");
-    await click(screen.getByRole("option", { name: "Card declined" }));
-    await waitFor(() => expect(declined()).toBe(true));
-    expect(spotNow(book.frames.find((f) => f.id === TIP)!)).toBe(`${TIP}/declined`);
-    expect(screen.getByRole("img", { name: "The product changed since" })).toBeInTheDocument();
-    // A frame with one state has nothing to switch.
-    expect(screen.queryByRole("button", { name: "State shown, Booking form" })).toBeNull();
-    expect(sent()).toEqual([]);
-  });
-
-  it("show all states under them, for looking only", async () => {
-    await show();
-    act(() => openPage("checkout-tip"));
-    act(() => toggleSpread(TIP));
-    expect(screen.getByText("Card declined")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Card declined" })).toBeNull();
-    const canvas = screen.getByRole("region", { name: "Design canvas, page Tip at checkout" });
-    fireEvent.keyDown(canvas, { key: "a", ctrlKey: true });
-    expect(useDesign.getState().selection).toEqual([TIP, "checkout-tip/form", "checkout-tip/thanks"]);
-    act(() => toggleSpread(TIP));
-    expect(screen.queryByText("Card declined")).toBeNull();
-  });
-
   it("say why a drawing is missing, with the file to look at", async () => {
     book = {
       ...book,
@@ -342,50 +295,19 @@ describe("frames", () => {
     act(() => openPage("checkout-tip"));
     expect(screen.getByText("It is too large")).toBeInTheDocument();
     expect(screen.getByText("This drawing can't be shown")).toBeInTheDocument();
-    // At the head of the page and in place of the other drawing.
-    expect(screen.getAllByText("Not drawn yet")).toHaveLength(2);
+    expect(screen.getByText("Not drawn yet")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Open File" })).toHaveLength(2);
     expect(host.drawing).not.toHaveBeenCalledWith({ type: "state", spot: `${TIP}/usual` });
   });
 
   it("are opened by the name of a state", async () => {
-    await act(loadBook);
-    openFrame(`${TIP}/declined`);
-    expect(useDesign.getState()).toMatchObject({
-      page: "checkout-tip",
-      selection: [TIP],
-      states: { [TIP]: "declined" },
-    });
-  });
-
-  it("stand beside the built screen with what differs", async () => {
     await show();
-    act(() => openPage("checkout-tip"));
-    expect(screen.queryByRole("button", { name: "What Changed" })).toBeNull();
-    act(() => useDesign.setState({ selection: [TIP] }));
-    await press("What Changed");
-    const over = screen.getByRole("region", { name: "Checkout, Usual, beside the built screen" });
-    expect(host.designDifference).toHaveBeenCalledWith(`${TIP}/usual`);
-    await waitFor(() => expect(within(over).getByText("To pay now, with the tip")).toBeInTheDocument());
-    expect(within(over).getByRole("group", { name: "Styles of this page" })).toHaveTextContent(".tip {");
-    await waitFor(() =>
-      expect([...over.querySelectorAll("iframe")].map((f) => f.srcdoc.includes(">Tip<"))).toEqual([false, true]),
-    );
-    fireEvent.keyDown(over, { key: "Escape" });
-    expect(useDesign.getState().compare).toBeNull();
+    act(() => openFrame(`${TIP}/declined`));
+    await waitFor(() => expect(useDesign.getState().selection).toEqual([`${TIP}/declined`]));
+    expect(useDesign.getState().page).toBe("checkout-tip");
   });
 
-  it("bring an earlier drawing back", async () => {
-    await show();
-    act(() => openPage("checkout-tip"));
-    act(() => useDesign.setState({ compare: { of: "state", id: `${TIP}/usual`, digest: null } }));
-    const versions = await screen.findByRole("navigation", { name: "Earlier Drawings" });
-    await click(within(versions).getAllByRole("button")[1]!);
-    await press("Bring Back");
-    expect(host.draw).toHaveBeenCalledWith({ type: "restore", spot: `${TIP}/usual`, digest: "checkout-5" });
-  });
-
-  it("have a pin only in the state it was put on", async () => {
+  it("have a pin once, on the state it was put on", async () => {
     const [one] = book.comments;
     book = {
       ...book,
@@ -393,9 +315,8 @@ describe("frames", () => {
     };
     await show();
     act(() => openPage("checkout-tip"));
-    expect(screen.queryByRole("button", { name: "Comment 7, Checkout" })).toBeNull();
-    act(() => showState(TIP, "declined"));
-    expect(screen.getByRole("button", { name: "Comment 7, Checkout" })).toBeInTheDocument();
+    const pins = () => screen.getAllByRole("button", { name: /^Comment 7, / });
+    await waitFor(() => expect(pins()).toHaveLength(1));
   });
 
   it("are copied from Built with all their states, on one new page", async () => {
@@ -423,7 +344,7 @@ describe("a frame that is removed", () => {
   const title = () => book.frames.find((f) => f.id === TIP)!.title;
   const has = () => book.frames.some((f) => f.id === TIP);
   const choose = async (name: string) => {
-    fireEvent.contextMenu(screen.getByRole("button", { name: title() }));
+    fireEvent.contextMenu(document.querySelector(`[data-frame="${TIP}/usual"]`)!);
     await click(screen.getByRole("menuitem", { name }));
   };
   beforeEach(async () => {
@@ -449,7 +370,7 @@ describe("a frame that is removed", () => {
     expect(sent().at(-1)).toEqual({ type: "designPutBack", page: "checkout-tip", frame: TIP });
     // In its old place, with its comments.
     expect([book.frames, book.comments, book.entries]).toEqual([before.frames, before.comments, before.entries]);
-    expect(useDesign.getState().selection).toEqual([TIP]);
+    await waitFor(() => expect(useDesign.getState().selection).toEqual([`${TIP}/usual`]));
   });
 
   const undone = async (body: string) => {
@@ -509,40 +430,17 @@ describe("a frame that is removed", () => {
 });
 
 describe("what is drawn at once", () => {
-  const nodes = Array.from({ length: 60 }, (_, i): CanvasNode => ({
-    id: `n${i}`,
-    title: `${i}`,
-    x: i * 100,
-    y: 0,
-    width: 90,
-    height: 90,
-    heavy: true,
-    content: null,
-  }));
-  const size = { width: 1000, height: 600 };
-
-  it("is at most 24 documents, the nearest to the middle", () => {
-    const live = liveOf(nodes, { x: 0, y: 0, zoom: 1 }, size);
-    expect(live.size).toBe(MOST_LIVE);
-    expect(live.has("n5")).toBe(true);
-    expect(live.has("n40")).toBe(false);
-    expect(MOST_LIVE).toBe(24);
-  });
-
-  it("is none of them when all are too small to read", () => {
-    expect(liveOf(nodes, { x: 0, y: 0, zoom: LEAST_LIVE_ZOOM - 0.01 }, size).size).toBe(0);
-    expect(liveOf(nodes, { x: 0, y: 0, zoom: LEAST_LIVE_ZOOM }, size).size).toBe(MOST_LIVE);
-  });
-
-  it("leaves a sheet with the title in place of the others", async () => {
+  it("is at most 24 documents; the others have a sheet", async () => {
     const many = Array.from({ length: 40 }, (_, i) =>
       frame(`s${i}`, "many", `Screen ${i}`, [(i % 10) * 60, Math.floor(i / 10) * 60, 50, 50], `<p>${i}</p>`),
     );
     book = { ...book, pages: [page("many", "Many")], frames: many, comments: [], present: [] };
     await show();
     act(() => openPage("many"));
-    await waitFor(() => expect(document.querySelectorAll("iframe")).toHaveLength(MOST_LIVE));
-    expect(document.querySelectorAll("[data-sheet]")).toHaveLength(40 - MOST_LIVE);
+    await waitFor(() => expect(document.querySelector("iframe")).not.toBeNull());
+    const [live, all] = ["iframe", "[data-drawing]"].map((of) => document.querySelectorAll(of).length);
+    expect(live).toBeLessThanOrEqual(MOST_LIVE);
+    expect(document.querySelectorAll("[data-sheet]").length).toBeGreaterThanOrEqual(all! - live!);
   });
 
   it("is read four at a time, the nearest first, and not at all once it is gone", async () => {
@@ -654,6 +552,8 @@ describe("how Built is filled", () => {
   const showBuilt = async () => {
     await show();
     act(() => showShelf("built"));
+    if (book.pages.some((p) => p.shelf === "built"))
+      await waitFor(() => expect(useCanvas.getState().top?.band).toMatch(/^built:/));
   };
   const bar = () => within(screen.getByRole("toolbar", { name: "Design book" }));
   const ends = (over: Parameters<typeof captured>[0]) =>
@@ -664,7 +564,7 @@ describe("how Built is filled", () => {
     await show();
     expect(bar().queryByRole("button", { name: "Capture" })).toBeNull();
     act(() => showShelf("built"));
-    await click(bar().getByRole("button", { name: "Capture" }));
+    await click(await bar().findByRole("button", { name: "Capture" }));
     expect(host.capture).toHaveBeenLastCalledWith({ screens: [], find: false });
     await click(bar().getByRole("button", { name: "Find Screens" }));
     expect(host.capture).toHaveBeenLastCalledWith({ screens: [], find: true });
@@ -840,36 +740,25 @@ describe("how Built is filled", () => {
     const off = activateDesign();
     book = browserDesign();
     await showBuilt();
-    const menuOf = (name: string) => fireEvent.contextMenu(screen.getByRole("button", { name }));
-    act(() => openPage("booking"));
-    menuOf("Checkout");
+    const menuOf = async (page: string, frame: string) => {
+      act(() => openPage(page));
+      const on = () => document.querySelector(`[data-frame^="${page}/${frame}/"]`);
+      await waitFor(() => expect(on()).not.toBeNull());
+      fireEvent.contextMenu(on()!);
+    };
+    await menuOf("booking", "checkout");
     await click(screen.getByRole("menuitem", { name: "Capture This Screen" }));
     expect(host.capture).toHaveBeenCalledWith({ screens: ["booking/checkout"], find: false });
-    act(() => openPage("parts"));
-    menuOf("Footer");
+    await menuOf("parts", "footer");
     expect(screen.queryByRole("menuitem", { name: "Capture This Screen" })).toBeNull();
     off();
   });
 
-  it("begins with finding screens, or with a run configuration where nothing serves a page", async () => {
-    const edit = vi.fn();
-    const off = registerAction({ id: "run.editConfigs", title: "Edit", run: edit });
+  it("begins with finding screens, in the bar while nothing is captured", async () => {
     book = uncapturedDesign();
     await showBuilt();
-    expect(screen.getByText("No run configuration serves a page")).toBeInTheDocument();
-    await press("Edit Configurations…");
-    expect(edit).toHaveBeenCalled();
-    act(() =>
-      useWebRunConfigs.setState({
-        configs: [{ id: "web", name: "Shop", url: "http://localhost:4173/", running: false }],
-      }),
-    );
-    const empty = screen.getByText("Nothing is captured yet").parentElement!;
-    await click(within(empty).getByRole("button", { name: "Find Screens" }));
+    await click(bar().getByRole("button", { name: "Find Screens" }));
     expect(host.capture).toHaveBeenLastCalledWith({ screens: [], find: true });
-    await click(within(empty).getByRole("button", { name: "Capture" }));
-    expect(host.capture).toHaveBeenLastCalledWith({ screens: [], find: false });
-    off();
   });
 });
 

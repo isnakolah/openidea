@@ -306,85 +306,6 @@ button.fact:hover {
   display: none;
 }
 
-/* The line of a page of Coming Next: what it is, where it stands, and its next step. */
-.pageHead {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: 36px;
-  padding: 0 var(--space-3) 0 var(--space-4);
-  border-bottom: 1px solid var(--border-content);
-}
-.pageHead h2 {
-  flex: 0 1 auto;
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  font-size: var(--fs-ui);
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.crumbs {
-  display: inline-flex;
-  flex: 0 1 auto;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-  white-space: nowrap;
-}
-.crumb {
-  display: inline-flex;
-  flex: 0 1 auto;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-}
-.crumb > button {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.crumb > svg {
-  flex: none;
-  color: var(--fg-secondary);
-}
-.who {
-  display: inline-flex;
-  flex: 0 1 auto;
-  align-items: center;
-  gap: var(--space-1-5);
-  min-width: 18px;
-  overflow: hidden;
-  white-space: nowrap;
-}
-.story {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 32px;
-  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-4);
-  border-bottom: 1px solid var(--border-content);
-}
-.story > svg {
-  flex: none;
-}
-.story p {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.quiet {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--fg-secondary);
-  font: inherit;
-  text-align: start;
-}
-.quiet:hover {
-  color: var(--fg);
-}
 .storyField {
   flex: 1;
   min-width: 0;
@@ -403,15 +324,6 @@ button.fact:hover {
     inset 0 0 0 1px var(--focus-ring),
     0 0 0 1px var(--focus-ring);
 }
-.stands {
-  display: inline-flex;
-  gap: var(--space-1-5);
-  flex: 0 1 auto;
-  align-items: center;
-  min-width: 14px;
-  overflow: hidden;
-  white-space: nowrap;
-}
 .beside {
   flex: 0 1 auto;
   min-width: 0;
@@ -420,19 +332,9 @@ button.fact:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.steps {
-  display: inline-flex;
-  flex: none;
-  gap: var(--space-1-5);
-}
-.steps > [aria-disabled],
 .step[aria-disabled],
 .stepShown[aria-disabled] {
   opacity: 0.5;
-}
-.standWords {
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .path {
   overflow: hidden;
@@ -473,9 +375,6 @@ button.fact:hover {
   flex: 1;
   flex-direction: column;
   min-width: 0;
-}
-.asSelect {
-  display: none;
 }
 .checkout {
   min-width: 0;
@@ -599,24 +498,14 @@ button.fact:hover {
 
 /* In a narrow window the facts give way to the tools. */
 @container (max-width: 760px) {
-  .asSegments {
-    display: none;
-  }
-  .asSelect {
-    display: inline-flex;
-  }
   .withPages {
     width: 184px;
-  }
-  .crumb {
-    display: none;
   }
 }
 @container (max-width: 560px) {
   .fact,
   .checkout,
-  .beside,
-  .standWords {
+  .beside {
     display: none;
   }
 }
