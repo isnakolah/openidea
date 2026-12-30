@@ -1,17 +1,7 @@
 import { executeAction } from "@/platform/actions";
 import { AGENTS_WINDOW, toolWindowService, useDesignCapture, useWebRunConfigs } from "@/workbench/contributions";
 import { setNow } from "../../shared/format";
-import {
-  loadBook,
-  openPage,
-  setNarrow,
-  showShelf,
-  showState,
-  toggleChanges,
-  toggleSpread,
-  useDesign,
-} from "../../design/state";
-import { useWorkDesign } from "../../design/work";
+import { loadBook, openPage, setNarrow, showShelf } from "../../design/state";
 import type { Scene, Scenes } from "../current";
 import {
   browserDesign,
@@ -77,7 +67,7 @@ const choosing = (over: Partial<Scene> = {}) =>
     ...over,
   });
 
-/** The canvas with names in the list, on `page`. */
+/** The canvas at `page`, with names in the list. */
 const openCanvas = async (page: string) => {
   setNarrow(false);
   await design({ page });
@@ -86,16 +76,6 @@ const openCanvas = async (page: string) => {
   openPage(page);
 };
 const [tipPage] = TIP.split("/") as [string];
-const onTip = (then: () => unknown = () => undefined) =>
-  scene(
-    "14:00",
-    async () => {
-      await openCanvas(tipPage);
-      await then();
-    },
-    { dark: true },
-  );
-const tipFrame = () => useDesign.getState().book!.frames.find((f) => f.id === TIP)!;
 
 /** The page of the tip was changed here and by somebody else, and git left a conflict in another file. */
 const conflicting = () => {
@@ -129,7 +109,7 @@ const unreadable = () => {
   });
 };
 
-/** Built, with `then` done once its page is on the canvas. */
+/** The canvas at the first of what is built, with `then` done once it was sent there. */
 const onBuilt = (over: Partial<Scene>, then: () => unknown = () => undefined) =>
   scene(
     "14:00",
@@ -148,13 +128,12 @@ const serving = () =>
   });
 
 const openShop = async (stage: ShopStage) => {
-  await executeAction("factory.design.decide", { page: "closed" });
-  // The first note is pointed at, as the design draws it.
-  if (stage === "chosen") useWorkDesign.setState({ lit: "n1" });
+  const step = stage === "options" || stage === "chosen" ? stage : "built";
+  await executeAction("factory.design.decide", { page: "closed", step });
   toolWindowService().show(AGENTS_WINDOW, false);
 };
 
-/** The Design view of the Work tab, with the message of the closed shop as far as `stage`. */
+/** The canvas at the message of the closed shop as far as `stage`, as a link in a message opens it. */
 const working = (time: string, stage: ShopStage, over: Partial<Scene> = {}): Scene => {
   setNow(at(time));
   return scene(time, () => openShop(stage), {
@@ -220,13 +199,7 @@ export const designScenes: Scenes = {
       }),
     ),
   DesignPictures: () => onBuilt({ design: tableDesign({ builtBy: "pictures", capture: null }) }),
-  DesignNext: () => onTip(),
-  DesignStates: () =>
-    onTip(() => {
-      showState(TIP, "declined");
-      toggleSpread(TIP);
-    }),
-  DesignChanges: () => onTip(() => toggleChanges(tipFrame())),
+  DesignNext: () => scene("14:00", () => openCanvas(tipPage), { dark: true }),
   DesignConflict: () => scene("14:00", () => openCanvas(`${tipPage}-mine`), { dark: true, design: conflicting() }),
   DesignUnreadable: () => scene("14:00", () => openCanvas(tipPage), { dark: true, design: unreadable() }),
   DesignMakeTask: () =>
