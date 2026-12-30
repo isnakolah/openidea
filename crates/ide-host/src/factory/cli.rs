@@ -891,6 +891,8 @@ mod tests {
             title: "Table for Two".into(),
             revision: 9,
             kind,
+            kind_from: None,
+            open_play_tests: 0,
             host,
             external: ide_factory::ExternalMode::None,
             paused: false,

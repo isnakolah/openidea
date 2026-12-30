@@ -253,6 +253,15 @@ pub(super) async fn act(
             FactoryAction::AddRepository { .. } | FactoryAction::ReadRepositories { .. } | FactoryAction::TakeIn { .. }
         );
     committer::check(factory, &request.action).await?;
+    if let FactoryAction::SetKind { kind } = &request.action
+        && let Some(running) = host.factory.running(root)
+        && let Some(refusal) = gate::proof_runs(&running)
+    {
+        let kind = kind.clone();
+        if factory.read(move |s| s.kind != kind).await? {
+            return Err(refusal);
+        }
+    }
     let puts_back = matches!(request.action, FactoryAction::DesignPutBack { .. });
     let receipt = if puts_back {
         design::put_back(factory, paths, request).await?
@@ -479,9 +488,11 @@ pub async fn factory_start_now(host: &Arc<Host>, window: &str, id: String) -> Id
     gate::start_now(&running, &id).await
 }
 
+/// The kinds a factory here can have: the built-in ones and those the open project describes itself.
 #[command(trust = always)]
-pub async fn factory_kinds() -> IdeResult<Vec<FactoryKind>> {
-    Ok(ide_factory::kinds::built_in())
+pub async fn factory_kinds(host: &Arc<Host>, window: &str) -> IdeResult<Vec<FactoryKind>> {
+    let Ok(paths) = host.factory.paths(host, window) else { return Ok(ide_factory::kinds::built_in()) };
+    blocking(move || Ok(ide_factory::kinds::all(&paths.root))).await
 }
 
 /// Machines a factory can live on: this computer and the SSH hosts.

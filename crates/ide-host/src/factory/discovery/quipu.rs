@@ -254,6 +254,8 @@ pub(super) fn snapshot(
         title: empty.title,
         revision: 0,
         kind,
+        kind_from: None,
+        open_play_tests: 0,
         host,
         external: ExternalMode::Inspect,
         paused: false,

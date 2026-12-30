@@ -1,13 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Decision, Message, Setup, TaskCard, TaskDetail } from "@/platform/ipc";
-import { decision, tableForTwo } from "../sample/table";
+import { decision, gameKind, tableForTwo, webKind } from "../sample/table";
 import { task41, task47 } from "../sample/task-others";
 import { say } from "../sample/task-parts";
 import { task42 } from "../sample/task42";
 import { at, lead } from "../sample/people";
+import { viewOf } from "../board/view";
 import { setNow } from "../shared/format";
 import { useSetup } from "../setup/store";
-import { provideNotificationService } from "@/workbench/contributions";
+import { pickAgent, provideNotificationService, registerAgentSource, useAgentPlace } from "@/workbench/contributions";
 import { notificationServiceImpl } from "@/workbench/notificationStore";
 import * as store from "../store";
 import { useFactory } from "../store";
@@ -115,6 +116,31 @@ describe("the views of the whole project", () => {
   it("end where the product runs: the game for a game, else the browser", () => {
     const last = (surface: string) => leadViews(surface).at(-1)!.title;
     expect([last("game"), last("browser"), last("terminal")]).toEqual(["Game", "Browser", "Browser"]);
+  });
+
+  it("follow the kind of a started factory; one it no longer has leaves the board", () => {
+    const off = registerAgentSource(factorySource);
+    const ids = () => factorySource.views("lead").map((v) => v.id);
+    try {
+      useFactory.setState({ factory: tableForTwo({ kind: gameKind }) });
+      expect(ids()).toContain("game");
+      expect(factorySource.takes({ kind: "game", key: "game" })).toBe(true);
+      useAgentPlace.setState({ views: { lead: "game" } });
+
+      useFactory.setState({ factory: tableForTwo({ kind: webKind }) });
+      expect(ids()).not.toContain("game");
+      expect(factorySource.takes({ kind: "game", key: "game" })).toBe(false);
+      pickAgent("lead");
+      expect(useAgentPlace.getState().views.lead).toBe("board");
+    } finally {
+      off();
+      useAgentPlace.setState(useAgentPlace.getInitialState(), true);
+    }
+  });
+
+  it("begin at the board when what was kept is no view", () => {
+    localStorage.setItem("openidea.factory.board.once-a-game", JSON.stringify({ view: "game" }));
+    expect(viewOf("once-a-game").view).toBe("board");
   });
 });
 

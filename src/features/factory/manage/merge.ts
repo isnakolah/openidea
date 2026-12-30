@@ -4,6 +4,7 @@
  */
 import { t, tx } from "@/platform/i18n";
 import type { Limits, RoleSetup } from "@/platform/ipc";
+import { useFactory } from "../store";
 import type { Both, LimitsForm, TeamForm } from "./drafts";
 import { draftOf, type Field, type LimitsDraft } from "./limits";
 import { effortWord, modelName, namesIn, ROLES, type RoleDraft } from "./team";
@@ -99,7 +100,18 @@ const elseChosen = (key: string, has: unknown) => {
     : tx`${name} was changed.`;
 };
 
-const wordsOf = ({ goal, review, target }: TeamDraft) => ({ goal, review, target });
+const wordsOf = ({ goal, review, target, kind }: TeamDraft) => ({ goal, review, target, kind });
+const WORD_NAMES: Record<keyof ReturnType<typeof wordsOf>, string> = {
+  goal: "Goal",
+  review: "Review date",
+  target: "Into branch",
+  kind: "Kind",
+};
+/** `id`: of the kind the factory has now. */
+function kindName(id: string): string {
+  const kind = useFactory.getState().factory?.kind;
+  return kind?.id === id ? tx(kind.title) : id;
+}
 
 export function mergeTeam(form: TeamForm, now: Terms): TeamForm {
   if (same(form.base, now)) return form;
@@ -131,8 +143,8 @@ export function mergeTeam(form: TeamForm, now: Terms): TeamForm {
 
   const words = three(wordsOf(was), wordsOf(mine), wordsOf(has));
   for (const key of words.both) {
-    const name = key === "goal" ? tx("Goal") : key === "review" ? tx("Review date") : tx("Into branch");
-    more.push({ at: key, said: nowIs(name, has[key] || tx("None")), has: has[key] });
+    const value = key === "kind" ? kindName(has.kind) : has[key] || tx("None");
+    more.push({ at: key, said: nowIs(tx(WORD_NAMES[key]), value), has: has[key] });
   }
   const lists = three(was.lists, mine.lists, has.lists);
   for (const key of lists.both)

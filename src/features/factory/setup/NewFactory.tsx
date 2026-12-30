@@ -6,7 +6,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { executeAction } from "@/platform/actions";
 import { choosePath } from "@/platform/choosePath";
 import { useTx } from "@/platform/i18n";
-import type { FactoryHost, FactoryKind, Setup } from "@/platform/ipc";
+import type { FactoryHost, Setup } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { useRemote } from "@/platform/remote";
 import { Icon, IconButton, SegmentedControl, Select, Spinner, T, type DialogButton } from "@/ui";
@@ -26,6 +26,7 @@ import { pathIn, setPlace, usePlace } from "@/workbench/newProject/place";
 import { factoryClient } from "../client";
 import { day, dollars } from "../shared/format";
 import { worded } from "../shared/hostWords";
+import { kindOptions, useKinds } from "../shared/kinds";
 import {
   beginNewProject,
   changeForm,
@@ -102,18 +103,11 @@ const LEAD_DECIDES = "";
 /** The typing stops for so long before the host is asked whether the folder is there. */
 const LOOK_AFTER_MS = 250;
 
-/** The kinds and the servers of this factory; without them the Lead picks the kind, and this computer is the place. */
-function useOffered() {
-  const [kinds, setKinds] = useState<FactoryKind[]>([]);
+/** The servers a factory can live on; without them this computer is the place. */
+function useHosts() {
   const [hosts, setHosts] = useState<FactoryHost[]>([]);
   useEffect(() => {
     let live = true;
-    void factoryClient()
-      .kinds()
-      .then(
-        (all) => live && setKinds(all),
-        () => {},
-      );
     void factoryClient()
       .hosts()
       .then(
@@ -124,7 +118,7 @@ function useOffered() {
       live = false;
     };
   }, []);
-  return { kinds, hosts };
+  return hosts;
 }
 
 function Sentence({ value, readOnly, onChange }: { value: string; readOnly: boolean; onChange: (to: string) => void }) {
@@ -153,7 +147,8 @@ function SentenceForm() {
   const tx = useTx();
   const { show } = usePaneHost();
   const form = useNewProject();
-  const { kinds, hosts } = useOffered();
+  const kinds = useKinds();
+  const hosts = useHosts();
   const idea = form.idea.trim();
   const working = form.busy !== null;
   const noFolder = locationError(form.location) !== null || (form.name !== null && nameError(form.name) !== null);
@@ -190,10 +185,7 @@ function SentenceForm() {
           aria-label="Kind"
           disabled={working}
           value={form.kind ?? LEAD_DECIDES}
-          options={[
-            { value: LEAD_DECIDES, label: "Let the Lead decide" },
-            ...kinds.map((k) => ({ value: k.id, label: k.title })),
-          ]}
+          options={[{ value: LEAD_DECIDES, label: "Let the Lead decide" }, ...kindOptions(kinds)]}
           onChange={(kind) => changeForm({ kind: kind || null })}
         />
       </PaneRow>
@@ -347,7 +339,7 @@ function OtherSentence({ review, asking, onBack }: { review: Setup; asking: bool
 /** The questions, each already answered, beside what the factory assumed. */
 function Asked({ review, asking, onEdit }: { review: Setup; asking: boolean; onEdit: () => void }) {
   const tx = useTx();
-  const { kinds } = useOffered();
+  const kinds = useKinds();
   const error = useSetup((s) => s.error);
   const n = review.questions.length;
   const frame: PaneFrame = {
@@ -482,7 +474,7 @@ function Assumes({ setup, kinds }: { setup: Setup; kinds: FactoryKind[] }) {
               aria-label="Kind"
               disabled={busy}
               value={setup.kind.id}
-              options={kinds.map((k) => ({ value: k.id, label: k.title }))}
+              options={kindOptions(kinds)}
               onChange={(kind) => void editSetup({ type: "setKind", kind })}
             />
           ) : (

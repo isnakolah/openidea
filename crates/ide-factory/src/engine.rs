@@ -13,6 +13,7 @@ mod decide;
 pub mod goal;
 mod handed;
 mod heal;
+pub mod kind;
 pub mod learn;
 pub mod mirror;
 pub mod moved;
@@ -340,6 +341,7 @@ pub fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
             Ok(())
         }
         A::SetTeam { team } => team::set(c, team),
+        A::SetKind { kind } => kind::set(c, &kind),
         A::SetPlan { revision, change } => plan::edit(c, revision, change),
         A::RestoreVersion { version } => work::restore(c, version),
         A::DismissRecap => {

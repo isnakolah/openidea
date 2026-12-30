@@ -58,6 +58,24 @@ pub enum ErrorData {
         /// The file it is about, as the plan names it.
         file: Option<String>,
     },
+    /// The kind of the project's factory was not changed, because `task` is in the middle of something
+    /// that goes by it.
+    KindRefused {
+        why: KindRefusal,
+        task: u32,
+    },
+}
+
+/// What a factory's kind can't be changed under.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum KindRefusal {
+    /// The task is being merged.
+    Merging,
+    /// A play test of it runs.
+    PlayTest,
+    /// Another check of it runs.
+    Check,
 }
 
 /// Why planned commits were not made.
@@ -220,6 +238,14 @@ mod tests {
     fn a_refused_commit_says_why_and_which_file() {
         let data = ErrorData::CommitRefused { why: CommitRefusal::SecretUnanswered, file: Some("src/a.ts".into()) };
         let wire = serde_json::json!({"type":"commitRefused","why":"secretUnanswered","file":"src/a.ts"});
+        assert_eq!(serde_json::to_value(&data).unwrap(), wire);
+        assert_eq!(serde_json::from_value::<ErrorData>(wire).unwrap(), data);
+    }
+
+    #[test]
+    fn a_refused_kind_names_the_task_and_what_runs() {
+        let data = ErrorData::KindRefused { why: KindRefusal::PlayTest, task: 49 };
+        let wire = serde_json::json!({"type":"kindRefused","why":"playTest","task":49});
         assert_eq!(serde_json::to_value(&data).unwrap(), wire);
         assert_eq!(serde_json::from_value::<ErrorData>(wire).unwrap(), data);
     }

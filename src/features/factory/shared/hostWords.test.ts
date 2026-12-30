@@ -805,6 +805,14 @@ describe("in Chinese", () => {
       "Builder 1 is busy on #4, Builder 2 is not answering.": "构建者 1 正忙于 #4，构建者 2 没有响应。",
     }));
 
+  it("says which kind the project is now, one of its own by the name it has", () =>
+    says({
+      "This project is “Web app” now. It was “Game”.": "此项目现在是“Web 应用”，之前是“游戏”。",
+      "This project is “Firmware” now. It was “Service”.": "此项目现在是“Firmware”，之前是“服务”。",
+      "The person corrected what kind of software this is: it is “Service” now, not “Web app”.":
+        "你更正了这个软件的类型：现在是“服务”，不是“Web 应用”。",
+    }));
+
   it("says what the work writes into a conversation and on a card", () =>
     says({
       "#4 is being merged right now. Try again when it is done.": "#4 正在合并。请在完成后重试。",

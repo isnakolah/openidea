@@ -108,6 +108,9 @@ const PLACES: Record<string, Place> = {
   added: { takes: "\\d+" },
   removed: { takes: "\\d+" },
   key: { takes: "[A-Z][A-Z0-9_]*-\\d+" },
+  /** One the project describes itself keeps its own name. */
+  kindName: { takes: "[^”\\n]+", say: (title) => wordOf("kind", title) ?? title },
+  kindBefore: { takes: "[^”\\n]+", say: (title) => wordOf("kind", title) ?? title },
   date: { takes: "\\d{4}-\\d{2}-\\d{2}" },
   commit: { takes: "[0-9a-f]+" },
   /** A repository's may have dots in it. */

@@ -256,7 +256,8 @@
   overflow-wrap: anywhere;
 }
 
-.note.mono {
+.note.mono,
+.note code {
   font-family: var(--font-mono);
   font-size: var(--fs-small);
 }
@@ -279,6 +280,16 @@
   width: 170px;
 }
 
+.facts .kind {
+  flex: none;
+  width: 210px;
+}
+
+.kindShown {
+  flex: none;
+  min-width: 210px;
+}
+
 .facts .day {
   flex: 0 1 140px;
   width: 140px;
@@ -290,6 +301,13 @@
   color: var(--danger);
   font-size: var(--fs-small);
   overflow-wrap: anywhere;
+}
+
+.facts dd.does {
+  grid-column: 2;
+  min-height: 0;
+  padding-bottom: var(--space-1);
+  color: var(--fg-secondary);
 }
 
 /* What is decided by whom */

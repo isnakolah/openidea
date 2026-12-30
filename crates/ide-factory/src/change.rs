@@ -64,6 +64,8 @@ pub struct Change<'a> {
     pub ticket: Option<Ticket>,
     /// The host stored the drawings this change names, or compared the frames in it ([`crate::Factory::draw`]).
     pub drawn: bool,
+    /// The kinds the project can have.
+    pub kinds: &'a [FactoryKind],
     /// Effects that have not ended yet.
     pub open: Vec<Effect>,
     /// Open effects that lost their point and need not run.
@@ -91,6 +93,7 @@ impl<'a> Change<'a> {
             contents: BTreeMap::new(),
             ticket: None,
             drawn: false,
+            kinds: &[],
             open: Vec::new(),
             dropped: BTreeSet::new(),
             recommitted: None,

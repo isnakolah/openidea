@@ -237,6 +237,7 @@ impl Core {
         }
         c.ticket = ask.ticket;
         c.drawn = ask.drawn;
+        c.kinds = &self.kinds.kinds;
         c.open.clone_from(&self.effects);
         let result = f(&mut c)?;
         engine::settle(&mut c);
@@ -764,6 +765,21 @@ impl Factory {
             // The entry's version names it.
             let drawings = self.inner.drawings.clone();
             blocking(move || drawings.put(&value)).await??;
+        }
+        if let FactoryAction::SetKind { kind } = &action {
+            if core.state.kind == *kind {
+                let revision = core.state.revision;
+                return Ok(FactoryReceipt {
+                    revision,
+                    task: None,
+                    message: None,
+                    made: None,
+                    next: None,
+                    repeated: false,
+                });
+            }
+            // The project may have described one of its own since the last look.
+            core.kinds = load_kinds(&self.inner.paths.root).await?;
         }
         let what = serde_json::to_value(&action)
             .ok()

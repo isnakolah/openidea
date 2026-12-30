@@ -221,8 +221,11 @@ pub(super) fn facts(root: &Path, listing: &Listing) -> ProjectFacts {
         listing.paths.iter().filter(|p| p.matches('/').count() <= 3 && its_own(p)).collect();
     manifests.sort_by_key(|p| p.matches('/').count());
     let has = |file: &str| listing.paths.binary_search_by(|p| p.as_str().cmp(file)).is_ok();
-    let mut game = false;
-    let mut pages = false;
+    // The first file that says each.
+    let mut game: Option<&String> = None;
+    let mut pages: Option<&String> = None;
+    let mut code: Option<&String> = None;
+    let mut packed: Option<&String> = None;
     // How deep the nearest one lies that says what is built. How it is packed doesn't.
     let mut nearest: Option<usize> = None;
     for path in manifests {
@@ -231,8 +234,11 @@ pub(super) fn facts(root: &Path, listing: &Listing) -> ProjectFacts {
         let is_nearest = nearest.is_none_or(|n| n >= depth);
         let file = name(path);
         let mut stack = |what: &str| {
-            if what != "Docker" {
+            if what == "Docker" {
+                packed.get_or_insert(path);
+            } else {
                 nearest.get_or_insert(depth);
+                code.get_or_insert(path);
             }
             if !p.stack.iter().any(|s| s == what) {
                 p.stack.push(what.to_owned());
@@ -249,7 +255,9 @@ pub(super) fn facts(root: &Path, listing: &Listing) -> ProjectFacts {
                 for (package, title) in PACKAGES {
                     if json["dependencies"].get(package).is_some() || json["devDependencies"].get(package).is_some() {
                         stack(title);
-                        pages |= PAGES.contains(title);
+                        if PAGES.contains(title) {
+                            pages.get_or_insert(path);
+                        }
                     }
                 }
                 if at_root {
@@ -288,11 +296,15 @@ pub(super) fn facts(root: &Path, listing: &Listing) -> ProjectFacts {
             "Package.swift" => stack("Swift"),
             "project.godot" => {
                 stack("Godot");
-                game |= is_nearest;
+                if is_nearest {
+                    game.get_or_insert(path);
+                }
             }
             "Dockerfile" => stack("Docker"),
             "index.html" => {
-                pages |= !path.split('/').any(|f| WRITTEN_OUT.contains(&f.to_lowercase().as_str()));
+                if !path.split('/').any(|f| WRITTEN_OUT.contains(&f.to_lowercase().as_str())) {
+                    pages.get_or_insert(path);
+                }
             }
             _ if file.ends_with(".csproj") => stack("C#"),
             "Makefile" | "justfile" if at_root => {
@@ -312,16 +324,10 @@ pub(super) fn facts(root: &Path, listing: &Listing) -> ProjectFacts {
     if let Some(all) = checks::test_command(root) {
         p.tests.insert(0, Command { command: all.command, from: all.from });
     }
-    p.kind = if game {
-        "game"
-    } else if pages {
-        "web"
-    } else if p.stack.is_empty() {
-        ""
-    } else {
-        "service"
+    let decided = [("game", game), ("web", pages), ("service", code.or(packed))];
+    if let Some((kind, path)) = decided.into_iter().find_map(|(kind, path)| Some((kind, path?))) {
+        (p.kind, p.kind_from) = (kind.into(), path.clone());
     }
-    .into();
     p.ci = listing
         .paths
         .iter()
@@ -723,14 +729,35 @@ mod tests {
 
     /// The kind and the stack of a project with these files.
     fn read_as(files: &[(&str, &str)]) -> (String, Vec<String>) {
+        let p = facts_of(files);
+        (p.kind, p.stack)
+    }
+
+    fn facts_of(files: &[(&str, &str)]) -> ProjectFacts {
         let dir = tempfile::tempdir().unwrap();
         for (path, text) in files {
             let at = dir.path().join(path);
             std::fs::create_dir_all(at.parent().unwrap()).unwrap();
             std::fs::write(at, text).unwrap();
         }
-        let p = facts(dir.path(), &list(dir.path(), &CancellationToken::new()).unwrap());
-        (p.kind, p.stack)
+        facts(dir.path(), &list(dir.path(), &CancellationToken::new()).unwrap())
+    }
+
+    #[test]
+    fn the_file_that_decided_the_kind_is_kept() {
+        let react = r#"{"dependencies":{"react":"19"}}"#;
+        let godot = ("game/project.godot", "");
+        for (files, kind, from) in [
+            (vec![godot, ("Dockerfile", ""), ("game/Game.csproj", "")], "game", "game/project.godot"),
+            (vec![("Cargo.toml", ""), ("package.json", react), ("index.html", "")], "web", "index.html"),
+            (vec![("Cargo.toml", ""), ("site/package.json", react)], "web", "site/package.json"),
+            (vec![("Dockerfile", ""), ("api/go.mod", ""), ("api/jobs/Cargo.toml", "")], "service", "api/go.mod"),
+            (vec![("Dockerfile", "")], "service", "Dockerfile"),
+            (vec![("README.md", "")], "", ""),
+        ] {
+            let p = facts_of(&files);
+            assert_eq!((p.kind.as_str(), p.kind_from.as_str()), (kind, from), "{files:?}");
+        }
     }
 
     fn says(kind: &str, stack: &[&str]) -> (String, Vec<String>) {

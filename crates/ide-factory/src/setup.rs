@@ -183,6 +183,7 @@ impl Review {
                 corrections: Vec::new(),
                 questions: Vec::new(),
                 kind,
+                kind_from: start.kind.is_some().then_some(KindFrom::Person),
                 host,
                 plan: empty_plan(),
                 delegation,
@@ -474,11 +475,14 @@ impl Review {
         }
 
         let setup = &mut self.setup;
+        setup.kind_from = None;
         if setup.idea.is_none()
             && !e.project.kind.is_empty()
             && let Ok(kind) = pick_kind(rules.kinds, Some(&e.project.kind))
         {
             setup.kind = kind;
+            let path = e.project.kind_from.clone();
+            setup.kind_from = (!path.is_empty()).then_some(KindFrom::File { path });
         }
         if setup.idea.is_some()
             && let Some(kind) = &self.understood.kind
@@ -603,6 +607,7 @@ impl Review {
                 SetupEdit::SetKind { kind } => {
                     if let Ok(kind) = pick_kind(rules.kinds, Some(kind)) {
                         setup.kind = kind;
+                        setup.kind_from = Some(KindFrom::Person);
                     }
                 }
                 SetupEdit::Correct { .. }

@@ -48,7 +48,7 @@ import {
 import { titleOfSection } from "./sections";
 import { troubleSaid } from "./troubleSaid";
 import { draftFrom, placesOfRole, readDraft, termsOf, type Sent, type TeamDraft, type Terms } from "./teamDraft";
-import { ListFact, ReviewFact, Tasks, TextFact, type Editing } from "./teamFields";
+import { KindFact, ListFact, ReviewFact, Tasks, TextFact, type Editing } from "./teamFields";
 import { WhereTheyWork } from "./WhereTheyWork";
 import styles from "./TeamPage.module.css";
 
@@ -368,12 +368,13 @@ function Workflow({
   );
 }
 
-function Delegated({ terms, edit }: { terms: Terms; edit: Editing | null }) {
+function Delegated({ factory, terms, edit }: { factory: FactorySnapshot; terms: Terms; edit: Editing | null }) {
   const tx = useTx();
   const { delegation: d, limits } = terms;
   const { landing } = edit?.draft.chosen ?? d;
   return (
     <dl className={styles.facts}>
+      <KindFact factory={factory} edit={edit} />
       <TextFact
         name={tx("Goal")}
         field="goal"
@@ -524,6 +525,18 @@ const withKey = (name: string, binding: string) => [name, formatBinding(binding)
 
 const sentence = (text: string) => (/[.!?…。！？]$/.test(text) ? text : `${text}.`);
 
+/** Why a part was not saved: what the page has words for, else what the factory said. */
+function whyNot({ why, data }: NonNullable<Sent["refused"]>): string {
+  if (data?.type !== "kindRefused") return sentence(withNames(txTemplate(worded(why))));
+  const { task } = data;
+  const runs = {
+    merging: () => translate`#${task} is being merged right now. Try again when it is done.`,
+    playTest: () => translate`A play test of #${task} is running. Try again when it is done.`,
+    check: () => translate`A check of #${task} is running. Try again when it is done.`,
+  }[data.why];
+  return withNames(runs());
+}
+
 /** What of a save went through, what did not, and why. */
 function partlySaved({ done, refused: no }: Sent, repositories: Terms["repositories"]): string {
   if (!no) return "";
@@ -547,10 +560,11 @@ function partlySaved({ done, refused: no }: Sent, repositories: Terms["repositor
       name
         ? translate`How many work at once in ${name} is not saved.`
         : translate("How many work at once in each repository is not saved."),
+    kind: () => translate("The kind is not saved."),
   }[no.step]();
-  const why = sentence(withNames(txTemplate(worded(no.why))));
   const counts = done.includes("limits") ? translate("The review date and how many work at once are saved.") : null;
-  return [saved, counts, not, why, translate("Your changes are still here.")].filter(Boolean).join(" ");
+  const places = done.includes("repositories") ? translate("How many work at once in each repository is saved.") : null;
+  return [saved, counts, places, not, whyNot(no), translate("Your changes are still here.")].filter(Boolean).join(" ");
 }
 
 function TeamView({ factory }: { factory: FactorySnapshot }) {
@@ -693,7 +707,7 @@ function TeamView({ factory }: { factory: FactorySnapshot }) {
       {failed && <CheckModels failed />}
       <WhereTheyWork factory={factory} terms={terms} edit={edit} />
       <Part title="What you delegated to the Lead">
-        <Delegated terms={terms} edit={edit} />
+        <Delegated factory={factory} terms={terms} edit={edit} />
       </Part>
       {hasCommitter && (
         <Part title="What the Committer keeps to">
