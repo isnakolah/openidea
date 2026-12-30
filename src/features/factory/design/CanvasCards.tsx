@@ -1,5 +1,5 @@
 /** What lies over the canvas at a frame: its toolbar, a card beside it, a comment's thread, and the pins. */
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import clsx from "clsx";
 import { useTx } from "@/platform/i18n";
 import type { DesignComment } from "@/platform/ipc";
@@ -16,15 +16,29 @@ import { PinMark, usePlace } from "./Thread";
 import type { Point, Rect, Size } from "./viewport";
 import styles from "./Canvas.module.css";
 
-/** The size of an element, measured on every render: what is in it may have grown. */
+/** The size of an element, measured on every render and when what is in it grows without one. */
 function useSize() {
-  const ref = useRef<HTMLDivElement>(null);
+  const el = useRef<HTMLDivElement | null>(null);
   const [size, setSize] = useState<Size>({ width: 0, height: 0 });
-  // oxlint-disable-next-line react-hooks/exhaustive-deps -- setting the same size again ends it
-  useLayoutEffect(() => {
-    const [width, height] = [ref.current?.offsetWidth ?? 0, ref.current?.offsetHeight ?? 0];
+  const measure = useCallback(() => {
+    const [width, height] = [el.current?.offsetWidth ?? 0, el.current?.offsetHeight ?? 0];
     setSize((s) => (s.width === width && s.height === height ? s : { width, height }));
-  });
+  }, []);
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- setting the same size again ends it
+  useLayoutEffect(measure);
+  const ref = useCallback(
+    (now: HTMLDivElement | null) => {
+      el.current = now;
+      if (!now || typeof ResizeObserver === "undefined") return () => {};
+      const observer = new ResizeObserver(measure);
+      observer.observe(now);
+      return () => {
+        observer.disconnect();
+        el.current = null;
+      };
+    },
+    [measure],
+  );
   return [ref, size] as const;
 }
 
