@@ -176,7 +176,7 @@
   pointer-events: none;
 }
 .wrong [data-canvas-ui],
-.wrong [data-tooltip] {
+.why {
   pointer-events: auto;
 }
 .caption {
