@@ -938,6 +938,17 @@ pub(super) fn shared_marks(root: &Path) -> String {
     digest(format!("{:?}", shared.collect::<Vec<_>>()))
 }
 
+/// What those files hold, whatever their times: a checkout that writes the same again changes no drawing. The list
+/// of screens draws nothing.
+pub(super) fn shared_contents(root: &Path) -> String {
+    let all = marks(root);
+    let shared = all
+        .keys()
+        .filter(|path| is_built_side(path) && !["built/", "screens/"].iter().any(|folder| path.starts_with(folder)));
+    let held = shared.map(|path| (path, std::fs::read(root.join(FOLDER).join(path)).ok().map(digest)));
+    digest(format!("{:?}", held.collect::<Vec<_>>()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

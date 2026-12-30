@@ -51,6 +51,8 @@ pub struct ViewShared {
     pub focused: AtomicBool,
     /// Lies below the IDE's page for a capture: no click or key of the user is for it.
     pub unseen: AtomicBool,
+    /// Its pages run no script, so one is ready as soon as it has loaded.
+    pub scriptless: AtomicBool,
     /// A pinned tab keeps its site (`docs.stripe.com`, `localhost:3001`): a link to another one
     /// opens in a new tab.
     pub pinned_site: Mutex<Option<String>>,
@@ -128,7 +130,22 @@ impl ViewShared {
     }
 
     pub fn load_finished(&self) {
-        self.load.lock().finished(now_ms());
+        let now = now_ms();
+        let report = {
+            let mut load = self.load.lock();
+            if self.scriptless.load(Ordering::Relaxed) {
+                // Nothing of the page's own can still run. Settled under this lock, `watch` has no say in the next load.
+                load.committed();
+                load.finished(now);
+                load.tick(now + 2.0 * ide_browser::load::QUIET_MS)
+            } else {
+                load.finished(now);
+                None
+            }
+        };
+        if let Some(report) = report {
+            self.tell(report, false);
+        }
     }
 
     fn tell(&self, report: LoadReport, by_user: bool) {
@@ -301,6 +318,7 @@ impl BrowserState {
             driving: AtomicBool::new(false),
             focused: AtomicBool::new(false),
             unseen: AtomicBool::new(false),
+            scriptless: AtomicBool::new(false),
             pinned_site: Mutex::new(None),
             page_title: Mutex::new(Default::default()),
             document_method: Mutex::new(None),
@@ -447,7 +465,7 @@ pub mod unsupported {
     pub async fn snapshot(_: &AppHandle, _: u32, _: f64, _: Option<f64>) -> IdeResult<String> {
         unavailable()
     }
-    pub async fn load_html(_: &AppHandle, _: u32, _: String) -> IdeResult<LoadState> {
+    pub async fn load_html(_: &AppHandle, _: u32, _: String, _: (f64, f64)) -> IdeResult<LoadState> {
         unavailable()
     }
     pub async fn picture(_: &AppHandle, _: u32, _: f64, _: f64) -> IdeResult<Option<Vec<u8>>> {
@@ -523,6 +541,21 @@ mod tests {
         state.remove_view(woken);
         assert_eq!(state.remove_window("main"), [slept]);
         assert_eq!(state.remove_window("project-1"), [other]);
+    }
+
+    #[test]
+    fn a_page_without_scripts_is_ready_the_moment_it_has_loaded() {
+        let state = BrowserState::default();
+        let project = state.project("/p", std::path::Path::new("/nowhere"));
+        let view = state.add_view("main", project, Channel::new(|_| Ok(())));
+        view.scriptless.store(true, Ordering::Relaxed);
+        for _ in 0..2 {
+            let mut page = view.expect_load();
+            view.load_started();
+            assert!(page.try_recv().is_err(), "the page before answers nothing for this one");
+            view.load_finished();
+            assert!(matches!(page.try_recv(), Ok(LoadState::Loaded { .. })));
+        }
     }
 
     #[test]
