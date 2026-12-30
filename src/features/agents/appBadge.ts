@@ -6,7 +6,6 @@ import { auxiliaryWindow } from "@/platform/auxWindow";
 import { call, commands, isTauri } from "@/platform/ipc";
 import { usePlatform } from "@/platform/platformInfo";
 import { useProject } from "@/platform/project";
-// MERGE-DESIGN(M10-A2): the Dock badge counts waiting tasks; the Agents stripe counts attention.
 import { waitingTasks } from "./model";
 import { useAgents } from "./storeState";
 

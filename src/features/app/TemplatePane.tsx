@@ -61,7 +61,6 @@ interface ProjectHost {
 const isShare = (location: string) => /^[\\/]{2}/.test(location);
 
 /**
- * MERGE-DESIGN(M10-N1, M10-N2).
  * The machine and folder of `location`, so that a project on a `\\wsl.localhost` share is created
  * by its distribution. `null` until that is known; `distro` is the last known one meanwhile.
  */

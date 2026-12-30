@@ -485,7 +485,6 @@ pub async fn run_start(
 }
 
 /// [`run_start`] with a one-shot sudo password for elevated launches on Remote Dev hosts.
-// MERGE-DESIGN(M10-R1): an elevated run starts in the project's folder, never in a worktree.
 #[command(trust = trusted)]
 pub async fn run_start_elevated(
     host: &Host,

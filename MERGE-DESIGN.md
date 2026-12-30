@@ -9,16 +9,17 @@ settle the case.
 
 ## Open
 
-- **M10-A1 Hide Edits:** upstream's "Hide Until the Next Message" (#13953) lives on its activity strip, which our Shelf replaces, so it isn't offered. `hiddenEdits.ts` came in (only `forgetHiddenEdits` is used); its test in `recordedChanges.test.tsx` is skipped. Should the Shelf get it?
-- **M10-A2 Two waiting counts:** upstream's Dock badge (`appBadge.ts`) counts `waitingTasks`; our Agents stripe counts `useAttentionCount`. The two numbers can differ.
-- **M10-R1 Elevated runs in a worktree:** `run_start_elevated` keeps upstream's signature without `place`, so an elevated run always starts in the project's own folder.
-- **M10-N1 WSL templates:** upstream reloads the template list for the WSL distribution of the typed location; ours reloads it inside the template form only, so the kinds list on the left still shows this machine's templates (a template the distribution lacks leaves Create disabled).
-- **M10-N2 WSL routing across forms:** while the location is on a WSL share, the window's project-creation commands go to the distribution; New Project keeps its forms mounted, so a Clone form opened afterwards is routed too. Should routing follow the form that is shown?
+None.
 
 ---
 
 ## Settled (2026-12-30)
 
+- **M10-A1:** no Hide Edits. Upstream's "Hide Until the Next Message" stays out with its activity strip; `hiddenEdits.ts` and its test are removed.
+- **M10-A2:** the Dock badge keeps upstream's waiting rule (`waitingTasks`); the Agents stripe keeps ours (`useAttentionCount`). The two numbers may differ.
+- **M10-R1:** an elevated run starts in the project's own folder, also for a worktree task (upstream's `run_start_elevated`, without `place`).
+- **M10-N1:** the template list stays this machine's for a WSL location; only the template form reloads for the distribution.
+- **M10-N2:** while the location is on a WSL share, all of New Project's creation commands go to the distribution (upstream's routing).
 - **M10-A3:** an event's own sound plays while the IDE has focus too (upstream); no OS notification while focused (ours).
 
 ## Settled (2026-12-25)
