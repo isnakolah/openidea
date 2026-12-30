@@ -37,6 +37,10 @@
         { "id": "selected", "title": "One chosen", "from": "factory-design/design-next/usual" },
         { "id": "opened", "title": "A page with its states", "from": "factory-design/design-next/usual" },
         { "id": "as-built", "title": "What was built", "from": "factory-design/design-next/usual" },
+        { "id": "what-changed", "title": "What changed", "from": "factory-design/design-next/usual" },
+        { "id": "what-changed-long", "title": "A long list of changes", "from": "factory-design/design-next/usual" },
+        { "id": "earlier", "title": "An earlier drawing", "from": "factory-design/design-next/usual" },
+        { "id": "no-earlier", "title": "No earlier drawing", "from": "factory-design/design-next/usual" },
         { "id": "keyboard", "title": "By keyboard", "from": "factory-design/design-next/usual" },
         { "id": "cannot-be-drawn", "title": "A drawing that fails", "from": "factory-design/design-next/usual" },
         { "id": "long-names", "title": "Long names", "from": "factory-design/design-next/usual" }
@@ -93,7 +97,9 @@
       "becomes": "factory-stories/story-page",
       "states": [
         { "id": "usual", "title": "Pay and tip", "from": "factory-stories/story-page/usual" },
-        { "id": "moved", "title": "One line pressed", "from": "factory-stories/story-page/usual" }
+        { "id": "moved", "title": "One line pressed", "from": "factory-stories/story-page/usual" },
+        { "id": "activity", "title": "In its activity", "from": "factory-stories/story-page/usual" },
+        { "id": "gone", "title": "In its activity, not in the book any more", "from": "factory-stories/story-page/usual" }
       ]
     },
     {
