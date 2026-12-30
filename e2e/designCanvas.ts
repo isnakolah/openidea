@@ -30,6 +30,8 @@ export const approveInBox = (page: Page) => approval(page).locator("button[type=
 interface Placed {
   key: string;
   design: string;
+  x: number;
+  y: number;
 }
 interface Book {
   entries: { kind: string }[];
@@ -42,6 +44,7 @@ interface Modules {
   placementNow(): { frames: Placed[]; frameByKey: ReadonlyMap<string, Placed> };
   goesAlong(): boolean;
   loadBook(): Promise<void>;
+  openLargeCanvas(place: { at: "spot"; spot: string }, options: { choose: boolean; focus: boolean }): Promise<void>;
   refreshFactory(): Promise<void>;
   follow(target: { type: "everyone" }): void;
   currentScene(): { design: Book; factory: { leadTalk: unknown[] } };
@@ -82,6 +85,18 @@ export const addDesign = (page: Page, added: { id: string; title: string; group:
     },
     added,
   );
+
+/** Goes to a frame and chooses it, as a link to it does. */
+export async function goTo(page: Page, spot: string) {
+  await inFactory(
+    page,
+    async (load, at) =>
+      (await load("design/canvasApi.ts")).openLargeCanvas({ at: "spot", spot: at }, { choose: true, focus: true }),
+    spot,
+  );
+  await expect(frame(sheet(page), spot)).toHaveAttribute("aria-pressed", "true");
+  await expect(frame(sheet(page), spot)).toBeInViewport();
+}
 
 /** The box of a locator, which has to be in the page. */
 export async function boxOf(of: Locator) {
