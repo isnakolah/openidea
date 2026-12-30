@@ -222,6 +222,7 @@ test("an agent that draws moves the canvas only while Follow is on, until the pe
   const done = await open(page, "CanvasWholeUsual");
   const byTable = frame(sheet(page), "staff-view/by-table/usual");
   const cursor = sheet(page).getByText("Designer", { exact: true });
+  await expect(sheet(page).locator("[data-frame]").first()).toBeVisible();
   const start = (await seen(page)).at;
   await addDesign(page, {
     id: "first",
