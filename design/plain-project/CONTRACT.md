@@ -142,7 +142,7 @@ New ids in `E/decide.rs`: `TEST = "test"`, `DROP = "drop"`, `GO_ON = "goOn"`. Dr
 | `result-…`      | keep, changes, test, drop                 |                                                            |
 | `quick-build-…` | retry, changes, drop                      | `retry`: `build_tries = 1`, so one more failure asks again |
 | `quick-suite-…` | changes, test, drop                       | `changes` sends the failure along with the words           |
-| `quick-cap-…`   | goOn, test, drop                          | `goOn`: `granted += limits.quick_tokens`                   |
+| `quick-cap-…`   | goOn, test, drop                          | `goOn`: `granted += limits.quick_tokens`; from the use when that is past it already |
 
 `changes` is `work::next_round` (the same Builder, or a free one when it is gone) and sets `build_tries = 0`.
 
