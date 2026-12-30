@@ -336,7 +336,8 @@ test.describe("after an answer", () => {
 
   test("what is read stays where it is while more arrives", async ({ page }) => {
     const done = await open(page, "MotionStory", 1440, 500);
-    const scroller = page.locator("[data-task-scroll]");
+    // A picture of something on its way stands in empty copies of the boxes around it, without the name of the task.
+    const scroller = page.locator("[data-factory-task] [data-task-scroll]");
     const before = await said(page, /^History/);
     await question(page).getByRole("button", { name: "Add It" }).click();
     // Something that was there before is at the top of the page.
