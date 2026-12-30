@@ -1615,7 +1615,7 @@ pub fn marker(id: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ide_factory::{Actor, Change, FactoryAction, LandingMode, RuleGroup, TalkQuote, Ticket};
+    use ide_factory::{Actor, Change, FactoryAction, LandingMode, RuleGroup, TalkQuote, TaskState, Ticket};
     use serde_json::json;
 
     #[test]

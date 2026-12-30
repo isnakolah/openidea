@@ -6,7 +6,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { executeAction } from "@/platform/actions";
 import { choosePath } from "@/platform/choosePath";
 import { useTx } from "@/platform/i18n";
-import type { FactoryHost, Setup } from "@/platform/ipc";
+import type { FactoryHost, FactoryKind, Setup } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { useRemote } from "@/platform/remote";
 import { Icon, IconButton, SegmentedControl, Select, Spinner, T, type DialogButton } from "@/ui";
@@ -447,7 +447,7 @@ function Assume({
   );
 }
 
-function Assumes({ setup, kinds }: { setup: Setup; kinds: FactoryKind[] }) {
+function Assumes({ setup, kinds }: { setup: Setup; kinds: readonly FactoryKind[] }) {
   const tx = useTx();
   const root = useProject((s) => s.project?.root);
   const busy = useSetup((s) => s.busy);

@@ -50,7 +50,7 @@ fn history(w: &World, id: u32) -> Vec<&str> {
 #[test]
 fn only_the_person_changes_it_and_only_to_the_name_of_a_branch() {
     let (mut w, id) = at_work();
-    let before = w.state.clone();
+    let mut before = w.state.clone();
     for name in ["Lead", "Builder-1", "Tester-1"] {
         assert!(w.by(name, to("next")).is_err(), "{name}");
     }
@@ -60,6 +60,9 @@ fn only_the_person_changes_it_and_only_to_the_name_of_a_branch() {
     }
     assert!(w.you(to(&format!("factory/{id}"))).unwrap_err().message.contains("is the branch of"));
     w.you(to(" main ")).unwrap();
+    // Whatever the person does says that they are here.
+    before.seen_ms = w.state.seen_ms;
+    before.book.seen_spend_usd = w.state.book.seen_spend_usd;
     assert_eq!(w.state, before, "it is that one already");
 }
 

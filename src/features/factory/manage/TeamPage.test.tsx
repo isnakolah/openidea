@@ -754,7 +754,7 @@ describe("the branch it works from", () => {
     const { delegation } = orders();
     const theirs = orders({ delegation: { ...delegation, branch: "release/2.4" } });
     await reactAct(async () => useFactory.setState({ factory: theirs }));
-    expect(screen.getByText("Works from is now release/2.4.")).toBeInTheDocument();
+    expect(screen.getByText(/: Works from is now release\/2\.4\.$/)).toBeInTheDocument();
   });
 
   it("speaks Chinese", async () => {

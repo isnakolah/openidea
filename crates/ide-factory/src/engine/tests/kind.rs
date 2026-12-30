@@ -23,7 +23,7 @@ fn in_test() -> (World, u32) {
     let (mut w, id) = game();
     let test =
         |check: &str| CheckTest { check: check.into(), test: Some(format!("playtests/{check}.json")), why: None };
-    let builder = member(&w.state, &w.task(id).holder().unwrap().to_owned());
+    let builder = member(&w.state, w.task(id).holder().unwrap());
     let tests = vec![test("c1"), test("c2")];
     let action = FactoryAction::Handover { task: id, note: String::new(), tests, person: None };
     w.change(&builder, Some(facts("one", &["src/gate.gd"])), |c| apply(c, action)).unwrap();
@@ -61,8 +61,11 @@ fn only_the_person_corrects_it_and_only_to_a_kind_there_is() {
 fn the_same_kind_changes_nothing() {
     let (mut w, _) = game();
     w.state.kind_from = Some(KindFrom::File { path: "project.godot".into() });
-    let before = w.state.clone();
+    let mut before = w.state.clone();
     w.you(to("game")).unwrap();
+    // Whatever the person does says that they are here.
+    before.seen_ms = w.state.seen_ms;
+    before.book.seen_spend_usd = w.state.book.seen_spend_usd;
     assert_eq!(w.state, before);
 }
 
