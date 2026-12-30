@@ -204,7 +204,7 @@ function keepShelf(shelf: DesignShelf) {
 /** Goes to the first design of a shelf. */
 export function showShelf(shelf: DesignShelf) {
   keepShelf(shelf);
-  set({ ...NO_SEARCH, shelf, page: null, feature: null, options: false, renaming: null, ...CLEAR });
+  set({ ...NO_SEARCH, shelf, page: null, feature: null, renaming: null, ...CLEAR });
   goTo({ at: shelf === "built" ? "built" : "top" });
 }
 
