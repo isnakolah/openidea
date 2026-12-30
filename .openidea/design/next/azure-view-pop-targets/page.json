@@ -20,5 +20,6 @@
         { "id": "usual", "title": "Usual", "height": 1566 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Going to code" }
 }

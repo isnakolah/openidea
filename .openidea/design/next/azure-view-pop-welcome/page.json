@@ -21,5 +21,6 @@
         { "id": "move-to-group", "title": "Move to Group", "height": 920 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Popups of the Welcome window" }
 }

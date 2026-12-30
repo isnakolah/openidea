@@ -20,5 +20,6 @@
         { "id": "usual", "title": "Usual", "height": 1159 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Hover, in the margin" }
 }

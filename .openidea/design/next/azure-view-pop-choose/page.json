@@ -24,5 +24,6 @@
         { "id": "m-qs-view-mode", "title": "M_qs:View Mode", "height": 1746 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Choose one" }
 }

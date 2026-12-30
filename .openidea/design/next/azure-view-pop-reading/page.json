@@ -21,5 +21,6 @@
         { "id": "zoom", "title": "Zoom", "height": 1216 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Reading and writing" }
 }

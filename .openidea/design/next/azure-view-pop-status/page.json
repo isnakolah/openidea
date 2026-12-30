@@ -45,6 +45,10 @@
     "options": [
       { "letter": "A", "title": "An item for each thing", "tradeoff": "Each fact has its place and its own popup. The bar is full." },
       { "letter": "B", "title": "One item", "tradeoff": "It says the worst thing first, with everything else behind it. Every other fact is one click away." }
-    ]
-  }
+    ],
+    "chosen": "A",
+    "by": "You",
+    "at": "2026-12-30T16:07:20Z"
+  },
+  "task": { "factory": "liuorzaz", "title": "The status bar" }
 }

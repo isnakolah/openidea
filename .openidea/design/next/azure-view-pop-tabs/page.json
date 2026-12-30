@@ -32,5 +32,6 @@
         { "id": "mark-directory-as", "title": "Mark Directory as", "height": 1864 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Tabs, crumbs and conversations" }
 }

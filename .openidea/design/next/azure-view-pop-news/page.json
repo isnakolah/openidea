@@ -21,5 +21,6 @@
         { "id": "without-past", "title": "Without past", "height": 1368 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "News that arrives" }
 }

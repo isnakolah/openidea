@@ -26,5 +26,6 @@
         { "id": "without-menu-icons", "title": "Without menu icons", "height": 1415 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Context menus" }
 }

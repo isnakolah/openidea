@@ -21,5 +21,6 @@
         { "id": "import-theme", "title": "Import Theme", "height": 1534 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Plugins and the smaller tools" }
 }

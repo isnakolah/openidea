@@ -21,5 +21,6 @@
         { "id": "earlier-versions", "title": "Earlier Versions", "height": 1872 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Repositories, setup, design" }
 }

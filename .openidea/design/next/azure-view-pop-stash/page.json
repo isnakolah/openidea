@@ -21,5 +21,6 @@
         { "id": "map-directory", "title": "Map Directory", "height": 1923 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Stash, shelf, patches and more" }
 }

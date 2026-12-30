@@ -20,5 +20,6 @@
         { "id": "usual", "title": "Usual", "height": 2038 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Search Everywhere, each kind" }
 }

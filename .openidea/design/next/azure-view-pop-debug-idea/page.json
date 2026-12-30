@@ -20,5 +20,6 @@
         { "id": "usual", "title": "Usual", "height": 1022 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "A value that remembers" }
 }

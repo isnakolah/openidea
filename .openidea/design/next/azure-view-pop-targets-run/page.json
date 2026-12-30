@@ -25,5 +25,6 @@
         { "id": "capture", "title": "Capture", "height": 1641 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Where it runs, what it speaks" }
 }

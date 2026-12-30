@@ -21,5 +21,6 @@
         { "id": "without-select", "title": "Without select", "height": 1787 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Fields, selects, tooltips" }
 }

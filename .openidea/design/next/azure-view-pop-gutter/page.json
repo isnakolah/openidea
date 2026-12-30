@@ -24,5 +24,6 @@
         { "id": "generate-requests", "title": "Generate Requests", "height": 1419 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Beside the code" }
 }

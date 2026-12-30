@@ -45,6 +45,10 @@
     "options": [
       { "letter": "A", "title": "A list", "tradeoff": "Every fix has a name to pick from. The change is seen beside the list." },
       { "letter": "B", "title": "In the text", "tradeoff": "You step through the changes themselves, in the code. There is no list to see them all at once." }
-    ]
-  }
+    ],
+    "chosen": "A",
+    "by": "You",
+    "at": "2026-12-30T16:06:46Z"
+  },
+  "task": { "factory": "liuorzaz", "title": "Fixes and refactorings" }
 }

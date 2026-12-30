@@ -20,5 +20,6 @@
         { "id": "usual", "title": "Usual", "height": 1772 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Sessions: cards, pickers and settings" }
 }

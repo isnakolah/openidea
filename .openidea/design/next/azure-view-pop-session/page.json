@@ -23,5 +23,6 @@
         { "id": "move-to-another-machine", "title": "Move to Another Machine", "height": 1317 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Sessions: menus" }
 }

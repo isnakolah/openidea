@@ -26,5 +26,6 @@
         { "id": "open-in", "title": "Open In", "height": 1225 }
       ]
     }
-  ]
+  ],
+  "task": { "factory": "liuorzaz", "title": "Tool windows, bars and what is dragged" }
 }
