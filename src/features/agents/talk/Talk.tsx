@@ -17,6 +17,10 @@ const NO_COMMANDS: never[] = [];
 const NO_CONFIG: never[] = [];
 /** So close to the end, new lines take the page along. */
 const NEAR_END = 40;
+/** So soon after the reader's hand, a scroll is the reader's. */
+const HAND_MS = 200;
+/** Tab moves the focus, which can scroll too: that is `onFocus`. */
+const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "]);
 
 const draftKey = (id: string) => `talk:${id}`;
 const carets = new Map<string, () => void>();
@@ -63,6 +67,8 @@ export function Talk(props: TalkProps) {
   const list = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
   const lastTop = useRef(0);
+  /** When the reader's hand was last on the conversation; `Infinity` while it is pressed. */
+  const hand = useRef(-Infinity);
   const offId = useId();
 
   const toEnd = useCallback(() => {
@@ -90,11 +96,34 @@ export function Talk(props: TalkProps) {
     return () => observer.unobserve(row);
   }, []);
   useEffect(() => (list.current ? watched(list.current) : undefined), [watched]);
+  const byHand = () => {
+    hand.current = Math.max(hand.current, performance.now());
+  };
+  useEffect(() => {
+    const release = (e: Event) => {
+      if (hand.current !== Infinity) return;
+      // The scroll bar may still be on its way; a click in the text scrolls nothing.
+      hand.current = e.target === list.current ? performance.now() : -Infinity;
+    };
+    window.addEventListener("pointerup", release, true);
+    window.addEventListener("pointercancel", release, true);
+    // Of the window itself: a press here also takes the focus from the message field.
+    window.addEventListener("blur", release);
+    return () => {
+      window.removeEventListener("pointerup", release, true);
+      window.removeEventListener("pointercancel", release, true);
+      window.removeEventListener("blur", release);
+    };
+  }, []);
   const onScroll = (e: UIEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
-    const near = Math.min(endOf(el), el.scrollHeight - el.clientHeight) - el.scrollTop < NEAR_END;
+    const short = Math.min(endOf(el), el.scrollHeight - el.clientHeight) - el.scrollTop;
+    const near = short < NEAR_END;
     const up = el.scrollTop < lastTop.current;
     lastTop.current = el.scrollTop;
+    if (short > 0 && performance.now() - hand.current < HAND_MS) byHand();
+    // Not the reader: something came and went under the conversation, and the browser moved it.
+    else if (atEnd.current && short > 0) return toEnd();
     // Not the reader: the window became smaller again before this scroll was told.
     if (atEnd.current && !near && !up) return toEnd();
     atEnd.current = near;
@@ -143,6 +172,17 @@ export function Talk(props: TalkProps) {
             aria-label={tx("Conversation")}
             tabIndex={0}
             onScroll={onScroll}
+            onWheel={byHand}
+            onTouchMove={byHand}
+            onKeyDown={(e) => {
+              if (SCROLL_KEYS.has(e.key)) byHand();
+            }}
+            onFocus={(e) => {
+              if (e.target.matches(":focus-visible")) byHand();
+            }}
+            onPointerDown={() => {
+              hand.current = Infinity;
+            }}
           >
             {before.map((line) => (
               <div key={line.id} ref={watched} className={session.conversationRow} data-line={line.id}>
